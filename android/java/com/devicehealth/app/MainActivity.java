@@ -536,15 +536,26 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {}
     }
 
-    /* a cipher that only comes to life once the phone has just seen the fingerprint */
-    private javax.crypto.Cipher bioCipher() throws Exception {
-        javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-        java.security.KeyStore ks = bioStore();
-        if (!ks.containsAlias(BIO_ALIAS)) bioMakeKey();
-        javax.crypto.SecretKey k = (javax.crypto.SecretKey) ks.getKey(BIO_ALIAS, null);
-        c.init(javax.crypto.Cipher.ENCRYPT_MODE, k);
-        return c;
+    /* the key is a canary, not a lock: it is only ever opened to ask "did this phone gain a new
+       fingerprint since the PIN was last typed?" the system wipes it on enrolment, and init() then
+       throws - that is the whole check. the prompt itself carries no crypto object, so it shows on
+       every kind of sensor: fingerprint, under-display fingerprint or face, strong or weak. */
+    private String bioKeyState() {
+        try {
+            java.security.KeyStore ks = bioStore();
+            if (!ks.containsAlias(BIO_ALIAS)) return "missing";
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            javax.crypto.SecretKey k = (javax.crypto.SecretKey) ks.getKey(BIO_ALIAS, null);
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, k);
+            return "ok";
+        } catch (android.security.keystore.KeyPermanentlyInvalidatedException e) {
+            return "invalidated";
+        } catch (Throwable t) {
+            return "ok";
+        }
     }
+
+    private volatile String bioLastError = "";
 
     private void bioReply(final boolean ok, final String why) {
         runOnUiThread(new Runnable() { public void run() {
@@ -558,8 +569,8 @@ public class MainActivity extends Activity {
     private void bioShowPrompt() {
         runOnUiThread(new Runnable() { public void run() {
             try {
-                if (Build.VERSION.SDK_INT < 28) { bioReply(false, "old"); return; }
-                javax.crypto.Cipher cipher = bioCipher();
+                if (Build.VERSION.SDK_INT < 28) { bioReply(false, "error: android " + Build.VERSION.SDK_INT); return; }
+                if ("invalidated".equals(bioKeyState())) { bioReply(false, "invalidated"); return; }
                 java.util.concurrent.Executor ex = new java.util.concurrent.Executor() {
                     public void execute(Runnable r) { runOnUiThread(r); }
                 };
@@ -574,8 +585,7 @@ public class MainActivity extends Activity {
                     b.setAllowedAuthenticators(
                             android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK);
                 }
-                b.build().authenticate(new android.hardware.biometrics.BiometricPrompt.CryptoObject(cipher),
-                        new android.os.CancellationSignal(), ex,
+                b.build().authenticate(new android.os.CancellationSignal(), ex,
                         new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                             public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { bioReply(true, ""); }
                             public void onAuthenticationFailed() { /* the system shows its own hint */ }
@@ -583,10 +593,9 @@ public class MainActivity extends Activity {
                                 bioReply(false, (code == 10 || code == 13) ? "cancel" : "error");
                             }
                         });
-            } catch (android.security.keystore.KeyPermanentlyInvalidatedException e) {
-                bioReply(false, "invalidated");
             } catch (Throwable t) {
-                bioReply(false, "error");
+                bioLastError = t.getClass().getSimpleName() + ": " + t.getMessage();
+                bioReply(false, "error: " + t.getClass().getSimpleName() + " " + (t.getMessage() == null ? "" : t.getMessage()));
             }
         }});
     }
@@ -913,17 +922,15 @@ public class MainActivity extends Activity {
             try {
                 boolean avail = bioHasHardware();
                 boolean on = bioEnabled();
-                boolean usable = false;
-                if (avail && on) {
-                    try { bioCipher(); usable = true; } catch (Throwable t) { usable = false; }
-                }
+                boolean usable = !"invalidated".equals(bioKeyState());
                 JSONObject o = new JSONObject();
                 o.put("available", avail);
                 o.put("enabled", on && avail);
                 o.put("invalidated", on && avail && !usable);
+                o.put("lastError", bioLastError);
                 return o.toString();
             } catch (Throwable t) {
-                return "{\"available\":false,\"enabled\":false,\"invalidated\":false}";
+                return "{\"available\":false,\"enabled\":false,\"invalidated\":false,\"lastError\":\"status failed\"}";
             }
         }
 

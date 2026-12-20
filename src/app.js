@@ -829,7 +829,12 @@ function bioRefresh(){
   }
   return BIO;
 }
-function bioCanOpen(){ return BIO.available && BIO.enabled && !BIO.invalidated; }
+function bioCanOpen(){
+  const br = bioBridge();
+  /* the button only exists when this build of the app really can show the prompt: an older
+     install whose web layer is new must not offer a button that does nothing */
+  return !!(BIO.available && BIO.enabled && !BIO.invalidated && br && typeof br.bioAsk === 'function');
+}
 function bioRow(){
   const row = $('#bioBtn'); if(!row) return;
   if(!BIO.available){ row.classList.add('hidden'); return; }
@@ -838,7 +843,11 @@ function bioRow(){
   if(v) v.textContent = BIO.enabled ? L('مفعّل','On') : (BIO.invalidated ? L('محتاج الرقم السري','Needs the PIN') : L('مش مفعّل','Off'));
 }
 function bioShowButton(){ const b = $('#pinBio'); if(b) b.classList.toggle('hidden', !bioCanOpen()); }
-function bioAsk(){ const br = bioBridge(); if(!br || typeof br.bioAsk !== 'function') return; try { br.bioAsk(); } catch(e){} }
+function bioAsk(){
+  const br = bioBridge();
+  if(!br || typeof br.bioAsk !== 'function'){ toast(L('البصمة محتاجة تحديث التطبيق','Fingerprint needs the app update')); return; }
+  try { br.bioAsk(); } catch(e){ toast(L('تعذّر فتح البصمة','Fingerprint could not open')); }
+}
 /* a correct PIN re-makes the key, so the fingerprint works again after a new one was added */
 function bioReArm(){
   const br = bioBridge();
@@ -846,12 +855,25 @@ function bioReArm(){
   try { br.bioTurnOn(); } catch(e){}
   bioRefresh(); bioRow(); bioShowButton();
 }
+/* what the lock screen thinks of the fingerprint right now: used by the button rule above and
+   handy when a phone refuses to show the prompt */
+window.__phBioDebug = function(){
+  const br = bioBridge();
+  bioRefresh();
+  return {available:BIO.available, enabled:BIO.enabled, invalidated:BIO.invalidated,
+          bridgeAsk: !!(br && typeof br.bioAsk === 'function'), canOpen: bioCanOpen()};
+};
 window.__phBio = function(ok, why){
   if(ok){ pinBuf = ''; renderPinDots(); toast(L('فتحت بالبصمة','Opened with your fingerprint')); openChat(); return; }
   if(why === 'invalidated'){
     bioRefresh(); bioShowButton(); bioRow();
     toast(L('ضفت بصمة جديدة، اكتب الرقم السري الأول','A new fingerprint was added, type the PIN first'));
+    return;
   }
+  /* a refusal is never silent: the reason goes on screen, so a phone that will not show the
+     prompt says why instead of leaving him pressing a dead button */
+  const msg = String(why || '').replace(/^error:\s*/, '').trim();
+  toast(L('تعذّر فتح البصمة','Fingerprint could not open') + (msg ? ' (' + msg.slice(0, 70) + ')' : ''));
 };
 function showPin(){
   pinBuf = ''; renderPinDots(); show('pin');

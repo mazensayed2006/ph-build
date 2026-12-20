@@ -10,7 +10,7 @@ cd /downloads/phone-health/android
 rm -rf build && mkdir -p build/gen build/classes build/dex
 $BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -o build/app-unsigned.apk -I $AJ --manifest AndroidManifest.xml --java build/gen \
-  --min-sdk-version 26 --target-sdk-version 34 --version-code 49 --version-name 2.9.29 build/res.zip
+  --min-sdk-version 26 --target-sdk-version 34 --version-code 50 --version-name 2.9.30 build/res.zip
 javac --release 8 -encoding UTF-8 -classpath $AJ -d build/classes $(find java build/gen -name '*.java')
 (cd build/classes && jar cf ../classes.jar .)
 $BT/d8 --lib $AJ --min-api 26 --output build/dex build/classes.jar
