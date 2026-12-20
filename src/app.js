@@ -1327,6 +1327,20 @@ $('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
   });
 });
 
+$('#ekOldBtn') && $('#ekOldBtn').addEventListener('click', async () => {
+  if(ekOldBusy){ toast(L('شغال خلاص — استنى','Already running — wait')); return; }
+  if(!ekHasKey()){ toast(L('شغّل التشفير الأول','Turn encryption on first')); return; }
+  const btn = $('#ekOldBtn');
+  let st;
+  try { btn.disabled = true; st = await ekOldStats(); }
+  catch(e){ btn.disabled = false; toast(L('تعذّر العد — النت؟','Could not count — network?')); return; }
+  btn.disabled = false;
+  if(!st.plain){ ekOldProgressSave(null); ekOldLabel(); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
+  openForm(L('هيتشفر ' + st.plain + ' رسالة قديمة. مفيش حذف، ولو النت قطع يكمّل من حيث وقف.', st.plain + ' old messages will be encrypted. Nothing is deleted, and it carries on from where it stopped.'), [], async () => {
+    setTimeout(() => { ekMigrateOld(); }, 60);
+  }, L('شغّل', 'Start'));
+});
+
 /* clear every chat: server first, then this phone's own copy; the other phone wipes itself when it sees the purge stamp */
 /* the sheet's words follow the phone's language, like every other screen */
 try {
@@ -2435,6 +2449,7 @@ async function decMsg(m){
 function ekState(){
   const v = $('#ekVal'); if(!v) return;
   v.textContent = ekHasKey() ? L('مفعّل', 'On') : L('مش مفعّل', 'Off');
+  try { ekOldShow(ekHasKey()); } catch(e){}
 }
 
 /* does this key open what is already stored? any one of the recent encrypted messages is enough */
@@ -2518,30 +2533,79 @@ function ekSetup(first){
   });
 }
 
-/* what was said before the key existed gets encrypted in place, in small batches */
-async function ekEncryptOld(confirmWord){
+/* ---------- old messages: encrypt in place, from one phone, resumable ----------
+   the same passphrase on both phones gives the same key, so only one phone has to run this.
+   every message keeps its own id, date and place in the thread: only the body is rewritten.
+   anything that already starts with E1: is skipped, so a second run never re-encrypts, and a
+   run that dies half way simply carries on from where it stopped. */
+let ekOldBusy = false;
+function ekOldProgress(){ try { return JSON.parse(localStorage.getItem('ph_ekmig') || 'null'); } catch(e){ return null; } }
+function ekOldProgressSave(o){ try { if(o) localStorage.setItem('ph_ekmig', JSON.stringify(o)); else localStorage.removeItem('ph_ekmig'); } catch(e){} }
+function ekOldLabel(){
+  const v = $('#ekOldVal'); if(!v || ekOldBusy) return;
+  const p = ekOldProgress();
+  if(p && p.left > 0){ v.textContent = L('كمّل ' + p.done + '/' + p.total, 'Resume ' + p.done + '/' + p.total); return; }
+  if(p && p.left === 0){ v.textContent = L('خلص ✓', 'Done ✓'); return; }
+  v.textContent = L('ابدأ', 'Start');
+}
+function ekOldShow(on){
+  const row = $('#ekOldBtn'); if(!row) return;
+  row.classList.toggle('hidden', !on);
+  if(on) ekOldLabel();
+}
+async function ekLoadAll(){
   let since = 0, all = [];
-  for(let g = 0; g < 40; g++){
+  for(let g = 0; g < 60; g++){
     const r = await api('/api/thread?since=' + since + '&limit=400');
     const ms = r.messages || [];
     all = all.concat(ms);
     if(ms.length < 400) break;
     since = ms[ms.length - 1].id;
   }
-  if(!(await ekKeyWorks())) throw new Error(L('الكلمة غلط', 'Wrong passphrase'));
-  const todo = all.filter(m => typeof m.body === 'string' && m.body && m.body.indexOf(EK_TAG) !== 0);
-  if(!todo.length){ toast(L('كله متشفر خلاص', 'Everything is encrypted already')); return; }
-  let done = 0;
-  for(const m of todo){
-    try {
-      await api('/api/msg/rewrite', {method: 'POST', json: true, body: {id: m.id, body: await ekEnc(m.body)}});
-      done++;
-    } catch(e){}
-    if(done % 25 === 0) toast(L('اتشفر ' + done + ' من ' + todo.length, 'Encrypted ' + done + ' of ' + todo.length));
-  }
-  toast(L('خلص: اتشفر ' + done + ' رسالة', 'Done: ' + done + ' messages encrypted'));
+  return all;
 }
-
+function ekOldPending(all){
+  return (all || []).filter(m => m.kind === 'text' && typeof m.body === 'string' && m.body && m.body.indexOf(EK_TAG) !== 0);
+}
+async function ekOldStats(){
+  const all = await ekLoadAll();
+  return {total: all.length, plain: ekOldPending(all).length};
+}
+async function ekMigrateOld(){
+  if(ekOldBusy) return;
+  if(!ekHasKey()){ toast(L('شغّل التشفير الأول','Turn encryption on first')); return; }
+  ekOldBusy = true;
+  const v = $('#ekOldVal');
+  const prevOk = $('#fsOk') ? $('#fsOk').textContent : '';
+  try {
+    if(!(await ekKeyWorks())) throw new Error(L('الكلمة مش بتفتح الرسايل المشفّرة — وقفت','The key does not open the encrypted messages — stopped'));
+    const todo = ekOldPending(await ekLoadAll());
+    const total = todo.length;
+    if(!total){ ekOldProgressSave(null); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
+    let done = 0;
+    ekOldProgressSave({done:0, total:total, left:total, at:Date.now()});
+    if(v) v.textContent = '0 / ' + total;
+    for(const m of todo){
+      const sealed = await ekEnc(m.body);
+      if(!sealed || sealed.indexOf(EK_TAG) !== 0) throw new Error(L('تعذّر التشفير','Could not encrypt'));
+      await api('/api/msg/rewrite', {method:'POST', json:true, body:{id: m.id, body: sealed}});
+      done++;
+      ekOldProgressSave({done:done, total:total, left:total - done, at:Date.now()});
+      if(v) v.textContent = done + ' / ' + total;
+      if(done % 20 === 0) await new Promise(r => setTimeout(r, 150));
+    }
+    toast(L('خلص: اتشفر ' + done + ' رسالة — مفيش حاجة اختفت','Done: ' + done + ' messages encrypted — nothing disappeared'));
+  } catch(e){
+    const p = ekOldProgress();
+    toast(L('وقف عند ' + ((p && p.done) || 0) + ' من ' + ((p && p.total) || '?') + ' — دوس تاني يكمّل من هنا',
+            'Stopped at ' + ((p && p.done) || 0) + ' of ' + ((p && p.total) || '?') + ' — tap again to continue'));
+  } finally {
+    ekOldBusy = false;
+    if($('#fsOk')) $('#fsOk').textContent = prevOk || L('حفظ','Save');
+    ekOldLabel();
+    try { await loadThread(); } catch(e){}
+  }
+}
 async function send(kind, payload){
   const cid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const now = Date.now();
@@ -3475,8 +3539,9 @@ async function onRecStop(){
 
 /* generic form modal */
 let fsSubmit = null;
-function openForm(title, fields, onSubmit){
+function openForm(title, fields, onSubmit, okLabel){
   $('#fsTitle').textContent = title;
+  const okb = $('#fsOk'); if(okb) okb.textContent = okLabel || L('حفظ','Save');
   const box = $('#fsFields');
   box.innerHTML = '';
   fields.forEach(f => {
