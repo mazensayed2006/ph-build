@@ -49,6 +49,10 @@ public class CameraActivity extends Activity {
     private String flashMode = Camera.Parameters.FLASH_MODE_OFF;
 
     private ImageView flashBtn;
+    private TextView diag;              /* long-press the flash icon to see the camera's own numbers */
+    private int sensorDeg = 90;
+    private boolean frontCam = false;
+    private String lastDiag = "";
     private TextView tabVideo, tabPhoto, tabNote;
     private TextView timer;
     private LinearLayout tabs;
@@ -84,6 +88,9 @@ public class CameraActivity extends Activity {
         flashBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { toggleFlash(); }
         });
+        flashBtn.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { showDiag(); return true; }
+        });
         ImageView close = mkIcon(R.drawable.cam_close, 40, 26);
         close.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { finish(); }
@@ -92,6 +99,19 @@ public class CameraActivity extends Activity {
         View spacer = new View(this);
         top.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
         top.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        /* a thin line of numbers, hidden until he long-presses the flash icon */
+        diag = new TextView(this);
+        diag.setTextSize(11);
+        diag.setTextColor(0xFFFFD24D);
+        diag.setBackgroundColor(0x99000000);
+        diag.setPadding(dp(6), dp(4), dp(6), dp(4));
+        diag.setVisibility(View.GONE);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.gravity = Gravity.TOP | Gravity.LEFT;
+        dlp.topMargin = dp(66);
+        dlp.leftMargin = dp(8);
+        frame.addView(diag, dlp);
 
         /* recent media strip, sitting just above the shutter row */
         HorizontalScrollView strip = new HorizontalScrollView(this);
@@ -298,7 +318,42 @@ public class CameraActivity extends Activity {
         } catch (Exception e) {
             try { cam = Camera.open(0); camId = 0; } catch (Exception e2) { cam = null; }
         }
+        /* the sensor's own mounting angle and which way it looks: everything else is derived from
+           these two, so the preview and the saved picture can never disagree */
+        try {
+            android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
+            android.hardware.Camera.getCameraInfo(camId, ci);
+            sensorDeg = ((ci.orientation % 360) + 360) % 360;
+            frontCam = ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT;
+        } catch (Exception e) { sensorDeg = 90; frontCam = false; }
     }
+
+    /* how far the screen itself is turned; the camera screen is locked upright, so this is 0 in
+       practice, but it is read rather than assumed */
+    private int displayDegrees() {
+        try {
+            int r = getWindowManager().getDefaultDisplay().getRotation();
+            if (r == android.view.Surface.ROTATION_90) return 90;
+            if (r == android.view.Surface.ROTATION_180) return 180;
+            if (r == android.view.Surface.ROTATION_270) return 270;
+        } catch (Exception e) {}
+        return 0;
+    }
+
+    /* the standard Camera1 formula, from the sensor's mounting angle and the screen's turn:
+       the preview and the saved file are two answers to the same question, so they cannot disagree.
+       the front camera is the mirrored case - that is exactly the 180 that went wrong before. */
+    private int previewDegrees() {
+        int o = sensorDeg, d = displayDegrees();
+        if (frontCam) return (360 - ((o + d) % 360)) % 360;
+        return (o - d + 360) % 360;
+    }
+
+    /* the file is turned by the very same angle the preview is turned by - not by the textbook
+       "sensor only" angle. the front preview is mirrored by the screen, and a mirror turns a rotation
+       the other way round, so the textbook angle lands 180 out of step with what he sees (that was
+       the upside-down picture). one angle for both, then the mirror. */
+    private int captureDegrees() { return previewDegrees(); }
 
     /* the biggest picture the sensor offers, up to 12MP, and a preview that keeps its aspect */
     private void startPreview(SurfaceHolder holder) {
@@ -340,7 +395,7 @@ public class CameraActivity extends Activity {
             try { p.setFlashMode(flashMode); } catch (Exception e) {}
 
             cam.setParameters(p);
-            cam.setDisplayOrientation(90);
+            cam.setDisplayOrientation(previewDegrees());
             cam.setPreviewDisplay(holder);
             cam.startPreview();
         } catch (Exception e) { finish(); }
@@ -372,19 +427,13 @@ public class CameraActivity extends Activity {
         return new File(dir, prefix + System.currentTimeMillis() + ext);
     }
 
-    /* true when the phone is looking at its owner: that is the camera whose preview is a mirror */
-    private boolean isFront() {
-        try {
-            android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
-            android.hardware.Camera.getCameraInfo(camId, ci);
-            return ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT;
-        } catch (Exception e) { return false; }
-    }
-
-    /* the front preview shows a mirror, but the JPEG comes out the other way round. this turns the
-       saved picture into exactly what he saw: straighten it to upright first, then flip it sideways.
-       the back camera is never touched. */
-    private File mirrorFront(File f) {
+    /* the picture the camera hands over is the sensor's own frame. it is turned upright by the very
+       number the preview was turned by, and then, for the front camera only, flipped sideways so the
+       saved picture is exactly the one he was looking at. EXIF is never read: the file is ours. */
+    private File fixPhoto(File f) {
+        int rot = captureDegrees();
+        boolean front = frontCam;
+        if (!front && rot == 0) return f;
         Bitmap src = null;
         try {
             BitmapFactory.Options o = new BitmapFactory.Options();
@@ -392,17 +441,9 @@ public class CameraActivity extends Activity {
             try { src = BitmapFactory.decodeFile(f.getAbsolutePath(), o); }
             catch (OutOfMemoryError e1) { o.inSampleSize = 2; src = BitmapFactory.decodeFile(f.getAbsolutePath(), o); }
             if (src == null) return f;
-            int rot = 0;
-            try {
-                ExifInterface ex = new ExifInterface(f.getAbsolutePath());
-                int or = ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
-                if (or == ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
-                else if (or == ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
-                else if (or == ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
-            } catch (Throwable t) {}
             Matrix m = new Matrix();
-            m.postRotate(rot);           /* upright, exactly as the preview stands */
-            m.postScale(-1f, 1f);        /* then the mirror, in that upright picture */
+            m.postRotate(rot);                 /* 1. upright: the same angle the preview uses */
+            if (front) m.postScale(-1f, 1f);   /* 2. the mirror, once, after the rotation */
             Bitmap out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
             File f2 = new File(f.getParentFile(), "m" + f.getName());
             FileOutputStream fo = new FileOutputStream(f2);
@@ -410,6 +451,10 @@ public class CameraActivity extends Activity {
             fo.flush();
             fo.close();
             int ow = out.getWidth(), oh = out.getHeight();
+            int sw = src.getWidth(), sh = src.getHeight();
+            lastDiag = (front ? "front" : "back") + "  sensor=" + sensorDeg + "  rot=" + rot
+                    + (front ? "  mirror=1" : "  mirror=0") + "  disp=" + displayDegrees() + "  in=" + sw + "x" + sh
+                    + "  out=" + ow + "x" + oh;
             try { if (out != src) out.recycle(); } catch (Throwable t) {}
             try { src.recycle(); } catch (Throwable t) {}
             /* read the new file back before handing it over: a half-written picture is never sent */
@@ -425,21 +470,25 @@ public class CameraActivity extends Activity {
         return f;
     }
 
+    private void showDiag() {
+        if (diag == null) return;
+        String t = lastDiag;
+        if (t.length() == 0) t = (frontCam ? "front" : "back") + "  sensor=" + sensorDeg + "  rot=" + captureDegrees()
+                + (frontCam ? "  mirror=1" : "  mirror=0") + "  disp=" + displayDegrees() + "  (no picture yet)";
+        diag.setText(t);
+        diag.setVisibility(View.VISIBLE);
+        h.postDelayed(new Runnable() { public void run() { if (diag != null) diag.setVisibility(View.GONE); } }, 12000);
+    }
+
     private void shootPhoto() {
         if (cam == null || busy || recording) return;
         busy = true;
-        final boolean front = isFront();
         try {
-            /* the JPEG is written with the sensor's own orientation: without this hint the
-               picture comes out on its side, exactly like a video without a rotation */
+            /* the frame comes out exactly as the sensor saw it: the turning happens in one place,
+               fixPhoto(), with the same number the preview uses */
             try {
-                android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
-                android.hardware.Camera.getCameraInfo(camId, ci);
-                int deg = (ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT)
-                        ? (360 - ci.orientation) % 360
-                        : ci.orientation % 360;
                 android.hardware.Camera.Parameters pp = cam.getParameters();
-                pp.setRotation(deg);
+                pp.setRotation(0);
                 cam.setParameters(pp);
             } catch (Exception e) {}
             cam.takePicture(null, null, new Camera.PictureCallback() {
@@ -450,7 +499,7 @@ public class CameraActivity extends Activity {
                         FileOutputStream fo = new FileOutputStream(f);
                         fo.write(data);
                         fo.close();
-                        if (front) f = mirrorFront(f);
+                        f = fixPhoto(f);
                         deliver(f.getAbsolutePath(), "image");
                     } catch (Exception e) {
                         setResult(RESULT_CANCELED);
