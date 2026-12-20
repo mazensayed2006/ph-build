@@ -502,6 +502,20 @@ public class MainActivity extends Activity {
             return g.generateKey();
         }
 
+        /* a link in a message goes to whatever app owns it: YouTube in YouTube, a map in Maps,
+           a shop in the browser. Android itself picks; if nothing can take it, the browser does. */
+        @JavascriptInterface
+        public boolean openUrl(String u) {
+            try {
+                String s = u == null ? "" : u.trim();
+                if (s.isEmpty()) return false;
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(s));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public boolean ekSave(String rawB64) {
             try {

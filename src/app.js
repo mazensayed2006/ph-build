@@ -263,7 +263,7 @@ function profTile(m, grid){
   const b = document.createElement('button');
   b.className = 'prow';
   b.innerHTML = '<span class="pic">🔗</span><span class="ptxt"><b dir="ltr">' + profEsc(m.url) + '</b></span>';
-  b.addEventListener('click', () => { try { window.open(m.url, '_blank'); } catch(e){} });
+  b.addEventListener('click', () => openExternal(m.url));
   grid.appendChild(b);
 }
 function paintProfTab(){
@@ -1726,7 +1726,7 @@ function contactNode(m){
   const nm = document.createElement('span'); nm.className = 'cname'; nm.textContent = c.n || L('جهة اتصال','Contact'); meta.appendChild(nm);
   const ph = document.createElement('span'); ph.className = 'cnum'; ph.textContent = c.p; meta.appendChild(ph);
   box.appendChild(meta);
-  box.addEventListener('click', () => { if(c.p){ try { window.open('tel:' + c.p.replace(/[^\d+]/g, ''), '_blank'); } catch(e){} } });
+  box.addEventListener('click', () => { if(c.p) openExternal('tel:' + c.p.replace(/[^\d+]/g, '')); });
   return box;
 }
 
@@ -1748,13 +1748,46 @@ function locationNode(m){
   return box;
 }
 
+/* a link in a message opens in the app that owns it: YouTube in YouTube, a map pin in Maps,
+   anything else in the browser. On the phone that goes through Android's own intent chooser;
+   in a plain browser it is a new tab. */
+function openExternal(url){
+  const u = String(url || '').trim();
+  if(!u) return false;
+  const b = nativeBridge();
+  if(b && typeof b.openUrl === 'function'){
+    try { if(b.openUrl(u)) return true; } catch(e){}
+  }
+  try { window.open(u, '_blank'); return true; } catch(e){}
+  return false;
+}
+const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"'\u0600-\u06FF]+)/gi;
+/* the text of a bubble, with every link turned into something he can press */
+function linkifyInto(el, text){
+  const s = String(text == null ? '' : text);
+  URL_RE.lastIndex = 0;
+  let last = 0, m;
+  while((m = URL_RE.exec(s))){
+    if(m.index > last) el.appendChild(document.createTextNode(s.slice(last, m.index)));
+    const raw = m[0];
+    const url = raw.indexOf('://') > 0 ? raw : ('https://' + raw);
+    const a = document.createElement('span');
+    a.className = 'lnk';
+    a.textContent = raw;
+    a.setAttribute('dir', 'ltr');
+    a.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); openExternal(url); });
+    el.appendChild(a);
+    last = m.index + raw.length;
+  }
+  if(last < s.length) el.appendChild(document.createTextNode(s.slice(last)));
+}
 function fillMsg(el, m){
   el.innerHTML = '';
   el.classList.remove('deleted');
   const q = m.reply || (m.replyTo ? state.msgs[m.replyTo] : null);
   if(m.replyTo && !m.deletedAt) el.appendChild(quoteNode(q || {id: m.replyTo, deleted: true}));
   if(m.kind === 'text'){
-    const s = document.createElement('span'); s.textContent = m.body || ''; s.setAttribute('dir', 'auto'); el.appendChild(s);
+    const s = document.createElement('span'); linkifyInto(s, m.body || ''); s.setAttribute('dir', 'auto'); el.appendChild(s);
   } else if(m.kind === 'image'){
     const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
     mediaSrc(m.mediaKey).then(u => { img.src = u; });

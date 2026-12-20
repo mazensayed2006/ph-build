@@ -496,6 +496,9 @@ html[dir="ltr"] .battmeta{text-align:right}
 .edsend{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:#25a05a;color:#fff;display:grid;place-items:center;cursor:pointer}
 
 .msg .mcap{display:block;margin-top:.3em;font-size:.95em;line-height:1.35}
+/* a link inside a bubble: looks like a link, presses like one */
+.msg .lnk{color:#2f7bd6;text-decoration:underline;text-underline-offset:2px;word-break:break-all;cursor:pointer}
+.msg.me .lnk{color:#0b5fbf}
 
 /* a profile picture fills its circle; without one the letter shows as before */
 .avatar.hasimg,.profav.hasimg{background:none;overflow:hidden;padding:0}
