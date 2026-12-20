@@ -527,3 +527,8 @@ html[dir="ltr"] .battmeta{text-align:right}
 .vp-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
 .vp-stage video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000}
 .vp-capwrap input{width:100%;height:44px;border-radius:22px;border:1px solid #2A3942;background:#1F2C34;color:#E9EDEF;padding:0 14px;font:inherit;box-sizing:border-box}
+
+/* the editor is on screen at once; this covers the canvas until the picture is ready */
+.edload{position:absolute;inset:0;display:grid;place-items:center;background:#0B141A;z-index:6}
+.edload span{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#00A884;animation:edspin .8s linear infinite}
+@keyframes edspin{to{transform:rotate(360deg)}}

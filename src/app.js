@@ -3153,7 +3153,10 @@ window.__phCamShot = function(path){
     return;
   }
   try {
-    if(br && typeof br.localThumb === 'function'){
+    if(br && typeof br.localThumbAsync === 'function'){
+      edWait();                                  /* on screen at once */
+      br.localThumbAsync(path, 1200);            /* the phone answers on window.__phThumb */
+    } else if(br && typeof br.localThumb === 'function'){
       const t0 = performance.now();
       const thumb = br.localThumb(path, 1200);
       edTiming.local = Math.round(performance.now() - t0);
@@ -3167,6 +3170,11 @@ window.__phCamShot = function(path){
 window.__phCamVideo = function(path){
   if(!path) return;
   vpLocalPath = path;
+  vpShell(null);                       /* the screen is his at once */
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.videoThumbAsync === 'function') b.videoThumbAsync(path, 900);
+  } catch(e){}
   galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
   try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); }
   catch(e){ galPending = null; toast(L('تعذّر إرسال الفيديو','Could not send the video')); }
@@ -3178,12 +3186,17 @@ window.__phPickMedia = function(id, mime, name){
   const kind = String(mime || '').indexOf('video') === 0 ? 'video' : 'image';
   /* a picture from the gallery opens on a copy taken from the phone itself:
      nothing is uploaded or downloaded before the editor is on screen */
-  if(kind === 'image' && typeof br.mediaThumb === 'function'){
+  if(kind === 'image'){
     try {
-      const t0 = performance.now();
-      const thumb = br.mediaThumb(String(id), 1200);
-      edTiming.local = Math.round(performance.now() - t0);
-      if(thumb) edOpen(thumb, null, 'image');
+      if(typeof br.mediaThumbAsync === 'function'){
+        edWait();
+        br.mediaThumbAsync(id, 1200);
+      } else if(typeof br.mediaThumb === 'function'){
+        const t0 = performance.now();
+        const thumb = br.mediaThumb(String(id), 1200);
+        edTiming.local = Math.round(performance.now() - t0);
+        if(thumb) edOpen(thumb, null, 'image');
+      }
     } catch(e){}
   }
   galPending = {kind: kind, mime: mime, name: name};
@@ -3314,6 +3327,26 @@ function edRender(){
 }
 const edTiming = {local: null, fetch: null, decode: null, base: null, paint: null};
 window.__edTiming = edTiming;
+/* the editor is put on screen straight away with a spinner: the decode of a 12MP photo used to
+   happen while the screen was still the camera, which is what made the preview feel slow */
+let edAwait = 0;
+function edWait(){
+  ed.open = true;
+  ed.mediaKey = null; ed.kind = 'image'; ed.img = null;
+  ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
+  ed.caption = '';
+  const cap = $('#edCaption'); if(cap) cap.value = '';
+  const e = $('#editor'); if(e) e.classList.remove('hidden');
+  const l = $('#edLoading'); if(l) l.classList.remove('hidden');
+  edAwait = performance.now();
+}
+function edLoaded(){ const l = $('#edLoading'); if(l) l.classList.add('hidden'); }
+function edSay(ms){ try { if(edAwait) toast('\u23F1 ' + Math.round(ms) + ' ms'); } catch(e){} edAwait = 0; }
+/* the picture the phone made for us, off the JS thread */
+window.__phThumb = function(path, dataUrl){
+  if(!dataUrl){ toast(L('تعذّر فتح الصورة','Could not open the image')); edAwait = 0; edLoaded(); edClose(); return; }
+  try { edOpen(dataUrl, null, 'image'); } catch(e){ edAwait = 0; edLoaded(); }
+};
 function edOpen(url, key, kind){
   const t0 = performance.now();
   edTiming.decode = null; edTiming.base = null; edTiming.paint = null;
@@ -3336,6 +3369,8 @@ function edOpen(url, key, kind){
     edTiming.base = Math.round(performance.now() - t0);
     edRender();
     edTiming.paint = Math.round(performance.now() - t0);
+    edLoaded();
+    if(edAwait) edSay(performance.now() - edAwait);
   };
   img.onerror = () => { toast(L('تعذّر فتح الصورة','Could not open the image')); edClose(); };
   img.src = url;
@@ -3535,7 +3570,10 @@ function vpBuildEmoji(){
   });
   bar.dataset.built = '1';
 }
-function vpOpen(url, meta){
+let vpAwait = 0;
+/* the video screen is on at once, with the first frame as a still; the playable file is attached
+   when the upload comes back, so nothing waits on the network to show the screen */
+function vpShell(meta){
   const box = $('#vidPrev'); if(!box) return;
   vpPending = meta || null;
   vpBuildEmoji();
@@ -3543,12 +3581,22 @@ function vpOpen(url, meta){
   const sv = $('#vpSave');
   if(sv) sv.style.display = (vpLocalPath && window.PhoneHealthBridge && typeof window.PhoneHealthBridge.savePathToGallery === 'function') ? '' : 'none';
   const v = $('#vpVideo');
-  try { v.pause(); } catch(e){}
-  v.src = url;
+  if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.poster = ''; v.load(); } catch(e){} }
   const cap = $('#vpCap'); if(cap) cap.value = '';
   box.classList.remove('hidden');
+  vpAwait = performance.now();
+}
+function vpSetSrc(url){
+  const v = $('#vpVideo'); if(!v || !url) return;
+  v.src = url;
   try { const pr = v.play(); if(pr && pr.catch) pr.catch(() => {}); } catch(e){}
 }
+window.__phVidThumb = function(path, dataUrl){
+  const v = $('#vpVideo');
+  if(v && dataUrl) v.poster = dataUrl;
+  if(vpAwait){ try { toast('\u23F1 ' + Math.round(performance.now() - vpAwait) + ' ms'); } catch(e){} vpAwait = 0; }
+};
+function vpOpen(url, meta){ vpShell(meta); vpSetSrc(url); }
 function vpClose(){
   const box = $('#vidPrev'); if(box) box.classList.add('hidden');
   const v = $('#vpVideo');
@@ -3604,14 +3652,15 @@ window.__phUploaded = function(raw){
     /* the edited picture already went out from the editor: the upload of the untouched original
        that was still running must never reopen the screen on it */
     if(ed.sentKey){ ed.sentKey = null; try { closeGallery(); } catch(e){} return; }
-    if(ed.open && ed.img){ ed.pendingKey = r.key; return; }   /* the editor is already open on the local copy */
+    if(ed.open){ ed.pendingKey = r.key; return; }   /* the editor is already on screen on the local copy */
     const t0 = performance.now();
     mediaSrc(r.key).then(u => { edTiming.fetch = Math.round(performance.now() - t0); edOpen(u, r.key, 'image'); });
     return;
   }
   if(p.kind === 'video'){
     const meta = {key: r.key, type: r.type || p.mime, size: r.size || 0};
-    mediaSrc(r.key).then(u => vpOpen(u, meta)).catch(() => {
+    vpPending = meta;                  /* the send button has something to send now */
+    mediaSrc(r.key).then(u => vpSetSrc(u)).catch(() => {
       toast(L('تعذّر فتح الفيديو','Could not open the video'));
     });
     return;

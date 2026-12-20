@@ -956,6 +956,64 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void bioAsk() { bioShowPrompt(); }
 
+
+        /* the same thumbnails as above, made off the JS thread: the page shows the screen at once and
+           fills it when the picture is ready, instead of freezing while a 12MP photo is decoded */
+        private String videoThumbOfPath(String path, int max) {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(path);
+                android.graphics.Bitmap b = r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (b == null) return "";
+                try {
+                    String rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+                    int deg = rot == null ? 0 : Integer.parseInt(rot.trim());
+                    if (deg != 0) {
+                        android.graphics.Matrix m = new android.graphics.Matrix();
+                        m.postRotate(deg);
+                        android.graphics.Bitmap rb = android.graphics.Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
+                        if (rb != b) { b.recycle(); b = rb; }
+                    }
+                } catch (Throwable t) {}
+                int w = b.getWidth(), h = b.getHeight();
+                float sc = Math.min(1f, (float) max / Math.max(w, h));
+                if (sc < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (w * sc)), Math.max(1, (int) (h * sc)), true);
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, bos);
+                return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
+            finally { try { r.release(); } catch (Throwable t) {} }
+        }
+
+        private void jsCall(final String js) {
+            runOnUiThread(new Runnable() { public void run() {
+                try { if (web != null) web.evaluateJavascript(js, null); } catch (Throwable t) {}
+            }});
+        }
+
+        @JavascriptInterface
+        public void localThumbAsync(final String path, final int max) {
+            new Thread(new Runnable() { public void run() {
+                jsCall("window.__phThumb && window.__phThumb(" + JSONObject.quote(path) + ","
+                        + JSONObject.quote(thumbOfPath(path, max)) + ");");
+            }}).start();
+        }
+
+        @JavascriptInterface
+        public void mediaThumbAsync(final long id, final int max) {
+            new Thread(new Runnable() { public void run() {
+                jsCall("window.__phThumb && window.__phThumb(\"\"," + JSONObject.quote(mediaThumb(String.valueOf(id), max)) + ");");
+            }}).start();
+        }
+
+        @JavascriptInterface
+        public void videoThumbAsync(final String path, final int max) {
+            new Thread(new Runnable() { public void run() {
+                jsCall("window.__phVidThumb && window.__phVidThumb(" + JSONObject.quote(path) + ","
+                        + JSONObject.quote(videoThumbOfPath(path, max)) + ");");
+            }}).start();
+        }
+
         /* the video the camera just made, kept in the phone's own gallery when he asks for it */
         @JavascriptInterface
         public void savePathToGallery(final String path, final String mime) {
