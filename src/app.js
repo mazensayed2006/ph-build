@@ -2482,7 +2482,12 @@ function edBuildBase(){
   const img = ed.img;
   if(!img) return;
   const rot = ((ed.rot % 360) + 360) % 360;
-  const w0 = img.naturalWidth, h0 = img.naturalHeight;
+  /* work on a screen-sized copy: a 12-megapixel photo has no business being redrawn
+     for every stroke, and the full picture is used again only when the file is saved */
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  const cap = 1600;
+  const k = Math.max(nw, nh) > cap ? cap / Math.max(nw, nh) : 1;
+  const w0 = Math.round(nw * k), h0 = Math.round(nh * k);
   const rotW = (rot === 90 || rot === 270) ? h0 : w0;
   const rotH = (rot === 90 || rot === 270) ? w0 : h0;
   let cw = rotW, ch = rotH, cx = 0, cy = 0;
