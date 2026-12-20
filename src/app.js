@@ -1032,26 +1032,28 @@ function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); av
 })();
 
 let avPicking = false;
+let avPickAt = 0;
+/* the profile picture opens the phone's own gallery: the very same picker the Gallery tile uses
+   to send a picture (ACTION_PICK on MediaStore), and the round crop comes straight after it */
 function pickAvatar(){
   /* the menu must go first, or it stays on top of the picker and looks frozen */
   try { $('#sheet').classList.add('hidden'); } catch(e){}
-  /* the app's own gallery, the same picker that already works on the phone */
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.mediaList === 'function'){
+  if(br && typeof br.pickGallery === 'function'){
     avPicking = true;
-    try { openGallery(); } catch(e){ avPicking = false; }
-    /* if the app's own gallery did not come up, the system picker still can */
-    setTimeout(() => {
-      const g = $('#galSheet');
-      if(avPicking && (!g || g.classList.contains('hidden'))){
-        avPicking = false;
-        pickAvatarFile();
-      }
-    }, 900);
-    return;
+    avPickAt = Date.now();
+    try { br.pickGallery('image'); return; } catch(e){ avPicking = false; }
   }
   return pickAvatarFile();
 }
+/* a picker that is dismissed never answers, so the flag cannot be left standing:
+   once the page is in front again and no picture came back, forget it */
+function avPickBackInFront(){
+  if(!avPicking) return;
+  setTimeout(() => { if(avPicking && Date.now() - avPickAt > 1200) avPicking = false; }, 2500);
+}
+window.addEventListener('focus', avPickBackInFront);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) avPickBackInFront(); });
 function pickAvatarFile(){
   const inp = $('#fileInput');
   if(!inp) return;
@@ -2446,6 +2448,7 @@ $('#attachSheet').addEventListener('click', e => { if(e.target && e.target.id ==
 /* the phone's own gallery app (vivo Gallery, MIUI Gallery ...), not Google Photos */
 function pickFromPhoneGallery(kind){
   closeAttach();
+  avPicking = false;
   const br = window.PhoneHealthBridge;
   if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery(kind); return; } catch(e){} }
   armPick(); $('#fileInput').click();
@@ -2564,6 +2567,15 @@ $('#docInput').addEventListener('change', async e => {
 window.__phCamShot = function(path){
   if(!path) return;
   const br = window.PhoneHealthBridge;
+  /* a profile picture: the gallery answered, go straight to the round crop and upload nothing */
+  if(avPicking){
+    avPicking = false;
+    let avThumb = '';
+    try { if(br && typeof br.localThumb === 'function') avThumb = br.localThumb(path, 1600); } catch(e){}
+    if(avThumb) avOpen(avThumb);
+    else toast(L('تعذّر فتح الصورة','Could not open the picture'));
+    return;
+  }
   try {
     if(br && typeof br.localThumb === 'function'){
       const t0 = performance.now();
@@ -2604,6 +2616,7 @@ window.__phPickMedia = function(id, mime, name){
 };
 window.__phCamFail = function(){ toast(L('تعذّر فتح الكاميرا','Could not open the camera')); };
 $('#camBtn').addEventListener('click', () => {
+  avPicking = false;
   const br = window.PhoneHealthBridge;
   if(br && typeof br.startCam === 'function'){
     try { br.startCam(); return; } catch(e){}
@@ -2967,6 +2980,7 @@ function galCell(item){
   return b;
 }
 function galLoad(){
+  avPicking = false;
   const grid = $('#galGrid');
   const br = window.PhoneHealthBridge;
   const perm = $('#galPerm');
