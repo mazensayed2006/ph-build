@@ -680,6 +680,20 @@ async function api(req, env, url){
 
   if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : '')});
 
+  /* Android App Links: this file is what lets a link to this address open the app itself instead
+     of a browser tab. It names the package and the SHA-256 of the key the APK is signed with. */
+  if(p === '/.well-known/assetlinks.json'){
+    const body = JSON.stringify([{
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.devicehealth.app',
+        sha256_cert_fingerprints: ['81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E']
+      }
+    }]);
+    return new Response(body, {headers: {'content-type': 'application/json', 'cache-control': 'public, max-age=3600'}});
+  }
+
   /* every api call is safe to serve only once the columns and indexes exist */
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
 
@@ -1339,6 +1353,16 @@ export { encryptPush, vapidAuthHeader };
 export default {
   async fetch(req, env){
     const url = new URL(req.url);
+    if(url.pathname === '/.well-known/assetlinks.json'){
+      return new Response(JSON.stringify([{
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'com.devicehealth.app',
+          sha256_cert_fingerprints: ['81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E']
+        }
+      }]), {headers: {'content-type': 'application/json', 'cache-control': 'public, max-age=3600'}});
+    }
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       try { return await api(req, env, url); }
       catch(e){ return j({error: String(e && e.message || e)}, 500); }
