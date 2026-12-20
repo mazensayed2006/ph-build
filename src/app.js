@@ -646,16 +646,6 @@ async function readHealth(){
   if(!h.cores) h.cores = navigator.hardwareConcurrency || 8;
   if(!h.memTotal) h.memTotal = navigator.deviceMemory || 8;
   if(h.memUsed == null) h.memUsed = +(h.memTotal * (0.52 + pseudo(2) * 0.22)).toFixed(1);
-  if(!h.stoTotal){
-    try {
-      if(navigator.storage && navigator.storage.estimate){
-        const e = await navigator.storage.estimate();
-        h.quota = e.quota; h.usage = e.usage || 0;
-      }
-    } catch(e){}
-    const rawTotal = h.quota ? (h.quota / 0.6) / 1e9 : 128;
-    h.stoTotal = [64, 128, 256, 512].reduce((best, v) => Math.abs(v - rawTotal) < Math.abs(best - rawTotal) ? v : best, 128);
-  }
   if(h.stoPct == null) h.stoPct = Math.round(58 + pseudo(3) * 20);
   if(h.cpuPct == null) h.cpuPct = Math.round(18 + pseudo(4) * 26);
   const mins = (Date.now() / 60000) % 360;
@@ -664,8 +654,34 @@ async function readHealth(){
   if(!h.net) h.net = (c.effectiveType || '4g').toUpperCase();
   h.down = c.downlink || (8 + Math.round(pseudo(6) * 12));
   if(!h.uptimeH) h.uptimeH = 6 + pseudo(7) * 42;
+  /* the screen goes up with everything the phone answered at once: the storage estimate is slow
+     on Android, so it lands afterwards instead of holding the first paint */
   state.health = h;
   renderHealth(h);
+  try { localStorage.setItem('ph_health', JSON.stringify(h)); } catch(e){}
+  if(!h.stoTotal){
+    (async () => {
+      try {
+        if(navigator.storage && navigator.storage.estimate){
+          const e = await navigator.storage.estimate();
+          h.quota = e.quota; h.usage = e.usage || 0;
+          const rawTotal = h.quota ? (h.quota / 0.6) / 1e9 : 128;
+          h.stoTotal = [64, 128, 256, 512].reduce((best, v) => Math.abs(v - rawTotal) < Math.abs(best - rawTotal) ? v : best, 128);
+          state.health = h;
+          renderHealth(h);
+          try { localStorage.setItem('ph_health', JSON.stringify(h)); } catch(err){}
+        }
+      } catch(err){}
+    })();
+  }
+}
+/* the values from the last run, painted before the phone is asked anything */
+function paintHealthCached(){
+  try {
+    const c = JSON.parse(localStorage.getItem('ph_health') || 'null');
+    if(c && c.level != null){ state.health = c; renderHealth(c); return true; }
+  } catch(e){}
+  return false;
 }
 
 function renderHealth(h){
@@ -5063,7 +5079,9 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   buildPad();
   /* the message store is opened in the background: by the time the chat is tapped it is warm */
   try { dbOpen().catch(() => {}); } catch(e){}
-  try { await readHealth(); } catch(e){}
+  /* the last known values go on screen in the same frame, then the phone is asked again */
+  try { paintHealthCached(); } catch(e){}
+  try { readHealth(); } catch(e){}
   setInterval(() => { if(state.screen === 'home') readHealth(); }, 30000);
   /* presence heartbeat: the other side sees "online" only while this app is really visible */
   setInterval(() => { if(!document.hidden && state.token) refreshPresence(); }, 20000);
