@@ -1211,9 +1211,11 @@ function syncJumpBtn(){
   const b = $('#jumpBtn'), l = $('#msgList');
   if(!b || !l) return;
   b.addEventListener('click', () => {
+    stickBottom = true;
     try { l.scrollTo({top: l.scrollHeight, behavior: 'smooth'}); }
     catch(e){ l.scrollTop = l.scrollHeight; }
-    setTimeout(syncJumpBtn, 400);
+    setTimeout(() => { l.scrollTop = l.scrollHeight; syncJumpBtn(); }, 350);
+    setTimeout(() => { l.scrollTop = l.scrollHeight; syncJumpBtn(); }, 900);
   });
   l.addEventListener('scroll', syncJumpBtn, {passive: true});
   window.addEventListener('resize', syncJumpBtn);
@@ -1446,7 +1448,21 @@ function setConn(ok){
   el.style.color = 'var(--amb)';
 }
 
-function scrollBottom(){ const l = $('#msgList'); l.scrollTop = l.scrollHeight; }
+let stickBottom = true;
+function scrollBottom(){
+  const l = $('#msgList'); if(!l) return;
+  stickBottom = true;
+  l.scrollTop = l.scrollHeight;
+  requestAnimationFrame(() => { try { l.scrollTop = l.scrollHeight; } catch(e){} });
+}
+function pinBottom(){
+  if(!stickBottom) return;
+  scrollBottom();
+  [120, 400, 1000, 2200].forEach(ms => setTimeout(() => {
+    if(!stickBottom) return;
+    const l = $('#msgList'); if(l) l.scrollTop = l.scrollHeight;
+  }, ms));
+}
 
 /* a message deleted for everyone disappears here too, with no placeholder */
 function removeMsg(id){
@@ -1958,13 +1974,14 @@ function renderWindow(total){
   const n = Math.min(all.length, Math.max(80, winCount));
   const slice = all.slice(-n);
   slice.forEach(m => addMsg(m, false));
-  scrollBottom();
+  pinBottom();
 }
 async function showOlder(){
   const all = await cacheLoad();
   if(winCount >= all.length) return;
   const list = $('#msgList');
   const before = list.scrollHeight;
+  stickBottom = false;                 /* he is reading back: the repaint must not drag him down */
   winCount += 60;
   renderWindow(all.length);
   const after = list.scrollHeight;
@@ -1972,6 +1989,11 @@ async function showOlder(){
 }
 document.addEventListener('scroll', e => {
   const list = e.target;
+  if(list && list.id === 'msgList'){
+    const away = list.scrollHeight - list.scrollTop - list.clientHeight;
+    if(away > 200) stickBottom = false;
+    if(away < 40) stickBottom = true;
+  }
   if(list && list.id === 'msgList' && list.scrollTop < 30 && !list._loadingOlder){
     list._loadingOlder = true;
     showOlder().finally(() => setTimeout(() => { list._loadingOlder = false; }, 400));
@@ -2288,7 +2310,7 @@ async function pollOnce(){
       if(applyPurge(r.purge)){ state.lastId = 0; }
       for(const m of msgs){ await decMsg(m); addMsg(m, true); state.lastId = Math.max(state.lastId, m.id); }
       localStorage.setItem('ph_last', String(state.lastId));
-      scrollBottom();
+      if(stickBottom) scrollBottom(); else syncJumpBtn();
       if(navigator.vibrate) navigator.vibrate(18);
       markRead();
       setTimeout(() => { try { prefetchMedia(); } catch(e){} }, 600);

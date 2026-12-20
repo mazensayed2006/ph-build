@@ -9,6 +9,7 @@ D1=80ff17ef-b36f-4fe4-be5c-17b98d8f7948
 KV=7352a1c597624d59b3dfacd2082b2ea1
 API=https://api.cloudflare.com/client/v4
 H="Authorization: Bearer $TOK"
+node check.mjs || { echo "== publish blocked by check =="; exit 3; }
 node make_meta.mjs "$ACC" "$D1" "$KV" || exit 2
 echo "== upload $NAME =="
 curl -s -X PUT -H "$H" \
