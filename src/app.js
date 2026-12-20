@@ -1130,6 +1130,26 @@ function pickAvatarFile(){
   inp.click();
 }
 
+/* ---------- the button that takes you back to the newest message ---------- */
+function syncJumpBtn(){
+  const b = $('#jumpBtn'), l = $('#msgList');
+  if(!b || !l) return;
+  const away = (l.scrollHeight - l.scrollTop - l.clientHeight) > 140;
+  b.classList.toggle('hidden', !away);
+}
+(() => {
+  const b = $('#jumpBtn'), l = $('#msgList');
+  if(!b || !l) return;
+  b.addEventListener('click', () => {
+    try { l.scrollTo({top: l.scrollHeight, behavior: 'smooth'}); }
+    catch(e){ l.scrollTop = l.scrollHeight; }
+    setTimeout(syncJumpBtn, 400);
+  });
+  l.addEventListener('scroll', syncJumpBtn, {passive: true});
+  window.addEventListener('resize', syncJumpBtn);
+  setInterval(syncJumpBtn, 1200);
+})();
+
 function openChat(){
   $('#sheet').classList.add('hidden');
   const peerName = state.peer && state.peer.displayName;
@@ -1960,6 +1980,7 @@ function addMsg(m, animate){
   state.msgs[m.id] = m;
   cacheMsgs();
   try { refreshProfileData(); } catch(e){}
+  try { syncJumpBtn(); } catch(e){}
   if(animate){ list.scrollTop = list.scrollHeight; }
 }
 
