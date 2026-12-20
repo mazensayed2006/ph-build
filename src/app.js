@@ -597,7 +597,8 @@ function meCached(){
   try { const o = JSON.parse(localStorage.getItem('ph_me') || 'null'); return (o && o.user) ? o : null; } catch(e){ return null; }
 }
 function meSave(r){
-  try { localStorage.setItem('ph_me', JSON.stringify({user: r.user || state.me, peer: r.peer || state.peer, hasPin: !!r.hasPin, avatar: r.avatar || null})); } catch(e){}
+  const av = (r && r.avatar !== undefined) ? (r.avatar || null) : (state.myAvatar || null);
+  try { localStorage.setItem('ph_me', JSON.stringify({user: (r && r.user) || state.me, peer: (r && r.peer) || state.peer, hasPin: !!(r && r.hasPin), avatar: av})); } catch(e){}
 }
 async function openHidden(){
   if(!state.token){ show('auth'); return; }
@@ -606,7 +607,9 @@ async function openHidden(){
   try {
     const r = await api('/api/me');
     state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+    state.myAvatar = r.avatar || null;
     meSave(r);
+    paintMyAvatar();
   } catch(e){
     /* only a real "session ended" sends him to the sign-in screen; no connection opens the chat
        from this phone's own copy instead */
@@ -1073,6 +1076,7 @@ function openChat(){
   const peerName = state.peer && state.peer.displayName;
   if(peerName) $('#chatPeer').textContent = peerName;
   paintPeerAvatar();
+  paintMyAvatar();
   setChatNative(true);
   show('chat');
   $('#chatStatus').textContent = L('جارٍ الاتصال…','Connecting…');
@@ -4028,7 +4032,9 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
     try {
       const r = await api('/api/me');
       state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+      state.myAvatar = r.avatar || null;
       meSave(r);
+      paintMyAvatar();
     } catch(e){
       /* offline at launch is not a sign-out: only a rejected session is */
       if(e && e.status === 401) logoutLocal();
