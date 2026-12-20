@@ -685,6 +685,8 @@ function paintHealthCached(){
 }
 
 function renderHealth(h){
+  /* temporary: how long the first screen of the app took, from the moment the page started */
+  if(!window.__hTold){ window.__hTold = 1; try { toast('\u23F1 health ' + Math.round(performance.now()) + ' ms'); } catch(e){} }
   const p = clamp(h.level, 0, 100);
   const setTxt = (sel, v, raw) => { const el = $(sel); if(el) el.textContent = raw ? v : ar(String(v)).replace(/\./g, '\u066B'); };
   const setW = (sel, v) => { const el = $(sel); if(el) el.style.width = v; };
