@@ -481,6 +481,116 @@ public class MainActivity extends Activity {
         } catch (Exception e) { leaveApp(); }
     }
 
+    /* ---------- fingerprint / face unlock for the chat lock ----------
+       the biometric only releases this phone's lock screen. it never touches the account, the
+       password or the message keys. the proof of a fingerprint is a key in the phone's own keystore:
+       the system destroys that key the moment a new fingerprint is added, which is exactly when the
+       PIN has to be typed once more before the fingerprint is allowed again. */
+    static final String BIO_ALIAS = "ph_bio_unlock";
+
+    private SharedPreferences bioPrefs() { return getSharedPreferences("ph", 0); }
+    private boolean bioEnabled() { try { return bioPrefs().getBoolean("bio", false); } catch (Throwable t) { return false; } }
+    private void bioSetEnabled(boolean on) { try { bioPrefs().edit().putBoolean("bio", on).apply(); } catch (Throwable t) {} }
+
+    private boolean bioHasHardware() {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.hardware.biometrics.BiometricManager bm =
+                        getSystemService(android.hardware.biometrics.BiometricManager.class);
+                return bm != null && bm.canAuthenticate(
+                        android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS;
+            }
+            if (Build.VERSION.SDK_INT >= 28) {
+                android.hardware.fingerprint.FingerprintManager fm =
+                        (android.hardware.fingerprint.FingerprintManager) getSystemService(FINGERPRINT_SERVICE);
+                return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
+            }
+        } catch (Throwable t) {}
+        return false;
+    }
+
+    private java.security.KeyStore bioStore() throws Exception {
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        return ks;
+    }
+
+    private void bioMakeKey() throws Exception {
+        javax.crypto.KeyGenerator kg = javax.crypto.KeyGenerator.getInstance(
+                android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        kg.init(new android.security.keystore.KeyGenParameterSpec.Builder(BIO_ALIAS,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setUserAuthenticationRequired(true)
+                .setInvalidatedByBiometricEnrollment(true)
+                .build());
+        kg.generateKey();
+    }
+
+    private void bioDropKey() {
+        try {
+            java.security.KeyStore ks = bioStore();
+            if (ks.containsAlias(BIO_ALIAS)) ks.deleteEntry(BIO_ALIAS);
+        } catch (Throwable t) {}
+    }
+
+    /* a cipher that only comes to life once the phone has just seen the fingerprint */
+    private javax.crypto.Cipher bioCipher() throws Exception {
+        javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        java.security.KeyStore ks = bioStore();
+        if (!ks.containsAlias(BIO_ALIAS)) bioMakeKey();
+        javax.crypto.SecretKey k = (javax.crypto.SecretKey) ks.getKey(BIO_ALIAS, null);
+        c.init(javax.crypto.Cipher.ENCRYPT_MODE, k);
+        return c;
+    }
+
+    private void bioReply(final boolean ok, final String why) {
+        runOnUiThread(new Runnable() { public void run() {
+            try {
+                if (web != null) web.evaluateJavascript("window.__phBio && window.__phBio(" + ok + ","
+                        + JSONObject.quote(why == null ? "" : why) + ");", null);
+            } catch (Throwable t) {}
+        }});
+    }
+
+    private void bioShowPrompt() {
+        runOnUiThread(new Runnable() { public void run() {
+            try {
+                if (Build.VERSION.SDK_INT < 28) { bioReply(false, "old"); return; }
+                javax.crypto.Cipher cipher = bioCipher();
+                java.util.concurrent.Executor ex = new java.util.concurrent.Executor() {
+                    public void execute(Runnable r) { runOnUiThread(r); }
+                };
+                android.hardware.biometrics.BiometricPrompt.Builder b =
+                        new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
+                                .setTitle("فتح الدردشة")
+                                .setSubtitle("بصمة الصباع")
+                                .setNegativeButton("استخدم الـPIN", ex, new DialogInterface.OnClickListener() {
+                                    public void onClick(DialogInterface d, int w) { bioReply(false, "cancel"); }
+                                });
+                if (Build.VERSION.SDK_INT >= 30) {
+                    b.setAllowedAuthenticators(
+                            android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK);
+                }
+                b.build().authenticate(new android.hardware.biometrics.BiometricPrompt.CryptoObject(cipher),
+                        new android.os.CancellationSignal(), ex,
+                        new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { bioReply(true, ""); }
+                            public void onAuthenticationFailed() { /* the system shows its own hint */ }
+                            public void onAuthenticationError(int code, CharSequence msg) {
+                                bioReply(false, (code == 10 || code == 13) ? "cancel" : "error");
+                            }
+                        });
+            } catch (android.security.keystore.KeyPermanentlyInvalidatedException e) {
+                bioReply(false, "invalidated");
+            } catch (Throwable t) {
+                bioReply(false, "error");
+            }
+        }});
+    }
+
     public class Bridge {
         /* the chat's encryption key lives behind the Android Keystore: the app keeps only a
            wrapped copy, so nothing outside this app can read it, not even with the files */
@@ -797,6 +907,47 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void stopCam() { }
+
+        @JavascriptInterface
+        public String bioStatus() {
+            try {
+                boolean avail = bioHasHardware();
+                boolean on = bioEnabled();
+                boolean usable = false;
+                if (avail && on) {
+                    try { bioCipher(); usable = true; } catch (Throwable t) { usable = false; }
+                }
+                JSONObject o = new JSONObject();
+                o.put("available", avail);
+                o.put("enabled", on && avail);
+                o.put("invalidated", on && avail && !usable);
+                return o.toString();
+            } catch (Throwable t) {
+                return "{\"available\":false,\"enabled\":false,\"invalidated\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public String bioTurnOn() {
+            try {
+                if (!bioHasHardware()) return "{\"ok\":false,\"why\":\"none\"}";
+                bioDropKey();
+                bioMakeKey();
+                bioSetEnabled(true);
+                return "{\"ok\":true}";
+            } catch (Throwable t) {
+                return "{\"ok\":false,\"why\":\"error\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public String bioTurnOff() {
+            try { bioDropKey(); bioSetEnabled(false); return "{\"ok\":true}"; }
+            catch (Throwable t) { return "{\"ok\":false}"; }
+        }
+
+        @JavascriptInterface
+        public void bioAsk() { bioShowPrompt(); }
 
         /* voice notes recorded by the app itself: no dependence on the WebView's media stack */
         @JavascriptInterface

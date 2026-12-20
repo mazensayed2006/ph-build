@@ -251,6 +251,10 @@ html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
 
 .pinbox{display:flex;flex-direction:column;align-items:center;gap:20px;padding:26px 16px}
 .pinbox b{font-size:16px;font-weight:500}
+/* the fingerprint button under the dots: the icon is a plain svg, so it is sized here */
+.pinbio{display:flex;align-items:center;justify-content:center;gap:8px;margin:-6px 0 2px;width:auto;padding:9px 16px}
+.pinbio .bioic{display:inline-flex;flex:none}
+.pinbio .bioic svg{width:19px;height:19px;display:block}
 .pindots{display:flex;gap:14px;direction:ltr}
 .pindots i{width:12px;height:12px;border-radius:50%;background:var(--track);transition:.15s}
 .pindots i.on{background:var(--acc)}

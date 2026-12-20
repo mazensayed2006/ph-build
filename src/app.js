@@ -23,7 +23,7 @@ const LANG = (() => {
 const EN = LANG === 'en';
 const L = (a, e) => EN ? e : a;
 const LOCALE = EN ? 'en-GB' : 'ar-EG';
-const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متاح ": " GB · free ", " د": " m", " س ": " h ", " ميجابت/ث": " Mbps", "--٪": "--%", "Phone Health 1.4.2 — مراقبة صحة الجهاز": "Phone Health 1.4.2 — device health monitor", "آخر فحص: ": "Last scan: ", "آمن": "Secure", "أدخل اسم المستخدم وكلمة المرور": "Enter username and password", "أدخل رقم PIN": "Enter PIN", "أمس": "Yesterday", "أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.": "Create the sync account. Only two accounts are allowed on this device.", "إخفاء": "Hide", "إدارة الحساب": "Account management", "إدارة حساب الطرف الآخر": "Manage the other account", "إرسال": "Send", "إشعارات عند تغيّر حالة الجهاز": "Alerts when device status changes", "إظهار": "Show", "إعادة الاتصال…": "Reconnecting…", "إعادة ترتيب الذاكرة": "Reordering memory", "إغلاق التطبيقات غير الضرورية": "Closing unnecessary apps", "إلغاء": "Cancel", "إنشاء الحساب": "Create account", "إنشاء حساب جديد": "Create new account", "اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.": "Leave it empty to keep it. On save he signs out and back in with the new password.", "استرجاع القفل": "Recover lock", "اسم الطرف الآخر": "Other person's name", "اسم المستخدم": "Username", "اسم المستخدم الجديد": "New username", "اسمك": "Your name", "اكتب اسم المستخدم الجديد": "Enter the new username", "اكتب اسمك": "Enter your name", "اكتب كلمة المرور الأول": "Type the password first", "اكتمل": "Done", "الأمان": "Security", "الإشعارات غير مدعومة على هذا المتصفح": "Notifications are not supported in this browser", "الإصدار": "Version", "الإعدادات": "Settings", "الاسم الظاهر": "Display name", "الاسم الظاهر (اختياري)": "Display name (optional)", "البطارية": "Battery", "التأكيد لا يطابق": "Confirmation does not match", "التحسين التلقائي": "Auto optimisation", "التخزين": "Storage", "التطبيقات": "Apps", "الجهاز سليم": "Device is healthy", "الحالة العامة": "Overall status", "الحد الأقصى 25 ميجا": "Maximum 25 MB", "الحرارة": "Temperature", "الحساب المرتبط": "Linked account", "الحمل ": "Load ", "الخلفية بتتحفظ على الجهاز ده بس.": "Wallpaper is saved on this device only.", "الذاكرة": "Memory", "الرقم الحالي": "Current PIN", "الرقم السري": "PIN", "الرقم السري (٤-٦ أرقام)": "PIN (4-6 digits)", "الرقم غير صحيح": "Wrong PIN", "الرقم لازم ٤-٦ أرقام": "PIN must be 4-6 digits", "الرقم ماتسجلش صح، جرب تاني": "PIN didn't save correctly, try again", "الشبكة": "Network", "العناية بالجهاز": "Device care", "المزامنة": "Sync", "المساحة مش كافية للصورة": "Not enough space for the image", "المظهر": "Appearance", "المعالج": "Processor", "المكالمات الصوتية هتتضاف في التحديث الجاي": "Voice calls are coming in the next update", "اليوم": "Today", "انتهت الجلسة": "Session expired", "انتهت الجلسة، سجّل الدخول من جديد": "Session expired, sign in again", "تأكيد الرقم": "Confirm PIN", "تأكيد كلمة المرور الجديدة": "Confirm new password", "تحتاج شحن": "Needs charging", "تحديد رقم سري للدردشة": "Set a chat PIN", "تحسين استهلاك البطارية": "Optimising battery use", "تحسين الجهاز": "Optimise device", "تسجيل الخروج": "Sign out", "تسجيل صوتي": "Record voice", "تعذر الاتصال، جرب تاني": "Could not connect, try again", "تعذر قراءة الصورة": "Could not read the image", "تعذّر الإرسال: ": "Send failed: ", "تعذّر الاتصال": "Could not connect", "تعذّر التحميل": "Could not load", "تعذّر الحفظ": "Could not save", "تغيير اسم المستخدم": "Change username", "تغيير الاسم الظاهر": "Change display name", "تغيير رقم قفل الدردشة": "Change chat lock PIN", "تغيير كلمة المرور": "Change password", "تلقائي": "Automatic", "تم": "Done", "تم إلغاء القفل": "Lock removed", "تم إيقاف تنبيهات الجهاز": "Device alerts turned off", "تم الحفظ": "Saved", "تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد": "Saved. He will sign in again with the new password", "تم تحسين الجهاز · تحرير ١٫٢ جيجا من الملفات المؤقتة": "Device optimised · 1.2 GB of cache freed", "تم تغيير اسم المستخدم إلى ": "Username changed to ", "تم تغيير الاسم الظاهر": "Display name changed", "تم تغيير الخلفية": "Wallpaper changed", "تم تغيير كلمة المرور": "Password changed", "تم تفعيل تنبيهات الجهاز": "Device alerts turned on", "تم تفعيل تنبيهات صحة الجهاز": "Device health alerts turned on", "تم تفعيل قفل الدردشة": "Chat lock turned on", "تنبيهات الجهاز": "Device alerts", "تنظيف الملفات المؤقتة يوميًا": "Clean cache daily", "جارٍ الإرسال…": "Sending…", "جارٍ الاتصال…": "Connecting…", "جارٍ الرفع…": "Uploading…", "جارٍ الفحص…": "Checking…", "جارٍ تحسين الجهاز…": "Optimising device…", "جارٍ فحص النظام": "Scanning the system", "جيدة": "Good", "حفظ": "Save", "خلفية الدردشة": "Chat wallpaper", "خيارات": "Options", "داكن": "Dark", "دودل": "Doodle", "ربط الجهاز": "Link device", "رجوع": "Back", "رسالة": "Message", "سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.": "Sign in to sync device data across your devices.", "سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.": "Sign in to sync device health data across your devices.", "سليمة": "OK", "شاومي": "Xiaomi", "شبه ممتلئ": "Almost full", "شكل الواجهة": "Look", "شكل الواجهة: ": "Look: ", "صوتية · ": "Voice · ", "صورة": "Image", "ضغط عالٍ": "High pressure", "ضمن المعدل الطبيعي": "Within normal range", "طبيعية": "Normal", "عن التطبيق": "About", "فاتح": "Light", "فحص الجهاز": "Device scan", "فشل إرسال الصوت": "Voice send failed", "فشل الرفع: ": "Upload failed: ", "قاعدة البيانات": "Database", "قفل الجهاز": "Device lock", "قفل الدردشة برقم سري": "Chat lock with a PIN", "قيد الاستخدام": "In use", "قيد الشحن": "Charging", "كاميرا": "Camera", "كلمة المرور": "Password", "كلمة المرور الجديدة (٨ أحرف على الأقل)": "New password (8 characters or more)", "كلمة المرور الجديدة قصيرة": "New password is too short", "كلمة المرور الحالية": "Current password", "كلمة المرور غير صحيحة": "Wrong password", "كلمة مرور الحساب": "Account password", "كلمة مرور جديدة": "New password", "لا أخطاء": "No errors", "لا توجد تهديدات": "No threats", "لا يمكن الوصول للميكروفون": "Cannot access the microphone", "لديّ حساب بالفعل": "I already have an account", "لم يتم العثور على مشاكل": "No problems found", "لم يتم الفحص بعد": "Not scanned yet", "لم يتم تفعيل الإشعارات": "Notifications were not enabled", "لون": "Colour", "م": "M", "مالك": "Owner", "متبقي ": "Left ", "متزامنة مع الجهاز": "Synced with device", "متصل الآن": "Online now", "متصلة": "Connected", "محدّثة": "Up to date", "محمي": "Protected", "مرتفعة": "High", "مرتفعة قليلًا": "Slightly high", "مرفق": "Attach", "مزامنة": "Sync", "مزامنة الجهاز": "Device sync", "مسح الملفات المؤقتة": "Clearing cache", "مفيش تغيير": "Nothing changed", "مقفل": "Locked", "مكالمة صوتية (قريبًا)": "Voice call (soon)", "مكتملة": "Complete", "ملفات النظام": "System files", "ممتازة": "Excellent", "من أصل ": "of ", "من الجهاز": "From device", "منخفضة": "Low", "منذ آخر إعادة تشغيل": "Since last reboot", "نسخ": "Copy", "نسيت الرقم؟": "Forgot PIN?", "وقت التشغيل": "Uptime", "يتبع إعداد النظام": "Follows system setting", "يتم تحليل مكونات الجهاز…": "Analysing device components…", "يعمل": "Working", "يكتمل الشحن قريبًا": "Charging almost complete", "يمكنك إيقافها من إعدادات المتصفح": "You can turn it off in browser settings", "٤ أرقام على الأقل": "At least 4 digits", "٪": "%", "الملف الشخصي": "Profile", "لا توجد عناصر": "Nothing here", "ميديا": "Media", "ملفات": "Files", "روابط": "Links", "كتم": "Mute", "إلغاء الكتم": "Unmute", "خدمة المراقبة": "Monitoring service", "محتاجة إذن": "Needs permission", "الرسايل بتوصل والتطبيق مقفول": "Messages arrive while the app is closed", "خدمة الطرف التاني": "Other phone service", "محتاجة ضبط": "Needs setup"};
+const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متاح ": " GB · free ", " د": " m", " س ": " h ", " ميجابت/ث": " Mbps", "--٪": "--%", "Phone Health 1.4.2 — مراقبة صحة الجهاز": "Phone Health 1.4.2 — device health monitor", "آخر فحص: ": "Last scan: ", "آمن": "Secure", "أدخل اسم المستخدم وكلمة المرور": "Enter username and password", "أدخل رقم PIN": "Enter PIN", "أمس": "Yesterday", "أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.": "Create the sync account. Only two accounts are allowed on this device.", "إخفاء": "Hide", "إدارة الحساب": "Account management", "إدارة حساب الطرف الآخر": "Manage the other account", "إرسال": "Send", "إشعارات عند تغيّر حالة الجهاز": "Alerts when device status changes", "إظهار": "Show", "إعادة الاتصال…": "Reconnecting…", "إعادة ترتيب الذاكرة": "Reordering memory", "إغلاق التطبيقات غير الضرورية": "Closing unnecessary apps", "إلغاء": "Cancel", "إنشاء الحساب": "Create account", "إنشاء حساب جديد": "Create new account", "اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.": "Leave it empty to keep it. On save he signs out and back in with the new password.", "استرجاع القفل": "Recover lock", "اسم الطرف الآخر": "Other person's name", "اسم المستخدم": "Username", "اسم المستخدم الجديد": "New username", "اسمك": "Your name", "اكتب اسم المستخدم الجديد": "Enter the new username", "اكتب اسمك": "Enter your name", "اكتب كلمة المرور الأول": "Type the password first", "اكتمل": "Done", "الأمان": "Security", "الإشعارات غير مدعومة على هذا المتصفح": "Notifications are not supported in this browser", "الإصدار": "Version", "الإعدادات": "Settings", "الاسم الظاهر": "Display name", "الاسم الظاهر (اختياري)": "Display name (optional)", "البطارية": "Battery", "التأكيد لا يطابق": "Confirmation does not match", "التحسين التلقائي": "Auto optimisation", "التخزين": "Storage", "التطبيقات": "Apps", "الجهاز سليم": "Device is healthy", "الحالة العامة": "Overall status", "الحد الأقصى 25 ميجا": "Maximum 25 MB", "الحرارة": "Temperature", "الحساب المرتبط": "Linked account", "الحمل ": "Load ", "الخلفية بتتحفظ على الجهاز ده بس.": "Wallpaper is saved on this device only.", "الذاكرة": "Memory", "الرقم الحالي": "Current PIN", "الرقم السري": "PIN", "الرقم السري (٤-٦ أرقام)": "PIN (4-6 digits)", "الرقم غير صحيح": "Wrong PIN", "الرقم لازم ٤-٦ أرقام": "PIN must be 4-6 digits", "الرقم ماتسجلش صح، جرب تاني": "PIN didn't save correctly, try again", "الشبكة": "Network", "العناية بالجهاز": "Device care", "المزامنة": "Sync", "المساحة مش كافية للصورة": "Not enough space for the image", "المظهر": "Appearance", "المعالج": "Processor", "المكالمات الصوتية هتتضاف في التحديث الجاي": "Voice calls are coming in the next update", "اليوم": "Today", "انتهت الجلسة": "Session expired", "انتهت الجلسة، سجّل الدخول من جديد": "Session expired, sign in again", "تأكيد الرقم": "Confirm PIN", "تأكيد كلمة المرور الجديدة": "Confirm new password", "تحتاج شحن": "Needs charging", "تحديد رقم سري للدردشة": "Set a chat PIN", "تحسين استهلاك البطارية": "Optimising battery use", "تحسين الجهاز": "Optimise device", "تسجيل الخروج": "Sign out", "تسجيل صوتي": "Record voice", "تعذر الاتصال، جرب تاني": "Could not connect, try again", "تعذر قراءة الصورة": "Could not read the image", "تعذّر الإرسال: ": "Send failed: ", "تعذّر الاتصال": "Could not connect", "تعذّر التحميل": "Could not load", "تعذّر الحفظ": "Could not save", "تغيير اسم المستخدم": "Change username", "تغيير الاسم الظاهر": "Change display name", "تغيير رقم قفل الدردشة": "Change chat lock PIN", "تغيير كلمة المرور": "Change password", "تلقائي": "Automatic", "تم": "Done", "تم إلغاء القفل": "Lock removed", "تم إيقاف تنبيهات الجهاز": "Device alerts turned off", "تم الحفظ": "Saved", "تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد": "Saved. He will sign in again with the new password", "تم تحسين الجهاز · تحرير ١٫٢ جيجا من الملفات المؤقتة": "Device optimised · 1.2 GB of cache freed", "تم تغيير اسم المستخدم إلى ": "Username changed to ", "تم تغيير الاسم الظاهر": "Display name changed", "تم تغيير الخلفية": "Wallpaper changed", "تم تغيير كلمة المرور": "Password changed", "تم تفعيل تنبيهات الجهاز": "Device alerts turned on", "تم تفعيل تنبيهات صحة الجهاز": "Device health alerts turned on", "تم تفعيل قفل الدردشة": "Chat lock turned on", "تنبيهات الجهاز": "Device alerts", "تنظيف الملفات المؤقتة يوميًا": "Clean cache daily", "جارٍ الإرسال…": "Sending…", "جارٍ الاتصال…": "Connecting…", "جارٍ الرفع…": "Uploading…", "جارٍ الفحص…": "Checking…", "جارٍ تحسين الجهاز…": "Optimising device…", "جارٍ فحص النظام": "Scanning the system", "جيدة": "Good", "حفظ": "Save", "خلفية الدردشة": "Chat wallpaper", "خيارات": "Options", "داكن": "Dark", "دودل": "Doodle", "ربط الجهاز": "Link device", "رجوع": "Back", "رسالة": "Message", "سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.": "Sign in to sync device data across your devices.", "سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.": "Sign in to sync device health data across your devices.", "سليمة": "OK", "شاومي": "Xiaomi", "شبه ممتلئ": "Almost full", "شكل الواجهة": "Look", "شكل الواجهة: ": "Look: ", "صوتية · ": "Voice · ", "صورة": "Image", "ضغط عالٍ": "High pressure", "ضمن المعدل الطبيعي": "Within normal range", "طبيعية": "Normal", "عن التطبيق": "About", "فاتح": "Light", "فحص الجهاز": "Device scan", "فشل إرسال الصوت": "Voice send failed", "فشل الرفع: ": "Upload failed: ", "قاعدة البيانات": "Database", "قفل الجهاز": "Device lock", "قفل الدردشة برقم سري": "Chat lock with a PIN", "قيد الاستخدام": "In use", "قيد الشحن": "Charging", "كاميرا": "Camera", "كلمة المرور": "Password", "كلمة المرور الجديدة (٨ أحرف على الأقل)": "New password (8 characters or more)", "كلمة المرور الجديدة قصيرة": "New password is too short", "كلمة المرور الحالية": "Current password", "كلمة المرور غير صحيحة": "Wrong password", "كلمة مرور الحساب": "Account password", "كلمة مرور جديدة": "New password", "لا أخطاء": "No errors", "لا توجد تهديدات": "No threats", "لا يمكن الوصول للميكروفون": "Cannot access the microphone", "لديّ حساب بالفعل": "I already have an account", "لم يتم العثور على مشاكل": "No problems found", "لم يتم الفحص بعد": "Not scanned yet", "لم يتم تفعيل الإشعارات": "Notifications were not enabled", "لون": "Colour", "م": "M", "مالك": "Owner", "متبقي ": "Left ", "متزامنة مع الجهاز": "Synced with device", "متصل الآن": "Online now", "متصلة": "Connected", "محدّثة": "Up to date", "محمي": "Protected", "مرتفعة": "High", "مرتفعة قليلًا": "Slightly high", "مرفق": "Attach", "مزامنة": "Sync", "مزامنة الجهاز": "Device sync", "مسح الملفات المؤقتة": "Clearing cache", "مفيش تغيير": "Nothing changed", "مقفل": "Locked", "مكالمة صوتية (قريبًا)": "Voice call (soon)", "مكتملة": "Complete", "ملفات النظام": "System files", "ممتازة": "Excellent", "من أصل ": "of ", "من الجهاز": "From device", "منخفضة": "Low", "منذ آخر إعادة تشغيل": "Since last reboot", "نسخ": "Copy", "نسيت الرقم؟": "Forgot PIN?", "وقت التشغيل": "Uptime", "يتبع إعداد النظام": "Follows system setting", "يتم تحليل مكونات الجهاز…": "Analysing device components…", "يعمل": "Working", "يكتمل الشحن قريبًا": "Charging almost complete", "يمكنك إيقافها من إعدادات المتصفح": "You can turn it off in browser settings", "٤ أرقام على الأقل": "At least 4 digits", "٪": "%", "الملف الشخصي": "Profile", "لا توجد عناصر": "Nothing here", "ميديا": "Media", "ملفات": "Files", "روابط": "Links", "كتم": "Mute", "إلغاء الكتم": "Unmute", "خدمة المراقبة": "Monitoring service", "محتاجة إذن": "Needs permission", "الرسايل بتوصل والتطبيق مقفول": "Messages arrive while the app is closed", "خدمة الطرف التاني": "Other phone service", "محتاجة ضبط": "Needs setup", "فتح ببصمة الصباع": "Fingerprint unlock", "افتح ببصمة الصباع": "Unlock with fingerprint"};
 function trText(s){
   if(!EN || !s) return s;
   const t = s.trim();
@@ -812,7 +812,52 @@ async function pinLocalCheck(pin){
   } catch(e){ return null; }
 }
 function pinLocalClear(){ try { localStorage.removeItem(PIN_LOCAL); } catch(e){} }
-function showPin(){ pinBuf = ''; renderPinDots(); show('pin'); }
+/* ---------- fingerprint unlock for the chat lock ----------
+   the fingerprint only opens this phone's lock screen: the account, the password and the message
+   keys are untouched. if the phone gains a new fingerprint the keystore key behind this dies, and
+   the PIN is asked once more before the fingerprint is allowed again ("invalidated"). */
+const BIO = {available:false, enabled:false, invalidated:false};
+function bioBridge(){ try { return window.PhoneHealthBridge || null; } catch(e){ return null; } }
+function bioRefresh(){
+  const br = bioBridge();
+  BIO.available = BIO.enabled = BIO.invalidated = false;
+  if(br && typeof br.bioStatus === 'function'){
+    try {
+      const st = JSON.parse(br.bioStatus() || '{}');
+      BIO.available = !!st.available; BIO.enabled = !!st.enabled; BIO.invalidated = !!st.invalidated;
+    } catch(e){}
+  }
+  return BIO;
+}
+function bioCanOpen(){ return BIO.available && BIO.enabled && !BIO.invalidated; }
+function bioRow(){
+  const row = $('#bioBtn'); if(!row) return;
+  if(!BIO.available){ row.classList.add('hidden'); return; }
+  row.classList.remove('hidden');
+  const v = $('#bioVal');
+  if(v) v.textContent = BIO.enabled ? L('مفعّل','On') : (BIO.invalidated ? L('محتاج الرقم السري','Needs the PIN') : L('مش مفعّل','Off'));
+}
+function bioShowButton(){ const b = $('#pinBio'); if(b) b.classList.toggle('hidden', !bioCanOpen()); }
+function bioAsk(){ const br = bioBridge(); if(!br || typeof br.bioAsk !== 'function') return; try { br.bioAsk(); } catch(e){} }
+/* a correct PIN re-makes the key, so the fingerprint works again after a new one was added */
+function bioReArm(){
+  const br = bioBridge();
+  if(!BIO.available || !BIO.invalidated || !br || typeof br.bioTurnOn !== 'function') return;
+  try { br.bioTurnOn(); } catch(e){}
+  bioRefresh(); bioRow(); bioShowButton();
+}
+window.__phBio = function(ok, why){
+  if(ok){ pinBuf = ''; renderPinDots(); toast(L('فتحت بالبصمة','Opened with your fingerprint')); openChat(); return; }
+  if(why === 'invalidated'){
+    bioRefresh(); bioShowButton(); bioRow();
+    toast(L('ضفت بصمة جديدة، اكتب الرقم السري الأول','A new fingerprint was added, type the PIN first'));
+  }
+};
+function showPin(){
+  pinBuf = ''; renderPinDots(); show('pin');
+  bioRefresh(); bioShowButton();
+  if(bioCanOpen()) setTimeout(() => { try { bioAsk(); } catch(e){} }, 220);
+}
 function onPad(k){
   if(k === 'del'){ pinBuf = pinBuf.slice(0, -1); renderPinDots(); return; }
   if(k === 'ok'){ submitPin(); return; }
@@ -827,6 +872,7 @@ async function submitPin(){
   try {
     await api('/api/pin/verify', {method:'POST', json:true, body:{pin: pin}});
     pinLocalSave(pin);                 /* remembered on this phone for the next offline unlock */
+    bioReArm();                        /* a new fingerprint on the phone: the key is made again */
     pinBuf = '';
     openChat();
   } catch(e){
@@ -844,7 +890,7 @@ async function submitPin(){
     }
     /* no answer from the server: check the PIN right here instead of locking him out */
     const local = await pinLocalCheck(pin);
-    if(local === true){ toast(L('فتحت من غير نت','Opened without a connection')); openChat(); return; }
+    if(local === true){ bioReArm(); toast(L('فتحت من غير نت','Opened without a connection')); openChat(); return; }
     if(local === false){
       toast('الرقم غير صحيح');
       if(navigator.vibrate) navigator.vibrate(40);
@@ -1302,6 +1348,7 @@ $('#chatMenu').addEventListener('click', () => {
   const owner = !!(state.me && state.me.isOwner);
   ['#userBtn','#passBtn','#manageBtn','#clearAllBtn'].forEach(sel => { const el = document.querySelector(sel); if(el) el.classList.toggle('hidden', !owner); });
   $('#sheet').classList.remove('hidden');
+  try { bioRefresh(); bioRow(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 $('#sheetAvatar').addEventListener('click', pickAvatar);
@@ -3916,6 +3963,23 @@ $('#pinBtn').addEventListener('click', async () => {
     $('#sheet').classList.add('hidden');
     toast('تم تفعيل قفل الدردشة');
   });
+});
+
+/* fingerprint row in the settings sheet */
+$('#bioBtn') && $('#bioBtn').addEventListener('click', () => {
+  const br = bioBridge();
+  bioRefresh(); bioRow();
+  if(!BIO.available){ toast(L('البصمة مش متاحة على الجهاز ده','Fingerprint is not available on this device')); return; }
+  if(BIO.enabled){
+    try { br.bioTurnOff(); } catch(e){}
+    bioRefresh(); bioRow(); bioShowButton();
+    toast(L('تم إيقاف البصمة','Fingerprint unlock turned off'));
+    return;
+  }
+  let ok = false;
+  try { ok = JSON.parse(br.bioTurnOn() || '{}').ok === true; } catch(e){}
+  bioRefresh(); bioRow(); bioShowButton();
+  toast(ok ? L('تم تفعيل البصمة','Fingerprint unlock turned on') : L('تعذّر تفعيل البصمة','Could not turn the fingerprint on'));
 });
 
 /* display name change */
