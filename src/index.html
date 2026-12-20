@@ -412,6 +412,20 @@
   </div>
 
   <!-- ============ MEDIA EDITOR (before sending) ============ -->
+  <!-- ============ VIDEO PREVIEW: watched, captioned, then sent by hand ============ -->
+  <div class="vidprev hidden" id="vidPrev">
+    <div class="vp-top">
+      <button class="iconbtn" id="vpClose" aria-label="إغلاق">✕</button>
+      <span class="vp-title">فيديو</span>
+      <span class="vp-gap"></span>
+    </div>
+    <div class="vp-stage"><video id="vpVideo" controls playsinline preload="metadata"></video></div>
+    <div class="vp-bottom">
+      <input id="vpCap" type="text" placeholder="إضافة شرح توضيحي…" autocomplete="off">
+      <button class="vpsend" id="vpSend" aria-label="إرسال"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
+    </div>
+  </div>
+
   <div class="editor hidden" id="editor">
     <div class="edcanvas" id="edWrap"><canvas id="edCanvas"></canvas></div>
     <div class="edtop">

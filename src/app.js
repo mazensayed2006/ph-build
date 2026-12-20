@@ -569,6 +569,7 @@ window.phBack = function(){
     /* an open overlay swallows the back press first */
     const overlays = [
       ['searchBar', () => closeSearch()],
+      ['vidPrev', () => vpClose()],
       ['editor', () => edClose()],
       ['galSheet', () => closeGallery()],
       ['camView', () => camStop()],
@@ -3513,6 +3514,35 @@ $('#edSend').addEventListener('click', async () => {
   ed.sending = false;
 });
 
+/* ---------- a video is watched before it goes out ----------
+   the file uploads in the background the moment it is recorded, but nothing is sent until he has
+   seen it and pressed send: the same rule the photos already follow. */
+let vpPending = null;
+function vpOpen(url, meta){
+  const box = $('#vidPrev'); if(!box) return;
+  vpPending = meta || null;
+  const v = $('#vpVideo');
+  try { v.pause(); } catch(e){}
+  v.src = url;
+  const cap = $('#vpCap'); if(cap) cap.value = '';
+  box.classList.remove('hidden');
+  try { const pr = v.play(); if(pr && pr.catch) pr.catch(() => {}); } catch(e){}
+}
+function vpClose(){
+  const box = $('#vidPrev'); if(box) box.classList.add('hidden');
+  const v = $('#vpVideo');
+  if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
+  vpPending = null;
+}
+function vpSend(){
+  const p = vpPending; if(!p) return;
+  const cap = (($('#vpCap') && $('#vpCap').value) || '').trim();
+  vpClose();
+  send('video', {mediaKey: p.key, mediaType: p.type || 'video/mp4', mediaSize: p.size || 0, body: cap || null});
+}
+$('#vpClose') && $('#vpClose').addEventListener('click', vpClose);
+$('#vpSend') && $('#vpSend').addEventListener('click', vpSend);
+
 /* ---------- in-app gallery: the phone's own photos and videos, picked and sent inside the app ---------- */
 let galPending = null;
 function galKind(mime){ return String(mime || '').indexOf('video') === 0 ? 'video' : 'image'; }
@@ -3538,6 +3568,13 @@ window.__phUploaded = function(raw){
     if(ed.open && ed.img){ ed.pendingKey = r.key; return; }   /* the editor is already open on the local copy */
     const t0 = performance.now();
     mediaSrc(r.key).then(u => { edTiming.fetch = Math.round(performance.now() - t0); edOpen(u, r.key, 'image'); });
+    return;
+  }
+  if(p.kind === 'video'){
+    const meta = {key: r.key, type: r.type || p.mime, size: r.size || 0};
+    mediaSrc(r.key).then(u => vpOpen(u, meta)).catch(() => {
+      toast(L('تعذّر فتح الفيديو','Could not open the video'));
+    });
     return;
   }
   send(p.kind, {mediaKey: r.key, mediaType: r.type || p.mime, mediaSize: r.size || 0});

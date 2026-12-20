@@ -33,9 +33,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /* the app's own camera screen, laid out like WhatsApp's: recent media strip, shutter row
-   (flip / shutter / gallery), flash and close on top, and video / photo / video note tabs. */
+   (flip / shutter / gallery), flash and close on top, and two tabs: video and photo. */
 public class CameraActivity extends Activity {
-    private static final int MODE_VIDEO = 0, MODE_PHOTO = 1, MODE_NOTE = 2;
+    private static final int MODE_VIDEO = 0, MODE_PHOTO = 1;
 
     private SurfaceView surface;
     private Camera cam;
@@ -53,7 +53,7 @@ public class CameraActivity extends Activity {
     private int sensorDeg = 90;
     private boolean frontCam = false;
     private String lastDiag = "";
-    private TextView tabVideo, tabPhoto, tabNote;
+    private TextView tabVideo, tabPhoto;
     private TextView timer;
     private LinearLayout tabs;
     private long recT0 = 0;
@@ -186,15 +186,12 @@ public class CameraActivity extends Activity {
         tabbar.setPadding(dp(0), dp(8), dp(0), dp(12));
         tabVideo = mkTab("\u0641\u064A\u062F\u064A\u0648");
         tabPhoto = mkTab("\u0635\u0648\u0631\u0629");
-        tabNote = mkTab("\u0645\u0644\u0627\u062D\u0638\u0629 \u0641\u064A\u062F\u064A\u0648");
         tabVideo.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setMode(MODE_VIDEO); } });
         tabPhoto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setMode(MODE_PHOTO); } });
-        tabNote.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setMode(MODE_NOTE); } });
         LinearLayout.LayoutParams tlp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp2.leftMargin = dp(6); tlp2.rightMargin = dp(6);
         tabbar.addView(tabVideo, tlp2);
         tabbar.addView(tabPhoto, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        tabbar.addView(tabNote, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(tabbar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         setContentView(root);
@@ -241,10 +238,8 @@ public class CameraActivity extends Activity {
         mode = m;
         tabVideo.setBackground(m == MODE_VIDEO ? pill() : null);
         tabPhoto.setBackground(m == MODE_PHOTO ? pill() : null);
-        tabNote.setBackground(m == MODE_NOTE ? pill() : null);
         tabVideo.setTypeface(null, m == MODE_VIDEO ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         tabPhoto.setTypeface(null, m == MODE_PHOTO ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        tabNote.setTypeface(null, m == MODE_NOTE ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 
     private android.graphics.drawable.GradientDrawable pill() {
@@ -520,7 +515,7 @@ public class CameraActivity extends Activity {
     private void startVideo() {
         if (cam == null || recording) return;
         try {
-            File f = outFile(mode == MODE_NOTE ? "n" : "v", ".mp4");
+            File f = outFile("v", ".mp4");
             videoPath = f.getAbsolutePath();
             try { Camera.Parameters cp0 = cam.getParameters(); cp0.setRecordingHint(true); cam.setParameters(cp0); } catch (Exception e) {}
             try { cam.stopPreview(); } catch (Exception e) {}
@@ -574,7 +569,7 @@ public class CameraActivity extends Activity {
             if (!recording) return;
             long s = (System.currentTimeMillis() - recT0) / 1000;
             timer.setText(String.format("%02d:%02d", s / 60, s % 60));
-            long limit = (mode == MODE_NOTE) ? 30 : 120;
+            long limit = 120;
             if (s >= limit) { stopVideo(); return; }
             h.postDelayed(this, 500);
         }
@@ -594,7 +589,7 @@ public class CameraActivity extends Activity {
         }
         cleanupRec();
         try { cam.lock(); Camera.Parameters cp1 = cam.getParameters(); cp1.setRecordingHint(false); cam.setParameters(cp1); } catch (Exception e) {}
-        if (videoPath != null && new File(videoPath).length() > 0) deliver(videoPath, mode == MODE_NOTE ? "note" : "video");
+        if (videoPath != null && new File(videoPath).length() > 0) deliver(videoPath, "video");
         else { setResult(RESULT_CANCELED); finish(); }
     }
 
