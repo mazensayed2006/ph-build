@@ -133,91 +133,130 @@ function setProfSeen(p){
   el.textContent = (p && p.lastSeen) ? fmtSeen(p.lastSeen) : L('غير متصل','Offline');
 }
 
+/* the profile tabs read one list from the server: every picture, clip, voice note, document and
+   link in the whole conversation, from both sides, oldest to newest */
+function profItem(m){
+  return {id: m.id, mediaKey: m.mediaKey, mediaType: m.mediaType, mediaSize: m.mediaSize,
+          body: m.body, at: m.createdAt || m.at || 0, mine: !!m.mine};
+}
+function buildProfData(d){
+  profItems = {
+    media: (d.media || []).map(profItem),
+    files: (d.files || []).map(profItem),
+    links: (d.links || []).map(l => ({url: l.url, at: l.at || 0, id: l.id, mine: !!l.mine}))
+  };
+  profSave();
+  paintProfTab();
+}
+/* the list is kept on the phone too: the tabs open instantly and the server copy only refreshes them */
+function profSave(){
+  try { localStorage.setItem('ph_prof', JSON.stringify(profItems)); } catch(e){}
+}
+function profLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem('ph_prof') || 'null');
+    if(o && Array.isArray(o.media)){ profItems = o; return true; }
+  } catch(e){}
+  return false;
+}
 function buildProf(msgs){
   const media = [], files = [], links = [];
   (msgs || []).forEach(m => {
     if(m.deletedAt) return;
     if(m.mediaKey){
       const t = String(m.mediaType || '');
-      /* pictures, clips and voice notes are media; documents are files */
-      if(/^(image|video|audio)\//.test(t)) media.push(m);
-      else files.push(m);
+      const it = profItem(m);
+      if(/^(image|video|audio)\//.test(t)) media.push(it); else files.push(it);
     }
     if(m.body){
       const found = String(m.body).match(/https?:\/\/[^\s<>"']+/g);
-      if(found) found.forEach(u => links.push({ url: u, at: m.createdAt, id: m.id }));
+      if(found) found.forEach(u => links.push({url: u, at: m.createdAt || 0, id: m.id, mine: !!m.mine}));
     }
   });
-  profItems = { media: media.reverse(), files: files.reverse(), links: links.reverse() };
+  profItems = {media: media.reverse(), files: files.reverse(), links: links.reverse()};
   paintProfTab();
 }
 
-function paintProfTab(){
-  const g = $('#profGrid'); if(!g) return;
-  g.innerHTML = '';
-  const list = profItems[profTab] || [];
-  const empty = $('#profEmpty'); if(empty) empty.classList.toggle('hidden', list.length > 0);
-  g.className = 'profgrid' + (profTab === 'media' ? '' : ' rows');
+function profMonthLabel(ts){
+  try { return new Date(ts).toLocaleDateString(LOCALE, {month: 'long', year: 'numeric'}); } catch(e){ return ''; }
+}
+let profPaint = 0;
+function profTile(m, grid){
   if(profTab === 'media'){
-    list.forEach(m => {
-      const d = document.createElement('button');
-      d.className = 'ptile';
-      if(/^video\//.test(String(m.mediaType || ''))){
-        const v = document.createElement('video');
-        v.src = mediaUrl(m.mediaKey); v.muted = true; v.playsInline = true; v.preload = 'metadata';
-        d.appendChild(v);
-        const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
-      } else if(/^audio\//.test(String(m.mediaType || ''))){
-        d.classList.add('paud');
-        const ic = document.createElement('span'); ic.className = 'paudic'; ic.innerHTML = MIC_SVG; d.appendChild(ic);
-        const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
-      } else {
-        const img = document.createElement('img');
-        img.loading = 'lazy'; img.alt = ''; img.src = mediaUrl(m.mediaKey);
-        d.appendChild(img);
-      }
-      d.addEventListener('click', () => openViewer(m));
-      g.appendChild(d);
-    });
+    const d = document.createElement('button');
+    d.className = 'ptile';
+    const t = String(m.mediaType || '');
+    if(/^video\//.test(t)){
+      const v = document.createElement('video');
+      v.src = mediaUrl(m.mediaKey); v.muted = true; v.playsInline = true; v.preload = 'metadata';
+      d.appendChild(v);
+      const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
+    } else if(/^audio\//.test(t)){
+      d.classList.add('paud');
+      const ic = document.createElement('span'); ic.className = 'paudic'; ic.innerHTML = MIC_SVG; d.appendChild(ic);
+      const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
+    } else {
+      const img = document.createElement('img');
+      img.loading = 'lazy'; img.alt = ''; img.src = mediaUrl(m.mediaKey);
+      d.appendChild(img);
+    }
+    d.addEventListener('click', () => openViewer(m));
+    grid.appendChild(d);
     return;
   }
   if(profTab === 'files'){
-    list.forEach(m => {
-      if(/^audio\//.test(String(m.mediaType || ''))){
-        const row = document.createElement('div');
-        row.className = 'prow pvoice';
-        const vm = document.createElement('span');
-        vm.className = 'vmic vmic-row'; vm.innerHTML = MIC_SVG;
-        row.appendChild(vm);
-        row.appendChild(audioBar(m, {flat: true}));
-        g.appendChild(row);
-        return;
-      }
-      const b = document.createElement('div');
-      b.className = 'prow';
-      const t = String(m.mediaType || '');
-      const nm = /^audio\//.test(t) ? L('تسجيل صوتي','Voice message')
-               : /^image\//.test(t) ? L('صورة','Image')
-               : /^video\//.test(t) ? L('فيديو','Video')
-               : (t.split('/').pop() || L('ملف','File')).toUpperCase();
-      const ic = /^audio\//.test(t) ? '🎙️' : '📄';
-      b.innerHTML = '<span class="pic">' + ic + '</span><span class="ptxt"><b>' +
-        profEsc(nm) + '</b><small dir="ltr">' +
-        profEsc(fmtBytes(m.mediaSize)) + '</small></span>';
-      b.insertAdjacentHTML('beforeend', '<button class="psave" type="button" aria-label="حفظ"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></button>');
-      const sv = b.querySelector('.psave');
-      if(sv) sv.addEventListener('click', ev => { ev.stopPropagation(); saveMediaItem(m); });
-      g.appendChild(b);
-    });
+    const b = document.createElement('div');
+    b.className = 'prow';
+    const t = String(m.mediaType || '');
+    const nm = m.body || (t.split('/').pop() || L('ملف','File')).toUpperCase();
+    b.innerHTML = '<span class="pic">📄</span><span class="ptxt"><b dir="auto">' + profEsc(nm) +
+      '</b><small dir="ltr">' + profEsc(fmtBytes(m.mediaSize)) + '</small></span>';
+    b.insertAdjacentHTML('beforeend', '<button class="psave" type="button" aria-label="حفظ"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/></svg></button>');
+    const sv = b.querySelector('.psave');
+    if(sv) sv.addEventListener('click', ev => { ev.stopPropagation(); saveMediaItem(m); });
+    grid.appendChild(b);
     return;
   }
-  list.forEach(l => {
-    const b = document.createElement('button');
-    b.className = 'prow';
-    b.innerHTML = '<span class="pic">🔗</span><span class="ptxt"><b dir="ltr">' + profEsc(l.url) + '</b></span>';
-    b.addEventListener('click', () => { try { window.open(l.url, '_blank'); } catch(e){} });
-    g.appendChild(b);
+  const b = document.createElement('button');
+  b.className = 'prow';
+  b.innerHTML = '<span class="pic">🔗</span><span class="ptxt"><b dir="ltr">' + profEsc(m.url) + '</b></span>';
+  b.addEventListener('click', () => { try { window.open(m.url, '_blank'); } catch(e){} });
+  grid.appendChild(b);
+}
+function paintProfTab(){
+  const g = $('#profGrid'); if(!g) return;
+  g.className = 'profwrap';
+  g.innerHTML = '';
+  const list = profItems[profTab] || [];
+  const empty = $('#profEmpty'); if(empty) empty.classList.toggle('hidden', list.length > 0);
+  const token = ++profPaint;
+  if(!list.length) return;
+  /* grouped by month, newest first, and drawn in small batches so a long list never hangs */
+  const groups = [];
+  list.forEach(it => {
+    const k = profMonthLabel(it.at || 0);
+    if(!groups.length || groups[groups.length - 1].k !== k) groups.push({k: k, items: []});
+    groups[groups.length - 1].items.push(it);
   });
+  const slots = groups.map(gr => {
+    const sec = document.createElement('section'); sec.className = 'ptgroup';
+    const lab = document.createElement('div'); lab.className = 'ptlabel'; lab.textContent = gr.k;
+    const grid = document.createElement('div'); grid.className = 'profgrid' + (profTab === 'media' ? '' : ' rows');
+    sec.appendChild(lab); sec.appendChild(grid); g.appendChild(sec);
+    return {items: gr.items, grid: grid, i: 0};
+  });
+  const pump = () => {
+    if(token !== profPaint) return;
+    let n = 0;
+    while(n < 24){
+      const s = slots.find(x => x.i < x.items.length);
+      if(!s) return;
+      profTile(s.items[s.i++], s.grid);
+      n++;
+    }
+    setTimeout(pump, 16);
+  };
+  pump();
 }
 
 /* saving is explicit: nothing reaches the gallery or Downloads until the user taps حفظ */
@@ -278,9 +317,8 @@ function refreshProfileData(){
   clearTimeout(profRefreshT);
   profRefreshT = setTimeout(async () => {
     try {
-      const r = await api('/api/thread?since=0&limit=400&tail=1');
-      if(r && r.peer){ state.peerPresence = r.peer; setProfSeen(r.peer); }
-      buildProf((r && r.messages) || []);
+      const r = await api('/api/profile');
+      buildProfData(r || {});
     } catch(e){}
   }, 700);
 }
@@ -294,11 +332,11 @@ async function openProfile(){
     const uEl = $('#profUser'); if(uEl) uEl.textContent = p.username ? '@' + p.username : '—';
     setProfSeen(state.peerPresence);
     refreshMute();
-    paintProfTab();
+    /* what the server already indexed last time is on the phone: the tabs are full before the call */
+    if(!profLoad()) paintProfTab(); else paintProfTab();
     try { const pr = await api('/api/presence'); if(pr && pr.peer){ state.peerPresence = pr.peer; setProfSeen(pr.peer); } } catch(e){}
-    const r = await api('/api/thread?since=0&limit=400&tail=1');
-    if(r && r.peer){ state.peerPresence = r.peer; setProfSeen(r.peer); }
-    buildProf((r && r.messages) || []);
+    const r = await api('/api/profile');
+    buildProfData(r || {});
   } catch(e){}
 }
 

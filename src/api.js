@@ -332,10 +332,20 @@ function ensureSchema(env){
     'CREATE INDEX IF NOT EXISTS idx_msg_upd ON messages (upd_at)',
     'CREATE INDEX IF NOT EXISTS idx_msg_del ON messages (deleted_at)',
     'CREATE INDEX IF NOT EXISTS idx_hidden_user ON msg_hidden (user_id, msg_id)',
-    'CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id)'
+    'CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id)',
+    /* a standing index of what was exchanged: written once when a message arrives, read as is
+       afterwards, so the profile tabs never have to walk the whole conversation again */
+    'CREATE TABLE IF NOT EXISTS attach_index (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, from_user INTEGER NOT NULL, to_user INTEGER NOT NULL, kind TEXT, mime TEXT, name TEXT, size INTEGER, media_key TEXT, created_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS link_index (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, from_user INTEGER NOT NULL, to_user INTEGER NOT NULL, url TEXT NOT NULL, created_at INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS idx_attach_from ON attach_index (from_user, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_attach_to ON attach_index (to_user, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_link_from ON link_index (from_user, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_link_to ON link_index (to_user, created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_attach_msg ON attach_index (msg_id)',
+    'CREATE INDEX IF NOT EXISTS idx_link_msg ON link_index (msg_id)'
   ];
   schemaPromise = (async () => {
-    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '7') return true; } catch(e){}
+    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '8') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -344,7 +354,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '7'); } catch(e){} }
+    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '8'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -352,6 +362,62 @@ function ensureSchema(env){
 
 
 /* ---------- delivery / read / presence ---------- */
+/* ---------- the standing index of attachments and links ---------- */
+function linksIn(body){
+  const found = String(body || '').match(/https?:\/\/[^\s<>"']+/g);
+  return found ? found : [];
+}
+async function indexMessage(env, r){
+  try {
+    if(r.media_key){
+      const kind = /^(image|video|audio)\//.test(String(r.media_type || '')) ? 'media' : 'file';
+      await db(env).prepare('INSERT INTO attach_index (msg_id, from_user, to_user, kind, mime, name, size, media_key, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(r.id, r.from_user, r.to_user, kind, r.media_type || '', r.body || '', r.media_size || 0, r.media_key, r.created_at).run();
+    }
+    for(const u of linksIn(r.body)){
+      await db(env).prepare('INSERT INTO link_index (msg_id, from_user, to_user, url, created_at) VALUES (?,?,?,?,?)')
+        .bind(r.id, r.from_user, r.to_user, u, r.created_at).run();
+    }
+  } catch(e){}
+}
+async function dropIndex(env, id){
+  try { await db(env).prepare('DELETE FROM attach_index WHERE msg_id = ?').bind(id).run(); } catch(e){}
+  try { await db(env).prepare('DELETE FROM link_index WHERE msg_id = ?').bind(id).run(); } catch(e){}
+}
+async function reindexMessage(env, id){
+  try {
+    const r = await db(env).prepare('SELECT id, from_user, to_user, body, media_key, media_type, media_size, created_at, deleted_at FROM messages WHERE id = ?').bind(id).first();
+    await dropIndex(env, id);
+    if(r && !r.deleted_at) await indexMessage(env, r);
+  } catch(e){}
+}
+/* one pass over what is already there, then only new messages are added */
+async function backfillIndex(env){
+  try { if(await env.MEDIA.get('cfg/idx_v1')) return true; } catch(e){}
+  try {
+    const rows = await db(env).prepare('SELECT id, from_user, to_user, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 5000').all();
+    const att = [], lnk = [];
+    for(const r of (rows.results || [])){
+      if(r.media_key){
+        att.push([r.id, r.from_user, r.to_user, /^(image|video|audio)\//.test(String(r.media_type || '')) ? 'media' : 'file',
+                  r.media_type || '', r.body || '', r.media_size || 0, r.media_key, r.created_at]);
+      }
+      for(const u of linksIn(r.body)) lnk.push([r.id, r.from_user, r.to_user, u, r.created_at]);
+    }
+    const chunks = (a, n) => { const o = []; for(let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+    for(const part of chunks(att, 60)){
+      const ph = part.map(() => '(?,?,?,?,?,?,?,?,?)').join(',');
+      await db(env).prepare('INSERT INTO attach_index (msg_id, from_user, to_user, kind, mime, name, size, media_key, created_at) VALUES ' + ph).bind(...part.flat()).run();
+    }
+    for(const part of chunks(lnk, 60)){
+      const ph = part.map(() => '(?,?,?,?,?)').join(',');
+      await db(env).prepare('INSERT INTO link_index (msg_id, from_user, to_user, url, created_at) VALUES ' + ph).bind(...part.flat()).run();
+    }
+    await env.MEDIA.put('cfg/idx_v1', '1');
+  } catch(e){}
+  return true;
+}
+
 function mapMsgRow(r, meId){
   return {
     id: r.id, mine: r.from_user === meId, kind: r.kind, body: r.body,
@@ -553,6 +619,7 @@ async function api(req, env, url){
     if(!ids.length) return j({error: 'bad id'}, 400);
     const ph = ids.map(() => '?').join(',');
     const res = await db(env).prepare('UPDATE messages SET deleted_at = NULL, deleted_by = NULL WHERE id IN (' + ph + ')').bind(...ids).run();
+    for(const one of ids){ try { await reindexMessage(env, one); } catch(e){} }
     return j({ok: true, restored: ids, changes: (res.meta && res.meta.changes) || 0});
   }
 
@@ -885,6 +952,29 @@ async function api(req, env, url){
     return j({messages: messages, updates: updates, removed: removed, t: tq, peer: presence, purge: await purgeAt(env)});
   }
 
+  /* everything exchanged in the thread, for the profile tabs: every picture, clip, voice note,
+     document and link from the first message to the last — not a window of the newest ones */
+  if(p === '/api/profile' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    await backfillIndex(env);
+    const att = await db(env).prepare(
+      'SELECT msg_id, from_user, kind, mime, name, size, media_key, created_at FROM attach_index WHERE (from_user = ? OR to_user = ?) ORDER BY created_at ASC LIMIT 4000')
+      .bind(me.id, me.id).all();
+    const lnk = await db(env).prepare(
+      'SELECT msg_id, from_user, url, created_at FROM link_index WHERE (from_user = ? OR to_user = ?) ORDER BY created_at ASC LIMIT 4000')
+      .bind(me.id, me.id).all();
+    const media = [], files = [], links = [];
+    for(const r of (att.results || [])){
+      const it = {id: r.msg_id, mediaKey: r.media_key, mediaType: r.mime, mediaSize: r.size,
+                  body: r.name, at: r.created_at, mine: r.from_user === me.id};
+      if(r.kind === 'media') media.push(it); else files.push(it);
+    }
+    for(const r of (lnk.results || [])){
+      links.push({url: r.url, at: r.created_at, id: r.msg_id, mine: r.from_user === me.id});
+    }
+    return j({media: media, files: files, links: links, count: media.length + files.length + links.length});
+  }
+
   /* long-poll: returns as soon as something new exists for this user */
   if(p === '/api/wait' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
@@ -1030,6 +1120,8 @@ async function api(req, env, url){
       'INSERT INTO messages (from_user, to_user, kind, body, media_key, media_type, media_size, duration_ms, client_id, created_at, reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
     ).bind(me.id, peer.id, kind, body, b.mediaKey || null, b.mediaType || null, b.mediaSize || null, b.durationMs || null, b.clientId || null, now, parseInt(b.replyTo, 10) || null).run();
     const id = res.meta.last_row_id;
+    await indexMessage(env, {id: id, from_user: me.id, to_user: peer.id, body: body, media_key: b.mediaKey || null,
+      media_type: b.mediaType || null, media_size: b.mediaSize || null, created_at: now});
     const msg = {id: id, mine: true, kind: kind, body: body, mediaKey: b.mediaKey || null,
       mediaType: b.mediaType || null, mediaSize: b.mediaSize || null, durationMs: b.durationMs || null, createdAt: now,
       replyTo: parseInt(b.replyTo, 10) || null};
@@ -1092,6 +1184,7 @@ async function api(req, env, url){
     if(row.deleted_at) return j({error: 'deleted'}, 409);
     const now = Date.now();
     await db(env).prepare('UPDATE messages SET body = ?, edited_at = ?, upd_at = ? WHERE id = ?').bind(body, now, now, id).run();
+    await reindexMessage(env, id);
     return j({ok: true, id: id, body: body, editedAt: now});
   }
 
@@ -1113,6 +1206,7 @@ async function api(req, env, url){
     const now = Date.now();
     /* soft delete: the row, its text and its media stay on the server so it can be restored */
     await db(env).prepare('UPDATE messages SET deleted_at = ?, deleted_by = ?, upd_at = ? WHERE id = ?').bind(now, me.id, now, id).run();
+    await dropIndex(env, id);
     return j({ok: true, id: id, scope: 'all', deletedAt: now});
   }
 
@@ -1127,6 +1221,7 @@ async function api(req, env, url){
     if(!row) return j({error: 'not found'}, 404);
     if(row.from_user !== me.id && row.to_user !== me.id) return j({error: 'forbidden'}, 403);
     await db(env).prepare('UPDATE messages SET media_key = ? WHERE id = ?').bind(key, id).run();
+    await db(env).prepare('UPDATE attach_index SET media_key = ? WHERE msg_id = ?').bind(key, id).run();
     return j({ok: true, id: id, key: key});
   }
 

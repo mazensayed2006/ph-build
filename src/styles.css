@@ -318,6 +318,10 @@ html[dir="ltr"] .battmeta{text-align:right}
 .proftabs{display:flex;gap:6px;padding:0 14px 10px;margin:0 0 10px;border-bottom:1px solid var(--line)}
 .ptab{flex:1;padding:9px 6px;border-radius:11px;background:none;border:0;color:var(--muted);font-size:13.5px}
 .ptab.on{background:var(--acc-soft);color:var(--acc);font-weight:600}
+.profwrap{display:block;padding:0 14px}
+.ptgroup{margin-bottom:12px}
+.ptlabel{font-size:12px;color:var(--muted);font-weight:600;padding:2px 0 6px}
+.ptgroup .profgrid{padding:0}
 .profgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 14px}
 .profgrid.rows{display:flex;flex-direction:column;gap:8px}
 .ptile{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--card);border:0;padding:0}
