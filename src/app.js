@@ -483,7 +483,7 @@ window.__phHome = function(){
     setChatNative(false); show('home');
   } catch(e){}
 };
-setInterval(() => { try { if(!document.querySelector('#scrChat').classList.contains('hidden') || !document.querySelector('#scrSettings').classList.contains('hidden')) paintHealth(); } catch(e){} }, 5000);
+setInterval(() => { try { if(document.hidden) return; if(!document.querySelector('#scrChat').classList.contains('hidden') || !document.querySelector('#scrSettings').classList.contains('hidden')) paintHealth(); } catch(e){} }, 5000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(paintHealth, 800); });
 
 /* background reset that tolerates system overlays (autofill sheet, keyboard, permission dialog):
@@ -1459,10 +1459,33 @@ async function pullRemovals(){
   } catch(e){ return 0; }
 }
 
+/* the older pages, fetched quietly after the chat is already on screen */
+let fillBusy = false;
+async function fillOlderHistory(){
+  if(fillBusy || navigator.onLine === false) return;
+  fillBusy = true;
+  try {
+    let since = 0, guard = 0;
+    while(guard++ < 40){
+      const r = await api('/api/thread?since=' + since + '&limit=400');
+      const ms = r.messages || [];
+      for(const m of ms){ if(!state.msgs[m.id]){ await decMsg(m); state.msgs[m.id] = m; } }
+      if(ms.length) since = ms[ms.length - 1].id;
+      if(ms.length < 400) break;
+      await new Promise(res => setTimeout(res, 30));
+    }
+    try { cacheMsgs(); } catch(e){}
+  } catch(e){} finally { fillBusy = false; }
+}
+
 async function loadThread(){
-  /* deletions first, then this phone's own copy: nothing deleted for everyone is ever painted */
+  const __t0 = performance.now();      /* temporary: the open time is reported on screen */
+  /* the phone's own copy is painted first: opening the chat never waits for the network */
+  if(!$('#msgList').children.length){
+    try { await cacheRender(); } catch(e){}
+  }
+  /* then the deletions this account can see, and the rest of the thread */
   await pullRemovals();
-  if(!$('#msgList').children.length) await cacheRender();
   if(navigator.onLine === false){
     setOnline(false); setConn(false);
     const el = $('#chatStatus');
@@ -1470,8 +1493,10 @@ async function loadThread(){
     return;
   }
   try {
-    /* every message, however many: the thread endpoint pages by id */
-    let since = 0, guard = 0, last = null, fresh = 0;
+    /* from the newest message this phone already has: opening the chat asks for what is new,
+       not for the whole thread over again (that was the wait after a notification) */
+    const hadLocal = Number(state.lastId || 0) > 0;
+    let since = hadLocal ? Number(state.lastId) : 0, guard = 0, last = null, fresh = 0;
     const seen = new Set();
     while(guard++ < 40){
       const r = await api('/api/thread?since=' + since + '&limit=400');
@@ -1484,13 +1509,17 @@ async function loadThread(){
       if(ms.length) since = ms[ms.length - 1].id;
       if(ms.length < 400) break;
     }
-    try { await reconcileCache(seen); } catch(e){}
+    /* only a fetch that started at the beginning can tell what is gone; an incremental one cannot */
+    if(!hadLocal){ try { await reconcileCache(seen); } catch(e){} }
     state.lastId = since || 0;
     state.threadLoaded = true;
     if(state.screen === 'chat') startPolling();
     if(last && last.t) state.chgTs = last.t;
     renderWindow(fresh);
     pendingRender();
+    try { if(state.screen === 'chat') toast('\u23F1 chat ' + Math.round(performance.now() - __t0) + ' ms'); } catch(e){}
+    /* the rest of the history is fetched behind the screen, a page at a time, for the scroll-up */
+    if(hadLocal){ try { fillOlderHistory(); } catch(e){} }
     localStorage.setItem('ph_last', String(state.lastId));
     setConn(true);
     setOnline(true);
@@ -2047,10 +2076,14 @@ async function unpackMsg(rec){
   if(rec.plain) return rec.plain;
   return rec;                       /* older records: the message itself */
 }
+const packedRef = new Map();     /* the object that was last written for each id */
 function cacheMsgs(){
+  /* only what changed: re-sealing the whole thread on every poll was burning the phone */
   Object.keys(state.msgs).forEach(k => {
     const m = state.msgs[k];
-    if(m && typeof m.id === 'number' && !m.local) dirtyIds.add(m.id);
+    if(!m || typeof m.id !== 'number' || m.local) return;
+    if(packedRef.get(m.id) === m) return;
+    dirtyIds.add(m.id);
   });
   if(cacheTimer) return;
   cacheTimer = setTimeout(async () => {
@@ -2066,6 +2099,7 @@ function cacheMsgs(){
       const tx = db.transaction(STORE_MSGS, 'readwrite');
       const st = tx.objectStore(STORE_MSGS);
       recs.forEach(rec => { try { st.put(rec); } catch(e){} });
+      ids.forEach(id => { if(state.msgs[id]) packedRef.set(id, state.msgs[id]); });
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
     } catch(e){}
   }, 400);
@@ -2108,12 +2142,47 @@ async function dbDel(id){
   } catch(e){}
 }
 
+/* the newest slice only: opening the chat decrypts 200 messages, not the whole thread, and the
+   rest of the history is opened behind the screen for the scroll-up that comes later */
+async function cacheLoadRecent(n){
+  try {
+    const db = await dbOpen();
+    const tx = db.transaction(STORE_MSGS, 'readonly');
+    const st = tx.objectStore(STORE_MSGS);
+    const recs = await new Promise((res, rej) => {
+      const out = [];
+      const rq = st.openCursor(null, 'prev');
+      rq.onsuccess = () => {
+        const c = rq.result;
+        if(!c || out.length >= n){ res(out); return; }
+        out.push(c.value);
+        c.continue();
+      };
+      rq.onerror = () => rej(rq.error);
+    });
+    const gone = delKnown();
+    const out = [];
+    for(const rec of recs){
+      const m = await unpackMsg(rec);
+      if(!m || typeof m.id !== 'number') continue;
+      if(m.locked){ m.kind = 'text'; m.body = lockText(); m.enc = true; }
+      if(m.deletedAt || gone.has(Number(m.id))) continue;
+      out.push(m);
+    }
+    return out.sort((a, b) => a.id - b.id);
+  } catch(e){ return []; }
+}
 async function cacheRender(){
-  const cached = await cacheLoad();
-  if(!cached.length) return 0;
-  cached.forEach(m => { state.msgs[m.id] = m; state.lastId = Math.max(state.lastId, m.id); });
-  renderWindow(cached.length);
-  return cached.length;
+  const recent = await cacheLoadRecent(200);
+  if(!recent.length) return 0;
+  recent.forEach(m => { if(!state.msgs[m.id]) state.msgs[m.id] = m; state.lastId = Math.max(state.lastId, m.id); });
+  renderWindow(recent.length);
+  setTimeout(() => {
+    cacheLoad().then(all => {
+      all.forEach(m => { if(!state.msgs[m.id]) state.msgs[m.id] = m; });
+    }).catch(() => {});
+  }, 60);
+  return recent.length;
 }
 
 /* the DOM holds a window of the conversation, not every message ever: hundreds of messages stay fast */
@@ -2482,11 +2551,36 @@ async function checkBuild(){
   } catch(e){}
 }
 const BUILD = (typeof PH_BUILD === 'string') ? PH_BUILD : '';
+/* the push that raises the notification also wakes this page: one poll right now, no waiting */
+try {
+  if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message', e => {
+    const d = e.data || {};
+    if(d.ph !== 'sync') return;
+    try {
+      if(state.token && state.screen === 'chat'){ state.pollFails = 0; if(!state.pollBusy) pollOnce(); }
+      else if(state.token && state.screen === 'home'){ loadThread().catch(() => {}); }
+    } catch(err){}
+  });
+} catch(e){}
 setInterval(checkBuild, 45000);
 setTimeout(checkBuild, 6000);
 document.addEventListener('visibilitychange', () => {
   if(document.hidden && state.updatePending){ state.updatePending = false; phReloadForUpdate(); }
 });
+
+/* back in front of the phone: ask the server right now instead of waiting for the next round */
+function phWake(){
+  if(document.hidden || !state.token) return;
+  if(state.screen !== 'chat') return;
+  try {
+    state.pollFails = 0;
+    if(!state.pollAlive) startPolling();
+    else if(!state.pollBusy) pollOnce();
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) phWake(); });
+window.addEventListener('focus', phWake);
+window.addEventListener('pageshow', phWake);
 
 /* watchdog: if the chat has not heard from the server for a while, restart the poll by itself */
 setInterval(() => {

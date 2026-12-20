@@ -43,8 +43,11 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch(err){ d = {body: e.data ? e.data.text() : ''}; }
   e.waitUntil((async () => {
+    /* a window is already open: it is told at once, so the message lands in the chat in the same
+       breath as the notification instead of waiting for the next round of polling */
     try {
       const cls = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+      for(const c of cls){ try { c.postMessage({ph: 'sync', at: Date.now()}); } catch(err){} }
       if (cls.some(c => c.focused)) return;
     } catch(err){}
     const tag = d.tag || 'ph-chat';
