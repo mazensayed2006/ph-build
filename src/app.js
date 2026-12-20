@@ -2896,11 +2896,15 @@ async function resetServe(){
   try {
     const r = await api('/api/reset', {method: 'GET'});
     const list = (r && r.list) || [];
+    /* the requests are worked out first: several messages can lose the same session at once, and
+       they all have to come back on ONE new session. a separate session per message would leave
+       the other phone able to open only the last one */
+    let sent = [];
+    try { sent = JSON.parse(localStorage.getItem('ph_resent') || '[]'); } catch(e){}
+    const work = [];
     for(const item of list){
       const id = Number(item && item.id);
       if(!id) continue;
-      let sent = [];
-      try { sent = JSON.parse(localStorage.getItem('ph_resent') || '[]'); } catch(e){}
       if(sent.some(x => String(x) === String(id))){ try { await api('/api/reset', {method: 'POST', json: true, body: {ack: id}}); } catch(e){} continue; }
       const m = state.msgs[id];
       if(!m || typeof m.body !== 'string' || !m.body || m.mine !== false){
@@ -2908,17 +2912,24 @@ async function resetServe(){
         try { await api('/api/reset', {method: 'POST', json: true, body: {ack: id}}); } catch(e){}
         continue;
       }
-      const text = m.body;
-      /* a new session: the old one is thrown away and started again from the other phone's bundle */
+      work.push({id: id, text: m.body, kind: m.kind || 'text'});
+    }
+    work.sort((a, b) => a.id - b.id);
+    if(work.length){
+      /* one new session for the whole batch: the old one is thrown away and started again from
+         the other phone's bundle. the first message carries the ephemeral key, the rest follow on
+         the same session in the order they were sent */
       try { const k = await idInit(); const blob = k.blob; if(blob && blob.sess){ delete blob.sess; await idStoreWrite(blob); } } catch(e){}
-      let sealed = null;
-      try { sealed = await ratchetSeal(text); } catch(e){}
-      if(!sealed) continue;                      /* the other phone has no bundle yet: try next time */
-      try {
-        await api('/api/send', {method: 'POST', json: true, body: {kind: m.kind || 'text', body: sealed, resendOf: id}});
-        sent.push(id); localStorage.setItem('ph_resent', JSON.stringify(sent.slice(-100)));
-        await api('/api/reset', {method: 'POST', json: true, body: {ack: id}});
-      } catch(e){}
+      for(const w of work){
+        let sealed = null;
+        try { sealed = await ratchetSeal(w.text); } catch(e){}
+        if(!sealed) continue;                    /* the other phone has no bundle yet: try next time */
+        try {
+          await api('/api/send', {method: 'POST', json: true, body: {kind: w.kind, body: sealed, resendOf: w.id}});
+          sent.push(w.id); localStorage.setItem('ph_resent', JSON.stringify(sent.slice(-100)));
+          await api('/api/reset', {method: 'POST', json: true, body: {ack: w.id}});
+        } catch(e){}
+      }
     }
   } catch(e){}
   resetBusy = false;
@@ -4167,7 +4178,21 @@ async function ratchetOpen(body){
       st = await R.initReceiver(sk, {privJwk: me.blob.spk.priv, pub: me.blob.spk.pub}, msg.h.dh);
       st.peerIk = peer.pub;
     }
-    const text = await R.decrypt(st, msg);
+    let text;
+    try {
+      text = await R.decrypt(st, msg);
+    } catch(e){
+      /* this phone still had a session, but the other side had lost its own and started a new one:
+         a message that carries the ephemeral key brings that new session with it, so it is used
+         here instead of asking for a re-send */
+      if(!msg.e || !me.blob || !me.blob.spk || !me.blob.opk) return null;
+      const peer = await api('/api/keys', {method: 'GET'});
+      if(!peer || !peer.pub) return null;
+      const sk2 = await R.x3dhRespond(me.blob.id.priv, me.blob.spk.priv, me.blob.opk.priv, peer.pub, msg.e);
+      st = await R.initReceiver(sk2, {privJwk: me.blob.spk.priv, pub: me.blob.spk.pub}, msg.h.dh);
+      st.peerIk = peer.pub;
+      text = await R.decrypt(st, msg);
+    }
     await sessSave(st);
     return text;
   } catch(e){ return null; }
