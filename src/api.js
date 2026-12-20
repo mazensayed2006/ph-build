@@ -515,7 +515,10 @@ async function api(req, env, url){
   const m = req.method;
 
   if(p.startsWith('/dl/') && m === 'GET'){
-    const key = 'dl/' + decodeURIComponent(p.slice(4));
+    /* /dl/<token> and /dl/<token>/ and /dl/<token>/phone-health.apk all give the same file */
+    let key = 'dl/' + decodeURIComponent(p.slice(4));
+    key = key.replace(/\/+$/, '');
+    if(!/\/phone-health\.apk$/.test(key)) key = key + '/phone-health.apk';
     const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
     if(!obj || !obj.value) return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
     return new Response(obj.value, {status: 200, headers: {
