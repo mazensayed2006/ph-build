@@ -2416,13 +2416,13 @@ function retryLocal(cid){
 }
 
 $('#sendBtn').addEventListener('click', sendText);
-/* the composer buttons never take the caret out of the message box: without this the keyboard
-   drops as soon as a button is tapped and the box is empty again */
+/* the composer buttons must not take the caret out of the message box, or the keyboard drops
+   as soon as one is tapped. mousedown only: cancelling touchstart would cancel the tap itself
+   and every one of these buttons would stop answering while the keyboard is up. */
 ['#sendBtn','#micBtn','#emojiBtn','#attachBtn','#camBtn'].forEach(sel => {
   const b = document.querySelector(sel);
   if(!b) return;
   b.addEventListener('mousedown', e => { e.preventDefault(); });
-  b.addEventListener('touchstart', e => { if(document.activeElement === $('#textInput')) e.preventDefault(); }, {passive: false});
 });
 $('#textInput').addEventListener('focus', () => { try { if(!$('#textInput').value) syncInputDir(); } catch(e){} });
 $('#textInput').addEventListener('keydown', e => {
