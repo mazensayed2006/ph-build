@@ -4553,6 +4553,20 @@ $('#attachBtn').addEventListener('click', () => { if(attOpen()) closeAttach(); e
 $('#inlineAttBtn').addEventListener('click', () => { if(attOpen()) closeAttach(); else openAttach(); });
 /* tapping the message box takes the panel away and brings the keyboard back, like Signal */
 $('#textInput').addEventListener('focus', () => { if(attOpen()) closeAttach(); });
+/* a tap anywhere on the compose pill is a tap on the field: the attachment keyboard goes away and
+   the caret lands in the box. Signal's input panel closes the same way (InputPanel.java). */
+(() => {
+  const cf = document.querySelector('#composer .cf');
+  if(!cf) return;
+  const grab = e => {
+    if(e && e.target && e.target.closest && e.target.closest('button')) return;
+    if(attOpen()) closeAttach();
+    const ti = $('#textInput');
+    if(ti){ try { ti.focus({preventScroll: true}); } catch(err){ try { ti.focus(); } catch(e2){} } }
+  };
+  cf.addEventListener('touchstart', grab, {passive: true});
+  cf.addEventListener('click', grab);
+})();
 
 /* ---------- the newest pictures and videos, one scrolling row ---------- */
 function attDur(item){
@@ -6211,7 +6225,13 @@ window.__phUploaded = function(raw){
   const p = galPending; galPending = null;
   const spin = document.querySelector('#galGrid .gspin');
   if(spin) spin.remove();
-  if(!r || !r.key){ toast(L('تعذّر رفع الصورة','Could not upload')); return; }
+  if(!r || !r.key){
+    /* the upload died: the tile gets its tap back (the file is still on the phone, nothing was
+       sent), and the error says so instead of leaving a spinner that never stops */
+    try { document.querySelectorAll('.amtile .amspin').forEach(el => el.remove()); } catch(e){}
+    toast(L('تعذّر الرفع، دوس على الصورة تاني للمحاولة','Could not upload - tap the picture to retry'));
+    return;
+  }
   if(!p) return;
   try { closeGallery(); } catch(e){}
   if(p.kind === 'image'){

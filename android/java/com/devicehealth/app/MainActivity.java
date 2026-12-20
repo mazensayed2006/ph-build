@@ -751,6 +751,36 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* the old one-POST upload, kept only as a fallback: the whole file in one request */
+    private String singleUpload(String base, String token, byte[] data, String ct, String nm) {
+        try {
+            java.net.URL url = new java.net.URL(base + "api/upload?name=" + java.net.URLEncoder.encode(nm, "UTF-8"));
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(120000);
+            c.setRequestProperty("Authorization", "Bearer " + token);
+            c.setRequestProperty("content-type", ct);
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(data);
+            os.close();
+            int code = c.getResponseCode();
+            if (code == 200) {
+                java.io.InputStream rs = c.getInputStream();
+                java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
+                byte[] b2 = new byte[65536];
+                int r;
+                while ((r = rs.read(b2)) > 0) rb.write(b2, 0, r);
+                rs.close();
+                return new String(rb.toByteArray(), "UTF-8");
+            }
+            return "{\"error\":\"HTTP " + code + "\",\"status\":" + code + "}";
+        } catch (Exception e) {
+            return "{\"error\":\"upload failed\"}";
+        }
+    }
+
     /* ---------- a tiny loopback server ----------
        the page is https, so it cannot open a file:// path: the phone's own recordings are served to
        the WebView over 127.0.0.1, which is exempt from the mixed-content block. that is what lets
@@ -1201,27 +1231,15 @@ public class MainActivity extends Activity {
                         if (base == null || base.length() == 0) base = BASE;
                         if (!base.endsWith("/")) base = base + "/";
                         String nm = (name == null || name.length() == 0) ? "media" : name;
-                        java.net.URL url = new java.net.URL(base + "api/upload?name=" + java.net.URLEncoder.encode(nm, "UTF-8"));
-                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
-                        c.setRequestMethod("POST");
-                        c.setDoOutput(true);
-                        c.setConnectTimeout(20000);
-                        c.setReadTimeout(120000);
-                        c.setRequestProperty("Authorization", "Bearer " + token);
-                        c.setRequestProperty("content-type", ct);
-                        java.io.OutputStream os = c.getOutputStream();
-                        os.write(data);
-                        os.close();
-                        int code = c.getResponseCode();
-                        if (code == 200) {
-                            java.io.InputStream rs = c.getInputStream();
-                            java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
-                            int r;
-                            while ((r = rs.read(buf)) > 0) rb.write(buf, 0, r);
-                            rs.close();
-                            result = new String(rb.toByteArray(), "UTF-8");
-                        } else {
-                            result = "{\"error\":\"HTTP " + code + "\"}";
+                        upCancelled = false;
+                        /* the file goes up in 2 MB pieces, each retried on its own, with the progress
+                           drawn on screen (uploadChunked). this path used to send the whole file in
+                           one POST: on a weak link that either crawled or died, which is the "could
+                           not upload" he saw. the single POST stays as a fallback for a server that
+                           will not take pieces. */
+                        result = uploadChunked(base, token, data, ct);
+                        if (result == null || result.contains("\"error\"")) {
+                            result = singleUpload(base, token, data, ct, nm);
                         }
                     } catch (Exception e) {
                         result = "{\"error\":\"upload failed\"}";

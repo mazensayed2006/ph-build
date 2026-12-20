@@ -52,7 +52,10 @@ public class CameraActivity extends Activity {
     private boolean recording = false;
     private String videoPath = "";
     private int videoTry = 2;          /* 2 = 1080p, 1 = 720p, 0 = 480p */
-    private String flashMode = Camera.Parameters.FLASH_MODE_OFF;
+    /* the camera opens with the flash ready: auto fires the LED in a dark room and stays out of
+       the way in daylight. it opened set to OFF, and on his phone the flash never lit at all
+       (his report: "the camera does not open with flash"). */
+    private String flashMode = Camera.Parameters.FLASH_MODE_AUTO;
 
     private ImageView flashBtn;
     private TextView timerBtn;          /* shutter delay: off -> 3s -> 10s, like Signal's timer */
@@ -353,6 +356,22 @@ public class CameraActivity extends Activity {
         h.postDelayed(tick, 1000);
     }
 
+    /* the mode the camera will really take: the one asked for when the phone lists it, torch when
+       it does not (torch lights the LED for a photo just as FLASH_MODE_ON does), and off as the
+       last resort. setParameters throws for an unsupported mode and the flash silently stays off,
+       which is what happened before. */
+    private String supportedFlash(Camera.Parameters p, String want) {
+        try {
+            java.util.List<String> sup = p.getSupportedFlashModes();
+            if (sup == null || sup.isEmpty()) return Camera.Parameters.FLASH_MODE_OFF;
+            if (sup.contains(want)) return want;
+            if (!Camera.Parameters.FLASH_MODE_OFF.equals(want) && sup.contains(Camera.Parameters.FLASH_MODE_TORCH))
+                return Camera.Parameters.FLASH_MODE_TORCH;
+            if (sup.contains(Camera.Parameters.FLASH_MODE_AUTO)) return Camera.Parameters.FLASH_MODE_AUTO;
+            return Camera.Parameters.FLASH_MODE_OFF;
+        } catch (Exception e) { return Camera.Parameters.FLASH_MODE_OFF; }
+    }
+
     private void toggleFlash() {
         if (cam == null) return;
         try {
@@ -367,6 +386,7 @@ public class CameraActivity extends Activity {
                 else if (Camera.Parameters.FLASH_MODE_AUTO.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_ON;
                 else flashMode = Camera.Parameters.FLASH_MODE_OFF;
             }
+            flashMode = supportedFlash(p, flashMode);
             p.setFlashMode(flashMode);
             cam.setParameters(p);
             boolean on = !Camera.Parameters.FLASH_MODE_OFF.equals(flashMode);
@@ -507,7 +527,8 @@ public class CameraActivity extends Activity {
                 if (fm != null && fm.contains(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE)) p.setFocusMode(Camera.Parameters.FOCUS_MODE_CONTINUOUS_PICTURE);
                 else if (fm != null && fm.contains(Camera.Parameters.FOCUS_MODE_AUTO)) p.setFocusMode(Camera.Parameters.FOCUS_MODE_AUTO);
             } catch (Exception e) {}
-            try { p.setFlashMode(flashMode); } catch (Exception e) {}
+            try { flashMode = supportedFlash(p, flashMode); p.setFlashMode(flashMode); } catch (Exception e) {}
+            try { if (flashBtn != null) flashBtn.setImageResource(Camera.Parameters.FLASH_MODE_OFF.equals(flashMode) ? R.drawable.cam_flash : R.drawable.cam_flash_on); } catch (Exception e) {}
 
             cam.setParameters(p);
             cam.setDisplayOrientation(previewDegrees());
