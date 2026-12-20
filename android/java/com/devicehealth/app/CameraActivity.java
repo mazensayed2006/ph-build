@@ -5,7 +5,10 @@ import android.content.ContentUris;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.ImageFormat;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.hardware.Camera;
 import android.media.MediaRecorder;
 import android.net.Uri;
@@ -369,9 +372,63 @@ public class CameraActivity extends Activity {
         return new File(dir, prefix + System.currentTimeMillis() + ext);
     }
 
+    /* true when the phone is looking at its owner: that is the camera whose preview is a mirror */
+    private boolean isFront() {
+        try {
+            android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
+            android.hardware.Camera.getCameraInfo(camId, ci);
+            return ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT;
+        } catch (Exception e) { return false; }
+    }
+
+    /* the front preview shows a mirror, but the JPEG comes out the other way round. this turns the
+       saved picture into exactly what he saw: straighten it to upright first, then flip it sideways.
+       the back camera is never touched. */
+    private File mirrorFront(File f) {
+        Bitmap src = null;
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            try { src = BitmapFactory.decodeFile(f.getAbsolutePath(), o); }
+            catch (OutOfMemoryError e1) { o.inSampleSize = 2; src = BitmapFactory.decodeFile(f.getAbsolutePath(), o); }
+            if (src == null) return f;
+            int rot = 0;
+            try {
+                ExifInterface ex = new ExifInterface(f.getAbsolutePath());
+                int or = ex.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+                if (or == ExifInterface.ORIENTATION_ROTATE_90) rot = 90;
+                else if (or == ExifInterface.ORIENTATION_ROTATE_180) rot = 180;
+                else if (or == ExifInterface.ORIENTATION_ROTATE_270) rot = 270;
+            } catch (Throwable t) {}
+            Matrix m = new Matrix();
+            m.postRotate(rot);           /* upright, exactly as the preview stands */
+            m.postScale(-1f, 1f);        /* then the mirror, in that upright picture */
+            Bitmap out = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+            File f2 = new File(f.getParentFile(), "m" + f.getName());
+            FileOutputStream fo = new FileOutputStream(f2);
+            out.compress(Bitmap.CompressFormat.JPEG, 95, fo);
+            fo.flush();
+            fo.close();
+            int ow = out.getWidth(), oh = out.getHeight();
+            try { if (out != src) out.recycle(); } catch (Throwable t) {}
+            try { src.recycle(); } catch (Throwable t) {}
+            /* read the new file back before handing it over: a half-written picture is never sent */
+            BitmapFactory.Options chk = new BitmapFactory.Options();
+            chk.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f2.getAbsolutePath(), chk);
+            if (chk.outWidth == ow && chk.outHeight == oh && chk.outWidth > 0) {
+                try { f.delete(); } catch (Exception e) {}
+                return f2;
+            }
+            try { f2.delete(); } catch (Exception e) {}
+        } catch (Throwable t) {}
+        return f;
+    }
+
     private void shootPhoto() {
         if (cam == null || busy || recording) return;
         busy = true;
+        final boolean front = isFront();
         try {
             /* the JPEG is written with the sensor's own orientation: without this hint the
                picture comes out on its side, exactly like a video without a rotation */
@@ -393,6 +450,7 @@ public class CameraActivity extends Activity {
                         FileOutputStream fo = new FileOutputStream(f);
                         fo.write(data);
                         fo.close();
+                        if (front) f = mirrorFront(f);
                         deliver(f.getAbsolutePath(), "image");
                     } catch (Exception e) {
                         setResult(RESULT_CANCELED);
