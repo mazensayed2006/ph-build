@@ -1,4 +1,4 @@
-const CACHE = 'ph-v39';
+const CACHE = 'ph-v40';
 const MEDIA = 'ph-media-v1';
 const SHELL = ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
   '/ed-pen.png', '/ed-text.png', '/ed-sticker.png', '/ed-crop.png', '/ed-hd.png', '/ed-save.png', '/ed-close.png'];
@@ -29,13 +29,19 @@ self.addEventListener('fetch', e => {
     return;
   }
   if(url.pathname.startsWith('/api/')) return;
-  e.respondWith(
-    fetch(e.request).then(res => {
-      const cp = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, cp)).catch(()=>{});
+  /* the shell is served from the phone at once and refreshed behind the screen: waiting for the
+     network on every launch is what made the app take six seconds to show a screen */
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(e.request);
+    const net = fetch(e.request).then(res => {
+      if(res && res.ok){ try { cache.put(e.request, res.clone()); } catch(err){} }
       return res;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('/')))
-  );
+    }).catch(() => null);
+    if(hit){ e.waitUntil(net); return hit; }
+    const res = await net;
+    return res || (await cache.match('/')) || Response.error();
+  })());
 });
 /* one notification for the whole unread run: the first one alerts, the rest update it in place.
    Nothing is posted while the app is on screen — he can already see it. */

@@ -1484,6 +1484,7 @@ async function loadThread(){
   if(!$('#msgList').children.length){
     try { await cacheRender(); } catch(e){}
   }
+  try { if(state.screen === 'chat') toast('\u23F1 open ' + Math.round(performance.now() - __t0) + ' ms'); } catch(e){}
   /* then the deletions this account can see, and the rest of the thread */
   await pullRemovals();
   if(navigator.onLine === false){
@@ -2173,7 +2174,7 @@ async function cacheLoadRecent(n){
   } catch(e){ return []; }
 }
 async function cacheRender(){
-  const recent = await cacheLoadRecent(200);
+  const recent = await cacheLoadRecent(60);
   if(!recent.length) return 0;
   recent.forEach(m => { if(!state.msgs[m.id]) state.msgs[m.id] = m; state.lastId = Math.max(state.lastId, m.id); });
   renderWindow(recent.length);
@@ -5008,11 +5009,12 @@ applyInsets();
 window.addEventListener('resize', () => setTimeout(applyInsets, 150));
 
 (async function boot(){
+  /* the worker is registered but never waited for: it used to hold the whole screen back */
   if('serviceWorker' in navigator){
-    try { await navigator.serviceWorker.register('/sw.js', {scope: '/'}); } catch(e){}
+    try { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {}); } catch(e){}
   }
   buildPad();
-  await readHealth();
+  try { await readHealth(); } catch(e){}
   setInterval(() => { if(state.screen === 'home') readHealth(); }, 30000);
   /* presence heartbeat: the other side sees "online" only while this app is really visible */
   setInterval(() => { if(!document.hidden && state.token) refreshPresence(); }, 20000);
