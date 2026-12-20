@@ -1013,6 +1013,7 @@ function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); av
       const r = await api('/api/account/avatar', {method: 'POST', json: true, body: {key: up.key}});
       state.myAvatar = r.avatar;
       paintMyAvatar();
+      try { const me = await api('/api/me'); state.me = me.user; state.peer = me.peer; state.myAvatar = me.avatar || r.avatar; meSave(me); paintMyAvatar(); paintPeerAvatar(); } catch(e){}
       avClose();
       toast(L('اتغيرت صورة البروفايل','Profile picture updated'));
     } catch(e){ toast(L('تعذّر تغيير الصورة','Could not change the picture')); }
@@ -1021,6 +1022,8 @@ function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); av
 
 let avPicking = false;
 function pickAvatar(){
+  /* the menu must go first, or it stays on top of the picker and looks frozen */
+  try { $('#sheet').classList.add('hidden'); } catch(e){}
   /* the app's own gallery, the same picker that already works on the phone */
   const br = window.PhoneHealthBridge;
   if(br && typeof br.mediaList === 'function'){
