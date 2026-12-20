@@ -943,10 +943,21 @@ function paintPeerAvatar(){
   paintAvatar($('#chatAvatar'), key, letter);
   paintAvatar($('#profAv'), key, letter);
   paintAvatar($('#mngAv'), key, letter);
+  paintNames();
+}
+function paintNames(){
+  const mine = (state.me && (state.me.displayName || state.me.username)) || '';
+  const theirs = (state.peer && (state.peer.displayName || state.peer.username)) || '';
+  const set = (sel, txt) => { const e = document.querySelector(sel); if(e && txt) e.textContent = txt; };
+  set('#chatPeer', theirs);
+  set('#sheetUser', mine);
+  set('#profName', theirs);
+  set('#mngName', theirs);
 }
 function paintMyAvatar(){
   const letter = ((state.me && (state.me.displayName || state.me.username)) || '—').trim()[0] || '—';
   paintAvatar($('#sheetAvatar'), state.myAvatar || null, letter);
+  paintNames();
 }
 /* pick a picture, shrink it to a square avatar and put it on the server */
 /* ---------- round crop for the profile picture ---------- */
@@ -1029,6 +1040,14 @@ function pickAvatar(){
   if(br && typeof br.mediaList === 'function'){
     avPicking = true;
     try { openGallery(); } catch(e){ avPicking = false; }
+    /* if the app's own gallery did not come up, the system picker still can */
+    setTimeout(() => {
+      const g = $('#galSheet');
+      if(avPicking && (!g || g.classList.contains('hidden'))){
+        avPicking = false;
+        pickAvatarFile();
+      }
+    }, 900);
     return;
   }
   return pickAvatarFile();
