@@ -1,0 +1,1208 @@
+/* Phone Health — API worker (D1 + R2 + Web Push) */
+const enc = new TextEncoder();
+const JH = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};
+const j = (o, s) => new Response(JSON.stringify(o), {status: s || 200, headers: JH});
+
+function b64urlDecode(s){
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = '='.repeat((4 - s.length % 4) % 4);
+  const bin = atob(s + pad);
+  const u = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+function b64urlEncode(buf){
+  const u = new Uint8Array(buf);
+  let s = '';
+  for(let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
+function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+function rndHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n)).buffer); }
+function cat(...arrs){
+  const total = arrs.reduce((a, b) => a + b.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for(const a of arrs){ out.set(a, o); o += a.length; }
+  return out;
+}
+function eq(a, b){
+  if(a.length !== b.length) return false;
+  let r = 0;
+  for(let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+async function sha256hex(str){
+  const d = await crypto.subtle.digest('SHA-256', enc.encode(str));
+  return hex(d);
+}
+
+/* ---------- assets ---------- */
+function asset(path, req){
+  let a = ASSETS[path];
+  if(!a && path === '/index.html') a = ASSETS['/'];
+  if(!a){
+    if(req.headers.get('accept') && req.headers.get('accept').indexOf('text/html') >= 0) a = ASSETS['/'];
+    else return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
+  }
+  const bin = b64urlDecode(a[1]);
+  const headers = {
+    'content-type': a[0],
+    'cache-control': a[2] || 'public, max-age=300',
+    'service-worker-allowed': '/',
+    'referrer-policy': 'no-referrer',
+    'x-content-type-options': 'nosniff'
+  };
+  return new Response(req.method === 'HEAD' ? null : bin, {status: 200, headers});
+}
+
+/* ---------- auth ---------- */
+async function currentUser(req, env){
+  const h = req.headers.get('Authorization') || '';
+  const t = h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+  return sessionUser(env, t);
+}
+async function sessionUser(env, t){
+  if(!t) return null;
+  const row = await db(env).prepare(
+    'SELECT s.expires_at, u.id, u.username, u.display_name, u.app_seen, u.svc_seen, u.alarm_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+  ).bind(t).first();
+  if(!row) return null;
+  if(Number(row.expires_at) < Date.now()) return null;
+  return {id: row.id, username: row.username, displayName: row.display_name, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
+}
+async function makeSession(env, userId){
+  const token = rndHex(32);
+  const exp = Date.now() + 90 * 24 * 3600 * 1000;
+  await db(env).prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
+    .bind(token, userId, Date.now(), exp).run();
+  return token;
+}
+async function hashPass(env, password, salt){
+  return sha256hex(salt + ':' + password);
+}
+
+/* the owner's copy of the member password: sealed with a key derived from the admin secret,
+   never stored as plaintext, never handed to a member session */
+async function pwKey(env){
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('pwenc:' + String(env.ADMIN_KEY || '')));
+  return crypto.subtle.importKey('raw', raw, {name: 'AES-GCM'}, false, ['encrypt', 'decrypt']);
+}
+function u8b64(u8){ let s = ''; for(let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+function b64u8(str){ const bin = atob(String(str)); const u8 = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
+async function pwSeal(env, text){
+  const k = await pwKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k, enc.encode(String(text))));
+  const all = new Uint8Array(iv.length + ct.length);
+  all.set(iv, 0); all.set(ct, iv.length);
+  return u8b64(all);
+}
+async function pwOpen(env, sealed){
+  try {
+    if(!sealed) return null;
+    const k = await pwKey(env);
+    const all = b64u8(sealed);
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: all.slice(0, 12)}, k, all.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch(e){ return null; }
+}
+
+/* ---------- ownership: the first account is the owner; can be pinned in KV ---------- */
+async function purgeAt(env){
+  try { const v = await env.MEDIA.get('cfg/purge'); return Number(v) || 0; } catch(e){ return 0; }
+}
+
+async function ownerName(env){
+  try { const k = await env.MEDIA.get('cfg/owner'); if(k && String(k).trim()) return String(k).trim().toLowerCase(); } catch(e){}
+  const r = await db(env).prepare('SELECT username FROM users ORDER BY id LIMIT 1').first();
+  return r ? String(r.username).toLowerCase() : null;
+}
+async function isOwner(env, me){ return !!me && String(me.username).toLowerCase() === await ownerName(env); }
+
+/* ---------- push ---------- */
+async function vapidAuthHeader(env, endpoint){
+  const aud = new URL(endpoint).origin;
+  const jwk = JSON.parse(env.VAPID_PRIVATE);
+  const key = await crypto.subtle.importKey('jwk', jwk, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  const header = b64urlEncode(enc.encode(JSON.stringify({typ: 'JWT', alg: 'ES256'})));
+  const payload = b64urlEncode(enc.encode(JSON.stringify({
+    aud: aud,
+    exp: Math.floor(Date.now() / 1000) + 12 * 3600,
+    sub: env.VAPID_SUB || 'mailto:phonehealth@example.com'
+  })));
+  const data = enc.encode(header + '.' + payload);
+  const sig = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key, data);
+  return 'vapid t=' + header + '.' + payload + '.' + b64urlEncode(sig) + ', k=' + env.VAPID_PUBLIC;
+}
+
+async function encryptPush(uaPubB64, authB64, payloadBytes){
+  const uaPub = b64urlDecode(uaPubB64);
+  const authSecret = b64urlDecode(authB64);
+  const asKeys = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', asKeys.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+  const ecdh = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: uaKey}, asKeys.privateKey, 256));
+
+  const keyInfo = cat(enc.encode('WebPush: info\0'), uaPub, asPub);
+  const prkKey = await crypto.subtle.importKey('raw', ecdh, 'HKDF', false, ['deriveBits']);
+  const ikm = new Uint8Array(await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: authSecret, info: keyInfo}, prkKey, 256));
+
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const ikmKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  const cek = new Uint8Array(await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: salt, info: enc.encode('Content-Encoding: aes128gcm\0')}, ikmKey, 128));
+  const nonce = new Uint8Array(await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: salt, info: enc.encode('Content-Encoding: nonce\0')}, ikmKey, 96));
+
+  const record = cat(payloadBytes, new Uint8Array([2]));
+  const aesKey = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: nonce, tagLength: 128}, aesKey, record));
+
+  const rs = new Uint8Array(4);
+  new DataView(rs.buffer).setUint32(0, 4096, false);
+  const header = cat(salt, rs, new Uint8Array([asPub.length]), asPub);
+  return cat(header, ct);
+}
+
+async function sendPush(env, sub, payload){
+  const body = await encryptPush(sub.p256dh, sub.auth, enc.encode(JSON.stringify(payload)));
+  const auth = await vapidAuthHeader(env, sub.endpoint);
+  const res = await fetch(sub.endpoint, {
+    method: 'POST',
+    headers: {
+      'Authorization': auth,
+      'TTL': '86400',
+      'Content-Encoding': 'aes128gcm',
+      'Content-Type': 'application/octet-stream',
+      'Urgency': 'high'
+    },
+    body: body
+  });
+  let text = '';
+  if(res.status !== 201 && res.status !== 200){ try { text = (await res.text()).slice(0, 300); } catch(e){} }
+  return {status: res.status, body: text};
+}
+
+function healthText(){
+  const r = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const t = [
+    'البطارية ' + r(62, 94) + '٪ · الأداء مستقر',
+    'البطارية ' + r(62, 94) + '٪ · النظام يعمل بكفاءة',
+    'تنبيه: التخزين ' + r(66, 84) + '٪ ممتلئ',
+    'تم فحص الجهاز · ' + r(1, 3) + ' توصيات',
+    'الحرارة ' + (31 + Math.random() * 5).toFixed(1) + '° · ضمن المعدل الطبيعي',
+    'الذاكرة ' + r(3, 6) + '.' + r(0, 9) + ' جيجا متاحة · الأداء جيد',
+    'تحسين الجهاز مكتمل · تحرير ' + r(1, 9) / 10 + ' جيجا'
+  ];
+  return t[Math.floor(Math.random() * t.length)];
+}
+
+async function pushToUser(env, userId){
+  const rows = await db(env).prepare('SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?').bind(userId).all();
+  const payload = {title: 'Phone Health', body: healthText(), tag: 'ph-chat', url: '/'};
+  const results = [];
+  for(const s of (rows.results || [])){
+    try {
+      const r = await sendPush(env, s, payload);
+      results.push({id: s.id, status: r.status, err: r.body});
+      if(r.status === 404 || r.status === 410){
+        await db(env).prepare('DELETE FROM push_subs WHERE id = ?').bind(s.id).run();
+      }
+    } catch(e){ results.push({id: s.id, status: 0, err: String(e && e.message || e)}); }
+  }
+  return results;
+}
+
+/* ---------- media ---------- */
+function extFor(type){
+  const map = {'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'video/webm': 'webm',
+    'video/mp4': 'mp4', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif'};
+  return map[type] || 'bin';
+}
+
+
+/* ---------- database ----------
+   D1 is the default. When TURSO_URL + TURSO_TOKEN are set the same SQL runs on Turso
+   (libSQL over the Hrana HTTP pipeline), so nothing else in this file changes. */
+function tursoArg(v){
+  if(v === null || v === undefined) return {type: 'null'};
+  if(typeof v === 'number') return Number.isInteger(v) ? {type: 'integer', value: String(v)} : {type: 'float', value: v};
+  if(typeof v === 'boolean') return {type: 'integer', value: v ? '1' : '0'};
+  if(v && v.byteLength !== undefined && typeof v !== 'string'){
+    let bin = '';
+    const u = new Uint8Array(v);
+    for(let i = 0; i < u.length; i++) bin += String.fromCharCode(u[i]);
+    return {type: 'blob', base64: btoa(bin)};
+  }
+  return {type: 'text', value: String(v)};
+}
+function tursoCell(c){
+  if(!c) return null;
+  if(c.type === 'null') return null;
+  if(c.type === 'integer' || c.type === 'float') return Number(c.value);
+  if(c.type === 'text') return c.value;
+  if(c.type === 'blob'){
+    const bin = atob(c.base64 || '');
+    const u = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  return null;
+}
+function tursoStmt(env, sql, args){
+  const exec = async (wantRows) => {
+    const base = String(env.TURSO_URL).trim().replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
+    const res = await fetch(base + '/v2/pipeline', {
+      method: 'POST',
+      headers: {'content-type': 'application/json', 'authorization': 'Bearer ' + env.TURSO_TOKEN},
+      body: JSON.stringify({requests: [
+        {type: 'execute', stmt: {sql: sql, args: (args || []).map(tursoArg), want_rows: !!wantRows}},
+        {type: 'close'}
+      ]})
+    });
+    const txt = await res.text();
+    let d = null;
+    try { d = JSON.parse(txt); } catch(e){ throw new Error('db: ' + String(txt).slice(0, 200)); }
+    const first = (d && d.results && d.results[0]) || null;
+    if(!first) throw new Error('db: empty response');
+    if(first.type === 'error') throw new Error((first.error && first.error.message) || 'db error');
+    const r = (first.response && first.response.result) || {};
+    const cols = (r.cols || []).map(c => c.name);
+    const rows = (r.rows || []).map(row => {
+      const o = {};
+      (row || []).forEach((c, i) => { o[cols[i]] = tursoCell(c); });
+      return o;
+    });
+    return {rows: rows, changes: r.affected_row_count || 0, lastId: Number(r.last_insert_rowid || 0)};
+  };
+  return {
+    bind: function(){ return tursoStmt(env, sql, Array.prototype.slice.call(arguments)); },
+    all: async function(){ const x = await exec(true); return {results: x.rows, meta: {changes: x.changes, last_row_id: x.lastId}}; },
+    first: async function(){ const x = await exec(true); return x.rows.length ? x.rows[0] : null; },
+    run: async function(){ const x = await exec(false); return {results: [], meta: {changes: x.changes, last_row_id: x.lastId}}; }
+  };
+}
+function dbFor(env){
+  if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
+  return env.DB;
+}
+function db(env){
+  if(!env.__db) env.__db = dbFor(env);
+  return env.__db;
+}
+
+/* ---------- schema bootstrap ---------- */
+let schemaPromise = null;
+function ensureSchema(env){
+  if(schemaPromise) return schemaPromise;
+  const stmts = [
+    'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_user INTEGER NOT NULL, to_user INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT, media_key TEXT, media_type TEXT, media_size INTEGER, duration_ms INTEGER, client_id TEXT, created_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS push_subs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL)',
+    'CREATE INDEX IF NOT EXISTS idx_msg_id ON messages (id)',
+    'ALTER TABLE users ADD COLUMN pin_hash TEXT',
+    'ALTER TABLE users ADD COLUMN pin_salt TEXT',
+    'ALTER TABLE messages ADD COLUMN edited_at INTEGER',
+    'ALTER TABLE messages ADD COLUMN deleted_at INTEGER',
+    'ALTER TABLE messages ADD COLUMN delivered_at INTEGER',
+    'ALTER TABLE messages ADD COLUMN read_at INTEGER',
+    'ALTER TABLE messages ADD COLUMN deleted_by INTEGER',
+    'ALTER TABLE users ADD COLUMN app_seen INTEGER',
+    'ALTER TABLE users ADD COLUMN svc_seen INTEGER',
+    'ALTER TABLE users ADD COLUMN pw_enc TEXT',
+    'ALTER TABLE users ADD COLUMN alarm_seen INTEGER',
+    'ALTER TABLE messages ADD COLUMN reply_to INTEGER',
+    'ALTER TABLE messages ADD COLUMN reacted_at INTEGER',
+    'CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
+    'CREATE TABLE IF NOT EXISTS msg_hidden (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
+    'CREATE TABLE IF NOT EXISTS poll_votes (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, opt INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
+    'CREATE TABLE IF NOT EXISTS poll_picks (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, opt INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id, opt))',
+    /* reads cost quota: every hot query below is driven by one of these indexes */
+    'ALTER TABLE messages ADD COLUMN upd_at INTEGER',
+    'ALTER TABLE users ADD COLUMN typing_at INTEGER',
+    'ALTER TABLE users ADD COLUMN peer_id INTEGER',
+    'ALTER TABLE users ADD COLUMN avatar_key TEXT',
+    'ALTER TABLE users ADD COLUMN pin_hash TEXT',
+    'ALTER TABLE users ADD COLUMN pin_salt TEXT',
+    'CREATE INDEX IF NOT EXISTS idx_msg_to ON messages (to_user, id)',
+    'CREATE INDEX IF NOT EXISTS idx_msg_from ON messages (from_user, id)',
+    'CREATE INDEX IF NOT EXISTS idx_msg_upd ON messages (upd_at)',
+    'CREATE INDEX IF NOT EXISTS idx_msg_del ON messages (deleted_at)',
+    'CREATE INDEX IF NOT EXISTS idx_hidden_user ON msg_hidden (user_id, msg_id)',
+    'CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions (user_id)'
+  ];
+  schemaPromise = (async () => {
+    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '7') return true; } catch(e){}
+    let allOk = true;
+    for(const q of stmts){
+      try { await db(env).prepare(q).run(); }
+      catch(e){
+        const msg = String(e && e.message || '');
+        if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
+      }
+    }
+    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '7'); } catch(e){} }
+    return true;
+  })();
+  return schemaPromise;
+}
+
+
+/* ---------- delivery / read / presence ---------- */
+function mapMsgRow(r, meId){
+  return {
+    id: r.id, mine: r.from_user === meId, kind: r.kind, body: r.body,
+    mediaKey: r.media_key, mediaType: r.media_type, mediaSize: r.media_size,
+    durationMs: r.duration_ms, createdAt: r.created_at,
+    editedAt: r.edited_at || null, deletedAt: r.deleted_at || null,
+    deliveredAt: r.delivered_at || null, readAt: r.read_at || null,
+    replyTo: r.reply_to || null,
+    reactedAt: r.reacted_at || null
+  };
+}
+
+const MSG_COLS = 'id, from_user, kind, body, media_key, media_type, media_size, duration_ms, created_at, edited_at, deleted_at, delivered_at, read_at, reply_to, reacted_at';
+
+async function touchPresence(env, me, kind){
+  const now = Date.now();
+  try {
+    if(kind === 'svc'){
+      if(now - (Number(me.svcSeen) || 0) < 20000) return;
+      await db(env).prepare('UPDATE users SET svc_seen = ? WHERE id = ?').bind(now, me.id).run();
+      me.svcSeen = now;
+    } else if(kind === 'alarm'){
+      if(now - (Number(me.alarmSeen) || 0) < 60000) return;
+      await db(env).prepare('UPDATE users SET alarm_seen = ? WHERE id = ?').bind(now, me.id).run();
+      me.alarmSeen = now;
+    } else {
+      if(now - (Number(me.appSeen) || 0) < 10000) return;
+      await db(env).prepare('UPDATE users SET app_seen = ? WHERE id = ?').bind(now, me.id).run();
+      me.appSeen = now;
+    }
+  } catch(e){}
+}
+
+/* who this account talks to: an explicit pairing when the row has one,
+   otherwise the only other account on the server */
+async function peerRow(env, meId, cols){
+  const c = cols || 'id, username, display_name';
+  try {
+    const me = await db(env).prepare('SELECT peer_id FROM users WHERE id = ?').bind(meId).first();
+    if(me && me.peer_id){
+      const p = await db(env).prepare('SELECT ' + c + ' FROM users WHERE id = ?').bind(me.peer_id).first();
+      if(p) return p;
+    }
+  } catch(e){}
+  return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(meId).first();
+}
+
+async function peerPresence(env, meId){
+  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
+  if(!row) return null;
+  const now = Date.now();
+  const seen = Number(row.app_seen) || 0;
+  return {avatar: row.avatar_key || null, online: (now - seen) < 70000, lastSeen: seen || null, seenRecently: (now - (Number(row.svc_seen) || 0)) < 90000, alarmSeen: Number(row.alarm_seen) || 0, typingAt: Number(row.typing_at) || 0};
+}
+
+async function attachReplies(env, meId, msgs){
+  try {
+    const ids = Array.from(new Set((msgs || []).filter(m => m.replyTo).map(m => m.replyTo)));
+    if(!ids.length) return msgs;
+    const rows = await db(env).prepare('SELECT id, from_user, kind, body, deleted_at FROM messages WHERE id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all();
+    const map = {};
+    (rows.results || []).forEach(r => { map[r.id] = {id: r.id, kind: r.kind, body: r.body, mine: r.from_user === meId, deleted: !!r.deleted_at}; });
+    (msgs || []).forEach(m => { if(m.replyTo) m.reply = map[m.replyTo] || null; });
+  } catch(e){}
+  return msgs;
+}
+
+async function attachReactions(env, meId, msgs){
+  try {
+    const ids = (msgs || []).map(m => m.id).filter(n => typeof n === 'number' && n > 0);
+    if(!ids.length) return msgs;
+    const rows = await db(env).prepare('SELECT msg_id, user_id, emoji FROM reactions WHERE msg_id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all();
+    const by = {};
+    (rows.results || []).forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
+    (msgs || []).forEach(m => {
+      const list = by[m.id] || [];
+      const counts = {}; let mine = null;
+      list.forEach(r => { counts[r.emoji] = (counts[r.emoji] || 0) + 1; if(r.user_id === meId) mine = r.emoji; });
+      m.reactions = Object.keys(counts).map(e => ({e: e, n: counts[e], mine: e === mine}));
+    });
+  } catch(e){}
+  return msgs;
+}
+
+/* a poll message carries its own tally: votes per option plus the viewer's own pick */
+async function attachPolls(env, meId, msgs){
+  try {
+    const polls = (msgs || []).filter(m => m.kind === 'poll' && m.id);
+    if(!polls.length) return msgs;
+    const ids = polls.map(m => m.id);
+    const rows = await db(env).prepare('SELECT msg_id, user_id, opt FROM poll_picks WHERE msg_id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all();
+    const by = {};
+    (rows.results || []).forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
+    polls.forEach(m => {
+      let n = 0;
+      try { n = (JSON.parse(m.body || '{}').o || []).length; } catch(e){}
+      const votes = new Array(n).fill(0);
+      const mine = [];
+      (by[m.id] || []).forEach(r => {
+        if(r.opt >= 0 && r.opt < n) votes[r.opt] += 1;
+        if(r.user_id === meId && r.opt >= 0 && r.opt < n) mine.push(r.opt);
+      });
+      mine.sort((a, b) => a - b);
+      m.votes = votes;
+      m.myVotes = mine;
+      m.myVote = mine.length ? mine[0] : -1;
+    });
+  } catch(e){}
+  return msgs;
+}
+
+async function markDelivered(env, meId, msgs){
+  const ids = (msgs || []).filter(m => !m.mine && !m.deliveredAt).map(m => m.id);
+  if(!ids.length) return;
+  try {
+    const now = Date.now();
+    await db(env).prepare('UPDATE messages SET delivered_at = ?, upd_at = ? WHERE id IN (' + ids.map(() => '?').join(',') + ') AND to_user = ? AND delivered_at IS NULL')
+      .bind(now, now, ...ids, meId).run();
+  } catch(e){}
+}
+
+async function allRows(env, sql, binds){
+  try { return await db(env).prepare(sql).bind(...binds).all(); }
+  catch(e){
+    try { return await db(env).prepare(sql.replace(/ INDEXED BY \w+/, '')).bind(...binds).all(); }
+    catch(e2){ throw e2; }
+  }
+}
+
+async function hiddenSet(env, meId){
+  try {
+    const r = await db(env).prepare('SELECT msg_id FROM msg_hidden WHERE user_id = ? LIMIT 500').bind(meId).all();
+    return new Set((r.results || []).map(x => x.msg_id));
+  } catch(e){ return new Set(); }
+}
+
+async function updatesSince(env, meId, t){
+  if(!(t > 0)) return [];
+  /* driven by idx_msg_upd: only the rows that actually changed are read */
+  const up = await allRows(env,
+    'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at > ? AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at ASC LIMIT 200',
+    [t, meId, meId]);
+  return await attachReactions(env, meId, (up.results || []).map(r => mapMsgRow(r, meId)));
+}
+
+/* ids removed since the cursor: the client drops those bubbles, no placeholder */
+async function removedSince(env, meId, t){
+  /* on the very first poll of a session t is 0: hand back the deletions this account can see,
+     so anything removed while the app was closed disappears instead of living on in the local copy */
+  const r = await allRows(env,
+    (t > 0)
+      ? 'SELECT id FROM messages INDEXED BY idx_msg_del WHERE deleted_at > ? AND (from_user = ? OR to_user = ?) ORDER BY deleted_at ASC LIMIT 200'
+      : 'SELECT id FROM messages INDEXED BY idx_msg_del WHERE deleted_at IS NOT NULL AND (from_user = ? OR to_user = ?) ORDER BY deleted_at DESC LIMIT 200',
+    (t > 0) ? [t, meId, meId] : [meId, meId]);
+  return (r.results || []).map(x => x.id);
+}
+
+/* ---------- API ---------- */
+async function api(req, env, url){
+  const p = url.pathname;
+  const m = req.method;
+
+  if(p.startsWith('/dl/') && m === 'GET'){
+    const key = 'dl/' + decodeURIComponent(p.slice(4));
+    const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+    if(!obj || !obj.value) return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
+    return new Response(obj.value, {status: 200, headers: {
+      'content-type': 'application/vnd.android.package-archive',
+      'content-disposition': 'attachment; filename="phone-health.apk"',
+      'content-length': String(obj.value.byteLength),
+      'cache-control': 'no-store'
+    }});
+  }
+
+  if(p === '/api/admin/apk' && m === 'POST'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const token = url.searchParams.get('token') || '';
+    if(!/^[a-z0-9]{16,64}$/.test(token)) return j({error: 'bad token'}, 400);
+    const buf = await req.arrayBuffer();
+    if(!buf.byteLength || buf.byteLength > 60 * 1024 * 1024) return j({error: 'bad size'}, 400);
+    await env.MEDIA.put('dl/' + token + '/phone-health.apk', buf, {metadata: {ct: 'application/vnd.android.package-archive'}});
+    return j({ok: true, size: buf.byteLength, path: '/dl/' + token + '/phone-health.apk'});
+  }
+
+  if(p === '/api/admin/deleted' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const rows = await db(env).prepare('SELECT id, from_user, to_user, kind, body, media_key, created_at, deleted_at, deleted_by FROM messages WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 200').all();
+    return j({deleted: rows.results || []});
+  }
+
+  if(p === '/api/admin/restore' && m === 'POST'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const b = await req.json().catch(() => ({}));
+    const ids = Array.isArray(b.ids) ? b.ids.map(x => parseInt(x, 10)).filter(x => x > 0)
+      : [parseInt(b.id, 10) || 0].filter(x => x > 0);
+    if(!ids.length) return j({error: 'bad id'}, 400);
+    const ph = ids.map(() => '?').join(',');
+    const res = await db(env).prepare('UPDATE messages SET deleted_at = NULL, deleted_by = NULL WHERE id IN (' + ph + ')').bind(...ids).run();
+    return j({ok: true, restored: ids, changes: (res.meta && res.meta.changes) || 0});
+  }
+
+  if(p === '/api/admin/users' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const rows = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
+    return j({owner: await ownerName(env), users: rows.results || []});
+  }
+
+  if(p === '/api/admin/user' && m === 'POST'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const b = await req.json().catch(() => ({}));
+    const uname = String(b.username || '').trim().toLowerCase();
+    if(!uname) return j({error: 'username required'}, 400);
+    const row = await db(env).prepare('SELECT id, username FROM users WHERE username = ?').bind(uname).first();
+    if(!row) return j({error: 'no such user'}, 404);
+    const out = {id: row.id, username: row.username};
+    if(b.newUsername !== undefined){
+      const nu = String(b.newUsername || '').trim().toLowerCase();
+      if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'bad username'}, 400);
+      const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(nu, row.id).first();
+      if(taken) return j({error: 'username taken'}, 409);
+      await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, row.id).run();
+      if(await ownerName(env) === String(row.username).toLowerCase()){
+        try { await env.MEDIA.put('cfg/owner', nu); } catch(e){}
+      }
+      out.username = nu;
+    }
+    if(b.newPassword !== undefined){
+      const pw = String(b.newPassword || '');
+      if(pw.length < 8) return j({error: 'short password'}, 400);
+      const salt = rndHex(16);
+      const hash = await hashPass(env, pw, salt);
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').bind(salt, hash, row.id).run();
+      await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.id).run();
+      out.passwordChanged = true;
+    }
+    if(b.displayName !== undefined){
+      const dn = String(b.displayName || '').trim().slice(0, 40);
+      if(!dn) return j({error: 'bad display name'}, 400);
+      await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(dn, row.id).run();
+      out.displayName = dn;
+    }
+    return j({ok: true, user: out});
+  }
+
+  if(p === '/api/admin/owner' && m === 'POST'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const b = await req.json().catch(() => ({}));
+    const uname = String(b.username || '').trim().toLowerCase();
+    if(!uname) return j({error: 'username required'}, 400);
+    const row = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(uname).first();
+    if(!row) return j({error: 'no such user'}, 404);
+    await env.MEDIA.put('cfg/owner', uname);
+    return j({ok: true, owner: uname});
+  }
+
+  if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : '')});
+
+  /* every api call is safe to serve only once the columns and indexes exist */
+  if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
+
+  if(p === '/api/push/key' && m === 'GET') return j({key: env.VAPID_PUBLIC});
+
+  if(p === '/api/admin/reset' && m === 'POST'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const mode = url.searchParams.get('mode') || 'all';
+    await db(env).prepare('DELETE FROM messages').run();
+    if(mode !== 'messages'){
+      await db(env).prepare('DELETE FROM sessions').run();
+      await db(env).prepare('DELETE FROM push_subs').run();
+      await db(env).prepare('DELETE FROM users').run();
+    }
+    return j({ok: true, mode: mode});
+  }
+
+  if(p === '/api/register' && m === 'POST'){
+    const b = await req.json().catch(() => ({}));
+    const username = String(b.username || '').trim().toLowerCase();
+    const password = String(b.password || '');
+    const displayName = String(b.displayName || username).slice(0, 40);
+    if(!/^[a-z0-9_.-]{3,24}$/.test(username)) return j({error: 'اسم مستخدم غير صالح'}, 400);
+    if(password.length < 8) return j({error: 'كلمة المرور قصيرة'}, 400);
+    const cnt = await db(env).prepare('SELECT COUNT(*) AS n FROM users').first();
+    if(Number(cnt.n) >= 2) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
+    const salt = rndHex(16);
+    const hash = await hashPass(env, password, salt);
+    let res;
+    try {
+      res = await db(env).prepare('INSERT INTO users (username, display_name, salt, hash, created_at) VALUES (?,?,?,?,?)')
+        .bind(username, displayName, salt, hash, Date.now()).run();
+    } catch(e){ return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409); }
+    const id = res.meta.last_row_id;
+    const token = await makeSession(env, id);
+    return j({token: token, user: {id: id, username: username, displayName: displayName}});
+  }
+
+  if(p === '/api/login' && m === 'POST'){
+    const b = await req.json().catch(() => ({}));
+    const username = String(b.username || '').trim().toLowerCase();
+    const password = String(b.password || '');
+    const row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE username = ?').bind(username).first();
+    if(!row) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
+    const hash = await hashPass(env, password, row.salt);
+    if(!eq(hash, row.hash)) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
+    const token = await makeSession(env, row.id);
+    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name}});
+  }
+
+  const me = await currentUser(req, env);
+  const ck = url.searchParams.get('k');
+  const clientKind = (ck === 'svc') ? 'svc' : (ck === 'alarm' ? 'alarm' : 'app');
+  if(me && p !== '/api/me') await touchPresence(env, me, clientKind);
+
+  /* the profile picture: a picture key, the same for both phones */
+  if(p === '/api/account/avatar' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const key = String(b.key || '').slice(0, 200);
+    await db(env).prepare('UPDATE users SET avatar_key = ? WHERE id = ?').bind(key || null, me.id).run();
+    return j({ok: true, avatar: key || null});
+  }
+
+  if(p === '/api/me' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const peer = await peerRow(env, me.id, 'id, username, display_name, avatar_key');
+    const mineRow = await db(env).prepare('SELECT avatar_key FROM users WHERE id = ?').bind(me.id).first();
+    const pinRow = await db(env).prepare('SELECT pin_hash FROM users WHERE id = ?').bind(me.id).first();
+    return j({user: {id: me.id, username: me.username, displayName: me.displayName, isOwner: await isOwner(env, me)},
+      hasPin: !!(pinRow && pinRow.pin_hash),
+      avatar: (mineRow && mineRow.avatar_key) || null,
+      peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
+  }
+
+  if(p === '/api/logout' && m === 'POST'){
+    if(me) await db(env).prepare('DELETE FROM sessions WHERE token = ?').bind(me.token).run();
+    return j({ok: true});
+  }
+
+  if(p === '/api/account/display' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const name = String(b.displayName || '').trim().slice(0, 40);
+    if(!name) return j({error: 'اكتب الاسم'}, 400);
+    await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(name, me.id).run();
+    const pn = String(b.peerName || '').trim().slice(0, 40);
+    if(pn){
+      const peer = await peerRow(env, me.id);
+      if(peer) await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(pn, peer.id).run();
+    }
+    return j({ok: true, displayName: name, peerName: pn || null});
+  }
+
+  if(p === '/api/account/username' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'تغيير اسم المستخدم من حساب المالك فقط'}, 403);
+    const b = await req.json().catch(() => ({}));
+    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    const cur = await hashPass(env, String(b.current || ''), row.salt);
+    if(!eq(cur, row.hash)) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
+    const uname = String(b.username || '').trim().toLowerCase();
+    if(!/^[a-z0-9_.-]{3,24}$/.test(uname)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
+    const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(uname, me.id).first();
+    if(taken) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+    await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(uname, me.id).run();
+    try { await env.MEDIA.put('cfg/owner', uname); } catch(e){}
+    return j({ok: true, username: uname});
+  }
+
+  if(p === '/api/manage/peer' && (m === 'GET' || m === 'POST')){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+    const peer = await peerRow(env, me.id, 'id, username, display_name, pw_enc, app_seen, svc_seen, alarm_seen');
+    if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
+    const out = {id: peer.id, username: peer.username, displayName: peer.display_name,
+                 password: await pwOpen(env, peer.pw_enc),
+                 appSeen: Number(peer.app_seen) || 0, svcSeen: Number(peer.svc_seen) || 0, alarmSeen: Number(peer.alarm_seen) || 0};
+    if(m === 'GET') return j({peer: out});
+    const b = await req.json().catch(() => ({}));
+    let relogin = false;
+    if(b.newUsername !== undefined){
+      const nu = String(b.newUsername || '').trim().toLowerCase();
+      if(nu !== peer.username){
+        if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
+        const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(nu, peer.id).first();
+        if(taken) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+        await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, peer.id).run();
+        out.username = nu;
+      }
+    }
+    if(b.displayName !== undefined){
+      const dn = String(b.displayName || '').trim().slice(0, 40);
+      if(!dn) return j({error: 'اكتب الاسم'}, 400);
+      if(dn !== peer.display_name){
+        await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(dn, peer.id).run();
+        out.displayName = dn;
+      }
+    }
+    if(b.newPassword){
+      const pw = String(b.newPassword);
+      if(pw.length < 8) return j({error: 'كلمة المرور قصيرة (٨ أحرف على الأقل)'}, 400);
+      const salt = rndHex(16);
+      const hash = await hashPass(env, pw, salt);
+      const sealed = await pwSeal(env, pw);
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, pw_enc = ? WHERE id = ?').bind(salt, hash, sealed, peer.id).run();
+      await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
+      out.password = pw;
+      relogin = true;
+    }
+    return j({ok: true, peer: out, relogin: relogin});
+  }
+
+  if(p === '/api/pin/set' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const pin = normPin(b.pin);
+    if(!/^[0-9]{4,6}$/.test(pin)) return j({error: 'الرقم السري لازم ٤-٦ أرقام'}, 400);
+    const row = await db(env).prepare('SELECT pin_hash, pin_salt, salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    if(row && row.pin_hash){
+      const old = normPin(b.old_pin);
+      const okOld = /^[0-9]{4,6}$/.test(old) && eq(await hashPass(env, old, row.pin_salt), row.pin_hash);
+      if(!okOld){
+        const pw = String(b.current || '');
+        const okPw = pw && eq(await hashPass(env, pw, row.salt), row.hash);
+        if(!okPw) return j({error: 'الرقم الحالي غير صحيح'}, 403);
+      }
+    }
+    const salt = rndHex(16);
+    const hash = await hashPass(env, pin, salt);
+    await db(env).prepare('UPDATE users SET pin_salt = ?, pin_hash = ? WHERE id = ?').bind(salt, hash, me.id).run();
+    return j({ok: true, hasPin: true});
+  }
+
+  if(p === '/api/pin/verify' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const row = await db(env).prepare('SELECT pin_hash, pin_salt FROM users WHERE id = ?').bind(me.id).first();
+    if(!row || !row.pin_hash) return j({ok: true, hasPin: false});
+    const pin = normPin(b.pin);
+    if(!eq(await hashPass(env, pin, row.pin_salt), row.pin_hash)) return j({error: 'الرقم غير صحيح'}, 403);
+    return j({ok: true, hasPin: true});
+  }
+
+  if(p === '/api/pin/reset' && m === 'POST'){
+    const b = await req.json().catch(() => ({}));
+    const uname = String(b.username || '').trim().toLowerCase();
+    const pw = String(b.password || '');
+    if(!uname || !pw) return j({error: 'محتاج اسم المستخدم وكلمة المرور'}, 400);
+    const row = await db(env).prepare('SELECT id, salt, hash FROM users WHERE username = ?').bind(uname).first();
+    if(!row || !eq(await hashPass(env, pw, row.salt), row.hash)) return j({error: 'البيانات غير صحيحة'}, 403);
+    await db(env).prepare('UPDATE users SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(row.id).run();
+    return j({ok: true, hasPin: false});
+  }
+
+  if(p === '/api/pin/clear' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    const pw = String(b.password || '');
+    if(!pw || !eq(await hashPass(env, pw, row.salt), row.hash)) return j({error: 'كلمة المرور غير صحيحة'}, 403);
+    await db(env).prepare('UPDATE users SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(me.id).run();
+    return j({ok: true, hasPin: false});
+  }
+
+  if(p === '/api/password' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'تغيير كلمة المرور من حساب المالك فقط'}, 403);
+    const b = await req.json().catch(() => ({}));
+    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    const cur = await hashPass(env, String(b.current || ''), row.salt);
+    if(!eq(cur, row.hash)) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
+    if(String(b.next || '').length < 8) return j({error: 'كلمة المرور قصيرة'}, 400);
+    const salt = rndHex(16);
+    const hash = await hashPass(env, String(b.next), salt);
+    await db(env).prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').bind(salt, hash, me.id).run();
+    return j({ok: true});
+  }
+
+  /* final purge: owner only, hard-deletes every message, its media and every hidden row.
+     Accounts, sessions, PINs, settings, push subscriptions and the owner pin are untouched. */
+  if(p === '/api/admin/purge' && m === 'POST'){
+    /* the owner's own session, or the server admin key (used to run the final wipe) */
+    const byKey = (req.headers.get('x-key') || '') === env.ADMIN_KEY;
+    if(!byKey){
+      if(!me) return j({error: 'unauthorized'}, 401);
+      if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+    }
+    const b = await req.json().catch(() => ({}));
+    if(String(b.confirm || '') !== 'PURGE') return j({error: 'confirm required: {"confirm":"PURGE"}'}, 400);
+    const rows = await db(env).prepare('SELECT media_key FROM messages WHERE media_key IS NOT NULL').all();
+    const tot = await db(env).prepare('SELECT COUNT(*) AS n FROM messages').first();
+    const hid = await db(env).prepare('SELECT COUNT(*) AS n FROM msg_hidden').first();
+    if(b.dryRun === true){
+      return j({ok: true, dryRun: true, wouldDelete: Number(tot && tot.n) || 0,
+                mediaKeys: (rows.results || []).filter(r => r.media_key).length,
+                hiddenRows: Number(hid && hid.n) || 0});
+    }
+    let media = 0;
+    for(const r of (rows.results || [])){
+      if(!r.media_key) continue;
+      try { await env.MEDIA.delete(r.media_key); media++; } catch(e){}
+    }
+    const del = await db(env).prepare('DELETE FROM messages').run();
+    await db(env).prepare('DELETE FROM msg_hidden').run();
+    const at = Date.now();
+    await env.MEDIA.put('cfg/purge', String(at));
+    return j({ok: true, messages: (del.meta && del.meta.changes) || 0, media: media, purgeAt: at});
+  }
+
+  if(p === '/api/thread' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
+    const limit = Math.min(parseInt(url.searchParams.get('limit') || '200', 10) || 200, 400);
+    const t = parseInt(url.searchParams.get('t') || '0', 10) || 0;
+    const tq = Date.now();
+    const hid = await hiddenSet(env, me.id);
+    const rows = await allRows(env,
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL ORDER BY id ASC LIMIT ?',
+      [since, me.id, me.id, limit]);
+    rows.results = (rows.results || []).filter(r => !hid.has(r.id));
+    const messages = await attachPolls(env, me.id, await attachReactions(env, me.id, await attachReplies(env, me.id, (rows.results || []).map(r => mapMsgRow(r, me.id)))));
+    const updates = await updatesSince(env, me.id, t);
+    const removed = await removedSince(env, me.id, t);
+    await markDelivered(env, me.id, messages);
+    const presence = await peerPresence(env, me.id);
+    return j({messages: messages, updates: updates, removed: removed, t: tq, peer: presence, purge: await purgeAt(env)});
+  }
+
+  /* long-poll: returns as soon as something new exists for this user */
+  if(p === '/api/wait' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
+    const t = parseInt(url.searchParams.get('t') || '0', 10) || 0;
+    let timeout = parseInt(url.searchParams.get('timeout') || '20', 10) || 20;
+    timeout = Math.min(Math.max(timeout, 3), 25);
+    const t0 = Date.now();
+    const deadline = t0 + timeout * 1000;
+    let cycles = 0;
+    while(true){
+      /* a long-poll is one Worker invocation with a capped number of outbound calls:
+         past the cap it answers "nothing yet" instead of dying on a subrequest limit */
+      if(++cycles > 7){
+        const presence = await peerPresence(env, me.id);
+        return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});
+      }
+      /* one row per check: is there anything at all for this user? two index lookups, no table scan */
+      const probe = await db(env).prepare('SELECT (SELECT MAX(id) FROM messages) AS m, (SELECT MAX(upd_at) FROM messages) AS u, (SELECT MAX(typing_at) FROM users) AS ty').first();
+      const hasNew = (Number(probe && probe.m) || 0) > since;
+      const hasUpd = (Number(probe && probe.u) || 0) > t;
+      const hasTyping = (Number(probe && probe.ty) || 0) > t;
+      /* someone is typing: that is a presence change, not a message — answer it with one cheap
+         read instead of re-reading the whole thread on every keystroke */
+      if(!hasNew && !hasUpd && hasTyping){
+        const presence = await peerPresence(env, me.id);
+        return j({messages: [], updates: [], removed: [], t: Date.now(), peer: presence, waited: Date.now() - t0, timeout: false, purge: await purgeAt(env)});
+      }
+      if(!hasNew && !hasUpd && !hasTyping){
+        if(Date.now() >= deadline){
+          const presence = await peerPresence(env, me.id);
+          return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});
+        }
+        await new Promise(r => setTimeout(r, 1200));
+        continue;
+      }
+      const hid = await hiddenSet(env, me.id);
+      const rows = await allRows(env,
+        'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL ORDER BY id ASC LIMIT 200',
+        [since, me.id, me.id]);
+      rows.results = (rows.results || []).filter(r => !hid.has(r.id));
+      const messages = await attachPolls(env, me.id, await attachReactions(env, me.id, await attachReplies(env, me.id, (rows.results || []).map(r => mapMsgRow(r, me.id)))));
+      const updates = await updatesSince(env, me.id, t);
+      const removed = await removedSince(env, me.id, t);
+      if(messages.length || updates.length || removed.length){
+        await markDelivered(env, me.id, messages);
+        const presence = await peerPresence(env, me.id);
+        return j({messages: messages, updates: updates, removed: removed, t: t0, peer: presence, waited: Date.now() - t0, timeout: false, purge: await purgeAt(env)});
+      }
+      if(Date.now() >= deadline){
+        const presence = await peerPresence(env, me.id);
+        return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});
+      }
+      await new Promise(r => setTimeout(r, 800));
+    }
+  }
+
+  /* end-to-end encryption: the salt both phones derive the same key from. The key itself
+     never leaves a phone, and the server never sees it or the passphrase. */
+  if(p === '/api/ek' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    let salt = null;
+    try { salt = await env.MEDIA.get('cfg/ek_salt'); } catch(e){}
+    if(!salt){
+      salt = rndHex(16);
+      try { await env.MEDIA.put('cfg/ek_salt', salt); } catch(e){}
+    }
+    return j({salt: salt, v: 1});
+  }
+
+  /* the deletions this account can see: one cheap read the app makes before it paints its own copy */
+  if(p === '/api/removed' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const ids = await removedSince(env, me.id, 0);
+    return j({ids: ids, t: Date.now()});
+  }
+
+  /* the receiver opened the thread: mark everything up to id as read */
+  if(p === '/api/read' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id || 0, 10) || 0;
+    if(id > 0){
+      const now = Date.now();
+      await db(env).prepare('UPDATE messages SET read_at = ?, upd_at = ? WHERE id <= ? AND to_user = ? AND read_at IS NULL')
+        .bind(now, now, id, me.id).run();
+    }
+    return j({ok: true});
+  }
+
+  /* "typing…": one small write per burst, the other phone reads it from the presence it already gets */
+  if(p === '/api/typing' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    try { await db(env).prepare('UPDATE users SET typing_at = ? WHERE id = ?').bind(Date.now(), me.id).run(); } catch(e){}
+    return j({ok: true});
+  }
+
+  if(p === '/api/presence' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    return j({ok: true, peer: await peerPresence(env, me.id), t: Date.now()});
+  }
+
+  if(p === '/api/send' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const kind = String(b.kind || 'text');
+    if(['text', 'voice', 'image', 'video', 'file', 'poll', 'contact', 'location'].indexOf(kind) < 0) return j({error: 'نوع غير مدعوم'}, 400);
+    let body = null;
+    if(kind === 'text'){
+      body = String(b.body || '').slice(0, 12000);
+      if(!body) return j({error: 'رسالة فارغة'}, 400);
+    } else if(kind === 'image' || kind === 'video'){
+      if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
+      body = String(b.body || '').slice(0, 4000) || null;
+    } else if(kind === 'file'){
+      if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
+      body = String(b.body || '').slice(0, 200);
+    } else if(kind === 'poll'){
+      let p = null;
+      try { p = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'تصويت غير صالح'}, 400); }
+      const q = String((p && p.q) || '').slice(0, 200);
+      const o = (Array.isArray(p && p.o) ? p.o : []).map(x => String(x).slice(0, 80)).filter(x => x).slice(0, 12);
+      if(!q || o.length < 2) return j({error: 'تصويت غير صالح'}, 400);
+      body = JSON.stringify({q: q, o: o, multi: !!(p && p.multi)});
+    } else if(kind === 'contact'){
+      let c = null;
+      try { c = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'جهة اتصال غير صالحة'}, 400); }
+      const n = String((c && c.n) || '').slice(0, 80);
+      const ph = String((c && c.p) || '').slice(0, 40);
+      if(!n && !ph) return j({error: 'جهة اتصال غير صالحة'}, 400);
+      body = JSON.stringify({n: n, p: ph});
+    } else if(kind === 'location'){
+      let l = null;
+      try { l = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'موقع غير صالح'}, 400); }
+      const la = Number(l && l.lat), ln = Number(l && l.lng);
+      if(!isFinite(la) || !isFinite(ln)) return j({error: 'موقع غير صالح'}, 400);
+      body = JSON.stringify({lat: la, lng: ln, acc: Number(l.acc) || 0});
+    }
+    const peer = await peerRow(env, me.id);
+    if(!peer) return j({error: 'لا يوجد جهاز آخر مرتبط'}, 409);
+    const now = Date.now();
+    const res = await db(env).prepare(
+      'INSERT INTO messages (from_user, to_user, kind, body, media_key, media_type, media_size, duration_ms, client_id, created_at, reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
+    ).bind(me.id, peer.id, kind, body, b.mediaKey || null, b.mediaType || null, b.mediaSize || null, b.durationMs || null, b.clientId || null, now, parseInt(b.replyTo, 10) || null).run();
+    const id = res.meta.last_row_id;
+    const msg = {id: id, mine: true, kind: kind, body: body, mediaKey: b.mediaKey || null,
+      mediaType: b.mediaType || null, mediaSize: b.mediaSize || null, durationMs: b.durationMs || null, createdAt: now,
+      replyTo: parseInt(b.replyTo, 10) || null};
+    await attachReplies(env, me.id, [msg]);
+    await attachPolls(env, me.id, [msg]);
+    const pushResults = await pushToUser(env, peer.id);
+    return j({message: msg, push: pushResults});
+  }
+
+  if(p === '/api/vote' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const row = await db(env).prepare('SELECT id, kind, body FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
+    if(!row || row.kind !== 'poll') return j({error: 'not found'}, 404);
+    let p = {};
+    try { p = JSON.parse(row.body || '{}'); } catch(e){}
+    const n = (p.o || []).length;
+    const multi = !!p.multi;
+    let wanted = Array.isArray(b.opts) ? b.opts.map(x => parseInt(x, 10)) : [parseInt(b.opt, 10)];
+    wanted = wanted.filter(x => x >= 0 && x < n);
+    if(!multi) wanted = wanted.slice(0, 1);
+    wanted = Array.from(new Set(wanted)).sort((a, c) => a - c);
+    await db(env).prepare('DELETE FROM poll_picks WHERE msg_id = ? AND user_id = ?').bind(id, me.id).run();
+    for(const o of wanted){
+      await db(env).prepare('INSERT INTO poll_picks (msg_id, user_id, opt, created_at) VALUES (?,?,?,?)').bind(id, me.id, o, Date.now()).run();
+    }
+    const one = await attachPolls(env, me.id, [{id: id, kind: 'poll', body: row.body}]);
+    return j({ok: true, id: id, votes: one[0].votes, myVotes: one[0].myVotes});
+  }
+
+  if(p === '/api/msg/react' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const emoji = String(b.emoji || '').slice(0, 16);
+    const row = await db(env).prepare('SELECT id FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(emoji){
+      await db(env).prepare('INSERT INTO reactions (msg_id, user_id, emoji, created_at) VALUES (?,?,?,?) ON CONFLICT(msg_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at').bind(id, me.id, emoji, Date.now()).run();
+    } else {
+      await db(env).prepare('DELETE FROM reactions WHERE msg_id = ? AND user_id = ?').bind(id, me.id).run();
+    }
+    const now = Date.now();
+    await db(env).prepare('UPDATE messages SET reacted_at = ?, upd_at = ? WHERE id = ?').bind(now, now, id).run();
+    const probe = await attachReactions(env, me.id, [{id: id}]);
+    return j({ok: true, id: id, reactions: probe[0].reactions || [], reactedAt: now});
+  }
+
+  if(p === '/api/msg/edit' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const body = String(b.body || '').trim().slice(0, 12000);
+    if(!id || !body) return j({error: 'رسالة فارغة'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, kind, deleted_at FROM messages WHERE id = ?').bind(id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(row.from_user !== me.id) return j({error: 'forbidden'}, 403);
+    if(row.kind !== 'text') return j({error: 'kind'}, 400);
+    if(row.deleted_at) return j({error: 'deleted'}, 409);
+    const now = Date.now();
+    await db(env).prepare('UPDATE messages SET body = ?, edited_at = ?, upd_at = ? WHERE id = ?').bind(body, now, now, id).run();
+    return j({ok: true, id: id, body: body, editedAt: now});
+  }
+
+  if(p === '/api/msg/delete' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const scope = b.scope === 'all' ? 'all' : 'me';
+    if(!id) return j({error: 'bad id'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, to_user, media_key, deleted_at FROM messages WHERE id = ?').bind(id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(row.from_user !== me.id && row.to_user !== me.id) return j({error: 'forbidden'}, 403);
+    if(scope === 'me'){
+      await db(env).prepare('INSERT OR IGNORE INTO msg_hidden (msg_id, user_id) VALUES (?,?)').bind(id, me.id).run();
+      return j({ok: true, id: id, scope: 'me'});
+    }
+    if(row.from_user !== me.id) return j({error: 'forbidden'}, 403);
+    if(row.deleted_at) return j({ok: true, id: id, scope: 'all', deletedAt: row.deleted_at});
+    const now = Date.now();
+    /* soft delete: the row, its text and its media stay on the server so it can be restored */
+    await db(env).prepare('UPDATE messages SET deleted_at = ?, deleted_by = ?, upd_at = ? WHERE id = ?').bind(now, me.id, now, id).run();
+    return j({ok: true, id: id, scope: 'all', deletedAt: now});
+  }
+
+  if(p === '/api/msg/rewrite' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const body = String(b.body || '');
+    if(!id || !body) return j({error: 'bad rewrite'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, to_user FROM messages WHERE id = ?').bind(id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(row.from_user !== me.id && row.to_user !== me.id) return j({error: 'forbidden'}, 403);
+    await db(env).prepare('UPDATE messages SET body = ? WHERE id = ?').bind(body.slice(0, 12000), id).run();
+    return j({ok: true, id: id});
+  }
+
+  if(p === '/api/upload' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+    const buf = await req.arrayBuffer();
+    if(buf.byteLength > 20 * 1024 * 1024) return j({error: 'الملف أكبر من 20 ميجا'}, 413);
+    if(!buf.byteLength) return j({error: 'ملف فارغ'}, 400);
+    const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
+    await env.MEDIA.put(key, buf, {metadata: {ct: type}});
+    return j({key: key, type: type, size: buf.byteLength});
+  }
+
+  if(p.startsWith('/api/media/')){
+    const key = decodeURIComponent(p.slice('/api/media/'.length));
+    const t = url.searchParams.get('t') || '';
+    const who = me || await sessionUser(env, t);
+    if(!who) return new Response('Unauthorized', {status: 401});
+    if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
+    const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+    if(!obj || !obj.value) return new Response('Not found', {status: 404});
+    const ct = (obj.metadata && obj.metadata.ct) || 'application/octet-stream';
+    let buf = obj.value;
+    let status = 200;
+    const headers = {
+      'content-type': ct,
+      'cache-control': 'private, max-age=86400',
+      'accept-ranges': 'bytes'
+    };
+    const range = req.headers.get('Range');
+    if(range){
+      const mm = /bytes=(\d*)-(\d*)/.exec(range);
+      if(mm){
+        const total = buf.byteLength;
+        const start = mm[1] ? parseInt(mm[1], 10) : 0;
+        const end = mm[2] ? parseInt(mm[2], 10) : total - 1;
+        if(start < total){
+          const slice = buf.slice(start, Math.min(end, total - 1) + 1);
+          headers['content-range'] = 'bytes ' + start + '-' + Math.min(end, total - 1) + '/' + total;
+          headers['content-length'] = String(slice.byteLength);
+          return new Response(slice, {status: 206, headers: headers});
+        }
+        return new Response(null, {status: 416, headers: {'content-range': 'bytes */' + total}});
+      }
+    }
+    headers['content-length'] = String(buf.byteLength);
+    return new Response(buf, {status: status, headers: headers});
+  }
+
+  if(p === '/api/push/subscribe' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    if(!b.endpoint || !b.keys || !b.keys.p256dh || !b.keys.auth) return j({error: 'بيانات ناقصة'}, 400);
+    await db(env).prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(b.endpoint).run();
+    await db(env).prepare('INSERT INTO push_subs (user_id, endpoint, p256dh, auth, created_at) VALUES (?,?,?,?,?)')
+      .bind(me.id, b.endpoint, b.keys.p256dh, b.keys.auth, Date.now()).run();
+    return j({ok: true});
+  }
+
+  if(p === '/api/push/test' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const r = await pushToUser(env, me.id);
+    return j({sent: r.length, results: r});
+  }
+
+  if(p === '/api/push/subs' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const rows = await db(env).prepare('SELECT id, endpoint, created_at FROM push_subs WHERE user_id = ?').bind(me.id).all();
+    return j({count: (rows.results || []).length, subs: (rows.results || []).map(r => ({id: r.id, host: new URL(r.endpoint).host}))});
+  }
+
+  return j({error: 'not found'}, 404);
+}
+
+export { encryptPush, vapidAuthHeader };
+
+export default {
+  async fetch(req, env){
+    const url = new URL(req.url);
+    if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
+      try { return await api(req, env, url); }
+      catch(e){ return j({error: String(e && e.message || e)}, 500); }
+    }
+    return asset(url.pathname, req);
+  }
+};

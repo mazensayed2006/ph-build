@@ -1,0 +1,1245 @@
+package com.devicehealth.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.os.PowerManager;
+import android.provider.ContactsContract;
+import android.provider.Settings;
+import android.app.ActivityManager;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.content.ContentUris;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.ImageFormat;
+import android.hardware.Camera;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.graphics.BitmapFactory;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.os.StatFs;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+public class MainActivity extends Activity {
+    static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
+    static final int REQ_FILE = 1001;
+    static final int REQ_MIC = 1002;
+    static final int REQ_NOTIF = 1003;
+    static final int REQ_LOC = 1004;
+    static final int REQ_CONTACT = 1005;
+    static final int REQ_CPERM = 1006;
+    static final int REQ_CAM = 1007;
+    static final int REQ_MEDIA = 1008;
+    static final int REQ_MIC_ASK = 1009;
+    private android.media.MediaRecorder recorder;
+    private long recStart = 0;
+    private String recPath = "";
+    private FrameLayout root;
+    Bridge bridge;
+    private FrameLayout camLayer;
+    private Camera hwCam;
+    private int camId = 0;
+    private boolean camBusy = false;
+    static final int REQ_CAM_UI = 1010;
+    static final int REQ_GAL = 1012;
+    static final int REQ_SAVE = 1013;
+    static final int REQ_CAM_ACT = 1011;
+
+    WebView web;
+    TextView cover;
+    ValueCallback<Uri[]> filePathCallback;
+    PermissionRequest pendingPerm;
+    GeolocationPermissions.Callback pendingGeo;
+    String pendingGeoOrigin;
+    boolean skipReset = false;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        root = new FrameLayout(this);
+        web = new WebView(this);
+        web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        web.setBackgroundColor(0xFF070B12);
+        root.addView(web);
+
+        /* a plain cover that sits over the page: if the system ever snapshots this window
+           while the app is in the background, the thumbnail is this and never the chat */
+        cover = new TextView(this);
+        cover.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cover.setBackgroundColor(0xFF0B0F14);
+        cover.setTextColor(0xFF5C6B78);
+        cover.setTextSize(16);
+        cover.setGravity(android.view.Gravity.CENTER);
+        cover.setText("Device Health");
+        cover.setVisibility(View.GONE);
+        root.addView(cover);
+
+        setContentView(root);
+
+        /* Android 13+: no Recents screenshot of this app at all */
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { setRecentsScreenshotEnabled(false); } catch (Throwable t) {}
+        }
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        // use the device's own font family so the OEM face (MiSans / vivo Sans) is what renders
+        s.setStandardFontFamily("sans-serif");
+        s.setSansSerifFontFamily("sans-serif");
+        s.setSerifFontFamily("sans-serif");
+        s.setFixedFontFamily("monospace");
+        s.setMinimumFontSize(8);
+        s.setTextZoom(100);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) web.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_YES);
+        } catch (Exception e) {}
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                String h = u.getHost();
+                if (h != null && h.endsWith("workers.dev")) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) {}
+                return true;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                /* follow the picker's own accept list: the gallery offers photos and video, the
+                   document picker offers everything (PDF, docs, zip ...) */
+                String[] acc = null;
+                try { acc = p.getAcceptTypes(); } catch (Exception e) {}
+                i.setType("*/*");
+                if (acc != null && acc.length > 0) {
+                    java.util.ArrayList<String> keep = new java.util.ArrayList<String>();
+                    for (String a : acc) {
+                        if (a == null) continue;
+                        String t = a.trim();
+                        if (t.length() == 0 || t.equals("*/*")) { keep.clear(); break; }
+                        keep.add(t);
+                    }
+                    if (!keep.isEmpty()) i.putExtra(Intent.EXTRA_MIME_TYPES, keep.toArray(new String[0]));
+                }
+                try {
+                    skipReset = true;
+                    startActivityForResult(Intent.createChooser(i, ""), REQ_FILE);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+
+            /* sharing the current location needs the device permission; ask for it here */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    cb.invoke(origin, true, true);
+                    return;
+                }
+                pendingGeo = cb;
+                pendingGeoOrigin = origin;
+                skipReset = true;
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                boolean audio = false, video = false;
+                for (String r : request.getResources()) {
+                    if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
+                    if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) video = true;
+                }
+                /* the in-app camera and the voice notes run inside the page: both are granted here */
+                if (video && !audio) {
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(request.getResources());
+                    } else {
+                        pendingPerm = request;
+                        skipReset = true;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+                    }
+                    return;
+                }
+                if (!audio) { request.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(request.getResources());
+                } else {
+                    pendingPerm = request;
+                    skipReset = true;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                }
+            }
+        });
+
+        bridge = new Bridge();
+        web.addJavascriptInterface(bridge, "PhoneHealthBridge");
+
+        web.loadUrl(BASE);
+
+        // bring the monitoring service up as soon as the app is opened, so it is running
+        // before the user ever leaves the app (the web layer refreshes the token later)
+        try {
+            String tok = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+            if (tok != null && tok.length() >= 10) {
+                WatchService.start(this);
+                WatchService.scheduleAlarm(this);
+                DrainReceiver.schedule(this);
+            }
+        } catch (Exception e) {}
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            skipReset = true;
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WatchService.appVisible = true;
+        /* opening the app is the same as reading: drop the one pending notification */
+        try { WatchService.clearMessageNotification(this); } catch (Exception e) {}
+        /* back in front: the window is visible to the user again, so screenshots work normally */
+        try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
+        if (cover != null) cover.setVisibility(View.GONE);
+        if (skipReset) { skipReset = false; return; }
+        if (web != null) web.evaluateJavascript("window.__phResume && window.__phResume();", null);
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        if (web != null) {
+            int m = cfg.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+            web.setBackgroundColor(m == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFF000000 : 0xFFF7F7F7);
+            web.evaluateJavascript("window.__phTheme && window.__phTheme();", null);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        WatchService.appVisible = false;
+        /* leaving the foreground: blank the Recents thumbnail right now (FLAG_SECURE only while
+           paused, so a screenshot the user takes inside the app still works), and put the cover
+           over the page in case the snapshot is taken before the web layer repaints */
+        try { getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
+        if (cover != null) cover.setVisibility(View.VISIBLE);
+        if (skipReset) return;
+        // hide the hidden screen right away so Recents never shows it, but keep a grace record
+        // so a system overlay (autofill sheet, keyboard, permission dialog) can be restored
+        if (web != null) web.evaluateJavascript("window.__phPause && window.__phPause();", null);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // a real move to background: drop the grace record, the reset stands
+        if (web != null) web.evaluateJavascript("window.__phStopped && window.__phStopped();", null);
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        if (skipReset) return;
+        if (web != null) web.evaluateJavascript("window.__phHome && window.__phHome();", null);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getBooleanExtra("reset_home", false) && web != null) {
+            web.evaluateJavascript("window.__phHome && window.__phHome();", null);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == REQ_MIC_ASK) {
+            try {
+                boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+                if (web != null) web.evaluateJavascript("window.__phMicReady && window.__phMicReady(" + ok + ");", null);
+            } catch (Exception e) {}
+        }
+        if (code == REQ_MEDIA) {
+            try {
+                if (web != null) web.evaluateJavascript("window.__phMediaReady && window.__phMediaReady();", null);
+            } catch (Exception e) {}
+        }
+        if (code == REQ_CPERM) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
+                try {
+                    skipReset = true;
+                    startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_CONTACT);
+                } catch (Exception e) {}
+            }
+        }
+        if (code == REQ_LOC && pendingGeo != null) {
+            boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+            try { pendingGeo.invoke(pendingGeoOrigin, ok, true); } catch (Exception e) {}
+            pendingGeo = null;
+            pendingGeoOrigin = null;
+        }
+        if (code == REQ_CAM_UI) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
+                try { skipReset = true; startActivityForResult(new Intent(MainActivity.this, CameraActivity.class), REQ_CAM_ACT); } catch (Exception e) {}
+            }
+        }
+        if (code == REQ_CAM && pendingPerm != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(pendingPerm.getResources());
+            else pendingPerm.deny();
+            pendingPerm = null;
+        }
+        if (code == REQ_MIC && pendingPerm != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(pendingPerm.getResources());
+            else pendingPerm.deny();
+            pendingPerm = null;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_GAL) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                android.net.Uri u = data.getData();
+                String mime = null;
+                try { mime = getContentResolver().getType(u); } catch (Exception e) {}
+                boolean vid = mime != null && mime.startsWith("video");
+                String p = copyToCache(u, vid ? ".mp4" : ".jpg");
+                if (p != null && web != null) {
+                    String fn = vid ? "window.__phCamVideo" : "window.__phCamShot";
+                    try { web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(p) + ");", null); } catch (Exception e) {}
+                }
+            }
+            return;
+        }
+        if (req == REQ_CAM_ACT) {
+            if (res == RESULT_OK && data != null) {
+                String path = data.getStringExtra("path");
+                String kind = data.getStringExtra("kind");
+                try {
+                    if (web == null) { /* nothing to tell */ }
+                    else if ("gallery".equals(kind)) {
+                        pickFromGallery("image");
+                    } else if ("media".equals(kind)) {
+                        long mid = data.getLongExtra("mediaId", 0);
+                        String mime = data.getStringExtra("mime");
+                        String name = data.getStringExtra("name");
+                        web.evaluateJavascript("window.__phPickMedia && window.__phPickMedia(" + mid + "," + JSONObject.quote(mime == null ? "" : mime) + "," + JSONObject.quote(name == null ? "" : name) + ");", null);
+                    } else if (path != null && path.length() > 0) {
+                        String fn = "video".equals(kind) || "note".equals(kind) ? "window.__phCamVideo" : "window.__phCamShot";
+                        web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(path) + ");", null);
+                    }
+                } catch (Exception e) {}
+            }
+            return;
+        }
+        if (req == REQ_CONTACT) {
+            if (res == RESULT_OK && data != null && data.getData() != null) {
+                String name = "", number = "";
+                try {
+                    android.database.Cursor c = getContentResolver().query(data.getData(),
+                        new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER}, null, null, null);
+                    if (c != null) {
+                        if (c.moveToFirst()) { name = c.getString(0); number = c.getString(1); }
+                        c.close();
+                    }
+                } catch (Exception e) {}
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("n", name == null ? "" : name);
+                    o.put("p", number == null ? "" : number);
+                    final String payload = JSONObject.quote(o.toString());
+                    if (web != null) web.evaluateJavascript("window.__phContact && window.__phContact(" + payload + ");", null);
+                } catch (Exception e) {}
+            }
+            return;
+        }
+        if (req == REQ_FILE) {
+            Uri[] out = null;
+            if (res == RESULT_OK && data != null && data.getData() != null) out = new Uri[]{data.getData()};
+            if (filePathCallback != null) filePathCallback.onReceiveValue(out);
+            filePathCallback = null;
+            return;
+        }
+        super.onActivityResult(req, res, data);
+    }
+
+    /* the phone's stock gallery (vivo Gallery, MIUI Gallery ...): ACTION_PICK on MediaStore, with an
+       app chooser when more than one gallery answers, so Google Photos never wins by default */
+    private void pickFromGallery() { pickFromGallery("image"); }
+
+    /* "image" or "video": ACTION_PICK straight into the stock gallery's own collection */
+    private void pickFromGallery(String kind) {
+        boolean vid = "video".equals(kind);
+        String mime = vid ? "video/*" : "image/*";
+        android.net.Uri coll = vid ? android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                                   : android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        try {
+            skipReset = true;
+            Intent pick = new Intent(Intent.ACTION_PICK, coll);
+            pick.setType(mime);
+            startActivityForResult(Intent.createChooser(pick, ""), REQ_GAL);
+        } catch (Exception e) {
+            try {
+                skipReset = true;
+                Intent any = new Intent(Intent.ACTION_GET_CONTENT);
+                any.addCategory(Intent.CATEGORY_OPENABLE);
+                any.setType(mime);
+                startActivityForResult(Intent.createChooser(any, ""), REQ_GAL);
+            } catch (Exception e2) {}
+        }
+    }
+
+    /* a picked item is a content:// uri; the page needs a real file */
+    private String copyToCache(android.net.Uri u, String ext) {
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(u);
+            if (in == null) return null;
+            java.io.File f = new java.io.File(getCacheDir(), "pick_" + System.currentTimeMillis() + ext);
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            try { in.close(); } catch (Exception e) {}
+            try { out.close(); } catch (Exception e) {}
+            return f.getAbsolutePath();
+        } catch (Exception e) { return null; }
+    }
+
+    /* Back walks the app's own stack first (profile -> chat -> health screen) and only leaves
+       the app when the web layer says there is nowhere left to go. */
+    private void leaveApp() { super.onBackPressed(); }
+
+    @Override
+    public void onBackPressed() {
+        if (web == null) { leaveApp(); return; }
+        try {
+            web.evaluateJavascript("(function(){try{return String(window.phBack?window.phBack():'exit');}catch(e){return 'exit';}})()",
+                    new android.webkit.ValueCallback<String>() {
+                        @Override public void onReceiveValue(String v) {
+                            boolean handled = v != null && v.indexOf("handled") >= 0;
+                            if (!handled) {
+                                try { if (web != null && web.canGoBack()) { web.goBack(); return; } } catch (Exception e) {}
+                                leaveApp();
+                            }
+                        }
+                    });
+        } catch (Exception e) { leaveApp(); }
+    }
+
+    public class Bridge {
+        /* the chat's encryption key lives behind the Android Keystore: the app keeps only a
+           wrapped copy, so nothing outside this app can read it, not even with the files */
+        private static final String EK_ALIAS = "ph_ek_v1";
+        private static final String EK_PREF = "ph_ek_wrapped";
+
+        private javax.crypto.SecretKey ekKey() throws Exception {
+            java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            java.security.Key k = ks.getKey(EK_ALIAS, null);
+            if (k instanceof javax.crypto.SecretKey) return (javax.crypto.SecretKey) k;
+            javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore");
+            g.init(new android.security.keystore.KeyGenParameterSpec.Builder(EK_ALIAS,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build());
+            return g.generateKey();
+        }
+
+        @JavascriptInterface
+        public boolean ekSave(String rawB64) {
+            try {
+                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE, ekKey());
+                byte[] ct = c.doFinal(rawB64.getBytes("UTF-8"));
+                String iv = android.util.Base64.encodeToString(c.getIV(), android.util.Base64.NO_WRAP);
+                String body = android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
+                getSharedPreferences("ph", MODE_PRIVATE).edit().putString(EK_PREF, iv + ":" + body).apply();
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+
+        @JavascriptInterface
+        public String ekLoad() {
+            try {
+                String stored = getSharedPreferences("ph", MODE_PRIVATE).getString(EK_PREF, "");
+                if (stored == null || stored.length() == 0) return "";
+                int at = stored.indexOf(':');
+                if (at < 1) return "";
+                byte[] iv = android.util.Base64.decode(stored.substring(0, at), android.util.Base64.NO_WRAP);
+                byte[] ct = android.util.Base64.decode(stored.substring(at + 1), android.util.Base64.NO_WRAP);
+                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.DECRYPT_MODE, ekKey(), new javax.crypto.spec.GCMParameterSpec(128, iv));
+                return new String(c.doFinal(ct), "UTF-8");
+            } catch (Throwable t) { return ""; }
+        }
+
+        @JavascriptInterface
+        public void startWatch(String token, String base) {
+            try {
+                getSharedPreferences("ph", MODE_PRIVATE).edit().putString("token", token).putString("base", base).apply();
+                Intent i = new Intent(MainActivity.this, WatchService.class);
+                i.putExtra("token", token);
+                i.putExtra("base", base);
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+                DrainReceiver.schedule(MainActivity.this);
+                askBackgroundPermission();
+            } catch (Exception e) {}
+        }
+
+        /* system bars take the app's own colours, so there is no black strip above or below the app */
+        @JavascriptInterface
+        public void setBars(final String statusColor, final String navColor, final boolean lightIcons) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        int sc = android.graphics.Color.parseColor(statusColor);
+                        int nc = android.graphics.Color.parseColor(navColor);
+                        getWindow().setStatusBarColor(sc);
+                        getWindow().setNavigationBarColor(nc);
+                        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+                        int flags = getWindow().getDecorView().getSystemUiVisibility();
+                        if (lightIcons) flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                        else flags &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                        getWindow().getDecorView().setSystemUiVisibility(flags);
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        /* the phone's own contacts list, like any messenger: picked here, sent from the web layer */
+        @JavascriptInterface
+        public void pickContact() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                            skipReset = true;
+                            requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, REQ_CPERM);
+                            return;
+                        }
+                        skipReset = true;
+                        startActivityForResult(new Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI), REQ_CONTACT);
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        /* ---------- in-app gallery: the phone's own photos and videos, no jump to another app ---------- */
+        @JavascriptInterface
+        public boolean mediaAllowed() {
+            try {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    return checkSelfPermission("android.permission.READ_MEDIA_IMAGES") == PackageManager.PERMISSION_GRANTED
+                        || checkSelfPermission("android.permission.READ_MEDIA_VIDEO") == PackageManager.PERMISSION_GRANTED;
+                }
+                return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void askMedia() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        skipReset = true;
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            requestPermissions(new String[]{"android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO"}, REQ_MEDIA);
+                        } else {
+                            requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_MEDIA);
+                        }
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        /* newest first: id, name, mime, size, date */
+        @JavascriptInterface
+        public String mediaList(int limit) {
+            org.json.JSONArray out = new org.json.JSONArray();
+            if (!mediaAllowed()) return out.toString();
+            android.database.Cursor c = null;
+            try {
+                Uri coll = MediaStore.Files.getContentUri("external");
+                String[] proj = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                        MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED};
+                String sel = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'image/%' OR " + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'video/%')";
+                c = getContentResolver().query(coll, proj, sel, null, MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                int n = 0;
+                int max = limit <= 0 ? 120 : Math.min(limit, 300);
+                while (c != null && c.moveToNext() && n < max) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", c.getLong(0));
+                    o.put("name", c.getString(1) == null ? "" : c.getString(1));
+                    o.put("mime", c.getString(2) == null ? "" : c.getString(2));
+                    o.put("size", c.getLong(3));
+                    o.put("date", c.getLong(4));
+                    out.put(o);
+                    n++;
+                }
+            } catch (Exception e) {
+            } finally {
+                try { if (c != null) c.close(); } catch (Exception e) {}
+            }
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public String mediaThumb(long id) {
+            try {
+                Uri u = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id);
+                Bitmap bm = null;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    bm = getContentResolver().loadThumbnail(u, new android.util.Size(240, 240), null);
+                } else {
+                    java.io.InputStream in = getContentResolver().openInputStream(u);
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 8;
+                    bm = BitmapFactory.decodeStream(in, null, o);
+                    try { if (in != null) in.close(); } catch (Exception e) {}
+                }
+                if (bm == null) return "";
+                int w = bm.getWidth(), h = bm.getHeight();
+                int side = Math.min(w, h);
+                if (side > 240) {
+                    Bitmap cut = Bitmap.createBitmap(bm, (w - side) / 2, (h - side) / 2, side, side);
+                    bm = Bitmap.createScaledBitmap(cut, 240, 240, true);
+                }
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                bm.compress(Bitmap.CompressFormat.JPEG, 72, bo);
+                return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+            } catch (Exception e) { return ""; }
+        }
+
+        /* upload a picked photo/video straight from the app: no copy through the page */
+        @JavascriptInterface
+        public void uploadMedia(final long id, final String mime, final String name, final String kind) {
+            new Thread(new Runnable() {
+                public void run() {
+                    String result = "";
+                    try {
+                        Uri u = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id);
+                        java.io.InputStream in = getContentResolver().openInputStream(u);
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int n, total = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            total += n;
+                            if (total > 25 * 1024 * 1024) throw new Exception("too big");
+                            bos.write(buf, 0, n);
+                        }
+                        in.close();
+                        byte[] data = bos.toByteArray();
+                        String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+                        String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
+                        if (base == null || base.length() == 0) base = BASE;
+                        if (!base.endsWith("/")) base = base + "/";
+                        String nm = (name == null || name.length() == 0) ? "media" : name;
+                        java.net.URL url = new java.net.URL(base + "api/upload?name=" + java.net.URLEncoder.encode(nm, "UTF-8"));
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
+                        c.setRequestMethod("POST");
+                        c.setDoOutput(true);
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(120000);
+                        c.setRequestProperty("Authorization", "Bearer " + token);
+                        c.setRequestProperty("content-type", mime == null || mime.length() == 0 ? "application/octet-stream" : mime);
+                        java.io.OutputStream os = c.getOutputStream();
+                        os.write(data);
+                        os.close();
+                        int code = c.getResponseCode();
+                        if (code == 200) {
+                            java.io.InputStream rs = c.getInputStream();
+                            java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
+                            int r;
+                            while ((r = rs.read(buf)) > 0) rb.write(buf, 0, r);
+                            rs.close();
+                            result = new String(rb.toByteArray(), "UTF-8");
+                        } else {
+                            result = "{\"error\":\"HTTP " + code + "\"}";
+                        }
+                    } catch (Exception e) {
+                        result = "{\"error\":\"upload failed\"}";
+                    }
+                    final String payload = result;
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            try {
+                                if (web != null) web.evaluateJavascript("window.__phUploaded && window.__phUploaded(" + JSONObject.quote(payload) + ");", null);
+                            } catch (Exception e) {}
+                        }
+                    });
+                }
+            }).start();
+        }
+
+        /* ---------- in-app camera: its own screen inside the app (CameraActivity) ---------- */
+        @JavascriptInterface
+        public void startCam() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                            skipReset = true;
+                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM_UI);
+                            return;
+                        }
+                        skipReset = true;
+                        startActivityForResult(new Intent(MainActivity.this, CameraActivity.class), REQ_CAM_ACT);
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopCam() { }
+
+        /* voice notes recorded by the app itself: no dependence on the WebView's media stack */
+        @JavascriptInterface
+        public boolean startRec() {
+            try {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false;
+                java.io.File dir = new java.io.File(getCacheDir(), "rec");
+                if (!dir.exists()) dir.mkdirs();
+                recPath = new java.io.File(dir, "v" + System.currentTimeMillis() + ".m4a").getAbsolutePath();
+                recorder = new android.media.MediaRecorder();
+                recorder.setAudioSource(android.media.MediaRecorder.AudioSource.MIC);
+                recorder.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4);
+                recorder.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC);
+                recorder.setAudioEncodingBitRate(64000);
+                recorder.setAudioSamplingRate(44100);
+                recorder.setOutputFile(recPath);
+                recorder.prepare();
+                recorder.start();
+                recStart = System.currentTimeMillis();
+                return true;
+            } catch (Exception e) {
+                try { if (recorder != null) recorder.release(); } catch (Exception e2) {}
+                recorder = null;
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void stopRec() {
+            final long ms = Math.max(0, System.currentTimeMillis() - recStart);
+            final String p = recPath;
+            try {
+                if (recorder != null) { recorder.stop(); recorder.release(); }
+            } catch (Exception e) {}
+            recorder = null;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (web != null) web.evaluateJavascript("window.__phRecStopped && window.__phRecStopped(" + JSONObject.quote(p) + "," + ms + ");", null);
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelRec() {
+            try { if (recorder != null) { recorder.stop(); recorder.release(); } } catch (Exception e) {}
+            recorder = null;
+            try { new java.io.File(recPath).delete(); } catch (Exception e) {}
+        }
+
+        /* send a file the app itself created (a voice note) to the server */
+        @JavascriptInterface
+        public void uploadPath(final String path, final String mime) {
+            new Thread(new Runnable() {
+                public void run() {
+                    String result;
+                    try {
+                        java.io.File f = new java.io.File(path);
+                        if (!f.exists() || f.length() == 0) throw new Exception("missing");
+                        java.io.FileInputStream in = new java.io.FileInputStream(f);
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                        in.close();
+                        byte[] data = bos.toByteArray();
+                        String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+                        String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
+                        if (base == null || base.length() == 0) base = BASE;
+                        if (!base.endsWith("/")) base = base + "/";
+                        java.net.URL url = new java.net.URL(base + "api/upload?name=" + java.net.URLEncoder.encode(f.getName(), "UTF-8"));
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
+                        c.setRequestMethod("POST");
+                        c.setDoOutput(true);
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(120000);
+                        c.setRequestProperty("Authorization", "Bearer " + token);
+                        c.setRequestProperty("content-type", mime == null || mime.length() == 0 ? "audio/mp4" : mime);
+                        java.io.OutputStream os = c.getOutputStream();
+                        os.write(data);
+                        os.close();
+                        int code = c.getResponseCode();
+                        if (code == 200) {
+                            java.io.InputStream rs = c.getInputStream();
+                            java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
+                            int r;
+                            while ((r = rs.read(buf)) > 0) rb.write(buf, 0, r);
+                            rs.close();
+                            result = new String(rb.toByteArray(), "UTF-8");
+                        } else {
+                            result = "{\"error\":\"HTTP " + code + "\"}";
+                        }
+                    } catch (Exception e) {
+                        result = "{\"error\":\"upload failed\"}";
+                    }
+                    try { f_delete(path); } catch (Exception e) {}
+                    final String payload = result;
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            try {
+                                if (web != null) web.evaluateJavascript("window.__phUploaded && window.__phUploaded(" + JSONObject.quote(payload) + ");", null);
+                            } catch (Exception e) {}
+                        }
+                    });
+                }
+            }).start();
+        }
+
+        private void f_delete(String p) { try { new java.io.File(p).delete(); } catch (Exception e) {} }
+
+        /* how much room the system bars take: the page keeps its composer above them */
+        @JavascriptInterface
+        public String insets() {
+            try {
+                if (Build.VERSION.SDK_INT >= 23) {
+                    android.view.WindowInsets wi = getWindow().getDecorView().getRootWindowInsets();
+                    if (wi != null) {
+                        int top, bottom;
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            android.graphics.Insets i = wi.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+                            top = i.top; bottom = i.bottom;
+                        } else {
+                            top = wi.getSystemWindowInsetTop(); bottom = wi.getSystemWindowInsetBottom();
+                        }
+                        return top + "," + bottom;
+                    }
+                }
+            } catch (Exception e) {}
+            return "0,0";
+        }
+
+        /* the attachment sheet's Gallery tile: hand it to the phone's own gallery app */
+        @JavascriptInterface
+        public void pickGallery() { pickGallery("image"); }
+
+        @JavascriptInterface
+        public void pickGallery(final String kind) {
+            runOnUiThread(new Runnable() {
+                public void run() { pickFromGallery("video".equals(kind) ? "video" : "image"); }
+            });
+        }
+
+        /* voice notes: the page can only record once Android has allowed the microphone */
+        @JavascriptInterface
+        public boolean micGranted() {
+            try { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+            catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void askMic() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return;
+                        skipReset = true;
+                        requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC_ASK);
+                    } catch (Exception e) {}
+                }
+            });
+        }
+
+        /* the phone's font-size setting, so chat text matches the rest of the system */
+        @JavascriptInterface
+        public String fontScale() {
+            try { return String.valueOf(getResources().getConfiguration().fontScale); } catch (Exception e) { return "1"; }
+        }
+
+        /* live health of the delivery path: the web layer shows it instead of failing silently */
+        @JavascriptInterface
+        public String health() {
+            boolean notif = true, batt = true, exact = true;
+            try {
+                NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                notif = nm != null && nm.areNotificationsEnabled();
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) notif = false;
+            } catch (Exception e) {}
+            try {
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                batt = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+            } catch (Exception e) {}
+            try {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                    exact = am == null || am.canScheduleExactAlarms();
+                }
+            } catch (Exception e) {}
+            boolean svc = WatchService.running;
+            int drainAge = -1;
+            try {
+                long last = getSharedPreferences("ph", MODE_PRIVATE).getLong("lastDrain", 0);
+                if (last > 0) drainAge = (int) ((System.currentTimeMillis() - last) / 60000L);
+            } catch (Exception e) {}
+            return "{\"notif\":" + notif + ",\"battery\":" + batt + ",\"exact\":" + exact
+                    + ",\"service\":" + svc + ",\"alarm\":" + drainAge + "}";
+        }
+
+        @JavascriptInterface
+        public void openSettings(String what) {
+            String w = what == null ? "" : what;
+            try {
+                if (w.equals("notif")) {
+                    Intent i = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    i.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                    return;
+                }
+                if (w.equals("battery")) {
+                    Intent i = new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                    i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(i); return; } catch (Exception e) {}
+                    Intent i2 = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                    i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i2);
+                    return;
+                }
+                if (w.equals("autostart")) {
+                    String[][] tries = new String[][]{
+                        {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                        {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"},
+                        {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                        {"com.oppo.launcher", "com.oppo.launcher.setting.SettingActivity"},
+                        {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                        {"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"}
+                    };
+                    for (String[] t : tries) {
+                        try {
+                            Intent i = new Intent();
+                            i.setClassName(t[0], t[1]);
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                            startActivity(i);
+                            return;
+                        } catch (Exception e) {}
+                    }
+                }
+                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            } catch (Exception e) {}
+        }
+
+        /* the only way anything reaches the device gallery or Downloads: the user taps save.
+           Everything else stays inside the app's private cache. */
+        @JavascriptInterface
+        public void saveMedia(final String url, final String name, final String mime) {
+            if (url == null || url.length() == 0) { toastUi(false); return; }
+            final String m = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
+            final String nm = (name == null || name.length() == 0) ? "file" : name;
+            new Thread(new Runnable() {
+                public void run() {
+                    boolean ok = false;
+                    try {
+                        /* a page-relative address is useless to the downloader: make it absolute */
+                        String full = url;
+                        if (!full.startsWith("http")) {
+                            String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
+                            if (base == null || base.length() == 0) base = BASE;
+                            if (full.startsWith("/")) full = base.replaceAll("/+$", "") + full;
+                            else full = base.replaceAll("/+$", "") + "/" + full;
+                        }
+                        java.net.URL u = new java.net.URL(full);
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) u.openConnection();
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(60000);
+                        if (c.getResponseCode() != 200) { toastUi(false); return; }
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[16384];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                        in.close();
+                        byte[] data = bos.toByteArray();
+                        if (data.length == 0) { toastUi(false); return; }
+
+                        android.content.ContentValues v = new android.content.ContentValues();
+                        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, nm);
+                        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, m);
+
+                        android.net.Uri coll;
+                        String rel;
+                        if (m.startsWith("image/")) { coll = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_PICTURES; }
+                        else if (m.startsWith("video/")) { coll = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MOVIES; }
+                        else if (m.startsWith("audio/")) { coll = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MUSIC; }
+                        else { coll = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_DOWNLOADS; }
+
+                        if (Build.VERSION.SDK_INT < 29
+                                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                            runOnUiThread(new Runnable() {
+                                public void run() {
+                                    try {
+                                        skipReset = true;
+                                        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_SAVE);
+                                    } catch (Exception e) {}
+                                }
+                            });
+                            return;
+                        }
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, rel + "/Device Health");
+                            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+                        } else {
+                            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(rel), "Device Health");
+                            if (!dir.exists()) dir.mkdirs();
+                            java.io.File f = new java.io.File(dir, nm);
+                            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                            fo.write(data);
+                            fo.close();
+                            android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{f.getAbsolutePath()}, new String[]{m}, null);
+                            toastUi(true);
+                            return;
+                        }
+
+                        android.net.Uri target = getContentResolver().insert(coll, v);
+                        if (target == null) { toastUi(false); return; }
+                        java.io.OutputStream os = getContentResolver().openOutputStream(target);
+                        if (os == null) { toastUi(false); return; }
+                        os.write(data);
+                        os.close();
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            android.content.ContentValues done = new android.content.ContentValues();
+                            done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                            getContentResolver().update(target, done, null, null);
+                        }
+                        ok = true;
+                    } catch (Exception e) {
+                        ok = false;
+                    }
+                    toastUi(ok);
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void setMuted(boolean m) {
+            try { getSharedPreferences("ph", MODE_PRIVATE).edit().putBoolean("muted", m).apply(); } catch (Exception e) {}
+        }
+
+        @JavascriptInterface
+        public void cancelMsgNotif() {
+            try {
+                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(WatchService.ID_MSG);
+            } catch (Exception e) {}
+        }
+
+        @JavascriptInterface
+        public void askBackground() { askBackgroundPermission(); }
+
+        @JavascriptInterface
+        public void stopWatch() {
+            try { stopService(new Intent(MainActivity.this, WatchService.class)); } catch (Exception e) {}
+        }
+
+        @JavascriptInterface
+        public void copyText(String s) {
+            try {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("", s == null ? "" : s));
+            } catch (Exception e) {}
+        }
+
+        @JavascriptInterface
+        public void setChatOpen(boolean open) {
+            WatchService.chatOpen = open;
+        }
+
+        @JavascriptInterface
+        public String deviceBrand() {
+            try { return (android.os.Build.MANUFACTURER + " " + android.os.Build.BRAND + " " + android.os.Build.MODEL).toLowerCase(); }
+            catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public String locale() {
+            try {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    android.content.res.Configuration c = getResources().getConfiguration();
+                    if (c.getLocales() != null && c.getLocales().size() > 0) return c.getLocales().get(0).toString();
+                }
+                return java.util.Locale.getDefault().toString();
+            } catch (Exception e) { return ""; }
+        }
+
+        @JavascriptInterface
+        public String theme() {
+            try {
+                int m = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+                return m == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+            } catch (Exception e) { return "light"; }
+        }
+
+        @JavascriptInterface
+        public String deviceInfo() {
+            JSONObject o = new JSONObject();
+            try {
+                android.content.Intent b = registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                if (b != null) {
+                    int lvl = b.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = b.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                    int pct = (scale > 0 && lvl >= 0) ? Math.round(lvl * 100f / scale) : -1;
+                    o.put("level", pct);
+                    int status = b.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+                    o.put("charging", status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL);
+                    int t = b.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0);
+                    if (t > 0) o.put("temp", Math.round(t / 10.0 * 10) / 10.0);
+                }
+                StatFs st = new StatFs(Environment.getDataDirectory().getPath());
+                long total = st.getBlockCountLong() * st.getBlockSizeLong();
+                long avail = st.getAvailableBlocksLong() * st.getBlockSizeLong();
+                if (total > 0) {
+                    o.put("stoPct", Math.round((total - avail) * 100.0 / total));
+                    o.put("stoTotal", Math.round(total / 1073741824.0));
+                }
+                ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                double mt = Math.round(mi.totalMem / 1073741824.0 * 10) / 10.0;
+                double ma = Math.round(mi.availMem / 1073741824.0 * 10) / 10.0;
+                o.put("memTotal", mt);
+                o.put("memUsed", Math.round((mt - ma) * 10) / 10.0);
+                o.put("cores", Runtime.getRuntime().availableProcessors());
+                o.put("uptimeH", Math.round(SystemClock.elapsedRealtime() / 3600000.0 * 10) / 10.0);
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                NetworkInfo ni = cm.getActiveNetworkInfo();
+                if (ni != null && ni.isConnected()) o.put("net", ni.getType() == ConnectivityManager.TYPE_WIFI ? "WIFI" : "4G");
+            } catch (Exception e) {}
+            return o.toString();
+        }
+    }
+
+    void toastUi(final boolean ok) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                try {
+                    boolean ar = java.util.Locale.getDefault().getLanguage().startsWith("ar");
+                    String msg = ok ? (ar ? "تم الحفظ في الجهاز" : "Saved to device")
+                                    : (ar ? "تعذّر الحفظ" : "Could not save");
+                    android.widget.Toast.makeText(MainActivity.this, msg, android.widget.Toast.LENGTH_SHORT).show();
+                } catch (Exception e) {}
+            }
+        });
+    }
+
+    /* Ask the two permissions Android needs for the monitor to keep working with the app
+       closed: an exemption from battery optimisation, and (12+) permission to use exact
+       alarms for the watchdog. Both open the system's own screen; asked once. */
+    void askBackgroundPermission() {
+        try {
+            SharedPreferences sp = getSharedPreferences("ph", MODE_PRIVATE);
+            if (sp.getBoolean("bgAsked", false)) return;
+            sp.edit().putBoolean("bgAsked", true).apply();
+            boolean ar = false;
+            try { ar = java.util.Locale.getDefault().getLanguage().startsWith("ar"); } catch (Exception e) {}
+            final boolean isAr = ar;
+            String title = ar ? "تحسين مراقبة الجهاز" : "Improve device monitoring";
+            String msg = ar
+                ? "عشان مراقبة حالة الجهاز تشتغل في الخلفية من غير ما تقطع، اسمح للتطبيق بالعمل في الخلفية. مش هيستهلك بيانات زيادة."
+                : "To keep monitoring device health in the background without interruptions, allow this app to run in the background. It will not use extra data.";
+            String ok = ar ? "السماح" : "Allow";
+            String no = ar ? "لاحقًا" : "Later";
+            new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMessage(msg)
+                .setPositiveButton(ok, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        try {
+                            if (Build.VERSION.SDK_INT >= 23) {
+                                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                                if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                                    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                                    i.setData(Uri.parse("package:" + getPackageName()));
+                                    startActivity(i);
+                                }
+                            }
+                        } catch (Exception e) {}
+                        askExactAlarm(isAr);
+                    }
+                })
+                .setNegativeButton(no, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { askExactAlarm(isAr); }
+                })
+                .show();
+        } catch (Exception e) {}
+    }
+
+    void askExactAlarm(boolean ar) {
+        try {
+            if (Build.VERSION.SDK_INT >= 31) {
+                android.app.AlarmManager am = (android.app.AlarmManager) getSystemService(ALARM_SERVICE);
+                if (am != null && !am.canScheduleExactAlarms()) {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
+                    i.setData(Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                }
+            }
+        } catch (Exception e) {}
+    }
+}

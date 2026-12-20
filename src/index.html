@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" id="themeMeta" content="#F7F7F7">
+<meta name="referrer" content="no-referrer">
+<title>Device Health</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ HOME (system device-care look) ============ -->
+  <section id="scrHome" class="screen">
+    <header class="sysbar">
+      <div class="systitle">العناية بالجهاز</div>
+      <button class="iconbtn" id="sysMore">⋮</button>
+    </header>
+
+    <main class="wrap">
+      <section class="battcard" id="batteryCard">
+        <div class="battrow">
+          <div class="battbig"><b id="battPct">--٪</b></div>
+          <div class="battmeta">
+            <span id="chgState">قيد الاستخدام</span>
+            <small id="battEta">—</small>
+          </div>
+        </div>
+        <div class="batttrack"><i id="battFill" style="width:0%"></i></div>
+        <div class="battfoot"><span>الحالة العامة</span><b id="healthWord" class="good">ممتازة</b></div>
+      </section>
+
+      <div class="syslist">
+        <div class="sysrow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>التخزين</b><span id="stoVal">—</span></div>
+            <div class="bar"><i id="stoBar" style="width:0%"></i></div>
+            <small id="stoSub">—</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 17v3M12 17v3M16 17v3M8 4v3M12 4v3M16 4v3"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>الذاكرة</b><span id="memVal">—</span></div>
+            <div class="bar"><i id="memBar" style="width:0%"></i></div>
+            <small id="memSub">—</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v2M14 3v2M10 19v2M14 19v2M3 10h2M3 14h2M19 10h2M19 14h2"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>المعالج</b><span id="cpuVal">—</span></div>
+            <div class="bar"><i id="cpuBar" style="width:0%"></i></div>
+            <small id="cpuSub">—</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14V5a2 2 0 1 0-4 0v9a4 4 0 1 0 4 0z"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>الحرارة</b><span id="tmpVal">—</span></div>
+            <div class="bar"><i id="tmpBar" style="width:0%"></i></div>
+            <small id="tmpSub">—</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h2M9 18v-5M14 18V9M19 18V5"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>الشبكة</b><span id="netVal">—</span></div>
+            <div class="bar"><i id="netBar" style="width:0%"></i></div>
+            <small id="netSub">—</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>وقت التشغيل</b><span id="upVal">—</span></div>
+            <div class="bar"><i id="upBar" style="width:100%"></i></div>
+            <small id="upSub">منذ آخر إعادة تشغيل</small>
+          </div>
+        </div>
+        <div class="sysrow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <div class="sysbody">
+            <div class="sysline"><b>الأمان</b><span>محمي</span></div>
+            <div class="bar"><i style="width:100%"></i></div>
+            <small>لا توجد تهديدات</small>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn primary" id="scanBtn">فحص الجهاز</button>
+      <button class="btn ghost" id="optBtn">تحسين الجهاز</button>
+      <p class="fineprint" id="lastScan">—</p>
+    </main>
+  </section>
+
+  <!-- ============ SCAN ============ -->
+  <section id="scrScan" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="scanBack">‹</button>
+      <div class="systitle">فحص الجهاز</div>
+      <span class="syspill">يعمل</span>
+    </header>
+    <main class="wrap">
+      <div class="card scan-head">
+        <div class="ring small" id="scanRing" style="--p:0"><div class="ring-in"><b id="scanPct">0</b><span class="pct">٪</span></div></div>
+        <div>
+          <b id="scanTitle">جارٍ فحص النظام</b>
+          <small id="scanSub">يتم تحليل مكونات الجهاز…</small>
+        </div>
+      </div>
+      <div class="card list" id="scanList"></div>
+      <button class="btn primary hidden" id="scanDone">تم</button>
+    </main>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="scrSettings" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="setBack">‹</button>
+      <div class="systitle">الإعدادات</div>
+      <span class="syspill">1.4.2</span>
+    </header>
+    <main class="wrap">
+      <div class="card list">
+        <div class="item"><div><b>تنبيهات الجهاز</b><small>إشعارات عند تغيّر حالة الجهاز</small></div>
+          <label class="switch"><input type="checkbox" id="notifSwitch"><i></i></label></div>
+        <div class="item"><div><b>التحسين التلقائي</b><small>تنظيف الملفات المؤقتة يوميًا</small></div>
+          <label class="switch"><input type="checkbox" id="autoSwitch" checked><i></i></label></div>
+        <div class="item"><div><b>المظهر</b><small>يتبع إعداد النظام</small></div><span class="muted" id="themeName">تلقائي</span></div>
+        <div class="item"><div><b>خدمة المراقبة</b><small id="setSvcSub">الرسايل بتوصل والتطبيق مقفول</small></div><span class="muted" id="setSvcVal">—</span></div>
+        <div class="item hidden" id="setSvcFixRow"><div><b>محتاجة ضبط</b><small id="setSvcFixWhy"></small></div><button class="linkbtn" id="setSvcFix" type="button" style="white-space:nowrap">افتح الإعدادات</button></div>
+      </div>
+      <div class="card list">
+        <div class="item"><div><b>الإصدار</b><small>build 212</small></div><span class="muted">1.4.2</span></div>
+        <div class="item"><div><b>قاعدة البيانات</b><small>متزامنة مع الجهاز</small></div><span class="muted">محدّثة</span></div>
+      </div>
+      <button class="btn ghost" id="aboutBtn">عن التطبيق</button>
+    </main>
+  </section>
+
+
+  <!-- ============ MANAGE PEER ACCOUNT (owner only, hidden) ============ -->
+  <section id="scrManage" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="mngBack">‹</button>
+      <div class="systitle">إدارة الحساب</div>
+      <span class="syspill">مالك</span>
+    </header>
+    <main class="wrap">
+      <div class="card list">
+        <div class="item"><div><b id="mngName">—</b><small id="mngUser">—</small></div><span class="avatar" id="mngAv">—</span></div>
+        <div class="item"><div><b>خدمة الطرف التاني</b><small id="mngSvcSub">—</small></div><span class="muted" id="mngSvcVal">—</span></div>
+      </div>
+      <div class="card mgcard">
+        <label class="field"><span>اسم المستخدم</span><input id="mngUsername" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
+        <label class="field"><span>الاسم الظاهر</span><input id="mngDisplay" type="text" autocomplete="off"></label>
+      </div>
+      <div class="card mgcard">
+        <label class="field"><span>كلمة مرور الحساب</span>
+          <div class="pwwrap">
+            <input id="mngCurPass" type="password" readonly autocomplete="off" spellcheck="false" dir="ltr">
+            <button class="pwtog" id="mngCurEye" type="button">إظهار</button>
+            <button class="pwtog" id="mngCurCopy" type="button">نسخ</button>
+          </div>
+        </label>
+        <div class="hint" id="mngPwHint"></div>
+      </div>
+      <div class="card mgcard">
+        <label class="field"><span>كلمة مرور جديدة</span>
+          <div class="pwwrap">
+            <input id="mngPass" type="password" autocomplete="new-password" dir="ltr">
+            <button class="pwtog" id="mngEye" type="button">إظهار</button>
+            <button class="pwtog" id="mngCopy" type="button">نسخ</button>
+          </div>
+        </label>
+        <div class="hint">اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.</div>
+      </div>
+      <div class="errline hidden" id="mngErr"></div>
+      <button class="btn primary" id="mngSave">حفظ</button>
+    </main>
+  </section>
+
+  <!-- ============ AUTH (hidden) ============ -->
+  <section id="scrAuth" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="authBack">‹</button>
+      <div class="systitle">مزامنة الجهاز</div>
+      <span class="syspill">آمن</span>
+    </header>
+    <main class="wrap">
+      <div class="card authcard">
+        <p class="authnote" id="authNote">سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.</p>
+        <label class="field"><span>اسم المستخدم</span><input id="uName" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label class="field"><span>كلمة المرور</span><input id="uPass" type="password" autocomplete="current-password"></label>
+        <label class="field hidden" id="fDisplay"><span>الاسم الظاهر (اختياري)</span><input id="uDisp"></label>
+        <button class="btn primary" id="authGo">مزامنة</button>
+        <button class="link" id="authToggle">إنشاء حساب جديد</button>
+        <p class="err hidden" id="authErr"></p>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ PIN LOCK ============ -->
+  <section id="scrPin" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="pinBack">‹</button>
+      <div class="systitle">قفل الجهاز</div>
+      <span class="syspill">مقفل</span>
+    </header>
+    <main class="wrap">
+      <div class="card pinbox">
+        <b>أدخل رقم PIN</b>
+        <div class="pindots" id="pinDots"></div>
+        <div class="pinpad" id="pinPad"></div>
+        <button class="link" id="pinForgot">نسيت الرقم؟</button>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ CHAT (hidden) ============ -->
+  <section id="scrChat" class="screen hidden" data-wall="doodle">
+    <div id="wall"></div>
+    <header class="chat-top">
+      <button class="iconbtn" id="chatBack" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="chat-av" id="chatAvatar">م</div>
+      <div class="chat-title" id="chatTitleWrap"><b id="chatPeer">المزامنة</b><small id="chatStatus">جارٍ الاتصال…</small></div>
+      <button class="iconbtn" id="chatSearchBtn" aria-label="بحث"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+      <button class="iconbtn" id="chatMenu" aria-label="خيارات"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>
+    </header>
+    <div class="dlbar hidden" id="dlBar"></div>
+    <div class="searchbar hidden" id="searchBar">
+      <button class="iconbtn" id="searchClose" aria-label="إغلاق البحث">✕</button>
+      <input id="searchInput" type="text" placeholder="بحث في الرسايل" autocomplete="off">
+      <span class="scount" id="searchCount">0/0</span>
+      <button class="iconbtn" id="searchPrev" aria-label="النتيجة السابقة">↑</button>
+      <button class="iconbtn" id="searchNext" aria-label="النتيجة التالية">↓</button>
+    </div>
+    <div class="healthbar hidden" id="healthBar">
+      <span class="hmsg"></span>
+      <button class="hbtn" type="button"></button>
+    </div>
+    <div id="msgList" class="msgs"></div>
+    <div class="emojipanel hidden" id="emojiPanel"></div>
+    <div class="replybar hidden" id="replyBar">
+      <div class="rq"><b id="replyWho"></b><span id="replyText"></span></div>
+      <button class="iconbtn" id="replyClose" aria-label="إلغاء الرد"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="recline hidden" id="recBar">
+      <span class="recdot"></span><b id="recTime">0:00</b>
+      <button class="link danger" id="recCancel">إلغاء</button>
+      <button class="cbtn send" id="recStop">■</button>
+    </div>
+    <div class="composer empty" id="composer">
+      <button class="cbtn" id="attachBtn" aria-label="مرفق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-7.6 7.6a4.6 4.6 0 0 1-6.5-6.5l8-8a3.1 3.1 0 0 1 4.4 4.4l-8 8a1.6 1.6 0 0 1-2.2-2.2l7.2-7.2"/></svg></button>
+      <button class="cbtn" id="emojiBtn" aria-label="إيموجي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+      <input id="fileInput" type="file" accept="image/*,video/*" hidden>
+      <textarea id="textInput" rows="1" placeholder="رسالة" autocomplete="off" dir="auto"></textarea>
+      <button class="cbtn cam" id="camBtn" aria-label="كاميرا"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5h4l2-2.5h7l2 2.5h4v11h-19z"/><circle cx="12" cy="13.6" r="3.2"/></svg></button>
+      <button class="cbtn mic" id="micBtn" aria-label="تسجيل صوتي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="cbtn send" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M3.4 20.4l17.4-8.4a.4.4 0 0 0 0-.7L3.4 3.6a.4.4 0 0 0-.6.4l1.3 6.2c.1.3.3.5.6.5l9 .4-9 .4c-.3 0-.5.2-.6.5L2.8 20a.4.4 0 0 0 .6.4z"/></svg></button>
+    </div>
+  </section>
+
+
+  <div class="sheet hidden" id="clearSheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b>مسح كل الشاتات</b><button class="iconbtn" id="clearClose">✕</button></div>
+      <p class="wallnote" id="clearWarn">هيتشال <b>كل</b> الشات وكل الرسايل والصور والصوت من السيرفر ومن التليفونين. <b>مفيش رجوع في المسح.</b></p>
+      <div style="display:flex;gap:10px;padding:6px 16px 16px">
+        <button class="btn" id="clearCancel" style="flex:1">إلغاء</button>
+        <button class="btn danger" id="clearGo" style="flex:1;background:var(--red);color:#fff">مسح نهائي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PEER PROFILE (hidden) ============ -->
+  <section id="scrProfile" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="profBack" aria-label="رجوع">‹</button>
+      <div class="systitle">الملف الشخصي</div>
+      <span class="sysspacer" aria-hidden="true"></span>
+    </header>
+    <main class="wrap profwrap">
+      <div class="profhead">
+        <div class="profav" id="profAv">م</div>
+        <b class="profname" id="profName">—</b>
+        <small class="profseen" id="profSeen">—</small>
+      </div>
+      <div class="profacts">
+        <button class="profact" id="profMsg">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>
+          <span>رسالة</span>
+        </button>
+        <button class="profact" id="profMute">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15V10a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+          <span id="profMuteTxt">كتم</span>
+        </button>
+      </div>
+      <div class="card profcard">
+        <button class="profrow" id="profUserRow">
+          <span class="proflab">اسم المستخدم</span>
+          <b class="profval" id="profUser" dir="ltr">—</b>
+          <svg class="profcopy" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
+        </button>
+      </div>
+      <div class="proftabs" id="profTabs">
+        <button class="ptab on" data-tab="media">ميديا</button>
+        <button class="ptab" data-tab="files">ملفات</button>
+        <button class="ptab" data-tab="links">روابط</button>
+      </div>
+      <div class="profgrid" id="profGrid"></div>
+      <div class="profempty hidden" id="profEmpty">لا توجد عناصر</div>
+    </main>
+  </section>
+  <div class="viewer hidden" id="viewer">
+    <button class="iconbtn vclose" id="viewerClose" aria-label="إغلاق">✕</button>
+    <button class="vsave" id="viewerSave">حفظ</button>
+    <div class="vbody" id="viewerBody"></div>
+  </div>
+
+  <!-- ============ ATTACHMENT SHEET ============ -->
+  <div class="sheet hidden" id="attachSheet">
+    <div class="sheet-in attin">
+      <div class="attgrid">
+        <button class="attitem" id="attGallery">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="8.6" cy="9.6" r="1.5"/><path d="M4 17.2l4.6-4.6 3.4 3.4 2.9-2.9 4.6 4.6"/></svg></span>
+          <b id="attGalleryLbl">Gallery</b>
+        </button>
+        <button class="attitem" id="attVideo">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12.5" height="12" rx="2.6"/><path d="M15.5 12.5l5.2-3v9l-5.2-3z"/></svg></span>
+          <b id="attVideoLbl">Videos</b>
+        </button>
+        <button class="attitem" id="attFile">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7.5A2.5 2.5 0 0 0 5 6v12a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18V8.5z"/><path d="M14 3.5V8.5H19"/></svg></span>
+          <b id="attFileLbl">File</b>
+        </button>
+        <button class="attitem" id="attPoll">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8 15V11M12 15V9M16 15v-2.5"/></svg></span>
+          <b id="attPollLbl">Poll</b>
+        </button>
+        <button class="attitem" id="attContact">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="3.4"/><path d="M5.5 19.5c.6-3.4 3.3-5 6.5-5s5.9 1.6 6.5 5"/></svg></span>
+          <b id="attContactLbl">Contact</b>
+        </button>
+        <button class="attitem" id="attLocation">
+          <span class="attile"><svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6.1 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.9 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/></svg></span>
+          <b id="attLocationLbl">Location</b>
+        </button>
+      </div>
+    </div>
+  </div>
+  <input id="docInput" type="file" hidden>
+
+  <!-- ============ SHEET ============ -->
+  <div class="sheet hidden" id="sheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b>الإعدادات</b><button class="iconbtn" id="sheetClose">✕</button></div>
+      <div class="acct"><div class="avatar" id="sheetAvatar">—</div><div class="acct-txt"><b id="sheetUser">—</b><small>الحساب المرتبط</small></div></div>
+      <div class="slist">
+        <button class="srow" id="notifBtn2"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15V10a6 6 0 1 0-12 0v5l-2 2h16z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="slabel">تنبيهات الجهاز</span><span class="chev">›</span></button>
+        <button class="srow" id="pinBtn"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span><span class="slabel">قفل الدردشة برقم سري</span><span class="chev">›</span></button>
+        <button class="srow" id="ekBtn"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.2-2.9 7.6-7 9-4.1-1.4-7-4.8-7-9V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/></svg></span><span class="slabel">التشفير</span><span class="svalue" id="ekVal">مش مفعّل</span><span class="chev">›</span></button>
+        <button class="srow" id="wallBtn"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="M4 17l4.5-4.5 3.5 3.5 3-3L20 18"/></svg></span><span class="slabel">خلفية الدردشة</span><span class="svalue" id="wallVal">دودل</span><span class="chev">›</span></button>
+        <button class="srow" id="dispBtn"><span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-1.6 5-1.6 6 0M15 10h4M15 13h3"/></svg></span><span class="slabel">تغيير الاسم الظاهر</span><span class="chev">›</span></button>
+        <button class="srow hidden" id="manageBtn"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.2"/><path d="M3.5 19c0-3.1 2.7-4.8 6-4.8 1.1 0 2.1.2 2.9.6"/><circle cx="17.5" cy="16.5" r="2.4"/><path d="M17.5 12.9v1.2M17.5 18.9v1.2M21.1 16.5h-1.2M15.1 16.5h-1.2"/></svg></span><span class="slabel">إدارة حساب الطرف الآخر</span><span class="chev">›</span></button>
+        <button class="srow" id="userBtn"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.6 7.2"/></svg></span><span class="slabel">تغيير اسم المستخدم</span><span class="chev">›</span></button>
+        <button class="srow" id="passBtn"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/></svg></span><span class="slabel">تغيير كلمة المرور</span><span class="chev">›</span></button>
+        <button class="srow danger hidden" id="clearAllBtn"><span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span class="slabel">مسح كل الشاتات</span><span class="chev">›</span></button>
+        <button class="srow danger" id="logoutBtn"><span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8"/><path d="M17 8l4 4-4 4M21 12H10"/></svg></span><span class="slabel">تسجيل الخروج</span><span class="chev">›</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MESSAGE ACTIONS ============ -->
+  <div class="sheet hidden" id="msgSheet">
+    <div class="sheet-in">
+      <div class="slist" id="msgActions"></div>
+    </div>
+  </div>
+
+  <!-- ============ WALLPAPER PICKER ============ -->
+  <div class="sheet hidden" id="wallSheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b>خلفية الدردشة</b><button class="iconbtn" id="wallClose">✕</button></div>
+      <div class="wallgrid" id="wallGrid">
+        <button class="wsw" data-wall="doodle"><i class="wsw-doodle"></i><b>دودل</b></button>
+        <button class="wsw" data-wall="color" data-color="#0B141A"><i style="background:#0B141A"></i></button>
+        <button class="wsw" data-wall="color" data-color="#111B21"><i style="background:#111B21"></i></button>
+        <button class="wsw" data-wall="color" data-color="#0A2E24"><i style="background:#0A2E24"></i></button>
+        <button class="wsw" data-wall="color" data-color="#0D1B2A"><i style="background:#0D1B2A"></i></button>
+        <button class="wsw" data-wall="color" data-color="#241B2F"><i style="background:#241B2F"></i></button>
+        <button class="wsw" data-wall="color" data-color="#EFEAE2"><i style="background:#EFEAE2"></i></button>
+        <button class="wsw" data-wall="color" data-color="#F0F2F5"><i style="background:#F0F2F5"></i></button>
+        <button class="wsw" data-wall="color" data-color="#E7F3E9"><i style="background:#E7F3E9"></i></button>
+        <button class="wsw" data-wall="color" data-color="#F6ECEA"><i style="background:#F6ECEA"></i></button>
+        <button class="wsw" data-wall="color" data-color="#FFFFFF"><i style="background:#FFFFFF"></i></button>
+        <button class="wsw" id="wallPickImg"><i class="wsw-plus">+</i><b>من الجهاز</b></button>
+      </div>
+      <input id="wallFile" type="file" accept="image/*" hidden>
+      <p class="wallnote">الخلفية بتتحفظ على الجهاز ده بس.</p>
+    </div>
+  </div>
+
+  <!-- ============ MEDIA EDITOR (before sending) ============ -->
+  <div class="editor hidden" id="editor">
+    <div class="edcanvas" id="edWrap"><canvas id="edCanvas"></canvas></div>
+    <div class="edtop">
+      <button class="edrb" id="edPen" aria-label="قلم"><img src="/ed-pen.png" alt=""></button>
+      <button class="edrb" id="edText" aria-label="نص"><img src="/ed-text.png" alt=""></button>
+      <button class="edrb" id="edEmoji" aria-label="ملصقات"><img src="/ed-sticker.png" alt=""></button>
+      <button class="edrb" id="edCrop" aria-label="قص وتدوير"><img src="/ed-crop.png" alt=""></button>
+      <button class="edrb" id="edHd" aria-label="جودة عالية"><img src="/ed-hd.png" alt=""></button>
+      <button class="edrb" id="edSave" aria-label="حفظ"><img src="/ed-save.png" alt=""></button>
+      <button class="edrb" id="edClose" aria-label="إغلاق"><img src="/ed-close.png" alt=""></button>
+    </div>
+    <div class="edtools hidden" id="edPenBar">
+      <button class="edsw" data-color="#ff3b30" style="background:#ff3b30"></button>
+      <button class="edsw" data-color="#ffcc00" style="background:#ffcc00"></button>
+      <button class="edsw" data-color="#25a05a" style="background:#25a05a"></button>
+      <button class="edsw" data-color="#0a84ff" style="background:#0a84ff"></button>
+      <button class="edsw" data-color="#ffffff" style="background:#ffffff"></button>
+      <button class="edsw" data-color="#000000" style="background:#000000"></button>
+    </div>
+    <div class="edtools hidden" id="edEmojiBar"></div>
+    <div class="edtools hidden" id="edCropBar">
+      <button class="edchip" id="edRotateBtn" data-i="rot">تدوير</button>
+      <button class="edchip on" data-crop="0">أصلي</button>
+      <button class="edchip" data-crop="1">1:1</button>
+      <button class="edchip" data-crop="0.8">4:5</button>
+      <button class="edchip" data-crop="1.7777">16:9</button>
+      <button class="edchip" data-crop="0.5625">9:16</button>
+    </div>
+    <div class="edfilters hidden" id="edFilterBar"></div>
+    <button class="edchev" id="edFiltersBtn"><span class="edchev-i"></span><span id="edFiltersLbl">فلاتر</span></button>
+    <div class="edcap">
+      <input id="edCaption" type="text" placeholder="إضافة شرح توضيحي…" autocomplete="off">
+      <span class="edcapimg" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.4" cy="9.6" r="1.5"/><path d="M4 17l5-5 4 4 2.4-2.4L20 18"/></svg></span>
+    </div>
+    <div class="edbottom">
+      <button class="edsend" id="edSend" aria-label="إرسال"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3.4 20.4l17.4-8.4a.4.4 0 0 0 0-.7L3.4 3.6a.4.4 0 0 0-.6.4l1.3 6.2c.1.3.3.5.6.5l9 .4-9 .4c-.3 0-.5.2-.6.5L2.8 20a.4.4 0 0 0 .6.4z"/></svg></button>
+    </div>
+  </div>
+
+  <!-- ============ IN-APP CAMERA ============ -->
+  <div class="camwrap hidden" id="camView">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="camtop">
+      <button class="cambtn" id="camClose" aria-label="إغلاق">✕</button>
+      <button class="cambtn" id="camFlip" aria-label="تبديل الكاميرا"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.6-5.3L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 13.6 5.3L20 16"/><path d="M20 20v-4h-4"/></svg></button>
+    </div>
+    <div class="cambottom">
+      <button class="shutter" id="camShot" aria-label="تصوير"></button>
+    </div>
+  </div>
+
+  <!-- ============ IN-APP GALLERY ============ -->
+  <div class="sheet hidden" id="galSheet">
+    <div class="sheet-in galin">
+      <div class="sheet-head"><b id="galTitle">Gallery</b><button class="iconbtn" id="galClose">✕</button></div>
+      <div class="galgrid" id="galGrid"></div>
+      <button class="btn primary hidden" id="galPerm">Allow access to photos</button>
+      <p class="galnote hidden" id="galEmpty">No photos or videos found</p>
+    </div>
+  </div>
+
+  <!-- ============ POLL COMPOSER ============ -->
+  <div class="sheet hidden" id="pollSheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b id="pollTitle">New poll</b><button class="iconbtn" id="pollClose">✕</button></div>
+      <div class="pollform">
+        <input id="pollQ" type="text" placeholder="Question" autocomplete="off">
+        <div id="pollOpts"></div>
+        <button class="link" id="pollAdd" type="button">+</button>
+        <label class="pollmulti"><input type="checkbox" id="pollMulti"><span id="pollMultiLbl">Allow multiple answers</span></label>
+      </div>
+      <p class="err hidden" id="pollErr"></p>
+      <button class="btn primary" id="pollOk">Create poll</button>
+    </div>
+  </div>
+
+  <!-- ============ FORM MODAL ============ -->
+  <div class="sheet hidden" id="formSheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b id="fsTitle">—</b><button class="iconbtn" id="fsClose">✕</button></div>
+      <div id="fsFields" style="display:flex;flex-direction:column;gap:10px"></div>
+      <p class="err hidden" id="fsErr"></p>
+      <button class="btn primary" id="fsOk">حفظ</button>
+    </div>
+  </div>
+
+  <!-- ============ OPTIMIZE OVERLAY ============ -->
+  <div class="overlay hidden" id="optOverlay">
+    <div class="optbox">
+      <div class="spinner"></div>
+      <b id="optText">جارٍ تحسين الجهاز…</b>
+      <small id="optSub">إغلاق التطبيقات غير الضرورية</small>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+</div>
+<script src="/demo.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
