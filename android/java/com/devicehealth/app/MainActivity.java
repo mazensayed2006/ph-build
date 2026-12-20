@@ -794,8 +794,7 @@ public class MainActivity extends Activity {
 
         /* a small copy of a picture that is still only on this phone: the editor opens with it
            at once, instead of waiting for an upload, a download and a decrypt */
-        @JavascriptInterface
-        public String localThumb(String path, int max) {
+        private String thumbOfPath(String path, int max) {
             try {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
@@ -813,6 +812,24 @@ public class MainActivity extends Activity {
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);
                 return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
+        }
+
+        @JavascriptInterface
+        public String localThumb(String path, int max) { return thumbOfPath(path, max); }
+
+        /* the same small copy for a picture picked from the phone's gallery */
+        @JavascriptInterface
+        public String mediaThumb(String id, int max) {
+            try {
+                long lid = Long.parseLong(String.valueOf(id).trim());
+                android.net.Uri u = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                android.database.Cursor c = getContentResolver().query(u, new String[]{"_data"}, "_id = ?",
+                        new String[]{String.valueOf(lid)}, null);
+                String path = null;
+                if (c != null) { if (c.moveToFirst()) path = c.getString(0); c.close(); }
+                if (path == null || path.length() == 0) return "";
+                return thumbOfPath(path, max);
             } catch (Throwable t) { return ""; }
         }
 

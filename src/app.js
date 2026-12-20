@@ -2503,6 +2503,16 @@ window.__phPickMedia = function(id, mime, name){
   const br = window.PhoneHealthBridge;
   if(!br || typeof br.uploadMedia !== 'function') return;
   const kind = String(mime || '').indexOf('video') === 0 ? 'video' : 'image';
+  /* a picture from the gallery opens on a copy taken from the phone itself:
+     nothing is uploaded or downloaded before the editor is on screen */
+  if(kind === 'image' && typeof br.mediaThumb === 'function'){
+    try {
+      const t0 = performance.now();
+      const thumb = br.mediaThumb(String(id), 1200);
+      edTiming.local = Math.round(performance.now() - t0);
+      if(thumb) edOpen(thumb, null, 'image');
+    } catch(e){}
+  }
   galPending = {kind: kind, mime: mime, name: name};
   toast(L('جارٍ الرفع…','Uploading…'));
   try { br.uploadMedia(id, mime, name, kind); }
