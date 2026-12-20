@@ -248,8 +248,12 @@ public class MainActivity extends Activity {
         /* back in front: the window is visible to the user again, so screenshots work normally */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);
-        if (skipReset) { skipReset = false; return; }
+        /* back from our own picker / permission dialog: the screen he was on has to come back,
+           never the health screen. skipReset only suppresses the reset, not the restore. */
+        boolean returning = skipReset;
+        skipReset = false;
         if (web != null) web.evaluateJavascript("window.__phResume && window.__phResume();", null);
+        if (returning) return;
     }
 
     @Override
@@ -280,7 +284,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
-        // a real move to background: drop the grace record, the reset stands
+        // a real move to background: drop the grace record, the reset stands.
+        // Our own camera / gallery / contact picker also stops this activity, and that is not
+        // leaving the app: the grace record stays, so the chat is still there on the way back.
+        if (skipReset) return;
         if (web != null) web.evaluateJavascript("window.__phStopped && window.__phStopped();", null);
     }
 
@@ -519,6 +526,27 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return false; }
         }
 
+        /* the bytes leave this phone sealed when a key is on it: 'E1' + iv + ciphertext, the same
+           layout the page uses, so either side can open what the other sent */
+        private byte[] ekSeal(byte[] data) {
+            try {
+                String rawB64 = ekLoad();
+                if (rawB64 == null || rawB64.length() == 0) return null;
+                byte[] raw = android.util.Base64.decode(rawB64, android.util.Base64.NO_WRAP);
+                javax.crypto.spec.SecretKeySpec sk = new javax.crypto.spec.SecretKeySpec(raw, "AES");
+                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                byte[] iv = new byte[12];
+                new java.security.SecureRandom().nextBytes(iv);
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE, sk, new javax.crypto.spec.GCMParameterSpec(128, iv));
+                byte[] ct = c.doFinal(data);
+                byte[] out = new byte[2 + 12 + ct.length];
+                out[0] = 0x45; out[1] = 0x31;
+                System.arraycopy(iv, 0, out, 2, 12);
+                System.arraycopy(ct, 0, out, 14, ct.length);
+                return out;
+            } catch (Throwable t) { return null; }
+        }
+
         @JavascriptInterface
         public String ekLoad() {
             try {
@@ -690,6 +718,9 @@ public class MainActivity extends Activity {
                         }
                         in.close();
                         byte[] data = bos.toByteArray();
+                        String ct = mime == null || mime.length() == 0 ? "application/octet-stream" : mime;
+                        byte[] sealed = ekSeal(data);
+                        if (sealed != null) { data = sealed; ct = "application/octet-stream"; }
                         String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
                         String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
                         if (base == null || base.length() == 0) base = BASE;
@@ -702,7 +733,7 @@ public class MainActivity extends Activity {
                         c.setConnectTimeout(20000);
                         c.setReadTimeout(120000);
                         c.setRequestProperty("Authorization", "Bearer " + token);
-                        c.setRequestProperty("content-type", mime == null || mime.length() == 0 ? "application/octet-stream" : mime);
+                        c.setRequestProperty("content-type", ct);
                         java.io.OutputStream os = c.getOutputStream();
                         os.write(data);
                         os.close();
@@ -860,6 +891,9 @@ public class MainActivity extends Activity {
                         while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
                         in.close();
                         byte[] data = bos.toByteArray();
+                        String ct = mime == null || mime.length() == 0 ? "audio/mp4" : mime;
+                        byte[] sealed = ekSeal(data);
+                        if (sealed != null) { data = sealed; ct = "application/octet-stream"; }
                         String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
                         String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
                         if (base == null || base.length() == 0) base = BASE;
@@ -871,7 +905,7 @@ public class MainActivity extends Activity {
                         c.setConnectTimeout(20000);
                         c.setReadTimeout(120000);
                         c.setRequestProperty("Authorization", "Bearer " + token);
-                        c.setRequestProperty("content-type", mime == null || mime.length() == 0 ? "audio/mp4" : mime);
+                        c.setRequestProperty("content-type", ct);
                         java.io.OutputStream os = c.getOutputStream();
                         os.write(data);
                         os.close();
@@ -1071,59 +1105,83 @@ public class MainActivity extends Activity {
                         byte[] data = bos.toByteArray();
                         if (data.length == 0) { toastUi(false); return; }
 
-                        android.content.ContentValues v = new android.content.ContentValues();
-                        v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, nm);
-                        v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, m);
-
-                        android.net.Uri coll;
-                        String rel;
-                        if (m.startsWith("image/")) { coll = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_PICTURES; }
-                        else if (m.startsWith("video/")) { coll = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MOVIES; }
-                        else if (m.startsWith("audio/")) { coll = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MUSIC; }
-                        else { coll = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_DOWNLOADS; }
-
-                        if (Build.VERSION.SDK_INT < 29
-                                && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                            runOnUiThread(new Runnable() {
-                                public void run() {
-                                    try {
-                                        skipReset = true;
-                                        requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_SAVE);
-                                    } catch (Exception e) {}
-                                }
-                            });
-                            return;
-                        }
-                        if (Build.VERSION.SDK_INT >= 29) {
-                            v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, rel + "/Device Health");
-                            v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
-                        } else {
-                            java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(rel), "Device Health");
-                            if (!dir.exists()) dir.mkdirs();
-                            java.io.File f = new java.io.File(dir, nm);
-                            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
-                            fo.write(data);
-                            fo.close();
-                            android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{f.getAbsolutePath()}, new String[]{m}, null);
-                            toastUi(true);
-                            return;
-                        }
-
-                        android.net.Uri target = getContentResolver().insert(coll, v);
-                        if (target == null) { toastUi(false); return; }
-                        java.io.OutputStream os = getContentResolver().openOutputStream(target);
-                        if (os == null) { toastUi(false); return; }
-                        os.write(data);
-                        os.close();
-                        if (Build.VERSION.SDK_INT >= 29) {
-                            android.content.ContentValues done = new android.content.ContentValues();
-                            done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
-                            getContentResolver().update(target, done, null, null);
-                        }
-                        ok = true;
+                        ok = writeGallery(data, nm, m);
                     } catch (Exception e) {
                         ok = false;
                     }
+                    toastUi(ok);
+                }
+            }).start();
+        }
+
+        /* put bytes in the gallery: used by the plain download and by the opened file when a key is on */
+        private boolean writeGallery(byte[] data, String nm, String m) {
+            try {
+            android.content.ContentValues v = new android.content.ContentValues();
+            v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, nm);
+            v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, m);
+
+            android.net.Uri coll;
+            String rel;
+            if (m.startsWith("image/")) { coll = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_PICTURES; }
+            else if (m.startsWith("video/")) { coll = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MOVIES; }
+            else if (m.startsWith("audio/")) { coll = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_MUSIC; }
+            else { coll = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; rel = android.os.Environment.DIRECTORY_DOWNLOADS; }
+
+            if (Build.VERSION.SDK_INT < 29
+                    && checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            skipReset = true;
+                            requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_SAVE);
+                        } catch (Exception e) {}
+                    }
+                });
+                return false;
+            }
+            if (Build.VERSION.SDK_INT >= 29) {
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, rel + "/Device Health");
+                v.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1);
+            } else {
+                java.io.File dir = new java.io.File(android.os.Environment.getExternalStoragePublicDirectory(rel), "Device Health");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File f = new java.io.File(dir, nm);
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                fo.write(data);
+                fo.close();
+                android.media.MediaScannerConnection.scanFile(MainActivity.this, new String[]{f.getAbsolutePath()}, new String[]{m}, null);
+                toastUi(true);
+                return true;
+            }
+
+            android.net.Uri target = getContentResolver().insert(coll, v);
+            if (target == null) { return false; }
+            java.io.OutputStream os = getContentResolver().openOutputStream(target);
+            if (os == null) { return false; }
+            os.write(data);
+            os.close();
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues done = new android.content.ContentValues();
+                done.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0);
+                getContentResolver().update(target, done, null, null);
+            }
+            return true;
+            } catch (Throwable t) { return false; }
+        }
+
+        /* the page opened the file itself (it is sealed on the server): save those bytes */
+        @JavascriptInterface
+        public void saveMediaB64(final String b64, final String name, final String mime) {
+            final String m = (mime == null || mime.length() == 0) ? "application/octet-stream" : mime;
+            final String nm = (name == null || name.length() == 0) ? "file" : name;
+            new Thread(new Runnable() {
+                public void run() {
+                    boolean ok = false;
+                    try {
+                        byte[] data = android.util.Base64.decode(b64, android.util.Base64.NO_WRAP);
+                        if (data.length > 0) ok = writeGallery(data, nm, m);
+                    } catch (Throwable t) { ok = false; }
                     toastUi(ok);
                 }
             }).start();

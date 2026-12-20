@@ -90,13 +90,34 @@ function fmtHours(h){ const H = Math.floor(h), M = Math.round((h-H)*60); return 
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.add('hidden'), 2600); }
 function b64urlToBytes(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); const pad = '='.repeat((4 - s.length % 4) % 4); const bin = atob(s + pad); const u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }
 
+/* a single 401 is not a sign-out: a redeploy or a slow edge can answer it once, and signing him
+   out in the middle of the chat looks like the app threw him out. Ask the server who we are, and
+   only a real "session ended" signs out; anything else retries the call once. */
+let authProbeBusy = false;
+async function sessionAlive(){
+  if(authProbeBusy) return true;
+  authProbeBusy = true;
+  try {
+    for(let i=0;i<2;i++){
+      if(i) await new Promise(r => setTimeout(r, 800));
+      const r = await fetch('/api/me', {headers:{'Authorization':'Bearer ' + state.token}, cache:'no-store'});
+      if(r.status !== 401) return true;
+    }
+    return false;
+  } catch(e){ return true; }        /* no network is not a sign-out */
+  finally { authProbeBusy = false; }
+}
 async function api(path, opts){
   opts = opts || {};
   const headers = Object.assign({'Authorization': 'Bearer ' + state.token}, opts.headers || {});
   if(opts.body && !(opts.body instanceof Blob) && typeof opts.body !== 'string'){ opts.body = JSON.stringify(opts.body); }
   if(opts.json && typeof opts.body === 'string'){ headers['content-type'] = 'application/json'; }
-  const r = await fetch(path, Object.assign({}, opts, {headers}));
-  if(r.status === 401){ logoutLocal(); throw new Error('auth'); }
+  let r = await fetch(path, Object.assign({}, opts, {headers}));
+  if(r.status === 401){
+    if(!(await sessionAlive())){ logoutLocal(); throw new Error('auth'); }
+    r = await fetch(path, Object.assign({}, opts, {headers}));
+    if(r.status === 401){ logoutLocal(); throw new Error('auth'); }
+  }
   const txt = await r.text();
   let data = null; try { data = txt ? JSON.parse(txt) : null; } catch(e){ data = {raw: txt}; }
   if(!r.ok){ const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
@@ -140,10 +161,30 @@ function profItem(m){
           body: m.body, at: m.createdAt || m.at || 0, mine: !!m.mine};
 }
 function buildProfData(d){
+  const links = (d.links || []).map(l => ({url: l.url, at: l.at || 0, id: l.id, mine: !!l.mine}));
+  /* a message written while encryption is on is sealed on the server, so its link is only
+     readable here, once this phone has opened it: those are added to the index's own list */
+  try {
+    const seen = {};
+    links.forEach(l => { seen[l.id + '|' + l.url] = 1; });
+    Object.keys(state.msgs).forEach(k => {
+      const m = state.msgs[k];
+      if(!m || m.deletedAt || typeof m.body !== 'string' || !m.body) return;
+      const found = m.body.match(/https?:\/\/[^\s<>"']+/g);
+      if(!found) return;
+      found.forEach(u => {
+        const sig = m.id + '|' + u;
+        if(seen[sig]) return;
+        seen[sig] = 1;
+        links.push({url: u, at: m.createdAt || 0, id: m.id, mine: !!m.mine});
+      });
+    });
+    links.sort((a, b) => (a.at || 0) - (b.at || 0));
+  } catch(e){}
   profItems = {
     media: (d.media || []).map(profItem),
     files: (d.files || []).map(profItem),
-    links: (d.links || []).map(l => ({url: l.url, at: l.at || 0, id: l.id, mine: !!l.mine}))
+    links: links
   };
   profSave();
   paintProfTab();
@@ -188,7 +229,8 @@ function profTile(m, grid){
     const t = String(m.mediaType || '');
     if(/^video\//.test(t)){
       const v = document.createElement('video');
-      v.src = mediaUrl(m.mediaKey); v.muted = true; v.playsInline = true; v.preload = 'metadata';
+      v.muted = true; v.playsInline = true; v.preload = 'metadata';
+      mediaSrc(m.mediaKey).then(u => { v.src = u; }).catch(() => {});
       d.appendChild(v);
       const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
     } else if(/^audio\//.test(t)){
@@ -197,7 +239,8 @@ function profTile(m, grid){
       const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
     } else {
       const img = document.createElement('img');
-      img.loading = 'lazy'; img.alt = ''; img.src = mediaUrl(m.mediaKey);
+      img.loading = 'lazy'; img.alt = '';
+      mediaSrc(m.mediaKey).then(u => { img.src = u; }).catch(() => {});
       d.appendChild(img);
     }
     d.addEventListener('click', () => openViewer(m));
@@ -273,8 +316,21 @@ function mediaName(m){
 function saveMediaItem(m){
   if(!m || !m.mediaKey){ toast(L('لا يوجد ملف','No file')); return; }
   const b = nativeBridge();
+  const mime = m.mediaType || 'application/octet-stream';
+  /* with a key on, the file on the server is sealed: it is opened here and the plain bytes are saved */
+  if(EK && b && b.saveMediaB64){
+    (async () => {
+      try {
+        const r = await fetch(mediaUrl(m.mediaKey));
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        const plain = await decBytes(await r.arrayBuffer());
+        b.saveMediaB64(ekB64(plain), mediaName(m), mime);
+      } catch(e){ toast(L('تعذّر الحفظ','Could not save')); }
+    })();
+    return;
+  }
   if(b && b.saveMedia){
-    try { b.saveMedia(mediaUrl(m.mediaKey), mediaName(m), m.mediaType || 'application/octet-stream'); return; } catch(e){}
+    try { b.saveMedia(mediaUrl(m.mediaKey), mediaName(m), mime); return; } catch(e){}
   }
   toast(L('الحفظ متاح من داخل التطبيق','Saving works inside the app'));
 }
@@ -283,6 +339,7 @@ function openViewer(m){
   const box = $('#viewerBody'); const v = $('#viewer');
   if(!box || !v) return;
   viewerMsg = m;
+  const sv = $('#viewerSave'); if(sv) sv.classList.toggle('hidden', !!(m && m.avatarOnly));
   box.innerHTML = '';
   if(/^video\//.test(String(m.mediaType || ''))){
     const el = document.createElement('video');
@@ -328,7 +385,7 @@ async function openProfile(){
     const p = state.peer || {};
     const nm = p.displayName || p.username || '';
     const nmEl = $('#profName'); if(nmEl) nmEl.textContent = nm || '—';
-    const avEl = $('#profAv'); if(avEl) avEl.textContent = (nm.trim()[0] || L('م','M'));
+    paintPeerAvatar();
     const uEl = $('#profUser'); if(uEl) uEl.textContent = p.username ? '@' + p.username : '—';
     setProfSeen(state.peerPresence);
     refreshMute();
@@ -419,7 +476,13 @@ function setChatNative(open){
   try { if(b.setChatOpen) b.setChatOpen(!!open); } catch(e){}
   try { if(open && b.cancelMsgNotif) b.cancelMsgNotif(); } catch(e){}
 }
-window.__phHome = function(){ try { setChatNative(false); show('home'); } catch(e){} };
+window.__phHome = function(){
+  try {
+    /* the chat is open right in front of him: a stray native callback must not pull him out of it */
+    if(state.screen === 'chat' && !document.hidden) return;
+    setChatNative(false); show('home');
+  } catch(e){}
+};
 setInterval(() => { try { if(!document.querySelector('#scrChat').classList.contains('hidden') || !document.querySelector('#scrSettings').classList.contains('hidden')) paintHealth(); } catch(e){} }, 5000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(paintHealth, 800); });
 
@@ -667,11 +730,18 @@ async function openHidden(){
   const cached = meCached();
   if(cached){ state.me = cached.user; state.peer = cached.peer; state.hasPin = !!cached.hasPin; state.myAvatar = cached.avatar || null; }
   try {
+    const uid = String((cached && cached.user && cached.user.id) || '');
+    const seenUid = localStorage.getItem('ph_cache_uid') || '';
+    if(uid && seenUid && uid !== seenUid){ clearMsgCache(); }
+    if(uid) localStorage.setItem('ph_cache_uid', uid);
+  } catch(e){}
+  try {
     const r = await api('/api/me');
     state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
     state.myAvatar = r.avatar || null;
     meSave(r);
     paintMyAvatar();
+    ekState();
   } catch(e){
     /* only a real "session ended" sends him to the sign-in screen; no connection opens the chat
        from this phone's own copy instead */
@@ -1085,7 +1155,7 @@ function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); av
       const k = avCrop.base * avCrop.scale;
       g.drawImage(avCrop.img, -avCrop.x / k, -avCrop.y / k, 256 / k, 256 / k, 0, 0, 256, 256);
       const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
-      const up = await uploadBlob(blob, 'avatar.jpg');
+      const up = await uploadPlain(blob, 'avatar.jpg');   /* the picture everyone may see stays plain */
       const r = await api('/api/account/avatar', {method: 'POST', json: true, body: {key: up.key}});
       state.myAvatar = r.avatar;
       paintMyAvatar();
@@ -1233,17 +1303,27 @@ $('#chatMenu').addEventListener('click', () => {
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 $('#sheetAvatar').addEventListener('click', pickAvatar);
-$('#profAv').addEventListener('click', pickAvatar);
-if($('#ekBtn')) $('#ekBtn').remove();
+if($('#avBadge')) $('#avBadge').addEventListener('click', pickAvatar);
+$('#profAv').addEventListener('click', () => {
+  const key = state.peer && state.peer.avatar;
+  if(key){ openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true}); return; }
+  toast(L('مفيش صورة للطرف التاني','The other person has no picture yet'));
+});
+$('#chatAvatar').addEventListener('click', () => {
+  const key = state.peer && state.peer.avatar;
+  if(key) openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true});
+});
 $('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
   ekState();
+  /* off -> ask for the shared passphrase and turn it on; on -> ask for it again and turn it off */
   if(!ekHasKey()){ ekSetup(true); return; }
-  openForm(L('تشفير الرسايل القديمة', 'Encrypt older messages'), [
+  openForm(L('إيقاف التشفير', 'Turn encryption off'), [
     {key: 'p', label: L('اكتب كلمة التشفير للتأكيد', 'Type the passphrase to confirm'), type: 'password'}
   ], async v => {
     const w = String(v.p || '').trim();
     if(!w) throw new Error(L('اكتب الكلمة', 'Type the passphrase'));
-    ekEncryptOld(w).catch(e => toast(String(e && e.message || e)));
+    if(!(await ekKeyWorks())) throw new Error(L('الكلمة غلط', 'Wrong passphrase'));
+    ekTurnOff();
   });
 });
 
@@ -1760,6 +1840,15 @@ let dbPromise = null;
 const dirtyIds = new Set();
 let cacheTimer = null;
 
+/* a different account on the same phone starts from an empty copy */
+function clearMsgCache(){
+  try {
+    state.msgs = {};
+    if(dbPromise){ try { dbPromise.then(d => { try { d.close(); } catch(e){} }); } catch(e){} }
+    dbPromise = null;
+    indexedDB.deleteDatabase(DB_NAME);
+  } catch(e){}
+}
 function dbOpen(){
   if(dbPromise) return dbPromise;
   dbPromise = new Promise((res, rej) => {
@@ -2104,6 +2193,12 @@ function startPolling(){
 }
 /* a page left open never keeps running an old build: when the server has a newer one,
    the page reloads itself once (never while something is being typed or edited) */
+function phReloadForUpdate(){
+  try {
+    if(state.screen === 'chat' || state.screen === 'pin' || state.screen === 'profile') sessionStorage.setItem('ph_restore', 'chat');
+  } catch(e){}
+  location.reload();
+}
 async function checkBuild(){
   try {
     if(!BUILD) return;
@@ -2111,12 +2206,19 @@ async function checkBuild(){
     const ti = $('#textInput'); if(ti && String(ti.value || '').trim()) return;
     const r = await fetch('/api/ping', {cache: 'no-store'});
     const d = await r.json();
-    if(d && d.b && d.b !== BUILD) location.reload();
+    if(!d || !d.b || d.b === BUILD) return;
+    /* an update never reloads the page he is looking at: it waits until the app is in the
+       background, and then the screen he was on comes back after the reload */
+    if(!document.hidden){ state.updatePending = true; return; }
+    phReloadForUpdate();
   } catch(e){}
 }
 const BUILD = (typeof PH_BUILD === 'string') ? PH_BUILD : '';
 setInterval(checkBuild, 45000);
 setTimeout(checkBuild, 6000);
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden && state.updatePending){ state.updatePending = false; phReloadForUpdate(); }
+});
 
 /* watchdog: if the chat has not heard from the server for a while, restart the poll by itself */
 setInterval(() => {
@@ -2264,6 +2366,14 @@ function ekB64(buf){ const u = new Uint8Array(buf); let s = ''; for(let i = 0; i
 function ekBuf(b64){ const s = atob(b64); const u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function ekHex(h){ const u = new Uint8Array(h.length / 2); for(let i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16); return u; }
 function ekHasKey(){ return !!EK; }
+function ekTurnOff(){
+  EK = null;
+  try { localStorage.removeItem('ph_ek'); } catch(e){}
+  const b = window.PhoneHealthBridge;
+  if(b && typeof b.ekClear === 'function'){ try { b.ekClear(); } catch(e){} }
+  ekState();
+  toast(L('التشفير اتقفل — اللي جاي هيتبعت عادي', 'Encryption is off — new messages go out plain'));
+}
 function ekStore(rawB64){
   const b = (typeof window !== 'undefined') ? window.PhoneHealthBridge : null;
   if(b && typeof b.ekSave === 'function'){
@@ -2296,8 +2406,6 @@ async function ekDerive(pass, saltHex){
   return true;
 }
 async function ekEnc(text){
-  /* encryption is off: what leaves this phone is plain again */
-  if(true) return text;
   if(!EK || typeof text !== 'string' || !text) return text;
   try {
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -2460,7 +2568,7 @@ async function send(kind, payload){
   try {
     const body = Object.assign({kind}, payload, {clientId: cid});
     if(quoted && quoted.id) body.replyTo = quoted.id;
-    if(EK && typeof body.body === 'string' && body.body) body.body = await ekEnc(body.body);
+    if(EK && kind !== 'file' && typeof body.body === 'string' && body.body) body.body = await ekEnc(body.body);
     const r = await api('/api/send', {method:'POST', json:true, body});
     if(el) el.remove();
     delete state.msgs[cid];
@@ -3206,7 +3314,7 @@ async function uploadPlain(blob, name){
 }
 
 async function uploadBlob(blob, name){
-  if(false && EK){
+  if(EK){
     try {
       const sealed = await encBytes(await blob.arrayBuffer());
       blob = new Blob([sealed], {type: blob.type});
@@ -3646,6 +3754,50 @@ document.addEventListener('click', e => {
   toggleEmoji(false);
 }, true);
 $('#viewerSave').addEventListener('click', () => { if(viewerMsg) saveMediaItem(viewerMsg); });
+/* pinch, double tap and drag while zoomed: the picture fills the screen and can be read closely */
+(() => {
+  const body = $('#viewerBody');
+  if(!body) return;
+  let sc = 1, ox = 0, oy = 0, pinch = 0, start = null, moved = false;
+  const img = () => body.querySelector('img');
+  const apply = () => { const el = img(); if(el){ el.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + sc + ')'; el.style.transition = 'transform .12s ease'; } };
+  const reset = () => { sc = 1; ox = 0; oy = 0; const el = img(); if(el){ el.style.transition = 'transform .18s ease'; el.style.transform = ''; } };
+  body.addEventListener('pointerdown', e => {
+    if(!img()) return;
+    moved = false;
+    if(pinch && e.pointerId !== pinch){ /* second finger: start the pinch */ }
+    start = {x: e.clientX, y: e.clientY, ox: ox, oy: oy};
+    try { body.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  body.addEventListener('pointermove', e => {
+    if(!start || !img()) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if(Math.abs(dx) + Math.abs(dy) > 6) moved = true;
+    if(sc > 1){ ox = start.ox + dx; oy = start.oy + dy; apply(); }
+  });
+  const up = () => { start = null; };
+  body.addEventListener('pointerup', up);
+  body.addEventListener('pointercancel', up);
+  body.addEventListener('dblclick', e => {
+    if(!img()) return;
+    e.preventDefault();
+    if(sc > 1) reset(); else { sc = 2.2; ox = 0; oy = 0; apply(); }
+  });
+  body.addEventListener('touchmove', e => {
+    if(e.touches.length === 2 && img()){
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      if(!pinch){ pinch = d; return; }
+      const k = d / pinch; pinch = d;
+      sc = Math.min(5, Math.max(1, sc * k));
+      if(sc === 1){ ox = 0; oy = 0; }
+      apply();
+      e.preventDefault();
+    }
+  }, {passive: false});
+  body.addEventListener('touchend', () => { pinch = 0; });
+  const obs = new MutationObserver(() => { sc = 1; ox = 0; oy = 0; pinch = 0; });
+  obs.observe(body, {childList: true});
+})();
 $('#viewer').addEventListener('click', e => { if(e.target.id === 'viewer') closeViewer(); });
 const profOpenFromHeader = () => { try { openProfile(); } catch(e){} };
 const ctw = $('#chatTitleWrap'); if(ctw) ctw.addEventListener('click', profOpenFromHeader);
@@ -4119,11 +4271,7 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   if(cachedMe){ state.me = cachedMe.user; state.peer = cachedMe.peer; state.hasPin = !!cachedMe.hasPin; }
   try {
     await ekRestore();
-    if(EK && !localStorage.getItem('ph_ek_off') && state.token){
-      toast(L('بفك تشفير الرسايل القديمة…','Opening the old encrypted messages…'));
-      const r = await ekUndoAll().catch(() => null);
-      if(r) toast(L('خلص: ' + (r.done + r.media) + ' عنصر رجع عادي','Done: ' + (r.done + r.media) + ' items are plain again'));
-    }
+    ekState();
   } catch(e){}
   if(state.token){
     try {
@@ -4140,5 +4288,9 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   syncWatch();
   renderLastScan();
   wallApply();
+  /* a reload the app made itself (an update) puts him back where he was, never on the health screen */
+  let restore = '';
+  try { restore = sessionStorage.getItem('ph_restore') || ''; sessionStorage.removeItem('ph_restore'); } catch(e){}
+  if(restore === 'chat' && state.token){ try { openHidden(); } catch(e){} }
 })();
 })();

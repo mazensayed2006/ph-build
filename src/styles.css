@@ -180,6 +180,10 @@ html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
 /* search and the three dots sit side by side, the way WhatsApp has them */
 #chatSearchBtn{margin-inline-end:-8px}
 #chatBack svg{transform:scaleX(-1)}
+/* my own picture: the pencil on its corner is the way to change it */
+.avwrap{position:relative;flex:none;display:block;line-height:0}
+.avbadge{position:absolute;inset-inline-end:-3px;bottom:-3px;width:26px;height:26px;border-radius:50%;
+  background:rgba(0,0,0,.55);padding:5px;box-sizing:border-box;object-fit:contain;pointer-events:none}
 .chat-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(140deg,#6E8BFF,#2F5BFF)}
 .chat-title{flex:1;min-width:0;text-align:start;cursor:pointer}
 .chat-title b{font-size:16.5px;font-weight:600;line-height:1.28;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--wa-txt)}

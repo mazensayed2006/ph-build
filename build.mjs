@@ -38,6 +38,7 @@ const assets = {
   '/ed-hd.png': ['image/png', b64('icons/ed_hd.png'), 'public, max-age=604800'],
   '/ed-save.png': ['image/png', b64('icons/ed_save.png'), 'public, max-age=604800'],
   '/ed-close.png': ['image/png', b64('icons/ed_close.png'), 'public, max-age=604800'],
+  '/av-pencil.png': ['image/png', b64('icons/av_pencil.png'), 'public, max-age=604800'],
 };
 const api = fs.readFileSync(`${S}/api.js`, 'utf8');
 const out = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + api;
