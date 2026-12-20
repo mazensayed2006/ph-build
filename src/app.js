@@ -946,6 +946,76 @@ function paintMyAvatar(){
   paintAvatar($('#sheetAvatar'), state.myAvatar || null, letter);
 }
 /* pick a picture, shrink it to a square avatar and put it on the server */
+/* ---------- round crop for the profile picture ---------- */
+const avCrop = {img: null, scale: 1, x: 0, y: 0, base: 1};
+function avDraw(){
+  const img = $('#avImg'); if(!img || !avCrop.img) return;
+  const w = avCrop.img.naturalWidth * avCrop.base * avCrop.scale;
+  const h = avCrop.img.naturalHeight * avCrop.base * avCrop.scale;
+  img.style.width = w + 'px';
+  img.style.height = h + 'px';
+  /* keep the picture covering the circle: never let an edge come inside */
+  const minX = 256 - w, minY = 256 - h;
+  avCrop.x = Math.min(0, Math.max(minX, avCrop.x));
+  avCrop.y = Math.min(0, Math.max(minY, avCrop.y));
+  img.style.transform = 'translate(' + avCrop.x + 'px,' + avCrop.y + 'px)';
+}
+function avOpen(url){
+  const sheet = $('#avSheet'); if(!sheet) return;
+  avCrop.img = new Image();
+  avCrop.img.onload = () => {
+    /* start with the shorter side filling the circle */
+    const nw = avCrop.img.naturalWidth, nh = avCrop.img.naturalHeight;
+    avCrop.base = 256 / Math.min(nw, nh);
+    avCrop.scale = 1;
+    avCrop.x = (256 - nw * avCrop.base) / 2;
+    avCrop.y = (256 - nh * avCrop.base) / 2;
+    $('#avZoom').value = '1';
+    $('#avImg').src = url;
+    avDraw();
+  };
+  avCrop.img.src = url;
+  sheet.classList.remove('hidden');
+}
+window.__phAvatarEditor = avOpen;
+function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); avCrop.img = null; }
+(() => {
+  const stage = $('#avStage'); if(!stage) return;
+  let drag = null;
+  stage.addEventListener('pointerdown', e => {
+    if(!avCrop.img) return;
+    drag = {x: e.clientX, y: e.clientY, ox: avCrop.x, oy: avCrop.y};
+    try { stage.setPointerCapture(e.pointerId); } catch(err){}
+  });
+  stage.addEventListener('pointermove', e => {
+    if(!drag) return;
+    avCrop.x = drag.ox + (e.clientX - drag.x);
+    avCrop.y = drag.oy + (e.clientY - drag.y);
+    avDraw();
+  });
+  const end = () => { drag = null; };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  $('#avZoom').addEventListener('input', e => { avCrop.scale = Number(e.target.value) || 1; avDraw(); });
+  $('#avClose').addEventListener('click', avClose);
+  $('#avCancel').addEventListener('click', avClose);
+  $('#avSave').addEventListener('click', async () => {
+    try {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+      const g = cv.getContext('2d');
+      const k = avCrop.base * avCrop.scale;
+      g.drawImage(avCrop.img, -avCrop.x / k, -avCrop.y / k, 256 / k, 256 / k, 0, 0, 256, 256);
+      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88));
+      const up = await uploadBlob(blob, 'avatar.jpg');
+      const r = await api('/api/account/avatar', {method: 'POST', json: true, body: {key: up.key}});
+      state.myAvatar = r.avatar;
+      paintMyAvatar();
+      avClose();
+      toast(L('اتغيرت صورة البروفايل','Profile picture updated'));
+    } catch(e){ toast(L('تعذّر تغيير الصورة','Could not change the picture')); }
+  });
+})();
+
 function pickAvatar(){
   const inp = $('#fileInput');
   if(!inp) return;
@@ -954,20 +1024,8 @@ function pickAvatar(){
     const f = inp.files && inp.files[0];
     inp.value = '';
     if(!f) return;
-    try {
-      const bmp = await createImageBitmap(f);
-      const side = Math.min(bmp.width, bmp.height);
-      const cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 256;
-      const g = cv.getContext('2d');
-      g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 256, 256);
-      const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86));
-      const up = await uploadBlob(blob, 'avatar.jpg');
-      const r = await api('/api/account/avatar', {method: 'POST', json: true, body: {key: up.key}});
-      state.myAvatar = r.avatar;
-      paintMyAvatar();
-      toast(L('اتغيرت صورة البروفايل','Profile picture updated'));
-    } catch(e){ toast(L('تعذّر تغيير الصورة','Could not change the picture')); }
+    try { avOpen(URL.createObjectURL(f)); }
+    catch(e){ toast(L('تعذّر فتح الصورة','Could not open the picture')); }
   };
   inp.click();
 }
