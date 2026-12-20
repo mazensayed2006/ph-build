@@ -704,6 +704,100 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* ---------- a tiny loopback server ----------
+       the page is https, so it cannot open a file:// path: the phone's own recordings are served to
+       the WebView over 127.0.0.1, which is exempt from the mixed-content block. that is what lets
+       the video preview play the clip the moment it is recorded, with no upload and no network. */
+    private java.net.ServerSocket phSrv;
+    private int phSrvPort = 0;
+    private final String phSrvToken = Long.toHexString(new java.util.Random().nextLong());
+
+    private void startLocalServer() {
+        if (phSrvPort > 0) return;
+        Thread t = new Thread(new Runnable() { public void run() {
+            try {
+                phSrv = new java.net.ServerSocket(0, 16, java.net.InetAddress.getByName("127.0.0.1"));
+                phSrvPort = phSrv.getLocalPort();
+                while (true) {
+                    final java.net.Socket sk = phSrv.accept();
+                    Thread w = new Thread(new Runnable() { public void run() { serveLocal(sk); } });
+                    w.setDaemon(true);
+                    w.start();
+                }
+            } catch (Throwable e) { phSrvPort = 0; }
+        }});
+        t.setDaemon(true);
+        t.start();
+        try { Thread.sleep(60); } catch (Exception e) {}
+    }
+
+    private void serveLocal(java.net.Socket sk) {
+        try {
+            java.io.InputStream in = sk.getInputStream();
+            java.io.OutputStream out = sk.getOutputStream();
+            java.io.BufferedReader rd = new java.io.BufferedReader(new java.io.InputStreamReader(in, "UTF-8"));
+            String line = rd.readLine();
+            if (line == null) { sk.close(); return; }
+            String[] parts = line.split(" ");
+            String target = parts.length > 1 ? parts[1] : "/";
+            String range = null, h;
+            while ((h = rd.readLine()) != null && h.length() > 0) {
+                if (h.toLowerCase().startsWith("range:")) range = h.substring(6).trim();
+            }
+            String tok = null, fp = null;
+            int qi = target.indexOf('?');
+            if (qi >= 0) {
+                for (String kv : target.substring(qi + 1).split("&")) {
+                    int i = kv.indexOf('=');
+                    if (i < 0) continue;
+                    String k = kv.substring(0, i);
+                    String v = java.net.URLDecoder.decode(kv.substring(i + 1), "UTF-8");
+                    if (k.equals("t")) tok = v; else if (k.equals("p")) fp = v;
+                }
+            }
+            if (!phSrvToken.equals(tok) || fp == null) { out.write("HTTP/1.1 403 Forbidden\r\n\r\n".getBytes()); sk.close(); return; }
+            java.io.File f = new java.io.File(fp);
+            String canon = f.getCanonicalPath();
+            String base = getCacheDir().getCanonicalPath();
+            if (!canon.startsWith(base) || !f.exists()) { out.write("HTTP/1.1 404 Not Found\r\n\r\n".getBytes()); sk.close(); return; }
+            long total = f.length();
+            long start = 0, end = total - 1;
+            boolean partial = false;
+            if (range != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("bytes=(\\d*)-(\\d*)").matcher(range);
+                if (m.find()) {
+                    partial = true;
+                    if (m.group(1).length() > 0) start = Long.parseLong(m.group(1));
+                    if (m.group(2).length() > 0) end = Long.parseLong(m.group(2));
+                    if (end >= total) end = total - 1;
+                }
+            }
+            if (start > end) { out.write("HTTP/1.1 416 Range Not Satisfiable\r\n\r\n".getBytes()); sk.close(); return; }
+            String ct = canon.endsWith(".mp4") ? "video/mp4" : "application/octet-stream";
+            StringBuilder hd = new StringBuilder();
+            hd.append(partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
+            hd.append("Content-Type: ").append(ct).append("\r\n");
+            hd.append("Accept-Ranges: bytes\r\n");
+            hd.append("Content-Length: ").append(end - start + 1).append("\r\n");
+            if (partial) hd.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(total).append("\r\n");
+            hd.append("Cache-Control: no-store\r\nConnection: close\r\n\r\n");
+            out.write(hd.toString().getBytes("UTF-8"));
+            java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r");
+            raf.seek(start);
+            byte[] buf = new byte[65536];
+            long left = end - start + 1;
+            while (left > 0) {
+                int n = raf.read(buf, 0, (int) Math.min(buf.length, left));
+                if (n <= 0) break;
+                out.write(buf, 0, n);
+                left -= n;
+            }
+            raf.close();
+            out.flush();
+            sk.close();
+        } catch (Throwable t) { try { sk.close(); } catch (Throwable t2) {} }
+    }
+
     public class Bridge {
         /* the chat's encryption key lives behind the Android Keystore: the app keeps only a
            wrapped copy, so nothing outside this app can read it, not even with the files */
@@ -1059,6 +1153,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void bioAsk() { bioShowPrompt(); }
+
+        @JavascriptInterface
+        public String localVideoUrl(String path) {
+            try {
+                startLocalServer();
+                if (phSrvPort <= 0 || path == null) return "";
+                return "http://127.0.0.1:" + phSrvPort + "/f?t=" + phSrvToken + "&p="
+                        + java.net.URLEncoder.encode(path, "UTF-8");
+            } catch (Throwable t) { return ""; }
+        }
 
         @JavascriptInterface
         public void upCancel() { upCancelled = true; }

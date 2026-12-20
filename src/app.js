@@ -3331,10 +3331,15 @@ window.__phCamVideo = function(path){
   if(!path) return;
   vpLocalPath = path;
   vpShell(null);                       /* the screen is his at once */
+  /* the clip plays from the phone itself, straight away: the app serves the file to the page over
+     a loopback address, so there is no upload, no download and no waiting for either */
+  let local = '';
   try {
     const b = window.PhoneHealthBridge;
-    if(b && typeof b.videoThumbAsync === 'function') b.videoThumbAsync(path, 900);
+    if(b && typeof b.localVideoUrl === 'function') local = b.localVideoUrl(path);
+    if(!local && b && typeof b.videoThumbAsync === 'function') b.videoThumbAsync(path, 900);
   } catch(e){}
+  if(local) vpSetSrc(local);
   galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
   try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); }
   catch(e){ galPending = null; toast(L('تعذّر إرسال الفيديو','Could not send the video')); }
@@ -3900,9 +3905,13 @@ window.__phUploaded = function(raw){
   if(p.kind === 'video'){
     const meta = {key: r.key, type: r.type || p.mime, size: r.size || 0};
     vpPending = meta;                  /* the send button has something to send now */
-    mediaSrc(r.key).then(u => vpSetSrc(u)).catch(() => {
-      toast(L('تعذّر فتح الفيديو','Could not open the video'));
-    });
+    /* the local copy is already playing: the uploaded one is never swapped in under his finger */
+    const vv = $('#vpVideo');
+    if(vv && !vv.getAttribute('src')){
+      mediaSrc(r.key).then(u => vpSetSrc(u)).catch(() => {
+        toast(L('تعذّر فتح الفيديو','Could not open the video'));
+      });
+    }
     return;
   }
   send(p.kind, {mediaKey: r.key, mediaType: r.type || p.mime, mediaSize: r.size || 0});
