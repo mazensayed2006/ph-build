@@ -2439,7 +2439,11 @@ async function ekDec(body){
 }
 /* a message that arrives encrypted is opened here, once, and kept open in this phone's copy */
 async function decMsg(m){
-  if(!m || typeof m.body !== 'string' || m.body.indexOf(EK_TAG) !== 0) return m;
+  if(!m) return m;
+  /* the quoted message travels inside the reply, so it has to be opened too: without this the
+     quote under a bubble showed the sealed E1: text after the app was reopened */
+  if(m.reply && typeof m.reply === 'object' && !m.reply.opened){ try { await decMsg(m.reply); m.reply.opened = true; } catch(e){} }
+  if(typeof m.body !== 'string' || m.body.indexOf(EK_TAG) !== 0) return m;
   const t = await ekDec(m.body);
   m.enc = true;
   if(t === null){ m.locked = true; m.body = L('🔒 رسالة مشفرة — الكلمة مختلفة على الجهاز ده', '🔒 Encrypted — this device has a different passphrase'); }
@@ -2641,6 +2645,9 @@ async function send(kind, payload){
     if(r.message){
       /* the server hands back what it stored (ciphertext): this phone keeps the words it typed */
       if(typeof payload.body === 'string') r.message.body = payload.body;
+      /* the reply we just sent quotes a message this phone already has in the clear: keep that
+         copy, the server hands the quote back sealed */
+      if(quoted) r.message.reply = quoted;
       addMsg(r.message, true); state.lastId = Math.max(state.lastId, r.message.id); localStorage.setItem('ph_last', String(state.lastId));
     }
     setReply(null);
@@ -4074,9 +4081,14 @@ function toggleEmoji(force){
 
 /* ---------- reply to a specific message ---------- */
 let replyTo = null;
+function lockText(){ return L('🔒 رسالة مشفرة','🔒 Encrypted message'); }
 function replyPreviewText(m){
   if(!m) return '';
   if(m.deleted || m.deletedAt) return L('رسالة اتحذفت','This message was deleted');
+  /* a quote this phone could not open says so in three words, not in a paragraph */
+  if(m.locked) return lockText();
+  /* nothing shows raw ciphertext: if this phone cannot open it, it says so in words */
+  if(typeof m.body === 'string' && m.body.indexOf(EK_TAG) === 0) return lockText();
   if(m.kind === 'image') return L('📷 صورة','📷 Photo');
   if(m.kind === 'video') return L('🎬 فيديو','🎬 Video');
   if(m.kind === 'voice') return L('🎤 رسالة صوتية','🎤 Voice message');
@@ -4084,7 +4096,9 @@ function replyPreviewText(m){
   if(m.kind === 'poll') return '📊 ' + (pollData(m).q || L('تصويت','Poll'));
   if(m.kind === 'contact') return '👤 ' + (contactData(m).n || L('جهة اتصال','Contact'));
   if(m.kind === 'location') return '📍 ' + L('موقع','Location');
-  return (m.body || '').slice(0, 120);
+  const txt = String(m.body || '');
+  if(txt.indexOf(EK_TAG) === 0) return lockText();
+  return txt.slice(0, 120);
 }
 function replyWhoName(m){
   if(!m) return '';
