@@ -2479,6 +2479,15 @@ $('#docInput').addEventListener('change', async e => {
    phones refuses to open it at all */
 window.__phCamShot = function(path){
   if(!path) return;
+  const br = window.PhoneHealthBridge;
+  try {
+    if(br && typeof br.localThumb === 'function'){
+      const t0 = performance.now();
+      const thumb = br.localThumb(path, 1200);
+      edTiming.local = Math.round(performance.now() - t0);
+      if(thumb){ edOpen(thumb, null, 'image'); }
+    }
+  } catch(e){}
   galPending = {kind: 'image', mime: 'image/jpeg', name: 'photo.jpg'};
   try { window.PhoneHealthBridge.uploadPath(path, 'image/jpeg'); }
   catch(e){ galPending = null; toast(L('تعذّر إرسال الصورة','Could not send the photo')); }
@@ -2612,7 +2621,11 @@ function edRender(){
     g.fillText(it.text, it.x * cv.width, it.y * cv.height);
   });
 }
+const edTiming = {local: null, fetch: null, decode: null, base: null, paint: null};
+window.__edTiming = edTiming;
 function edOpen(url, key, kind){
+  const t0 = performance.now();
+  edTiming.decode = null; edTiming.base = null; edTiming.paint = null;
   ed.open = true;
   ed.mediaKey = key || null;
   ed.kind = kind || 'image';
@@ -2625,7 +2638,14 @@ function edOpen(url, key, kind){
   edBuildEmojiBar();
   const img = new Image();
   img.crossOrigin = 'anonymous';
-  img.onload = () => { ed.img = img; edBuildBase(); edRender(); };
+  img.onload = () => {
+    ed.img = img;
+    edTiming.decode = Math.round(performance.now() - t0);
+    edBuildBase();
+    edTiming.base = Math.round(performance.now() - t0);
+    edRender();
+    edTiming.paint = Math.round(performance.now() - t0);
+  };
   img.onerror = () => { toast(L('تعذّر فتح الصورة','Could not open the image')); edClose(); };
   img.src = url;
 }
@@ -2812,7 +2832,12 @@ window.__phUploaded = function(raw){
   if(!r || !r.key){ toast(L('تعذّر رفع الصورة','Could not upload')); return; }
   if(!p) return;
   try { closeGallery(); } catch(e){}
-  if(p.kind === 'image'){ mediaSrc(r.key).then(u => edOpen(u, r.key, 'image')); return; }   /* review before sending */
+  if(p.kind === 'image'){
+    if(ed.open && ed.img){ ed.pendingKey = r.key; return; }   /* the editor is already open on the local copy */
+    const t0 = performance.now();
+    mediaSrc(r.key).then(u => { edTiming.fetch = Math.round(performance.now() - t0); edOpen(u, r.key, 'image'); });
+    return;
+  }
   send(p.kind, {mediaKey: r.key, mediaType: r.type || p.mime, mediaSize: r.size || 0});
 };
 window.__phMediaReady = function(){ try { galLoad(); } catch(e){} };

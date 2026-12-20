@@ -792,6 +792,30 @@ public class MainActivity extends Activity {
             try { new java.io.File(recPath).delete(); } catch (Exception e) {}
         }
 
+        /* a small copy of a picture that is still only on this phone: the editor opens with it
+           at once, instead of waiting for an upload, a download and a decrypt */
+        @JavascriptInterface
+        public String localThumb(String path, int max) {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(path, o);
+                int big = Math.max(o.outWidth, o.outHeight);
+                int k = 1;
+                while (big / k > max * 2) k *= 2;
+                android.graphics.BitmapFactory.Options o2 = new android.graphics.BitmapFactory.Options();
+                o2.inSampleSize = k;
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o2);
+                if (b == null) return "";
+                int bw = b.getWidth(), bh = b.getHeight();
+                float sc = Math.min(1f, (float) max / Math.max(bw, bh));
+                if (sc < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (bw * sc)), Math.max(1, (int) (bh * sc)), true);
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);
+                return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+            } catch (Throwable t) { return ""; }
+        }
+
         /* send a file the app itself created (a voice note) to the server */
         @JavascriptInterface
         public void uploadPath(final String path, final String mime) {
