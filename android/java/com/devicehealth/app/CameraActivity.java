@@ -349,11 +349,15 @@ public class CameraActivity extends Activity {
         return (o - d + 360) % 360;
     }
 
-    /* the file is turned by the very same angle the preview is turned by - not by the textbook
-       "sensor only" angle. the front preview is mirrored by the screen, and a mirror turns a rotation
-       the other way round, so the textbook angle lands 180 out of step with what he sees (that was
-       the upside-down picture). one angle for both, then the mirror. */
-    private int captureDegrees() { return previewDegrees(); }
+    /* the file's own angle. the front preview is drawn through the screen's mirror, and a mirror
+       turns a rotation the other way round: the preview looks right at one angle while the file
+       stored at that same angle comes out 180 out. this is the angle that lands the file upright,
+       and the mirror is added on top of it. */
+    private int captureDegrees() {
+        int o = sensorDeg, d = displayDegrees();
+        if (frontCam) return (o - d + 360) % 360;
+        return (o + d) % 360;
+    }
 
     /* the biggest picture the sensor offers, up to 12MP, and a preview that keeps its aspect */
     private void startPreview(SurfaceHolder holder) {
@@ -548,16 +552,10 @@ public class CameraActivity extends Activity {
                 rec.setAudioEncodingBitRate(128000);
                 rec.setAudioSamplingRate(44100);
             } catch (Exception e) {}
-            /* the sensor records in its own orientation: without this the file plays sideways
-               because the player has no rotation to apply */
-            try {
-                android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
-                android.hardware.Camera.getCameraInfo(camId, ci);
-                int deg = (ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT)
-                        ? (360 - ci.orientation) % 360
-                        : ci.orientation % 360;
-                rec.setOrientationHint(deg);
-            } catch (Exception e) {}
+            /* the sensor records in its own orientation: without this the file plays sideways.
+               it is the same number the photo is turned by, so the editor, the other phone and the
+               gallery all show the same picture the camera showed. */
+            try { rec.setOrientationHint(captureDegrees()); } catch (Exception e) {}
             rec.prepare();
             rec.start();
             recording = true;
