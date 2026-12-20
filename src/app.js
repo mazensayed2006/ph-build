@@ -1233,7 +1233,7 @@ function openChat(){
   $('#chatStatus').textContent = L('جارٍ الاتصال…','Connecting…');
   $('#msgList').innerHTML = '';
   $('#msgList').dataset.day = '';
-  state.lastId = 0;
+  state.threadLoaded = false;          /* polling waits until the whole thread is on the phone */
   readSent = 0;
   refreshPresence();
   try { syncInputDir(); setTimeout(syncInputDir, 900); } catch(e){}
@@ -1411,6 +1411,8 @@ async function loadThread(){
     }
     try { await reconcileCache(seen); } catch(e){}
     state.lastId = since || 0;
+    state.threadLoaded = true;
+    if(state.screen === 'chat') startPolling();
     if(last && last.t) state.chgTs = last.t;
     renderWindow(fresh);
     pendingRender();
@@ -1996,6 +1998,7 @@ async function cacheRender(){
 
 /* the DOM holds a window of the conversation, not every message ever: hundreds of messages stay fast */
 let winCount = 80;
+let rendering = false;
 function renderWindow(total){
   const all = Object.keys(state.msgs).map(k => state.msgs[k])
     .filter(m => m && typeof m.id === 'number' && !m.deletedAt)
@@ -2006,19 +2009,80 @@ function renderWindow(total){
   list.dataset.day = '';
   const n = Math.min(all.length, Math.max(80, winCount));
   const slice = all.slice(-n);
-  slice.forEach(m => addMsg(m, false));
+  rendering = true;
+  try { slice.forEach(m => addMsg(m, false)); } finally { rendering = false; }
   pinBottom();
 }
+let olderBusy = false;
+/* Signal keeps the item under the top edge pinned while older pages come in
+   (ConversationLayoutManager.scrollToPositionWithOffset). Same idea here: remember the message at
+   the top and how far it sits from the edge, and put it back exactly there afterwards. */
+function anchorOf(list){
+  const top = list.getBoundingClientRect().top;
+  const items = list.querySelectorAll('.msg');
+  for(const el of items){
+    const r = el.getBoundingClientRect();
+    if(r.bottom > top) return {id: el.dataset.id, offset: Math.round(r.top - top)};
+  }
+  return null;
+}
+function restoreAnchor(list, anchor, delta){
+  if(anchor){
+    const el = list.querySelector('[data-id="' + anchor.id + '"]');
+    if(el){
+      const top = list.getBoundingClientRect().top;
+      const now = Math.round(el.getBoundingClientRect().top - top);
+      list.scrollTop += (now - anchor.offset);
+      return;
+    }
+  }
+  list.scrollTop += delta;
+}
+function allMsgs(){
+  return Object.keys(state.msgs).map(k => state.msgs[k])
+    .filter(m => m && typeof m.id === 'number' && !m.deletedAt)
+    .sort((a, b) => a.id - b.id);
+}
+/* scroll to the top and the next older batch is laid in above, without repainting what is
+   already on screen: the scroll position stays exactly where his finger left it */
 async function showOlder(){
-  const all = await cacheLoad();
-  if(winCount >= all.length) return;
+  if(olderBusy) return;
   const list = $('#msgList');
+  const shown = list.querySelectorAll('.msg');
+  if(!shown.length) return;
+  const firstShown = Number(shown[0].dataset.id);
+  const all = allMsgs();
+  const idx = all.findIndex(m => m.id === firstShown);
+  if(idx <= 0) return;                        /* the first message of the thread is already there */
+  olderBusy = true;
+  stickBottom = false;
+  const anchor = anchorOf(list);
+  const chip = document.createElement('div');
+  chip.className = 'daychip loading';
+  chip.textContent = L('جارٍ تحميل رسايل أقدم…','Loading older messages…');
+  list.insertBefore(chip, list.firstChild);
   const before = list.scrollHeight;
-  stickBottom = false;                 /* he is reading back: the repaint must not drag him down */
-  winCount += 60;
-  renderWindow(all.length);
-  const after = list.scrollHeight;
-  list.scrollTop = after - before + 40;
+  try {
+    const from = Math.max(0, idx - 60);
+    const slice = all.slice(from, idx);
+    const frag = document.createDocumentFragment();
+    let prevDay = from > 0 ? new Date(all[from - 1].createdAt || 0).toDateString() : null;
+    slice.forEach(m => {
+      const d = new Date(m.createdAt || 0);
+      const key = d.toDateString();
+      if(key !== prevDay){ frag.appendChild(dayChipEl(d)); prevDay = key; }
+      frag.appendChild(bubbleEl(m));
+    });
+    list.insertBefore(frag, chip);
+    winCount = Math.min(all.length, Math.max(winCount, list.querySelectorAll('.msg').length));
+  } finally {
+    chip.remove();
+    const delta = list.scrollHeight - before;
+    restoreAnchor(list, anchor, delta);
+    /* one corrective pass on the next frame, in case a picture changed height while we inserted */
+    requestAnimationFrame(() => { try { restoreAnchor(list, anchor, delta); } catch(e){} });
+    olderBusy = false;
+  }
 }
 document.addEventListener('scroll', e => {
   const list = e.target;
@@ -2027,9 +2091,8 @@ document.addEventListener('scroll', e => {
     if(away > 200) stickBottom = false;
     if(away < 40) stickBottom = true;
   }
-  if(list && list.id === 'msgList' && list.scrollTop < 30 && !list._loadingOlder){
-    list._loadingOlder = true;
-    showOlder().finally(() => setTimeout(() => { list._loadingOlder = false; }, 400));
+  if(list && list.id === 'msgList' && list.scrollTop < 300 && !olderBusy){
+    showOlder();
   }
 }, true);
 
@@ -2119,29 +2182,42 @@ function retryAllPending(){
   q.forEach(it => { try { retryLocal(it.id); } catch(e){} });
 }
 
+function bubbleEl(m){
+  const el = document.createElement('div');
+  el.className = 'msg ' + (m.mine ? 'me' : 'them') + (m.failed ? ' failed' : '');
+  el.dataset.id = m.id;
+  fillMsg(el, m);
+  return el;
+}
+function dayChipEl(d){
+  const chip = document.createElement('div');
+  chip.className = 'daychip';
+  chip.textContent = dayChip(d);
+  return chip;
+}
 function addMsg(m, animate){
   const list = $('#msgList');
   if(m.deletedAt) return;
   if(list.querySelector('[data-id="' + m.id + '"]')) return;
-  const el = document.createElement('div');
-  el.className = 'msg ' + (m.mine ? 'me' : 'them') + (m.failed ? ' failed' : '');
-  el.dataset.id = m.id;
+  /* a message older than what is already painted never goes at the bottom: repaint in id order,
+     so an old message can never look like a new one */
+  if(!rendering){
+    const shown = list.querySelectorAll('.msg');
+    const newest = shown.length ? Number(shown[shown.length - 1].dataset.id) : 0;
+    if(newest && Number(m.id) < newest){ renderWindow(); return; }
+  }
   const d = new Date(m.createdAt || Date.now());
   const dayKey = d.toDateString();
   if(list.dataset.day !== dayKey){
-    const chip = document.createElement('div');
-    chip.className = 'daychip';
-    chip.textContent = dayChip(d);
-    list.appendChild(chip);
+    list.appendChild(dayChipEl(d));
     list.dataset.day = dayKey;
   }
-  fillMsg(el, m);
-  list.appendChild(el);
+  list.appendChild(bubbleEl(m));
   state.msgs[m.id] = m;
   cacheMsgs();
   try { refreshProfileData(); } catch(e){}
   try { syncJumpBtn(); } catch(e){}
-  if(animate){ list.scrollTop = list.scrollHeight; }
+  if(animate && stickBottom){ list.scrollTop = list.scrollHeight; }
 }
 
 /* ---------- search inside the chat, like WhatsApp: hits, up/down, jump + highlight ---------- */
@@ -2259,6 +2335,7 @@ async function mediaSrc(key){
 function startPolling(){
   stopPolling();
   state.pollAlive = true;
+  if(!state.threadLoaded) return;      /* the first load sets lastId; polling before it would replay the start */
   pollLoop();
   state.pollTimer = setInterval(() => { if(state.pollAlive && !state.pollBusy) pollLoop(); }, 5000);
 }
