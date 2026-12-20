@@ -1393,7 +1393,12 @@ async function loadThread(){
   /* deletions first, then this phone's own copy: nothing deleted for everyone is ever painted */
   await pullRemovals();
   if(!$('#msgList').children.length) await cacheRender();
-  if(navigator.onLine === false){ setOnline(false); setConn(false); return; }
+  if(navigator.onLine === false){
+    setOnline(false); setConn(false);
+    const el = $('#chatStatus');
+    if(el) el.textContent = L('من غير نت — كل اللي محفوظ على التليفون', 'Offline — everything saved on this phone');
+    return;
+  }
   try {
     /* every message, however many: the thread endpoint pages by id */
     let since = 0, guard = 0, last = null, fresh = 0;
@@ -1424,10 +1429,14 @@ async function loadThread(){
     cacheMsgs();
     setTimeout(() => { try { prefetchMedia(); } catch(e){} }, 800);
   } catch(e){
-    /* could not reach the server: say so, and keep showing this phone's own copy */
+    /* could not reach the server: the phone's own sealed copy is the conversation */
     setConn(false);
     setOnline(false);
-    if(!$('#msgList').children.length) await cacheRender();
+    if(!$('#msgList').children.length){
+      const n = await cacheRender();
+      const el = $('#chatStatus');
+      if(el && n) el.textContent = L('من غير نت — ' + n + ' رسالة محفوظة على التليفون', 'Offline — ' + n + ' messages kept on this phone');
+    }
   }
 }
 
@@ -1938,6 +1947,36 @@ function slimMsg(m){
     votes: m.votes || null, myVotes: m.myVotes || null, myVote: typeof m.myVote === 'number' ? m.myVote : null,
     editedAt: m.editedAt || null, deletedAt: m.deletedAt || null};
 }
+/* ---------- the phone's own copy of the conversation ----------
+   every message that is loaded once is kept here, so the chat opens with its history even with no
+   network at all. What is written is sealed with the same key as the messages: nothing readable
+   sits on the disk. A record is {id, v, enc:<bytes>} — or {id, v, plain} when encryption is off. */
+const CACHE_VER = 2;
+async function packMsg(m){
+  const slim = slimMsg(m);
+  if(EK){
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(slim));
+      const sealed = await encBytes(bytes.buffer);
+      return {id: m.id, v: CACHE_VER, enc: sealed};
+    } catch(e){}
+  }
+  return {id: m.id, v: CACHE_VER, plain: slim};
+}
+async function unpackMsg(rec){
+  if(!rec) return null;
+  if(rec.enc){
+    if(!EK) return {id: rec.id, v: CACHE_VER, locked: true};
+    try {
+      const buf = await decBytes(rec.enc);
+      const m = JSON.parse(new TextDecoder().decode(buf));
+      if(m && typeof m.id === 'number') return m;
+    } catch(e){}
+    return {id: rec.id, v: CACHE_VER, locked: true};
+  }
+  if(rec.plain) return rec.plain;
+  return rec;                       /* older records: the message itself */
+}
 function cacheMsgs(){
   Object.keys(state.msgs).forEach(k => {
     const m = state.msgs[k];
@@ -1950,10 +1989,13 @@ function cacheMsgs(){
     dirtyIds.clear();
     if(!ids.length) return;
     try {
+      const recs = [];
+      for(const id of ids){ const m = state.msgs[id]; if(m) recs.push(await packMsg(m)); }
+      if(!recs.length) return;
       const db = await dbOpen();
       const tx = db.transaction(STORE_MSGS, 'readwrite');
       const st = tx.objectStore(STORE_MSGS);
-      ids.forEach(id => { const m = state.msgs[id]; if(m) st.put(slimMsg(m)); });
+      recs.forEach(rec => { try { st.put(rec); } catch(e){} });
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
     } catch(e){}
   }, 400);
@@ -1965,7 +2007,15 @@ async function cacheLoad(){
     const st = tx.objectStore(STORE_MSGS);
     const all = await new Promise((res, rej) => { const rq = st.getAll(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error); });
     const gone = delKnown();
-    return all.filter(m => m && typeof m.id === 'number' && !m.deletedAt && !gone.has(Number(m.id))).sort((a, b) => a.id - b.id);
+    const out = [];
+    for(const rec of all){
+      const m = await unpackMsg(rec);
+      if(!m || typeof m.id !== 'number') continue;
+      if(m.locked){ m.kind = 'text'; m.body = lockText(); m.enc = true; }
+      if(m.deletedAt || gone.has(Number(m.id))) continue;
+      out.push(m);
+    }
+    return out.sort((a, b) => a.id - b.id);
   } catch(e){ return []; }
 }
 /* ids this phone already knows were deleted for everyone: kept across restarts, so a stale
