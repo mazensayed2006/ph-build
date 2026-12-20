@@ -342,7 +342,8 @@ function ensureSchema(env){
     'CREATE INDEX IF NOT EXISTS idx_link_from ON link_index (from_user, created_at)',
     'CREATE INDEX IF NOT EXISTS idx_link_to ON link_index (to_user, created_at)',
     'CREATE INDEX IF NOT EXISTS idx_attach_msg ON attach_index (msg_id)',
-    'CREATE INDEX IF NOT EXISTS idx_link_msg ON link_index (msg_id)'
+    'CREATE INDEX IF NOT EXISTS idx_link_msg ON link_index (msg_id)',
+    'CREATE INDEX IF NOT EXISTS idx_msg_client ON messages (from_user, client_id)'
   ];
   schemaPromise = (async () => {
     try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '8') return true; } catch(e){}
@@ -1115,6 +1116,12 @@ async function api(req, env, url){
     }
     const peer = await peerRow(env, me.id);
     if(!peer) return j({error: 'لا يوجد جهاز آخر مرتبط'}, 409);
+    /* the same send arriving twice (a double tap, a retry) is one message, not two */
+    const cidIn = String(b.clientId || '').slice(0, 80);
+    if(cidIn){
+      const dup = await db(env).prepare('SELECT ' + MSG_COLS + ' FROM messages WHERE from_user = ? AND client_id = ? LIMIT 1').bind(me.id, cidIn).first();
+      if(dup) return j({message: mapMsgRow(dup, me.id), duplicate: true});
+    }
     const now = Date.now();
     const res = await db(env).prepare(
       'INSERT INTO messages (from_user, to_user, kind, body, media_key, media_type, media_size, duration_ms, client_id, created_at, reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?)'

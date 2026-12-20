@@ -1122,14 +1122,11 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) avPic
 function pickAvatarFile(){
   const inp = $('#fileInput');
   if(!inp) return;
+  /* the picture chosen here is a profile picture: it is cropped and saved on the account,
+     it must never go out as a chat message */
+  avPicking = true;
+  inp.onchange = null;
   inp.setAttribute('accept', 'image/*');
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0];
-    inp.value = '';
-    if(!f) return;
-    try { avOpen(URL.createObjectURL(f)); }
-    catch(e){ toast(L('تعذّر فتح الصورة','Could not open the picture')); }
-  };
   inp.click();
 }
 
@@ -2696,6 +2693,13 @@ $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if(!f) return;
+  /* the profile picture uses this same input: it opens the round crop and stops there */
+  if(avPicking){
+    avPicking = false;
+    try { avOpen(URL.createObjectURL(f)); }
+    catch(err){ toast(L('تعذّر فتح الصورة','Could not open the picture')); }
+    return;
+  }
   if(f.size > 25 * 1024 * 1024){ toast('الحد الأقصى 25 ميجا'); return; }
   try {
     let blob = f, kind = f.type.startsWith('video') ? 'video' : (f.type.startsWith('audio') ? 'voice' : 'image');
@@ -2978,6 +2982,11 @@ function edBlob(){
   });
 }
 $('#edSend').addEventListener('click', async () => {
+  /* one picture, one message: a second tap while the first upload is still running is ignored */
+  if(ed.sending) return;
+  ed.sending = true;
+  const btn = $('#edSend');
+  try { if(btn){ btn.disabled = true; btn.classList.add('busy'); } } catch(e){}
   const cap = String(($('#edCaption') || {}).value || '').trim().slice(0, 500);
   try {
     toast(L('جارٍ الرفع…','Uploading…'));
@@ -2986,7 +2995,11 @@ $('#edSend').addEventListener('click', async () => {
     ed.sentKey = up.key;
     edClose();
     await send('image', {mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size, body: cap || null});
-  } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
+  } catch(e){
+    toast(L('تعذّر الإرسال','Could not send'));
+    try { if(btn){ btn.disabled = false; btn.classList.remove('busy'); } } catch(e2){}
+  }
+  ed.sending = false;
 });
 
 /* ---------- in-app gallery: the phone's own photos and videos, picked and sent inside the app ---------- */
