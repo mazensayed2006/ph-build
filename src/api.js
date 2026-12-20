@@ -1245,6 +1245,23 @@ async function api(req, env, url){
     return j({ok: true, id: id});
   }
 
+  /* rewrite a media blob in place, for sealing what was uploaded before encryption existed:
+     only the owner of a message that uses this key can touch it, the key never changes, and the
+     bytes go straight to the same object so nothing in the thread moves */
+  if(p === '/api/media-put' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const key = url.searchParams.get('key') || '';
+    if(!/^m\/[A-Za-z0-9._-]{4,80}$/.test(key)) return j({error: 'bad key'}, 400);
+    const owner = await db(env).prepare('SELECT id FROM messages WHERE media_key = ? AND (from_user = ? OR to_user = ?) LIMIT 1')
+      .bind(key, me.id, me.id).first();
+    if(!owner) return j({error: 'forbidden'}, 403);
+    const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+    const buf = await req.arrayBuffer();
+    if(!buf.byteLength || buf.byteLength > 40 * 1024 * 1024) return j({error: 'bad size'}, 400);
+    await env.MEDIA.put(key, buf, {metadata: {ct: type}});
+    return j({ok: true, key: key, size: buf.byteLength});
+  }
+
   if(p === '/api/upload' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];

@@ -1335,8 +1335,10 @@ $('#ekOldBtn') && $('#ekOldBtn').addEventListener('click', async () => {
   try { btn.disabled = true; st = await ekOldStats(); }
   catch(e){ btn.disabled = false; toast(L('تعذّر العد — النت؟','Could not count — network?')); return; }
   btn.disabled = false;
-  if(!st.plain){ ekOldProgressSave(null); ekOldLabel(); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
-  openForm(L('هيتشفر ' + st.plain + ' رسالة قديمة. مفيش حذف، ولو النت قطع يكمّل من حيث وقف.', st.plain + ' old messages will be encrypted. Nothing is deleted, and it carries on from where it stopped.'), [], async () => {
+  if(!st.plain && !st.plainMedia){ ekOldProgressSave(null); ekOldLabel(); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
+  const line = L('هيتشفر ' + st.plain + ' رسالة و' + st.plainMedia + ' ميديا. مفيش حذف، ولو النت قطع يكمّل من حيث وقف.',
+                 st.plain + ' messages and ' + st.plainMedia + ' media will be encrypted. Nothing is deleted, and it carries on from where it stopped.');
+  openForm(line, [], async () => {
     setTimeout(() => { ekMigrateOld(); }, 60);
   }, L('شغّل', 'Start'));
 });
@@ -2548,6 +2550,7 @@ function ekOldProgressSave(o){ try { if(o) localStorage.setItem('ph_ekmig', JSON
 function ekOldLabel(){
   const v = $('#ekOldVal'); if(!v || ekOldBusy) return;
   const p = ekOldProgress();
+  if(p && p.mediaFail > 0){ v.textContent = L('ميديا فشلت — دوس تاني', 'Media failed — tap again'); return; }
   if(p && p.left > 0){ v.textContent = L('كمّل ' + p.done + '/' + p.total, 'Resume ' + p.done + '/' + p.total); return; }
   if(p && p.left === 0){ v.textContent = L('خلص ✓', 'Done ✓'); return; }
   v.textContent = L('ابدأ', 'Start');
@@ -2568,12 +2571,57 @@ async function ekLoadAll(){
   }
   return all;
 }
+/* the phone keeps a copy of every picture for offline use, keyed by path: after a blob changes
+   on the server that copy has to go, otherwise every read here sees the old plaintext */
+async function mediaCacheDrop(key){
+  try { const c = await caches.open('ph-media-v1'); await c.delete('/api/media/' + encodeURIComponent(key)); } catch(e){}
+}
+/* is this blob already sealed? ask for its first two bytes only */
+async function mediaSealed(key){
+  try {
+    await mediaCacheDrop(key);
+    const r = await fetch(mediaUrl(key) + '&cb=' + Date.now(), {headers: {'Range': 'bytes=0-1'}, cache: 'no-store'});
+    if(!r.ok && r.status !== 206) return true;
+    const b = new Uint8Array(await r.arrayBuffer());
+    return b.length >= 2 && b[0] === 0x45 && b[1] === 0x31;
+  } catch(e){ return true; }        /* cannot tell: leave it alone */
+}
+/* seal one blob in place: download, seal, write back to the same key, read it again to prove it,
+   and put the original bytes back if anything at all goes wrong */
+async function ekSealMedia(m){
+  const r = await fetch(mediaUrl(m.mediaKey));
+  if(!r.ok) throw new Error('media ' + r.status);
+  const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+  const buf = await r.arrayBuffer();
+  const u = new Uint8Array(buf);
+  if(u.length >= 2 && u[0] === 0x45 && u[1] === 0x31) return 'skip';
+  const put = (bytes) => fetch('/api/media-put?key=' + encodeURIComponent(m.mediaKey), {
+    method: 'POST',
+    headers: {'Authorization': 'Bearer ' + state.token, 'content-type': type},
+    body: bytes
+  });
+  const sealed = await encBytes(buf);
+  await mediaCacheDrop(m.mediaKey);
+  const w = await put(sealed);
+  if(!w.ok) throw new Error('media-put ' + w.status);
+  await mediaCacheDrop(m.mediaKey);
+  const back = new Uint8Array(await (await fetch(mediaUrl(m.mediaKey) + '&cb=' + Date.now(), {cache: 'no-store'})).arrayBuffer());
+  if(!(back.length >= 2 && back[0] === 0x45 && back[1] === 0x31)){
+    await put(buf).catch(() => {});
+    throw new Error(L('التحقق فشل — رجّعت الأصل','Check failed — original restored'));
+  }
+  try { mediaBlobs.delete(m.mediaKey); } catch(e){}
+  return 'sealed';
+}
 function ekOldPending(all){
   return (all || []).filter(m => m.kind === 'text' && typeof m.body === 'string' && m.body && m.body.indexOf(EK_TAG) !== 0);
 }
 async function ekOldStats(){
   const all = await ekLoadAll();
-  return {total: all.length, plain: ekOldPending(all).length};
+  const media = all.filter(m => m.mediaKey && (m.kind === 'image' || m.kind === 'video' || m.kind === 'voice' || m.kind === 'file'));
+  let plainMedia = 0;
+  for(const m of media){ if(!(await mediaSealed(m.mediaKey))) plainMedia++; }
+  return {total: all.length, plain: ekOldPending(all).length, plainMedia: plainMedia};
 }
 async function ekMigrateOld(){
   if(ekOldBusy) return;
@@ -2583,22 +2631,34 @@ async function ekMigrateOld(){
   const prevOk = $('#fsOk') ? $('#fsOk').textContent : '';
   try {
     if(!(await ekKeyWorks())) throw new Error(L('الكلمة مش بتفتح الرسايل المشفّرة — وقفت','The key does not open the encrypted messages — stopped'));
-    const todo = ekOldPending(await ekLoadAll());
+    const all = await ekLoadAll();
+    const todo = ekOldPending(all);
     const total = todo.length;
-    if(!total){ ekOldProgressSave(null); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
+    const media = all.filter(m => m.mediaKey && (m.kind === 'image' || m.kind === 'video' || m.kind === 'voice' || m.kind === 'file'));
+    if(!total && !media.length){ ekOldProgressSave(null); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
     let done = 0;
-    ekOldProgressSave({done:0, total:total, left:total, at:Date.now()});
+    ekOldProgressSave({done:0, total:total, left:total, media:0, mediaTotal:media.length, at:Date.now()});
     if(v) v.textContent = '0 / ' + total;
     for(const m of todo){
       const sealed = await ekEnc(m.body);
       if(!sealed || sealed.indexOf(EK_TAG) !== 0) throw new Error(L('تعذّر التشفير','Could not encrypt'));
       await api('/api/msg/rewrite', {method:'POST', json:true, body:{id: m.id, body: sealed}});
       done++;
-      ekOldProgressSave({done:done, total:total, left:total - done, at:Date.now()});
+      ekOldProgressSave({done:done, total:total, left:total - done, media:0, mediaTotal:media.length, at:Date.now()});
       if(v) v.textContent = done + ' / ' + total;
       if(done % 20 === 0) await new Promise(r => setTimeout(r, 150));
     }
-    toast(L('خلص: اتشفر ' + done + ' رسالة — مفيش حاجة اختفت','Done: ' + done + ' messages encrypted — nothing disappeared'));
+    let md = 0, mFail = 0;
+    for(const m of media){
+      let st = 'skip';
+      try { st = await ekSealMedia(m); }
+      catch(e){ mFail++; }
+      if(st === 'sealed') md++;
+      if(v) v.textContent = L('ميديا ' + md + ' / ' + media.length, 'media ' + md + ' / ' + media.length);
+      ekOldProgressSave({done:done, total:total, left:0, media:md, mediaTotal:media.length, mediaFail:mFail, at:Date.now()});
+    }
+    if(mFail) throw new Error(L('ميديا فشلت ' + mFail + ' — دوس تاني', mFail + ' media failed — tap again'));
+    toast(L('خلص: ' + done + ' رسالة و' + md + ' ميديا — مفيش حاجة اختفت','Done: ' + done + ' messages and ' + md + ' media — nothing disappeared'));
   } catch(e){
     const p = ekOldProgress();
     toast(L('وقف عند ' + ((p && p.done) || 0) + ' من ' + ((p && p.total) || '?') + ' — دوس تاني يكمّل من هنا',
