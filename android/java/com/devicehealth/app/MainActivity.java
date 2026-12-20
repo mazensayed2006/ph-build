@@ -135,6 +135,16 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                try {
+                    if (r != null && r.getUrl() != null && "local.invalid".equals(r.getUrl().getHost())) {
+                        android.webkit.WebResourceResponse res = serveLocalFile(r);
+                        if (res != null) return res;
+                    }
+                } catch (Throwable t) {}
+                return super.shouldInterceptRequest(v, r);
+            }
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 String h = u.getHost();
@@ -798,6 +808,79 @@ public class MainActivity extends Activity {
         } catch (Throwable t) { try { sk.close(); } catch (Throwable t2) {} }
     }
 
+    /* ---------- the phone's own files, served to the page over a fake https address ----------
+       a loopback http address is refused by some WebViews, but a request the WebView never sends is
+       always answered: this one is caught here and answered from the cache directory, with Range
+       support so the progress bar and seeking work. */
+    private static class BoundedStream extends java.io.FilterInputStream {
+        private long left;
+        BoundedStream(java.io.InputStream in, long n) { super(in); left = n; }
+        public int read() throws java.io.IOException {
+            if (left <= 0) return -1;
+            int b = super.read();
+            if (b >= 0) left--;
+            return b;
+        }
+        public int read(byte[] b, int off, int len) throws java.io.IOException {
+            if (left <= 0) return -1;
+            int n = super.read(b, off, (int) Math.min(len, left));
+            if (n > 0) left -= n;
+            return n;
+        }
+    }
+
+    private android.webkit.WebResourceResponse serveLocalFile(android.webkit.WebResourceRequest req) {
+        try {
+            String u = req.getUrl().toString();
+            if (!u.startsWith("https://local.invalid/")) return null;
+            android.net.Uri uri = android.net.Uri.parse(u);
+            String tok = uri.getQueryParameter("t");
+            String fp = uri.getQueryParameter("p");
+            if (!phSrvToken.equals(tok) || fp == null) return null;
+            java.io.File f = new java.io.File(fp);
+            String canon = f.getCanonicalPath();
+            if (!canon.startsWith(getCacheDir().getCanonicalPath()) || !f.exists() || f.length() <= 0) return null;
+            long total = f.length();
+            long start = 0, end = total - 1;
+            int status = 200;
+            String range = null;
+            try {
+                java.util.Map<String, String> rh = req.getRequestHeaders();
+                range = rh.get("Range");
+                if (range == null) range = rh.get("range");
+            } catch (Throwable t) {}
+            if (range != null) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("bytes=(\\d*)-(\\d*)").matcher(range);
+                if (m.find()) {
+                    status = 206;
+                    if (m.group(1).length() > 0) start = Long.parseLong(m.group(1));
+                    if (m.group(2).length() > 0) end = Long.parseLong(m.group(2));
+                    if (end >= total) end = total - 1;
+                }
+            }
+            if (start < 0 || start >= total) start = 0;
+            if (end < start) end = total - 1;
+            java.util.HashMap<String, String> hd = new java.util.HashMap<String, String>();
+            hd.put("Accept-Ranges", "bytes");
+            hd.put("Content-Length", String.valueOf(end - start + 1));
+            hd.put("Cache-Control", "no-store");
+            if (status == 206) hd.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+            String ct = canon.endsWith(".mp4") ? "video/mp4"
+                    : (canon.endsWith(".jpg") || canon.endsWith(".jpeg") ? "image/jpeg" : "application/octet-stream");
+            java.io.FileInputStream fin = new java.io.FileInputStream(f);
+            long skip = start;
+            while (skip > 0) {
+                long sk = fin.skip(skip);
+                if (sk <= 0) break;
+                skip -= sk;
+            }
+            return new android.webkit.WebResourceResponse(ct, null, status,
+                    status == 206 ? "Partial Content" : "OK", hd, new BoundedStream(fin, end - start + 1));
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     public class Bridge {
         /* the chat's encryption key lives behind the Android Keystore: the app keeps only a
            wrapped copy, so nothing outside this app can read it, not even with the files */
@@ -1049,6 +1132,18 @@ public class MainActivity extends Activity {
                         }
                         in.close();
                         byte[] data = bos.toByteArray();
+                        /* the copy on the phone is handed to the page straight away, so a video from
+                           the gallery plays in the preview before a single byte is uploaded */
+                        try {
+                            java.io.File tmp = new java.io.File(getCacheDir(),
+                                    "gal" + System.currentTimeMillis() + ("video".equals(kind) ? ".mp4" : ".jpg"));
+                            java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                            fo.write(data);
+                            fo.close();
+                            if ("video".equals(kind)) {
+                                jsCall("window.__phVidLocal && window.__phVidLocal(" + JSONObject.quote(tmp.getAbsolutePath()) + ");");
+                            }
+                        } catch (Throwable t) {}
                         String ct = mime == null || mime.length() == 0 ? "application/octet-stream" : mime;
                         byte[] sealed = ekSeal(data);
                         if (sealed != null) { data = sealed; ct = "application/octet-stream"; }
@@ -1157,9 +1252,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String localVideoUrl(String path) {
             try {
-                startLocalServer();
-                if (phSrvPort <= 0 || path == null) return "";
-                return "http://127.0.0.1:" + phSrvPort + "/f?t=" + phSrvToken + "&p="
+                if (path == null) return "";
+                return "https://local.invalid/v?t=" + phSrvToken + "&p="
                         + java.net.URLEncoder.encode(path, "UTF-8");
             } catch (Throwable t) { return ""; }
         }

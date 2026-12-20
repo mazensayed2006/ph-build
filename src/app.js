@@ -3818,14 +3818,47 @@ function vpShell(meta){
   const v = $('#vpVideo');
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.poster = ''; v.load(); } catch(e){} }
   const cap = $('#vpCap'); if(cap) cap.value = '';
+  const err0 = $('#vpErr'); if(err0) err0.classList.add('hidden');
   box.classList.remove('hidden');
   vpAwait = performance.now();
 }
 function vpSetSrc(url){
   const v = $('#vpVideo'); if(!v || !url) return;
+  const err = $('#vpErr'); if(err) err.classList.add('hidden');
   v.src = url;
+  try { v.load(); } catch(e){}
   try { const pr = v.play(); if(pr && pr.catch) pr.catch(() => {}); } catch(e){}
 }
+function vpFail(){
+  const err = $('#vpErr'); if(err) err.classList.remove('hidden');
+}
+try {
+  const vv = $('#vpVideo');
+  if(vv) vv.addEventListener('error', vpFail);
+  const rt = $('#vpRetry');
+  if(rt) rt.addEventListener('click', () => {
+    if(vpLocalPath){
+      let local = '';
+      try { const b = window.PhoneHealthBridge; if(b && typeof b.localVideoUrl === 'function') local = b.localVideoUrl(vpLocalPath); } catch(e){}
+      if(local){ vpSetSrc(local); return; }
+    }
+    if(vpPending && vpPending.key){
+      mediaSrc(vpPending.key).then(u => vpSetSrc(u)).catch(vpFail);
+      return;
+    }
+    vpFail();
+  });
+} catch(e) {}
+/* a video picked from the gallery: the phone's own copy arrives before the upload finishes */
+window.__phVidLocal = function(path){
+  if(!path) return;
+  vpLocalPath = path;
+  const v = $('#vpVideo');
+  if(!v || v.getAttribute('src')) return;
+  let local = '';
+  try { const b = window.PhoneHealthBridge; if(b && typeof b.localVideoUrl === 'function') local = b.localVideoUrl(path); } catch(e){}
+  if(local) vpSetSrc(local);
+};
 window.__phVidThumb = function(path, dataUrl){
   const v = $('#vpVideo');
   if(v && dataUrl) v.poster = dataUrl;

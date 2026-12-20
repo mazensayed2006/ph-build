@@ -547,3 +547,9 @@ html[dir="ltr"] .battmeta{text-align:right}
 .mp-cell img{width:100%;height:100%;object-fit:cover;display:block}
 .mp-cell button{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;line-height:1;cursor:pointer}
 .mp-count{flex:1;text-align:center;color:#E9EDEF;font-size:14px}
+
+/* the video could not be played: say so and let him try again, never a dead screen */
+.vp-stage{position:relative}
+.vp-err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.72);color:#E9EDEF;font-size:14px}
+.vp-err.hidden{display:none}
+.vp-err button{border:0;border-radius:18px;padding:9px 18px;background:#00A884;color:#fff;font:inherit;cursor:pointer}
