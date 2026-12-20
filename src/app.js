@@ -1019,7 +1019,18 @@ function avClose(){ const s = $('#avSheet'); if(s) s.classList.add('hidden'); av
   });
 })();
 
+let avPicking = false;
 function pickAvatar(){
+  /* the app's own gallery, the same picker that already works on the phone */
+  const br = window.PhoneHealthBridge;
+  if(br && typeof br.mediaList === 'function'){
+    avPicking = true;
+    try { openGallery(); } catch(e){ avPicking = false; }
+    return;
+  }
+  return pickAvatarFile();
+}
+function pickAvatarFile(){
   const inp = $('#fileInput');
   if(!inp) return;
   inp.setAttribute('accept', 'image/*');
@@ -2915,6 +2926,16 @@ function galCell(item){
   b.addEventListener('click', () => {
     const br = window.PhoneHealthBridge;
     if(!br || typeof br.uploadMedia !== 'function') return;
+    /* choosing a profile picture: take a small copy from the phone and go straight to the crop */
+    if(avPicking && galKind(item.mime) === 'image'){
+      avPicking = false;
+      try { closeGallery(); } catch(e){}
+      let thumb = '';
+      try { if(typeof br.mediaThumb === 'function') thumb = br.mediaThumb(String(item.id), 1200); } catch(e){}
+      if(thumb) avOpen(thumb);
+      else toast(L('تعذّر فتح الصورة','Could not open the picture'));
+      return;
+    }
     if(b.querySelector('.gspin')) return;
     const sp = document.createElement('span'); sp.className = 'gspin'; sp.textContent = '…'; b.appendChild(sp);
     galPending = {kind: galKind(item.mime), mime: item.mime, name: item.name};
