@@ -2492,16 +2492,23 @@ function edBuildBase(){
     if(h > rotH){ h = rotH; w = Math.round(rotH * target); }
     cw = w; ch = h; cx = Math.round((rotW - w) / 2); cy = Math.round((rotH - h) / 2);
   }
+  /* turn the picture first, at its own proportions, then take the crop out of that:
+     the canvas is never stretched to a shape the picture does not have */
+  const full = document.createElement('canvas');
+  full.width = rotW; full.height = rotH;
+  const fg = full.getContext('2d');
+  const f = (ED_FILTERS.find(x => x[0] === ed.filter) || ED_FILTERS[0])[2];
+  try { fg.filter = f; } catch(e){}
+  fg.save();
+  fg.translate(rotW / 2, rotH / 2);
+  fg.rotate(rot * Math.PI / 180);
+  fg.drawImage(img, -w0 / 2, -h0 / 2, w0, h0);
+  fg.restore();
+  if(cw === rotW && ch === rotH){ ed.base = full; return; }
   const c = document.createElement('canvas');
   c.width = cw; c.height = ch;
   const g = c.getContext('2d');
-  const f = (ED_FILTERS.find(x => x[0] === ed.filter) || ED_FILTERS[0])[2];
-  try { g.filter = f; } catch(e){}
-  g.save();
-  g.translate(cw / 2, ch / 2);
-  g.rotate(rot * Math.PI / 180);
-  g.drawImage(img, -rotW / 2, -rotH / 2, rotW, rotH);
-  g.restore();
+  g.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
   ed.base = c;
 }
 function edRender(){
