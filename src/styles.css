@@ -175,13 +175,28 @@ html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
 .wsw-doodle::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.32);-webkit-mask:url(/doodle.svg) repeat;mask:url(/doodle.svg) repeat;-webkit-mask-size:84px 84px;mask-size:84px 84px}
 .wsw-plus{display:grid!important;place-items:center;font-size:22px;color:var(--muted);background:var(--track)}
 .wallnote{margin:10px 16px 0;font-size:12px;color:var(--muted);line-height:1.5}
-.chat-top{display:flex;align-items:center;gap:8px;padding:7px 8px;min-height:56px;background:var(--wa-head);position:relative;z-index:6;border:0;flex:none}
-.chat-top .iconbtn{color:var(--wa-icon)}
+.chat-top{display:flex;align-items:center;gap:6px;padding:7px 6px 7px 8px;min-height:56px;background:var(--wa-head);position:relative;z-index:6;border:0;flex:none}
+.chat-top .iconbtn{color:var(--wa-icon);width:44px;height:44px}
+/* search and the three dots sit side by side, the way WhatsApp has them */
+#chatSearchBtn{margin-inline-end:-8px}
 #chatBack svg{transform:scaleX(-1)}
 .chat-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(140deg,#6E8BFF,#2F5BFF)}
 .chat-title{flex:1;min-width:0;text-align:start;cursor:pointer}
 .chat-title b{font-size:16.5px;font-weight:600;line-height:1.28;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--wa-txt)}
 .chat-title small{font-size:12.5px;color:var(--wa-sub);display:block;line-height:1.35}
+/* the search row under the header: it takes its own line and the chat below it just gets shorter */
+/* it drops over the top of the message list instead of pushing it: nothing in the chat moves */
+.searchbar{position:absolute;top:100%;left:0;right:0;display:flex;align-items:center;gap:4px;padding:6px 8px;min-height:52px;background:var(--wa-head);z-index:7;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.searchbar #searchInput{flex:1 1 auto;min-width:0;height:40px;background:var(--wa-field);border:0;border-radius:20px;padding:8px 14px;color:var(--wa-txt);font-size:16px;font-family:inherit;outline:none;text-align:start}
+.searchbar #searchInput::placeholder{color:var(--wa-sub)}
+.searchbar .iconbtn{color:var(--wa-icon);width:40px;height:40px;font-size:19px;flex:none}
+#searchClose svg{transform:scaleX(-1)}
+.searchbar .scount{font-size:12.5px;color:var(--wa-sub);min-width:36px;text-align:center;flex:none;font-variant-numeric:tabular-nums}
+.msg.hit{box-shadow:0 0 0 2px var(--acc)}
+html[data-theme="dark"] .msg.hit{background:#3B4A54}
+html[data-theme="light"] .msg.hit{background:#FFF3C4}
+html[data-theme="dark"] .msg.me.hit{background:#0C6E58}
+html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 8px 8px;display:flex;flex-direction:column;gap:2px;background:transparent;position:relative;z-index:1}
 .daychip{align-self:center;font-size:12.5px;font-weight:500;color:var(--wa-chip-txt);background:var(--wa-chip);padding:5px 12px;border-radius:7px;margin:10px 0;box-shadow:0 1px .5px rgba(0,0,0,.13)}
 .msg{max-width:90%;padding:.44em .66em .5em .76em;font-size:calc(18px * var(--fs,1));line-height:1.45;position:relative;word-break:break-word;box-shadow:0 1px .5px rgba(0,0,0,.13);border-radius:.5em}
