@@ -2101,6 +2101,7 @@ function cacheMsgs(){
       const st = tx.objectStore(STORE_MSGS);
       recs.forEach(rec => { try { st.put(rec); } catch(e){} });
       ids.forEach(id => { if(state.msgs[id]) packedRef.set(id, state.msgs[id]); });
+      try { snapSave(); } catch(e){}
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
     } catch(e){}
   }, 400);
@@ -2173,8 +2174,45 @@ async function cacheLoadRecent(n){
     return out.sort((a, b) => a.id - b.id);
   } catch(e){ return []; }
 }
+/* ---------- the newest few messages, ready before IndexedDB even opens ----------
+   a sealed snapshot of the last 40 lives in localStorage, so the first paint of the chat needs no
+   database open, no network and no full history: forty small decryptions and the screen is his. */
+const SNAP_KEY = 'ph_snap';
+let snapLast = 0;
+function snapSave(){
+  try {
+    const all = allMsgs().slice(-40);
+    if(!all.length) return;
+    const newest = all[all.length - 1].id;
+    if(newest === snapLast) return;
+    snapLast = newest;
+    Promise.all(all.map(m => packMsg(m))).then(recs => {
+      const slim = recs.map(r => ({id: r.id, v: r.v,
+        enc: r.enc ? Array.prototype.slice.call(new Uint8Array(r.enc)) : null,
+        plain: r.plain || null}));
+      localStorage.setItem(SNAP_KEY, JSON.stringify({v: CACHE_VER, recs: slim}));
+    }).catch(() => {});
+  } catch(e){}
+}
+async function snapLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(SNAP_KEY) || 'null');
+    if(!o || o.v !== CACHE_VER || !Array.isArray(o.recs)) return [];
+    const out = [];
+    for(const rec of o.recs){
+      if(rec.enc && !(rec.enc instanceof Uint8Array)) rec.enc = new Uint8Array(rec.enc);
+      const m = await unpackMsg(rec);
+      if(!m || typeof m.id !== 'number') continue;
+      if(m.locked){ m.kind = 'text'; m.body = lockText(); m.enc = true; }
+      if(m.deletedAt) continue;
+      out.push(m);
+    }
+    return out.sort((a, b) => a.id - b.id);
+  } catch(e){ return []; }
+}
 async function cacheRender(){
-  const recent = await cacheLoadRecent(60);
+  let recent = await snapLoad();
+  if(!recent.length) recent = await cacheLoadRecent(60);
   if(!recent.length) return 0;
   recent.forEach(m => { if(!state.msgs[m.id]) state.msgs[m.id] = m; state.lastId = Math.max(state.lastId, m.id); });
   renderWindow(recent.length);
@@ -2534,6 +2572,15 @@ function startPolling(){
 function phReloadForUpdate(){
   try {
     if(state.screen === 'chat' || state.screen === 'pin' || state.screen === 'profile') sessionStorage.setItem('ph_restore', 'chat');
+  } catch(e){}
+  /* the shell is served from the phone, so the copy on the phone is dropped before the reload:
+     a new build lands on this reload instead of the one after it */
+  try {
+    if(window.caches && navigator.serviceWorker && navigator.serviceWorker.controller){
+      caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('ph-media') !== 0).map(k => caches.delete(k))))
+        .then(() => location.reload()).catch(() => location.reload());
+      return;
+    }
   } catch(e){}
   location.reload();
 }
@@ -5014,6 +5061,8 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
     try { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {}); } catch(e){}
   }
   buildPad();
+  /* the message store is opened in the background: by the time the chat is tapped it is warm */
+  try { dbOpen().catch(() => {}); } catch(e){}
   try { await readHealth(); } catch(e){}
   setInterval(() => { if(state.screen === 'home') readHealth(); }, 30000);
   /* presence heartbeat: the other side sees "online" only while this app is really visible */
