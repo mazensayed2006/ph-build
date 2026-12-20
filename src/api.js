@@ -869,10 +869,14 @@ async function api(req, env, url){
     const t = parseInt(url.searchParams.get('t') || '0', 10) || 0;
     const tq = Date.now();
     const hid = await hiddenSet(env, me.id);
+    /* tail=1 reads the newest messages instead of the oldest: the profile tabs need the
+       pictures and files from the recent conversation, not the first 400 ever */
+    const tail = url.searchParams.get('tail') === '1';
     const rows = await allRows(env,
-      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL ORDER BY id ASC LIMIT ?',
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL ORDER BY id ' + (tail ? 'DESC' : 'ASC') + ' LIMIT ?',
       [since, me.id, me.id, limit]);
     rows.results = (rows.results || []).filter(r => !hid.has(r.id));
+    if(tail) rows.results = rows.results.slice().reverse();
     const messages = await attachPolls(env, me.id, await attachReactions(env, me.id, await attachReplies(env, me.id, (rows.results || []).map(r => mapMsgRow(r, me.id)))));
     const updates = await updatesSince(env, me.id, t);
     const removed = await removedSince(env, me.id, t);

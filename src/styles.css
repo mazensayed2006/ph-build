@@ -323,6 +323,10 @@ html[dir="ltr"] .battmeta{text-align:right}
 .ptile{position:relative;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--card);border:0;padding:0}
 .ptile img,.ptile video{width:100%;height:100%;object-fit:cover;display:block}
 .pbadge{position:absolute;left:6px;bottom:6px;color:#fff;font-size:11px;background:rgba(0,0,0,.45);border-radius:8px;padding:1px 6px}
+/* a voice note in the media grid */
+.ptile.paud{display:grid;place-items:center;background:var(--track)}
+.paudic{display:grid;place-items:center;color:var(--muted)}
+.paudic svg{width:30px;height:30px}
 .prow{display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--txt);text-align:right;width:100%}
 .pic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--acc-soft);font-size:16px}
 .ptxt{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}

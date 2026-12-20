@@ -139,7 +139,8 @@ function buildProf(msgs){
     if(m.deletedAt) return;
     if(m.mediaKey){
       const t = String(m.mediaType || '');
-      if(/^image\//.test(t) || /^video\//.test(t)) media.push(m);
+      /* pictures, clips and voice notes are media; documents are files */
+      if(/^(image|video|audio)\//.test(t)) media.push(m);
       else files.push(m);
     }
     if(m.body){
@@ -165,6 +166,10 @@ function paintProfTab(){
         const v = document.createElement('video');
         v.src = mediaUrl(m.mediaKey); v.muted = true; v.playsInline = true; v.preload = 'metadata';
         d.appendChild(v);
+        const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
+      } else if(/^audio\//.test(String(m.mediaType || ''))){
+        d.classList.add('paud');
+        const ic = document.createElement('span'); ic.className = 'paudic'; ic.innerHTML = MIC_SVG; d.appendChild(ic);
         const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
       } else {
         const img = document.createElement('img');
@@ -245,6 +250,11 @@ function openViewer(m){
     el.controls = true; el.autoplay = true; el.playsInline = true;
     mediaSrc(m.mediaKey).then(u => { el.src = u; });
     box.appendChild(el);
+  } else if(/^audio\//.test(String(m.mediaType || ''))){
+    const el = document.createElement('audio');
+    el.controls = true; el.autoplay = true;
+    mediaSrc(m.mediaKey).then(u => { el.src = u; });
+    box.appendChild(el);
   } else {
     const el = document.createElement('img');
     el.alt = '';
@@ -260,6 +270,20 @@ function closeViewer(){
   viewerMsg = null;
 }
 
+/* the tabs follow the conversation: a message that lands while the profile is open shows up */
+let profRefreshT = null;
+function refreshProfileData(){
+  const scr = $('#scrProfile');
+  if(!scr || scr.classList.contains('hidden')) return;
+  clearTimeout(profRefreshT);
+  profRefreshT = setTimeout(async () => {
+    try {
+      const r = await api('/api/thread?since=0&limit=400&tail=1');
+      if(r && r.peer){ state.peerPresence = r.peer; setProfSeen(r.peer); }
+      buildProf((r && r.messages) || []);
+    } catch(e){}
+  }, 700);
+}
 async function openProfile(){
   try {
     show('profile');
@@ -272,7 +296,7 @@ async function openProfile(){
     refreshMute();
     paintProfTab();
     try { const pr = await api('/api/presence'); if(pr && pr.peer){ state.peerPresence = pr.peer; setProfSeen(pr.peer); } } catch(e){}
-    const r = await api('/api/thread?since=0&limit=400');
+    const r = await api('/api/thread?since=0&limit=400&tail=1');
     if(r && r.peer){ state.peerPresence = r.peer; setProfSeen(r.peer); }
     buildProf((r && r.messages) || []);
   } catch(e){}
@@ -1900,6 +1924,7 @@ function addMsg(m, animate){
   list.appendChild(el);
   state.msgs[m.id] = m;
   cacheMsgs();
+  try { refreshProfileData(); } catch(e){}
   if(animate){ list.scrollTop = list.scrollHeight; }
 }
 
