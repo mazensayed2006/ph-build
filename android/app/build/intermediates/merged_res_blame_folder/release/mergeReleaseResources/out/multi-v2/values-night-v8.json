@@ -1,0 +1,45 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.devicehealth.app-mergeReleaseResources-2:/values-night-v8/values-night-v8.xml",
+            "map": [
+                {
+                    "source": "/downloads/phone-health/android/res/values-night/colors.xml",
+                    "from": {
+                        "startLines": "3,2",
+                        "startColumns": "4,4",
+                        "startOffsets": "94,55",
+                        "endColumns": "42,38",
+                        "endOffsets": "132,89"
+                    },
+                    "to": {
+                        "startLines": "2,3",
+                        "startColumns": "4,4",
+                        "startOffsets": "55,98",
+                        "endColumns": "42,38",
+                        "endOffsets": "93,132"
+                    }
+                },
+                {
+                    "source": "/downloads/phone-health/android/res/values-night/styles.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "8",
+                        "endColumns": "12",
+                        "endOffsets": "461"
+                    },
+                    "to": {
+                        "startLines": "4",
+                        "startColumns": "4",
+                        "startOffsets": "137",
+                        "endLines": "10",
+                        "endColumns": "12",
+                        "endOffsets": "543"
+                    }
+                }
+            ]
+        }
+    ]
+}

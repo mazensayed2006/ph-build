@@ -1,4 +1,4 @@
-const CACHE = 'ph-v40';
+const CACHE = 'ph-v42';
 const MEDIA = 'ph-media-v1';
 const SHELL = ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
   '/ed-pen.png', '/ed-text.png', '/ed-sticker.png', '/ed-crop.png', '/ed-hd.png', '/ed-save.png', '/ed-close.png'];
@@ -29,6 +29,21 @@ self.addEventListener('fetch', e => {
     return;
   }
   if(url.pathname.startsWith('/api/')) return;
+  /* the page itself is fetched fresh every launch: a cached shell keeps an old screen for a whole
+     launch after every deploy, and a screen whose markup changed then runs against new script */
+  if(e.request.mode === 'navigate'){
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await fetch(e.request);
+        if(res && res.ok){ try { cache.put('/', res.clone()); } catch(err){} }
+        return res;
+      } catch(err){
+        return (await cache.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
   /* the shell is served from the phone at once and refreshed behind the screen: waiting for the
      network on every launch is what made the app take six seconds to show a screen */
   e.respondWith((async () => {

@@ -6,3 +6,6 @@ android/phonehealth.jks
 __pycache__/
 dist/
 node_modules/
+android/.gradle/
+android/local.properties
+src/_shot.html

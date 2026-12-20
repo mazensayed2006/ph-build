@@ -1,0 +1,61 @@
+plugins { id 'com.android.application' }
+
+def vp = new Properties()
+file('../version.properties').withInputStream { vp.load(it) }
+
+android {
+    namespace 'com.devicehealth.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.devicehealth.app'
+        minSdk 26
+        targetSdk 34
+        versionCode vp.VERSION_CODE as int
+        versionName vp.VERSION_NAME
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile '../AndroidManifest.xml'
+            java.srcDirs = ['../java']
+            res.srcDirs = ['../res']
+            assets.srcDirs = ['../assets']
+        }
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('/downloads/phone-health/.secrets/phonehealth.jks')
+            storePassword new File('/downloads/phone-health/.secrets/ks.pass2').readLines()[0]
+            keyAlias 'phonehealth'
+            keyPassword new File('/downloads/phone-health/.secrets/ks.pass2').readLines()[0]
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packagingOptions {
+        resources.excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+    }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.media3:media3-transformer:1.4.1'
+    implementation 'androidx.media3:media3-common:1.4.1'
+    implementation 'androidx.media3:media3-effect:1.4.1'
+}

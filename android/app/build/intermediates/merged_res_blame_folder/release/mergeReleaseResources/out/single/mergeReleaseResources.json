@@ -1,0 +1,74 @@
+[
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable_ic_bg_grad.xml.flat",
+        "source": "com.devicehealth.app-android-6:/drawable/ic_bg_grad.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-hdpi_ic_fg.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-hdpi/ic_fg.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xxxhdpi_ic_fg.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xxxhdpi/ic_fg.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xhdpi_ic_fg.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xhdpi/ic_fg.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xxhdpi_ic_fg.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xxhdpi/ic_fg.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_shutter.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_shutter.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_flash.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_flash.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_flash_on.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_flash_on.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-hdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_gallery.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_gallery.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-anydpi-v26/ic_launcher.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-mdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_close.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_close.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/drawable-nodpi_cam_flip.png.flat",
+        "source": "com.devicehealth.app-android-6:/drawable-nodpi/cam_flip.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-mdpi_ic_fg.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-mdpi/ic_fg.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.devicehealth.app-release-4:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.devicehealth.app-android-6:/mipmap-xxxhdpi/ic_launcher.png"
+    }
+]

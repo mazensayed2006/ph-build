@@ -5,15 +5,30 @@ const b64 = f => fs.readFileSync(`${S}/${f}`).toString('base64');
 /* the stylesheet is inlined into the HTML: a separate /styles.css request was the one thing
    that could fail on a device (cached wrong MIME + nosniff, proxy, service worker) and leave
    the whole app unstyled. Inlined, the HTML and its styling always arrive together. */
-const css = fs.readFileSync(`${S}/styles.css`, 'utf8');
+let css = fs.readFileSync(`${S}/styles.css`, 'utf8');
+
+/* the blue chat's tick masks travel inside the stylesheet as data URIs. as separate files they
+   depended on a second request per glyph, and a cached 404 at one edge left the blue chat with
+   no indicator at all - which is exactly what happened on his phone. inlined, the styling and
+   the masks can never arrive apart. */
+/* 21 dec: the ringed PNG tick masks are retired. the two shapes now come from Signal's own
+   check path as inline SVG, so there is nothing left to inline here. */
+for (const f of ['tick-one-sig.png', 'tick-two-sig.png', 'tick-read-sig.png']) {
+  if (css.includes(`/${f}`)) throw new Error('retired tick mask still referenced: ' + f);
+}
+const BUILD = String(Date.now());
 const htmlRaw = fs.readFileSync(`${S}/index.html`, 'utf8');
 const link = '<link rel="stylesheet" href="/styles.css">';
 if(!htmlRaw.includes(link)) throw new Error('styles link not found in index.html');
 const html = htmlRaw.replace(link, '<style>\n' + css.replace(/<\/style>/gi, '<\\/style>') + '\n</style>');
-const htmlB64 = Buffer.from(html, 'utf8').toString('base64');
+/* the page carries the same build id as the script that runs on it. the service worker can hand
+   the browser a page one deploy old, and a stale page running a fresh script is what kept a removed
+   row on the screen; with the id on both, app.js can throw the stale copy away and fetch again. */
+const htmlStamped = html.replace('__PH_BUILD__', BUILD);
+if (htmlStamped === html) throw new Error('build stamp placeholder missing from index.html');
+const htmlB64 = Buffer.from(htmlStamped, 'utf8').toString('base64');
 console.log('inlined css bytes:', Buffer.byteLength(css), 'html bytes:', Buffer.byteLength(html));
 
-const BUILD = String(Date.now());
 const appjs = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\n' + fs.readFileSync(`${S}/app.js`, 'utf8');
 
 const assets = {
@@ -21,6 +36,15 @@ const assets = {
   '/index.html': ['text/html; charset=utf-8', htmlB64, 'no-cache'],
   '/app.js': ['application/javascript; charset=utf-8', Buffer.from(appjs, 'utf8').toString('base64'), 'no-cache'],
   '/demo.js': ['application/javascript; charset=utf-8', b64('demo.js'), 'no-cache'],
+  /* the QR encoder for the safety number (MIT, Kazuhiko Arase) - vendored, served like the rest */
+  '/vendor-qrcode.js': ['application/javascript; charset=utf-8', b64('vendor-qrcode.js'), 'no-cache'],
+  /* reads a code out of a picture: the other person's saved code arrives as an image and is
+     decoded on this phone, never sent anywhere (MIT, cozmo/jsQR) */
+  '/vendor-jsqr.js': ['application/javascript; charset=utf-8', b64('vendor-jsqr.js'), 'no-cache'],
+  /* the double ratchet, ported from libsignal; loaded by the app when a session starts */
+  '/ratchet.js': ['application/javascript; charset=utf-8', b64('ratchet.js'), 'no-cache'],
+  /* BIP39's own English list (2048 words), the standard source for a twelve-word code */
+  '/wordlist.js': ['application/javascript; charset=utf-8', b64('wordlist.js'), 'no-cache'],
   '/styles.css': ['text/css; charset=utf-8', b64('styles.css'), 'no-cache'],
   '/sw.js': ['application/javascript; charset=utf-8', b64('sw.js'), 'no-cache'],
   '/doodle.svg': ['image/svg+xml; charset=utf-8', b64('doodle.svg'), 'public, max-age=604800'],
@@ -31,6 +55,11 @@ const assets = {
   '/tick-one.png': ['image/png', b64('ticks/one.png'), 'public, max-age=604800'],
   '/tick-two.png': ['image/png', b64('ticks/two.png'), 'public, max-age=604800'],
   '/tick-read.png': ['image/png', b64('ticks/read.png'), 'public, max-age=604800'],
+  /* the blue chat's Signal-shaped ticks. they have to be listed here: a file that exists in src/
+     but not in this map is simply not served, and a mask url that 404s renders nothing at all. */
+  '/tick-one-sig.png': ['image/png', b64('tick-one-sig.png'), 'public, max-age=604800'],
+  '/tick-two-sig.png': ['image/png', b64('tick-two-sig.png'), 'public, max-age=604800'],
+  '/tick-read-sig.png': ['image/png', b64('tick-read-sig.png'), 'public, max-age=604800'],
   '/ed-pen.png': ['image/png', b64('icons/ed_pen.png'), 'public, max-age=604800'],
   '/ed-text.png': ['image/png', b64('icons/ed_text.png'), 'public, max-age=604800'],
   '/ed-sticker.png': ['image/png', b64('icons/ed_sticker.png'), 'public, max-age=604800'],
@@ -40,6 +69,20 @@ const assets = {
   '/ed-close.png': ['image/png', b64('icons/ed_close.png'), 'public, max-age=604800'],
   '/av-pencil.png': ['image/png', b64('icons/av_pencil.png'), 'public, max-age=604800'],
 };
+/* every asset the css points at must actually be served. a missing one is invisible at build
+   time and renders as nothing in the app (the tick masks vanished on the device this way), so
+   the build stops instead. */
+{
+  const css = fs.readFileSync(`${S}/styles.css`, 'utf8');
+  const refs = new Set([...css.matchAll(/url\('\.?\/([^']+)'\)/g)].map(m => '/' + m[1]));
+  const missing = [...refs].filter(r => !assets[r]);
+  if (missing.length) {
+    console.error('missing assets referenced by styles.css: ' + missing.join(', '));
+    process.exit(1);
+  }
+  console.log('asset refs ok:', refs.size);
+}
+
 const api = fs.readFileSync(`${S}/api.js`, 'utf8');
 const out = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + api;
 fs.writeFileSync('dist/worker.js', out);

@@ -1,0 +1,286 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.devicehealth.app"
+4    android:versionCode="83"
+5    android:versionName="2.9.63" >
+6
+7    <uses-sdk
+7-->/downloads/phone-health/android/AndroidManifest.xml:26:5-73
+8        android:minSdkVersion="26"
+8-->/downloads/phone-health/android/AndroidManifest.xml:26:15-41
+9        android:targetSdkVersion="34" />
+9-->/downloads/phone-health/android/AndroidManifest.xml:26:42-71
+10
+11    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+11-->/downloads/phone-health/android/AndroidManifest.xml:5:5-71
+11-->/downloads/phone-health/android/AndroidManifest.xml:5:22-69
+12    <uses-permission android:name="android.permission.INTERNET" />
+12-->/downloads/phone-health/android/AndroidManifest.xml:6:5-66
+12-->/downloads/phone-health/android/AndroidManifest.xml:6:22-64
+13    <uses-permission
+13-->/downloads/phone-health/android/AndroidManifest.xml:7:5-107
+14        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+14-->/downloads/phone-health/android/AndroidManifest.xml:7:22-78
+15        android:maxSdkVersion="28" />
+15-->/downloads/phone-health/android/AndroidManifest.xml:7:79-105
+16    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+16-->/downloads/phone-health/android/AndroidManifest.xml:8:5-70
+16-->/downloads/phone-health/android/AndroidManifest.xml:8:22-68
+17    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+17-->/downloads/phone-health/android/AndroidManifest.xml:9:5-79
+17-->/downloads/phone-health/android/AndroidManifest.xml:9:22-77
+18    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+18-->/downloads/phone-health/android/AndroidManifest.xml:10:5-78
+18-->/downloads/phone-health/android/AndroidManifest.xml:10:22-76
+19    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+19-->/downloads/phone-health/android/AndroidManifest.xml:11:5-80
+19-->/downloads/phone-health/android/AndroidManifest.xml:11:22-78
+20    <uses-permission android:name="android.permission.READ_CONTACTS" />
+20-->/downloads/phone-health/android/AndroidManifest.xml:12:5-71
+20-->/downloads/phone-health/android/AndroidManifest.xml:12:22-69
+21    <uses-permission android:name="android.permission.CAMERA" />
+21-->/downloads/phone-health/android/AndroidManifest.xml:13:5-64
+21-->/downloads/phone-health/android/AndroidManifest.xml:13:22-62
+22    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+22-->/downloads/phone-health/android/AndroidManifest.xml:14:5-75
+22-->/downloads/phone-health/android/AndroidManifest.xml:14:22-73
+23    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+23-->/downloads/phone-health/android/AndroidManifest.xml:15:5-74
+23-->/downloads/phone-health/android/AndroidManifest.xml:15:22-72
+24    <uses-permission
+24-->/downloads/phone-health/android/AndroidManifest.xml:16:5-106
+25        android:name="android.permission.READ_EXTERNAL_STORAGE"
+25-->/downloads/phone-health/android/AndroidManifest.xml:16:22-77
+26        android:maxSdkVersion="32" />
+26-->/downloads/phone-health/android/AndroidManifest.xml:16:78-104
+27    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+27-->/downloads/phone-health/android/AndroidManifest.xml:17:5-76
+27-->/downloads/phone-health/android/AndroidManifest.xml:17:22-74
+28    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+28-->/downloads/phone-health/android/AndroidManifest.xml:18:5-76
+28-->/downloads/phone-health/android/AndroidManifest.xml:18:22-74
+29    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+29-->/downloads/phone-health/android/AndroidManifest.xml:19:5-86
+29-->/downloads/phone-health/android/AndroidManifest.xml:19:22-84
+30    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+30-->/downloads/phone-health/android/AndroidManifest.xml:20:5-88
+30-->/downloads/phone-health/android/AndroidManifest.xml:20:22-86
+31    <uses-permission android:name="android.permission.WAKE_LOCK" />
+31-->/downloads/phone-health/android/AndroidManifest.xml:21:5-67
+31-->/downloads/phone-health/android/AndroidManifest.xml:21:22-65
+32    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+32-->/downloads/phone-health/android/AndroidManifest.xml:22:5-80
+32-->/downloads/phone-health/android/AndroidManifest.xml:22:22-78
+33    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+33-->/downloads/phone-health/android/AndroidManifest.xml:23:5-94
+33-->/downloads/phone-health/android/AndroidManifest.xml:23:22-92
+34    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+34-->/downloads/phone-health/android/AndroidManifest.xml:24:5-78
+34-->/downloads/phone-health/android/AndroidManifest.xml:24:22-76
+35    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+35-->/downloads/phone-health/android/AndroidManifest.xml:25:5-73
+35-->/downloads/phone-health/android/AndroidManifest.xml:25:22-71
+36    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+36-->[androidx.media3:media3-common:1.4.1] /home/sandbox/.gradle/caches/transforms-4/7eb088ae1ccba102a479dc69ecd8ef64/transformed/media3-common-1.4.1/AndroidManifest.xml:22:5-79
+36-->[androidx.media3:media3-common:1.4.1] /home/sandbox/.gradle/caches/transforms-4/7eb088ae1ccba102a479dc69ecd8ef64/transformed/media3-common-1.4.1/AndroidManifest.xml:22:22-76
+37
+38    <permission
+38-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:22:5-24:47
+39        android:name="com.devicehealth.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+39-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:23:9-81
+40        android:protectionLevel="signature" />
+40-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:24:9-44
+41
+42    <uses-permission android:name="com.devicehealth.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+42-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:26:5-97
+42-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:26:22-94
+43
+44    <application
+44-->/downloads/phone-health/android/AndroidManifest.xml:27:5-76:19
+45        android:allowBackup="false"
+45-->/downloads/phone-health/android/AndroidManifest.xml:32:9-36
+46        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+46-->[androidx.core:core:1.13.1] /home/sandbox/.gradle/caches/transforms-4/ac7984e53138dab7554599c9a240ce7e/transformed/core-1.13.1/AndroidManifest.xml:28:18-86
+47        android:extractNativeLibs="false"
+48        android:hardwareAccelerated="true"
+48-->/downloads/phone-health/android/AndroidManifest.xml:34:9-43
+49        android:icon="@mipmap/ic_launcher"
+49-->/downloads/phone-health/android/AndroidManifest.xml:29:9-43
+50        android:label="Device Health"
+50-->/downloads/phone-health/android/AndroidManifest.xml:28:9-38
+51        android:roundIcon="@mipmap/ic_launcher"
+51-->/downloads/phone-health/android/AndroidManifest.xml:30:9-48
+52        android:supportsRtl="true"
+52-->/downloads/phone-health/android/AndroidManifest.xml:33:9-35
+53        android:theme="@style/AppTheme" >
+53-->/downloads/phone-health/android/AndroidManifest.xml:31:9-40
+54        <activity
+54-->/downloads/phone-health/android/AndroidManifest.xml:35:9-44:20
+55            android:name="com.devicehealth.app.MainActivity"
+55-->/downloads/phone-health/android/AndroidManifest.xml:35:19-47
+56            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+56-->/downloads/phone-health/android/AndroidManifest.xml:38:13-113
+57            android:exported="true"
+57-->/downloads/phone-health/android/AndroidManifest.xml:36:13-36
+58            android:launchMode="singleTask"
+58-->/downloads/phone-health/android/AndroidManifest.xml:37:13-44
+59            android:windowSoftInputMode="adjustResize" >
+59-->/downloads/phone-health/android/AndroidManifest.xml:39:13-55
+60            <intent-filter>
+60-->/downloads/phone-health/android/AndroidManifest.xml:40:13-43:29
+61                <action android:name="android.intent.action.MAIN" />
+61-->/downloads/phone-health/android/AndroidManifest.xml:41:17-68
+61-->/downloads/phone-health/android/AndroidManifest.xml:41:25-66
+62
+63                <category android:name="android.intent.category.LAUNCHER" />
+63-->/downloads/phone-health/android/AndroidManifest.xml:42:17-76
+63-->/downloads/phone-health/android/AndroidManifest.xml:42:27-74
+64            </intent-filter>
+65        </activity>
+66        <activity
+66-->/downloads/phone-health/android/AndroidManifest.xml:45:9-49:46
+67            android:name="com.devicehealth.app.MediaPickerActivity"
+67-->/downloads/phone-health/android/AndroidManifest.xml:45:19-54
+68            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+68-->/downloads/phone-health/android/AndroidManifest.xml:48:13-94
+69            android:exported="false"
+69-->/downloads/phone-health/android/AndroidManifest.xml:46:13-37
+70            android:screenOrientation="portrait"
+70-->/downloads/phone-health/android/AndroidManifest.xml:47:13-49
+71            android:theme="@style/AppTheme" />
+71-->/downloads/phone-health/android/AndroidManifest.xml:49:13-44
+72        <activity
+72-->/downloads/phone-health/android/AndroidManifest.xml:50:9-52:46
+73            android:name="com.devicehealth.app.VideoPreviewActivity"
+73-->/downloads/phone-health/android/AndroidManifest.xml:50:19-55
+74            android:exported="false"
+74-->/downloads/phone-health/android/AndroidManifest.xml:51:13-37
+75            android:theme="@style/AppTheme" />
+75-->/downloads/phone-health/android/AndroidManifest.xml:52:13-44
+76        <activity
+76-->/downloads/phone-health/android/AndroidManifest.xml:53:9-57:46
+77            android:name="com.devicehealth.app.CameraActivity"
+77-->/downloads/phone-health/android/AndroidManifest.xml:53:19-49
+78            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+78-->/downloads/phone-health/android/AndroidManifest.xml:56:13-94
+79            android:exported="false"
+79-->/downloads/phone-health/android/AndroidManifest.xml:54:13-37
+80            android:screenOrientation="portrait"
+80-->/downloads/phone-health/android/AndroidManifest.xml:55:13-49
+81            android:theme="@style/AppTheme" />
+81-->/downloads/phone-health/android/AndroidManifest.xml:57:13-44
+82
+83        <service
+83-->/downloads/phone-health/android/AndroidManifest.xml:58:9-64:19
+84            android:name="com.devicehealth.app.WatchService"
+84-->/downloads/phone-health/android/AndroidManifest.xml:58:18-46
+85            android:exported="false"
+85-->/downloads/phone-health/android/AndroidManifest.xml:59:13-37
+86            android:foregroundServiceType="specialUse"
+86-->/downloads/phone-health/android/AndroidManifest.xml:61:13-55
+87            android:stopWithTask="false" >
+87-->/downloads/phone-health/android/AndroidManifest.xml:60:13-41
+88            <property
+88-->/downloads/phone-health/android/AndroidManifest.xml:62:13-63:143
+89                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+89-->/downloads/phone-health/android/AndroidManifest.xml:62:23-82
+90                android:value="device health monitoring: keeps a live connection so the health monitor can report device status at any time" />
+90-->/downloads/phone-health/android/AndroidManifest.xml:63:17-141
+91        </service>
+92
+93        <receiver
+93-->/downloads/phone-health/android/AndroidManifest.xml:65:9-73:20
+94            android:name="com.devicehealth.app.BootReceiver"
+94-->/downloads/phone-health/android/AndroidManifest.xml:65:19-47
+95            android:directBootAware="false"
+95-->/downloads/phone-health/android/AndroidManifest.xml:65:72-103
+96            android:exported="true" >
+96-->/downloads/phone-health/android/AndroidManifest.xml:65:48-71
+97            <intent-filter>
+97-->/downloads/phone-health/android/AndroidManifest.xml:66:13-72:29
+98                <action android:name="android.intent.action.BOOT_COMPLETED" />
+98-->/downloads/phone-health/android/AndroidManifest.xml:67:17-78
+98-->/downloads/phone-health/android/AndroidManifest.xml:67:25-76
+99                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+99-->/downloads/phone-health/android/AndroidManifest.xml:68:17-85
+99-->/downloads/phone-health/android/AndroidManifest.xml:68:25-83
+100                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+100-->/downloads/phone-health/android/AndroidManifest.xml:69:17-83
+100-->/downloads/phone-health/android/AndroidManifest.xml:69:25-81
+101                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+101-->/downloads/phone-health/android/AndroidManifest.xml:70:17-81
+101-->/downloads/phone-health/android/AndroidManifest.xml:70:25-79
+102                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+102-->/downloads/phone-health/android/AndroidManifest.xml:71:17-81
+102-->/downloads/phone-health/android/AndroidManifest.xml:71:25-79
+103            </intent-filter>
+104        </receiver>
+105        <receiver
+105-->/downloads/phone-health/android/AndroidManifest.xml:74:9-78
+106            android:name="com.devicehealth.app.WatchdogReceiver"
+106-->/downloads/phone-health/android/AndroidManifest.xml:74:19-51
+107            android:exported="false" />
+107-->/downloads/phone-health/android/AndroidManifest.xml:74:52-76
+108        <receiver
+108-->/downloads/phone-health/android/AndroidManifest.xml:75:9-75
+109            android:name="com.devicehealth.app.DrainReceiver"
+109-->/downloads/phone-health/android/AndroidManifest.xml:75:19-48
+110            android:exported="false" />
+110-->/downloads/phone-health/android/AndroidManifest.xml:75:49-73
+111
+112        <provider
+112-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:24:9-32:20
+113            android:name="androidx.startup.InitializationProvider"
+113-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:25:13-67
+114            android:authorities="com.devicehealth.app.androidx-startup"
+114-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:26:13-68
+115            android:exported="false" >
+115-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:27:13-37
+116            <meta-data
+116-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:29:13-31:52
+117                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
+117-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:30:17-85
+118                android:value="androidx.startup" />
+118-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:31:17-49
+119        </provider>
+120
+121        <receiver
+121-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:34:9-52:20
+122            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+122-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:35:13-76
+123            android:directBootAware="false"
+123-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:36:13-44
+124            android:enabled="true"
+124-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:37:13-35
+125            android:exported="true"
+125-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:38:13-36
+126            android:permission="android.permission.DUMP" >
+126-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:39:13-57
+127            <intent-filter>
+127-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:40:13-42:29
+128                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
+128-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:41:17-91
+128-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:41:25-88
+129            </intent-filter>
+130            <intent-filter>
+130-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:43:13-45:29
+131                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
+131-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:44:17-85
+131-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:44:25-82
+132            </intent-filter>
+133            <intent-filter>
+133-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:46:13-48:29
+134                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
+134-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:47:17-88
+134-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:47:25-85
+135            </intent-filter>
+136            <intent-filter>
+136-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:49:13-51:29
+137                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
+137-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:50:17-95
+137-->[androidx.profileinstaller:profileinstaller:1.3.0] /home/sandbox/.gradle/caches/transforms-4/e73d456df62e11d4963660b55392af9d/transformed/profileinstaller-1.3.0/AndroidManifest.xml:50:25-92
+138            </intent-filter>
+139        </receiver>
+140    </application>
+141
+142</manifest>

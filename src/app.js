@@ -23,7 +23,7 @@ const LANG = (() => {
 const EN = LANG === 'en';
 const L = (a, e) => EN ? e : a;
 const LOCALE = EN ? 'en-GB' : 'ar-EG';
-const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متاح ": " GB · free ", " د": " m", " س ": " h ", " ميجابت/ث": " Mbps", "--٪": "--%", "Phone Health 1.4.2 — مراقبة صحة الجهاز": "Phone Health 1.4.2 — device health monitor", "آخر فحص: ": "Last scan: ", "آمن": "Secure", "أدخل اسم المستخدم وكلمة المرور": "Enter username and password", "أدخل رقم PIN": "Enter PIN", "أمس": "Yesterday", "أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.": "Create the sync account. Only two accounts are allowed on this device.", "إخفاء": "Hide", "إدارة الحساب": "Account management", "إدارة حساب الطرف الآخر": "Manage the other account", "إرسال": "Send", "إشعارات عند تغيّر حالة الجهاز": "Alerts when device status changes", "إظهار": "Show", "إعادة الاتصال…": "Reconnecting…", "إعادة ترتيب الذاكرة": "Reordering memory", "إغلاق التطبيقات غير الضرورية": "Closing unnecessary apps", "إلغاء": "Cancel", "إنشاء الحساب": "Create account", "إنشاء حساب جديد": "Create new account", "اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.": "Leave it empty to keep it. On save he signs out and back in with the new password.", "استرجاع القفل": "Recover lock", "اسم الطرف الآخر": "Other person's name", "اسم المستخدم": "Username", "اسم المستخدم الجديد": "New username", "اسمك": "Your name", "اكتب اسم المستخدم الجديد": "Enter the new username", "اكتب اسمك": "Enter your name", "اكتب كلمة المرور الأول": "Type the password first", "اكتمل": "Done", "الأمان": "Security", "الإشعارات غير مدعومة على هذا المتصفح": "Notifications are not supported in this browser", "الإصدار": "Version", "الإعدادات": "Settings", "الاسم الظاهر": "Display name", "الاسم الظاهر (اختياري)": "Display name (optional)", "البطارية": "Battery", "التأكيد لا يطابق": "Confirmation does not match", "التحسين التلقائي": "Auto optimisation", "التخزين": "Storage", "التطبيقات": "Apps", "الجهاز سليم": "Device is healthy", "الحالة العامة": "Overall status", "الحد الأقصى 25 ميجا": "Maximum 25 MB", "الحرارة": "Temperature", "الحساب المرتبط": "Linked account", "الحمل ": "Load ", "الخلفية بتتحفظ على الجهاز ده بس.": "Wallpaper is saved on this device only.", "الذاكرة": "Memory", "الرقم الحالي": "Current PIN", "الرقم السري": "PIN", "الرقم السري (٤-٦ أرقام)": "PIN (4-6 digits)", "الرقم غير صحيح": "Wrong PIN", "الرقم لازم ٤-٦ أرقام": "PIN must be 4-6 digits", "الرقم ماتسجلش صح، جرب تاني": "PIN didn't save correctly, try again", "الشبكة": "Network", "العناية بالجهاز": "Device care", "المزامنة": "Sync", "المساحة مش كافية للصورة": "Not enough space for the image", "المظهر": "Appearance", "المعالج": "Processor", "المكالمات الصوتية هتتضاف في التحديث الجاي": "Voice calls are coming in the next update", "اليوم": "Today", "انتهت الجلسة": "Session expired", "انتهت الجلسة، سجّل الدخول من جديد": "Session expired, sign in again", "تأكيد الرقم": "Confirm PIN", "تأكيد كلمة المرور الجديدة": "Confirm new password", "تحتاج شحن": "Needs charging", "تحديد رقم سري للدردشة": "Set a chat PIN", "تحسين استهلاك البطارية": "Optimising battery use", "تحسين الجهاز": "Optimise device", "تسجيل الخروج": "Sign out", "تسجيل صوتي": "Record voice", "تعذر الاتصال، جرب تاني": "Could not connect, try again", "تعذر قراءة الصورة": "Could not read the image", "تعذّر الإرسال: ": "Send failed: ", "تعذّر الاتصال": "Could not connect", "تعذّر التحميل": "Could not load", "تعذّر الحفظ": "Could not save", "تغيير اسم المستخدم": "Change username", "تغيير الاسم الظاهر": "Change display name", "تغيير رقم قفل الدردشة": "Change chat lock PIN", "تغيير كلمة المرور": "Change password", "تلقائي": "Automatic", "تم": "Done", "تم إلغاء القفل": "Lock removed", "تم إيقاف تنبيهات الجهاز": "Device alerts turned off", "تم الحفظ": "Saved", "تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد": "Saved. He will sign in again with the new password", "تم تحسين الجهاز · تحرير ١٫٢ جيجا من الملفات المؤقتة": "Device optimised · 1.2 GB of cache freed", "تم تغيير اسم المستخدم إلى ": "Username changed to ", "تم تغيير الاسم الظاهر": "Display name changed", "تم تغيير الخلفية": "Wallpaper changed", "تم تغيير كلمة المرور": "Password changed", "تم تفعيل تنبيهات الجهاز": "Device alerts turned on", "تم تفعيل تنبيهات صحة الجهاز": "Device health alerts turned on", "تم تفعيل قفل الدردشة": "Chat lock turned on", "تنبيهات الجهاز": "Device alerts", "تنظيف الملفات المؤقتة يوميًا": "Clean cache daily", "جارٍ الإرسال…": "Sending…", "جارٍ الاتصال…": "Connecting…", "جارٍ الرفع…": "Uploading…", "جارٍ الفحص…": "Checking…", "جارٍ تحسين الجهاز…": "Optimising device…", "جارٍ فحص النظام": "Scanning the system", "جيدة": "Good", "حفظ": "Save", "خلفية الدردشة": "Chat wallpaper", "خيارات": "Options", "داكن": "Dark", "دودل": "Doodle", "ربط الجهاز": "Link device", "رجوع": "Back", "رسالة": "Message", "سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.": "Sign in to sync device data across your devices.", "سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.": "Sign in to sync device health data across your devices.", "سليمة": "OK", "شاومي": "Xiaomi", "شبه ممتلئ": "Almost full", "شكل الواجهة": "Look", "شكل الواجهة: ": "Look: ", "صوتية · ": "Voice · ", "صورة": "Image", "ضغط عالٍ": "High pressure", "ضمن المعدل الطبيعي": "Within normal range", "طبيعية": "Normal", "عن التطبيق": "About", "فاتح": "Light", "فحص الجهاز": "Device scan", "فشل إرسال الصوت": "Voice send failed", "فشل الرفع: ": "Upload failed: ", "قاعدة البيانات": "Database", "قفل الجهاز": "Device lock", "قفل الدردشة برقم سري": "Chat lock with a PIN", "قيد الاستخدام": "In use", "قيد الشحن": "Charging", "كاميرا": "Camera", "كلمة المرور": "Password", "كلمة المرور الجديدة (٨ أحرف على الأقل)": "New password (8 characters or more)", "كلمة المرور الجديدة قصيرة": "New password is too short", "كلمة المرور الحالية": "Current password", "كلمة المرور غير صحيحة": "Wrong password", "كلمة مرور الحساب": "Account password", "كلمة مرور جديدة": "New password", "لا أخطاء": "No errors", "لا توجد تهديدات": "No threats", "لا يمكن الوصول للميكروفون": "Cannot access the microphone", "لديّ حساب بالفعل": "I already have an account", "لم يتم العثور على مشاكل": "No problems found", "لم يتم الفحص بعد": "Not scanned yet", "لم يتم تفعيل الإشعارات": "Notifications were not enabled", "لون": "Colour", "م": "M", "مالك": "Owner", "متبقي ": "Left ", "متزامنة مع الجهاز": "Synced with device", "متصل الآن": "Online now", "متصلة": "Connected", "محدّثة": "Up to date", "محمي": "Protected", "مرتفعة": "High", "مرتفعة قليلًا": "Slightly high", "مرفق": "Attach", "مزامنة": "Sync", "مزامنة الجهاز": "Device sync", "مسح الملفات المؤقتة": "Clearing cache", "مفيش تغيير": "Nothing changed", "مقفل": "Locked", "مكالمة صوتية (قريبًا)": "Voice call (soon)", "مكتملة": "Complete", "ملفات النظام": "System files", "ممتازة": "Excellent", "من أصل ": "of ", "من الجهاز": "From device", "منخفضة": "Low", "منذ آخر إعادة تشغيل": "Since last reboot", "نسخ": "Copy", "نسيت الرقم؟": "Forgot PIN?", "وقت التشغيل": "Uptime", "يتبع إعداد النظام": "Follows system setting", "يتم تحليل مكونات الجهاز…": "Analysing device components…", "يعمل": "Working", "يكتمل الشحن قريبًا": "Charging almost complete", "يمكنك إيقافها من إعدادات المتصفح": "You can turn it off in browser settings", "٤ أرقام على الأقل": "At least 4 digits", "٪": "%", "الملف الشخصي": "Profile", "لا توجد عناصر": "Nothing here", "ميديا": "Media", "ملفات": "Files", "روابط": "Links", "كتم": "Mute", "إلغاء الكتم": "Unmute", "خدمة المراقبة": "Monitoring service", "محتاجة إذن": "Needs permission", "الرسايل بتوصل والتطبيق مقفول": "Messages arrive while the app is closed", "خدمة الطرف التاني": "Other phone service", "محتاجة ضبط": "Needs setup", "فتح ببصمة الصباع": "Fingerprint unlock", "افتح ببصمة الصباع": "Unlock with fingerprint"};
+const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متاح ": " GB · free ", " د": " m", " س ": " h ", " ميجابت/ث": " Mbps", "--٪": "--%", "Phone Health 1.4.2 — مراقبة صحة الجهاز": "Phone Health 1.4.2 — device health monitor", "آخر فحص: ": "Last scan: ", "آمن": "Secure", "أدخل اسم المستخدم وكلمة المرور": "Enter username and password", "أدخل رقم PIN": "Enter PIN", "أمس": "Yesterday", "أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.": "Create the sync account. Only two accounts are allowed on this device.", "إخفاء": "Hide", "إدارة الحساب": "Account management", "إدارة حساب الطرف الآخر": "Manage the other account", "إرسال": "Send", "إشعارات عند تغيّر حالة الجهاز": "Alerts when device status changes", "إظهار": "Show", "إعادة الاتصال…": "Reconnecting…", "إعادة ترتيب الذاكرة": "Reordering memory", "إغلاق التطبيقات غير الضرورية": "Closing unnecessary apps", "إلغاء": "Cancel", "إنشاء الحساب": "Create account", "إنشاء حساب جديد": "Create new account", "اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.": "Leave it empty to keep it. On save he signs out and back in with the new password.", "استرجاع القفل": "Recover lock", "اسم الطرف الآخر": "Other person's name", "اسم المستخدم": "Username", "اسم المستخدم الجديد": "New username", "اسمك": "Your name", "اكتب اسم المستخدم الجديد": "Enter the new username", "اكتب اسمك": "Enter your name", "اكتب كلمة المرور الأول": "Type the password first", "اكتمل": "Done", "الأمان": "Security", "الإشعارات غير مدعومة على هذا المتصفح": "Notifications are not supported in this browser", "الإصدار": "Version", "الإعدادات": "Settings", "الاسم الظاهر": "Display name", "الاسم الظاهر (اختياري)": "Display name (optional)", "البطارية": "Battery", "التأكيد لا يطابق": "Confirmation does not match", "التحسين التلقائي": "Auto optimisation", "التخزين": "Storage", "التطبيقات": "Apps", "الجهاز سليم": "Device is healthy", "الحالة العامة": "Overall status", "الحد الأقصى 25 ميجا": "Maximum 25 MB", "الحرارة": "Temperature", "الحساب المرتبط": "Linked account", "الحمل ": "Load ", "الذاكرة": "Memory", "الرقم الحالي": "Current PIN", "الرقم السري": "PIN", "الرقم السري (٤-٦ أرقام)": "PIN (4-6 digits)", "الرقم غير صحيح": "Wrong PIN", "الرقم لازم ٤-٦ أرقام": "PIN must be 4-6 digits", "الرقم ماتسجلش صح، جرب تاني": "PIN didn't save correctly, try again", "الشبكة": "Network", "العناية بالجهاز": "Device care", "المزامنة": "Sync", "المساحة مش كافية للصورة": "Not enough space for the image", "المظهر": "Appearance", "المعالج": "Processor", "المكالمات الصوتية هتتضاف في التحديث الجاي": "Voice calls are coming in the next update", "اليوم": "Today", "انتهت الجلسة": "Session expired", "انتهت الجلسة، سجّل الدخول من جديد": "Session expired, sign in again", "تأكيد الرقم": "Confirm PIN", "تأكيد كلمة المرور الجديدة": "Confirm new password", "تحتاج شحن": "Needs charging", "تحديد رقم سري للدردشة": "Set a chat PIN", "تحسين استهلاك البطارية": "Optimising battery use", "تحسين الجهاز": "Optimise device", "تسجيل الخروج": "Sign out", "تسجيل صوتي": "Record voice", "تعذر الاتصال، جرب تاني": "Could not connect, try again", "تعذر قراءة الصورة": "Could not read the image", "تعذّر الإرسال: ": "Send failed: ", "تعذّر الاتصال": "Could not connect", "تعذّر التحميل": "Could not load", "تعذّر الحفظ": "Could not save", "تغيير اسم المستخدم": "Change username", "تغيير الاسم الظاهر": "Change display name", "تغيير رقم قفل الدردشة": "Change chat lock PIN", "تغيير كلمة المرور": "Change password", "تلقائي": "Automatic", "تم": "Done", "تم إلغاء القفل": "Lock removed", "تم إيقاف تنبيهات الجهاز": "Device alerts turned off", "تم الحفظ": "Saved", "تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد": "Saved. He will sign in again with the new password", "تم تحسين الجهاز · تحرير ١٫٢ جيجا من الملفات المؤقتة": "Device optimised · 1.2 GB of cache freed", "تم تغيير اسم المستخدم إلى ": "Username changed to ", "تم تغيير الاسم الظاهر": "Display name changed", "تم تغيير الخلفية": "Wallpaper changed", "تم تغيير كلمة المرور": "Password changed", "تم تفعيل تنبيهات الجهاز": "Device alerts turned on", "تم تفعيل تنبيهات صحة الجهاز": "Device health alerts turned on", "تم تفعيل قفل الدردشة": "Chat lock turned on", "تنبيهات الجهاز": "Device alerts", "تنظيف الملفات المؤقتة يوميًا": "Clean cache daily", "جارٍ الإرسال…": "Sending…", "جارٍ الاتصال…": "Connecting…", "جارٍ الرفع…": "Uploading…", "جارٍ الفحص…": "Checking…", "جارٍ تحسين الجهاز…": "Optimising device…", "جارٍ فحص النظام": "Scanning the system", "جيدة": "Good", "حفظ": "Save", "خلفية الدردشة": "Chat wallpaper", "خيارات": "Options", "داكن": "Dark", "دودل": "Doodle", "ربط الجهاز": "Link device", "رجوع": "Back", "رسالة": "Message", "سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.": "Sign in to sync device data across your devices.", "سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.": "Sign in to sync device health data across your devices.", "سليمة": "OK", "شاومي": "Xiaomi", "شبه ممتلئ": "Almost full", "شكل الواجهة": "Look", "شكل الواجهة: ": "Look: ", "صوتية · ": "Voice · ", "صورة": "Image", "ضغط عالٍ": "High pressure", "ضمن المعدل الطبيعي": "Within normal range", "طبيعية": "Normal", "عن التطبيق": "About", "فاتح": "Light", "فحص الجهاز": "Device scan", "فشل إرسال الصوت": "Voice send failed", "فشل الرفع: ": "Upload failed: ", "قاعدة البيانات": "Database", "قفل الجهاز": "Device lock", "قفل الدردشة برقم سري": "Chat lock with a PIN", "قيد الاستخدام": "In use", "قيد الشحن": "Charging", "كاميرا": "Camera", "كلمة المرور": "Password", "كلمة المرور الجديدة (٨ أحرف على الأقل)": "New password (8 characters or more)", "كلمة المرور الجديدة قصيرة": "New password is too short", "كلمة المرور الحالية": "Current password", "كلمة المرور غير صحيحة": "Wrong password", "كلمة مرور الحساب": "Account password", "كلمة مرور جديدة": "New password", "لا أخطاء": "No errors", "لا توجد تهديدات": "No threats", "لا يمكن الوصول للميكروفون": "Cannot access the microphone", "لديّ حساب بالفعل": "I already have an account", "لم يتم العثور على مشاكل": "No problems found", "لم يتم الفحص بعد": "Not scanned yet", "لم يتم تفعيل الإشعارات": "Notifications were not enabled", "لون": "Colour", "م": "M", "مالك": "Owner", "متبقي ": "Left ", "متزامنة مع الجهاز": "Synced with device", "متصل الآن": "Online now", "متصلة": "Connected", "محدّثة": "Up to date", "محمي": "Protected", "مرتفعة": "High", "مرتفعة قليلًا": "Slightly high", "مرفق": "Attach", "مزامنة": "Sync", "مزامنة الجهاز": "Device sync", "مسح الملفات المؤقتة": "Clearing cache", "مفيش تغيير": "Nothing changed", "مقفل": "Locked", "مكالمة صوتية (قريبًا)": "Voice call (soon)", "مكتملة": "Complete", "ملفات النظام": "System files", "ممتازة": "Excellent", "من أصل ": "of ", "منخفضة": "Low", "منذ آخر إعادة تشغيل": "Since last reboot", "مسح الكود": "Scan the code", "ارفع الكود": "Upload the code", "حفظ صورة الكود": "Save the code picture", "التحقق من كود الطرف التاني": "Verify the other person's code", "نسخ": "Copy", "نسيت الرقم؟": "Forgot PIN?", "وقت التشغيل": "Uptime", "يتبع إعداد النظام": "Follows system setting", "يتم تحليل مكونات الجهاز…": "Analysing device components…", "يعمل": "Working", "يكتمل الشحن قريبًا": "Charging almost complete", "يمكنك إيقافها من إعدادات المتصفح": "You can turn it off in browser settings", "٤ أرقام على الأقل": "At least 4 digits", "٪": "%", "الملف الشخصي": "Profile", "لا توجد عناصر": "Nothing here", "ميديا": "Media", "ملفات": "Files", "روابط": "Links", "كتم": "Mute", "إلغاء الكتم": "Unmute", "خدمة المراقبة": "Monitoring service", "محتاجة إذن": "Needs permission", "الرسايل بتوصل والتطبيق مقفول": "Messages arrive while the app is closed", "خدمة الطرف التاني": "Other phone service", "محتاجة ضبط": "Needs setup", "فتح ببصمة الصباع": "Fingerprint unlock", "افتح ببصمة الصباع": "Unlock with fingerprint", "تُحفظ الخلفية على هذا الجهاز فقط.": "Wallpaper is saved on this device only.", "اختر من الصور": "Choose from photos", "أرقام الأمان": "Safety numbers", "رقم الأمان": "Safety number", "النسخة الاحتياطية": "Backup", "المساحة والتخزين": "Storage", "القفز لتاريخ": "Jump to date", "التشفير": "Encryption", "تشفير الرسايل القديمة": "Encrypt old messages", "شكل الدردشة": "Chat appearance", "لون الدردشة": "Chat color", "الخلفية": "Wallpaper", "مفعّل": "On", "مش مفعّل": "Off", "استطلاع": "Poll", "الأمس": "Yesterday"};
 function trText(s){
   if(!EN || !s) return s;
   const t = s.trim();
@@ -270,7 +270,8 @@ function paintProfTab(){
   const g = $('#profGrid'); if(!g) return;
   g.className = 'profwrap';
   g.innerHTML = '';
-  const list = profItems[profTab] || [];
+  /* newest first, oldest last, for every tab: the grid reads the same way the thread does */
+  const list = (profItems[profTab] || []).slice().sort((a, b) => (b.at || 0) - (a.at || 0));
   const empty = $('#profEmpty'); if(empty) empty.classList.toggle('hidden', list.length > 0);
   const token = ++profPaint;
   if(!list.length) return;
@@ -335,36 +336,281 @@ function saveMediaItem(m){
   toast(L('الحفظ متاح من داخل التطبيق','Saving works inside the app'));
 }
 
+/* ---------- full-screen viewer: every picture and clip of the thread, one swipe apart ---------- */
+let viewerList = [], viewerIdx = 0, viewerLoaded = new Set(), viewerTrack = null;
+
+function viewerMedia(){
+  return Object.values(state.msgs || {})
+    .filter(m => !m.deletedAt && m.mediaKey && (m.kind === 'image' || m.kind === 'video'))
+    .sort((a, b) => a.id - b.id);
+}
+
+/* one slide is filled the moment it is needed, or sits next to the one on screen:
+   a thread with a hundred pictures does not fetch a hundred files to show one */
+function viewerFill(i){
+  const tr = viewerTrack;
+  if(!tr || i < 0 || i >= viewerList.length) return;
+  const slide = tr.children[i];
+  if(!slide || viewerLoaded.has(i)) return;
+  const it = viewerList[i];
+  if(!it || !it.mediaKey) return;
+  viewerLoaded.add(i);
+  if(/^video\//.test(String(it.mediaType || ''))){
+    const el = document.createElement('video');
+    el.controls = true; el.playsInline = true;
+    if(i === viewerIdx) el.autoplay = true;
+    /* a clip whose cut never happened on the phone still plays only the part that was chosen,
+       and stays silent when it was sent muted */
+    if(it.muted) { el.muted = true; el.setAttribute('muted', ''); }
+    const t0 = (it.trimStart != null) ? it.trimStart / 1000 : 0;
+    const t1 = (it.trimEnd != null) ? it.trimEnd / 1000 : 0;
+    mediaSrc(it.mediaKey).then(u => { el.src = u; if(t0 > 0){ try { el.currentTime = t0; } catch(e){} } });
+    if(t1 > t0){
+      el.addEventListener('timeupdate', () => {
+        if(el.currentTime >= t1){ try { el.pause(); } catch(e){} }
+      });
+      el.addEventListener('play', () => {
+        if(el.currentTime < t0 - 0.05 || el.currentTime >= t1 - 0.03){ try { el.currentTime = t0; } catch(e){} }
+      });
+    }
+    slide.appendChild(el);
+  } else {
+    const el = document.createElement('img');
+    el.alt = '';
+    mediaSrc(it.mediaKey).then(u => { el.src = u; });
+    slide.appendChild(el);
+  }
+}
+
+function viewerCounter(){
+  const c = $('#viewerCount');
+  if(!c) return;
+  const it = viewerList[viewerIdx] || viewerList[0];
+  const when = it && it.createdAt ? fmtViewerDate(it.createdAt) : '';
+  if(viewerList.length < 2 && !when){ c.classList.add('hidden'); return; }
+  c.classList.remove('hidden');
+  c.innerHTML = '';
+  if(viewerList.length > 1){
+    const n = document.createElement('b');
+    n.textContent = (viewerIdx + 1) + ' / ' + viewerList.length;
+    c.appendChild(n);
+  }
+  if(when){
+    const d = document.createElement('span');
+    d.textContent = when;
+    c.appendChild(d);
+  }
+}
+/* the same shape Signal shows under the title: the day, then the hour */
+function fmtViewerDate(ts){
+  try {
+    const d = new Date(ts), now = new Date();
+    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const diff = Math.round((t0 - d0) / 86400000);
+    const time = d.toLocaleTimeString(LOCALE, {hour: '2-digit', minute: '2-digit', hour12: true});
+    if(diff <= 0) return L('اليوم ', 'Today ') + time;
+    if(diff === 1) return L('الأمس ', 'Yesterday ') + time;
+    return d.toLocaleDateString(LOCALE, {day: 'numeric', month: 'short', year: 'numeric'}) + ' · ' + time;
+  } catch(e){ return ''; }
+}
+
+function viewerGo(i){
+  const tr = viewerTrack;
+  if(!tr) return;
+  i = Math.max(0, Math.min(viewerList.length - 1, i));
+  viewerIdx = i;
+  tr.scrollTo({left: i * tr.clientWidth, behavior: 'smooth'});
+  viewerFill(i); viewerFill(i - 1); viewerFill(i + 1);
+  viewerCounter();
+}
+
 function openViewer(m){
   const box = $('#viewerBody'); const v = $('#viewer');
   if(!box || !v) return;
   viewerMsg = m;
   const sv = $('#viewerSave'); if(sv) sv.classList.toggle('hidden', !!(m && m.avatarOnly));
+  const audio = /^audio\//.test(String(m.mediaType || ''));
+  viewerList = (m && m.mediaKey && !audio) ? viewerMedia() : [];
+  viewerIdx = Math.max(0, viewerList.findIndex(x => m && x.id === m.id));
+  if(!viewerList.length) viewerList = [m];
+  viewerLoaded = new Set();
   box.innerHTML = '';
-  if(/^video\//.test(String(m.mediaType || ''))){
-    const el = document.createElement('video');
-    el.controls = true; el.autoplay = true; el.playsInline = true;
-    mediaSrc(m.mediaKey).then(u => { el.src = u; });
-    box.appendChild(el);
-  } else if(/^audio\//.test(String(m.mediaType || ''))){
+  const tr = document.createElement('div');
+  tr.className = 'vtrack'; tr.id = 'vTrack';
+  viewerList.forEach(() => {
+    const s = document.createElement('div'); s.className = 'vslide';
+    tr.appendChild(s);
+  });
+  box.appendChild(tr);
+  viewerTrack = tr;
+  v.classList.remove('hidden');
+  v.style.transform = ''; v.style.opacity = '';
+  if(audio){
     const el = document.createElement('audio');
     el.controls = true; el.autoplay = true;
     mediaSrc(m.mediaKey).then(u => { el.src = u; });
-    box.appendChild(el);
-  } else {
-    const el = document.createElement('img');
-    el.alt = '';
-    mediaSrc(m.mediaKey).then(u => { el.src = u; });
-    box.appendChild(el);
+    tr.firstChild.appendChild(el);
+    viewerLoaded.add(0);
   }
-  v.classList.remove('hidden');
+  /* the strip is laid out the moment it is in the page, so the jump to his picture and the
+     first picture are done here, not after a frame that may never come */
+  tr.scrollLeft = viewerIdx * tr.clientWidth;
+  viewerFill(viewerIdx); viewerFill(viewerIdx - 1); viewerFill(viewerIdx + 1);
+  viewerCounter();
+  requestAnimationFrame(() => { tr.scrollLeft = viewerIdx * tr.clientWidth; });
+  tr.addEventListener('scroll', () => {
+    const w = Math.max(1, tr.clientWidth);
+    const i = Math.round(tr.scrollLeft / w);
+    if(i !== viewerIdx){ viewerIdx = i; viewerCounter(); }
+    viewerFill(i); viewerFill(i - 1); viewerFill(i + 1);
+  }, {passive: true});
 }
+
 function closeViewer(){
   const v = $('#viewer'); const box = $('#viewerBody');
   if(box) box.innerHTML = '';
-  if(v) v.classList.add('hidden');
-  viewerMsg = null;
+  if(v){ v.classList.add('hidden'); v.style.transform = ''; v.style.opacity = ''; }
+  viewerMsg = null; viewerTrack = null; viewerList = []; viewerLoaded = new Set();
 }
+
+/* ---------- the viewer's gestures: pinch to zoom, drag a zoomed picture, pull down to close ---------- */
+(function bindViewerGestures(){
+  const v = $('#viewer');
+  if(!v) return;
+  const pts = new Map();
+  let mode = null;          /* 'pinch' | 'pan' | 'dismiss' | 'side' */
+  let st = null;            /* the gesture's starting numbers */
+  let lastTapAt = 0, lastTapX = 0, lastTapY = 0;
+
+  const slideAt = el => (el && el.closest ? el.closest('.vslide') : null);
+  const imgAt = sl => (sl ? sl.querySelector('img') : null);
+  function zof(sl){ if(!sl._vz) sl._vz = {scale: 1, x: 0, y: 0}; return sl._vz; }
+  function track(){ return $('#vTrack'); }
+  function apply(sl){
+    const img = imgAt(sl);
+    if(!img) return;
+    const z = zof(sl);
+    img.style.transform = 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.scale + ')';
+    const zoomed = z.scale > 1.01;
+    sl.classList.toggle('zoomed', zoomed);
+    const tr = track();
+    if(tr) tr.classList.toggle('locked', zoomed);
+  }
+  /* the picture may be dragged only as far as its own edges */
+  function clamp(sl){
+    const img = imgAt(sl), z = zof(sl);
+    const w = img ? img.clientWidth : 0, h = img ? img.clientHeight : 0;
+    const mx = Math.max(0, (w * z.scale - w) / 2), my = Math.max(0, (h * z.scale - h) / 2);
+    z.x = Math.max(-mx, Math.min(mx, z.x));
+    z.y = Math.max(-my, Math.min(my, z.y));
+  }
+  function reset(sl){ if(!sl) return; sl._vz = {scale: 1, x: 0, y: 0}; apply(sl); }
+  function toggleZoom(sl, cx, cy){
+    const z = zof(sl);
+    if(z.scale > 1.01){ reset(sl); return; }
+    const img = imgAt(sl);
+    const r = img ? img.getBoundingClientRect() : {left: 0, top: 0, width: 0, height: 0};
+    const ox = (cx - (r.left + r.width / 2)) || 0;
+    const oy = (cy - (r.top + r.height / 2)) || 0;
+    z.scale = 2.5;
+    z.x = -ox * 1.5; z.y = -oy * 1.5;
+    clamp(sl); apply(sl);
+  }
+  window.__phViewerZoom = function(scale){          /* the test hook, and the demo's */
+    const sl = track() ? track().children[viewerIdx] : null;
+    if(!sl) return;
+    const z = zof(sl); z.scale = scale; z.x = 0; z.y = 0;
+    if(scale <= 1.01) reset(sl); else apply(sl);
+  };
+
+  v.addEventListener('pointerdown', e => {
+    if(e.target && e.target.closest && e.target.closest('button')) return;
+    const sl = slideAt(e.target);
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if(pts.size === 2 && sl){
+      const a = [...pts.values()];
+      mode = 'pinch';
+      st = {d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, scale: zof(sl).scale, x: zof(sl).x, y: zof(sl).y, sl: sl};
+      if(sl) sl.classList.add('dragging');
+      return;
+    }
+    if(pts.size === 1){
+      const now = Date.now();
+      if(now - lastTapAt < 300 && sl && Math.abs(e.clientX - lastTapX) < 30 && Math.abs(e.clientY - lastTapY) < 30){
+        toggleZoom(sl, e.clientX, e.clientY);
+        lastTapAt = 0; mode = null; return;
+      }
+      lastTapAt = now; lastTapX = e.clientX; lastTapY = e.clientY;
+      if(sl && zof(sl).scale > 1.01){
+        mode = 'pan';
+        st = {x0: e.clientX, y0: e.clientY, x: zof(sl).x, y: zof(sl).y, sl: sl};
+        sl.classList.add('dragging');
+      } else {
+        mode = null;
+        st = {y: e.clientY, x: e.clientX, dy: 0, side: false};
+      }
+    }
+  }, {passive: true});
+
+  v.addEventListener('pointermove', e => {
+    if(!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if(mode === 'pinch' && pts.size >= 2 && st){
+      const a = [...pts.values()];
+      const d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+      const z = zof(st.sl);
+      z.scale = Math.max(1, Math.min(4, st.scale * (d / st.d)));
+      clamp(st.sl); apply(st.sl);
+      return;
+    }
+    if(mode === 'pan' && st){
+      const z = zof(st.sl);
+      z.x = st.x + (e.clientX - st.x0);
+      z.y = st.y + (e.clientY - st.y0);
+      clamp(st.sl); apply(st.sl);
+      return;
+    }
+    if(!st) return;
+    const dy = e.clientY - st.y, dx = e.clientX - st.x;
+    if(!st.side && Math.abs(dx) > Math.abs(dy)) st.side = true;
+    if(st.side) return;
+    if(dy <= 0){ st.dy = 0; v.style.transform = ''; v.style.opacity = ''; return; }
+    st.dy = dy;
+    v.style.transform = 'translateY(' + dy + 'px)';
+    v.style.opacity = String(Math.max(.4, 1 - dy / 480));
+    /* Signal fades the chrome out faster than the picture, so the drag ends on the picture alone */
+    v.style.setProperty('--chrome', String(Math.max(0, 1 - dy / 200)));
+  }, {passive: true});
+
+  const drop = e => {
+    if(e && e.pointerId != null) pts.delete(e.pointerId);
+    if(mode === 'pinch'){
+      if(pts.size < 2){
+        const sl = st ? st.sl : null;
+        if(sl){
+          sl.classList.remove('dragging');
+          if(zof(sl).scale < 1.15){ reset(sl); }
+        }
+        mode = pts.size === 1 ? 'pan' : null;
+        if(mode === 'pan' && sl){ st = {x0: (e ? e.clientX : 0), y0: (e ? e.clientY : 0), x: zof(sl).x, y: zof(sl).y, sl: sl}; }
+        else st = null;
+      }
+      return;
+    }
+    if(mode === 'pan'){
+      if(st && st.sl) st.sl.classList.remove('dragging');
+      if(pts.size === 0){ mode = null; st = null; }
+      return;
+    }
+    const dy = st ? st.dy : 0;
+    st = null; mode = null;
+    v.style.transform = ''; v.style.opacity = ''; v.style.setProperty('--chrome', '1');
+    if(dy > 130) closeViewer();
+  };
+  v.addEventListener('pointerup', drop);
+  v.addEventListener('pointercancel', drop);
+})();
 
 /* the tabs follow the conversation: a message that lands while the profile is open shows up */
 let profRefreshT = null;
@@ -425,7 +671,7 @@ function healthIssue(h){
     act:L('افتح إعدادات الإشعارات','Open notification settings'),
     sub:L('الإشعارات مقفولة','Notifications are off')};
   if(!h.battery) return {kind:'battery',
-    msg:L('التطبيق مش مستثنى من تحسين البطارية — خدمة الخلفية ممكن تتوقف والرسايل تتأخر','Battery optimisation is on — the background service can be stopped and messages will be late'),
+    msg:L('قد تتأخر الإشعارات في الوصول بسبب بعض التحسينات في استخدام البطارية.','Notifications may be delayed due to battery optimizations'),
     act:L('افتح إعدادات البطارية','Open battery settings'),
     sub:L('محتاج استثناء البطارية','Needs a battery exemption')};
   if(!h.service) return {kind:'service',
@@ -489,29 +735,43 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) setTi
 /* background reset that tolerates system overlays (autofill sheet, keyboard, permission dialog):
    on pause we hide the hidden screen immediately (so Recents never shows it), but if the activity
    never actually stops within the grace window we restore the screen the user was on. */
-let phGraceScreen = null, phGraceTimer = null;
-function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; }
+let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = false;
+function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
+/* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
+   can never be what he finds when he comes back */
+function phCloseSheets(){
+  try { document.querySelectorAll('.sheet').forEach(el => el.classList.add('hidden')); } catch(e){}
+  try { document.querySelectorAll('.menu, .popmenu').forEach(el => el.classList.add('hidden')); } catch(e){}
+}
 window.__phPause = function(){
   try {
     const s = state.screen;
+    const hadSheet = !!document.querySelector('.sheet:not(.hidden)');
+    phCloseSheets();
+    setChatNative(false);
+    show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
-      phGraceScreen = s;
-      setChatNative(false);
-      show('home');
-      /* no timer: the grace record survives until onStop proves the app really went to
-         background. An autofill sheet or dialog can stay open as long as the user likes. */
+      /* only an overlay that never actually took the app away may come back where it was: the
+         keyboard or an autofill sheet pauses the activity for a moment and closing the chat on
+         that would be its own bug. A real trip out of the app is longer than this, and it always
+         lands on the health screen with the chat locked behind the PIN again. */
+      phGraceScreen = s; phGraceAt = Date.now(); phGraceSheet = hadSheet;
     } else {
       phClearGrace();
-      setChatNative(false);
-      show('home');
     }
   } catch(e){}
 };
 window.__phStopped = function(){ phClearGrace(); };
 window.__phResume = function(){
-  const s = phGraceScreen;
+  const s = phGraceScreen, away = Date.now() - phGraceAt, hadSheet = phGraceSheet;
   phClearGrace();
   if(!s) return;
+  /* the chat never comes back on its own: anything longer than a blink, or anything that had a
+     sheet open over it, leaves him on the health screen and the chat asks for the PIN again */
+  if(away > 1500 || hadSheet){
+    try { setChatNative(false); show('home'); } catch(e){}
+    return;
+  }
   try {
     if(s === 'chat') openChat();
     else if(s === 'pin') showPin();
@@ -570,14 +830,17 @@ window.phBack = function(){
     const overlays = [
       ['searchBar', () => closeSearch()],
       ['vidPrev', () => vpClose()],
-      ['editor', () => edClose()],
+      ['editor', () => { if(!edBack()) edClose(); }],
       ['galSheet', () => closeGallery()],
       ['camView', () => camStop()],
       ['viewer', () => closeViewer()],
-      ['attachSheet', () => closeAttach()],
+      ['attachPanel', () => closeAttach()],
       ['pollSheet', () => closePoll()],
       ['formSheet', () => closeForm()],
       ['msgSheet', () => $('#msgSheet').classList.add('hidden')],
+      ['bakSheet', () => $('#bakSheet').classList.add('hidden')],
+      ['safetySheet', () => $('#safetySheet').classList.add('hidden')],
+      ['storeSheet', () => $('#storeSheet').classList.add('hidden')],
       ['wallSheet', () => $('#wallSheet').classList.add('hidden')],
       ['sheet', () => $('#sheet').classList.add('hidden')]
     ];
@@ -585,6 +848,7 @@ window.phBack = function(){
       const el = document.getElementById(id);
       if(el && !el.classList.contains('hidden')){ try { close(); } catch(e){} return 'handled'; }
     }
+    if(selMode){ selExit(); return 'handled'; }
     const cur = state.screen;
     /* back from the chat leaves the app, exactly like a normal messenger: never the PIN or
        sign-in screen, and never a sign-out */
@@ -595,6 +859,20 @@ window.phBack = function(){
     return 'exit';
   } catch(e){ return 'exit'; }
 };
+/* a sheet always opens from the top, and its rows never squeeze: a long list scrolls */
+try {
+  const sheetObs = new MutationObserver(muts => {
+    muts.forEach(m => {
+      const el = m.target;
+      if(el && el.classList && el.classList.contains('sheet') && !el.classList.contains('hidden')){
+        const si = el.querySelector('.sheet-in');
+        if(si) si.scrollTop = 0;
+      }
+    });
+  });
+  document.querySelectorAll('.sheet').forEach(el => sheetObs.observe(el, {attributes: true, attributeFilter: ['class']}));
+} catch(e){}
+
 const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile' };
 /* a real back stack: Profile -> the chat it came from -> the health screen -> out of the app */
 const navStack = [];
@@ -1141,7 +1419,7 @@ function dayChip(d){
   const d0 = new Date(d.getFullYear(),d.getMonth(),d.getDate());
   const diff = Math.round((t0-d0)/86400000);
   if(diff===0) return L('اليوم','Today');
-  if(diff===1) return L('أمس','Yesterday');
+  if(diff===1) return L('الأمس','Yesterday');
   return d.toLocaleDateString(LOCALE,{day:'numeric',month:'long',year:'numeric'});
 }
 /* ---------- profile pictures ---------- */
@@ -1310,6 +1588,7 @@ function syncJumpBtn(){
 })();
 
 function openChat(){
+  try { tofuPaint(); } catch(e){}
   $('#sheet').classList.add('hidden');
   const peerName = state.peer && state.peer.displayName;
   if(peerName) $('#chatPeer').textContent = peerName;
@@ -1399,10 +1678,9 @@ $('#profAv').addEventListener('click', () => {
   if(key){ openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true}); return; }
   toast(L('مفيش صورة للطرف التاني','The other person has no picture yet'));
 });
-$('#chatAvatar').addEventListener('click', () => {
-  const key = state.peer && state.peer.avatar;
-  if(key) openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true});
-});
+/* the header picture opens the person's profile, the way Signal does. it used to open the picture
+   itself, which landed on the first media item instead of the profile screen. */
+$('#chatAvatar').addEventListener('click', () => { try { openProfile(); } catch(e){} });
 $('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
   ekState();
   /* off -> ask for the shared passphrase and turn it on; on -> ask for it again and turn it off */
@@ -1415,22 +1693,6 @@ $('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
     if(!(await ekKeyWorks())) throw new Error(L('الكلمة غلط', 'Wrong passphrase'));
     ekTurnOff();
   });
-});
-
-$('#ekOldBtn') && $('#ekOldBtn').addEventListener('click', async () => {
-  if(ekOldBusy){ toast(L('شغال خلاص — استنى','Already running — wait')); return; }
-  if(!ekHasKey()){ toast(L('شغّل التشفير الأول','Turn encryption on first')); return; }
-  const btn = $('#ekOldBtn');
-  let st;
-  try { btn.disabled = true; st = await ekOldStats(); }
-  catch(e){ btn.disabled = false; toast(L('تعذّر العد — النت؟','Could not count — network?')); return; }
-  btn.disabled = false;
-  if(!st.plain && !st.plainMedia){ ekOldProgressSave(null); ekOldLabel(); toast(L('كله متشفر خلاص','Everything is already encrypted')); return; }
-  const line = L('هيتشفر ' + st.plain + ' رسالة و' + st.plainMedia + ' ميديا. مفيش حذف، ولو النت قطع يكمّل من حيث وقف.',
-                 st.plain + ' messages and ' + st.plainMedia + ' media will be encrypted. Nothing is deleted, and it carries on from where it stopped.');
-  openForm(line, [], async () => {
-    setTimeout(() => { ekMigrateOld(); }, 60);
-  }, L('شغّل', 'Start'));
 });
 
 /* clear every chat: server first, then this phone's own copy; the other phone wipes itself when it sees the purge stamp */
@@ -1497,12 +1759,12 @@ async function fillOlderHistory(){
 }
 
 async function loadThread(){
-  const __t0 = performance.now();      /* temporary: the open time is reported on screen */
+
   /* the phone's own copy is painted first: opening the chat never waits for the network */
   if(!$('#msgList').children.length){
     try { await cacheRender(); } catch(e){}
   }
-  try { if(state.screen === 'chat') toast('\u23F1 open ' + Math.round(performance.now() - __t0) + ' ms'); } catch(e){}
+
   /* then the deletions this account can see, and the rest of the thread */
   await pullRemovals();
   if(navigator.onLine === false){
@@ -1536,7 +1798,7 @@ async function loadThread(){
     if(last && last.t) state.chgTs = last.t;
     renderWindow(fresh);
     pendingRender();
-    try { if(state.screen === 'chat') toast('\u23F1 chat ' + Math.round(performance.now() - __t0) + ' ms'); } catch(e){}
+
     /* the rest of the history is fetched behind the screen, a page at a time, for the scroll-up */
     if(hadLocal){ try { fillOlderHistory(); } catch(e){} }
     localStorage.setItem('ph_last', String(state.lastId));
@@ -1634,6 +1896,97 @@ function fmtClock(sec){
   return EN ? t : t.replace(/[0-9]/g, d => String.fromCharCode(0x0660 + Number(d)));
 }
 
+/* one playback speed for every voice note on this phone, like a messenger should remember */
+function voiceSpeed(){
+  try { const v = parseFloat(localStorage.getItem('ph_vspeed') || '1'); if(v === 1.5 || v === 2) return v; } catch(e){}
+  return 1;
+}
+function setVoiceSpeed(sp){
+  try { localStorage.setItem('ph_vspeed', String(sp)); } catch(e){}
+  document.querySelectorAll('audio').forEach(a => { try { a.playbackRate = sp; } catch(e){} });
+}
+function nextVoice(m){
+  const ids = Object.keys(state.msgs).map(Number).filter(x => isFinite(x)).sort((a, b) => a - b);
+  const i = ids.indexOf(Number(m.id));
+  for(let j = i + 1; j < ids.length; j++){
+    const n = state.msgs[ids[j]];
+    if(n && n.kind === 'voice' && !n.deletedAt && n.mediaKey) return n;
+  }
+  return null;
+}
+function autoPlayVoice(m){
+  const n = nextVoice(m);
+  if(!n) return;
+  const el = $('#msgList').querySelector('[data-id="' + n.id + '"]');
+  if(!el) return;
+  const bar = el.querySelector('.abar');
+  const a = bar && bar._audio;
+  if(!a) return;
+  try {
+    a.playbackRate = voiceSpeed();
+    a.play().catch(() => {});
+    el.scrollIntoView({block: 'nearest'});
+  } catch(e){}
+}
+
+/* Signal's voice note: a round play button, the wave of the file itself, the length and the speed.
+   The wave is read from the audio that was actually recorded, not drawn from nothing. */
+const waveCache = new Map();
+const WAVE_BARS = 34;
+async function wavePeaks(m){
+  const key = m.mediaKey || ('id:' + m.id);
+  if(waveCache.has(key)) return waveCache.get(key);
+  let peaks = null;
+  try {
+    const url = await mediaSrc(m.mediaKey);
+    const buf = await (await fetch(url)).arrayBuffer();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) throw new Error('no audio context');
+    const ac = new AC();
+    const audio = await ac.decodeAudioData(buf.slice(0));
+    const ch = audio.getChannelData(0);
+    const step = Math.max(1, Math.floor(ch.length / WAVE_BARS));
+    const raw = [];
+    for(let i = 0; i < WAVE_BARS; i++){
+      let mx = 0;
+      const from = i * step, to = Math.min(ch.length, from + step);
+      for(let j = from; j < to; j++){ const v = ch[j] < 0 ? -ch[j] : ch[j]; if(v > mx) mx = v; }
+      raw.push(mx);
+    }
+    const top = Math.max.apply(null, raw) || 1;
+    peaks = raw.map(v => Math.max(0.08, Math.min(1, v / top)));
+    try { ac.close(); } catch(e){}
+  } catch(e){ peaks = null; }
+  waveCache.set(key, peaks);
+  return peaks;
+}
+function drawWave(cv, peaks, progress){
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 200, h = cv.clientHeight || 40;
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const g = cv.getContext('2d');
+  if(!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const n = peaks.length;
+  const gap = 2;
+  const bw = Math.max(1.6, (w - gap * (n - 1)) / n);
+  const mid = h / 2;
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  for(let i = 0; i < n; i++){
+    const bh = Math.max(2.5, peaks[i] * (h - 6));
+    const x = i * (bw + gap);
+    const done = (i + 0.5) / n <= progress;
+    g.fillStyle = done ? (dark ? '#8FB4FF' : '#2C6BED') : (dark ? 'rgba(255,255,255,.42)' : 'rgba(44,107,237,.38)');
+    const y = mid - bh / 2;
+    const r = Math.min(bw / 2, 2);
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x, y, bw, bh, r); else g.rect(x, y, bw, bh);
+    g.fill();
+  }
+}
 function audioBar(m, opts){
   opts = opts || {};
   const wrap = document.createElement('div');
@@ -1641,29 +1994,38 @@ function audioBar(m, opts){
   wrap.dir = 'ltr';
   const audio = document.createElement('audio');
   audio.preload = 'metadata';
+  try { audio.playbackRate = voiceSpeed(); } catch(e){}
   mediaSrc(m.mediaKey).then(u => { audio.src = u; });
   wrap._audio = audio;
 
   const play = document.createElement('button');
   play.type = 'button'; play.className = 'abtn aplay'; play.innerHTML = AUD_ICONS.play;
+  const wave = document.createElement('canvas'); wave.className = 'awave';
+  const meta = document.createElement('div'); meta.className = 'ameta';
   const time = document.createElement('span'); time.className = 'atime';
-  const track = document.createElement('div'); track.className = 'atrack';
-  const dot = document.createElement('span'); dot.className = 'adot';
-  track.appendChild(dot);
-  const spk = document.createElement('button');
-  spk.type = 'button'; spk.className = 'abtn aspk'; spk.innerHTML = AUD_ICONS.spk;
+  const spd = document.createElement('span'); spd.className = 'aspd';
+  meta.appendChild(time); meta.appendChild(spd);
+  const col = document.createElement('div'); col.className = 'acol';
+  col.appendChild(wave); col.appendChild(meta);
   const more = document.createElement('button');
   more.type = 'button'; more.className = 'abtn amore'; more.innerHTML = AUD_ICONS.more;
 
-  const total = m.durationMs ? m.durationMs / 1000 : 0;
-  const dur = () => (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : total;
-  const paint = () => {
+  let peaks = null;
+  const paintWave = () => {
     const d = dur();
-    const pct = d ? Math.min(100, (audio.currentTime / d) * 100) : 0;
-    dot.style.left = pct + '%';
-    time.textContent = fmtClock(audio.currentTime || 0) + ' / ' + fmtClock(d);
+    const pr = d ? Math.min(1, (audio.currentTime || 0) / d) : 0;
+    if(peaks) drawWave(wave, peaks, pr);
   };
-  paint();
+  const dur = () => (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (m.durationMs ? m.durationMs / 1000 : 0);
+  const paintMeta = () => {
+    const rate = audio.playbackRate || 1;
+    /* at rest the length of the note, while it plays what is left of it — the way a messenger shows it */
+    const left = Math.max(0, dur() - (audio.currentTime || 0));
+    time.textContent = fmtClock(audio.paused && !audio.currentTime ? dur() : left);
+    spd.textContent = rate !== 1 ? ' · ' + rate + '\u00D7' : '';
+  };
+  paintMeta();
+  wavePeaks(m).then(p => { peaks = p; paintWave(); });
 
   play.addEventListener('click', e => {
     e.stopPropagation();
@@ -1672,38 +2034,36 @@ function audioBar(m, opts){
       audio.play().catch(() => toast(L('تعذّر التشغيل','Could not play')));
     } else audio.pause();
   });
-  audio.addEventListener('play', () => { play.innerHTML = AUD_ICONS.pause; });
-  audio.addEventListener('pause', () => { play.innerHTML = AUD_ICONS.play; });
-  audio.addEventListener('timeupdate', paint);
-  audio.addEventListener('loadedmetadata', paint);
-  audio.addEventListener('ended', () => { play.innerHTML = AUD_ICONS.play; try { audio.currentTime = 0; } catch(e){} paint(); });
-
-  let dragging = false;
-  const seekTo = ev => {
-    const r = track.getBoundingClientRect();
+  audio.addEventListener('play', () => { play.innerHTML = AUD_ICONS.pause; paintMeta(); });
+  audio.addEventListener('pause', () => { play.innerHTML = AUD_ICONS.play; paintMeta(); });
+  audio.addEventListener('timeupdate', () => { paintWave(); paintMeta(); });
+  audio.addEventListener('loadedmetadata', () => { paintWave(); paintMeta(); });
+  audio.addEventListener('ended', () => {
+    play.innerHTML = AUD_ICONS.play;
+    try { audio.currentTime = 0; } catch(e){}
+    paintWave(); paintMeta();
+    autoPlayVoice(m);
+  });
+  const seek = ev => {
+    const r = wave.getBoundingClientRect();
     const x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
     const ratio = Math.min(1, Math.max(0, x / Math.max(1, r.width)));
     const d = dur();
-    if(d){ try { audio.currentTime = ratio * d; } catch(e){} paint(); }
+    if(d){ try { audio.currentTime = ratio * d; } catch(e){} paintWave(); paintMeta(); }
   };
-  track.addEventListener('pointerdown', ev => { dragging = true; try { track.setPointerCapture(ev.pointerId); } catch(e){} seekTo(ev); ev.stopPropagation(); });
-  track.addEventListener('pointermove', ev => { if(dragging){ seekTo(ev); ev.stopPropagation(); } });
-  track.addEventListener('pointerup', ev => { dragging = false; ev.stopPropagation(); });
-  track.addEventListener('pointercancel', () => { dragging = false; });
-
-  spk.addEventListener('click', e => {
-    e.stopPropagation();
-    audio.muted = !audio.muted;
-    spk.innerHTML = audio.muted ? AUD_ICONS.mute : AUD_ICONS.spk;
-    spk.classList.toggle('off', audio.muted);
-  });
-
+  let dragging = false;
+  wave.addEventListener('pointerdown', ev => { dragging = true; try { wave.setPointerCapture(ev.pointerId); } catch(e){} seek(ev); ev.stopPropagation(); });
+  wave.addEventListener('pointermove', ev => { if(dragging){ seek(ev); ev.stopPropagation(); } });
+  wave.addEventListener('pointerup', ev => { dragging = false; ev.stopPropagation(); });
+  wave.addEventListener('pointercancel', () => { dragging = false; });
+  window.addEventListener('resize', paintWave);
   more.addEventListener('click', e => { e.stopPropagation(); openAudioMenu(more, audio, m); });
 
-  wrap.appendChild(play); wrap.appendChild(time); wrap.appendChild(track);
-  wrap.appendChild(spk); wrap.appendChild(more); wrap.appendChild(audio);
+  wrap.appendChild(play); wrap.appendChild(col); wrap.appendChild(more); wrap.appendChild(audio);
+  setTimeout(paintWave, 60);
   return wrap;
 }
+
 
 function closeAudioMenu(){ const m = document.getElementById('audioMenu'); if(m) m.remove(); }
 
@@ -1716,7 +2076,7 @@ function openAudioMenu(anchor, audio, m){
     b.type = 'button';
     b.className = 'amenuitem' + (Math.abs((audio.playbackRate || 1) - sp) < 0.01 ? ' on' : '');
     b.textContent = L('سرعة ', 'Speed ') + (sp === 1 ? '1×' : sp + '×');
-    b.addEventListener('click', ev => { ev.stopPropagation(); audio.playbackRate = sp; closeAudioMenu(); });
+    b.addEventListener('click', ev => { ev.stopPropagation(); setVoiceSpeed(sp); closeAudioMenu(); });
     menu.appendChild(b);
   });
   if(m && m.mediaKey){
@@ -1910,19 +2270,52 @@ function linkifyInto(el, text){
   }
   if(last < s.length) el.appendChild(document.createTextNode(s.slice(last)));
 }
+function mediaPlaceholder(m, label){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'mediaph';
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11M8 11l4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>';
+  const sp = document.createElement('span');
+  sp.textContent = label + (m.mediaSize ? ' · ' + fmtBytes(m.mediaSize) : '') + ' — ' + L('اضغط للتحميل', 'tap to download');
+  b.appendChild(sp);
+  b.addEventListener('click', e => {
+    e.stopPropagation();
+    forcedLoad.add(m.id);
+    const host = b.parentNode;
+    if(host) fillMsg(host, m);
+    /* a video opens full screen, the way a picture does: a 176px-wide player inside a bubble is
+       not a player anyone can use, and it was what a tapped clip used to get */
+    if(m.kind === 'video') setTimeout(() => { try { openViewer(m); } catch(err){} }, 0);
+  });
+  return b;
+}
 function fillMsg(el, m){
   el.innerHTML = '';
   el.classList.remove('deleted');
   const q = m.reply || (m.replyTo ? state.msgs[m.replyTo] : null);
   if(m.replyTo && !m.deletedAt) el.appendChild(quoteNode(q || {id: m.replyTo, deleted: true}));
+  if(m.fwd && !m.deletedAt){
+    const fw = document.createElement('div');
+    fw.className = 'fwd';
+    fw.textContent = L('محوّل','Forwarded');
+    el.appendChild(fw);
+  }
   if(m.kind === 'text'){
     const s = document.createElement('span'); linkifyInto(s, m.body || ''); s.setAttribute('dir', 'auto'); el.appendChild(s);
   } else if(m.kind === 'image'){
-    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
-    mediaSrc(m.mediaKey).then(u => { img.src = u; });
-    img.addEventListener('click', () => openViewer(m));
-    el.appendChild(img);
+    if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
+      el.appendChild(mediaPlaceholder(m, L('صورة', 'Photo')));
+    } else {
+      const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
+      mediaSrc(m.mediaKey).then(u => { img.src = u; });
+      img.addEventListener('click', () => openViewer(m));
+      el.appendChild(img);
+    }
   } else if(m.kind === 'video'){
+    if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
+      el.appendChild(mediaPlaceholder(m, L('فيديو', 'Video')));
+      el.appendChild(document.createTextNode(''));
+    } else {
     const v = document.createElement('video'); v.controls = true; v.preload = 'metadata'; v.playsInline = true;
     mediaSrc(m.mediaKey).then(u => { v.src = u; });
     /* the bubble takes the shape of the clip itself, so a portrait recording is never boxed like a wide one */
@@ -1934,6 +2327,7 @@ function fillMsg(el, m){
       }
     });
     el.appendChild(v);
+    }
   }
   if((m.kind === 'image' || m.kind === 'video') && m.body){
     const cap = document.createElement('span'); cap.className = 'mcap'; cap.textContent = m.body; cap.setAttribute('dir', 'auto');
@@ -1962,13 +2356,36 @@ function fillMsg(el, m){
   const tt = document.createElement('span');
   tt.textContent = new Date(m.createdAt || Date.now()).toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit', hour12: true});
   t.appendChild(tt);
+/* Signal's delivery-status drawables, used as they are: a single tick for sent, two overlapping
+   ticks for delivered, the same pair tinted for read (core/ui/src/main/res/drawable/
+   symbol_messagestatus_sent_24.xml, symbol_messagestatus_delivered_24.xml,
+   symbol_messagestatus_read_24.xml). No circle, no redraw. */
+const TICK_SVG = {
+  /* two sets, and the theme picks one. blue is Signal exactly as it draws it: symbol_messagestatus_sent_24
+     (one check in a ring) and _delivered_24 (two checks, each in a ring), pathData untouched.
+     green is the plain pair he asked for on 21 dec: one check, two overlapping checks, no ring. */
+  oneRing: '<svg viewBox="0 0 12 12" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.46 4.3c0.17-0.26 0.1-0.6-0.16-0.76-0.26-0.17-0.6-0.1-0.76 0.16L5.22 7.3 4.19 5.92c-0.18-0.24-0.53-0.3-0.77-0.11-0.24 0.18-0.3 0.53-0.11 0.77l1.5 2c0.1 0.14 0.28 0.23 0.46 0.22 0.18 0 0.34-0.1 0.44-0.25L8.46 4.3Z"/><path d="M6 0C2.69 0 0 2.69 0 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6ZM1.1 6c0-2.7 2.2-4.9 4.9-4.9s4.9 2.2 4.9 4.9-2.2 4.9-4.9 4.9S1.1 8.7 1.1 6Z"/></svg>',
+  twoRing: '<svg viewBox="0 0 18 12" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 0c0.67 0 1.32 0.11 1.92 0.31-0.36 0.26-0.7 0.55-1 0.88C6.62 1.13 6.32 1.1 6 1.1 3.3 1.1 1.1 3.3 1.1 6s2.2 4.9 4.9 4.9c0.31 0 0.62-0.03 0.92-0.09 0.3 0.33 0.64 0.62 1 0.88C7.32 11.89 6.67 12 6 12c-3.31 0-6-2.69-6-6s2.69-6 6-6Z"/><path d="M4.19 5.92l0.9 1.2c0.09 0.55 0.24 1.09 0.46 1.6C5.46 8.76 5.37 8.8 5.27 8.8c-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C3.13 6.34 3.18 5.99 3.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11Z"/><path d="M14.3 3.54c0.25 0.16 0.33 0.5 0.16 0.76l-2.75 4.25c-0.1 0.15-0.26 0.24-0.44 0.25-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C9.13 6.34 9.18 5.99 9.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11l1.03 1.37 2.32-3.59c0.16-0.25 0.5-0.33 0.76-0.16Z"/><path d="M6 6c0-3.31 2.69-6 6-6s6 2.69 6 6-2.69 6-6 6-6-2.69-6-6Zm6-4.9C9.3 1.1 7.1 3.3 7.1 6s2.2 4.9 4.9 4.9 4.9-2.2 4.9-4.9-2.2-4.9-4.9-4.9Z"/></svg>',
+  /* green: the three glyphs cut straight out of his own pictures (21 dec) - one grey check,
+     two overlapping grey checks, two overlapping blue checks - kept as masks so the shape,
+     stroke weight and spacing are his pixels, and only the colour is set by the theme. */
+  onePlain: '<i class="tkm one"></i>',
+  twoPlain: '<i class="tkm two"></i>',
+};
   if(m.failed){ const k = document.createElement('span'); k.className = 'ticks fail'; k.textContent = '!'; t.appendChild(k); }
   else if(m.pending){ const k = document.createElement('span'); k.className = 'ticks pend'; k.textContent = '\u25CB'; t.appendChild(k); }
   else if(m.mine && !m.deletedAt){
+    /* two shapes only, Signal's own: one tick for sent, the overlapping pair for delivered.
+       A read message keeps the pair — Signal's read glyph is a check inside a circle, and he
+       does not want a circle on the bubble, so that shape is not used at all. */
+    const shape = (m.deliveredAt || m.readAt) ? 'two' : 'one';
     const k = document.createElement('span');
-    k.className = 'tick ' + (m.readAt ? 'read' : (m.deliveredAt ? 'two' : 'one'));
+    k.className = 'tick ' + shape + (m.readAt ? ' read' : '');
+    /* both sets live in the bubble and the stylesheet shows the one this theme wants, so a theme
+       switch never needs the list to be rebuilt */
+    k.innerHTML = '<span class="tk-a">' + TICK_SVG[shape + 'Ring'] + '</span><span class="tk-b">' + TICK_SVG[shape + 'Plain'] + '</span>';
     k.setAttribute('role','img');
-    k.setAttribute('aria-label', m.readAt ? L('اتقريت','Read') : (m.deliveredAt ? L('وصلت','Delivered') : L('اتبعتت','Sent')));
+    k.setAttribute('aria-label', m.readAt ? L('اتقريت','Read') : (m.deliveredAt ? L('وصلت','Delivered') : L('اتبعتن','Sent')));
     t.appendChild(k);
   }
   el.appendChild(t);
@@ -2345,12 +2762,810 @@ document.addEventListener('scroll', e => {
 /* ---------- keep every picture, voice note, video and file on the phone ----------
    each one is downloaded exactly once and then served from the phone's own cache; a slow background
    pass, two at a time, so the app never freezes and the progress is visible */
+/* ---------- one encrypted file on this phone: messages + settings ---------- */
+const BAK_MAGIC = 'PHBAK1';
+function bakPlain(){
+  const settings = {};
+  ['ph_wall','ph_acc','ph_autodl','ph_vspeed','ph_emoji_recent'].forEach(k => {
+    try { const v = localStorage.getItem(k); if(v !== null) settings[k] = v; } catch(e){}
+  });
+  const msgs = Object.keys(state.msgs).map(k => state.msgs[k])
+    .filter(m => m && typeof m.id === 'number')
+    .map(m => ({id: m.id, mine: !!m.mine, kind: m.kind, body: m.body || null, mediaKey: m.mediaKey || null,
+      mediaType: m.mediaType || null, mediaSize: m.mediaSize || null, durationMs: m.durationMs || null,
+      createdAt: m.createdAt || 0, editedAt: m.editedAt || null, deletedAt: m.deletedAt || null,
+      replyTo: m.replyTo || null, fwd: m.fwd || null, readAt: m.readAt || null, deliveredAt: m.deliveredAt || null,
+      reactions: m.reactions || null}));
+  return {v: 1, app: 'phone-health', at: Date.now(), settings: settings, msgs: msgs};
+}
+async function bakDerive(pass, salt, usage){
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'PBKDF2', salt: salt, iterations: 200000, hash: 'SHA-256'},
+    km, {name: 'AES-GCM', length: 256}, false, [usage]);
+}
+function b64(buf){
+  const u = new Uint8Array(buf);
+  let s = '';
+  for(let i = 0; i < u.length; i += 4096) s += String.fromCharCode.apply(null, u.subarray(i, i + 4096));
+  return btoa(s);
+}
+function unb64(str){
+  const raw = atob(str);
+  const u = new Uint8Array(raw.length);
+  for(let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
+  return u;
+}
+async function bakMake(){
+  openForm(L('نسخة احتياطية', 'Backup'), [
+    {key: 'p', label: L('كلمة تفتح بيها النسخة (٨ حروف على الأقل)', 'Passphrase (8 characters or more)'), type: 'password'},
+    {key: 'p2', label: L('تأكيد الكلمة', 'Confirm passphrase'), type: 'password'}
+  ], async v => {
+    const pass = String(v.p || '');
+    if(pass.length < 8) throw new Error(L('الكلمة قصيرة', 'Passphrase is too short'));
+    if(pass !== String(v.p2 || '')) throw new Error(L('التأكيد مش مطابق', 'Confirmation does not match'));
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await bakDerive(pass, salt, 'encrypt');
+    const data = new TextEncoder().encode(JSON.stringify(bakPlain()));
+    const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, data);
+    const file = JSON.stringify({m: BAK_MAGIC, kdf: 'PBKDF2-200000-SHA256', salt: b64(salt), iv: b64(iv), d: b64(ct)});
+    const name = 'phone-health-' + new Date().toISOString().slice(0, 10) + '.phbak';
+    const br = window.PhoneHealthBridge;
+    let saved = false;
+    try {
+      if(br && typeof br.saveMediaB64 === 'function'){ br.saveMediaB64(btoa(unescape(encodeURIComponent(file))), name, 'application/octet-stream'); saved = true; }
+    } catch(e){ saved = false; }
+    if(!saved){
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([file], {type: 'application/octet-stream'}));
+      a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    try { localStorage.setItem('ph_bak_at', String(Date.now())); } catch(e){}
+    bakPaint();
+    toast(L('النسخة اتحفظت في التنزيلات', 'Backup saved to Downloads'));
+  }, L('إنشاء', 'Create'));
+}
+async function bakRestoreFile(file){
+  const text = await file.text();
+  let box = null;
+  try { box = JSON.parse(text); } catch(e){ throw new Error(L('الملف مش نسخة صالحة', 'Not a valid backup file')); }
+  if(!box || box.m !== BAK_MAGIC || !box.salt || !box.iv || !box.d) throw new Error(L('الملف مش نسخة صالحة', 'Not a valid backup file'));
+  openForm(L('استرجاع نسخة', 'Restore'), [
+    {key: 'p', label: L('كلمة النسخة', 'Backup passphrase'), type: 'password'}
+  ], async v => {
+    const pass = String(v.p || '');
+    if(!pass) throw new Error(L('اكتب الكلمة', 'Type the passphrase'));
+    let plain = null;
+    try {
+      const key = await bakDerive(pass, unb64(box.salt), 'decrypt');
+      plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(box.iv)}, key, unb64(box.d));
+    } catch(e){ throw new Error(L('الكلمة غلط أو الملف باظ', 'Wrong passphrase or damaged file')); }
+    const payload = JSON.parse(new TextDecoder().decode(plain));
+    if(!payload || !Array.isArray(payload.msgs)) throw new Error(L('النسخة فاضية', 'The backup is empty'));
+    const d = await dbOpen();
+    await new Promise((res, rej) => {
+      try {
+        const tx = d.transaction(STORE_MSGS, 'readwrite');
+        const st = tx.objectStore(STORE_MSGS);
+        payload.msgs.forEach(m => { try { st.put(m); } catch(e){} });
+        tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+      } catch(e){ rej(e); }
+    });
+    try {
+      Object.keys(payload.settings || {}).forEach(k => { try { localStorage.setItem(k, payload.settings[k]); } catch(e){} });
+    } catch(e){}
+    toast(L('اترجعت ' + payload.msgs.length + ' رسالة — جارٍ إعادة التحميل', 'Restored ' + payload.msgs.length + ' messages — reloading'));
+    setTimeout(() => location.reload(), 1200);
+  }, L('استرجاع', 'Restore'));
+}
+/* ---------- asking for a fresh session ----------
+   when an E2 message cannot be opened, the phone that could not open it asks the other side to
+   start a new session from its published bundle and send that one message again. the request sits
+   on the server until the other phone next talks to it, so an offline phone costs nothing but time. */
+async function resetRequest(msgId){
+  if(!msgId) return;
+  try {
+    const pend = JSON.parse(localStorage.getItem('ph_reset_pending') || '[]');
+    if(!pend.some(x => String(x) === String(msgId))){ pend.push(msgId); localStorage.setItem('ph_reset_pending', JSON.stringify(pend.slice(-50))); }
+  } catch(e){}
+  try { await api('/api/reset', {method: 'POST', json: true, body: {msgId: msgId}}); } catch(e){}
+}
+function resetPendingList(){ try { return JSON.parse(localStorage.getItem('ph_reset_pending') || '[]'); } catch(e){ return []; } }
+function resetPendingClear(msgId){
+  try { const p = resetPendingList().filter(x => String(x) !== String(msgId)); localStorage.setItem('ph_reset_pending', JSON.stringify(p)); } catch(e){}
+}
+/* the local copy of a message that has been superseded is dropped: one message, not two */
+async function msgDropLocal(id){
+  if(!id) return;
+  try { delete state.msgs[id]; } catch(e){}
+  try {
+    const d = await dbOpen();
+    await new Promise(res => {
+      try { const tx = d.transaction(STORE_MSGS, 'readwrite'); tx.objectStore(STORE_MSGS).delete(id); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; }
+      catch(e){ res(); }
+    });
+  } catch(e){}
+  try { const el = document.querySelector('[data-id="' + id + '"]'); if(el) el.remove(); } catch(e){}
+}
+/* the sending side: read the requests, drop the dead session, re-seal that message on a new one */
+let resetBusy = false;
+async function resetServe(){
+  if(resetBusy || !state.token) return;
+  resetBusy = true;
+  try {
+    const r = await api('/api/reset', {method: 'GET'});
+    const list = (r && r.list) || [];
+    for(const item of list){
+      const id = Number(item && item.id);
+      if(!id) continue;
+      let sent = [];
+      try { sent = JSON.parse(localStorage.getItem('ph_resent') || '[]'); } catch(e){}
+      if(sent.some(x => String(x) === String(id))){ try { await api('/api/reset', {method: 'POST', json: true, body: {ack: id}}); } catch(e){} continue; }
+      const m = state.msgs[id];
+      if(!m || typeof m.body !== 'string' || !m.body || m.mine !== false){
+        /* nothing to re-send (it is gone or it was ours): drop the request so it does not loop */
+        try { await api('/api/reset', {method: 'POST', json: true, body: {ack: id}}); } catch(e){}
+        continue;
+      }
+      const text = m.body;
+      /* a new session: the old one is thrown away and started again from the other phone's bundle */
+      try { const k = await idInit(); const blob = k.blob; if(blob && blob.sess){ delete blob.sess; await idStoreWrite(blob); } } catch(e){}
+      let sealed = null;
+      try { sealed = await ratchetSeal(text); } catch(e){}
+      if(!sealed) continue;                      /* the other phone has no bundle yet: try next time */
+      try {
+        await api('/api/send', {method: 'POST', json: true, body: {kind: m.kind || 'text', body: sealed, resendOf: id}});
+        sent.push(id); localStorage.setItem('ph_resent', JSON.stringify(sent.slice(-100)));
+        await api('/api/reset', {method: 'POST', json: true, body: {ack: id}});
+      } catch(e){}
+    }
+  } catch(e){}
+  resetBusy = false;
+}
+
+/* ---------- trust on first use ----------
+   the peer's identity key is trusted the first time it is seen. if it ever changes, the thread says
+   so in red and sending stops until he accepts the new key - the same job Signal's
+   "safety number changed" notice and its accept dialog do. */
+function tofuKey(){ try { return localStorage.getItem('ph_peer_ik') || ''; } catch(e){ return ''; } }
+function tofuPending(){ try { return localStorage.getItem('ph_peer_ik_new') || ''; } catch(e){ return ''; } }
+function tofuChanged(){ const p = tofuPending(); return !!(p && p !== tofuKey()); }
+function tofuPaint(){
+  const chip = $('#keyWarnChip');
+  if(!chip) return;
+  if(tofuChanged()){
+    chip.classList.remove('hidden');
+    chip.textContent = L('تم تغيير رقم الأمان مع ' + ((state.peer && (state.peer.displayName || state.peer.username)) || '') + '. اضغط للمراجعة.',
+                         'Your safety number with ' + ((state.peer && (state.peer.displayName || state.peer.username)) || 'them') + ' has changed. Tap to review.');
+  } else chip.classList.add('hidden');
+}
+function tofuCheck(pub){
+  if(!pub) return;
+  const cur = tofuKey();
+  if(!cur){ try { localStorage.setItem('ph_peer_ik', pub); } catch(e){} tofuPaint(); return; }
+  if(pub !== cur){ try { localStorage.setItem('ph_peer_ik_new', pub); } catch(e){} }
+  tofuPaint();
+}
+function tofuAccept(){
+  const p = tofuPending();
+  if(p){ try { localStorage.setItem('ph_peer_ik', p); localStorage.removeItem('ph_peer_ik_new'); } catch(e){} }
+  try { RAT_PEER = null; } catch(e){}
+  try { const k = idInit(); k.then(() => { const blob = idBlobParse(ekStored()); if(blob && blob.sess){ delete blob.sess; idStoreWrite(blob); } }); } catch(e){}
+  tofuPaint();
+  toast(L('تم قبول المفتاح الجديد', 'The new key was accepted'));
+}
+$('#keyWarnChip') && $('#keyWarnChip').addEventListener('click', () => {
+  const name = (state.peer && (state.peer.displayName || state.peer.username)) || '';
+  const body = $('#keyBody');
+  if(body) body.textContent = L('رقم الأمان مع ' + name + ' اتغير. ده بيحصل لو الطرف التاني أعاد تثبيت التطبيق أو غيّر فونه. راجع الرقم معاه قبل ما تقبل.',
+                                 'The safety number with ' + name + ' has changed. That happens if they reinstalled the app or changed phones. Check the number with them before you accept.');
+  $('#keySheet') && $('#keySheet').classList.remove('hidden');
+});
+$('#keyClose') && $('#keyClose').addEventListener('click', () => $('#keySheet').classList.add('hidden'));
+$('#keyAccept') && $('#keyAccept').addEventListener('click', () => { $('#keySheet').classList.add('hidden'); tofuAccept(); });
+
+/* ---------- the conversation's twelve-word recovery code ----------
+   one code for the two people in the conversation. the first phone that opens the app makes it and
+   sends it to the other phone sealed to that phone's identity key; the server only ever holds a
+   box it cannot open. the words are kept on the phone inside the same sealed blob as the keys. */
+let REC_WORDS = '', REC_REVEALED = false;
+function pinIsSet(){ return !!state.hasPin; }
+/* asks for the chat PIN and checks it with the server before anything behind it is shown */
+function pinAsk(label){
+  return new Promise((resolve, reject) => {
+    openForm(L('الرقم السري', 'PIN'), [{key: 'p', label: label || L('الرقم السري', 'PIN'), type: 'password', numeric: true}], async v => {
+      const pin = String(v.p || '');
+      if(pin.length < 4) throw new Error(L('٤ أرقام على الأقل', 'At least 4 digits'));
+      await api('/api/pin/verify', {method: 'POST', json: true, body: {pin: pin}});
+      resolve(true);
+    }, L('تأكيد', 'Confirm'));
+    /* if he closes the form the promise never settles, which only means nothing is revealed */
+  });
+}
+function wordLib(){
+  return new Promise((res, rej) => {
+    if(window.PH_WORDS && window.PH_WORDS.length === 2048){ res(window.PH_WORDS); return; }
+    const sc = document.createElement('script');
+    sc.src = '/wordlist.js';
+    sc.onload = () => (window.PH_WORDS && window.PH_WORDS.length === 2048) ? res(window.PH_WORDS) : rej(new Error('wordlist'));
+    sc.onerror = () => rej(new Error('wordlist'));
+    document.head.appendChild(sc);
+  });
+}
+async function recWordsGet(){
+  if(REC_WORDS) return REC_WORDS;
+  const blob = idBlobParse(ekStored());
+  if(blob && blob.rec && blob.rec.w){ REC_WORDS = blob.rec.w; return REC_WORDS; }
+  return '';
+}
+async function recStore(words){
+  const k = await idInit();
+  const blob = k.blob || idBlobParse(ekStored());
+  if(!blob) return;
+  blob.rec = {w: words, at: Date.now()};
+  REC_WORDS = words;
+  await idStoreWrite(blob);
+}
+async function recGenerate(){
+  const list = await wordLib();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const words = [];
+  for(let i = 0; i < 12; i++){
+    const hi = bytes[i * 2], lo = bytes[i * 2 + 1];
+    words.push(list[((hi << 8) | lo) % 2048]);
+  }
+  return words.join(' ');
+}
+async function ecdhShared(privKey, pubB64){
+  const pub = await crypto.subtle.importKey('raw', ekBuf(pubB64), {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+  return new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: pub}, privKey, 256));
+}
+async function recAes(shared, usage){
+  const base = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32),
+    info: new TextEncoder().encode('ph-rec-code')}, base, {name: 'AES-GCM', length: 256}, false, [usage]);
+}
+async function recSealFor(peerPub, words){
+  const kp = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const ephPub = ekB64(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+  const key = await recAes(await ecdhShared(kp.privateKey, peerPub), 'encrypt');
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, new TextEncoder().encode(words));
+  return JSON.stringify({e: ephPub, iv: b64(iv), d: b64(ct)});
+}
+async function recOpenMine(boxStr){
+  try {
+    const box = JSON.parse(boxStr);
+    if(!box || !box.e || !box.d) return '';
+    const me = await idInit();
+    const key = await recAes(await ecdhShared(me.key, box.e), 'decrypt');
+    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(box.iv)}, key, unb64(box.d));
+    return new TextDecoder().decode(pt);
+  } catch(e){ return ''; }
+}
+/* which phone makes the code is fixed by the two account ids, not by who opens first: the lower
+   id makes it. that way the two phones can never end up holding two different codes, and the one
+   that is waiting knows exactly what it is waiting for. */
+async function recEnsure(){
+  const have = await recWordsGet();
+  if(have) return have;
+  let me = state.me, peer = state.peer;
+  if(!me || !peer || !me.id || !peer.id){ try { const m = await api('/api/me'); state.me = m.user; state.peer = m.peer; me = m.user; peer = m.peer; } catch(e){} }
+  const mineId = (me && me.id) || 0, peerId = (peer && peer.id) || 0;
+  const maker = mineId && peerId ? (mineId < peerId) : true;
+  if(!maker){
+    /* the other phone owns the code: take the box it left for this account */
+    try {
+      const r = await api('/api/rec', {method: 'GET'});
+      if(r && r.box){ const w = await recOpenMine(r.box); if(w){ await recStore(w); return w; } }
+    } catch(e){}
+    return '';
+  }
+  /* the maker still takes an existing box if the other side already left one */
+  try {
+    const r = await api('/api/rec', {method: 'GET'});
+    if(r && r.box){ const w = await recOpenMine(r.box); if(w){ await recStore(w); return w; } }
+  } catch(e){}
+  const words = await recGenerate();
+  await recStore(words);
+  try {
+    const peerKeys = await api('/api/keys', {method: 'GET'});
+    if(peerKeys && peerKeys.pub){
+      const box = await recSealFor(peerKeys.pub, words);
+      await api('/api/rec', {method: 'POST', json: true, body: {box: box, at: Date.now()}});
+    }
+  } catch(e){}
+  return words;
+}
+function recPaint(){
+  const g = $('#recGrid'); if(!g) return;
+  g.innerHTML = '';
+  const words = (REC_WORDS || '').split(' ').filter(Boolean);
+  if(words.length !== 12){
+    const d = document.createElement('div'); d.className = 'wallnote';
+    d.textContent = L('الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.',
+                      'The code is made on the other phone and appears here as soon as it opens the app.');
+    g.appendChild(d); return;
+  }
+  words.forEach((w, i) => {
+    const d = document.createElement('div');
+    d.className = 'recw' + (REC_REVEALED ? '' : ' masked');
+    const n = document.createElement('i'); n.textContent = String(i + 1);
+    const b = document.createElement('b'); b.textContent = w;
+    d.appendChild(n); d.appendChild(b);
+    g.appendChild(d);
+  });
+}
+async function recOpen(){
+  $('#bakSheet') && $('#bakSheet').classList.add('hidden');
+  $('#recSheet') && $('#recSheet').classList.remove('hidden');
+  REC_REVEALED = false;
+  recPaint();
+  try { await recEnsure(); } catch(e){}
+  recPaint();
+  /* hidden behind the chat PIN: knowing the code opens the backup, so it is not on the screen for
+     whoever happens to be holding the phone */
+  if(!REC_REVEALED && pinIsSet()){ try { await pinAsk(L('اكتب الرقم السري لعرض الكود', 'Enter the PIN to show the code')); REC_REVEALED = true; recPaint(); } catch(e){} }
+}
+
+/* ---------- automatic daily backup ----------
+   the phone seals the backup and puts it on the server; the server keeps bytes it cannot open.
+   the key comes from the conversation's recovery code, so a backup is only worth making once that
+   code exists - before then there is nothing that could be restored after losing the phone. */
+function bakAutoOn(){ try { return localStorage.getItem('ph_bak_auto') !== '0'; } catch(e){ return true; } }
+function recWords(){ try { return localStorage.getItem('ph_rec_words') || ''; } catch(e){ return ''; } }
+let bakBusy = false;
+async function bakAuto(){
+  if(bakBusy || !bakAutoOn() || !state.token) return;
+  let at = 0; try { at = parseInt(localStorage.getItem('ph_bak_at') || '0', 10) || 0; } catch(e){}
+  if(at && (Date.now() - at) < 24 * 3600 * 1000) return;
+  const words = await recWordsGet();
+  if(!words) return;                       /* no code yet: a backup nobody could open is not one */
+  bakBusy = true;
+  try {
+    const salt = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('phone-health-backup:' + ((state.me && state.me.username) || ''))));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await bakDerive(words, salt, 'encrypt');
+    const data = new TextEncoder().encode(JSON.stringify(bakPlain()));
+    const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, data);
+    const box = JSON.stringify({m: BAK_MAGIC, kdf: 'PBKDF2-200000-SHA256', salt: b64(salt), iv: b64(iv), d: b64(ct), auto: 1});
+    await api('/api/backup', {method: 'POST', body: box, headers: {'content-type': 'application/json'}});
+    try { localStorage.setItem('ph_bak_at', String(Date.now())); } catch(e){}
+    bakPaint();
+  } catch(e){}
+  bakBusy = false;
+}
+function bakAutoSchedule(){
+  try { setTimeout(() => { bakAuto(); }, 20000); } catch(e){}
+  setInterval(() => { bakAuto(); }, 60 * 60 * 1000);
+}
+function bakPaint(){
+  const el = $('#bakWhen'), v = $('#bakVal');
+  let at = 0;
+  try { at = parseInt(localStorage.getItem('ph_bak_at') || '0', 10) || 0; } catch(e){}
+  const auto = bakAutoOn();
+  let txt = at ? L('آخر نسخة: ', 'Last backup: ') + new Date(at).toLocaleString(LOCALE) : L('لسه معملتش نسخة.', 'No backup yet.');
+  txt = (auto ? L('تلقائي · كل يوم. ', 'Automatic, daily. ') : L('يدوي. ', 'Manual. ')) + txt;
+  if(auto && !REC_WORDS) txt += L(' بيبدأ بعد ما كود الاسترجاع يتعمل.', ' Starts once the recovery code exists.');
+  if(el) el.textContent = txt;
+  if(v) v.textContent = at ? new Date(at).toLocaleDateString(LOCALE) : '—';
+}
+$('#bakBtn') && $('#bakBtn').addEventListener('click', () => {
+  $('#sheet').classList.add('hidden');
+  bakPaint();
+  $('#bakSheet').classList.remove('hidden');
+});
+$('#bakClose') && $('#bakClose').addEventListener('click', () => $('#bakSheet').classList.add('hidden'));
+$('#bakMake') && $('#bakMake').addEventListener('click', bakMake);
+$('#recBtn') && $('#recBtn').addEventListener('click', () => { recOpen(); });
+$('#recClose') && $('#recClose').addEventListener('click', () => $('#recSheet').classList.add('hidden'));
+$('#recReveal') && $('#recReveal').addEventListener('click', async () => {
+  if(!REC_REVEALED && pinIsSet()){
+    try { await pinAsk(L('اكتب الرقم السري', 'Enter the PIN')); } catch(e){ return; }
+  }
+  REC_REVEALED = !REC_REVEALED;
+  recPaint();
+});
+$('#recCopy') && $('#recCopy').addEventListener('click', async () => {
+  const w = await recWordsGet();
+  if(!w){ toast(L('الكود لسه مش جاهز', 'The code is not ready yet')); return; }
+  const ok = await copyText(w);
+  toast(ok ? L('تم النسخ', 'Copied') : L('تعذّر النسخ', 'Could not copy'));
+});
+$('#bakRestore') && $('#bakRestore').addEventListener('click', () => { const i = $('#bakFile'); if(i){ i.value = ''; i.click(); } });
+$('#bakFile') && $('#bakFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  $('#bakSheet').classList.add('hidden');
+  bakRestoreFile(f).catch(err => toast(err.message || L('تعذّر الاسترجاع', 'Restore failed')));
+});
+
+/* ---------- safety numbers: the same number on both phones ---------- */
+function safetyDigits(n){
+  const s = String(n || '');
+  const out = [];
+  for(let i = 0; i < s.length; i += 5) out.push(s.slice(i, i + 5));
+  return out.join('  ');
+}
+/* the code the other person sends arrives as a picture. it is read on this phone with the
+   vendored decoder and compared with the number this phone computed - nothing leaves the device. */
+let qrPicking = false, lastFp = null;
+function jsqrLib(){
+  return new Promise((res, rej) => {
+    if(typeof jsQR === 'function'){ res(); return; }
+    const sc = document.createElement('script');
+    sc.src = '/vendor-jsqr.js';
+    sc.onload = () => res();
+    sc.onerror = () => rej(new Error('jsqr lib'));
+    document.head.appendChild(sc);
+  });
+}
+async function qrDecodePath(path){
+  try {
+    const b = nativeBridge();
+    const url = (b && typeof b.localVideoUrl === 'function') ? b.localVideoUrl(path) : path;
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    await jsqrLib();
+    const cv = document.createElement('canvas');
+    cv.width = img.naturalWidth || img.width; cv.height = img.naturalHeight || img.height;
+    const ctx = cv.getContext('2d');
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    const d = ctx.getImageData(0, 0, cv.width, cv.height);
+    const code = window.jsQR ? window.jsQR(d.data, d.width, d.height) : null;
+    if(!code){ toast(L('مفيش كود في الصورة', 'No code in that picture')); return; }
+    const val = String(code.data || '');
+    if(!/^[0-9]{60}$/.test(val)){ toast(L('الصورة دي مش كود رقم أمان', 'That picture is not a safety number code')); return; }
+    if(!lastFp){ toast(L('افتح الشاشة تاني وحاول من جديد', 'Open this screen again and retry')); return; }
+    if(val === lastFp){
+      try { await api('/api/verify', {method: 'POST', json: true, body: {ok: 1}}); } catch(e){}
+      toast(L('الكودين متطابقين ✓', 'The two codes match'));
+      safetyOpen();
+    } else {
+      toast(L('الكود مش مطابق — ده كود محادثة تانية', 'The code does not match - it belongs to another chat'));
+    }
+  } catch(e){ toast(L('تعذّر قراءة الصورة', 'Could not read the picture')); }
+}
+function qrPick(how){
+  const b = nativeBridge();
+  if(!b){ toast(L('الكاميرا والمعرض في التطبيق بس', 'Camera and gallery work in the app')); return; }
+  qrPicking = true;
+  try {
+    if(how === 'cam' && typeof b.startCam === 'function'){ b.startCam(); return; }
+    if(typeof b.pickGallery === 'function'){ b.pickGallery('image'); return; }
+  } catch(e){}
+  qrPicking = false;
+  toast(L('تعذّر الفتح', 'Could not open'));
+}
+function qrLib(){
+  return new Promise((res, rej) => {
+    if(typeof qrcode === 'function'){ res(); return; }
+    const sc = document.createElement('script');
+    sc.src = '/vendor-qrcode.js';
+    sc.onload = () => res();
+    sc.onerror = () => rej(new Error('qr lib'));
+    document.head.appendChild(sc);
+  });
+}
+async function safetyOpen(){
+  $('#sheet') && $('#sheet').classList.add('hidden');
+  $('#safetySheet').classList.remove('hidden');
+  const box = $('#safetyQr'), rows = $('#safetyRows'), st = $('#safetyState');
+  if(box) box.innerHTML = '';
+  if(rows) rows.innerHTML = '';
+  if(st){ st.classList.remove('hidden'); st.textContent = L('جارٍ حساب الكود…', 'Working out the code…'); }
+  try {
+    const mine = await idInit();
+    await idPublish();
+    const r = await api('/api/keys', {method: 'GET'});
+    /* the other phone has not published a key yet: there is nothing to compare against, and an
+       empty box says nothing. the screen says what is missing and what to do about it. */
+    if(!r || !r.pub){
+      if(st) st.textContent = L('مستنيين فون الطرف التاني. افتح التطبيق عنده مرة واحدة وبعدين افتح الشاشة دي تاني، وهتلاقي الكود هنا.',
+                                'Waiting for the other phone. Open the app on their phone once, then open this screen again and the code will be here.');
+      return;
+    }
+    const myId = (state.me && state.me.username) || '';
+    const peerId = r.username || (state.peer && state.peer.username) || '';
+    const n = await fingerprintOf(mine.pub, r.pub, myId, peerId);
+    lastFp = n;
+    await qrLib();
+    if(box){
+      box.innerHTML = '';
+      const q = qrcode(0, 'M'); q.addData(n); q.make();
+      const cnt = q.getModuleCount(), s = 8, pad = 2, W = (cnt + pad * 2) * s;
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = W;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W);
+      ctx.fillStyle = '#000';
+      for(let y = 0; y < cnt; y++) for(let x = 0; x < cnt; x++) if(q.isDark(y, x)) ctx.fillRect((x + pad) * s, (y + pad) * s, s, s);
+      box.appendChild(cv);
+    }
+    if(st){
+      if(r.verified){
+        st.classList.remove('hidden');
+        st.textContent = L('متحقق ✓ — الرقمين اتقارنوا', 'Verified - the two codes were compared');
+      } else st.classList.add('hidden');
+    }
+  } catch(e){
+    if(box) box.innerHTML = '';
+    if(st){
+      st.classList.remove('hidden');
+      st.textContent = L('تعذّر حساب الكود. اقفل الشاشة وافتحها تاني.', 'Could not work out the code. Close this screen and open it again.');
+    }
+  }
+}
+
+/* ---------- identity key + the real safety number ----------
+   the fingerprint is libsignal's own algorithm: rust/protocol/src/fingerprint.rs, version bytes
+   0x0000, 5200 rounds of SHA-512 over (version||key||id||key) then (prev||key), 30 digits per
+   side, and the smaller half printed first so both phones show the same 60 digits. */
+const FP_ITER = 5200;
+let IDK = null;
+function idBlobParse(raw){
+  if(!raw || raw.trim().charAt(0) !== '{') return null;
+  try { const o = JSON.parse(raw); return (o && o.v === 2) ? o : null; } catch(e){ return null; }
+}
+async function idStoreWrite(blob){
+  const s = JSON.stringify(blob);
+  const b = (typeof window !== 'undefined') ? window.PhoneHealthBridge : null;
+  if(b && typeof b.ekSave === 'function'){ try { if(b.ekSave(s)){ try{ localStorage.removeItem('ph_ek'); }catch(e){} return; } } catch(e){} }
+  try { localStorage.setItem('ph_ek', s); } catch(e){}
+}
+async function idInit(){
+  if(IDK) return IDK;
+  const raw = ekStored();
+  let blob = idBlobParse(raw);
+  if(!blob) blob = {v: 2, ek: raw || null, id: null};
+  if(blob.ek && !EK){
+    try {
+      EK = await crypto.subtle.importKey('raw', ekBuf(blob.ek), {name: 'AES-GCM'}, true, ['encrypt', 'decrypt']);
+      try { EK_OFF = localStorage.getItem('ph_ek_off') === '1'; } catch(e){}
+    } catch(e){}
+  }
+  /* the material a session starts from: a signing key for the signed prekey, the signed prekey
+     itself, and one one-time prekey. additive: an existing identity blob keeps working and only
+     gains what is missing */
+  if(!blob.sig){
+    const sk = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+    blob.sig = {priv: await crypto.subtle.exportKey('jwk', sk.privateKey),
+                pub: ekB64(new Uint8Array(await crypto.subtle.exportKey('raw', sk.publicKey)))};
+    await idStoreWrite(blob);
+  }
+  if(!blob.spk || !blob.spk.pub){
+    const sp = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+    blob.spk = {priv: await crypto.subtle.exportKey('jwk', sp.privateKey),
+                pub: ekB64(new Uint8Array(await crypto.subtle.exportKey('raw', sp.publicKey))), at: Date.now()};
+    await idStoreWrite(blob);
+  }
+  if(!blob.opk || !blob.opk.pub){
+    const op = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+    blob.opk = {priv: await crypto.subtle.exportKey('jwk', op.privateKey),
+                pub: ekB64(new Uint8Array(await crypto.subtle.exportKey('raw', op.publicKey))), id: 'opk1'};
+    await idStoreWrite(blob);
+  }
+  if(!blob.id){
+    const kp = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+    const jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    const pub = new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey));
+    blob.id = {priv: jwk, pub: ekB64(pub), at: Date.now()};
+    await idStoreWrite(blob);
+  }
+  const key = await crypto.subtle.importKey('jwk', blob.id.priv, {name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  IDK = {key: key, pub: blob.id.pub, blob: blob};
+  return IDK;
+}
+/* the signed prekey is signed with the account's signing key, so the other phone can tell the
+   bundle really belongs to that identity (the same job libsignal does with Kyber/Curve keys) */
+async function idBundle(){
+  const k = await idInit();
+  const blob = k.blob || {};
+  if(!blob.sig || !blob.spk || !blob.opk) return null;
+  try {
+    const priv = await crypto.subtle.importKey('jwk', blob.sig.priv, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+    const sig = new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, priv, ekBuf(blob.spk.pub)));
+    return {ik: k.pub, sig: blob.sig.pub, spk: blob.spk.pub, spkSig: ekB64(sig), opk: blob.opk.pub, spkAt: blob.spk.at || 0};
+  } catch(e){ return null; }
+}
+async function idPublish(){
+  try {
+    const k = await idInit();
+    const bundle = await idBundle();
+    /* cap 2 = this phone understands the ratchet. a message is only sealed with it when the other
+       side reports the same number, so a phone still on the old build keeps reading normally */
+    await api('/api/keys', {method: 'POST', json: true, body: {pub: k.pub, v: 1, bundle: bundle, cap: 2}});
+    return true;
+  } catch(e){ return false; }
+}
+function fpCat(parts){
+  let n = 0; parts.forEach(p => n += p.length);
+  const out = new Uint8Array(n); let o = 0;
+  parts.forEach(p => { out.set(p, o); o += p.length; });
+  return out;
+}
+async function fpSide(pubB64, ident){
+  const key = ekBuf(pubB64);
+  const idb = new TextEncoder().encode(String(ident || ''));
+  const ver = new Uint8Array([0, 0]);
+  let buf = new Uint8Array(await crypto.subtle.digest('SHA-512', fpCat([ver, key, idb, key])));
+  const empty = new Uint8Array(0);
+  for(let i = 1; i < FP_ITER; i++) buf = new Uint8Array(await crypto.subtle.digest('SHA-512', fpCat([buf, key, empty, empty])));
+  let s = '';
+  for(let i = 0; i < 6; i++){
+    let x = 0n;
+    for(let j = 0; j < 5; j++) x = (x << 8n) | BigInt(buf[i * 5 + j]);
+    s += String(x % 100000n).padStart(5, '0');
+  }
+  return s;
+}
+async function fingerprintOf(myPub, myId, peerPub, peerId){
+  const a = await fpSide(myPub, myId), b = await fpSide(peerPub, peerId);
+  return a < b ? a + b : b + a;
+}
+
+$('#safetyBtn') && $('#safetyBtn').addEventListener('click', safetyOpen);
+/* used by the build check: the same bytes go in and come back out */
+window.__phBak = {plain: bakPlain, derive: bakDerive, b64: b64, unb64: unb64};
+setTimeout(() => { try { idInit().then(idPublish).catch(() => {}); } catch(e){} }, 2500);
+try { bakPaint(); } catch(e){}
+try { bakAutoSchedule(); } catch(e){}
+/* the conversation's code is made (or picked up from the other phone) as soon as the app is open,
+   so the daily backup has a key and the other side can fetch it */
+try { setTimeout(() => { recEnsure().then(() => bakPaint()).catch(() => {}); }, 4000); } catch(e){}
+try { setInterval(() => { resetServe(); }, 25000); } catch(e){}
+try { setTimeout(() => { resetServe(); }, 9000); } catch(e){}
+$('#safetyClose') && $('#safetyClose').addEventListener('click', () => $('#safetySheet').classList.add('hidden'));
+$('#safetyScanCam') && $('#safetyScanCam').addEventListener('click', () => qrPick('cam'));
+$('#safetyScanGal') && $('#safetyScanGal').addEventListener('click', () => qrPick('gal'));
+/* the code is saved as a picture in the phone's gallery, so it can be sent to the other person in
+   any app. nothing about it goes to the server. */
+$('#safetySave') && $('#safetySave').addEventListener('click', async () => {
+  const cv = $('#safetyQr') && $('#safetyQr').querySelector('canvas');
+  if(!cv){ toast(L('الكود لسه مش جاهز', 'The code is not ready yet')); return; }
+  const b = nativeBridge();
+  if(!b || typeof b.saveMediaB64 !== 'function'){ toast(L('تعذّر الحفظ', 'Could not save')); return; }
+  try {
+    const data = cv.toDataURL('image/png');
+    b.saveMediaB64(data.slice(data.indexOf(',') + 1), 'safety-' + Date.now() + '.png', 'image/png');
+    setTimeout(() => toast(L('تم الحفظ في المعرض', 'Saved to your gallery')), 1200);
+  } catch(e){ toast(L('تعذّر الحفظ', 'Could not save')); }
+});
+
+const __safetyCopyBtn = $('#safetyCopy');
+__safetyCopyBtn && __safetyCopyBtn.addEventListener('click', async () => {
+  const t = ($('#safetyNum') && $('#safetyNum').textContent || '').replace(/\s+/g, ' ');
+  const ok = await copyText(t);
+  toast(ok ? L('اتنسخ', 'Copied') : L('تعذّر النسخ', 'Could not copy'));
+});
+
+/* ---------- what gets downloaded by itself, and how much room the chat takes ---------- */
+function autoDl(){
+  try { const v = localStorage.getItem('ph_autodl'); if(v === 'always' || v === 'never' || v === 'wifi') return v; } catch(e){}
+  return 'wifi';
+}
+function onWifi(){
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.isWifi === 'function') return !!b.isWifi();
+  } catch(e){}
+  try {
+    const c = navigator.connection || {};
+    const t = String(c.type || '');
+    if(t) return t === 'wifi' || t === 'ethernet';
+  } catch(e){}
+  return true;   /* a phone that cannot tell us: behave as before and just download */
+}
+function autoMediaOn(){
+  const v = autoDl();
+  if(v === 'never') return false;
+  if(v === 'always') return true;
+  return onWifi();
+}
+const forcedLoad = new Set();     /* media the owner asked for by tapping it */
+function fmtBytes(b){
+  const n = Number(b) || 0;
+  if(n < 1024) return n + ' B';
+  if(n < 1024 * 1024) return (n / 1024).toFixed(0) + ' كيلو';
+  if(n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' ميجا';
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' جيجا';
+}
+async function mediaCacheEntries(){
+  try {
+    const cache = await caches.open(MEDIA_CACHE);
+    const reqs = await cache.keys();
+    return reqs.filter(r => new URL(r.url).pathname.indexOf('/api/media/') === 0);
+  } catch(e){ return []; }
+}
+async function storePaint(){
+  const total = $('#storeTotal'), rows = $('#storeRows'), val = $('#storeVal');
+  let usage = 0, mediaBytes = 0, msgBytes = 0, files = 0;
+  try {
+    const est = await navigator.storage.estimate();
+    usage = est.usage || 0;
+    const d = est.usageDetails || {};
+    mediaBytes = d.caches || 0;
+    msgBytes = d.indexedDB || 0;
+  } catch(e){}
+  const entries = await mediaCacheEntries();
+  files = entries.length;
+  if(!mediaBytes && files){ mediaBytes = 0; }   /* the browser keeps the number, not us */
+  if(total) total.textContent = fmtBytes(usage);
+  if(val) val.textContent = fmtBytes(usage);
+  if(rows){
+    rows.innerHTML = '';
+    const line = (label, value) => {
+      const d = document.createElement('div');
+      d.className = 'storerow';
+      const a = document.createElement('span'); a.textContent = label;
+      const b = document.createElement('b'); b.textContent = value;
+      d.appendChild(a); d.appendChild(b);
+      rows.appendChild(d);
+    };
+    line('ميديا محفوظة على التليفون', files + ' ملف · ' + fmtBytes(mediaBytes));
+    line('الرسايل والصور المصغّرة', fmtBytes(msgBytes));
+    const msgs = Object.keys(state.msgs).length;
+    line('عدد الرسايل', String(msgs));
+  }
+  const adl = autoDl();
+  document.querySelectorAll('#adlRow button').forEach(b => b.classList.toggle('on', b.dataset.adl === adl));
+}
+async function storeOpen(){
+  $('#sheet').classList.add('hidden');
+  $('#storeSheet').classList.remove('hidden');
+  await storePaint();
+}
+async function clearMedia(olderThanMs){
+  const cache = await caches.open(MEDIA_CACHE);
+  const entries = await mediaCacheEntries();
+  let freed = 0, n = 0;
+  const cutoff = olderThanMs ? (Date.now() - olderThanMs) : 0;
+  for(const req of entries){
+    const p = new URL(req.url).pathname;
+    let when = 0;
+    for(const k of Object.keys(state.msgs)){
+      const m = state.msgs[k];
+      if(m && m.mediaKey && mediaPath(m.mediaKey) === p){ when = m.createdAt || 0; break; }
+    }
+    if(cutoff && when && when > cutoff) continue;
+    try {
+      const r = await cache.match(req);
+      if(r){ try { freed += (await r.clone().arrayBuffer()).byteLength; } catch(e){} }
+      await cache.delete(req);
+      n++;
+    } catch(e){}
+  }
+  mediaBlobs.clear();
+  mediaDone.clear();
+  try { await loadThread(); } catch(e){}
+  await storePaint();
+  toast(L('اتمسح ' + n + ' ملف (' + fmtBytes(freed) + ')','Cleared ' + n + ' files (' + fmtBytes(freed) + ')'));
+}
+$('#storeBtn') && $('#storeBtn').addEventListener('click', storeOpen);
+$('#storeClose') && $('#storeClose').addEventListener('click', () => $('#storeSheet').classList.add('hidden'));
+document.querySelectorAll('#adlRow button').forEach(b => {
+  b.addEventListener('click', () => {
+    try { localStorage.setItem('ph_autodl', b.dataset.adl); } catch(e){}
+    storePaint();
+    if(b.dataset.adl !== 'never'){ try { prefetchMedia(); } catch(e){} }
+  });
+});
+$('#storeOldBtn') && $('#storeOldBtn').addEventListener('click', () => {
+  if(!window.confirm(L('مسح الميديا الأقدم من ٣٠ يوم؟ الرسايل هتفضل زي ما هي.','Delete media older than 30 days? Messages stay.'))) return;
+  clearMedia(30 * 24 * 3600 * 1000);
+});
+$('#storeAllBtn') && $('#storeAllBtn').addEventListener('click', () => {
+  if(!window.confirm(L('مسح كل الميديا من التليفون؟ الرسايل هتفضل زي ما هي.','Delete all media from this phone? Messages stay.'))) return;
+  clearMedia(0);
+});
+
 const MEDIA_CACHE = 'ph-media-v1';
 const mediaDone = new Set();
 let pfBusy = false;
 function mediaPath(key){ return '/api/media/' + encodeURIComponent(key); }
 async function prefetchMedia(){
   if(pfBusy || navigator.onLine === false || !state.token) return;
+  if(!autoMediaOn()) return;   /* the owner chose to download on demand */
   pfBusy = true;
   try {
     let cache = null;
@@ -2384,7 +3599,7 @@ async function prefetchMedia(){
     await Promise.all([run(), run()]);
     try { await sweepMedia(); } catch(e){}
     if(bar && !queue.length){
-      bar.textContent = L('كل الميديا محفوظة على التليفون','All media saved on this phone');
+      bar.textContent = L('جميع الوسائط محفوظة على هذا الجهاز','All media saved on this phone');
       setTimeout(() => { if(bar) bar.classList.add('hidden'); }, 2500);
     }
   } finally { pfBusy = false; }
@@ -2495,13 +3710,27 @@ function searchJump(i){
   if(el){
     el.classList.add('hit');
     try { el.scrollIntoView({block: 'center'}); } catch(e){}
+    /* the search bar sits over the top of the list: pull the match down so it is never hidden */
+    try {
+      const lr = $('#msgList').getBoundingClientRect(), er = el.getBoundingClientRect();
+      if(er.top < lr.top + 8) $('#msgList').scrollTop -= (lr.top + 8 - er.top);
+    } catch(e){}
   }
   const c = $('#searchCount');
   if(c) c.textContent = (i + 1) + '/' + searchHits.length;
 }
+/* Arabic letters are typed in many shapes: أ إ آ ا and ة ه and ى ي should find each other */
+function arNorm(v){
+  return String(v || '').toLowerCase()
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[\u0622\u0623\u0625\u0627\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\u0624/g, '\u0648');
+}
 function runSearch(q){
   clearSearchHits();
-  const term = String(q || '').trim().toLowerCase();
+  const term = arNorm(String(q || '').trim());
   if(!term) return;
   const all = Object.keys(state.msgs).map(k => state.msgs[k])
     .filter(m => m && typeof m.id === 'number' && !m.deletedAt)
@@ -2509,7 +3738,7 @@ function runSearch(q){
   const list = $('#msgList');
   all.forEach(m => {
     if(!list.querySelector('[data-id="' + m.id + '"]')) return;
-    if(searchTextOf(m).toLowerCase().indexOf(term) >= 0) searchHits.push(m.id);
+    if(arNorm(searchTextOf(m)).indexOf(term) >= 0) searchHits.push(m.id);
   });
   const c = $('#searchCount');
   if(!searchHits.length){ if(c) c.textContent = L('لا نتايج','none'); return; }
@@ -2564,6 +3793,7 @@ async function decBytes(buf){
 /* a displayable address for a media key: decrypts once, then reuses the blob */
 async function mediaSrc(key){
   if(!key) return '';
+  if(window.__phDemoMedia) return window.__phDemoMedia(key);
   if(!EK) return mediaUrl(key);
   if(mediaBlobs.has(key)) return mediaBlobs.get(key);
   try {
@@ -2738,7 +3968,7 @@ function fmtSeen(ts){
   const diff = Math.round((t0 - d0) / 86400000);
   const time = d.toLocaleTimeString(LOCALE, {hour:'2-digit', minute:'2-digit', hour12: true});
   if(diff <= 0) return L('آخر ظهور اليوم ','Last seen today ') + time;
-  if(diff === 1) return L('آخر ظهور أمس ','Last seen yesterday ') + time;
+  if(diff === 1) return L('آخر ظهور الأمس ','Last seen yesterday ') + time;
   return L('آخر ظهور ','Last seen ') + d.toLocaleDateString(LOCALE,{day:'numeric',month:'short'}) + ' ' + time;
 }
 
@@ -2790,17 +4020,22 @@ function pendingRender(){
    device keeps, and the server only ever stores ciphertext it cannot open */
 const EK_TAG = 'E1:';
 let EK = null;
+/* the key can be on the phone while encryption is off for new messages: the messages already
+   sealed are still this phone's to read. Signal keeps the keys of messages it has received and
+   sent; it does not turn them into "different passphrase" text when a setting changes. */
+let EK_OFF = false;
 function ekB64(buf){ const u = new Uint8Array(buf); let s = ''; for(let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 function ekBuf(b64){ const s = atob(b64); const u = new Uint8Array(s.length); for(let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 function ekHex(h){ const u = new Uint8Array(h.length / 2); for(let i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16); return u; }
-function ekHasKey(){ return !!EK; }
+function ekHasKey(){ return !!EK && !EK_OFF; }
 function ekTurnOff(){
-  EK = null;
-  try { localStorage.removeItem('ph_ek'); } catch(e){}
-  const b = window.PhoneHealthBridge;
-  if(b && typeof b.ekClear === 'function'){ try { b.ekClear(); } catch(e){} }
+  /* the key stays on the phone: turning encryption off stops new messages being sealed, it does
+     not take away what is already here. Deleting the key turned every sealed message - including
+     this phone's own sent ones - into "this device has a different passphrase". */
+  EK_OFF = true;
+  try { localStorage.setItem('ph_ek_off', '1'); } catch(e){}
   ekState();
-  toast(L('التشفير اتقفل — اللي جاي هيتبعت عادي', 'Encryption is off — new messages go out plain'));
+  toast(L('التشفير اتقفل — اللي جاي هيتبعت عادي، والقديم لسه بيتقري', 'Encryption is off — new messages go out plain, the old ones stay readable'));
 }
 function ekStore(rawB64){
   const b = (typeof window !== 'undefined') ? window.PhoneHealthBridge : null;
@@ -2821,6 +4056,7 @@ async function ekRestore(){
     const raw = ekStored();
     if(!raw) return false;
     EK = await crypto.subtle.importKey('raw', ekBuf(raw), {name: 'AES-GCM'}, true, ['encrypt', 'decrypt']);
+    try { EK_OFF = localStorage.getItem('ph_ek_off') === '1'; } catch(e){ EK_OFF = false; }
     return true;
   } catch(e){ EK = null; return false; }
 }
@@ -2831,10 +4067,12 @@ async function ekDerive(pass, saltHex){
   const raw = await crypto.subtle.exportKey('raw', key);
   ekStore(ekB64(raw));
   EK = key;
+  EK_OFF = false;
+  try { localStorage.removeItem('ph_ek_off'); } catch(e){}
   return true;
 }
 async function ekEnc(text){
-  if(!EK || typeof text !== 'string' || !text) return text;
+  if(EK_OFF || !EK || typeof text !== 'string' || !text) return text;
   try {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, EK, new TextEncoder().encode(text)));
@@ -2843,6 +4081,7 @@ async function ekEnc(text){
   } catch(e){ return text; }
 }
 async function ekDec(body){
+  if(typeof body === 'string' && body.indexOf(E2_TAG) === 0) return await ratchetOpen(body);
   if(typeof body !== 'string' || body.indexOf(EK_TAG) !== 0) return body;
   if(!EK) return null;
   try {
@@ -2851,9 +4090,108 @@ async function ekDec(body){
     return new TextDecoder().decode(pt);
   } catch(e){ return null; }
 }
+/* ---------- the ratchet on the wire ----------
+   a message is only sealed with the ratchet when the other phone has published a bundle and says
+   it understands it (capability 2). otherwise nothing changes and the current format goes out, so
+   a phone still on the old build keeps reading everything. */
+const E2_TAG = 'E2:';
+let RAT = null, RAT_PEER = null, RAT_PEER_AT = 0;
+function ratchetLib(){
+  return new Promise((res, rej) => {
+    if(window.PHRatchet){ res(window.PHRatchet); return; }
+    const sc = document.createElement('script');
+    sc.src = '/ratchet.js';
+    sc.onload = () => window.PHRatchet ? res(window.PHRatchet) : rej(new Error('ratchet lib'));
+    sc.onerror = () => rej(new Error('ratchet lib'));
+    document.head.appendChild(sc);
+  });
+}
+async function sessLoad(){
+  const blob = idBlobParse(ekStored());
+  return (blob && blob.sess) || null;
+}
+async function sessSave(st){
+  const k = await idInit();
+  const blob = k.blob || idBlobParse(ekStored());
+  if(!blob) return;
+  blob.sess = st;
+  await idStoreWrite(blob);
+}
+async function peerBundle(fresh){
+  if(!fresh && RAT_PEER && (Date.now() - RAT_PEER_AT) < 5 * 60 * 1000) return RAT_PEER;
+  try {
+    const r = await api('/api/keys', {method: 'GET'});
+    if(r && r.pub){ try { tofuCheck(r.pub); } catch(e){} }
+    if(r && r.pub && r.bundle && Number(r.cap) >= 2){ RAT_PEER = r; RAT_PEER_AT = Date.now(); return r; }
+  } catch(e){}
+  RAT_PEER = null;
+  return null;
+}
+async function ratchetSeal(text){
+  try {
+    if(!EK || EK_OFF || typeof text !== 'string' || !text) return null;
+    const peer = await peerBundle();
+    if(!peer) return null;
+    const R = await ratchetLib();
+    const me = await idInit();
+    let st = await sessLoad();
+    let first = false;
+    if(!st){
+      const eph = await R.newRatchetPair();
+      const sk = await R.x3dhInit(me.blob.id.priv, me.pub, eph.privJwk, eph.pub, peer.bundle.ik, peer.bundle.spk, peer.bundle.opk);
+      st = await R.initSender(sk, peer.bundle.spk);
+      st.eph = eph.pub;
+      st.peerIk = peer.bundle.ik;
+      first = true;
+    }
+    const msg = await R.encrypt(st, text);
+    if(first) msg.e = st.eph;
+    await sessSave(st);
+    return E2_TAG + JSON.stringify(msg);
+  } catch(e){ return null; }
+}
+async function ratchetOpen(body){
+  try {
+    if(typeof body !== 'string' || body.indexOf(E2_TAG) !== 0) return null;
+    const R = await ratchetLib();
+    const me = await idInit();
+    const msg = JSON.parse(body.slice(E2_TAG.length));
+    let st = await sessLoad();
+    if(!st){
+      /* the first message of a session carries the sender's ephemeral key, which is what the
+         answering side needs to work out the same shared secret */
+      if(!msg.e || !me.blob || !me.blob.spk || !me.blob.opk) return null;
+      const peer = await api('/api/keys', {method: 'GET'});
+      if(!peer || !peer.pub) return null;
+      const sk = await R.x3dhRespond(me.blob.id.priv, me.blob.spk.priv, me.blob.opk.priv, peer.pub, msg.e);
+      st = await R.initReceiver(sk, {privJwk: me.blob.spk.priv, pub: me.blob.spk.pub}, msg.h.dh);
+      st.peerIk = peer.pub;
+    }
+    const text = await R.decrypt(st, msg);
+    await sessSave(st);
+    return text;
+  } catch(e){ return null; }
+}
+
 /* a message that arrives encrypted is opened here, once, and kept open in this phone's copy */
 async function decMsg(m){
   if(!m) return m;
+  /* the other phone re-sent this message on a fresh session: the copy that could not be opened is
+     dropped here, so the thread shows the message once, normally */
+  if(m.resendOf){ try { await msgDropLocal(Number(m.resendOf)); } catch(e){} }
+  if(typeof m.body === 'string' && m.body.indexOf(E2_TAG) === 0){
+    const t = await ratchetOpen(m.body);
+    m.enc = true;
+    if(t === null){
+      /* the session this was written with is gone on this phone. nothing is shown as an error: the
+         other side is asked to open a new session and send the message again */
+      m.body = L('…', '…');
+      m.pendingOpen = 1;
+      m.deletedAt = m.deletedAt || Date.now();     /* hidden locally until the re-send lands */
+      try { await resetRequest(m.id); } catch(e){}
+    } else m.body = t;
+    return m;
+  }
   /* the quoted message travels inside the reply, so it has to be opened too: without this the
      quote under a bubble showed the sealed E1: text after the app was reopened */
   if(m.reply && typeof m.reply === 'object' && !m.reply.opened){ try { await decMsg(m.reply); m.reply.opened = true; } catch(e){} }
@@ -2883,50 +4221,9 @@ async function ekKeyWorks(){
   } catch(e){ return true; }
 }
 
-/* encryption is being taken out: whatever was sealed gets opened once, here, from this phone's key,
-   and put back on the server as it was */
-async function ekUndoAll(){
-  if(!EK) return {done: 0, media: 0};
-  let since = 0, all = [];
-  for(let g = 0; g < 40; g++){
-    const r = await api('/api/thread?since=' + since + '&limit=400');
-    const ms = r.messages || [];
-    all = all.concat(ms);
-    if(ms.length < 400) break;
-    since = ms[ms.length - 1].id;
-  }
-  let done = 0, media = 0;
-  for(const m of all){
-    try {
-      if(typeof m.body === 'string' && m.body.indexOf(EK_TAG) === 0){
-        const t = await ekDec(m.body);
-        if(t !== null){
-          await api('/api/msg/rewrite', {method: 'POST', json: true, body: {id: m.id, body: t}});
-          done++;
-        }
-      }
-      if(m.mediaKey){
-        const r = await fetch(mediaUrl(m.mediaKey));
-        if(r.ok){
-          const buf = await r.arrayBuffer();
-          const u = new Uint8Array(buf);
-          if(u[0] === 0x45 && u[1] === 0x31){
-            const plain = await decBytes(buf);
-            const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
-            const up = await uploadPlain(new Blob([plain], {type: type}), 'restored');
-            await api('/api/msg/media', {method: 'POST', json: true, body: {id: m.id, key: up.key}});
-            media++;
-          }
-        }
-      }
-    } catch(e){}
-  }
-  try { localStorage.setItem('ph_ek_off', '1'); localStorage.removeItem('ph_ek'); } catch(e){}
-  const b = window.PhoneHealthBridge;
-  if(b && typeof b.ekClear === 'function'){ try { b.ekClear(); } catch(e){} }
-  EK = null;
-  return {done: done, media: media};
-}
+/* the old thread stays on the key it was written with, forever. this phone keeps that key sealed
+   and nothing removes it: not a cleanup, not a sign-out, not a settings row. */
+
 
 /* turn the key on for this phone: the same words on both phones give the same key */
 function ekSetup(first){
@@ -2942,8 +4239,8 @@ function ekSetup(first){
     await ekDerive(p1, r.salt);
     const okKey = await ekKeyWorks();
     if(!okKey){
-      try { localStorage.removeItem('ph_ek'); } catch(e){}
-      EK = null;
+      /* the key on this phone is what opens the old thread: a different passphrase is refused,
+         it never replaces or deletes it */
       throw new Error(L('الكلمة مش هي اللي على الجهاز التاني', 'That is not the passphrase the other phone uses'));
     }
     ekState();
@@ -2968,6 +4265,9 @@ function ekOldLabel(){
   v.textContent = L('ابدأ', 'Start');
 }
 function ekOldShow(on){
+  /* there is no migration any more: the old thread stays on its own key and nothing in the UI
+     offers to rewrite it */
+  return;
   const row = $('#ekOldBtn'); if(!row) return;
   row.classList.toggle('hidden', !on);
   if(on) ekOldLabel();
@@ -3036,6 +4336,9 @@ async function ekOldStats(){
   return {total: all.length, plain: ekOldPending(all).length, plainMedia: plainMedia};
 }
 async function ekMigrateOld(){
+  /* there is no migration: this never rewrites a message. kept only so an old cached page that
+     still calls it does nothing instead of starting a rewrite */
+  return;
   if(ekOldBusy) return;
   if(!ekHasKey()){ toast(L('شغّل التشفير الأول','Turn encryption on first')); return; }
   ekOldBusy = true;
@@ -3088,7 +4391,8 @@ async function send(kind, payload){
   const quoted = replyTo;
   const local = {id: cid, mine: true, kind: kind, body: payload.body || null,
     mediaKey: payload.mediaKey || null, mediaType: payload.mediaType || null, mediaSize: payload.mediaSize || null,
-    durationMs: payload.durationMs || null, createdAt: now, pending: true, local: true,
+    durationMs: payload.durationMs || null, createdAt: now, pending: true, local: true, fwd: payload.fwd || null,
+    trimStart: payload.trimStart || null, trimEnd: payload.trimEnd || null, muted: payload.muted || null,
     replyTo: quoted ? quoted.id : null, reply: quoted || null};
   const list = $('#msgList');
   let el = document.createElement('div');
@@ -3108,7 +4412,12 @@ async function send(kind, payload){
   try {
     const body = Object.assign({kind}, payload, {clientId: cid});
     if(quoted && quoted.id) body.replyTo = quoted.id;
-    if(EK && kind !== 'file' && typeof body.body === 'string' && body.body) body.body = await ekEnc(body.body);
+    /* nothing goes out to a key he has not accepted: the banner explains it and the tap accepts */
+    if(tofuChanged()){ if(el) el.remove(); delete state.msgs[cid]; toast(L('اقبل المفتاح الجديد الأول', 'Accept the new key first')); tofuPaint(); return; }
+    if(EK && kind !== 'file' && typeof body.body === 'string' && body.body){
+      const e2 = await ratchetSeal(body.body);
+      body.body = e2 || await ekEnc(body.body);
+    }
     const r = await api('/api/send', {method:'POST', json:true, body});
     if(el) el.remove();
     delete state.msgs[cid];
@@ -3151,7 +4460,7 @@ $('#sendBtn').addEventListener('click', sendText);
 /* the composer buttons must not take the caret out of the message box, or the keyboard drops
    as soon as one is tapped. mousedown only: cancelling touchstart would cancel the tap itself
    and every one of these buttons would stop answering while the keyboard is up. */
-['#sendBtn','#micBtn','#emojiBtn','#attachBtn','#camBtn'].forEach(sel => {
+['#sendBtn','#micBtn','#emojiBtn','#attachBtn','#camBtn','#inlineAttBtn'].forEach(sel => {
   const b = document.querySelector(sel);
   if(!b) return;
   b.addEventListener('mousedown', e => { e.preventDefault(); });
@@ -3175,12 +4484,118 @@ function sendText(){
 }
 
 /* attach */
-/* the attach button opens the sheet: Gallery / File / Poll / Contact / Location */
-function openAttach(){ try { $('#attachSheet').classList.remove('hidden'); } catch(e){} }
-function closeAttach(){ try { $('#attachSheet').classList.add('hidden'); } catch(e){} }
+/* the + panel is Signal's attachment keyboard: it docks above the composer instead of covering
+   the chat (AttachmentKeyboard.java), with the newest media in one scrolling strip on top */
+function attOpen(){ const p = $('#attachPanel'); return !!(p && !p.classList.contains('hidden')); }
+/* the panel takes the keyboard's place, so it is as tall as the keyboard was (Signal sizes its
+   attachment keyboard the same way; 260dp is its fallback, ak_dimens default_custom_keyboard_size) */
+let phKbH = 0;
+function phMeasureKb(){
+  try {
+    const vv = window.visualViewport;
+    if(!vv) return;
+    const kb = Math.round(window.innerHeight - vv.height - (vv.offsetTop || 0));
+    if(kb > 140 && kb < Math.round(window.innerHeight * 0.62)) phKbH = kb;
+  } catch(e){}
+}
+try { window.visualViewport && window.visualViewport.addEventListener('resize', phMeasureKb); } catch(e){}
+window.__phKbH = function(px){ phKbH = Math.max(0, Math.round(+px || 0)); };   /* the test hook */
+const EMOJI_SVG = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 0 0 7 0"/><circle cx="9" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1.1" fill="currentColor" stroke="none"/></svg>';
+const KEYBOARD_SVG = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="6" width="18.8" height="12" rx="2.6"/><path d="M6 9.6h.01M9.4 9.6h.01M12.8 9.6h.01M16.2 9.6h.01M18 9.6h.01M6 12.8h.01M9.4 12.8h.01M12.8 12.8h.01M16.2 12.8h.01M18 12.8h.01M8 15.6h8"/></svg>';
+function setEmojiBtnMode(mode){
+  const b = $('#emojiBtn'); if(!b) return;
+  b.innerHTML = mode === 'kb' ? KEYBOARD_SVG : EMOJI_SVG;
+  b.classList.toggle('on', mode === 'kb');
+  b.setAttribute('aria-label', mode === 'kb' ? 'الكيبورد' : 'إيموجي');
+}
+function openAttach(){
+  const p = $('#attachPanel'); if(!p) return;
+  try { toggleEmoji(false); } catch(e){}
+  try { $('#textInput').blur(); } catch(e){}
+  p.style.height = (phKbH || 260) + 'px';
+  p.classList.remove('hidden');
+  setEmojiBtnMode('kb');
+  attLoadMedia();
+  try { scrollBottom(); } catch(e){}
+}
+function closeAttach(){
+  const p = $('#attachPanel'); if(p) p.classList.add('hidden');
+  setEmojiBtnMode('emoji');
+}
 function armPick(){ phPicking = true; setTimeout(() => { phPicking = false; }, 120000); }
-$('#attachBtn').addEventListener('click', openAttach);
-$('#attachSheet').addEventListener('click', e => { if(e.target && e.target.id === 'attachSheet') closeAttach(); });
+$('#attachBtn').addEventListener('click', () => { if(attOpen()) closeAttach(); else openAttach(); });
+/* the small + that takes the mic's place once there is text: the same attachment panel */
+$('#inlineAttBtn').addEventListener('click', () => { if(attOpen()) closeAttach(); else openAttach(); });
+/* tapping the message box takes the panel away and brings the keyboard back, like Signal */
+$('#textInput').addEventListener('focus', () => { if(attOpen()) closeAttach(); });
+
+/* ---------- the newest pictures and videos, one scrolling row ---------- */
+function attDur(item){
+  let ms = 0;
+  ['durationMs','duration','dur'].forEach(k => { if(!ms && item[k]) ms = +item[k]; });
+  if(!ms) return '';
+  let t = Math.round(ms / 1000);
+  const m = Math.floor(t / 60); t = t % 60;
+  return m + ':' + (t < 10 ? '0' + t : t);
+}
+function attSendMedia(item){
+  const br = window.PhoneHealthBridge;
+  const tile = document.querySelector('.amtile[data-id="' + item.id + '"]');
+  if(!tile || tile.querySelector('.amspin')) return;
+  if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
+  const kind = galKind(item.mime);
+  const sp = document.createElement('span'); sp.className = 'amspin'; sp.textContent = '…'; tile.appendChild(sp);
+  galPending = {kind, mime: item.mime, name: item.name};
+  try { br.uploadMedia(item.id, item.mime, item.name, kind); }
+  catch(e){ sp.remove(); galPending = null; toast(L('تعذّر الرفع','Upload failed')); }
+}
+function attLoadMedia(){
+  const strip = $('#attMedia'), panel = $('#attachPanel');
+  if(!strip || !panel) return;
+  const br = window.PhoneHealthBridge;
+  let list = null;
+  if(br && typeof br.mediaList === 'function'){
+    let allowed = true;
+    try { allowed = br.mediaAllowed ? !!br.mediaAllowed() : true; } catch(e){ allowed = true; }
+    if(allowed){ try { list = JSON.parse(br.mediaList(20) || '[]'); } catch(e){ list = []; } }
+  } else if(window.__phDemoMedia){
+    list = window.__phDemoMedia;    /* the demo build's stand-in for the phone's media store */
+  }
+  strip.innerHTML = '';
+  if(!list || !list.length){
+    strip.classList.add('hidden');
+    panel.classList.add('nomedia');
+    return;
+  }
+  panel.classList.remove('nomedia');
+  strip.classList.remove('hidden');
+  /* the newest item sits against the start padding: Chrome starts an RTL row scrolled past it */
+  const pinStart = () => { try { strip.scrollLeft = 0; } catch(e){} };
+  requestAnimationFrame(pinStart); setTimeout(pinStart, 60);
+  list.slice(0, 20).forEach((item, i) => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'amtile'; t.dataset.id = item.id;
+    if(galKind(item.mime) === 'video'){
+      const v = document.createElement('span'); v.className = 'amv';
+      v.innerHTML = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+      t.appendChild(v);
+      const d = attDur(item);
+      if(d){ const b = document.createElement('span'); b.className = 'amd'; b.textContent = d; t.appendChild(b); }
+    }
+    t.addEventListener('click', () => attSendMedia(item));
+    strip.appendChild(t);
+    /* thumbnails arrive one by one, only the row on screen, like the gallery sheet */
+    setTimeout(() => {
+      let src = '';
+      try { src = (br && typeof br.mediaThumb === 'function') ? (br.mediaThumb(item.id, 420) || '') : (item.thumb || ''); }
+      catch(e){ src = item.thumb || ''; }
+      if(src && !t.querySelector('img')){
+        const im = document.createElement('img'); im.src = src; im.alt = '';
+        t.insertBefore(im, t.firstChild);
+      }
+    }, 16 * i);
+  });
+}
 /* the phone's own gallery app (vivo Gallery, MIUI Gallery ...), not Google Photos */
 function pickFromPhoneGallery(kind){
   closeAttach();
@@ -3189,8 +4604,18 @@ function pickFromPhoneGallery(kind){
   if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery(kind); return; } catch(e){} }
   armPick(); $('#fileInput').click();
 }
-$('#attGallery').addEventListener('click', () => pickFromPhoneGallery('image'));
-if($('#attVideo')) $('#attVideo').addEventListener('click', () => pickFromPhoneGallery('video'));
+/* the Gallery tile opens this app's own media screen: photos and videos in one grid, the way
+   Signal's does. The phone's stock gallery answers an image-only ACTION_PICK, so a video could
+   never be reached from here (MainActivity.pickFromGallery("image")). */
+$('#attGallery').addEventListener('click', () => {
+  /* one entry for media, the way Signal has it: photos and video in the same picker, and more
+     than one at a time (MediaSelectScreen.kt keeps one selectedMedia list for both kinds). */
+  closeAttach();
+  galSelMode = true;
+  galSel = [];
+  openGallery();
+});
+
 /* File uses the phone's own document picker: it comes straight back to the chat and needs no
    all-files access */
 $('#attFile').addEventListener('click', () => { closeAttach(); armPick(); $('#docInput').click(); });
@@ -3205,11 +4630,37 @@ function pollRenumber(){
 function pollAddOption(value){
   const box = $('#pollOpts');
   if(box.querySelectorAll('input').length >= 12) return;
-  const row = document.createElement('div'); row.className = 'pollrow';
-  const i = document.createElement('input'); i.type = 'text'; i.autocomplete = 'off'; i.spellcheck = false; if(value) i.value = value;
-  const x = document.createElement('button'); x.type = 'button'; x.className = 'iconbtn'; x.textContent = '✕';
-  x.addEventListener('click', () => { if(box.querySelectorAll('.pollrow').length <= 2) return; row.remove(); pollRenumber(); });
-  row.appendChild(i); row.appendChild(x); box.appendChild(row);
+  const row = document.createElement('div'); row.className = 'pollrow popt';
+  const i = document.createElement('input'); i.type = 'text'; i.autocomplete = 'off'; i.spellcheck = false; i.className = 'pfield';
+  if(value) i.value = value;
+  /* Signal's option rows carry a drag handle on the trailing edge (CreatePollFragment), and a
+     second tap on the handle removes the row when there are more than two */
+  /* Signal's own drag handle glyph (ic_drag_handle.xml, two bars) and the drag itself: the row
+     follows the finger and swaps with whatever row it passes (CreatePollFragment, dragHandleWidth 56dp) */
+  const h = document.createElement('button'); h.type = 'button'; h.className = 'pdrag';
+  h.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M5,9.125C4.517,9.125 4.125,9.517 4.125,10C4.125,10.483 4.517,10.875 5,10.875H19C19.483,10.875 19.875,10.483 19.875,10C19.875,9.517 19.483,9.125 19,9.125H5Z"/><path d="M5,13.125C4.517,13.125 4.125,13.517 4.125,14C4.125,14.483 4.517,14.875 5,14.875H19C19.483,14.875 19.875,14.483 19.875,14C19.875,13.517 19.483,13.125 19,13.125H5Z"/></svg>';
+  h.setAttribute('aria-label', 'اسحب لإعادة الترتيب');
+  h.addEventListener('pointerdown', ev => {
+    ev.preventDefault();
+    try { h.setPointerCapture(ev.pointerId); } catch(err){}
+    row.classList.add('dragging');
+    const move = e2 => {
+      const rows = [...box.children];
+      const over = rows.find(r => { const b = r.getBoundingClientRect(); return e2.clientY >= b.top && e2.clientY <= b.bottom; });
+      if(over && over !== row){
+        if(rows.indexOf(over) < rows.indexOf(row)) box.insertBefore(row, over);
+        else box.insertBefore(row, over.nextSibling);
+        pollRenumber();
+      }
+    };
+    const up = () => {
+      row.classList.remove('dragging');
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      try { h.releasePointerCapture(ev.pointerId); } catch(err){}
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+  row.appendChild(i); row.appendChild(h); box.appendChild(row);
   pollRenumber();
 }
 function openPoll(){
@@ -3240,6 +4691,7 @@ $('#pollOk').addEventListener('click', async () => {
 
 /* contact: the phone's own contacts list (native bridge); manual entry only when there is no
    bridge, e.g. the browser preview */
+window.__phPresence = function(p){ try { setPresence(p); } catch(e){} };
 window.__phContact = function(data){
   try {
     const c = typeof data === 'string' ? JSON.parse(data) : (data || {});
@@ -3302,6 +4754,8 @@ $('#docInput').addEventListener('change', async e => {
    phones refuses to open it at all */
 window.__phCamShot = function(path){
   if(!path) return;
+  /* a picture taken or picked to read the other person's code is decoded, never sent */
+  if(qrPicking){ qrPicking = false; qrDecodePath(path); return; }
   const br = window.PhoneHealthBridge;
   /* a profile picture: the gallery answered, go straight to the round crop and upload nothing */
   if(avPicking){
@@ -3332,12 +4786,9 @@ window.__phCamVideo = function(path){
   vpLocalPath = path;
   galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
   try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); } catch(e){ galPending = null; }
-  /* the phone's own player opens on the file itself: no WebView, no network, nothing to allow */
-  try {
-    const b0 = window.PhoneHealthBridge;
-    if(b0 && typeof b0.openVideoPreview === 'function'){ b0.openVideoPreview(path); return; }
-  } catch(e){}
-  vpShell(null);                       /* fallback: the page's own preview */
+  /* the editor screen, not the phone's plain player: a clip on its way out has to be cut and can
+     be muted before it leaves, so both the camera and the picker land on the same screen */
+  vpShell(null);
   /* the clip plays from the phone itself, straight away: the app serves the file to the page over
      a loopback address, so there is no upload, no download and no waiting for either */
   let local = '';
@@ -3406,8 +4857,11 @@ $('#fileInput').addEventListener('change', async e => {
 });
 
 /* ---------- editor before sending: pen, text, emoji, rotate, crop, filters, HD, caption ---------- */
+/* no tool is armed when the editor opens: Signal's editor starts in Mode.NONE
+   (ImageController.kt:88 `var mode: Mode by mutableStateOf(Mode.NONE)`), and a tool only
+   becomes active when one of its buttons is tapped */
 const ed = {open: false, img: null, base: null, rot: 0, crop: 0, filter: 'none', hd: false,
-  tool: 'pen', color: '#ff3b30', strokes: [], items: [], drag: null, mediaKey: null, kind: 'image', caption: ''};
+  tool: null, color: '#ff3b30', strokes: [], items: [], drag: null, mediaKey: null, kind: 'image', caption: ''};
 const ED_FILTERS = [
   ['none', 'الأصلي', 'none'],
   ['bw', 'أبيض وأسود', 'grayscale(1)'],
@@ -3416,6 +4870,31 @@ const ED_FILTERS = [
   ['cool', 'بارد', 'hue-rotate(-12deg) saturate(1.1)'],
   ['soft', 'ناعم', 'brightness(1.08) contrast(0.92) saturate(1.05)']
 ];
+
+/* ---------- media quality: Signal's two tiers, and both really change the file ----------
+   SentMediaQuality.STANDARD/HIGH (core/util-jvm/.../models/media/SentMediaQuality.kt:12-14).
+   Photos: PushMediaConstraints.MediaConfig LEVEL_1 = 1600 px at JPEG 70, LEVEL_3 = 4096 px at
+   JPEG 75 (PushMediaConstraints.java:127-133, chosen at :103-113).
+   Video: VideoConstants.DEFAULT_LVL1_STANDARD = 480 short edge at 1.0 Mbps; DEFAULT_HIGH = 720 at
+   4.0 Mbps (VideoConstants.kt:20,25), chosen at PushMediaConstraints.java:99-101. */
+const PHQ = { standard: {photo: 1600, jpeg: 0.70, videoShort: 480, videoBitrate: 1000000}, high: {photo: 4096, jpeg: 0.75, videoShort: 720, videoBitrate: 4000000} };
+function phQTier(){ return PHQ[state.quality === 'high' ? 'high' : 'standard']; }
+function phQPaint(){
+  const hi = state.quality === 'high';
+  ['#edQuality','#vpQuality'].forEach(s => { const b = $(s); if(b) b.classList.toggle('lowq', !hi); });
+  const qs = $('#qSheet');
+  if(qs){ const st = $('#qStandard'), hg = $('#qHigh'); if(st) st.classList.toggle('on', !hi); if(hg) hg.classList.toggle('on', hi); }
+}
+function phQOpen(){ const q = $('#qSheet'); if(!q) return; phQPaint(); q.classList.remove('hidden'); }
+function phQClose(){ const q = $('#qSheet'); if(q) q.classList.add('hidden'); }
+function phQSet(v){ state.quality = (v === 'high') ? 'high' : 'standard'; try { localStorage.setItem('ph_quality', state.quality); } catch(e){} phQPaint(); phQClose(); }
+['#edQuality','#vpQuality'].forEach(s => { const b = $(s); if(b) b.addEventListener('click', phQOpen); });
+$('#qStandard') && $('#qStandard').addEventListener('click', () => phQSet('standard'));
+$('#qHigh') && $('#qHigh').addEventListener('click', () => phQSet('high'));
+$('#qSheet') && $('#qSheet').addEventListener('click', e => { if(e.target && e.target.id === 'qSheet') phQClose(); });
+try { const q0 = localStorage.getItem('ph_quality'); if(q0 === 'high' || q0 === 'standard') state.quality = q0; } catch(e){}
+setTimeout(() => { try { phQPaint(); } catch(e){} }, 0);
+
 const ED_EMOJI = ['😀','😂','🥰','😍','😎','😭','😡','🤔','👍','👏','🙏','❤️','🔥','✨','💯','🎉','⭐','🌹','☕','🎵','🐱','⚽','🚗','💡'];
 
 function edBuildBase(){
@@ -3425,7 +4904,7 @@ function edBuildBase(){
   /* work on a screen-sized copy: a 12-megapixel photo has no business being redrawn
      for every stroke, and the full picture is used again only when the file is saved */
   const nw = img.naturalWidth, nh = img.naturalHeight;
-  const cap = 1600;
+  const cap = phQTier().photo;
   const k = Math.max(nw, nh) > cap ? cap / Math.max(nw, nh) : 1;
   const w0 = Math.round(nw * k), h0 = Math.round(nh * k);
   const rotW = (rot === 90 || rot === 270) ? h0 : w0;
@@ -3468,6 +4947,23 @@ function edRender(){
   g.lineCap = 'round'; g.lineJoin = 'round';
   ed.strokes.forEach(st => {
     if(st.points.length < 2) return;
+    if(st.kind === 'pixelate'){
+      const r = Math.max(8, (st.width || 0.008) * cv.width * 3);
+      st.points.forEach(p => {
+        const x = p.x * cv.width, y = p.y * cv.height;
+        g.save();
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
+        const sw = Math.max(3, Math.round(r * 2 / 12));
+        const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sw;
+        const tg = tmp.getContext('2d');
+        try { tg.drawImage(ed.base, x - r, y - r, r * 2, r * 2, 0, 0, sw, sw); } catch(e){}
+        g.imageSmoothingEnabled = false;
+        g.drawImage(tmp, 0, 0, sw, sw, x - r, y - r, r * 2, r * 2);
+        g.restore();
+      });
+      return;
+    }
+    if(st.kind === 'marker'){ g.globalAlpha = 0.35; g.lineWidth = Math.max(8, st.width * cv.width * 3); }
     g.strokeStyle = st.color;
     g.lineWidth = Math.max(2, st.width * cv.width);
     g.beginPath();
@@ -3476,11 +4972,12 @@ function edRender(){
       if(i === 0) g.moveTo(x, y); else g.lineTo(x, y);
     });
     g.stroke();
+    g.globalAlpha = 1;
   });
   /* text and emoji */
   ed.items.forEach(it => {
     const size = it.size * cv.width;
-    g.font = (it.type === 'emoji' ? '' : '600 ') + size + 'px "Noto Color Emoji", "Segoe UI Emoji", sans-serif';
+    g.font = (it.type === 'emoji' ? '' : '600 ') + size + 'px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     if(it.type === 'text'){
@@ -3504,6 +5001,10 @@ function edWait(){
   ed.mediaKey = null; ed.kind = 'image'; ed.img = null;
   ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
   ed.caption = '';
+  /* every image opens neutral: the next one in a batch starts with nothing armed either */
+  ed.tool = null;
+  document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
+  ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const e = $('#editor'); if(e) e.classList.remove('hidden');
   const l = $('#edLoading'); if(l) l.classList.remove('hidden');
@@ -3527,6 +5028,7 @@ function edOpen(url, key, kind){
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const hd = $('#edHd'); if(hd) hd.classList.remove('on');
   $('#editor').classList.remove('hidden');
+  phEdPush();
   edBuildFilterBar();
   edBuildEmojiBar();
   const img = new Image();
@@ -3546,9 +5048,24 @@ function edOpen(url, key, kind){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, strokes: ed.strokes.length, items: ed.items.length, penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
+window.__phEdBack = function(){ return edBack(); };
+/* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
+   and the editor stays; with nothing armed, back leaves the editor */
+function edBack(){
+  if(ed.tool){
+    ed.tool = null;
+    document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
+    ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+    return true;
+  }
+  return false;
+}
 function edClose(){
+  { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); }
   ed.open = false;
   const e = $('#editor'); if(e) e.classList.add('hidden');
+  if(phEdHist){ phEdHist = false; try { history.back(); } catch(x){} }
   ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.img = null; ed.base = null;
 }
@@ -3603,7 +5120,7 @@ function edBuildEmojiBar(){
       if(Math.abs(it.x - p.x) < 0.09 && Math.abs(it.y - p.y) < 0.05){ ed.drag = it; return; }
     }
     if(ed.tool !== 'pen') return;
-    cur = {color: ed.color, width: 0.008, points: [p]};
+    cur = {color: ed.color, width: 0.008, kind: ed.kind || 'pen', points: [p]};
     ed.strokes.push(cur);
     edRender();
   });
@@ -3620,12 +5137,31 @@ function edBuildEmojiBar(){
   cv.addEventListener('pointerleave', stop);
 })();
 $('#edClose').addEventListener('click', edClose);
+$('#edAdd') && $('#edAdd').addEventListener('click', () => {
+  const br = window.PhoneHealthBridge;
+  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
+  if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
+  try { pickFromPhoneGallery('image'); } catch(e){}
+});
 $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
+  const edb = $('#editor'); if(edb) edb.classList.add('draw');
   $('#edPen').classList.add('on');
   $('#edPenBar').classList.toggle('hidden', false);
   $('#edEmojiBar').classList.add('hidden');
   const cb0 = $('#edCropBar'); if(cb0) cb0.classList.add('hidden');
+});
+/* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
+$('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; });
+$('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; });
+$('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pen'; });
+$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'marker'; });
+$('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pixelate'; });
+$('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
+$('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
+$('#edHue') && $('#edHue').addEventListener('input', e => {
+  ed.color = 'hsl(' + e.target.value + ',85%,55%)';
+  ed.tool = 'pen'; ed.kind = ed.kind || 'pen';
 });
 $('#edPenBar').addEventListener('click', e => {
   const b = e.target.closest('.edsw');
@@ -3648,14 +5184,131 @@ $('#edEmoji').addEventListener('click', () => {
   const cb = $('#edCropBar'); if(cb) cb.classList.add('hidden');
 });
 /* one icon for rotate and crop, like the reference: it opens a small row */
-$('#edCrop').addEventListener('click', () => {
-  const bar = $('#edCropBar'); if(!bar) return;
-  bar.classList.toggle('hidden');
-  $('#edPenBar').classList.add('hidden');
-  $('#edEmojiBar').classList.add('hidden');
-  $('#edFilterBar').classList.add('hidden');
-  bar.querySelectorAll('[data-crop]').forEach(b => b.classList.toggle('on', Math.abs(Number(b.dataset.crop) - Number(ed.crop || 0)) < 0.001));
+/* ---------- crop screen ---------- */
+const edCrop = {on: false, rect: {x: .06, y: .06, w: .88, h: .88}, lock: 0, undo: [], redo: [], drag: null};
+function edCropSnap(){
+  try {
+    const c = document.createElement('canvas');
+    c.width = ed.base.width; c.height = ed.base.height;
+    c.getContext('2d').drawImage(ed.base, 0, 0);
+    return {base: c, strokes: ed.strokes.map(s => ({...s, points: s.points.slice()})), items: ed.items.slice()};
+  } catch(e){ return null; }
+}
+function edCropPush(){
+  const s = edCropSnap(); if(!s) return;
+  edCrop.undo.push(s); if(edCrop.undo.length > 12) edCrop.undo.shift();
+  edCrop.redo = [];
+}
+function edCropRestore(s){
+  if(!s) return;
+  ed.base = s.base; ed.strokes = s.strokes.map(x => ({...x, points: x.points.slice()})); ed.items = s.items.slice();
+  edRender(); edCropPaint();
+}
+function edCropPaint(){
+  const fr = $('#cropFrame'), cv = $('#edCanvas');
+  if(!fr || !cv) return;
+  const r = cv.getBoundingClientRect();
+  fr.style.left = (r.left + edCrop.rect.x * r.width) + 'px';
+  fr.style.top = (r.top + edCrop.rect.y * r.height) + 'px';
+  fr.style.width = (edCrop.rect.w * r.width) + 'px';
+  fr.style.height = (edCrop.rect.h * r.height) + 'px';
+}
+function edCropOpen(){
+  edCrop.on = true;
+  edCrop.undo = []; edCrop.redo = [];
+  edCrop.rect = {x: .06, y: .06, w: .88, h: .88};
+  const ui = $('#cropUi'); if(ui) ui.classList.remove('hidden');
+  const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
+  ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  const eb = $('#editor'); if(eb) eb.classList.remove('draw');
+  edCropPaint();
+}
+function edCropClose(){ edCrop.on = false; const ui = $('#cropUi'); if(ui) ui.classList.add('hidden'); const edb = $('#editor'); if(edb) edb.classList.remove('cropmode'); }
+$('#edCrop').addEventListener('click', edCropOpen);
+$('#cropX') && $('#cropX').addEventListener('click', edCropClose);
+$('#cropCheck') && $('#cropCheck').addEventListener('click', () => {
+  try {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(ed.base.width * edCrop.rect.w));
+    c.height = Math.max(1, Math.round(ed.base.height * edCrop.rect.h));
+    c.getContext('2d').drawImage(ed.base,
+      ed.base.width * edCrop.rect.x, ed.base.height * edCrop.rect.y,
+      ed.base.width * edCrop.rect.w, ed.base.height * edCrop.rect.h,
+      0, 0, c.width, c.height);
+    edCropPush(); ed.base = c; edRender();
+  } catch(e){}
+  edCropClose();
 });
+$('#cropRot') && $('#cropRot').addEventListener('click', () => {
+  try {
+    edCropPush();
+    const b = ed.base, c = document.createElement('canvas');
+    c.width = b.height; c.height = b.width;
+    const g = c.getContext('2d');
+    g.translate(c.width / 2, c.height / 2); g.rotate(Math.PI / 2);
+    g.drawImage(b, -b.width / 2, -b.height / 2);
+    ed.base = c; edRender(); edCropPaint();
+  } catch(e){}
+});
+$('#cropFlip') && $('#cropFlip').addEventListener('click', () => {
+  try {
+    edCropPush();
+    const b = ed.base, c = document.createElement('canvas');
+    c.width = b.width; c.height = b.height;
+    const g = c.getContext('2d');
+    g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(b, 0, 0);
+    ed.base = c; edRender();
+  } catch(e){}
+});
+$('#cropAspect') && $('#cropAspect').addEventListener('click', () => {
+  const b = $('#cropAspect');
+  if(edCrop.lock){ edCrop.lock = 0; if(b) b.classList.remove('on'); }
+  else { edCrop.lock = edCrop.rect.w / edCrop.rect.h; if(b) b.classList.add('on'); }
+  const r = $('#cropAspect svg'); if(r) r.style.opacity = edCrop.lock ? .55 : 1;
+});
+$('#cropClear') && $('#cropClear').addEventListener('click', () => {
+  edCropPush();
+  try { edCrop.undo = []; ed.strokes = []; ed.items = []; ed.rot = 0; ed.crop = 0; ed.filter = 'none'; edBuildBase(); edRender(); edCropPaint(); } catch(e){}
+});
+$('#cropUndo') && $('#cropUndo').addEventListener('click', () => {
+  const s = edCrop.undo.pop(); if(!s) return;
+  edCrop.redo.push(edCropSnap()); edCropRestore(s);
+});
+$('#cropRedo') && $('#cropRedo').addEventListener('click', () => {
+  const s = edCrop.redo.pop(); if(!s) return;
+  edCrop.undo.push(edCropSnap()); edCropRestore(s);
+});
+(function(){
+  const fr = $('#cropFrame');
+  if(!fr) return;
+  const move = (ev) => {
+    if(!edCrop.drag) return;
+    ev.preventDefault();
+    const cv = $('#edCanvas'); if(!cv) return;
+    const r = cv.getBoundingClientRect();
+    const px = (ev.clientX - r.left) / r.width, py = (ev.clientY - r.top) / r.height;
+    const rc = edCrop.rect, h = edCrop.drag;
+    const x0 = rc.x, y0 = rc.y, x1 = rc.x + rc.w, y1 = rc.y + rc.h;
+    let nx0 = x0, ny0 = y0, nx1 = x1, ny1 = y1;
+    if(h.includes('l')) nx0 = Math.min(px, x1 - .08);
+    if(h.includes('r')) nx1 = Math.max(px, x0 + .08);
+    if(h.includes('t')) ny0 = Math.min(py, y1 - .08);
+    if(h.includes('b')) ny1 = Math.max(py, y0 + .08);
+    nx0 = Math.max(0, nx0); ny0 = Math.max(0, ny0); nx1 = Math.min(1, nx1); ny1 = Math.min(1, ny1);
+    edCrop.rect = {x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0};
+    edCropPaint();
+  };
+  fr.addEventListener('pointerdown', ev => {
+    const t = ev.target.closest && ev.target.closest('.ch');
+    if(!t) return;
+    edCrop.drag = t.dataset.h; try { t.setPointerCapture(ev.pointerId); } catch(e){}
+  });
+  fr.addEventListener('pointermove', move);
+  const stop = () => { edCrop.drag = null; };
+  fr.addEventListener('pointerup', stop);
+  fr.addEventListener('pointercancel', stop);
+})();
+window.__phCropDbg = () => ({on: edCrop.on, rect: edCrop.rect, undo: edCrop.undo.length, redo: edCrop.redo.length});
 $('#edCropBar').addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('button');
   if(!b) return;
@@ -3665,9 +5318,9 @@ $('#edCropBar').addEventListener('click', e => {
   $('#edCropBar').querySelectorAll('[data-crop]').forEach(x => x.classList.toggle('on', x === b));
   edBuildBase(); edRender();
 });
-$('#edHd').addEventListener('click', () => {
+$('#edHd') && $('#edHd').addEventListener('click', () => {
   ed.hd = !ed.hd;
-  $('#edHd').classList.toggle('on', ed.hd);
+  const hdb = $('#edHd'); if(hdb) hdb.classList.toggle('on', ed.hd);
 });
 $('#edFiltersBtn').addEventListener('click', () => {
   $('#edFilterBar').classList.toggle('hidden');
@@ -3689,45 +5342,141 @@ $('#edSave').addEventListener('click', async () => {
 function edBlob(){
   return new Promise(resolve => {
     const cv = $('#edCanvas');
-    const max = ed.hd ? 0 : 1280;
+    const tier = phQTier();
+    const max = tier.photo;
     let w = cv.width, h = cv.height;
-    if(max && Math.max(w, h) > max){ const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+    if(Math.max(w, h) > max){ const k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
     const out = document.createElement('canvas');
     out.width = w; out.height = h;
     out.getContext('2d').drawImage(cv, 0, 0, w, h);
-    out.toBlob(b => resolve(b), 'image/jpeg', ed.hd ? 0.95 : 0.82);
+    out.toBlob(b => resolve(b), 'image/jpeg', tier.jpeg);
   });
 }
-$('#edSend').addEventListener('click', async () => {
-  /* one picture, one message: a second tap while the first upload is still running is ignored */
-  if(ed.sending) return;
-  ed.sending = true;
-  const btn = $('#edSend');
-  try { if(btn){ btn.disabled = true; btn.classList.add('busy'); } } catch(e){}
-  const cap = String(($('#edCaption') || {}).value || '').trim().slice(0, 500);
-  try {
-    toast(L('جارٍ الرفع…','Uploading…'));
-    const blob = await edBlob();
-    const up = await uploadBlob(blob, 'photo.jpg');
-    ed.sentKey = up.key;
-    edClose();
-    await send('image', {mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size, body: cap || null});
-  } catch(e){
-    toast(L('تعذّر الإرسال','Could not send'));
-    try { if(btn){ btn.disabled = false; btn.classList.remove('busy'); } } catch(e2){}
+/* ---------- the bubble that is on its way ----------
+   the moment the arrow is tapped the message is already in the conversation with its own progress,
+   the way Signal draws a message while it uploads (TransferControls.kt: ProgressLabel / calculateProgress,
+   the ring on the bubble itself). When the upload lands the placeholder goes and the real bubble from
+   the server takes its place; when it fails the bubble says so and offers a retry instead of silence. */
+let activePending = null;
+function pendingBubble(src, caption){
+  const list = $('#msgList');
+  if(!list) return null;
+  const el = document.createElement('div');
+  el.className = 'msg mine pending';
+  el.dataset.pending = '1';
+  const card = document.createElement('div');
+  card.className = 'pcard';
+  const th = document.createElement('div');
+  th.className = 'pthumb';
+  if(src){ const im = document.createElement('img'); im.src = src; im.alt = ''; th.appendChild(im); }
+  card.appendChild(th);
+  const lbl = document.createElement('div');
+  lbl.className = 'plbl';
+  card.appendChild(lbl);
+  const ring = document.createElement('div');
+  ring.className = 'pring spin';
+  card.appendChild(ring);
+  el.appendChild(card);
+  if(caption){ const c = document.createElement('span'); c.className = 'pcap'; c.textContent = caption; c.setAttribute('dir','auto'); el.appendChild(c); }
+  const st = document.createElement('div');
+  st.className = 'pstate';
+  st.textContent = L('الآن','Now');
+  el.appendChild(st);
+  list.appendChild(el);
+  try { list.scrollTop = list.scrollHeight; } catch(e){}
+  const pb = {el: el, ring: ring, st: st, lbl: lbl, card: card};
+  activePending = pb;
+  return pb;
+}
+/* processing -> uploading with the bytes -> gone when it lands, or Retry when it does not */
+function pendingSet(pb, state, sent, total){
+  if(!pb) return;
+  if(state === 'processing'){
+    pb.lbl.textContent = L('جارٍ المعالجة…','Processing…');
+    pb.lbl.classList.remove('hidden');
+    pb.ring.className = 'pring spin';
+    pb.ring.style.background = '';
+    return;
   }
-  ed.sending = false;
-});
+  if(state === 'upload'){
+    const p = total ? Math.max(0, Math.min(100, (sent || 0) / total * 100)) : 0;
+    pb.lbl.textContent = (total ? upBytes(sent) + ' / ' + upBytes(total) : L('بيتبعت…','Sending…'));
+    pb.ring.className = 'pring';
+    pb.ring.style.background = 'conic-gradient(#00A884 ' + p + '%, rgba(255,255,255,.30) 0)';
+    return;
+  }
+  if(state === 'failed'){
+    /* Signal's own footer for a send that did not go: ConversationItem_error_network_not_delivered
+       ("Send failed" / «فشل الإرسال.») beside the retry control */
+    pb.lbl.textContent = L('فشل الإرسال.', 'Send failed');
+    pb.lbl.classList.remove('hidden');
+    pb.lbl.classList.add('pfail');
+    pb.ring.className = 'pring hidden';
+    if(!pb.retry){
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pretry';
+      b.innerHTML = '<span class="pup">\u2191</span>' + L('إعادة المحاولة','Retry');
+      pb.retry = b;
+      pb.card.appendChild(b);
+    }
+  }
+}
+function pendingProgress(pb, pct){
+  if(!pb) return;
+  const p = Math.max(0, Math.min(100, pct || 0));
+  pb.ring.className = 'pring';
+  pb.ring.style.background = 'conic-gradient(#00A884 ' + p + '%, rgba(255,255,255,.30) 0)';
+}
+function pendingDone(pb){
+  if(pb && pb.el && pb.el.parentNode) pb.el.parentNode.removeChild(pb.el);
+  if(activePending === pb) activePending = null;
+}
+function pendingFail(pb, retry){
+  if(!pb) return;
+  pendingSet(pb, 'failed');
+  if(pb.retry){ pb.retry.onclick = () => { pendingDone(pb); try { retry(); } catch(e){} }; }
+}
+
+/* the test hook: put a bubble in each transfer state without a real upload, so the four states
+   can be looked at (and photographed) on their own */
+window.__phPend = function(state){
+  try {
+    if(activePending){ pendingDone(activePending); }
+    const src = (typeof window.__phDemoMedia === 'function') ? (window.__phDemoMedia('photo') || null) : null;
+    const pb = pendingBubble(src, '');
+    if(!pb) return 'no bubble';
+    if(state === 'processing'){ pendingSet(pb, 'processing'); }
+    else if(state === 'upload'){ pendingSet(pb, 'upload', 1258291, 3740982); }
+    else if(state === 'failed'){ pendingFail(pb, () => {}); }
+    return 'ok';
+  } catch(e){ return String(e && e.message); }
+};
+
+/* the same send again, for the retry on a bubble that failed */
+async function edSendBlob(blob, cap){
+  if(!blob) return;
+  let pb = null;
+  try { pb = pendingBubble(URL.createObjectURL(blob), cap); pendingSet(pb, 'processing'); } catch(e){ pb = null; }
+  try {
+    const up = await uploadBlob(blob, 'photo.jpg');
+    pendingSet(pb, 'upload', blob.size, blob.size);
+    ed.sentKey = up.key;
+    await send('image', {mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size, body: cap || null});
+    pendingDone(pb);
+  } catch(e){
+    pendingFail(pb, () => { try { edSendBlob(blob, cap); } catch(e2){} });
+  }
+}
 
 /* ---------- the phone's own video player answers here ---------- */
 let vpSendCaption = null;      /* the caption he typed in that player */
 function trySendVideo(){
   if(vpSendCaption === null) return;
-  if(!vpPending || !vpPending.key){ upPill(true, L('جارٍ الرفع…','Uploading…'), 5); return; }
+  if(!vpPending || !vpPending.key){ upPill(true, '', 0, 0, 0); return; }
   const cap = vpSendCaption;
   vpSendCaption = null;
   upPill(false);
-  send('video', {mediaKey: vpPending.key, mediaType: vpPending.type || 'video/mp4', mediaSize: vpPending.size || 0, body: cap || null});
+  send('video', Object.assign({mediaKey: vpPending.key, mediaType: vpPending.type || 'video/mp4', mediaSize: vpPending.size || 0, body: cap || null}, vpEditPayload()));
 }
 window.__phVideoDone = function(caption){ vpSendCaption = String(caption || ''); trySendVideo(); };
 window.__phVideoCancel = function(){ vpSendCaption = null; upPill(false); };
@@ -3740,7 +5489,13 @@ window.__phVideoFail = function(){ if(vpLocalPath) vpShell(null); };
 let multiPaths = [];
 const multiWaiters = {};
 function multiOpen(paths){
-  multiPaths = (paths || []).slice(0, 10);
+  paths = paths || [];
+  /* one video on its own goes through the trim editor like any other clip; a batch of several
+     stays as it is (Signal gives every item its own editor, ours sends a batch as picked) */
+  if(paths.length === 1 && /\.(mp4|mov|m4v|3gp|mkv|webm)$/i.test(String(paths[0]))){
+    try { window.__phCamVideo(paths[0]); return; } catch(e){}
+  }
+  multiPaths = paths.slice(0, 10);
   const box = $('#multiPrev'); if(!box) return;
   const grid = $('#multiGrid'); if(grid) grid.innerHTML = '';
   multiPaths.forEach((p, i) => {
@@ -3794,11 +5549,55 @@ window.__phUploadedTag = function(tag, raw){
   f(r);
 };
 window.__phMulti = function(paths){ try { multiOpen(Array.isArray(paths) ? paths : []); } catch(e){} };
+
+/* the app's own media screen hands back what he picked, with the caption typed there: each file
+   goes up through the phone's chunked uploader, then each one is sent as its own message */
+window.__phPickedNative = function(raw, caption){
+  let list = [];
+  try { list = typeof raw === 'string' ? JSON.parse(raw) : (raw || []); } catch(e){ list = []; }
+  if(!Array.isArray(list) || !list.length) return;
+  const cap = String(caption || '').trim();
+  /* one clip on its own goes through the trim editor before it leaves, exactly like the camera
+     and like the phone's own picker (see multiOpen): a video never leaves as a plain file */
+  if(list.length === 1 && list[0] && list[0].path && String(list[0].mime || '').indexOf('video') === 0){
+    try { window.__phCamVideo(list[0].path); return; } catch(e){}
+  }
+  const br = window.PhoneHealthBridge;
+  if(!br || typeof br.uploadPathTagged !== 'function'){ toast(L('الاختيار مش متاح','Picking is not available')); return; }
+  (async () => {
+    let first = true;
+    for(const it of list){
+      const tag = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      let r = null;
+      try {
+        r = await new Promise((res, rej) => {
+          multiWaiters[tag] = res;
+          try { br.uploadPathTagged(it.path, it.mime || 'application/octet-stream', tag); }
+          catch(e){ delete multiWaiters[tag]; rej(e); return; }
+          setTimeout(() => { if(multiWaiters[tag]){ delete multiWaiters[tag]; rej(new Error('timeout')); } }, 300000);
+        });
+      } catch(e){ r = null; }
+      if(r && r.key){
+        const kind = it.kind === 'video' ? 'video' : 'image';
+        const body = (first && cap) ? cap : null;
+        try {
+          await send(kind, {mediaKey: r.key, mediaType: r.type || it.mime || 'image/jpeg',
+            mediaSize: r.size || it.size || 0, body: body, durationMs: it.dur || 0});
+          first = false;
+        } catch(e){}
+      } else {
+        toast(L('تعذّر رفع ملف','Could not upload a file'));
+      }
+    }
+    upPill(false);
+  })();
+};
 $('#mpClose') && $('#mpClose').addEventListener('click', multiClose);
 $('#mpSend') && $('#mpSend').addEventListener('click', multiSend);
 $('#attMulti') && $('#attMulti').addEventListener('click', () => {
   try { closeAttach(); } catch(e){}
   const b = window.PhoneHealthBridge;
+  if(b && typeof b.openPicker === 'function'){ try { b.openPicker(); return; } catch(e){} }
   if(b && typeof b.pickMulti === 'function'){ try { b.pickMulti(); return; } catch(e){} }
   toast(L('اختيار صور متعددة محتاج تحديث التطبيق','Several pictures at once needs the app update'));
 });
@@ -3824,6 +5623,28 @@ function vpBuildEmoji(){
   bar.dataset.built = '1';
 }
 let vpAwait = 0;
+/* Signal's media edit screen composes no close button at the top: its chrome is the bottom stack
+   plus a top band that only holds the summary pill (MediaEditScreen.kt:552-591), and the way out
+   is the system back gesture. The phone's back has to land here, not leave the app, so one
+   history entry is pushed while an editor is open. */
+let phEdHist = false;
+function phEdPush(){
+  if(phEdHist) return;
+  try { history.pushState({phEd:1}, ''); phEdHist = true; } catch(e){}
+}
+function phEdPop(){
+  phEdHist = false;
+  const c = $('#cropUi');
+  if(c && !c.classList.contains('hidden')){ try { edCropClose(); } catch(e){} return true; }
+  const ed = $('#editor');
+  if(ed && !ed.classList.contains('hidden')){ try { edClose(); } catch(e){} return true; }
+  const v = $('#vidPrev');
+  if(v && !v.classList.contains('hidden')){ try { vpClose(); } catch(e){} return true; }
+  const mp = $('#multiPrev');
+  if(mp && !mp.classList.contains('hidden')){ try { mp.classList.add('hidden'); } catch(e){} return true; }
+  return false;
+}
+window.addEventListener('popstate', () => { if(phEdPop()) return; });
 /* the video screen is on at once, with the first frame as a still; the playable file is attached
    when the upload comes back, so nothing waits on the network to show the screen */
 function vpShell(meta){
@@ -3837,16 +5658,45 @@ function vpShell(meta){
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.poster = ''; v.load(); } catch(e){} }
   const cap = $('#vpCap'); if(cap) cap.value = '';
   const err0 = $('#vpErr'); if(err0) err0.classList.add('hidden');
+  vpTrimReset();
+  const tw = $('#vpTrim'); if(tw) tw.classList.add('hidden');
+  try { vpTrimWatch(); } catch(e){}
   box.classList.remove('hidden');
+  phEdPush();
   vpAwait = performance.now();
 }
 function vpSetSrc(url){
   const v = $('#vpVideo'); if(!v || !url) return;
   const err = $('#vpErr'); if(err) err.classList.add('hidden');
   v.src = url;
+  try { vpTrimWatch(); } catch(e){}
+  if(v.readyState >= 1) { try { vpTrimReady(v); } catch(e){} }
   try { v.load(); } catch(e){}
-  try { const pr = v.play(); if(pr && pr.catch) pr.catch(() => {}); } catch(e){}
+  /* the editor opens on a still frame with the play control showing, the way Signal's preview does;
+     autoplaying here also stole the seeks the filmstrip needs */
+  try { v.pause(); } catch(e){}
+  try { vpPlayPaint(); } catch(e){}
 }
+/* one tap on the preview plays or pauses it, and the glyph follows the state (ours: see styles.css) */
+function vpPlayPaint(){
+  const b = $('#vpPlay'), v = $('#vpVideo'); if(!b || !v) return;
+  const playing = !v.paused && !v.ended;
+  b.classList.toggle('off', playing);
+  const pi = $('#vpPauseIco'), tr = b.querySelector('svg');
+  if(pi) pi.style.display = playing ? '' : 'none';
+  if(tr && tr.id !== 'vpPauseIco') tr.style.display = playing ? 'none' : '';
+}
+try {
+  const vv = $('#vpVideo');
+  if(vv){ ['play','pause','ended','loadeddata'].forEach(ev => vv.addEventListener(ev, () => { try { vpPlayPaint(); } catch(e){} })); }
+  const pb = $('#vpPlay');
+  if(pb) pb.addEventListener('click', () => {
+    const v = $('#vpVideo'); if(!v) return;
+    if(v.paused || v.ended){ try { const p = v.play(); if(p && p.catch) p.catch(() => {}); } catch(e){} }
+    else { try { v.pause(); } catch(e){} }
+    try { vpPlayPaint(); } catch(e){}
+  });
+} catch(e) {}
 function vpFail(){
   const err = $('#vpErr'); if(err) err.classList.remove('hidden');
 }
@@ -3871,11 +5721,8 @@ try {
 window.__phVidLocal = function(path){
   if(!path) return;
   vpLocalPath = path;
-  /* a video from the gallery: the phone's own player opens on the copy it just made */
-  try {
-    const b0 = window.PhoneHealthBridge;
-    if(b0 && typeof b0.openVideoPreview === 'function'){ b0.openVideoPreview(path); return; }
-  } catch(e){}
+  /* the editor screen stays: the trimmer has to be on the video before it goes out, and the
+     playable copy arrives from the upload (the WebView cannot play the phone's own file path) */
   const v = $('#vpVideo');
   if(!v || v.getAttribute('src')) return;
   let local = '';
@@ -3887,19 +5734,403 @@ window.__phVidThumb = function(path, dataUrl){
   if(v && dataUrl) v.poster = dataUrl;
   if(vpAwait){ try { toast('\u23F1 ' + Math.round(performance.now() - vpAwait) + ' ms'); } catch(e){} vpAwait = 0; }
 };
+
+/* ---------- trim + mute, ported from Signal's video editor ----------
+   Signal draws this bar in Compose (feature/media-send/.../video/trim/VideoTrimBar.kt) with the
+   numbers in VideoTrimBarGeometry.kt, and clamps the range in VideoTrimBarPresenter.kt
+   (MINIMUM_RANGE_US = 500_000). The bar here is a canvas that draws the same shapes and reports
+   the same three drag targets: the two handles and the playhead. */
+const VPT = {
+  BarHeight: 56, PillTop: 4, PillHeight: 48, PillRadius: 16,
+  StripInset: 20, StripTop: 8, StripHeight: 40, StripRadius: 8,
+  HandleWidth: 4, HandleHeight: 28, HandleTop: 14, HandleRadius: 2,
+  HandleOffset: 10, PlayheadWidth: 6, PlayheadRadius: 3, TouchRadius: 24,
+  MinRangeMs: 500, Dim: 0.72
+};
+let vpTrim = { dur: 0, start: 0, end: 0, muted: false, drag: null, thumbs: [] };
+function vpTrimReset(){
+  vpTrim = { dur: 0, start: 0, end: 0, muted: false, drag: null, thumbs: [] };
+  const b = $('#vpMute'); if(b){ b.classList.remove('on'); b.classList.remove('muted'); }
+  const t = $('#vpTrimTime'); if(t) t.classList.add('hidden');
+}
+function vpTrimEls(){ return { cv: $('#vpTrimCv'), wrap: $('#vpTrim') }; }
+function vpTrimGeom(){
+  const { cv } = vpTrimEls();
+  const w = cv ? cv.getBoundingClientRect().width : 0;
+  const inset = VPT.StripInset;
+  return { w: w, left: inset, right: Math.max(w - inset, inset), sw: Math.max(w - inset * 2, 1) };
+}
+function vpTrimX(ms){
+  const g = vpTrimGeom();
+  const d = vpTrim.dur || 1;
+  return g.left + g.sw * Math.max(0, Math.min(1, ms / d));
+}
+function vpTrimMs(x){
+  const g = vpTrimGeom();
+  return Math.round(Math.max(0, Math.min(1, (x - g.left) / g.sw)) * (vpTrim.dur || 0));
+}
+function vpTrimDraw(){
+  const { cv } = vpTrimEls();
+  if(!cv || !cv.getContext) return;
+  const g = vpTrimGeom();
+  if(!g.w) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const H = VPT.BarHeight;
+  if(cv.width !== Math.round(g.w * dpr) || cv.height !== Math.round(H * dpr)){
+    cv.width = Math.round(g.w * dpr); cv.height = Math.round(H * dpr);
+  }
+  const c = cv.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, g.w, H);
+  const rr = (x, y, w2, h2, r) => {
+    c.beginPath();
+    if(c.roundRect) c.roundRect(x, y, w2, h2, r);
+    else { c.moveTo(x + r, y); c.arcTo(x + w2, y, x + w2, y + h2, r); c.arcTo(x + w2, y + h2, x, y + h2, r); c.arcTo(x, y + h2, x, y, r); c.arcTo(x, y, x + w2, y, r); c.closePath(); }
+  };
+  /* the pill behind the strip */
+  c.fillStyle = 'rgba(255,255,255,.12)';
+  rr(0, VPT.PillTop, g.w, VPT.PillHeight, VPT.PillRadius); c.fill();
+  /* the thumbnail strip */
+  const strip = {x: g.left, y: VPT.StripTop, w: g.sw, h: VPT.StripHeight};
+  c.save();
+  rr(strip.x, strip.y, strip.w, strip.h, VPT.StripRadius); c.clip();
+  c.fillStyle = '#2b2f33'; c.fillRect(strip.x, strip.y, strip.w, strip.h);
+  const n = 8;
+  const slot = strip.w / n;
+  const vEl = $('#vpVideo');
+  if(!vpTrim.still && vEl) vpTrimStill(vEl);   /* the first frame stands in until the strip's own arrive */
+  const still = vpTrim.still;
+  for(let i = 0; i < n; i++){
+    const im = vpTrim.thumbs[i] || still;
+    if(im) { try { c.drawImage(im, strip.x + i * slot, strip.y, slot + .5, strip.h); } catch(e){} }
+  }
+  c.restore();
+  const x0 = vpTrimX(vpTrim.start), x1 = vpTrimX(vpTrim.end);
+  const trimmed = vpTrim.start > 0 || (vpTrim.dur && vpTrim.end < vpTrim.dur - 1);
+  if(trimmed){
+    c.save();
+    rr(strip.x, strip.y, strip.w, strip.h, VPT.StripRadius); c.clip();
+    c.fillStyle = 'rgba(0,0,0,' + VPT.Dim + ')';
+    c.fillRect(strip.x, strip.y, Math.max(0, x0 - strip.x), strip.h);
+    c.fillRect(x1, strip.y, Math.max(0, strip.x + strip.w - x1), strip.h);
+    c.restore();
+    c.fillStyle = '#34B7F1';
+    rr(x0 - VPT.StripInset, VPT.PillTop, (x1 - x0) + VPT.StripInset * 2, VPT.PillHeight, VPT.PillRadius); c.fill();
+    c.save();
+    rr(x0, strip.y, Math.max(1, x1 - x0), strip.h, VPT.StripRadius); c.clip();
+    c.fillStyle = '#2b2f33'; c.fillRect(x0, strip.y, Math.max(1, x1 - x0), strip.h);
+    for(let i = 0; i < n; i++){
+      const im = vpTrim.thumbs[i] || still;
+      if(im) { try { c.drawImage(im, strip.x + i * slot, strip.y, slot + .5, strip.h); } catch(e){} }
+    }
+    c.restore();
+  }
+  /* the two handles */
+  const handle = (cx) => {
+    c.fillStyle = trimmed ? '#ffffff' : '#8fa3ad';
+    rr(cx - VPT.HandleWidth / 2, VPT.HandleTop, VPT.HandleWidth, VPT.HandleHeight, VPT.HandleRadius); c.fill();
+  };
+  handle(x0 - VPT.HandleOffset);
+  handle(x1 + VPT.HandleOffset);
+  /* the playhead, hidden while a handle is being dragged */
+  const v = $('#vpVideo');
+  if(v && vpTrim.dur && !(vpTrim.drag === 'start' || vpTrim.drag === 'end')){
+    const ms = (v.currentTime || 0) * 1000;
+    if(ms >= vpTrim.start && ms <= vpTrim.end){
+      const px = Math.max(x0, Math.min(x1 - VPT.PlayheadWidth, vpTrimX(ms) - VPT.PlayheadWidth / 2));
+      c.fillStyle = 'rgba(0,0,0,.25)';
+      rr(px + .5, 1.5, VPT.PlayheadWidth, H - 3, VPT.PlayheadRadius); c.fill();
+      c.fillStyle = '#ffffff';
+      rr(px, 0, VPT.PlayheadWidth, H, VPT.PlayheadRadius); c.fill();
+    }
+  }
+}
+function vpTrimTime(which){
+  const t = $('#vpTrimTime');
+  if(!t) return;
+  if(!which){ t.classList.add('hidden'); return; }
+  const ms = which === 'start' ? vpTrim.start : vpTrim.end;
+  t.textContent = vpClock(ms);
+  const x = vpTrimX(ms) + (which === 'start' ? -VPT.HandleOffset : VPT.HandleOffset);
+  const g = vpTrimGeom();
+  const w = t.offsetWidth || 40;
+  t.style.left = Math.round(Math.max(w / 2, Math.min(g.w - w / 2, x))) + 'px';
+  t.classList.remove('hidden');
+}
+function vpClock(ms){
+  let sec = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(sec / 60); sec = sec % 60;
+  return m + ':' + (sec < 10 ? '0' + sec : sec);
+}
+function vpTrimHit(x){
+  const x0 = vpTrimX(vpTrim.start) - VPT.HandleOffset;
+  const x1 = vpTrimX(vpTrim.end) + VPT.HandleOffset;
+  const d0 = Math.abs(x - x0), d1 = Math.abs(x - x1);
+  if(d0 <= d1 && d0 <= VPT.TouchRadius) return 'start';
+  if(d1 < d0 && d1 <= VPT.TouchRadius) return 'end';
+  return 'playhead';
+}
+/* Signal's clampRange: the shorter side keeps a 500 ms floor, and the range never leaves the file */
+function vpTrimMove(which, ms){
+  const min = Math.min(VPT.MinRangeMs, vpTrim.dur);
+  if(which === 'start'){
+    vpTrim.start = Math.max(0, Math.min(ms, vpTrim.end - min));
+  } else if(which === 'end'){
+    vpTrim.end = Math.min(vpTrim.dur, Math.max(ms, vpTrim.start + min));
+  } else {
+    const v = $('#vpVideo');
+    if(v) { try { v.currentTime = Math.max(vpTrim.start, Math.min(vpTrim.end, ms)) / 1000; } catch(e){} }
+  }
+}
+function vpTrimBind(){
+  const { cv } = vpTrimEls();
+  if(!cv || cv.dataset.bound) return;
+  cv.dataset.bound = '1';
+  const at = e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left; };
+  const move = e => {
+    if(!vpTrim.drag) return;
+    vpTrimMove(vpTrim.drag, vpTrimMs(at(e)));
+    vpTrimDraw();
+    try { vpMetaPaint(); } catch(e){}
+    if(vpTrim.drag !== 'playhead') vpTrimTime(vpTrim.drag);
+  };
+  cv.addEventListener('pointerdown', e => {
+    if(!vpTrim.dur) return;
+    e.preventDefault();
+    try { cv.setPointerCapture(e.pointerId); } catch(err){}
+    const x = at(e);
+    vpTrim.drag = vpTrimHit(x);
+    vpTrimMove(vpTrim.drag, vpTrimMs(x));
+    vpTrimDraw(); vpTrimTime(vpTrim.drag === 'playhead' ? null : vpTrim.drag);
+  });
+  cv.addEventListener('pointermove', move);
+  const end = () => { if(!vpTrim.drag) return; vpTrim.drag = null; vpTrimTime(null); vpTrimDraw(); try { vpMetaPaint(); } catch(e){} };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+}
+/* the strip's thumbnails: a handful of frames read off the video, like Signal's strip */
+function vpTrimStill(v){
+  try {
+    if(v && v.readyState < 2 && v.poster){
+      if(vpTrim.still || vpTrim.stillLoading) return !!vpTrim.still;
+      vpTrim.stillLoading = true;
+      const im = new Image();
+      im.onload = () => { vpTrim.still = im; vpTrim.stillLoading = false; try { vpTrimDraw(); } catch(e){} };
+      im.onerror = () => { vpTrim.stillLoading = false; };
+      im.src = v.poster;
+      return false;
+    }
+    if(!v || v.readyState < 2 || !v.videoWidth) return false;
+    const c = document.createElement('canvas');
+    c.width = 48; c.height = 48;
+    const x = c.getContext('2d');
+    const vw = v.videoWidth, vh = v.videoHeight;
+    const s2 = Math.max(48 / vw, 48 / vh);
+    x.drawImage(v, (48 - vw * s2) / 2, (48 - vh * s2) / 2, vw * s2, vh * s2);
+    vpTrim.still = c;
+    return true;
+  } catch(e){ return false; }
+}
+function vpTrimFrames(v){
+  const n = 8;
+  const dur = v.duration || 0;
+  if(!dur || !isFinite(dur)) return;
+  /* the strip is cut from a paused player: a seek during playback never lands */
+  try { v.pause(); } catch(e){}
+  const tmp = document.createElement('canvas');
+  tmp.width = 48; tmp.height = 48;
+  const tc = tmp.getContext('2d');
+  let i = 0;
+  const grab = () => {
+    if(i >= n) { try { v.currentTime = vpTrim.start / 1000; } catch(e){} return; }
+    const t = dur * (i + 0.5) / n;
+    const done = () => {
+      try {
+        const vw = v.videoWidth || 1, vh = v.videoHeight || 1;
+        const s = Math.max(48 / vw, 48 / vh);
+        const dw = vw * s, dh = vh * s;
+        tc.clearRect(0, 0, 48, 48);
+        tc.drawImage(v, (48 - dw) / 2, (48 - dh) / 2, dw, dh);
+        vpTrim.thumbs[i] = tmp;
+      } catch(e){}
+      vpTrim.thumbs[i] = vpTrim.thumbs[i] || null;
+      vpTrimDraw();
+      i++;
+      setTimeout(grab, 10);
+    };
+    v.addEventListener('seeked', done, {once: true});
+    setTimeout(() => { try { v.removeEventListener('seeked', done); } catch(e){} }, 900);
+    try { v.currentTime = Math.min(t, dur - 0.05); } catch(e){ done(); }
+  };
+  grab();
+}
+function vpTrimReady(v){
+  const dur = (v.duration || 0) * 1000;
+  if(!dur || !isFinite(dur)) return;
+  vpTrim.dur = Math.round(dur);
+  vpTrim.start = 0;
+  vpTrim.end = vpTrim.dur;
+  const wrap = $('#vpTrim'); if(wrap) wrap.classList.remove('hidden');
+  vpTrimBind();
+  vpTrimStill(v);
+  vpTrimDraw();
+  /* the still fills the strip at once; the per-position frames replace it as they arrive */
+  ['loadeddata', 'canplay', 'playing', 'seeked'].forEach(ev => v.addEventListener(ev, () => {
+    if(!vpTrim.still && vpTrimStill(v)) vpTrimDraw();
+  }));
+  [120, 400, 900, 1600].forEach(ms => setTimeout(() => { if(!vpTrim.still && vpTrimStill(v)) vpTrimDraw(); }, ms));
+  vpTrimFrames(v);
+}
+/* the player stays inside the chosen range, and stays silent when muted */
+function vpTrimWatch(){
+  const v = $('#vpVideo');
+  if(!v || v.dataset.trimwatch) return;
+  v.dataset.trimwatch = '1';
+  v.addEventListener('timeupdate', () => {
+    if(!vpTrim.dur) return;
+    const ms = v.currentTime * 1000;
+    if(ms > vpTrim.end - 30){ try { v.pause(); } catch(e){} }
+    vpTrimDraw();
+  });
+  v.addEventListener('loadedmetadata', () => vpTrimReady(v));
+  v.addEventListener('seeked', () => vpTrimDraw());
+  v.addEventListener('play', () => {
+    if(vpTrim.dur && v.currentTime * 1000 >= vpTrim.end - 30){ try { v.currentTime = vpTrim.start / 1000; } catch(e){} }
+  });
+}
 function vpOpen(url, meta){ vpShell(meta); vpSetSrc(url); }
+window.__phVpOpen = function(url, meta){ try { vpOpen(url, meta); } catch(e){} setTimeout(() => { try { vpMetaPaint(); } catch(e){} }, 1500); };   /* the test hook */
+window.__phTrimDbg = function(){ const v = $('#vpVideo'); let err = ''; try { vpTrimStill(v); } catch(e){ err = e.message; } return {rs: v ? v.readyState : -1, vw: v ? v.videoWidth : -1, still: !!vpTrim.still, thumbs: vpTrim.thumbs.filter(Boolean).length, dur: vpTrim.dur, err: err}; };
 function vpClose(){
+  if(trimJob){
+    trimJob = null;
+    try { const b = window.PhoneHealthBridge; if(b && typeof b.trimCancel === 'function') b.trimCancel(); } catch(e){}
+    try { upPill(false); } catch(e){}
+  }
   const box = $('#vidPrev'); if(box) box.classList.add('hidden');
   const v = $('#vpVideo');
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
   vpPending = null; vpLocalPath = '';
 }
-function vpSend(){
-  const p = vpPending; if(!p) return;
-  const cap = (($('#vpCap') && $('#vpCap').value) || '').trim();
-  vpClose();
-  send('video', {mediaKey: p.key, mediaType: p.type || 'video/mp4', mediaSize: p.size || 0, body: cap || null});
+function vpEditPayload(){
+  const d = vpTrim.dur;
+  if(!d) return {};
+  const edited = vpTrim.start > 0 || vpTrim.end < d - 1;
+  const out = {muted: vpTrim.muted ? 1 : 0};
+  if(edited){ out.trimStart = Math.round(vpTrim.start); out.trimEnd = Math.round(vpTrim.end); }
+  return out;
 }
+/* ---------- the clip is really cut before it goes ----------
+   Signal re-encodes a trimmed clip instead of only remembering a range, so the file that leaves
+   is the selection itself (VideoEditorFragment's transcode path, IS_VIDEO_TRANSCODE_AVAILABLE =
+   Build.VERSION.SDK_INT >= 26). The phone does the same here: VideoTrim.java re-encodes the
+   selection at 720p H.264 / AAC 128kbps, and a muted clip carries no audio track at all. */
+let trimJob = null;
+/* leaving the editor without throwing the clip away: a cut in progress keeps running while the
+   conversation comes back, and the pill shows how far it got */
+function vpHide(){
+  const box = $('#vidPrev'); if(box) box.classList.add('hidden');
+  const v = $('#vpVideo'); if(v){ try { v.pause(); } catch(e){} }
+}
+let vpWaitSend = null;      /* the arrow was tapped before the upload had a key */
+/* the line under the trim bar: how long the clip is and how big it is, right-aligned
+   (MediaEditScreen.kt:695-703) */
+function vpMetaPaint(){
+  const el = $('#vpMeta'); if(!el) return;
+  const total = vpTrim && vpTrim.dur ? vpTrim.dur : 0;
+  const start = vpTrim ? (vpTrim.start || 0) : 0;
+  const end = vpTrim && vpTrim.end ? vpTrim.end : total;
+  const ms = Math.max(0, end - start);
+  const parts = [];
+  if(ms) parts.push(vpClock(ms));
+  const full = vpPending && vpPending.size ? vpPending.size : 0;
+  if(full && total) parts.push(Math.round(full * (ms / total) / 1024) + ' kB');
+  else if(full) parts.push(Math.round(full / 1024) + ' kB');
+  el.textContent = parts.join(' \u2022 ');
+}
+function vpSend(){
+  const cap = (($('#vpCap') && $('#vpCap').value) || '').trim();
+  const edit = vpEditPayload();
+  const br = window.PhoneHealthBridge;
+  const p = vpPending;
+  const wantsCut = (edit.trimStart != null && edit.trimEnd != null) || !!edit.muted;
+  /* one tap sends and the editor is gone at once, like Signal's commit: the transcode and the
+     upload run behind the conversation instead of holding the screen (ImageEditorToolbar.kt:230) */
+  if(p && p.key && wantsCut && vpLocalPath && br && typeof br.trimVideo === 'function'){
+    trimJob = {payload: p, caption: cap, edit: edit};
+    upPill(true, '', 0, 0, 0);
+    try { br.trimVideo(vpLocalPath, Math.round(edit.trimStart || 0), Math.round(edit.trimEnd || vpTrim.dur || 0), !!edit.muted, state.quality === 'high'); }
+    catch(e){ trimJob = null; upPill(false); }
+    if(trimJob){ vpHide(); return; }    /* the phone answers on __phTrimProg / __phTrimDone */
+  }
+  if(!p || !p.key){ vpWaitSend = {caption: cap, edit: edit}; vpHide(); return; }
+  vpClose();
+  let pb = null;
+  try { pb = pendingBubble(vpTrim && vpTrim.still ? vpTrim.still : '', cap); pendingSet(pb, 'processing'); } catch(e){ pb = null; }
+  Promise.resolve(send('video', Object.assign({mediaKey: p.key, mediaType: p.type || 'video/mp4', mediaSize: p.size || 0, body: cap || null}, edit)))
+    .then(() => pendingDone(pb))
+    .catch(() => pendingFail(pb, () => { try { send('video', Object.assign({mediaKey: p.key, mediaType: p.type || 'video/mp4', mediaSize: p.size || 0, body: cap || null}, edit)).then(() => pendingDone(pb)); } catch(e){} }));
+}
+/* the upload finished after he had already tapped the arrow: cut it if he asked for a cut, then send */
+function vpFlushWait(){
+  const w = vpWaitSend; if(!w || !vpPending || !vpPending.key) return;
+  vpWaitSend = null;
+  const br = window.PhoneHealthBridge;
+  const wantsCut = (w.edit.trimStart != null && w.edit.trimEnd != null) || !!w.edit.muted;
+  if(wantsCut && vpLocalPath && br && typeof br.trimVideo === 'function'){
+    trimJob = {payload: vpPending, caption: w.caption, edit: w.edit};
+    upPill(true, '', 0, 0, 0);
+    try { br.trimVideo(vpLocalPath, Math.round(w.edit.trimStart || 0), Math.round(w.edit.trimEnd || vpTrim.dur || 0), !!w.edit.muted, state.quality === 'high'); }
+    catch(e){ trimJob = null; upPill(false); }
+    if(trimJob) return;
+  }
+  send('video', Object.assign({mediaKey: vpPending.key, mediaType: vpPending.type || 'video/mp4', mediaSize: vpPending.size || 0, body: w.caption || null}, w.edit));
+}
+window.__phTrimProg = function(f){
+  if(!trimJob) return;
+  const pct = Math.max(2, Math.min(100, Math.round((+f || 0) * 100)));
+  upPill(true, '', pct, 0, 0);
+};
+window.__phTrimDone = function(outPath){
+  const j = trimJob;
+  if(!j){ return; }
+  upPill(true, '', 0, 0, 0);
+  multiWaiters['trim'] = function(r){
+    const job = trimJob; trimJob = null;
+    upPill(false);
+    if(!r || !r.key){ toast(L('تعذّر رفع المقطع','Could not upload the clip')); return; }
+    vpClose();
+    send('video', {mediaKey: r.key, mediaType: r.type || 'video/mp4', mediaSize: r.size || 0,
+      body: job && job.caption ? job.caption : null, muted: job && job.edit.muted ? 1 : 0});
+  };
+  try { window.PhoneHealthBridge.uploadPathTagged(outPath, 'video/mp4', 'trim'); }
+  catch(e){
+    multiWaiters['trim'] = null; trimJob = null; upPill(false);
+    toast(L('تعذّر رفع المقطع','Could not upload the clip'));
+  }
+};
+window.__phTrimFail = function(why){
+  const j = trimJob;
+  trimJob = null;
+  upPill(false);
+  if(!j) return;
+  /* the cut failed: the clip still goes, keeping its range so the chat plays only the selection */
+  vpClose();
+  send('video', Object.assign({mediaKey: j.payload.key, mediaType: j.payload.type || 'video/mp4',
+    mediaSize: j.payload.size || 0, body: j.caption || null}, j.edit));
+  toast(L('تعذّر قص الفيديو، اتبعت زي ما هو','Could not cut the video, sent as it is'));
+};
+/* Signal's toolbar mute button: the same speaker / speaker-slash pair, 24dp, in the editor's
+   toolbar (MediaEditorToolbar.kt, MediaEditorToolbarSharedButtons) */
+$('#vpMute') && $('#vpMute').addEventListener('click', () => {
+  const v = $('#vpVideo');
+  vpTrim.muted = !vpTrim.muted;
+  if(v) v.muted = vpTrim.muted;
+  const b = $('#vpMute');
+  /* one control, two icons: Speaker while the sound is on, SpeakerSlash while it is muted
+     (MediaEditorToolbar.kt:135-145, SignalIcons.kt:142-143). Nothing sits beside it. */
+  if(b){ b.classList.toggle('on', vpTrim.muted); b.classList.toggle('muted', vpTrim.muted); }
+});
 $('#vpClose') && $('#vpClose').addEventListener('click', vpClose);
 $('#vpSend') && $('#vpSend').addEventListener('click', vpSend);
 $('#vpText') && $('#vpText').addEventListener('click', () => {
@@ -3910,6 +6141,12 @@ $('#vpEmoji') && $('#vpEmoji').addEventListener('click', () => {
   const eb = $('#vpEmojiBar'); if(!eb) return;
   vpBuildEmoji();
   eb.classList.toggle('hidden');
+});
+$('#vpAdd') && $('#vpAdd').addEventListener('click', () => {
+  const br = window.PhoneHealthBridge;
+  if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
+  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
+  toast(L('الإضافة مش متاحة','Adding is not available'));
 });
 $('#vpSave') && $('#vpSave').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
@@ -3926,8 +6163,11 @@ let galPending = null;
 function galKind(mime){ return String(mime || '').indexOf('video') === 0 ? 'video' : 'image'; }
 /* progress from the phone's own uploader */
 window.__phUpProg = function(pct, sent, total, secs){
-  try { upPill(true, L('جارٍ الرفع ','Uploading ') + pct + '%' + upSpeed(sent, secs), pct); } catch(e){}
+  try { if(activePending) pendingSet(activePending, 'upload', sent, total); } catch(e){}
+  try { upPill(true, '', pct, sent, total); } catch(e){}
 };
+/* the corner control itself is what you tap to stop the upload, like Signal's transfer control */
+$('#upPill') && $('#upPill').addEventListener('click', () => { const b = $('#upCancel'); if(b) b.click(); });
 $('#upCancel') && $('#upCancel').addEventListener('click', () => {
   try { const b = window.PhoneHealthBridge; if(b && typeof b.upCancel === 'function') b.upCancel(); } catch(e){}
   upPill(false);
@@ -3961,7 +6201,9 @@ window.__phUploaded = function(raw){
   if(p.kind === 'video'){
     const meta = {key: r.key, type: r.type || p.mime, size: r.size || 0};
     vpPending = meta;                  /* the send button has something to send now */
+    try { vpMetaPaint(); } catch(e){}
     try { trySendVideo(); } catch(e){}
+    try { vpFlushWait(); } catch(e){}
     /* the local copy is already playing: the uploaded one is never swapped in under his finger */
     const vv = $('#vpVideo');
     if(vv && !vv.getAttribute('src')){
@@ -3973,8 +6215,31 @@ window.__phUploaded = function(raw){
   }
   send(p.kind, {mediaKey: r.key, mediaType: r.type || p.mime, mediaSize: r.size || 0});
 };
-window.__phMediaReady = function(){ try { galLoad(); } catch(e){} };
+window.__phMediaReady = function(){ try { galLoad(); } catch(e){} try { closeAttach(); } catch(e){} };
 function closeGallery(){ const g = $('#galSheet'); if(g) g.classList.add('hidden'); }
+/* Signal's picker keeps one list of what is chosen, photos and videos together, and its confirm
+   control carries the count (MediaSelectScreen.kt:159-165, :275-283 NextButton). */
+let galSelMode = false;
+let galSel = [];
+function galPaintSel(){
+  const n = galSel.length;
+  const c = $('#galCount'); if(c) c.textContent = String(n);
+  const b = $('#galNext'); if(b) b.disabled = n === 0;
+  const grid = $('#galGrid');
+  if(!grid) return;
+  grid.querySelectorAll('.galcell').forEach(cell => {
+    const i = galSel.findIndex(x => String(x.id) === String(cell.dataset.id));
+    cell.classList.toggle('sel', i >= 0);
+    const old = cell.querySelector('.gnum'); if(old) old.remove();
+    if(i >= 0){ const s = document.createElement('span'); s.className = 'gnum'; s.textContent = String(i + 1); cell.appendChild(s); }
+  });
+}
+function galToggle(item){
+  const i = galSel.findIndex(x => String(x.id) === String(item.id));
+  if(i >= 0) galSel.splice(i, 1);
+  else { if(galSel.length >= 10){ toast('الحد الأقصى 10'); return; } galSel.push(item); }
+  galPaintSel();
+}
 function galCell(item){
   const b = document.createElement('button'); b.className = 'galcell'; b.dataset.id = item.id;
   if(galKind(item.mime) === 'video'){
@@ -3982,6 +6247,7 @@ function galCell(item){
   }
   b.addEventListener('click', () => {
     const br = window.PhoneHealthBridge;
+    if(galSelMode){ galToggle(item); return; }
     if(!br || typeof br.uploadMedia !== 'function') return;
     /* choosing a profile picture: take a small copy from the phone and go straight to the crop */
     if(avPicking && galKind(item.mime) === 'image'){
@@ -4041,8 +6307,24 @@ function galLoad(){
 }
 function openGallery(){
   $('#galSheet').classList.remove('hidden');
+  const bar = $('#galBar'); if(bar) bar.classList.toggle('hidden', !galSelMode);
   galLoad();
+  galPaintSel();
 }
+$('#galNext') && $('#galNext').addEventListener('click', () => {
+  const br = window.PhoneHealthBridge;
+  const list = galSel.slice();
+  galSel = [];
+  closeGallery();
+  galSelMode = false;
+  if(!br || typeof br.uploadMedia !== 'function' || !list.length) return;
+  list.forEach((item, i) => setTimeout(() => {
+    try {
+      galPending = {kind: galKind(item.mime), mime: item.mime, name: item.name};
+      br.uploadMedia(item.id, item.mime, item.name, galKind(item.mime));
+    } catch(e){ toast(L('تعذّر الرفع','Upload failed')); }
+  }, i * 250));
+});
 $('#galClose').addEventListener('click', closeGallery);
 $('#galPerm').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
@@ -4102,13 +6384,14 @@ function compressImage(file){
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const max = 1600;
+      const tier = phQTier();
+      const max = tier.photo;
       let w = img.width, h = img.height;
       if(Math.max(w,h) > max){ const k = max / Math.max(w,h); w = Math.round(w*k); h = Math.round(h*k); }
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       c.getContext('2d').drawImage(img, 0, 0, w, h);
       URL.revokeObjectURL(url);
-      c.toBlob(b => resolve(b || file), 'image/jpeg', 0.82);
+      c.toBlob(b => resolve(b || file), 'image/jpeg', tier.jpeg);
     };
     img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
     img.src = url;
@@ -4129,12 +6412,34 @@ async function uploadPlain(blob, name){
 /* ---------- an upload that survives a weak link ----------
    the file goes up in 2 MB pieces; a piece that fails is retried on its own, and the phone shows how
    far it got instead of one long silent POST that ends in a failed upload. */
-function upPill(show, text, pct){
+/* Signal's transfer control for an upload (TransferControls.kt): a ring in the corner of the
+   thread, spinning while nothing has gone up yet, then filling as the bytes move, with the bytes
+   themselves as the only label (progressLabel → ProgressLabel.Bytes). No "Uploading 74%" line. */
+const UPR_LEN = 97.4;             /* 2πr for r = 15.5 */
+function upPill(show, text, pct, sent, total){
   const el = $('#upPill'); if(!el) return;
-  if(!show){ el.classList.add('hidden'); return; }
+  if(!show){ el.classList.add('hidden'); el.classList.remove('spin'); return; }
   el.classList.remove('hidden');
-  const t = $('#upTxt'); if(t) t.textContent = text || '';
-  const b = $('#upBar'); if(b) b.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  const p = Math.max(0, Math.min(100, pct || 0));
+  const hasBytes = typeof sent === 'number' && typeof total === 'number' && total > 0;
+  const spinning = !hasBytes || p <= 0 || p >= 100;
+  el.classList.toggle('spin', spinning && p < 100);
+  const bar = $('#upRingArc');
+  if(bar){
+    const arc = spinning ? 25 : Math.max(0, Math.min(100, p));
+    bar.style.background = 'conic-gradient(#00A884 ' + arc + '%, rgba(255,255,255,.22) 0)';
+  }
+  const t = $('#upTxt');
+  if(t){
+    if(hasBytes && p > 0 && p < 100) t.textContent = upBytes(sent) + ' / ' + upBytes(total);
+    else t.textContent = '';
+  }
+}
+function upBytes(n){
+  n = Math.max(0, +n || 0);
+  if(n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
+  if(n >= 1024) return Math.round(n / 1024) + ' KB';
+  return Math.round(n) + ' B';
 }
 function upSpeed(sent, secs){
   if(!secs || secs < 0.3) return '';
@@ -4181,10 +6486,11 @@ async function uploadBlob(blob, name){
   }
   const type = blob.type || 'application/octet-stream';
   if(blob.size > 1048576){
-    upPill(true, L('جارٍ الرفع…','Uploading…'), 0);
+    upPill(true, '', 0, 0, blob.size);
     try {
       const out = await upChunked(blob, type, (sent, size, secs) => {
-        upPill(true, L('جارٍ الرفع ','Uploading ') + Math.round(sent / size * 100) + '%' + upSpeed(sent, secs), sent / size * 100);
+        upPill(true, '', sent / size * 100, sent, size);
+        try { if(activePending) pendingSet(activePending, 'upload', sent, size); } catch(e){}
       });
       upPill(false);
       return out;
@@ -4205,11 +6511,12 @@ async function uploadBlob(blob, name){
 let recNative = false;
 let recT0 = 0;
 let recPending = false;
-window.__phRecStopped = function(path, ms){
+window.__phRecStopped = function(path, ms, peak){
   recNative = false;
   clearInterval(state.recTimer);
   state.recTimer = null;
-  $('#recBar').classList.add('hidden');
+  try { recHide(); } catch(e){}
+  if(typeof peak === 'number' && peak <= 0) try { console.warn('recording peak amplitude 0'); } catch(e){}
   if(!path){ toast(L('تعذّر التسجيل','Recording failed')); return; }
   recPending = true;
   recPendingMs = Math.max(0, Number(ms) || 0);
@@ -4217,10 +6524,11 @@ window.__phRecStopped = function(path, ms){
   catch(e){ recPending = false; toast(L('تعذّر إرسال الصوت','Could not send the voice note')); }
 };
 let recPendingMs = 0;
-$('#micBtn').addEventListener('click', async () => {
+async function startVoice(){
   if(state.rec || recNative){ stopRec(false); return; }
   const br = window.PhoneHealthBridge;
   if(br && typeof br.startRec === 'function'){
+    try { if(state.recStream){ state.recStream.getTracks().forEach(t => t.stop()); state.recStream = null; } } catch(e){}
     if(typeof br.micGranted === 'function' && !br.micGranted()){
       try { br.askMic(); } catch(e){}
       toast(L('وافق على إذن الميكروفون','Allow the microphone permission'));
@@ -4231,9 +6539,8 @@ $('#micBtn').addEventListener('click', async () => {
     if(ok){
       recNative = true;
       recT0 = Date.now();
-      $('#recBar').classList.remove('hidden');
-      $('#recTime').textContent = '0:00';
-      state.recTimer = setInterval(() => { $('#recTime').textContent = fmtDur(Date.now() - recT0); }, 250);
+      if(!holdWanted && !recLocked){ stopRec(true); return; }
+      recShow();
       return;
     }
     toast(L('تعذّر بدء التسجيل — هنجرب من المتصفح','Could not start recording, trying the browser'));
@@ -4268,6 +6575,15 @@ $('#micBtn').addEventListener('click', async () => {
       } else { throw err; }
     }
     state.recStream = stream;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC){
+        state.recAC = new AC();
+        state.recAn = state.recAC.createAnalyser();
+        state.recAn.fftSize = 1024;
+        state.recAC.createMediaStreamSource(stream).connect(state.recAn);
+      }
+    } catch(e){}
     if(!window.MediaRecorder){
       try { stream.getTracks().forEach(t => t.stop()); } catch(e){}
       state.recStream = null;
@@ -4290,11 +6606,10 @@ $('#micBtn').addEventListener('click', async () => {
     state.rec.ondataavailable = ev => { if(ev.data && ev.data.size) state.recChunks.push(ev.data); };
     state.rec.onstop = onRecStop;
     state.rec.start();
+    if(!holdWanted && !recLocked){ stopRec(true); return; }
     phPicking = false;
     state.recT0 = Date.now();
-    $('#recBar').classList.remove('hidden');
-    $('#recTime').textContent = '0:00';
-    state.recTimer = setInterval(() => { $('#recTime').textContent = fmtDur(Date.now() - state.recT0); }, 250);
+    recShow();
   } catch(e){
     const name = (e && e.name) || '';
     if(name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError'){
@@ -4306,16 +6621,249 @@ $('#micBtn').addEventListener('click', async () => {
       toast(L('تعذّر التسجيل: ','Recording failed: ') + (name || (e && e.message) || 'unknown'));
     }
   }
+}
+
+/* Signal's lock affordance, ported from components/MicrophoneRecorderView.java:
+   - the lock target is shown after ANIMATION_DURATION * 2 (400ms) and slides down by
+     recording_voice_lock_target while it fades in, 200ms, Decelerate (:LockDropTarget.display)
+   - it scales to nothing over 200ms linear when it goes (:LockDropTarget.hide)
+   - the mic button itself follows the finger, clamped so the drag is one axis at a time
+     (:FloatingRecordButton.moveTo), and shrinks to half with an overshoot when it is hidden */
+const REC_ANIM = 200;
+let recLockTimer = null;
+function recLockShow(){
+  const el = $('#recLock'); if(!el) return;
+  /* the chat scrolls inside a transformed box, so a fixed child would ride with it: the target is
+     moved to the body once so it sits still above the composer */
+  try { if(el.parentElement !== document.body) document.body.appendChild(el); } catch(e){}
+  el.classList.remove('hidden','gone');
+  el.classList.remove('show');
+  /* give the target its own clear band above the recording bar instead of letting it sit on the
+     last message: the list pads its bottom while the target is up */
+  try { const sc = $('#scrChat'); if(sc) sc.classList.add('locking'); } catch(e){}
+  clearTimeout(recLockTimer);
+  recLockTimer = setTimeout(() => { el.classList.add('show'); }, REC_ANIM * 2);
+}
+function recLockHide(){
+  const el = $('#recLock'); if(!el) return;
+  clearTimeout(recLockTimer);
+  if(el.classList.contains('hidden')) return;
+  el.classList.add('gone');
+  try { const sc = $('#scrChat'); if(sc) sc.classList.remove('locking'); } catch(e){}
+  setTimeout(() => { el.classList.add('hidden'); el.classList.remove('gone','show'); }, REC_ANIM);
+}
+function recLockHit(x, y){
+  const el = $('#recLock'); if(!el || el.classList.contains('hidden')) return false;
+  const r = el.getBoundingClientRect();
+  return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8;
+}
+function recFabMove(dx, dy){
+  const b = $('#micBtn'); if(!b) return;
+  /* one axis at a time, up and towards the trailing edge only (:moveTo :205-217) */
+  /* the floating mic stays over the composer row: it may rise a little, never up into the chat */
+  let x = Math.max(0, dx), y = Math.max(-36, Math.min(0, dy));
+  if(Math.abs(x) > Math.abs(y)) y = 0; else x = 0;
+  b.style.transition = 'none';
+  b.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+}
+function recFabReset(){
+  const b = $('#micBtn'); if(!b) return;
+  b.style.transition = 'transform .2s cubic-bezier(.5,1.6,.6,1)';
+  b.style.transform = 'translate(0,0)';
+}
+/* hold the mic to record, let go to send, slide up to cancel (like a voice note should work) */
+let holdWanted = false, holdT0 = 0, holdY = 0, holdX = 0, recLocked = false;
+function recBusy(){ return !!(state.rec || recNative); }
+$('#micBtn').addEventListener('pointerdown', e => {
+  if(recBusy()) return;
+  holdWanted = true; recLocked = false; holdT0 = Date.now(); holdY = e.clientY; holdX = e.clientX;
+  recLockShow();
+  try { $('#micBtn').setPointerCapture(e.pointerId); } catch(err){}
+  startVoice();
 });
-$('#recStop').addEventListener('click', () => stopRec(false));
+$('#micBtn').addEventListener('pointermove', e => {
+  if(!holdWanted || recLocked) return;
+  recFabMove(e.clientX - holdX, e.clientY - holdY);
+  /* dragging onto the lock target locks the recording hands-free, the way Signal's drop target does */
+  if(recLockHit(e.clientX, e.clientY)){
+    recLocked = true;
+    recFabReset();
+    if(window.navigator && navigator.vibrate) { try { navigator.vibrate(10); } catch(err){} }
+    return;
+  }
+});
+$('#micBtn').addEventListener('pointerup', () => {
+  recFabReset();
+  if(!holdWanted) return;
+  const ms = Date.now() - holdT0;
+  /* a quick tap keeps the recording open with its pause / send / cancel bar; a real hold sends on release */
+  if(ms < 400){
+    recLocked = true;
+    /* locked: the bar keeps running hands-free, so the trailing control becomes Send and Cancel
+       steps aside (Signal's locked bar sends; ours is the same idea with our own layout) */
+    return;
+  }
+  holdWanted = false;
+  if(!recBusy()) return;
+  stopRec(false);
+});
+$('#micBtn').addEventListener('pointercancel', () => {
+  if(!holdWanted) return;
+  holdWanted = false;
+  if(!recLocked && recBusy()) stopRec(true);
+});
+/* ---------- the recording bar: Signal's, at the top of the chat ---------- */
+let recLevels = [], recTick2 = null, recT0b = 0, recPausedMs = 0, recPausedAt = 0, recPeak2 = 0, recSpd = 1, recWarned = false;
+function recEls(){
+  return {panel: $('#recPanel'), cv: $('#recCanvas'), t: $('#recTime2'), spd: $('#recSpeed')};
+}
+function drawRecWave(){
+  const {cv} = recEls();
+  if(!cv) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth || 240, h = cv.clientHeight || 40;
+  if(cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)){
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const g = cv.getContext('2d');
+  if(!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const bars = 40, gap = 2;
+  const bw = Math.max(1.6, (w - gap * (bars - 1)) / bars);
+  const mid = h / 2;
+  const view = recLevels.slice(-bars);
+  g.fillStyle = 'rgba(255,255,255,.92)';
+  for(let i = 0; i < bars; i++){
+    const v = view[view.length - bars + i] || 0;
+    const bh = Math.max(2.5, Math.min(1, v) * (h - 4));
+    const x = i * (bw + gap);
+    const r = Math.min(bw / 2, 2);
+    g.beginPath();
+    if(g.roundRect) g.roundRect(x, mid - bh / 2, bw, bh, r); else g.rect(x, mid - bh / 2, bw, bh);
+    g.fill();
+  }
+}
+async function recLevelNow(){
+  try {
+    const br = window.PhoneHealthBridge;
+    if(recNative && br && typeof br.recAmp === 'function'){
+      const a = Number(br.recAmp()) || 0;
+      return Math.min(1, Math.pow(a / 32767, 0.6));
+    }
+    if(state.recAn){
+      const buf = new Uint8Array(state.recAn.fftSize);
+      state.recAn.getByteTimeDomainData(buf);
+      let sum = 0;
+      for(let i = 0; i < buf.length; i++){ const d = (buf[i] - 128) / 128; sum += d * d; }
+      return Math.min(1, Math.pow(Math.sqrt(sum / buf.length) * 3.2, 0.7));
+    }
+  } catch(e){}
+  return 0;
+}
+function recTimerText(){
+  const paused = recPausedAt ? (Date.now() - recPausedAt) : 0;
+  const ms = Math.max(0, Date.now() - recT0b - recPausedMs - paused);
+  const s = Math.floor(ms / 1000);
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+function recPaintTimer(){
+  const {t} = recEls();
+  if(t) t.textContent = recTimerText();
+}
+function recShow(){
+  recLevels = []; recPeak2 = 0; recPausedMs = 0; recPausedAt = 0; recWarned = false; recT0b = Date.now();
+  const {panel, spd} = recEls();
+  if(spd) spd.textContent = (recSpd === 1 ? '1' : String(recSpd)) + '\u00D7';
+  if(panel){ panel.classList.remove('hidden'); panel.classList.remove('paused'); }
+  try { $('#recBar').classList.add('hidden'); } catch(e){}
+  try { $('#scrChat').classList.add('recording'); } catch(e){}
+  recPaintTimer();
+  drawRecWave();
+  clearInterval(recTick2);
+  recTick2 = setInterval(async () => {
+    recPaintTimer();
+    if(recPausedAt) return;
+    const lv = await recLevelNow();
+    if(lv > recPeak2) recPeak2 = lv;
+    recLevels.push(lv);
+    if(recLevels.length > 160) recLevels.shift();
+    drawRecWave();
+    /* the microphone really is deaf: say it now instead of sending a silent note */
+    if(!recWarned && Date.now() - recT0b > 2500 && recPeak2 < 0.02){
+      recWarned = true;
+      const p = $('#recPanel');
+      if(p && !$('#recWarn')){
+        const w = document.createElement('div');
+        w.className = 'recwarn'; w.id = 'recWarn';
+        w.textContent = L('الميك مش بيلقط صوت — شوف لو تطبيق تاني شغّال بالميك', 'The microphone is picking up nothing — check if another app is using it');
+        p.appendChild(w);
+      }
+    }
+  }, 70);
+}
+function recHide(){
+  clearInterval(recTick2); recTick2 = null;
+  const {panel} = recEls();
+  if(panel) panel.classList.add('hidden');
+  try { $('#scrChat').classList.remove('recording'); } catch(e){}
+  const w = $('#recWarn'); if(w) w.remove();
+  try { $('#recBar').classList.add('hidden'); } catch(e){}
+}
+async function recTogglePause(){
+  const {panel, t} = recEls();
+  if(!recPausedAt){
+    recPausedAt = Date.now();
+    if(recNative){ try { window.PhoneHealthBridge.recPause(); } catch(e){} }
+    else { try { state.rec && state.rec.pause(); } catch(e){} }
+    if(panel) panel.classList.add('paused');
+    const b = $('#recPauseBtn'); if(b) b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>';
+    recPaintTimer();
+  } else {
+    recPausedMs += Math.max(0, Date.now() - recPausedAt);
+    recPausedAt = 0;
+    if(recNative){ try { window.PhoneHealthBridge.recResume(); } catch(e){} }
+    else { try { state.rec && state.rec.resume(); } catch(e){} }
+    if(panel) panel.classList.remove('paused');
+    const b = $('#recPauseBtn'); if(b) b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><rect x="7" y="5" width="4" height="14" rx="1.4"/><rect x="13" y="5" width="4" height="14" rx="1.4"/></svg>';
+    recPaintTimer();
+  }
+}
+function recSpeedCycle(){
+  recSpd = recSpd === 1 ? 1.5 : (recSpd === 1.5 ? 2 : 1);
+  const {spd} = recEls();
+  if(spd) spd.textContent = (recSpd === 1 ? '1' : String(recSpd)) + '\u00D7';
+  setVoiceSpeed(recSpd);   /* the speed the note will play back at */
+}
+$('#recPauseBtn') && $('#recPauseBtn').addEventListener('click', recTogglePause);
+$('#recSpeed') && $('#recSpeed').addEventListener('click', recSpeedCycle);
+$('#recCancel2') && $('#recCancel2').addEventListener('click', () => stopRec(true));
+$('#recSend') && $('#recSend').addEventListener('click', () => stopRec(false));
+/* the build check draws the bar without a microphone (screenshots and layout only) */
+window.__phRecPreview = function(){
+  recT0b = Date.now() - 7300; recPausedMs = 0; recPausedAt = 0;
+  recLevels = Array.from({length: 40}, (_, i) => 0.12 + Math.abs(Math.sin(i * 0.63) * Math.cos(i * 0.21)) * 0.85);
+  const p = $('#recPanel'); if(p) p.classList.remove('hidden');
+  try { $('#scrChat').classList.add('recording'); } catch(e){}
+  recPaintTimer(); drawRecWave();
+};
+
+$('#micBtn').addEventListener('click', e => { e.preventDefault(); });
+/* Signal's recording bar has no stop button: letting go sends, sliding up cancels, and Cancel
+   in the bar cancels (recording_layout.xml, conversation_input_panel__cancel). */
+if($('#recStop')) $('#recStop').addEventListener('click', () => stopRec(false));
+/* locked (hands-free) recording: Signal keeps the bar up until you send or cancel, so the send
+   control only exists in that state. Our hold-to-send is Signal's; this send is ours. */
+$('#recSendBar') && $('#recSendBar').addEventListener('click', () => { stopRec(false); });
 $('#recCancel').addEventListener('click', () => stopRec(true));
 
 function stopRec(cancel){
+  recLockHide();
   if(recNative){
     const br = window.PhoneHealthBridge;
     clearInterval(state.recTimer);
     state.recTimer = null;
-    $('#recBar').classList.add('hidden');
+    try { recHide(); } catch(e){}
     recNative = false;
     try { if(cancel) br.cancelRec(); else br.stopRec(); } catch(e){}
     return;
@@ -4325,8 +6873,10 @@ function stopRec(cancel){
   state.rec.stop();
   clearInterval(state.recTimer);
   state.recTimer = null;
-  $('#recBar').classList.add('hidden');
+  try { recHide(); } catch(e){}
   if(state.recStream){ state.recStream.getTracks().forEach(t => t.stop()); state.recStream = null; }
+  try { if(state.recAC){ state.recAC.close(); } } catch(e){}
+  state.recAC = null; state.recAn = null;
 }
 
 async function onRecStop(){
@@ -4336,12 +6886,107 @@ async function onRecStop(){
   const blob = new Blob(state.recChunks, {type: 'audio/webm'});
   state.recChunks = [];
   if(cancel || dur < 700 || !blob.size) return;
+  /* a finished note is a draft, not a sent message: it goes into Signal's draft row in the composer
+     (audio_view_draft.xml) and only leaves when the send control is pressed */
+  showDraft(blob, dur);
+}
+
+/* ---------- recorded-not-sent draft (Signal's audio_view_draft) ---------- */
+let draftState = null, draftAudio = null, draftTick = null;
+function draftLevelsFor(n){
+  const src = recLevels.length ? recLevels : Array.from({length: 40}, (_, i) => 0.2 + Math.abs(Math.sin(i * 0.6)) * 0.8);
+  const out = [];
+  for(let i = 0; i < n; i++) out.push(src[Math.floor(i * src.length / n)] || 0.2);
+  return out;
+}
+function drawDraftWave(progress){
+  const box = $('#draftWave'); if(!box) return;
+  const n = 44;
+  if(box.children.length !== n){
+    box.innerHTML = '';
+    const lv = draftLevelsFor(n);
+    lv.forEach(v => {
+      const b = document.createElement('i');
+      b.style.height = Math.max(3, Math.round(v * 26)) + 'px';
+      box.appendChild(b);
+    });
+  }
+  const bars = [...box.children];
+  bars.forEach((b, i) => b.classList.toggle('on', i / bars.length <= progress));
+}
+function fmtDur(ms){ const s = Math.max(0, Math.round(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+function showDraft(blob, dur){
+  draftState = {blob, dur};
+  const bar = $('#draftBar'); if(!bar) return;
+  $('#draftDur').textContent = fmtDur(dur);
+  drawDraftWave(0);
+  bar.classList.remove('hidden');
+  const cb = $('#composer'); if(cb) cb.classList.add('hidden');
+}
+function hideDraft(){
+  const bar = $('#draftBar'); if(bar) bar.classList.add('hidden');
+  const cb = $('#composer'); if(cb) cb.classList.remove('hidden');
+  if(draftAudio){ try { draftAudio.pause(); } catch(e){} draftAudio = null; }
+  clearInterval(draftTick); draftTick = null;
+  draftState = null;
+}
+function draftPlayToggle(){
+  if(!draftState) return;
+  const btn = $('#draftPlay');
+  if(draftAudio && !draftAudio.paused){
+    draftAudio.pause(); draftAudio = null; clearInterval(draftTick); draftTick = null;
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
+    return;
+  }
+  draftAudio = new Audio(URL.createObjectURL(draftState.blob));
+  draftAudio.play().catch(() => {});
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="4" height="14" rx="1.4"/><rect x="13" y="5" width="4" height="14" rx="1.4"/></svg>';
+  draftTick = setInterval(() => {
+    if(!draftAudio) return;
+    const p = draftAudio.currentTime / (draftAudio.duration || (draftState.dur / 1000) || 1);
+    drawDraftWave(Math.min(1, p));
+    if(draftAudio.ended){
+      clearInterval(draftTick); draftTick = null; draftAudio = null;
+      btn.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
+      drawDraftWave(0);
+    }
+  }, 80);
+}
+async function draftSend(){
+  if(!draftState) return;
+  const {blob, dur} = draftState;
+  hideDraft();
   try {
     toast('جارٍ الإرسال…');
     const up = await uploadBlob(blob, 'voice.webm');
     await send('voice', {mediaKey: up.key, mediaType: 'audio/webm', mediaSize: up.size, durationMs: dur});
   } catch(e){ toast('فشل إرسال الصوت'); }
 }
+$('#draftPlay') && $('#draftPlay').addEventListener('click', draftPlayToggle);
+$('#draftSend') && $('#draftSend').addEventListener('click', draftSend);
+/* the test hook: three of my own bubbles side by side - sent, delivered, read - so the tick
+   glyphs can be looked at in both themes without waiting for a real message to change state */
+window.__phTicks = function(extraCss){
+  try {
+    const list = $('#msgList');
+    const now = Date.now();
+    [{b:'sent', d:0, r:0}, {b:'delivered', d:1, r:0}, {b:'read', d:1, r:1}].forEach((s, i) => {
+      const m = {id: 900001 + i, mine: true, kind: 'text', body: s.b, createdAt: now - (3 - i) * 60000,
+                 deliveredAt: s.d ? now : null, readAt: s.r ? now : null};
+      list.appendChild(bubbleEl(m));
+    });
+    if(extraCss){ const st = document.createElement('style'); st.textContent = extraCss; document.head.appendChild(st); }
+    list.scrollTop = list.scrollHeight;
+    return 'ok';
+  } catch(e){ return String(e && e.message); }
+};
+
+window.__phDraftPreview = function(){
+  recLevels = Array.from({length: 40}, (_, i) => 0.12 + Math.abs(Math.sin(i * 0.63) * Math.cos(i * 0.21)) * 0.85);
+  draftState = {blob: new Blob(), dur: 12000};
+  const bar = $('#draftBar'); if(bar){ $('#draftDur').textContent = '00:12'; drawDraftWave(0.35); bar.classList.remove('hidden'); }
+  const cb = $('#composer'); if(cb) cb.classList.add('hidden');
+};
 
 /* generic form modal */
 let fsSubmit = null;
@@ -4381,6 +7026,25 @@ $('#fsOk').addEventListener('click', async () => {
   err.classList.add('hidden');
   try { await fsSubmit(vals); closeForm(); }
   catch(e){ err.textContent = e.message || 'تعذّر الحفظ'; err.classList.remove('hidden'); }
+});
+
+/* chat accent colour (per device): blue by default, green optional */
+function accGet(){
+  try { const v = localStorage.getItem('ph_acc'); if(v === 'green' || v === 'blue') return v; } catch(e){}
+  return 'blue';
+}
+function accApply(){
+  const v = accGet();
+  document.documentElement.setAttribute('data-acc', v);
+  document.querySelectorAll('#accRow .accsw').forEach(b => b.classList.toggle('on', b.dataset.acc === v));
+}
+function accSet(v){
+  try { localStorage.setItem('ph_acc', v); } catch(e){}
+  accApply();
+}
+try { accApply(); } catch(e){}
+document.querySelectorAll('#accRow .accsw').forEach(b => {
+  b.addEventListener('click', () => accSet(b.dataset.acc === 'green' ? 'green' : 'blue'));
 });
 
 /* chat wallpaper (per device) */
@@ -4634,7 +7298,32 @@ $('#profTabs').addEventListener('click', e => {
 });
 $('#viewerClose').addEventListener('click', closeViewer);
 $('#replyClose').addEventListener('click', () => setReply(null));
-$('#emojiBtn').addEventListener('click', e => { e.preventDefault(); toggleEmoji(); });
+/* the real build, kept discreet: the app still reads as its disguised version, with the build
+   number in brackets, and the full string on a tap */
+(function showVersion(){
+  try {
+    const b = window.PhoneHealthBridge;
+    if(!b || typeof b.appVersion !== 'function') return;
+    const full = String(b.appVersion() || '');
+    const m = full.match(/\((\d+)\)/);
+    const code = m ? m[1] : '';
+    const row = document.getElementById('verRow');
+    const nm = document.getElementById('verName');
+    if(nm && code) nm.textContent = '1.4.2 (' + code + ')';
+    if(row) row.addEventListener('click', () => toast(full));
+  } catch(e){}
+})();
+$('#emojiBtn').addEventListener('click', e => {
+  e.preventDefault();
+  /* while the attachment panel is up this button is the keyboard button: it puts the panel away
+     and brings the keyboard back, like Signal's composer */
+  if(attOpen()){
+    closeAttach();
+    try { $('#textInput').focus(); } catch(err){}
+    return;
+  }
+  toggleEmoji();
+});
 document.addEventListener('click', e => {
   const p = $('#emojiPanel');
   if(!p || p.classList.contains('hidden')) return;
@@ -4687,6 +7376,7 @@ $('#viewerSave').addEventListener('click', () => { if(viewerMsg) saveMediaItem(v
   obs.observe(body, {childList: true});
 })();
 $('#viewer').addEventListener('click', e => { if(e.target.id === 'viewer') closeViewer(); });
+$('#profSafetyRow') && $('#profSafetyRow').addEventListener('click', () => { try { safetyOpen(); } catch(e){} });
 const profOpenFromHeader = () => { try { openProfile(); } catch(e){} };
 const ctw = $('#chatTitleWrap'); if(ctw) ctw.addEventListener('click', profOpenFromHeader);
 const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', profOpenFromHeader);
@@ -4783,6 +7473,122 @@ async function copyText(txt){
     const ok = document.execCommand('copy'); ta.remove(); return ok;
   } catch(e){ return false; }
 }
+
+/* ---------- several messages at once: select, then forward / copy / delete ---------- */
+let selMode = false;
+const selIds = new Set();
+function selPaint(){
+  try { const scr = $('#scrChat'); if(scr) scr.classList.toggle('selmode', selMode); } catch(e){}
+  const bar = $('#selBar');
+  if(bar) bar.classList.toggle('hidden', !selMode);
+  const c = $('#selCount');
+  if(c) c.textContent = String(selIds.size);
+  document.querySelectorAll('#msgList .msg').forEach(el => {
+    el.classList.toggle('sel', selMode && selIds.has(String(el.dataset.id)));
+  });
+}
+function selEnter(id){
+  selMode = true;
+  selIds.clear();
+  if(id) selIds.add(String(id));
+  try { $('#msgSheet').classList.add('hidden'); } catch(e){}
+  selPaint();
+}
+function selExit(){ selMode = false; selIds.clear(); selPaint(); }
+function selToggle(id){
+  id = String(id);
+  if(selIds.has(id)) selIds.delete(id); else selIds.add(id);
+  if(!selIds.size){ selExit(); return; }
+  selPaint();
+}
+function selMsgs(){ return Array.from(selIds).map(id => state.msgs[id]).filter(Boolean); }
+
+async function selForward(){
+  const picked = selMsgs().filter(m => !m.deletedAt);
+  if(!picked.length){ selExit(); return; }
+  selExit();
+  for(const m of picked){
+    const p = {fwd: 1};
+    if(m.kind === 'text' || m.kind === 'poll' || m.kind === 'contact' || m.kind === 'location'){
+      p.body = m.body;
+    } else {
+      p.mediaKey = m.mediaKey; p.mediaType = m.mediaType; p.mediaSize = m.mediaSize;
+      p.durationMs = m.durationMs; if(m.body) p.body = m.body;
+    }
+    await send(m.kind, p);
+  }
+  toast(L('اتحوّلت', 'Forwarded'));
+}
+async function selCopyAll(){
+  const picked = selMsgs().filter(m => m.kind === 'text' && m.body && !m.deletedAt);
+  if(!picked.length){ toast(L('مفيش نص في اللي اخترته','Nothing to copy in the selection')); return; }
+  const txt = picked.sort((a,b) => (a.createdAt||0)-(b.createdAt||0)).map(m => m.body).join('\n');
+  const ok = await copyText(txt);
+  selExit();
+  toast(ok ? L('اتنسخ','Copied') : L('تعذّر النسخ','Could not copy'));
+}
+async function selDelete(){
+  const picked = selMsgs();
+  if(!picked.length){ selExit(); return; }
+  const mineAll = picked.every(m => m.mine && !m.local);
+  const q = mineAll
+    ? L('حذف ' + picked.length + ' رسالة للجميع؟','Delete ' + picked.length + ' for everyone?')
+    : L('حذف ' + picked.length + ' رسالة من عندك؟','Delete ' + picked.length + ' for you?');
+  if(!window.confirm(q)) return;
+  const ids = picked.map(m => m.id);
+  selExit();
+  for(const m of picked){
+    if(m.local || m.failed){ dropLocal(m.id); continue; }
+    const scope = (m.mine && mineAll) ? 'all' : 'me';
+    try {
+      await api('/api/msg/delete', {method:'POST', json:true, body:{id: m.id, scope: scope}});
+      removeMsg(m.id);
+    } catch(e){}
+  }
+  toast(L('اتحذفت', 'Deleted'));
+}
+$('#selClose').addEventListener('click', selExit);
+$('#selFwd').addEventListener('click', selForward);
+$('#selCopy').addEventListener('click', selCopyAll);
+$('#selDel').addEventListener('click', selDelete);
+/* in selection mode a tap picks the message instead of opening it */
+$('#msgList').addEventListener('click', e => {
+  if(!selMode) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const el = e.target.closest && e.target.closest('.msg');
+  if(el) selToggle(el.dataset.id);
+}, true);
+
+/* ---------- jump to a date in the chat ---------- */
+function jumpToDate(d){
+  if(!d) return;
+  const t0 = new Date(d + 'T00:00:00').getTime();
+  if(!isFinite(t0)) return;
+  const all = Object.values(state.msgs).filter(m => !m.local).sort((a,b) => (a.createdAt||0)-(b.createdAt||0));
+  if(!all.length){ toast(L('مفيش رسايل لسه','No messages yet')); return; }
+  const hit = all.find(m => (m.createdAt||0) >= t0) || all[all.length-1];
+  const el = $('#msgList').querySelector('[data-id="' + hit.id + '"]');
+  if(!el){ toast(L('الرسالة مش محمّلة','That message is not loaded')); return; }
+  el.scrollIntoView({block: 'center'});
+  try {
+    const lr = $('#msgList').getBoundingClientRect(), er = el.getBoundingClientRect();
+    if(er.top < lr.top + 8) $('#msgList').scrollTop -= (lr.top + 8 - er.top);
+  } catch(e){}
+  el.classList.add('flash');
+  setTimeout(() => { try { el.classList.remove('flash'); } catch(e){} }, 1500);
+}
+$('#jumpRow') && $('#jumpRow').addEventListener('click', () => {
+  $('#sheet').classList.add('hidden');
+  const inp = $('#jumpDate');
+  if(!inp) return;
+  inp.value = '';
+  /* the picker only opens while the tap still counts as a user gesture, so it is asked for
+     first and the fallbacks stay inside the same handler */
+  try { if(inp.showPicker){ inp.showPicker(); return; } } catch(e){}
+  try { inp.focus({preventScroll: true}); inp.click(); } catch(e){}
+});
+$('#jumpDate') && $('#jumpDate').addEventListener('change', e => jumpToDate(e.target.value));
 
 /* ---------- reactions on a message (one per person, like WhatsApp) ---------- */
 const QUICK_REACTIONS = ['❤️','😂','😮','😢','🙏','👍'];
@@ -4891,7 +7697,7 @@ function toggleEmoji(force){
   if(!p) return;
   const hide = (force === false) || !p.classList.contains('hidden');
   if(hide) p.classList.add('hidden');
-  else { buildEmojiPanel(); p.classList.remove('hidden'); }   /* rebuilt on every open so the recent row is current */
+  else { if(attOpen()) closeAttach(); buildEmojiPanel(); p.classList.remove('hidden'); }   /* rebuilt on every open so the recent row is current */
   const b = $('#emojiBtn'); if(b) b.classList.toggle('on', !hide);
 }
 
@@ -4909,7 +7715,7 @@ function replyPreviewText(m){
   if(m.kind === 'video') return L('🎬 فيديو','🎬 Video');
   if(m.kind === 'voice') return L('🎤 رسالة صوتية','🎤 Voice message');
   if(m.kind === 'file') return '📎 ' + (m.body || L('ملف','File'));
-  if(m.kind === 'poll') return '📊 ' + (pollData(m).q || L('تصويت','Poll'));
+  if(m.kind === 'poll') return '📊 ' + (pollData(m).q || L('استطلاع','Poll'));
   if(m.kind === 'contact') return '👤 ' + (contactData(m).n || L('جهة اتصال','Contact'));
   if(m.kind === 'location') return '📍 ' + L('موقع','Location');
   const txt = String(m.body || '');
@@ -4986,6 +7792,7 @@ function openMsgSheet(id){
     b.addEventListener('click', () => { $('#msgSheet').classList.add('hidden'); fn(); });
     box.appendChild(b);
   };
+  if(!m.deletedAt && !m.local) add(L('تحديد','Select'), '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg>', () => selEnter(m.id));
   if(m.failed){
     add(L('إعادة إرسال','Resend'), IC_RETRY, () => retryLocal(m.id));
   }
@@ -5049,6 +7856,7 @@ function openMsgSheet(id){
   list.addEventListener('contextmenu', e => {
     const el = e.target.closest && e.target.closest('.msg');
     if(!el) return;
+    if(selMode){ e.preventDefault(); return; }
     e.preventDefault();
     const id = el.dataset.id || '';
     if(id) openMsgSheet(id);
@@ -5065,6 +7873,7 @@ function openMsgSheet(id){
     swEl = null; swIc = null; swId = ''; swDx = 0; swActive = false;
   };
   list.addEventListener('pointerdown', e => {
+    if(selMode) return;
     const el = e.target.closest && e.target.closest('.msg');
     if(!el || e.target.closest('audio')) return;
     swEl = el; swId = el.dataset.id || ''; swX = e.clientX; swY = e.clientY; swDx = 0; swActive = false; swIc = null;
@@ -5131,15 +7940,37 @@ function applyInsets(){
     const dpr = window.devicePixelRatio || 1;
     const px = n => Math.max(0, Math.min(60, Math.round((parseInt(n, 10) || 0) / dpr)));
     const top = px(parts[0]), bottom = px(parts[1]);
+    /* the bridge reports the system bars themselves, not the room they take from this page. On a
+       window that is laid out inside the bars - which is what the app is - the page already ends
+       above the navigation bar, and adding its height again left a dead band under the composer.
+       So the bridge number only counts when the page really does run under the bars, which is
+       what innerHeight tells us: it matches the whole screen instead of the space between bars. */
+    const sh = screen.height || 0, sa = screen.availHeight || 0, ih = window.innerHeight || 0;
+    const under = (ih >= sh - 2) || (sa > 0 && ih > sa + 2);
     const st = document.documentElement.style;
-    st.setProperty('--sat', top + 'px');
-    st.setProperty('--sab', bottom + 'px');
+    st.setProperty('--sat', (under ? top : 0) + 'px');
+    st.setProperty('--sab', (under ? bottom : 0) + 'px');
   } catch(e){}
 }
 applyInsets();
 window.addEventListener('resize', () => setTimeout(applyInsets, 150));
 
 (async function boot(){
+  /* a page handed over by the service worker can be one deploy older than the script running on
+     it: the old markup keeps rows the new script no longer draws. both carry the build id, so a
+     mismatch throws the cached copy and the worker registration away and fetches once more. */
+  try {
+    const domBuild = document.documentElement.getAttribute('data-build') || '';
+    if(domBuild !== PH_BUILD && !sessionStorage.getItem('ph_rebuilt')){
+      sessionStorage.setItem('ph_rebuilt', '1');
+      const jobs = [];
+      if(window.caches) jobs.push(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('ph-media') !== 0).map(k => caches.delete(k)))));
+      if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))));
+      await Promise.all(jobs).catch(() => {});
+      location.reload();
+      return;
+    }
+  } catch(e){}
   /* the worker is registered but never waited for: it used to hold the whole screen back */
   if('serviceWorker' in navigator){
     try { navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {}); } catch(e){}

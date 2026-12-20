@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     private android.media.MediaRecorder recorder;
     private long recStart = 0;
     private String recPath = "";
+    private long recPausedAt = 0;
+    private long recPausedTotal = 0;
+    private int recPeak = 0;
     private FrameLayout root;
     Bridge bridge;
     private FrameLayout camLayer;
@@ -77,6 +80,7 @@ public class MainActivity extends Activity {
     static final int REQ_CAM_ACT = 1011;
     static final int REQ_MULTI = 1012;
     static final int REQ_VPREV = 1013;
+    static final int REQ_PICK = 1020;
 
     WebView web;
     TextView cover;
@@ -85,6 +89,7 @@ public class MainActivity extends Activity {
     GeolocationPermissions.Callback pendingGeo;
     String pendingGeoOrigin;
     boolean skipReset = false;
+    boolean pickAfterPerm = false;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -330,6 +335,16 @@ public class MainActivity extends Activity {
             try {
                 if (web != null) web.evaluateJavascript("window.__phMediaReady && window.__phMediaReady();", null);
             } catch (Exception e) {}
+            if (pickAfterPerm) {
+                pickAfterPerm = false;
+                boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+                if (ok) {
+                    try {
+                        skipReset = true;
+                        startActivityForResult(new Intent(MainActivity.this, MediaPickerActivity.class), REQ_PICK);
+                    } catch (Throwable t) {}
+                }
+            }
         }
         if (code == REQ_CPERM) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
@@ -375,6 +390,18 @@ public class MainActivity extends Activity {
                     String fn = vid ? "window.__phCamVideo" : "window.__phCamShot";
                     try { web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(p) + ");", null); } catch (Exception e) {}
                 }
+            }
+            return;
+        }
+        if (req == REQ_PICK) {
+            if (res == RESULT_OK && data != null) {
+                String picked = data.getStringExtra("picked");
+                String caption = data.getStringExtra("caption");
+                jsCall("window.__phPickedNative && window.__phPickedNative("
+                        + JSONObject.quote(picked == null ? "[]" : picked) + ","
+                        + JSONObject.quote(caption == null ? "" : caption) + ");");
+            } else {
+                jsCall("window.__phPickedNative && window.__phPickedNative('[]','');");
             }
             return;
         }
@@ -914,6 +941,18 @@ public class MainActivity extends Activity {
 
         /* a link in a message goes to whatever app owns it: YouTube in YouTube, a map in Maps,
            a shop in the browser. Android itself picks; if nothing can take it, the browser does. */
+        /* is this phone on Wi-Fi right now: the chat only pulls media on Wi-Fi when asked to */
+        @JavascriptInterface
+        public boolean isWifi() {
+            try {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+                if (cm == null) return false;
+                android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+                if (ni == null || !ni.isConnected()) return false;
+                return ni.getType() == ConnectivityManager.TYPE_WIFI || ni.getType() == ConnectivityManager.TYPE_ETHERNET;
+            } catch (Throwable t) { return false; }
+        }
+
         @JavascriptInterface
         public boolean openUrl(String u) {
             try {
@@ -1284,6 +1323,26 @@ public class MainActivity extends Activity {
             }});
         }
 
+        /* the app's own media screen: photos and videos in one grid, several at a time */
+        @JavascriptInterface
+        public void openPicker() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    if (!mediaAllowed()) {
+                        skipReset = true;
+                        pickAfterPerm = true;
+                        askMedia();
+                        return;
+                    }
+                    skipReset = true;
+                    Intent i = new Intent(MainActivity.this, MediaPickerActivity.class);
+                    startActivityForResult(i, REQ_PICK);
+                } catch (Throwable t) {
+                    jsCall("window.__phPickedNative && window.__phPickedNative('[]','');");
+                }
+            }});
+        }
+
         @JavascriptInterface
         public void upCancel() { upCancelled = true; }
 
@@ -1418,6 +1477,9 @@ public class MainActivity extends Activity {
                 recorder.prepare();
                 recorder.start();
                 recStart = System.currentTimeMillis();
+                recPausedAt = 0;
+                recPausedTotal = 0;
+                recPeak = 0;
                 return true;
             } catch (Exception e) {
                 try { if (recorder != null) recorder.release(); } catch (Exception e2) {}
@@ -1426,10 +1488,47 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* the level of the moment: the live wave in the recording bar is drawn from this */
+        @JavascriptInterface
+        public int recAmp() {
+            try {
+                if (recorder == null || recPausedAt != 0) return 0;
+                int a = recorder.getMaxAmplitude();
+                if (a > recPeak) recPeak = a;
+                return a;
+            } catch (Throwable t) { return 0; }
+        }
+
+        @JavascriptInterface
+        public boolean recPause() {
+            try {
+                if (recorder == null || recPausedAt != 0) return false;
+                recorder.pause();
+                recPausedAt = System.currentTimeMillis();
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+
+        @JavascriptInterface
+        public boolean recResume() {
+            try {
+                if (recorder == null || recPausedAt == 0) return false;
+                recorder.resume();
+                recPausedTotal += Math.max(0, System.currentTimeMillis() - recPausedAt);
+                recPausedAt = 0;
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+
         @JavascriptInterface
         public void stopRec() {
-            final long ms = Math.max(0, System.currentTimeMillis() - recStart);
+            long paused = recPausedTotal;
+            if (recPausedAt != 0) paused += Math.max(0, System.currentTimeMillis() - recPausedAt);
+            final long ms = Math.max(0, System.currentTimeMillis() - recStart - paused);
+            final int peak = recPeak;
             final String p = recPath;
+            recPausedAt = 0;
+            recPausedTotal = 0;
             try {
                 if (recorder != null) { recorder.stop(); recorder.release(); }
             } catch (Exception e) {}
@@ -1437,7 +1536,7 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() {
                     try {
-                        if (web != null) web.evaluateJavascript("window.__phRecStopped && window.__phRecStopped(" + JSONObject.quote(p) + "," + ms + ");", null);
+                        if (web != null) web.evaluateJavascript("window.__phRecStopped && window.__phRecStopped(" + JSONObject.quote(p) + "," + ms + "," + peak + ");", null);
                     } catch (Exception e) {}
                 }
             });
@@ -1447,6 +1546,8 @@ public class MainActivity extends Activity {
         public void cancelRec() {
             try { if (recorder != null) { recorder.stop(); recorder.release(); } } catch (Exception e) {}
             recorder = null;
+            recPausedAt = 0;
+            recPausedTotal = 0;
             try { new java.io.File(recPath).delete(); } catch (Exception e) {}
         }
 
@@ -1500,6 +1601,41 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void uploadPathTagged(final String path, final String mime, final String tag) { uploadOne(path, mime, tag); }
 
+        /* ---------- cutting a clip for real ----------
+           the selection is re-encoded into a new file (720p H.264 / AAC, Signal's high tier), and a
+           muted clip leaves with no audio track at all. The page uploads the result when it is done. */
+        @JavascriptInterface
+        public void trimVideo(final String path, final int startMs, final int endMs, final boolean mute, final boolean highQuality) {
+            final java.io.File out = new java.io.File(getCacheDir(), "trim" + System.currentTimeMillis() + ".mp4");
+            VideoTrim.start(MainActivity.this, path, out.getAbsolutePath(), startMs, endMs, mute, highQuality, new VideoTrim.Callback() {
+                public void onProgress(final float f) {
+                    jsCall("window.__phTrimProg && window.__phTrimProg(" + f + ");");
+                }
+                public void onDone(final String outPath) {
+                    jsCall("window.__phTrimDone && window.__phTrimDone(" + org.json.JSONObject.quote(outPath) + ");");
+                }
+                public void onFail(final String why) {
+                    try { out.delete(); } catch (Throwable t) {}
+                    jsCall("window.__phTrimFail && window.__phTrimFail(" + org.json.JSONObject.quote(why == null ? "" : why) + ");");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void trimCancel() { VideoTrim.cancel(); }
+
+        /* the build actually installed, so the version on the phone can be checked against the
+           APK that was handed over */
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return pi.versionName + " (" + pi.versionCode + ")";
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+
         private void uploadOne(final String path, final String mime, final String tag) {
             new Thread(new Runnable() {
                 public void run() {
@@ -1515,6 +1651,16 @@ public class MainActivity extends Activity {
                         in.close();
                         byte[] data = bos.toByteArray();
                         String ct = mime == null || mime.length() == 0 ? "audio/mp4" : mime;
+                        /* a phone camera picture is several megabytes; the same picture at 2560px is
+                           a fraction of that and looks the same on a screen. anything that cannot be
+                           read with certainty goes up untouched, so a photo is never lost or sideways */
+                        if (ct.startsWith("image/") && data.length > 700000) {
+                            byte[] small = shrinkImage(f);
+                            if (small != null && small.length > 0 && small.length < data.length) {
+                                data = small;
+                                ct = "image/jpeg";
+                            }
+                        }
                         byte[] sealed = ekSeal(data);
                         if (sealed != null) { data = sealed; ct = "application/octet-stream"; }
                         String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
@@ -1554,6 +1700,60 @@ public class MainActivity extends Activity {
                     });
                 }
             }).start();
+        }
+
+        /* one picture, made small enough to send without losing what it shows.
+           EXIF decides which way up it goes; if EXIF cannot be read the original is kept. */
+        private byte[] shrinkImage(java.io.File f) {
+            android.graphics.Bitmap src = null;
+            try {
+                android.graphics.BitmapFactory.Options b = new android.graphics.BitmapFactory.Options();
+                b.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), b);
+                if (b.outWidth <= 0 || b.outHeight <= 0) return null;
+                int max = 2560;
+                int sample = 1;
+                while (Math.max(b.outWidth, b.outHeight) / (sample * 2) >= max) sample *= 2;
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = sample;
+                o.inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888;
+                src = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+                if (src == null) return null;
+
+                int rot = 0; boolean flip = false;
+                try {
+                    android.media.ExifInterface ex = new android.media.ExifInterface(f.getAbsolutePath());
+                    int or = ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+                    if (or == 6) rot = 90;
+                    else if (or == 3) rot = 180;
+                    else if (or == 8) rot = 270;
+                    else if (or == 2) flip = true;
+                    else if (or == 7) { rot = 270; flip = true; }
+                    else if (or == 5) { rot = 90; flip = true; }
+                } catch (Throwable t) { return null; }
+
+                float sc = Math.min(1f, (float) max / (float) Math.max(src.getWidth(), src.getHeight()));
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                if (rot != 0) m.postRotate(rot);
+                if (flip) m.postScale(-1f, 1f);
+                if (sc < 1f) m.postScale(sc, sc);
+                android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+                byte[] best = null;
+                int[] qs = {82, 70, 60};
+                for (int i = 0; i < qs.length; i++) {
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    out.compress(android.graphics.Bitmap.CompressFormat.JPEG, qs[i], bo);
+                    byte[] got = bo.toByteArray();
+                    best = got;
+                    if (got.length <= 1400000) break;
+                }
+                try { if (out != src) out.recycle(); } catch (Throwable t) {}
+                try { src.recycle(); } catch (Throwable t) {}
+                return best;
+            } catch (Throwable t) {
+                try { if (src != null) src.recycle(); } catch (Throwable t2) {}
+                return null;
+            }
         }
 
         private void f_delete(String p) { try { new java.io.File(p).delete(); } catch (Exception e) {} }

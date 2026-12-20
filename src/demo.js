@@ -11,6 +11,11 @@
   var msgs = [
     {id: 91, mine: false, kind: 'text', body: 'الرسالة دي للعرض بس 😄', createdAt: now - 900000, deliveredAt: now - 890000, readAt: now - 880000},
     {id: 92, mine: true, kind: 'text', body: 'تمام، دي نسخة تجريبية مش الشات الحقيقي 👍', createdAt: now - 840000, deliveredAt: now - 830000, readAt: now - 820000},
+    {id: 951, mine: false, kind: 'image', mediaKey: 'm/demo-img', mediaType: 'image/jpeg', mediaSize: 386000, createdAt: now - 837000},
+    {id: 952, mine: false, kind: 'image', mediaKey: 'm/demo-img2', mediaType: 'image/jpeg', mediaSize: 412000, createdAt: now - 836000},
+    {id: 953, mine: true, kind: 'image', mediaKey: 'm/demo-img3', mediaType: 'image/jpeg', mediaSize: 398000, createdAt: now - 835500, deliveredAt: now - 835000, readAt: now - 834000},
+    {id: 950, mine: false, kind: 'voice', mediaKey: 'm/demo-voice', mediaType: 'audio/mp4', mediaSize: 41200, durationMs: 14000, createdAt: now - 838000, deliveredAt: now - 837000},
+    {id: 921, mine: true, kind: 'text', body: 'ده مثال لرسالة محوّلة', createdAt: now - 835000, deliveredAt: now - 834000, readAt: now - 833000, fwd: 1},
     {id: 93, mine: false, kind: 'text', body: 'استخدم الإيموجي من الزرار اللي جنب خانة الكتابة 🎉🔥', createdAt: now - 600000, deliveredAt: now - 590000},
     {id: 94, mine: true, kind: 'text', body: 'وجرب الرد على رسالة معينة، الاقتباس بيبان فوق ✨', createdAt: now - 560000, deliveredAt: now - 550000, replyTo: 93,
       reply: {id: 93, kind: 'text', body: 'استخدم الإيموجي من الزرار اللي جنب خانة الكتابة 🎉🔥', mine: false, deleted: false}},
@@ -20,7 +25,10 @@
       createdAt: now - 240000, votes: [2, 1, 0, 1], myVotes: [0, 3], myVote: 0},
     {id: 97, mine: false, kind: 'contact', body: JSON.stringify({n: 'أمون', p: '+201000000000'}), createdAt: now - 180000},
     {id: 98, mine: true, kind: 'location', body: JSON.stringify({lat: 30.04442, lng: 31.23571, acc: 22}), createdAt: now - 120000},
-    {id: 99, mine: false, kind: 'file', body: 'فاتورة_النت.pdf', mediaKey: 'demo-file', mediaType: 'application/pdf', mediaSize: 284000, createdAt: now - 60000}
+    {id: 99, mine: false, kind: 'file', body: 'فاتورة_النت.pdf', mediaKey: 'demo-file', mediaType: 'application/pdf', mediaSize: 284000, createdAt: now - 60000},
+    {id: 1000, mine: true, kind: 'text', body: 'وصلت الرسالة؟', createdAt: now - 40000},
+    {id: 1001, mine: true, kind: 'text', body: 'بعتلك الصورة', createdAt: now - 30000, deliveredAt: now - 29000},
+    {id: 1002, mine: true, kind: 'text', body: 'تمام، شوفتها', createdAt: now - 20000, deliveredAt: now - 19000, readAt: now - 18000}
   ];
 
   function json(obj, status){
@@ -36,6 +44,34 @@
   function presence(){ return {online: true, lastSeen: Date.now() - 2000, seenRecently: true, alarmSeen: 0}; }
 
   window.__phDemo = true;
+  /* the demo's pictures live in the same media cache the real app reads, so the <img> loader
+     (which never goes through the patched fetch) finds them exactly as it would find a real one */
+  function demoSvg(key){
+    var seed = 0; for(var k = 0; k < key.length; k++) seed = (seed * 31 + key.charCodeAt(k)) % 360;
+    var h1 = seed, h2 = (seed + 60) % 360, h3 = (seed + 140) % 360;
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">'
+      + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="hsl(' + h1 + ',55%,32%)"/><stop offset="0.55" stop-color="hsl(' + h2 + ',55%,45%)"/>'
+      + '<stop offset="1" stop-color="hsl(' + h3 + ',65%,62%)"/></linearGradient></defs>'
+      + '<rect width="900" height="1200" fill="url(#g)"/>'
+      + '<circle cx="250" cy="330" r="150" fill="#ffffff" opacity="0.25"/>'
+      + '<circle cx="640" cy="760" r="220" fill="#000000" opacity="0.18"/>'
+      + '<path d="M0 1000 L300 760 L520 980 L720 800 L900 980 L900 1200 L0 1200 Z" fill="#000000" opacity="0.35"/>'
+      + '<text x="60" y="140" fill="#ffffff" opacity="0.75" font-family="sans-serif" font-size="54">' + key + '</text>'
+      + '</svg>';
+  }
+  window.__phDemoMedia = function(key){
+    if(String(key).indexOf('img') > -1) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(demoSvg(key));
+    return null;
+  };
+  try {
+    if(window.caches) caches.open('ph-media-v1').then(function(c){
+      ['m/demo-img', 'm/demo-img2', 'm/demo-img3'].forEach(function(k){
+        c.put('/api/media/' + k, new Response(demoSvg(k), {status: 200, headers: {'content-type': 'image/svg+xml'}}));
+      });
+    }).catch(function(){});
+  } catch(e){}
+
   var realFetch = window.fetch ? window.fetch.bind(window) : null;
 
   window.fetch = function(input, init){
@@ -49,10 +85,29 @@
       return realFetch ? realFetch(input, init) : Promise.reject(new Error('no network in demo'));
     }
 
+    if(path.indexOf('/api/media/') === 0 && path.indexOf('voice') > -1){
+      /* a real little wav, so the wave in the bubble is read from sound, not drawn from nothing */
+      var rate = 8000, secs = 3, n = rate * secs;
+      var buf = new ArrayBuffer(44 + n * 2), dv = new DataView(buf);
+      var w = function(off, str){ for(var i = 0; i < str.length; i++) dv.setUint8(off + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt ');
+      dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+      dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+      w(36, 'data'); dv.setUint32(40, n * 2, true);
+      for(var i2 = 0; i2 < n; i2++){
+        var t = i2 / rate;
+        var env = 0.25 + 0.75 * Math.abs(Math.sin(t * 2.1)) * (0.5 + 0.5 * Math.sin(t * 7.3));
+        var v = Math.sin(2 * Math.PI * 190 * t) * 0.6 + Math.sin(2 * Math.PI * 420 * t) * 0.3;
+        dv.setInt16(44 + i2 * 2, Math.max(-1, Math.min(1, v * env)) * 26000, true);
+      }
+      return Promise.resolve(new Response(buf, {status: 200, headers: {'content-type': 'audio/wav'}}));
+    }
     if(path.indexOf('/api/media/') === 0){
+      var seed = 0; for(var k = 0; k < path.length; k++) seed = (seed * 31 + path.charCodeAt(k)) % 360;
+      var h1 = seed, h2 = (seed + 60) % 360, h3 = (seed + 140) % 360;
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200">'
         + '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-        + '<stop offset="0" stop-color="#0f4c5c"/><stop offset="0.55" stop-color="#2a9d8f"/><stop offset="1" stop-color="#e9c46a"/></linearGradient></defs>'
+        + '<stop offset="0" stop-color="hsl(' + h1 + ',55%,32%)"/><stop offset="0.55" stop-color="hsl(' + h2 + ',55%,45%)"/><stop offset="1" stop-color="hsl(' + h3 + ',65%,62%)"/></linearGradient></defs>'
         + '<rect width="900" height="1200" fill="url(#g)"/>'
         + '<circle cx="250" cy="330" r="150" fill="#ffffff" opacity="0.25"/>'
         + '<circle cx="640" cy="760" r="220" fill="#000000" opacity="0.18"/>'
@@ -100,6 +155,10 @@
       pv.myVotes = want; pv.myVote = want.length ? want[0] : -1;
       return Promise.resolve(json({ok: true, id: body.id, votes: pv.votes, myVotes: pv.myVotes}));
     }
+    if(path === '/api/safety'){
+      return json({mine: 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4', peer: 'ffeeddccbbaa99887766554433221100ffeeddcc',
+        number: '483920174655028391746550283917465502839174655028391746550283', peerName: 'Ammon'});
+    }
     if(path === '/api/msg/react'){
       var target = null;
       msgs.forEach(function(m){ if(m.id === body.id) target = m; });
@@ -135,4 +194,14 @@
 
   /* the app boots signed in when a token exists */
   try { localStorage.setItem('ph_t', 'demo-token-000000000'); localStorage.setItem('ph_purge', '0'); } catch(e){}
+  /* the demo build's stand-in for the phone's media store, so the + panel's recent row has
+     something in it when there is no native bridge. Production never sees this. */
+  window.__phDemoMedia = [
+    {id:'d1', mime:'image/jpeg', name:'IMG_2411.jpg', size:300000, date:1000, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%237bbf8e"/%3E%3Cstop offset="1" stop-color="%233f7a56"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'},
+    {id:'d2', mime:'image/jpeg', name:'IMG_2409.jpg', size:301000, date:999, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%23d9a26b"/%3E%3Cstop offset="1" stop-color="%238a5a33"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'},
+    {id:'d3', mime:'video/mp4', name:'VID_2408.mp4', size:302000, date:998, durationMs:12000, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%236f9ed8"/%3E%3Cstop offset="1" stop-color="%2333507f"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'},
+    {id:'d4', mime:'image/jpeg', name:'IMG_2406.jpg', size:303000, date:997, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%23c9a2d9"/%3E%3Cstop offset="1" stop-color="%236b3f8a"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'},
+    {id:'d5', mime:'image/jpeg', name:'IMG_2404.jpg', size:304000, date:996, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%23e0c96b"/%3E%3Cstop offset="1" stop-color="%238a7433"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'},
+    {id:'d6', mime:'video/mp4', name:'VID_2402.mp4', size:305000, date:995, durationMs:31000, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%238ad0d9"/%3E%3Cstop offset="1" stop-color="%2333707f"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'}
+  ];
 })();

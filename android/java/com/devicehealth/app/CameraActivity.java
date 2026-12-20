@@ -35,13 +35,18 @@ import java.util.List;
 /* the app's own camera screen, laid out like WhatsApp's: recent media strip, shutter row
    (flip / shutter / gallery), flash and close on top, and two tabs: video and photo. */
 public class CameraActivity extends Activity {
-    private static final int MODE_VIDEO = 0, MODE_PHOTO = 1;
 
     private SurfaceView surface;
     private Camera cam;
     private MediaRecorder rec;
     private int camId = 0;
-    private int mode = MODE_PHOTO;
+    /* one capture button, the way Signal's camera has it: tap = photo, hold = clip.
+       held is true while a finger is the only thing keeping the clip alive; locked is set when
+       the finger dragged far enough up to leave the clip running on its own. */
+    private boolean held = false, locked = false;
+    private ImageView shot;
+    private HorizontalScrollView strip;
+    private TextView lockChip;
     private boolean busy = false;
     private boolean finished = false;
     private boolean recording = false;
@@ -50,11 +55,16 @@ public class CameraActivity extends Activity {
     private String flashMode = Camera.Parameters.FLASH_MODE_OFF;
 
     private ImageView flashBtn;
+    private TextView timerBtn;          /* shutter delay: off -> 3s -> 10s, like Signal's timer */
+    private int timerSec = 0;
+    private android.view.ScaleGestureDetector scaleDet;
+    private int zoomMax = 0, zoomNow = 0;
+    private TextView zoomChip;
     private TextView diag;              /* long-press the flash icon to see the camera's own numbers */
     private int sensorDeg = 90;
+    private int prevW = 0, prevH = 0;   /* the preview size the surface was fitted to */
     private boolean frontCam = false;
     private String lastDiag = "";
-    private TextView tabVideo, tabPhoto;
     private TextView timer;
     private LinearLayout tabs;
     private long recT0 = 0;
@@ -97,6 +107,18 @@ public class CameraActivity extends Activity {
             public void onClick(View v) { finish(); }
         });
         top.addView(flashBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        timerBtn = new TextView(this);
+        timerBtn.setText("\u23F1");
+        timerBtn.setTextSize(15);
+        timerBtn.setTextColor(0xFFFFFFFF);
+        timerBtn.setGravity(Gravity.CENTER);
+        timerBtn.setBackground(circle(0x61000000));
+        timerBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { cycleTimer(); }
+        });
+        LinearLayout.LayoutParams tbp = new LinearLayout.LayoutParams(dp(36), dp(36));
+        tbp.leftMargin = dp(10);
+        top.addView(timerBtn, tbp);
         View spacer = new View(this);
         top.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
         top.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -115,7 +137,7 @@ public class CameraActivity extends Activity {
         frame.addView(diag, dlp);
 
         /* recent media strip, sitting just above the shutter row */
-        HorizontalScrollView strip = new HorizontalScrollView(this);
+        strip = new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
         LinearLayout thumbs = new LinearLayout(this);
         thumbs.setOrientation(LinearLayout.HORIZONTAL);
@@ -133,7 +155,7 @@ public class CameraActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74));
         rp.gravity = Gravity.BOTTOM;
-        rp.bottomMargin = dp(14);
+        rp.bottomMargin = dp(30);
         row.setLayoutParams(rp);
         row.setPadding(dp(22), 0, dp(22), 0);
 
@@ -145,11 +167,34 @@ public class CameraActivity extends Activity {
                 reopen();
             }
         });
-        ImageView shot = mkIcon(R.drawable.cam_shutter, 62, 62);
+        shot = mkIcon(R.drawable.cam_shutter, 62, 62);
         shot.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                if (mode == MODE_PHOTO) shootPhoto();
-                else { if (recording) stopVideo(); else startVideo(); }
+                if (recording) { held = false; locked = false; stopVideo(); return; }
+                countdownThenShoot();
+            }
+        });
+        shot.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) {
+                if (recording || busy) return true;
+                held = true; locked = false;
+                startVideo();
+                return true;
+            }
+        });
+        shot.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, android.view.MotionEvent ev) {
+                int a = ev.getActionMasked();
+                if (a == android.view.MotionEvent.ACTION_MOVE && recording && held && !locked
+                        && ev.getY() < -dp(70)) {
+                    locked = true;
+                    if (lockChip != null) lockChip.setVisibility(View.VISIBLE);
+                }
+                if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
+                    if (recording && held && !locked) stopVideo();
+                    held = false;
+                }
+                return false;
             }
         });
         ImageView gallery = mkCircleIcon(R.drawable.cam_gallery, 45, 24);
@@ -179,29 +224,53 @@ public class CameraActivity extends Activity {
         timer.setVisibility(View.GONE);
         frame.addView(timer);
 
-        /* black bar with the tabs, the last thing on the screen */
-        LinearLayout tabbar = new LinearLayout(this);
-        tabbar.setOrientation(LinearLayout.HORIZONTAL);
-        tabbar.setGravity(Gravity.CENTER);
-        tabbar.setBackgroundColor(0xFF000000);
-        tabbar.setPadding(dp(0), dp(8), dp(0), dp(12));
-        tabVideo = mkTab("\u0641\u064A\u062F\u064A\u0648");
-        tabPhoto = mkTab("\u0635\u0648\u0631\u0629");
-        tabVideo.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setMode(MODE_VIDEO); } });
-        tabPhoto.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setMode(MODE_PHOTO); } });
-        LinearLayout.LayoutParams tlp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp2.leftMargin = dp(6); tlp2.rightMargin = dp(6);
-        tabbar.addView(tabVideo, tlp2);
-        tabbar.addView(tabPhoto, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(tabbar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        /* the lock the finger drags to, so a clip can go on without holding the button */
+        lockChip = new TextView(this);
+        lockChip.setText("\uD83D\uDD12");
+        lockChip.setTextSize(14);
+        lockChip.setGravity(Gravity.CENTER);
+        lockChip.setVisibility(View.GONE);
+        lockChip.setBackground(circle(0x99000000));
+        FrameLayout.LayoutParams lcp = new FrameLayout.LayoutParams(dp(34), dp(34));
+        lcp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lcp.bottomMargin = dp(104);
+        frame.addView(lockChip, lcp);
 
         setContentView(root);
-        setMode(MODE_PHOTO);
 
         surface.getHolder().addCallback(new SurfaceHolder.Callback() {
             public void surfaceCreated(SurfaceHolder sh) { startPreview(sh); }
             public void surfaceChanged(SurfaceHolder sh, int f, int w, int ht) { startPreview(sh); }
             public void surfaceDestroyed(SurfaceHolder sh) { }
+        });
+
+        /* zoom: two fingers on the picture, the way every camera does it. the chip says how far. */
+        zoomChip = new TextView(this);
+        zoomChip.setTextSize(13);
+        zoomChip.setTextColor(0xFFFFFFFF);
+        zoomChip.setPadding(dp(10), dp(5), dp(10), dp(5));
+        zoomChip.setBackground(circle(0x99000000));
+        zoomChip.setVisibility(View.GONE);
+        FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        zlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        zlp.bottomMargin = dp(180);
+        frame.addView(zoomChip, zlp);
+
+        scaleDet = new android.view.ScaleGestureDetector(this, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(android.view.ScaleGestureDetector d) {
+                if (zoomMax <= 0) return false;
+                float step = Math.max(1f, zoomMax / 6f) * (d.getScaleFactor() - 1f);
+                applyZoom(Math.round(zoomNow + step));
+                return true;
+            }
+        });
+        surface.setClickable(true);
+        surface.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, android.view.MotionEvent ev) {
+                if (scaleDet != null) scaleDet.onTouchEvent(ev);
+                return true;
+            }
         });
     }
 
@@ -224,42 +293,83 @@ public class CameraActivity extends Activity {
         return v;
     }
 
-    private TextView mkTab(String label) {
-        TextView t = new TextView(this);
-        t.setText(label);
-        t.setTextSize(17);
-        t.setTextColor(0xFFFFFFFF);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(20), dp(9), dp(20), dp(9));
-        return t;
+    private final Runnable hideZoom = new Runnable() { public void run() { if (zoomChip != null) zoomChip.setVisibility(View.GONE); } };
+
+    /* the camera's own zoom steps: 0..getMaxZoom(). shown as 1.0x .. 4.0x like a phone camera */
+    private void applyZoom(int z) {
+        if (cam == null || zoomMax <= 0) return;
+        z = Math.max(0, Math.min(zoomMax, z));
+        if (z == zoomNow) return;
+        zoomNow = z;
+        try {
+            Camera.Parameters p = cam.getParameters();
+            p.setZoom(z);
+            cam.setParameters(p);
+        } catch (Exception e) {}
+        if (zoomChip != null) {
+            float f = 1f + (float) z / (float) zoomMax * 3f;
+            zoomChip.setText(String.format(java.util.Locale.US, "%.1fx", f));
+            zoomChip.setVisibility(View.VISIBLE);
+            h.removeCallbacks(hideZoom);
+            h.postDelayed(hideZoom, 1200);
+        }
     }
 
-    private void setMode(int m) {
-        if (recording) return;
-        mode = m;
-        tabVideo.setBackground(m == MODE_VIDEO ? pill() : null);
-        tabPhoto.setBackground(m == MODE_PHOTO ? pill() : null);
-        tabVideo.setTypeface(null, m == MODE_VIDEO ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-        tabPhoto.setTypeface(null, m == MODE_PHOTO ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-    }
-
-    private android.graphics.drawable.GradientDrawable pill() {
+    private android.graphics.drawable.GradientDrawable circle(int color) {
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
-        g.setCornerRadius(dp(22));
-        g.setColor(0xFF2A3942);
+        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        g.setColor(color);
         return g;
+    }
+
+    /* the shutter delay, the way the phone's own camera offers it: off, three seconds, ten */
+    private void cycleTimer() {
+        if (recording) return;
+        timerSec = timerSec == 0 ? 3 : (timerSec == 3 ? 10 : 0);
+        timerBtn.setText(timerSec == 0 ? "\u23F1" : String.valueOf(timerSec));
+        timerBtn.setBackground(circle(timerSec == 0 ? 0x61000000 : 0xCC2C6BED));
+    }
+
+    private void countdownThenShoot() {
+        if (timerSec <= 0) { shootPhoto(); return; }
+        if (busy) return;
+        busy = true;
+        final int[] left = {timerSec};
+        timer.setText(String.valueOf(left[0]));
+        timer.setVisibility(View.VISIBLE);
+        final Runnable tick = new Runnable() {
+            public void run() {
+                left[0]--;
+                if (left[0] <= 0) {
+                    timer.setVisibility(View.GONE);
+                    busy = false;
+                    shootPhoto();
+                    return;
+                }
+                timer.setText(String.valueOf(left[0]));
+                h.postDelayed(this, 1000);
+            }
+        };
+        h.postDelayed(tick, 1000);
     }
 
     private void toggleFlash() {
         if (cam == null) return;
         try {
             Camera.Parameters p = cam.getParameters();
-            if (Camera.Parameters.FLASH_MODE_TORCH.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_OFF;
-            else flashMode = Camera.Parameters.FLASH_MODE_TORCH;
+            if (recording) {
+                /* a clip has no flash of its own: the light stays on for the whole take */
+                flashMode = Camera.Parameters.FLASH_MODE_TORCH.equals(flashMode)
+                        ? Camera.Parameters.FLASH_MODE_OFF : Camera.Parameters.FLASH_MODE_TORCH;
+            } else {
+                /* photo: off -> auto (fires only when the room is dark) -> on */
+                if (Camera.Parameters.FLASH_MODE_OFF.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_AUTO;
+                else if (Camera.Parameters.FLASH_MODE_AUTO.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_ON;
+                else flashMode = Camera.Parameters.FLASH_MODE_OFF;
+            }
             p.setFlashMode(flashMode);
             cam.setParameters(p);
-            boolean on = Camera.Parameters.FLASH_MODE_TORCH.equals(flashMode);
+            boolean on = !Camera.Parameters.FLASH_MODE_OFF.equals(flashMode);
             flashBtn.setImageResource(on ? R.drawable.cam_flash_on : R.drawable.cam_flash);
         } catch (Exception e) {}
     }
@@ -363,6 +473,10 @@ public class CameraActivity extends Activity {
             Camera.Parameters p = cam.getParameters();
             p.setPictureFormat(ImageFormat.JPEG);
             p.setJpegQuality(97);
+            try {
+                if (p.isZoomSupported()) { zoomMax = p.getMaxZoom(); zoomNow = p.getZoom(); }
+                else { zoomMax = 0; zoomNow = 0; }
+            } catch (Exception e) { zoomMax = 0; }
 
             Camera.Size pic = null;
             for (Camera.Size sz : p.getSupportedPictureSizes()) {
@@ -384,6 +498,7 @@ public class CameraActivity extends Activity {
             }
             if (prev != null) {
                 p.setPreviewSize(prev.width, prev.height);
+                prevW = prev.width; prevH = prev.height;
                 fitPreview(prev.width, prev.height);
             }
 
@@ -526,15 +641,25 @@ public class CameraActivity extends Activity {
                 Camera.Parameters cp0 = cam.getParameters();
                 cp0.setRecordingHint(true);
                 cam.setParameters(cp0);
-                int capPx = videoTry >= 2 ? 1920 * 1080 : (videoTry == 1 ? 1280 * 720 : 848 * 480);
+                /* Signal records at Quality.HD (720p) in 16:9 - CameraScreenViewModel.kt:616-628.
+                   the same target here: 1280x720 if the sensor offers it, else the largest 16:9
+                   size under it, so a clip is never 4:3 or a postage stamp. */
+                int capPx = 1280 * 720;
                 java.util.List<Camera.Size> list = cp0.getSupportedVideoSizes();
                 if (list == null || list.isEmpty()) list = cp0.getSupportedPreviewSizes();
                 for (Camera.Size sz : list) {
                     long px = (long) sz.width * sz.height;
                     if (px > capPx) continue;
-                    if (px > (long) vw * vh) { vw = sz.width; vh = sz.height; }
+                    boolean wide = Math.abs((double) Math.max(sz.width, sz.height) / Math.min(sz.width, sz.height) - 16.0 / 9.0) < 0.08;
+                    boolean bestWide = Math.abs((double) Math.max(vw, vh) / Math.max(1, Math.min(vw, vh)) - 16.0 / 9.0) < 0.08;
+                    if (wide && (!bestWide || px > (long) vw * vh)) { vw = sz.width; vh = sz.height; }
+                    else if (!bestWide && !wide && px > (long) vw * vh && vw == 0) { vw = sz.width; vh = sz.height; }
                 }
             } catch (Exception e) {}
+            /* a clip that came out 176x144 is the recorder's own default: it means no size was
+               handed to it. fall back to the preview size, and to 720p if even that is unknown. */
+            if (vw <= 0 || vh <= 0) { vw = prevW; vh = prevH; }
+            if (vw <= 0 || vh <= 0) { vw = 1280; vh = 720; }
             try { cam.stopPreview(); } catch (Exception e) {}
             cam.unlock();
             rec = new MediaRecorder();
@@ -546,15 +671,16 @@ public class CameraActivity extends Activity {
             rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
             rec.setOutputFile(videoPath);
             try {
-                if (vw > 0 && vh > 0) {
-                    rec.setVideoSize(vw, vh);
-                    long px = (long) vw * vh;
-                    /* sharp at every size: 1080p ~9 Mbps, 720p ~6, 480p ~3 */
-                    rec.setVideoEncodingBitRate((int) (px >= 1920L * 1080L ? 9000000 : (px >= 1280L * 720L ? 6000000 : (px >= 848L * 480L ? 3000000 : 2000000))));
-                }
+                if (vw > 0 && vh > 0) rec.setVideoSize(vw, vh);
+                /* 4 Mbps is Signal's own 720p ceiling: CameraDependencies.kt,
+                   DEFAULT_MAX_VIDEO_BITRATE_BPS = 4_000_000. 30 fps is CameraX's default rate. */
+                rec.setVideoEncodingBitRate(4000000);
                 rec.setVideoFrameRate(30);
-                rec.setAudioEncodingBitRate(128000);
-                rec.setAudioSamplingRate(44100);
+                /* audio follows CameraX's defaults: AAC LC, 48 kHz mono */
+                rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+                rec.setAudioEncodingBitRate(96000);
+                rec.setAudioSamplingRate(48000);
+                rec.setAudioChannels(1);
             } catch (Exception e) {}
             /* the sensor records in its own orientation: without this the file plays sideways.
                it is the same number the photo is turned by, so the editor, the other phone and the
@@ -565,6 +691,11 @@ public class CameraActivity extends Activity {
             recording = true;
             recT0 = System.currentTimeMillis();
             timer.setVisibility(View.VISIBLE);
+            /* the button turns red for as long as a clip runs, so it is never a guess */
+            if (shot != null) shot.setColorFilter(0xFFFF5252);
+            /* while a clip runs the strip goes, the way Signal leaves only the button and what the
+               finger can reach: it also frees the space the lock sits in */
+            if (strip != null) strip.setVisibility(View.INVISIBLE);
             h.post(tick);
         } catch (Exception e) {
             recording = false;
@@ -593,8 +724,12 @@ public class CameraActivity extends Activity {
     private void stopVideo() {
         if (!recording) return;
         recording = false;
+        held = false; locked = false;
         h.removeCallbacks(tick);
         timer.setVisibility(View.GONE);
+        if (lockChip != null) lockChip.setVisibility(View.GONE);
+        if (shot != null) shot.clearColorFilter();
+        if (strip != null) strip.setVisibility(View.VISIBLE);
         try { rec.stop(); } catch (Exception e) {
             cleanupRec();
             try { cam.lock(); cam.startPreview(); } catch (Exception e2) {}

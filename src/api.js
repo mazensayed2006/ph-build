@@ -318,6 +318,8 @@ function ensureSchema(env){
     'ALTER TABLE users ADD COLUMN alarm_seen INTEGER',
     'ALTER TABLE messages ADD COLUMN reply_to INTEGER',
     'ALTER TABLE messages ADD COLUMN reacted_at INTEGER',
+    'ALTER TABLE messages ADD COLUMN fwd INTEGER',
+    'ALTER TABLE users ADD COLUMN safety_id TEXT',
     'CREATE TABLE IF NOT EXISTS reactions (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
     'CREATE TABLE IF NOT EXISTS msg_hidden (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
     'CREATE TABLE IF NOT EXISTS poll_votes (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, opt INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (msg_id, user_id))',
@@ -345,10 +347,13 @@ function ensureSchema(env){
     'CREATE INDEX IF NOT EXISTS idx_link_to ON link_index (to_user, created_at)',
     'CREATE INDEX IF NOT EXISTS idx_attach_msg ON attach_index (msg_id)',
     'CREATE INDEX IF NOT EXISTS idx_link_msg ON link_index (msg_id)',
-    'CREATE INDEX IF NOT EXISTS idx_msg_client ON messages (from_user, client_id)'
+    'CREATE INDEX IF NOT EXISTS idx_msg_client ON messages (from_user, client_id)',
+    'ALTER TABLE messages ADD COLUMN trim_start INTEGER',
+    'ALTER TABLE messages ADD COLUMN trim_end INTEGER',
+    'ALTER TABLE messages ADD COLUMN muted INTEGER'
   ];
   schemaPromise = (async () => {
-    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '8') return true; } catch(e){}
+    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '11') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -357,7 +362,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '8'); } catch(e){} }
+    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '11'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -366,6 +371,29 @@ function ensureSchema(env){
 
 /* ---------- delivery / read / presence ---------- */
 /* ---------- the standing index of attachments and links ---------- */
+/* a video uploaded without its type (the phone sent the bytes as application/octet-stream)
+   used to be filed as a document, so it never appeared in the media screen. the message's own
+   kind says what it is; when the type is missing it is read from the stored file's extension. */
+function guessMime(key, mime, kind){
+  const m = String(mime || '');
+  if(m && m !== 'application/octet-stream') return m;
+  const k = String(key || '').toLowerCase();
+  const ext = k.indexOf('.') >= 0 ? k.slice(k.lastIndexOf('.') + 1) : '';
+  const map = {mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
+               jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+               m4a: 'audio/mp4', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/opus', pdf: 'application/pdf'};
+  if(map[ext]) return map[ext];
+  if(kind === 'video') return 'video/mp4';
+  if(kind === 'image') return 'image/jpeg';
+  if(kind === 'voice') return 'audio/mp4';
+  return m || 'application/octet-stream';
+}
+function indexKind(msgKind, mime){
+  const k = String(msgKind || '');
+  if(k === 'image' || k === 'video' || k === 'voice') return 'media';
+  if(k === 'file') return 'file';
+  return /^(image|video|audio)\//.test(String(mime || '')) ? 'media' : 'file';
+}
 function linksIn(body){
   const found = String(body || '').match(/https?:\/\/[^\s<>"']+/g);
   return found ? found : [];
@@ -373,9 +401,10 @@ function linksIn(body){
 async function indexMessage(env, r){
   try {
     if(r.media_key){
-      const kind = /^(image|video|audio)\//.test(String(r.media_type || '')) ? 'media' : 'file';
+      const mime = guessMime(r.media_key, r.media_type, r.kind);
+      const kind = indexKind(r.kind, mime);
       await db(env).prepare('INSERT INTO attach_index (msg_id, from_user, to_user, kind, mime, name, size, media_key, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-        .bind(r.id, r.from_user, r.to_user, kind, r.media_type || '', r.body || '', r.media_size || 0, r.media_key, r.created_at).run();
+        .bind(r.id, r.from_user, r.to_user, kind, mime, r.body || '', r.media_size || 0, r.media_key, r.created_at).run();
     }
     for(const u of linksIn(r.body)){
       await db(env).prepare('INSERT INTO link_index (msg_id, from_user, to_user, url, created_at) VALUES (?,?,?,?,?)')
@@ -396,14 +425,15 @@ async function reindexMessage(env, id){
 }
 /* one pass over what is already there, then only new messages are added */
 async function backfillIndex(env){
-  try { if(await env.MEDIA.get('cfg/idx_v1')) return true; } catch(e){}
+  try { if(await env.MEDIA.get('cfg/idx_v1')){ await reindexAttachments(env); return true; } } catch(e){}
   try {
-    const rows = await db(env).prepare('SELECT id, from_user, to_user, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 5000').all();
+    const rows = await db(env).prepare('SELECT id, from_user, to_user, kind, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 5000').all();
     const att = [], lnk = [];
     for(const r of (rows.results || [])){
       if(r.media_key){
-        att.push([r.id, r.from_user, r.to_user, /^(image|video|audio)\//.test(String(r.media_type || '')) ? 'media' : 'file',
-                  r.media_type || '', r.body || '', r.media_size || 0, r.media_key, r.created_at]);
+        const mime = guessMime(r.media_key, r.media_type, r.kind);
+        att.push([r.id, r.from_user, r.to_user, indexKind(r.kind, mime),
+                  mime, r.body || '', r.media_size || 0, r.media_key, r.created_at]);
       }
       for(const u of linksIn(r.body)) lnk.push([r.id, r.from_user, r.to_user, u, r.created_at]);
     }
@@ -418,9 +448,36 @@ async function backfillIndex(env){
     }
     await env.MEDIA.put('cfg/idx_v1', '1');
   } catch(e){}
+  await reindexAttachments(env);
   return true;
 }
 
+/* what was indexed before the rule above is re-filed once: a video that was stored as a document
+   moves into the media list it belongs to, so it shows up without anything being re-uploaded */
+async function reindexAttachments(env){
+  try { if(await env.MEDIA.get('cfg/idx_v3')) return; } catch(e){}
+  try {
+    const rows = await db(env).prepare("SELECT id, from_user, to_user, kind, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL AND media_key IS NOT NULL AND media_key <> '' LIMIT 5000").all();
+    const have = {};
+    try {
+      const cur = await db(env).prepare('SELECT msg_id FROM attach_index').all();
+      for(const r of (cur.results || [])) have[r.msg_id] = 1;
+    } catch(e){}
+    for(const r of (rows.results || [])){
+      const mime = guessMime(r.media_key, r.media_type, r.kind);
+      const kind = indexKind(r.kind, mime);
+      if(have[r.id]){
+        await db(env).prepare('UPDATE attach_index SET kind = ?, mime = ? WHERE msg_id = ?').bind(kind, mime, r.id).run();
+      } else {
+        /* a picture or a video sent before the index existed had no row at all: it is added here,
+           so the media screen lists what is really in the thread */
+        await db(env).prepare('INSERT INTO attach_index (msg_id, from_user, to_user, kind, mime, name, size, media_key, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+          .bind(r.id, r.from_user, r.to_user, kind, mime, r.body || '', r.media_size || 0, r.media_key, r.created_at).run();
+      }
+    }
+    await env.MEDIA.put('cfg/idx_v3', '1');
+  } catch(e){}
+}
 function mapMsgRow(r, meId){
   return {
     id: r.id, mine: r.from_user === meId, kind: r.kind, body: r.body,
@@ -429,11 +486,15 @@ function mapMsgRow(r, meId){
     editedAt: r.edited_at || null, deletedAt: r.deleted_at || null,
     deliveredAt: r.delivered_at || null, readAt: r.read_at || null,
     replyTo: r.reply_to || null,
-    reactedAt: r.reacted_at || null
+    reactedAt: r.reacted_at || null,
+    fwd: r.fwd || null,
+    trimStart: (r.trim_start === 0 || r.trim_start) ? r.trim_start : null,
+    trimEnd: (r.trim_end === 0 || r.trim_end) ? r.trim_end : null,
+    muted: r.muted ? 1 : null
   };
 }
 
-const MSG_COLS = 'id, from_user, kind, body, media_key, media_type, media_size, duration_ms, created_at, edited_at, deleted_at, delivered_at, read_at, reply_to, reacted_at';
+const MSG_COLS = 'id, from_user, kind, body, media_key, media_type, media_size, duration_ms, created_at, edited_at, deleted_at, delivered_at, read_at, reply_to, reacted_at, fwd, trim_start, trim_end, muted';
 
 async function touchPresence(env, me, kind){
   const now = Date.now();
@@ -606,6 +667,20 @@ async function api(req, env, url){
     if(!buf.byteLength || buf.byteLength > 60 * 1024 * 1024) return j({error: 'bad size'}, 400);
     await env.MEDIA.put('dl/' + token + '/phone-health.apk', buf, {metadata: {ct: 'application/vnd.android.package-archive'}});
     return j({ok: true, size: buf.byteLength, path: '/dl/' + token + '/phone-health.apk'});
+  }
+
+  /* which accounts have published an identity key. booleans only: the keys themselves are never
+     readable from here, this exists to tell "waiting for the other phone" apart from a real fault */
+  if(p === '/api/admin/keys' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const rows = await db(env).prepare('SELECT id, username FROM users ORDER BY id').all();
+    const out = [];
+    for(const u of (rows.results || [])){
+      let has = false;
+      try { has = !!(await env.MEDIA.get('idk/' + u.id)); } catch(e){}
+      out.push({id: u.id, username: u.username, key: has});
+    }
+    return j({users: out});
   }
 
   if(p === '/api/admin/deleted' && m === 'GET'){
@@ -1069,6 +1144,156 @@ async function api(req, env, url){
   }
 
   /* "typing…": one small write per burst, the other phone reads it from the presence it already gets */
+  /* the public half of each phone's identity key. The safety number is built from these two on
+     the phone itself (libsignal fingerprint), so the server never computes or sees it. */
+  /* the mark that the two codes were compared on a phone. it stores a time, nothing else:
+     no digits, no key, no fingerprint */
+  /* the encrypted backup: the phone seals it and puts it here. the server keeps bytes it cannot
+     open - no key, no code, no plaintext ever reaches it. the last 7 are kept, newest first */
+  /* the recovery code travels sealed to the other phone's identity key. the server holds a box it
+     cannot open, and one flag saying a code exists for this conversation - never the words */
+  /* a phone that could not open a message asks for a fresh session. the request is a small list
+     of message ids for the other side; it is removed once that side has re-sent them */
+  if(p === '/api/reset'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const peer = await peerRow(env, me.id, 'id');
+    if(!peer) return j({error: 'no peer'}, 400);
+    if(m === 'GET'){
+      let list = [];
+      try { const raw = await env.MEDIA.get('rs/' + me.id); list = raw ? JSON.parse(raw) : []; } catch(e){}
+      return j({list: list});
+    }
+    if(m === 'POST'){
+      const b = await req.json().catch(() => ({}));
+      if(b.ack){
+        try {
+          const raw = await env.MEDIA.get('rs/' + me.id);
+          let list = raw ? JSON.parse(raw) : [];
+          list = list.filter(x => String(x.id) !== String(b.ack));
+          await env.MEDIA.put('rs/' + me.id, JSON.stringify(list));
+        } catch(e){}
+        return j({ok: true});
+      }
+      const id = Number(b.msgId || 0);
+      if(!id) return j({error: 'bad'}, 400);
+      try {
+        const raw = await env.MEDIA.get('rs/' + peer.id);
+        let list = raw ? JSON.parse(raw) : [];
+        if(!list.some(x => String(x.id) === String(id))) list.push({id: id, at: Date.now()});
+        while(list.length > 20) list.shift();
+        await env.MEDIA.put('rs/' + peer.id, JSON.stringify(list));
+      } catch(e){ return j({error: 'store failed'}, 500); }
+      return j({ok: true});
+    }
+  }
+
+  if(p === '/api/rec'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const peer = await peerRow(env, me.id, 'id');
+    if(!peer) return j({error: 'no peer'}, 400);
+    if(m === 'POST'){
+      const b = await req.json().catch(() => ({}));
+      const box = String(b.box || '');
+      if(!box || box.length > 4000) return j({error: 'bad'}, 400);
+      try { await env.MEDIA.put('rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { await env.MEDIA.put('rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
+      return j({ok: true});
+    }
+    if(m === 'GET'){
+      let box = null, at = 0;
+      try { box = await env.MEDIA.get('rec/for/' + me.id); } catch(e){}
+      try { at = Number(await env.MEDIA.get('rec/at/' + me.id)) || 0; } catch(e){}
+      return j({box: box || null, at: at || null});
+    }
+  }
+
+  if(p === '/api/backup'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(m === 'POST'){
+      const body = await req.text();
+      if(!body || body.length > 24 * 1024 * 1024) return j({error: 'bad size'}, 400);
+      const at = Date.now();
+      try { await env.MEDIA.put('bak/' + me.id + '/' + at, body); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { await env.MEDIA.put('bak/' + me.id + '/latest', String(at)); } catch(e){}
+      try {
+        const idxRaw = await env.MEDIA.get('bak/' + me.id + '/index');
+        const idx = idxRaw ? JSON.parse(idxRaw) : [];
+        idx.unshift(at);
+        while(idx.length > 7){ try { await env.MEDIA.delete('bak/' + me.id + '/' + idx.pop()); } catch(e){} }
+        await env.MEDIA.put('bak/' + me.id + '/index', JSON.stringify(idx));
+      } catch(e){}
+      return j({ok: true, at: at});
+    }
+    if(m === 'GET'){
+      let at = url.searchParams.get('at') || '';
+      if(!at){ try { at = await env.MEDIA.get('bak/' + me.id + '/latest'); } catch(e){} }
+      if(!at) return j({error: 'none'}, 404);
+      let blob = null;
+      try { blob = await env.MEDIA.get('bak/' + me.id + '/' + at); } catch(e){}
+      if(!blob) return j({error: 'none'}, 404);
+      return new Response(blob, {status: 200, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
+    }
+  }
+
+  if(p === '/api/verify' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    if(!b || !b.ok) return j({error: 'bad'}, 400);
+    try { await env.MEDIA.put('ver/' + me.id, String(Date.now())); } catch(e){ return j({error: 'store failed'}, 500); }
+    return j({ok: true});
+  }
+
+  if(p === '/api/keys'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const peer = await peerRow(env, me.id, 'id, username');
+    if(m === 'GET'){
+      if(!peer) return j({pub: null});
+      let pub = null, verified = 0, bundle = null, cap = 0;
+      try { pub = await env.MEDIA.get('idk/' + peer.id); } catch(e){}
+      try { verified = Number(await env.MEDIA.get('ver/' + peer.id)) || 0; } catch(e){}
+      try { bundle = await env.MEDIA.get('pb/' + peer.id); } catch(e){}
+      try { cap = Number(await env.MEDIA.get('cap/' + peer.id)) || 0; } catch(e){}
+      return j({pub: pub || null, username: peer.username || null, verified: verified || null,
+                bundle: bundle || null, cap: cap || null});
+    }
+    if(m === 'POST'){
+      const b = await req.json().catch(() => ({}));
+      const pub = String(b.pub || '');
+      if(!/^[A-Za-z0-9+/=]{40,200}$/.test(pub)) return j({error: 'bad key'}, 400);
+      try { await env.MEDIA.put('idk/' + me.id, pub); } catch(e){ return j({error: 'store failed'}, 500); }
+      /* the prekey bundle a session starts from, and the capability number: 2 means the phone
+         understands the ratchet. both are public keys only; the private halves never leave */
+      const bundle = b.bundle ? JSON.stringify(b.bundle).slice(0, 4000) : '';
+      if(bundle) { try { await env.MEDIA.put('pb/' + me.id, bundle); } catch(e){} }
+      if(b.cap) { try { await env.MEDIA.put('cap/' + me.id, String(Number(b.cap) || 0)); } catch(e){} }
+      return j({ok: true});
+    }
+  }
+
+  /* ---------- safety numbers: one fixed fingerprint per account, the pair's number is both ---------- */
+  if(p === '/api/safety'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const rand = () => {
+      const a = new Uint8Array(20);
+      crypto.getRandomValues(a);
+      return Array.from(a).map(x => x.toString(16).padStart(2, '0')).join('');
+    };
+    const mineRow = await db(env).prepare('SELECT id, username, display_name, safety_id FROM users WHERE id = ?').bind(me.id).first();
+    let mine = mineRow && mineRow.safety_id;
+    if(!mine){ mine = rand(); await db(env).prepare('UPDATE users SET safety_id = ? WHERE id = ?').bind(mine, me.id).run(); }
+    const peer = await peerRow(env, me.id, 'id, username, display_name, safety_id');
+    let peerId = peer && peer.safety_id;
+    if(peer && !peerId){ peerId = rand(); await db(env).prepare('UPDATE users SET safety_id = ? WHERE id = ?').bind(peerId, peer.id).run(); }
+    const ids = peerId ? [mine, peerId].sort() : [mine];
+    let digits = '';
+    for(const salt of ['ph-safety-a|', 'ph-safety-b|']){
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ids.join('|')));
+      const bytes = new Uint8Array(buf);
+      for(let i = 0; i < bytes.length && digits.length < 60; i++) digits += String(bytes[i] % 10);
+    }
+    return j({mine: mine, peer: peerId || null, number: digits, peerName: (peer && (peer.display_name || peer.username)) || null});
+  }
+
   if(p === '/api/typing' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     try { await db(env).prepare('UPDATE users SET typing_at = ? WHERE id = ?').bind(Date.now(), me.id).run(); } catch(e){}
@@ -1086,12 +1311,21 @@ async function api(req, env, url){
     const kind = String(b.kind || 'text');
     if(['text', 'voice', 'image', 'video', 'file', 'poll', 'contact', 'location'].indexOf(kind) < 0) return j({error: 'نوع غير مدعوم'}, 400);
     let body = null;
+    let trimStart = null, trimEnd = null;
     if(kind === 'text'){
       body = String(b.body || '').slice(0, 12000);
       if(!body) return j({error: 'رسالة فارغة'}, 400);
     } else if(kind === 'image' || kind === 'video'){
       if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
       body = String(b.body || '').slice(0, 4000) || null;
+      /* a clip that could not be cut on the phone still says which part to play, and whether it
+         is silent; the bounds are checked here so a bad range never reaches the player */
+      if(kind === 'video' && b.trimStart != null && b.trimEnd != null){
+        const s0 = Math.max(0, parseInt(b.trimStart, 10) || 0);
+        const e0 = Math.max(0, parseInt(b.trimEnd, 10) || 0);
+        const d0 = Math.max(0, parseInt(b.durationMs, 10) || 0);
+        if(e0 - s0 >= 400 && (!d0 || e0 <= d0 + 50)){ trimStart = s0; trimEnd = e0; }
+      }
     } else if(kind === 'file'){
       if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
       body = String(b.body || '').slice(0, 200);
@@ -1126,14 +1360,14 @@ async function api(req, env, url){
     }
     const now = Date.now();
     const res = await db(env).prepare(
-      'INSERT INTO messages (from_user, to_user, kind, body, media_key, media_type, media_size, duration_ms, client_id, created_at, reply_to) VALUES (?,?,?,?,?,?,?,?,?,?,?)'
-    ).bind(me.id, peer.id, kind, body, b.mediaKey || null, b.mediaType || null, b.mediaSize || null, b.durationMs || null, b.clientId || null, now, parseInt(b.replyTo, 10) || null).run();
+      'INSERT INTO messages (from_user, to_user, kind, body, media_key, media_type, media_size, duration_ms, client_id, created_at, reply_to, fwd, trim_start, trim_end, muted) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+    ).bind(me.id, peer.id, kind, body, b.mediaKey || null, b.mediaType || null, b.mediaSize || null, b.durationMs || null, b.clientId || null, now, parseInt(b.replyTo, 10) || null, b.fwd ? 1 : null, trimStart, trimEnd, b.muted ? 1 : null).run();
     const id = res.meta.last_row_id;
     await indexMessage(env, {id: id, from_user: me.id, to_user: peer.id, body: body, media_key: b.mediaKey || null,
       media_type: b.mediaType || null, media_size: b.mediaSize || null, created_at: now});
     const msg = {id: id, mine: true, kind: kind, body: body, mediaKey: b.mediaKey || null,
       mediaType: b.mediaType || null, mediaSize: b.mediaSize || null, durationMs: b.durationMs || null, createdAt: now,
-      replyTo: parseInt(b.replyTo, 10) || null};
+      replyTo: parseInt(b.replyTo, 10) || null, fwd: b.fwd ? 1 : null};
     await attachReplies(env, me.id, [msg]);
     await attachPolls(env, me.id, [msg]);
     const pushResults = await pushToUser(env, peer.id);

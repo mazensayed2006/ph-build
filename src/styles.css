@@ -1,7 +1,7 @@
 /* ============ tokens ============ */
 html{
   --fs:1;
-  --font:system-ui,-apple-system,sans-serif;
+  --font:system-ui;
   --title-size:20px; --title-w:600; --row-size:15px; --row-w:500; --sub-size:12px; --lh:1.55;
   --r:16px; --r-row:12px; --r-sheet:24px; --r-btn:999px; --tile:32px; --tile-r:9px;
   --hair:0; --shadow:none; --rowpad:14px; --accent-w:600;
@@ -47,7 +47,7 @@ html[data-skin="funtouch"][data-theme="dark"]{
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{width:0;height:0;display:none}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--font);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:var(--font);
   -webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
 body{min-height:100vh;overscroll-behavior-y:contain}
 #app{max-width:520px;margin:0 auto;min-height:100vh;position:relative;padding-bottom:20px}
@@ -94,7 +94,7 @@ html[data-skin="funtouch"] .card,html[data-skin="funtouch"] .battcard,html[data-
 .sysbody{flex:1;min-width:0}
 .sysline{display:flex;justify-content:space-between;gap:8px;font-size:var(--row-size);font-weight:var(--row-w);line-height:var(--lh)}
 .sysline b{font-weight:var(--row-w);letter-spacing:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sysline span{color:var(--muted);font-size:var(--row-size);font-weight:500;font-variant-numeric:tabular-nums;flex:none;white-space:nowrap;text-align:end}
+.sysline span{color:var(--muted);font-size:var(--row-size);font-weight:500;flex:none;white-space:nowrap;text-align:end}
 .sysbody small{color:var(--muted2);font-size:var(--sub-size);font-weight:400;display:block;margin-top:3px;line-height:var(--lh)}
 .sysbody .bar{margin:9px 0 0}
 .bar{height:5px;border-radius:99px;background:var(--track);overflow:hidden}
@@ -152,8 +152,10 @@ html[data-skin="hyperos"] .ring::after{background:var(--card)}
 
 #scrChat{display:flex;flex-direction:column;position:fixed;inset:0;height:100%;max-width:520px;margin:0 auto;padding-bottom:0;background:var(--bg);overflow:hidden;z-index:2}
 /* ---------- chat: WhatsApp pattern, own doodle wallpaper ---------- */
-html[data-theme="dark"]{--wa-bg:#0B141A;--wa-doodle:rgba(233,237,239,.062);--wa-head:#1F2C34;--wa-in:#202C33;--wa-out:#005C4B;--wa-txt:#E9EDEF;--wa-sub:#8696A0;--wa-time:#8696A0;--wa-chip:#182229;--wa-chip-txt:#8696A0;--wa-icon:#AEBAC1;--wa-field:#2A3942;--wa-tick:#53BDEB;--wa-send:#00A884}
-html[data-theme="light"]{--wa-bg:#EFEAE2;--wa-doodle:rgba(84,101,111,.115);--wa-head:#F0F2F5;--wa-in:#FFFFFF;--wa-out:#D9FDD3;--wa-txt:#111B21;--wa-sub:#667781;--wa-time:#667781;--wa-chip:#FFFFFF;--wa-chip-txt:#54656F;--wa-icon:#54656F;--wa-field:#FFFFFF;--wa-tick:#53BDEB;--wa-send:#00A884}
+html[data-theme="dark"]{--wa-bg:#1B1C1F;--wa-doodle:rgba(255,255,255,.05);--wa-head:#1B1C1F;--wa-in:#303133;--wa-out:#1851B4;--wa-txt:#E2E1E5;--wa-sub:#BEBFC5;--wa-time:#BEBFC5;--wa-chip:#272A31;--wa-chip-txt:#BEBFC5;--wa-icon:#BEBFC5;--wa-field:#272A31;--wa-tick:#9FB6F0;--wa-send:#2C6BED;--wa-acc:#2C6BED;--wa-acc-txt:#fff}
+html[data-theme="light"]{--wa-bg:#FBFCFF;--wa-doodle:rgba(0,0,0,.05);--wa-head:#FBFCFF;--wa-in:#E7EBF3;--wa-out:#2C6BED;--wa-txt:#1B1B1D;--wa-sub:#545863;--wa-time:#545863;--wa-chip:#F1F3F8;--wa-chip-txt:#545863;--wa-icon:#545863;--wa-field:#F1F3F8;--wa-tick:#C6D6F9;--wa-send:#2C6BED;--wa-acc:#2C6BED;--wa-acc-txt:#fff}
+html[data-theme="light"][data-acc="green"]{--wa-acc:#1F8A4C;--wa-acc-txt:#fff;--wa-out:#1F8A4C;--wa-send:#1F8A4C}
+html[data-theme="dark"][data-acc="green"]{--wa-acc:#9FD9B7;--wa-acc-txt:#12291C;--wa-out:#1B6B41;--wa-send:#9FD9B7}
 #scrChat{background:var(--wa-bg)}
 #scrChat::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--wa-doodle);display:none;
   -webkit-mask-image:url(/doodle.svg);mask-image:url(/doodle.svg);
@@ -165,8 +167,8 @@ html[data-theme="light"]{--wa-bg:#EFEAE2;--wa-doodle:rgba(84,101,111,.115);--wa-
 #scrChat[data-wall="image"] #wall::after{opacity:1;background:var(--wall-scrim)}
 html[data-theme="dark"]{--wall-scrim:rgba(7,14,19,.45)}
 html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
-.wallgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:6px 16px 4px;justify-items:center}
-.wallgrid .wsw{width:100%;max-width:104px}
+.wallgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px 16px 4px;justify-items:center}
+.wallgrid .wsw{width:100%;max-width:104px;min-width:0}
 .wsw{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px}
 .wsw i{width:100%;aspect-ratio:1;border-radius:12px;display:block;border:1px solid var(--outline);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .wsw b{font-size:11px;font-weight:500;color:var(--muted)}
@@ -174,6 +176,11 @@ html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
 .wsw-doodle{position:relative;background:#0B141A;overflow:hidden}
 .wsw-doodle::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.32);-webkit-mask:url(/doodle.svg) repeat;mask:url(/doodle.svg) repeat;-webkit-mask-size:84px 84px;mask-size:84px 84px}
 .wsw-plus{display:grid!important;place-items:center;font-size:22px;color:var(--muted);background:var(--track)}
+.wallsec{font-size:12.5px;font-weight:600;color:var(--muted);padding:10px 18px 2px}
+.accrow{display:flex;gap:14px;padding:6px 16px 2px}
+.accsw{width:44px;height:44px;border:0;padding:3px;background:none;border-radius:22px;cursor:pointer}
+.accsw i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.accsw.on i{outline:2px solid var(--acc);outline-offset:2px}
 .wallnote{margin:10px 16px 0;font-size:12px;color:var(--muted);line-height:1.5}
 .chat-top{display:flex;align-items:center;gap:6px;padding:7px 6px 7px 8px;min-height:56px;background:var(--wa-head);position:relative;z-index:6;border:0;flex:none}
 .chat-top .iconbtn{color:var(--wa-icon);width:44px;height:44px}
@@ -183,7 +190,9 @@ html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
 /* my own picture: the pencil on its corner is the way to change it */
 .avwrap{position:relative;flex:none;display:block;line-height:0}
 .avbadge{position:absolute;inset-inline-end:-3px;bottom:-3px;width:26px;height:26px;border-radius:50%;
-  background:rgba(0,0,0,.55);padding:5px;box-sizing:border-box;object-fit:contain;pointer-events:none}
+  background:rgba(0,0,0,.55);padding:5px;box-sizing:border-box;object-fit:contain;pointer-events:none;
+  display:grid;place-items:center;color:#fff}
+.avbadge svg{width:14px;height:14px;display:block}
 .chat-av{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:15px;font-weight:600;color:#fff;background:linear-gradient(140deg,#6E8BFF,#2F5BFF)}
 .chat-title{flex:1;min-width:0;text-align:start;cursor:pointer}
 .chat-title b{font-size:16.5px;font-weight:600;line-height:1.28;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--wa-txt)}
@@ -195,7 +204,7 @@ html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30)}
 .searchbar #searchInput::placeholder{color:var(--wa-sub)}
 .searchbar .iconbtn{color:var(--wa-icon);width:40px;height:40px;font-size:19px;flex:none}
 #searchClose svg{transform:scaleX(-1)}
-.searchbar .scount{font-size:12.5px;color:var(--wa-sub);min-width:36px;text-align:center;flex:none;font-variant-numeric:tabular-nums}
+.searchbar .scount{font-size:12.5px;color:var(--wa-sub);min-width:36px;text-align:center;flex:none;}
 .msg.hit{box-shadow:0 0 0 2px var(--acc)}
 html[data-theme="dark"] .msg.hit{background:#3B4A54}
 html[data-theme="light"] .msg.hit{background:#FFF3C4}
@@ -203,12 +212,13 @@ html[data-theme="dark"] .msg.me.hit{background:#0C6E58}
 html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:10px 8px 8px;display:flex;flex-direction:column;gap:2px;background:transparent;position:relative;z-index:1}
 .daychip{align-self:center;font-size:12.5px;font-weight:500;color:var(--wa-chip-txt);background:var(--wa-chip);padding:5px 12px;border-radius:7px;margin:10px 0;box-shadow:0 1px .5px rgba(0,0,0,.13)}
-.msg{max-width:90%;padding:.44em .66em .5em .76em;font-size:calc(18px * var(--fs,1));line-height:1.45;position:relative;word-break:break-word;box-shadow:0 1px .5px rgba(0,0,0,.13);border-radius:.5em}
-.msg.them{align-self:flex-start;background:var(--wa-in);color:var(--wa-txt);border-start-start-radius:0}
-.msg.me{align-self:flex-end;background:var(--wa-out);color:var(--wa-txt);border-start-end-radius:0}
-.msg.them::after{content:"";position:absolute;top:0;right:-8px;width:9px;height:12px;background:var(--wa-in);clip-path:polygon(0 0,100% 0,0 100%)}
-.msg.me::after{content:"";position:absolute;top:0;left:-8px;width:9px;height:12px;background:var(--wa-out);clip-path:polygon(0 0,100% 0,100% 100%)}
-.msg .t{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:.68em;font-weight:400;color:var(--wa-time);margin-top:.1em;line-height:1.25;white-space:nowrap}
+.msg{max-width:82%;padding:7px 12px 5px;font-size:calc(17px * var(--fs,1));line-height:1.42;position:relative;word-break:break-word;box-shadow:none;border-radius:18px}
+.msg.them{align-self:flex-start;background:var(--wa-in);color:var(--wa-txt);border-end-start-radius:5px}
+.msg.me{align-self:flex-end;background:var(--wa-out);color:#fff;border-end-end-radius:5px}
+.msg.them::after{content:none}
+.msg.me::after{content:none}
+.msg .t{display:flex;justify-content:flex-end;align-items:center;gap:4px;font-size:11px;font-weight:400;color:var(--wa-time);margin-top:2px;line-height:1.25;white-space:nowrap}
+.msg.me .t{color:rgba(255,255,255,.78)}
 .msg .ticks{font-size:11px;letter-spacing:.5px}
 .msg.me .ticks{color:var(--wa-tick)}
 .msg img,.msg video{max-width:100%;border-radius:6px;display:block;margin-bottom:3px}
@@ -218,13 +228,40 @@ html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
   width:42px;height:42px;border-radius:50%;border:0;display:grid;place-items:center;z-index:5;
   background:var(--wa-head);color:var(--wa-icon);box-shadow:0 2px 8px rgba(0,0,0,.28);cursor:pointer}
 .jumpbtn:active{background:var(--press)}
-.composer{display:flex;align-items:center;gap:6px;padding:6px 8px calc(2px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));min-height:52px;background:var(--wa-head);position:relative;z-index:6;border:0;flex:none;box-sizing:border-box}
-#textInput{flex:1;height:45px;min-height:45px;background:var(--wa-field);border:0;border-radius:22px;padding:10px 14px;color:var(--wa-txt);font-size:calc(18px * var(--fs,1));font-family:inherit;outline:none;min-width:0;line-height:1.4;resize:none;overflow-y:hidden;text-align:start;max-height:calc(9em * var(--fs,1));display:block;box-sizing:border-box;scrollbar-width:thin}
+.composer{display:flex;align-items:flex-end;gap:8px;padding:7px 10px calc(7px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));min-height:56px;background:var(--wa-head);position:relative;z-index:6;border:0;flex:none;box-sizing:border-box}
+/* the pill reserves 12px at both ends, so no trailing icon ever sits in the 23px corner arc.
+   Signal's numbers inside the pill: emoji padding 12dp at the start, quick camera 24dp with
+   marginEnd 16dp, recorder 24dp with marginEnd 12dp (conversation_input_panel.xml). */
+.cf{flex:1 1 auto;min-width:0;display:flex;align-items:flex-end;gap:0;background:var(--wa-field);border-radius:23px;padding:3px 12px;box-sizing:border-box}
+/* Signal's one circle on the right of the bar: the + when the box is empty, the send arrow once
+   there is text. Both sit in the same 40dp slot and swap with a 0.6<->1 scale and a fade (150ms,
+   the same FastOutSlowIn curve Signal uses), so nothing jumps. */
+.ctog{flex:none;position:relative;width:40px;height:40px;margin-bottom:5px}
+.plusbtn{position:absolute;inset:0;width:40px;height:40px;border-radius:50%;border:0;background:var(--wa-acc);color:var(--wa-acc-txt);
+  display:grid;place-items:center;cursor:pointer;
+  transition:opacity .15s cubic-bezier(.4,0,.2,1),transform .15s cubic-bezier(.4,0,.2,1)}
+.plusbtn svg{width:22px;height:22px}
+.composer.empty #sendBtn{opacity:0;transform:scale(.6);pointer-events:none}
+.composer:not(.empty) #attachBtn{opacity:0;transform:scale(.6);pointer-events:none}
+#textInput{flex:1;height:40px;min-height:40px;background:transparent;border:0;border-radius:20px;padding:9px 6px;color:var(--wa-txt);font-size:calc(17px * var(--fs,1));font-family:inherit;outline:none;min-width:0;line-height:1.4;resize:none;overflow-y:hidden;text-align:start;max-height:calc(9em * var(--fs,1));display:block;box-sizing:border-box;scrollbar-width:thin}
 #textInput::placeholder{color:var(--wa-sub)}
-.cbtn{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--wa-icon);cursor:pointer;display:grid;place-items:center}
-.cbtn.send,.cbtn.mic{background:var(--wa-send);color:#fff}
-.composer.empty .cbtn.send{display:none}
-.composer:not(.empty) .cbtn.mic{display:none}
+.cbtn{flex:none;width:24px;height:38px;min-width:0;border-radius:0;border:0;padding:0;background:transparent;color:var(--wa-icon);cursor:pointer;
+  display:grid;place-items:center;overflow:hidden;transform-origin:right center;
+  transition:width .15s cubic-bezier(.4,0,.2,1),opacity .15s cubic-bezier(.4,0,.2,1),transform .15s cubic-bezier(.4,0,.2,1)}
+.cbtn svg{width:24px;height:24px}
+.cbtn.mic{background:transparent;color:var(--wa-icon)}
+/* Signal gives the emoji its own 12dp of room inside the pill (conversation_input_panel.xml,
+   emoji button padding 12dp). without it the glyph sits in the pill's rounded corner, where the
+   curve eats its top corner and it reads as cut. */
+#emojiBtn{margin-inline-start:0;margin-inline-end:5px;overflow:visible}
+.cbtn.cam{margin-inline-end:6px}
+.cbtn.mic{margin-inline-end:0}
+/* empty box: camera + mic inside the bubble, nothing in the small + slot.
+   a typed letter: both shrink away to the right and the small + takes their place */
+.cbtn.inline-plus{width:0;opacity:0;transform:scaleX(.5);pointer-events:none;margin-inline-end:0}
+.composer:not(.empty) .cbtn.inline-plus{width:24px;opacity:1;transform:none;pointer-events:auto}
+.composer:not(.empty) .cbtn.cam,
+.composer:not(.empty) .cbtn.mic{width:0;opacity:0;transform:scaleX(.5);pointer-events:none;margin:0}
 .recline{display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:46px;background:var(--red-soft);border-top:.5px solid var(--line);flex:none;position:relative;z-index:7}
 .recdot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.25}}
@@ -232,7 +269,9 @@ html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
 .recline .link{flex:1;text-align:start}
 
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:50}
-.sheet-in{width:100%;max-width:520px;background:var(--card2);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px 0 calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));display:flex;flex-direction:column;gap:0;max-height:88vh;overflow-y:auto;border:var(--hair) solid var(--outline)}
+.sheet-in{width:100%;max-width:520px;background:var(--card2);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px 0 calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));display:flex;flex-direction:column;gap:0;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border:var(--hair) solid var(--outline)}
+/* the rows must keep their height, or a long sheet squeezes them and the bottom is unreachable */
+.sheet-in > *{flex:0 0 auto}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:10px 18px 8px}
 .sheet-head b{font-size:17px;font-weight:600}
 .sheet .item{padding:14px 18px}
@@ -297,11 +336,38 @@ html[dir="ltr"] .battmeta{text-align:right}
 .tick{display:inline-block;background-color:currentColor;vertical-align:-1px;margin-inline-start:3px;
   -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;
   -webkit-mask-size:contain;mask-size:contain}
-.tick.one{width:14px;height:11px;-webkit-mask-image:url('/tick-one.png');mask-image:url('/tick-one.png')}
-.tick.two{width:17px;height:11px;-webkit-mask-image:url('/tick-two.png');mask-image:url('/tick-two.png')}
-.tick.read{width:17px;height:11px;-webkit-mask-image:url('/tick-read.png');mask-image:url('/tick-read.png')}
-.msg.me .tick{color:#808080}
-.msg.me .tick.read{color:#0B71F8}
+/* his rule (20 dec): one grey tick = sent, two grey ticks = delivered, and two ticks in the
+   chat's own colour once it is read - white on the blue chat, blue on the green one.
+   no rim, no halo, plain glyphs. */
+/* blue chat: Signal's own glyphs, exported from their vector pathData. all three states are the
+   same white (DeliveryStatusView.java:74 tints every state core_white); what changes is the shape -
+   one check in a ring = sent (symbol_messagestatus_sent_24, 12dp), two checks each in an empty
+   ring = delivered (…delivered_24, 18dp), a check in a ring plus a check in a filled disc = read
+   (…read_24, 18dp). he picked this for the blue chat on 20 dec. */
+.msg.me .tick{color:rgba(255,255,255,.62)}
+.msg.me .tick.read{color:#fff}
+/* the bubble carries both sets of glyphs; the theme decides which one is seen.
+   blue: Signal's own sent/delivered drawables, ring included, exactly as Signal draws them.
+   green: one plain check for sent, the overlapping pair for delivered, no ring anywhere. */
+.tick .tk-a{display:none}
+.tick .tk-b{display:inline-flex}
+html[data-acc="blue"] .tick .tk-a{display:inline-flex}
+html[data-acc="blue"] .tick .tk-b{display:none}
+html[data-acc="blue"] .msg.me .tick{color:#fff}
+/* green chat stays exactly as he approved it: grey ticks, blue #34B7F1 once read */
+/* green, from his own picture (21 dec): the sent check and the delivered pair are white at 62% over
+   the bubble - sampled off the screenshot, where the pale reads as rgb(160,215,183) on the green -
+   and a read message keeps the pair but in the light blue sampled from the same picture, #3AB7D8. */
+html[data-acc="green"] .msg.me .tick{color:rgba(255,255,255,.62)}
+/* the read blue is now sampled from his own blue-check picture: #0C71F3 */
+html[data-acc="green"] .msg.me .tick.read{color:#0C71F3}
+/* the green glyphs are his pictures, used as masks so only the colour changes:
+   one check for sent, the overlapping pair for delivered, his blue pair for read */
+.tick .tk-b .tkm{display:block;background-color:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain}
+.tick .tk-b .tkm.one{width:14px;height:14px;-webkit-mask-image:url(/tick-one.png);mask-image:url(/tick-one.png)}
+.tick .tk-b .tkm.two{width:21px;height:14px;-webkit-mask-image:url(/tick-two.png);mask-image:url(/tick-two.png)}
+.tick.read .tk-b .tkm.two{-webkit-mask-image:url(/tick-read.png);mask-image:url(/tick-read.png)}
+
 
 /* manage peer account */
 .mgcard{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
@@ -352,7 +418,24 @@ html[dir="ltr"] .battmeta{text-align:right}
 .profempty{text-align:center;color:var(--muted);font-size:13px;padding:26px 0}
 .viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center}
 .viewer .vclose{position:absolute;top:14px;left:14px;color:#fff;z-index:2}
-.vbody{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.vbody{width:100%;height:100%;overflow:hidden}
+/* the pictures sit in one strip: a sideways swipe is the next picture, a downward pull closes */
+.vtrack{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.vtrack::-webkit-scrollbar{display:none}
+.vslide{flex:0 0 100%;height:100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
+.vslide img,.vslide video{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center center;
+  transition:transform .18s cubic-bezier(.4,0,.2,1)}
+.vslide.dragging img,.vslide.dragging video{transition:none}
+/* a zoomed picture owns the finger: the strip stops scrolling and the drag moves the picture */
+.vtrack.locked{overflow-x:hidden;touch-action:none}
+.vcount{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:2;background:rgba(0,0,0,.55);
+  color:#fff;font-size:12.5px;padding:5px 12px;border-radius:999px;letter-spacing:.2px;
+  display:flex;flex-direction:column;align-items:center;gap:1px;opacity:var(--chrome,1)}
+.vcount b{font-weight:600;font-size:12.5px;line-height:1.2}
+.vcount span{font-weight:400;font-size:11px;opacity:.85;line-height:1.2}
+/* the chrome goes while the picture is being pulled away */
+.viewer .vclose,.viewer .vsave{opacity:var(--chrome,1);transition:opacity .1s linear}
 .vbody img,.vbody video{max-width:100%;max-height:100%;object-fit:contain}
 
 .sysspacer{width:40px;height:40px;flex:0 0 auto}
@@ -364,7 +447,7 @@ html[dir="ltr"] .battmeta{text-align:right}
 .abtn{width:26px;height:26px;border-radius:50%;border:0;background:none;color:var(--txt);display:grid;place-items:center;flex:0 0 auto;padding:0}
 .abtn:active{opacity:.55}
 .abtn.off{color:var(--muted)}
-.atime{font-size:12px;color:var(--muted);flex:0 0 auto;font-variant-numeric:tabular-nums;letter-spacing:.3px;white-space:nowrap}
+.atime{font-size:12px;color:var(--muted);flex:0 0 auto;letter-spacing:.3px;white-space:nowrap}
 .atrack{position:relative;flex:1 1 auto;height:18px;display:flex;align-items:center;min-width:44px;touch-action:none;cursor:pointer}
 .atrack:before{content:'';position:absolute;left:0;right:0;height:2.5px;border-radius:2px;background:rgba(0,0,0,.18)}
 [data-theme="dark"] .atrack:before{background:rgba(255,255,255,.22)}
@@ -402,19 +485,19 @@ html[dir="ltr"] .battmeta{text-align:right}
 @keyframes phflash{0%{box-shadow:0 0 0 2px #25a05a}100%{box-shadow:0 1px .5px rgba(0,0,0,.13)}}
 
 /* ---------- emoji ---------- */
-.msg, #textInput, .replybar .rq, .msg .quote, .emojipanel{font-family:inherit, "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", "EmojiOne Color", sans-serif}
-.emojipanel{flex:0 0 auto;height:clamp(170px,32vh,250px);max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));grid-auto-rows:min-content;align-content:start;gap:1px;padding:8px 8px 10px;background:var(--wa-head);border-top:.5px solid var(--line);position:relative;z-index:4}
-.emojipanel button{background:none;border:0;font-size:25px;line-height:1.1;padding:6px 0;cursor:pointer;border-radius:8px;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.msg, #textInput, .replybar .rq, .msg .quote, .emojipanel{font-family:inherit}
+.emojipanel{flex:0 0 auto;height:clamp(180px,34vh,260px);max-height:none;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));grid-auto-rows:min-content;align-content:start;gap:0;padding:6px 6px 10px;background:var(--wa-head);border-top:.5px solid var(--line);position:relative;z-index:4}
+.emojipanel button{background:none;border:0;font-size:25px;line-height:1.1;padding:6px 0;cursor:pointer;border-radius:8px;font-family:inherit}
 .emojipanel button:active{background:rgba(127,127,127,.25)}
 .emojipanel .ecat{grid-column:1/-1;font-size:11.5px;color:var(--wa-sub);font-weight:600;padding:8px 4px 2px}
 
 /* ---------- reactions ---------- */
 .reactbar{display:flex;align-items:center;gap:6px;padding:8px 10px 10px;border-bottom:.5px solid var(--line);margin-bottom:4px}
-.reactbar button{background:rgba(127,127,127,.14);border:0;border-radius:20px;font-size:22px;line-height:1;padding:6px 9px;cursor:pointer;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.reactbar button{background:rgba(127,127,127,.14);border:0;border-radius:20px;font-size:22px;line-height:1;padding:6px 9px;cursor:pointer;font-family:inherit}
 .reactbar button.on{background:rgba(37,160,90,.28);box-shadow:inset 0 0 0 1.5px rgba(37,160,90,.6)}
 .reactbar button.rm{font-size:12.5px;color:#c0392b;background:rgba(192,57,43,.12);padding:8px 10px;font-family:inherit}
 .msg .reacts{display:flex;gap:.25em;justify-content:flex-end;flex-wrap:wrap;margin-top:.15em}
-.msg .rx{background:rgba(127,127,127,.22);border:0;border-radius:.7em;font-size:.78em;line-height:1.6;padding:0 .45em;cursor:pointer;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.msg .rx{background:rgba(127,127,127,.22);border:0;border-radius:.7em;font-size:.78em;line-height:1.6;padding:0 .45em;cursor:pointer;font-family:inherit}
 .msg .rx.mine{background:rgba(37,160,90,.3);box-shadow:inset 0 0 0 1px rgba(37,160,90,.55)}
 
 /* the composer grows with the text, then scrolls inside itself */
@@ -427,13 +510,42 @@ html[dir="ltr"] .battmeta{text-align:right}
 .msg .swipeic svg{width:16px;height:16px}
 
 
-/* ---------- attachment sheet (Signal style) ---------- */
-.attin{padding:16px 10px calc(20px + env(safe-area-inset-bottom))}
-.attgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 2px;padding:0 2px}
-.attitem{display:flex;flex-direction:column;align-items:center;gap:9px;background:none;border:0;color:var(--txt);font-family:inherit;padding:4px 0 2px;cursor:pointer;border-radius:16px}
+/* ---------- attachment keyboard (Signal's AttachmentKeyboard) ----------
+   260dp panel docked above the composer (ak_dimens.xml default_custom_keyboard_size);
+   a single scrolling strip of the newest media on top (marginTop 8dp, marginBottom 16dp,
+   paddingStart 12dp, square 9dp thumbs with a 12dp gap), a single scrolling row of buttons
+   under it (56dp tile, 18dp corners, 24dp icon, 14sp label, 16dp either side). */
+.attpanel{flex:none;height:260px;box-sizing:border-box;display:flex;flex-direction:column;
+  background:var(--wa-head);position:relative;z-index:6;overflow:hidden}
+.attpanel.nomedia{padding-top:0}
+.attpanel.nomedia .attrow{margin-top:auto}
+.attmedia{flex:1 1 0;min-height:0;box-sizing:border-box;margin:8px 0 16px;padding:0;padding-inline-start:12px;
+  display:flex;gap:12px;align-items:stretch;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  -webkit-overflow-scrolling:touch}
+.attmedia::-webkit-scrollbar{display:none}
+.attmedia.hidden{display:none}
+.amtile{flex:0 0 auto;height:100%;width:auto;aspect-ratio:1;border-radius:9px;overflow:hidden;position:relative;
+  background:rgba(127,127,127,.15);border:0;padding:0;cursor:pointer}
+.amtile img{width:100%;height:100%;object-fit:cover;display:block}
+.amtile:active{opacity:.85}
+.amtile .amv{position:absolute;inset:0;display:grid;place-items:center;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.55);pointer-events:none}
+.amtile .amv svg{width:34px;height:34px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.amtile .amd{position:absolute;bottom:5px;inset-inline-start:5px;background:rgba(0,0,0,.55);color:#fff;
+  font-size:11px;line-height:1;padding:3px 5px;border-radius:4px;pointer-events:none}
+.amtile .amspin{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);
+  color:#fff;font-size:18px;pointer-events:none}
+.attrow{flex:0 0 auto;box-sizing:border-box;display:flex;align-items:flex-start;
+  overflow-x:auto;overflow-y:hidden;padding:0 8px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.attrow::-webkit-scrollbar{display:none}
+.attitem{flex:0 0 auto;width:88px;margin:0 16px;display:flex;flex-direction:column;align-items:center;
+  gap:10px;background:none;border:0;color:var(--txt);font-family:inherit;padding:0;cursor:pointer;border-radius:16px}
 .attitem:active{opacity:.7}
-.attile{width:62px;height:62px;border-radius:20px;background:rgba(127,127,127,.15);display:grid;place-items:center;color:var(--txt)}
-.attitem b{font-weight:400;font-size:12.5px;line-height:1.2;color:var(--txt)}
+.attile{width:56px;height:56px;border-radius:18px;background:rgba(127,127,127,.15);
+  display:grid;place-items:center;color:var(--txt)}
+.attile svg{width:24px;height:24px}
+.attitem b{font-weight:400;font-size:14px;line-height:1.2;color:var(--txt);max-width:88px;text-align:center;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
 
 /* ---------- shared card pieces inside bubbles ---------- */
 .msg .mfile{display:flex;align-items:center;gap:10px;min-width:170px;cursor:pointer}
@@ -523,6 +635,12 @@ html[dir="ltr"] .battmeta{text-align:right}
 .vpsendb{background:#00A884 !important;color:#fff}
 .vp-emoji{display:flex;gap:6px;overflow-x:auto;padding:2px 12px 8px;flex:none}
 .vp-emoji button{flex:none;width:40px;height:40px;border-radius:12px;border:0;background:rgba(255,255,255,.08);font-size:21px;line-height:1;cursor:pointer}
+.vptrim{flex:none;height:56px;position:relative;padding:0 12px;box-sizing:border-box;direction:ltr}
+.vptrim canvas{width:100%;height:56px;display:block;touch-action:none}
+.vptrtime{position:absolute;top:-6px;transform:translate(-50%,-100%);background:#2A3942;color:#E9EDEF;
+  font-size:12px;line-height:1;padding:4px 8px;border-radius:8px;pointer-events:none;white-space:nowrap}
+.vptrtime.hidden{display:none}
+.edrb.on{background:#34B7F1;color:#0B141A}
 .vp-capwrap{padding:10px 12px calc(14px + env(safe-area-inset-bottom));flex:none}
 .vp-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#000}
 .vp-stage video{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#000}
@@ -534,12 +652,23 @@ html[dir="ltr"] .battmeta{text-align:right}
 @keyframes edspin{to{transform:rotate(360deg)}}
 
 /* the upload line: how far a picture or a video got, and a way to stop it */
-.uppill{display:flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(31,44,52,.96);color:#E9EDEF;font-size:12px}
-.uppill.hidden{display:none}
-.uptrack{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
-.upbar{height:100%;width:0;background:#00A884;transition:width .25s}
-.uptxt{flex:none;opacity:.9;font-variant-numeric:tabular-nums}
-.upcancel{flex:none;border:0;background:transparent;color:#53BDEB;font:inherit;padding:2px 4px;cursor:pointer}
+/* the transfer ring: sits in the corner of the thread on the outgoing side, over the item being
+   sent. No words, just the ring and the bytes, the way Signal shows an upload. */
+.upring{position:absolute;inset-inline-start:12px;bottom:calc(64px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));z-index:7;display:flex;align-items:center;gap:7px;
+  padding:3px 9px 3px 4px;border-radius:20px;background:rgba(31,44,52,.92);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+html[dir="rtl"] .upring{inset-inline-start:12px}
+.upring.hidden{display:none}
+.uprring{flex:none;width:30px;height:30px;border-radius:50%;display:block;
+  background:conic-gradient(#00A884 calc(var(--p, 0) * 1%), rgba(255,255,255,.22) 0);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.4px));
+  transition:background .2s linear}
+.upring.spin .uprring{animation:uprspin 1s linear infinite;
+  background:conic-gradient(#00A884 0 25%, rgba(255,255,255,.22) 0)}
+@keyframes uprspin{to{transform:rotate(360deg)}}
+.uprtxt{flex:none;color:#E9EDEF;font-size:11.5px;line-height:1;opacity:.95;white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+.uprtxt:empty{display:none}
+.upcancel{display:none}
 
 /* several pictures at once */
 .mp-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;align-content:start}
@@ -553,3 +682,341 @@ html[dir="ltr"] .battmeta{text-align:right}
 .vp-err{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.72);color:#E9EDEF;font-size:14px}
 .vp-err.hidden{display:none}
 .vp-err button{border:0;border-radius:18px;padding:9px 18px;background:#00A884;color:#fff;font:inherit;cursor:pointer}
+
+/* ---------- several messages at once ---------- */
+.selbar{position:absolute;inset:0 0 auto 0;height:56px;display:flex;align-items:center;gap:2px;padding:0 6px;background:var(--wa-head);z-index:14;border-bottom:var(--hair) solid var(--outline)}
+.selbar .spacer{flex:1}
+.selbar b{font-size:16px;font-weight:600;color:var(--wa-txt);min-width:22px;text-align:center}
+.selbar .iconbtn{color:var(--wa-icon);width:42px;height:42px}
+.msg.sel{outline:2px solid var(--wa-acc);outline-offset:2px}
+.msg.sel::after{content:"\2713";position:absolute;top:-7px;inset-inline-start:-7px;width:20px;height:20px;border-radius:10px;background:var(--wa-acc);color:var(--wa-acc-txt);font-size:12px;font-weight:700;display:grid;place-items:center;z-index:2}
+.msg .fwd{font-size:11.5px;font-weight:600;opacity:.75;margin-bottom:2px;display:flex;align-items:center;gap:4px}
+.msg .fwd::before{content:"\21AA";font-size:13px;line-height:1}
+.msg.flash{animation:msgflash 1.4s ease}
+@keyframes msgflash{0%,100%{background-color:transparent}25%{background-color:rgba(44,107,237,.18)}}
+
+#scrChat.selmode .composer{display:none}
+#scrChat.selmode .msgs{padding-bottom:12px}
+
+.rechint{flex:1;text-align:center;font-size:12px;color:var(--muted)}
+#recStop{background:#E5484D;color:#fff;font-size:13px;line-height:1;width:42px;height:42px;border-radius:21px}
+
+/* storage sheet */
+.storebig{padding:6px 18px 10px;display:flex;flex-direction:column;gap:2px}
+.storebig b{font-size:26px;font-weight:700;color:var(--txt)}
+.storebig small{font-size:12.5px;color:var(--muted)}
+.storerows{padding:0 18px 4px;display:flex;flex-direction:column;gap:6px}
+.storerow{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--muted)}
+.storerow b{color:var(--txt);font-weight:600}
+.segrow{display:flex;gap:8px;padding:8px 16px 6px}
+.segrow button{flex:1;height:38px;border-radius:19px;border:var(--hair) solid var(--outline);background:var(--card);color:var(--txt);font-size:13.5px;font-family:inherit;cursor:pointer}
+.segrow button.on{background:var(--wa-acc);color:var(--wa-acc-txt);border-color:transparent;font-weight:600}
+.storeacts{padding:6px 0 0}
+.mediaph{display:flex;align-items:center;gap:8px;padding:12px 14px;border-radius:12px;background:rgba(127,127,127,.14);border:0;color:inherit;font-family:inherit;font-size:13.5px;cursor:pointer;width:100%}
+.mediaph svg{flex:none;opacity:.8}
+
+.safenum{padding:10px 18px 6px;font-size:15.5px;line-height:1.85;letter-spacing:1.5px;color:var(--txt);direction:ltr;text-align:center;word-spacing:6px}
+
+/* ---------- recording a voice note: Signal's bar, at the top of the chat ---------- */
+.recpanel{position:absolute;inset:0 0 auto 0;z-index:16;background:var(--wa-head);padding:4px 8px 10px;display:flex;flex-direction:column;gap:6px}
+.recpanel .recrow{display:flex;align-items:center;gap:6px;height:48px}
+.recpanel .spacer{flex:1}
+.recbtn{color:var(--wa-icon);width:42px;height:42px}
+.rectime{font-size:15px;font-weight:600;color:var(--wa-txt);min-width:44px}
+.recspd{height:30px;padding:0 10px;border-radius:15px;border:var(--hair) solid var(--outline);background:transparent;color:var(--wa-txt);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer}
+.recwave{position:relative;display:flex;direction:rtl;align-items:center;gap:8px;background:var(--wa-acc);border-radius:22px;padding:6px 6px 6px 14px;min-height:52px}
+#recCanvas{flex:1;height:40px;display:block}
+.recsend{flex:none;width:40px;height:40px;border-radius:20px;border:0;background:#fff;color:var(--wa-acc);display:grid;place-items:center;cursor:pointer}
+.recpanel.paused .recwave{background:var(--wa-chip)}
+.recpanel.paused #recCanvas{opacity:.5}
+.recwarn{font-size:11.5px;color:#E5484D;padding:2px 8px 0}
+
+/* Signal's voice note inside the bubble */
+.abar{background:transparent;padding:0;min-width:190px;max-width:100%;gap:9px}
+.abar .aplay{width:40px;height:40px;border-radius:20px;background:var(--wa-acc);color:var(--wa-acc-txt);flex:0 0 auto}
+.abar .aplay svg{width:18px;height:18px}
+.abar .acol{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-width:0}
+.abar .awave{width:100%;height:34px;display:block;touch-action:none;cursor:pointer}
+.abar .ameta{display:flex;align-items:center;font-size:11px;color:var(--wa-time);}
+.abar .amore{width:22px;height:22px;opacity:.75;flex:0 0 auto}
+html[data-theme="dark"] .abar .aplay{color:#0B1220}
+#scrChat.recording .composer{display:none}
+
+/* ================= media editors, rebuilt on Signal's bottom-anchored stack =================
+   Signal anchors the whole editor control stack to the bottom of the screen (MediaEditScreen.kt:398-414,
+   .align(Alignment.BottomCenter) with spacedBy(20.dp)), the preview corners are 8dp (MediaSendMetrics.kt:22),
+   the toolbar row is 48dp with 24dp icons (MediaEditorToolbar.kt:49, :102), the message bar is 44dp tall,
+   a 24dp rounded shape, 16dp side padding (AddAMessageRow.kt:51, :94, :114) and the send circle is 40dp
+   in the accent colour (AddAMessageRow.kt:45, :152). The duration/size line sits under the trim bar,
+   right-aligned with a 4dp gap (MediaEditScreen.kt:695-703). */
+#vidPrev, #editor{display:flex;flex-direction:column;justify-content:flex-end;background:#000}
+#vidPrev .vp-stage{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8px 16px 0}
+#vidPrev .vp-stage video{max-width:100%;max-height:100%;border-radius:8px;background:#000}
+#editor .edcanvas{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:8px 16px 0}
+#editor .edcanvas canvas{border-radius:8px}
+.vpback,.edback{position:absolute;top:12px;inset-inline-start:12px;z-index:5;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff}
+.vpback img,.edback img{width:20px;height:20px;filter:invert(1)}
+.vp-bottom,.ed-bottom{flex:0 0 auto;display:flex;flex-direction:column;gap:20px;padding:0 16px calc(10px + env(safe-area-inset-bottom))}
+.vptrim{border-radius:12px;overflow:hidden;background:rgba(255,255,255,.08)}
+.vp-meta{align-self:flex-end;margin-top:-14px;font-size:12px;line-height:16px;color:rgba(255,255,255,.72);}
+.vp-tools{align-self:center;display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.10)}
+.vptool{width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
+.vptool.on{background:var(--acc);color:#fff}
+.vp-composer,.edcap{display:flex;align-items:center;gap:4px;height:44px;border-radius:24px;padding:0 6px 0 8px;background:rgba(255,255,255,.10)}
+.vp-composer input,.edcap input{flex:1;min-width:0;height:100%;border:0;background:none;color:#fff;font:inherit;font-size:15px;outline:none;padding:0 6px}
+.vpci{width:40px;height:40px;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.82);display:grid;place-items:center;cursor:pointer}
+.vpci img{width:22px;height:22px;filter:invert(1);opacity:.85}
+.vpsend,.edsend{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer}
+.ed-bottom .edtop{position:static;top:auto;left:auto;right:auto;z-index:auto;padding:0;display:flex;align-items:center;justify-content:center;gap:8px;height:48px}
+.ed-bottom .edtop .edrb{width:48px;height:48px;border-radius:50%}
+.ed-bottom .edchev{margin:0 auto}
+.vp-park{display:none}
+
+/* the bubble that is still on its way, drawn as Signal draws a transfer: a dark card, the
+   thumbnail at the start, the label in the middle and the ring at the end, with the retry row
+   when it fails (TransferControls.kt: ProgressLabel, calculateProgress) */
+.msg.pending .pcard{display:flex;align-items:center;gap:10px;min-width:220px;max-width:260px;padding:8px;border-radius:12px;background:rgba(0,0,0,.55)}
+.msg.pending .pthumb{flex:none;width:44px;height:44px;border-radius:8px;overflow:hidden;background:rgba(255,255,255,.10)}
+.msg.pending .pthumb img{display:block;width:100%;height:100%;object-fit:cover;opacity:.85}
+.msg.pending .plbl{flex:1;min-width:0;font-size:14px;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.pending .pring{flex:none;width:22px;height:22px;border-radius:50%;
+  background:conic-gradient(#00A884 25%, rgba(255,255,255,.28) 0);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0);
+  mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 0)}
+.msg.pending .pring.spin{animation:pspin 1s linear infinite}
+@keyframes pspin{to{transform:rotate(360deg)}}
+.msg.pending .pcap{display:block;margin-top:4px;font-size:15px}
+.msg.pending .pstate{margin-top:2px;font-size:12px;color:rgba(255,255,255,.6);text-align:end}
+.msg.pending .pretry{flex:none;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;background:rgba(255,255,255,.10);color:#fff;cursor:pointer}
+.msg.pending .pup{font-size:14px;opacity:.9}
+
+/* Our own play control on the trim preview. Signal draws its play/pause over the player
+   (ExoPlayer) surface; a WebView video cannot use that, so this overlay is ours. */
+.vp-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:62px;height:62px;
+  border:0;border-radius:50%;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;
+  padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vp-play.off{display:none}
+
+/* Signal's own vectors sit where our PNG stand-ins used to. One size rule for both. */
+.edrb svg,.vpci svg{width:24px;height:24px;display:block;pointer-events:none}
+.vpci svg{width:22px;height:22px}
+.vptool svg{width:21px;height:21px;display:block;pointer-events:none}
+/* the two-state icons: only one of the pair is ever drawn */
+#vpMute .sig-off,#edHd .sig-off{display:none}
+#vpMute.muted .sig-on{display:none}
+#vpMute.muted .sig-off{display:block}
+#edHd:not(.on) .sig-on{display:none}
+#edHd:not(.on) .sig-off{display:block}
+/* ticks, again Signal's own pathData, kept as masks so one glyph tints for every state */
+
+/* Signal's vectors take the button's colour; the old PNGs were inverted by a filter */
+.edrb{color:#fff}
+
+/* Signal's play glyph is white on its dark scrim */
+.vp-play{color:#fff}
+/* the draw state adds the text and sticker tools; the resting row is Signal's five (ImageEditorToolbar.kt:79-165) */
+.edrb.drawonly{display:none}
+#editor.draw .edrb.drawonly{display:grid}
+
+/* both editors own the whole screen: preview takes what is left, the bottom stack never leaves the
+   viewport (his complaint: the composer was pushed off the bottom edge) */
+#vidPrev,#editor{position:fixed;inset:0;height:100dvh;max-height:100dvh;overflow:hidden}
+#vidPrev .vp-stage,#editor .edcanvas{flex:1 1 0;min-height:0;overflow:hidden}
+#vidPrev .vp-bottom,#editor .ed-bottom{flex:0 0 auto}
+
+/* ---------- draw state, after his three screenshots ----------
+   row: X, pen, Aa, marker, pixelate, check; the colour slider with its Aa circle above it.
+   Metrics follow the editor toolbar: 48dp buttons, 24dp icons, 8dp between them
+   (MediaEditorToolbar.kt:49, :102); the slider row mirrors ImageEditorToolbar's colour bar. */
+.edtop.drawrow{display:none}
+#editor.draw .edtop:not(.drawrow){display:none}
+#editor.draw .edtop.drawrow{display:flex}
+#editor.draw #edFiltersBtn,#editor.draw .edchev{display:none}
+.edcolorbar{display:none}
+#editor.draw .edcolorbar{display:flex;align-items:center;gap:10px}
+.edcolorbar input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:24px;border-radius:12px;outline:none;
+  background:linear-gradient(90deg,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%)}
+.edcolorbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+  background:transparent;border:6px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45);cursor:pointer}
+.edcolorbar input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:6px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.45)}
+.edaa{flex:none;background:rgba(255,255,255,.14)}
+
+/* the old colour swatches are replaced by the slider; nothing else of ours shows in the draw state */
+#editor.draw #edPenBar{display:none}
+
+/* ---------- crop screen, after his screenshot ----------
+   top row: undo, redo on the leading side and the «Clear all» pill on the trailing side;
+   the frame with its eight handles over the picture; the tick strip under it;
+   bottom row: X, rotate, aspect, flip, check. Buttons 48dp, icons 24dp. */
+.cropui{position:fixed;inset:0;z-index:6;pointer-events:none}
+.cropui>*{pointer-events:auto}
+.croptop{position:absolute;top:12px;inset-inline:12px;display:flex;align-items:center;gap:12px}
+.croptop .edrb{background:rgba(255,255,255,.14)}
+.cropclear{margin-inline-start:auto;height:40px;padding:0 20px;border:0;border-radius:20px;
+  background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:15px;cursor:pointer}
+.cropframe{position:absolute;border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none}
+.ch{position:absolute;width:24px;height:24px;background:transparent}
+.ch.tl{left:-12px;top:-12px;cursor:nwse-resize}.ch.tr{right:-12px;top:-12px;cursor:nesw-resize}
+.ch.bl{left:-12px;bottom:-12px;cursor:nesw-resize}.ch.br{right:-12px;bottom:-12px;cursor:nwse-resize}
+.ch.et{left:50%;top:-10px;margin-left:-12px;width:24px;height:20px;cursor:ns-resize}
+.ch.eb{left:50%;bottom:-10px;margin-left:-12px;width:24px;height:20px;cursor:ns-resize}
+.ch.el{top:50%;left:-10px;margin-top:-12px;width:20px;height:24px;cursor:ew-resize}
+.ch.er{top:50%;right:-10px;margin-top:-12px;width:20px;height:24px;cursor:ew-resize}
+.ch::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;background:#fff}
+.ch.et::after,.ch.eb::after{width:28px;height:3px;margin:-1px 0 0 -14px}
+.ch.el::after,.ch.er::after{width:3px;height:28px;margin:-14px 0 0 -1px}
+.cropscale{position:absolute;left:12px;right:12px;bottom:112px;height:40px;border-radius:20px;
+  background:rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.cropscale::before{content:'';position:absolute;inset:10px 14px;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 1px,transparent 1px 14px)}
+.cropscale i{position:relative;width:2px;height:26px;background:#fff}
+.croprow{position:absolute;left:12px;right:12px;bottom:40px;display:flex;align-items:center;justify-content:space-between}
+.croprow .edrb{width:48px;height:48px}
+
+/* while cropping the editor's own rows and composer step aside: the crop screen owns the bottom */
+#cropUi{position:fixed;inset:0;height:100dvh;z-index:70}
+#cropUi.hidden{display:none}
+#editor.cropmode .ed-bottom{display:none}
+.cropscale{bottom:104px}
+.croprow{bottom:32px}
+
+/* the quality button: Signal's two drawables, one shown at a time (MediaEditorToolbar.kt:117-131) */
+.qiq{display:inline-flex;align-items:center;justify-content:center}
+.qiq.q-off{display:none}
+.lowq .qiq.q-on{display:none}
+.lowq .qiq.q-off{display:inline-flex}
+.qsheet{position:fixed;top:0;left:0;right:0;height:100dvh;z-index:300;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+.qsheet.hidden{display:none}
+.qsheet-card{width:100%;background:var(--wa-head,#1c1d21);border-radius:18px 18px 0 0;padding:14px 12px 22px;display:flex;flex-direction:column;gap:8px}
+.qsheet-title{margin:6px 0 8px;text-align:center;color:var(--wa-txt,#e9e9ee);font-size:16px;font-weight:600}
+.qopt{display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;padding:12px 8px;border-radius:12px;color:var(--wa-txt,#e9e9ee)}
+.qopt:active{background:rgba(255,255,255,.08)}
+.qopt.on{background:var(--wa-chip,rgba(255,255,255,.12));box-shadow:inset 0 0 0 1.5px var(--wa-acc,#2C6BED)}
+.qopt-name{font-size:15px;font-weight:600}
+.qopt-sub{font-size:12px;color:var(--wa-sub,#9aa0a6)}
+
+/* the picker's confirm: Signal's next control, with the count of what is chosen */
+.galbar{position:sticky;bottom:0;display:flex;justify-content:flex-end;padding:10px 14px;background:var(--wa-head,#1c1d21)}
+.galbar.hidden{display:none}
+.galnext{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;
+  background:var(--wa-acc,#2C6BED);color:var(--wa-acc-txt,#fff);font-family:inherit;font-size:15px;font-weight:600}
+.galnext:disabled{opacity:.45}
+.galcell.sel{outline:3px solid var(--wa-acc,#2C6BED);outline-offset:-3px}
+.galcell .gnum{position:absolute;top:6px;inset-inline-end:6px;min-width:22px;height:22px;border-radius:11px;
+  background:var(--wa-acc,#2C6BED);color:var(--wa-acc-txt,#fff);font-size:12.5px;font-weight:700;
+  display:grid;place-items:center;padding:0 5px;box-sizing:border-box}
+.galgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:0 3px;overflow-y:auto;max-height:calc(88vh - 96px)}
+.galcell{position:relative;aspect-ratio:1;border:0;padding:0;background:var(--card3,#2a2a2e);overflow:hidden;cursor:pointer}
+.galcell img{width:100%;height:100%;object-fit:cover;display:block}
+.galcell .vbadge{position:absolute;bottom:6px;inset-inline-start:6px;color:#fff;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+
+/* the failed footer: Signal draws it in its error colour, with the retry control beside it */
+.plbl.pfail,.msg .plbl.pfail,.pcard .plbl.pfail{color:#F25C54 !important;font-size:12.5px}
+
+/* the recording bar, to Signal's layout: mic 14dp in, timer after it, the hint centred, Cancel
+   red on the trailing edge (recording_layout.xml; colours core_grey_60 and red_500) */
+.recline{display:flex;align-items:center;gap:6px;padding:0 8px 0 14px;min-height:44px;background:var(--wa-head)}
+.recmic{display:inline-flex;color:#F25C54}
+.recline b{font-size:15px;color:var(--wa-sub);}
+.rechint{flex:1;display:flex;align-items:center;justify-content:center;gap:2px;font-size:12.5px;color:var(--wa-sub)}
+.rechint svg{transform:scaleX(-1)}
+.reccancel{background:transparent;border:0;color:#F25C54;font-family:inherit;font-size:12.5px;padding:4px 8px}
+
+/* Signal's ticks, drawn as its own SVGs: no circle, no box, tinted by colour only */
+.tick{display:inline-flex;align-items:center;vertical-align:-3px;margin-inline-start:3px;background:none}
+.tick svg{width:18px;height:18px;display:block}
+.tick.two svg{width:20px;height:16px}
+.msg.me .tick{color:#fff}
+/* his rule (21 dec): on the green bubbles every tick is plain white, single and double alike;
+   the accent tint was ours and it is out */
+.msg.me .tick.two,.msg.me .tick.read{color:#fff}
+html[data-acc="blue"] .msg.me .tick.two,html[data-acc="blue"] .msg.me .tick.read{color:#fff}
+
+.recsend{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;
+  background:var(--wa-acc,#2C6BED);color:var(--wa-acc-txt,#fff);margin-inline-start:6px}
+.recsend.hidden{display:none}
+/* Signal's recorded-not-sent draft: play circle, waveform, duration, send */
+.draftbar{display:flex;align-items:center;gap:2px;padding:6px 8px}
+.dplay{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:var(--track);color:var(--wa-acc);
+  display:grid;place-items:center}
+.dwave{flex:1;min-width:0;height:40px;display:flex;align-items:center;gap:2px;padding:0 4px;overflow:hidden}
+.dwave i{flex:1;min-width:2px;border-radius:1px;background:var(--muted2);display:block}
+.dwave i.on{background:var(--wa-acc)}
+.ddur{font-size:13px;color:var(--muted);margin-inline:6px 2px;font-weight:500}
+.draftbar.hidden{display:none}
+
+/* the poll composer, to his screenshots of Signal: X and the title on one line, the Question label
+   over its field with the accent underline, Options each with a drag handle, a divider, the switch
+   row, and the Send pill bottom right (strings from CreatePollFragment__* in Signal's resources) */
+.pollpane{max-height:100dvh;height:100dvh;border-radius:0}
+.pollhead{display:flex;align-items:center;gap:12px;padding:14px 8px 10px}
+.pollhead b{font-size:19px;font-weight:600;color:var(--wa-txt)}
+.pollbody{padding:8px 16px 0;display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto}
+.plabel{margin:18px 0 8px;font-size:14px;color:var(--wa-sub)}
+.plabel2{margin-top:26px}
+/* Signal's poll fields are Material filled text fields (CreatePollFragment TextFieldDefaults):
+   surface-variant fill, no underline, no browser focus ring */
+.pfield{width:100%;box-sizing:border-box;background:var(--track);border:0;outline:none;
+  border-radius:6px 6px 0 0;padding:14px 12px;color:var(--wa-txt);font-family:inherit;font-size:15px;
+  -webkit-appearance:none;appearance:none;box-shadow:none}
+.popt{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.popt .pfield{flex:1;background:var(--track);border:0;border-radius:6px 6px 0 0;box-shadow:none}
+.pdrag{background:none;border:0;color:var(--wa-sub);display:inline-flex;padding:6px}
+.padd{align-self:flex-start;margin:2px 0 10px;color:var(--wa-acc);font-size:14px}
+.pdiv{border:0;border-top:1px solid var(--wa-chip,#2a2a2e);margin:18px -16px 0}
+.pollmulti{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:22px 0;font-size:15px;color:var(--wa-txt)}
+.pollmulti input{position:absolute;opacity:0;width:0;height:0}
+.pollmulti .psw{width:44px;height:26px;border-radius:13px;background:var(--wa-chip,#3a3a3e);position:relative;flex:none;transition:background .15s}
+.pollmulti .psw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.pollmulti input:checked + .psw{background:var(--wa-acc,#2C6BED)}
+.pollmulti input:checked + .psw::after{transform:translateX(18px)}
+[dir="rtl"] .pollmulti input:checked + .psw::after{transform:translateX(-18px)}
+.pollfoot{padding:12px 16px 22px;display:flex;justify-content:flex-end}
+.psendbtn{border:0;border-radius:999px;padding:12px 26px;background:var(--wa-acc,#2C6BED);color:var(--wa-acc-txt,#fff);
+  font-family:inherit;font-size:15px;font-weight:600}
+.psendbtn:disabled{opacity:.45}
+
+/* Signal's lock drop target: 40x64dp, the lock 24dp with a 10dp top margin, the chevron 18dp under
+   it. It fades in and slides down by recording_voice_lock_target over 200ms (MicrophoneRecorderView
+   .LockDropTarget.display), and scales to nothing over 200ms linear when it goes (:hide).
+   Signal paints it core_white because it sits over the dark camera preview; here it sits over the
+   light chat, so it takes the composer's own icon grey to stay visible. the 40x64 box is Signal's;
+   only its offset is ours - 132px clears the recording bar so the target never sits on the divider.
+   it carries Signal's compose_background (signal_colorSurfaceVariant, 20dp corners) exactly as the
+   layout gives it, which is what keeps the glyphs readable over whatever is behind. */
+.reclock{position:fixed;inset-inline-end:18px;bottom:132px;width:40px;height:64px;z-index:60;
+  background:var(--track);border-radius:20px;
+  display:flex;flex-direction:column;align-items:center;color:var(--muted);opacity:0;transform:translateY(0);
+  transition:opacity .2s cubic-bezier(0,0,.2,1),transform .2s cubic-bezier(0,0,.2,1)}
+.reclock.show{opacity:1;transform:translateY(18px)}
+.reclock.gone{opacity:0;transform:scale(0)}
+.reclock svg:first-child{margin-top:10px}
+.recchevup{margin-top:6px;display:inline-flex}
+.reclock.hidden{display:none}
+/* while the target is up the list keeps its bottom clear of it, so it never lands on a message */
+#scrChat.locking .msgs{padding-bottom:78px}
+
+/* the scannable copy of the safety number: the same 60 digits the text shows */
+.safeqr{display:flex;justify-content:center;padding:6px 18px 10px}
+.safeqr canvas{width:220px;height:220px;image-rendering:pixelated;border-radius:10px;background:#fff;padding:6px}
+
+/* the date field is never shown: it is parked off screen instead of display:none, because a
+   hidden input cannot open the system date picker - which is why "jump to date" did nothing */
+.jumpdate{position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;margin:0}
+
+/* the blue chat's three states are Signal's own drawables, rendered straight from
+   symbol_messagestatus_sent_24, _delivered_24 and _read_24 and used as masks: sent is the ringed
+   single tick, delivered the ringed pair, read the filled pair. nothing is redrawn. */
+
+/* the twelve words: two columns, big enough to read off a piece of paper */
+.recgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;padding:8px 18px 4px}
+.recw{display:flex;align-items:center;gap:8px;background:var(--wa-field);border-radius:10px;padding:8px 10px}
+.recw i{font-style:normal;opacity:.55;font-size:12px;min-width:16px}
+.recw b{font-weight:600;font-size:15px;letter-spacing:.3px}
+.recw.masked b{filter:blur(5px)}
+
+/* the safety-number-changed banner: the same weight as Signal's in-thread notice, in red */
+.keywarn{display:block;width:calc(100% - 24px);margin:8px 12px 0;padding:9px 12px;border:0;
+  border-radius:10px;background:#F8D7DA;color:#8B1E2B;font:600 13px/1.4 inherit;text-align:center}
+.keywarn.hidden{display:none}
+html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
