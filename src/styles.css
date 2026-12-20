@@ -532,3 +532,18 @@ html[dir="ltr"] .battmeta{text-align:right}
 .edload{position:absolute;inset:0;display:grid;place-items:center;background:#0B141A;z-index:6}
 .edload span{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#00A884;animation:edspin .8s linear infinite}
 @keyframes edspin{to{transform:rotate(360deg)}}
+
+/* the upload line: how far a picture or a video got, and a way to stop it */
+.uppill{display:flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(31,44,52,.96);color:#E9EDEF;font-size:12px}
+.uppill.hidden{display:none}
+.uptrack{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.16);overflow:hidden}
+.upbar{height:100%;width:0;background:#00A884;transition:width .25s}
+.uptxt{flex:none;opacity:.9;font-variant-numeric:tabular-nums}
+.upcancel{flex:none;border:0;background:transparent;color:#53BDEB;font:inherit;padding:2px 4px;cursor:pointer}
+
+/* several pictures at once */
+.mp-grid{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;align-content:start}
+.mp-cell{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#1F2C34}
+.mp-cell img{width:100%;height:100%;object-fit:cover;display:block}
+.mp-cell button{position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;line-height:1;cursor:pointer}
+.mp-count{flex:1;text-align:center;color:#E9EDEF;font-size:14px}

@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
     static final int REQ_GAL = 1012;
     static final int REQ_SAVE = 1013;
     static final int REQ_CAM_ACT = 1011;
+    static final int REQ_MULTI = 1012;
 
     WebView web;
     TextView cover;
@@ -366,6 +367,32 @@ public class MainActivity extends Activity {
             }
             return;
         }
+        if (req == REQ_MULTI) {
+            java.util.List<String> paths = new java.util.ArrayList<String>();
+            try {
+                if (res == RESULT_OK && data != null) {
+                    android.content.ClipData clip = data.getClipData();
+                    if (clip != null) {
+                        for (int i = 0; i < clip.getItemCount() && paths.size() < 10; i++) {
+                            android.net.Uri u = clip.getItemAt(i).getUri();
+                            String cp = copyToCache(u, ".jpg");
+                            if (cp != null) paths.add(cp);
+                        }
+                    } else if (data.getData() != null) {
+                        String cp = copyToCache(data.getData(), ".jpg");
+                        if (cp != null) paths.add(cp);
+                    }
+                }
+            } catch (Throwable t) {}
+            StringBuilder sb = new StringBuilder("[");
+            for (int i = 0; i < paths.size(); i++) {
+                if (i > 0) sb.append(",");
+                sb.append(JSONObject.quote(paths.get(i)));
+            }
+            sb.append("]");
+            jsCall("window.__phMulti && window.__phMulti(" + sb.toString() + ");");
+            return;
+        }
         if (req == REQ_CAM_ACT) {
             if (res == RESULT_OK && data != null) {
                 String path = data.getStringExtra("path");
@@ -598,6 +625,83 @@ public class MainActivity extends Activity {
                 bioReply(false, "error: " + t.getClass().getSimpleName() + " " + (t.getMessage() == null ? "" : t.getMessage()));
             }
         }});
+    }
+
+    /* ---------- a phone upload that survives a weak link ----------
+       the file is cut into 2 MB pieces. each piece is retried on its own three times before the whole
+       upload is called failed, the screen shows how far it got, and it can be cancelled. */
+    static volatile boolean upCancelled = false;
+    static final int UP_CHUNK = 2 * 1024 * 1024;
+
+    private void jsCall(final String js) {
+        runOnUiThread(new Runnable() { public void run() {
+            try { if (web != null) web.evaluateJavascript(js, null); } catch (Throwable t) {}
+        }});
+    }
+
+    private String httpBody(String method, String url, String token, String ct, byte[] body, int readTimeout) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        c.setRequestMethod(method);
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(readTimeout);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        if (ct != null) c.setRequestProperty("content-type", ct);
+        if (body != null) {
+            c.setDoOutput(true);
+            java.io.OutputStream os = c.getOutputStream();
+            os.write(body);
+            os.close();
+        }
+        int code = c.getResponseCode();
+        java.io.InputStream in = code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream();
+        java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
+        if (in != null) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) rb.write(buf, 0, n);
+            in.close();
+        }
+        String txt = new String(rb.toByteArray(), "UTF-8");
+        if (code < 200 || code >= 300) return "{\"error\":\"HTTP " + code + "\",\"status\":" + code + "}";
+        return txt;
+    }
+
+    private String uploadChunked(String base, String token, byte[] data, String ct) {
+        try {
+            String init = httpBody("POST", base + "api/up/init", token, "application/json",
+                    ("{\"size\":" + data.length + ",\"type\":\"" + ct.replace("\"", "") + "\"}").getBytes("UTF-8"), 30000);
+            org.json.JSONObject o = new org.json.JSONObject(init);
+            if (!o.has("id")) return null;                     /* the server said no: fall back */
+            String id = o.getString("id");
+            int parts = (data.length + UP_CHUNK - 1) / UP_CHUNK;
+            long t0 = System.currentTimeMillis();
+            int sent = 0;
+            for (int i = 0; i < parts; i++) {
+                if (upCancelled) return "{\"error\":\"cancelled\",\"code\":\"cancel\"}";
+                int from = i * UP_CHUNK;
+                int len = Math.min(UP_CHUNK, data.length - from);
+                byte[] slice = new byte[len];
+                System.arraycopy(data, from, slice, 0, len);
+                String res = null;
+                for (int attempt = 0; attempt < 4; attempt++) {
+                    res = httpBody("PUT", base + "api/up/part?id=" + id + "&n=" + i, token,
+                            "application/octet-stream", slice, 120000);
+                    if (!res.contains("\"error\"")) break;
+                    if (upCancelled) return "{\"error\":\"cancelled\",\"code\":\"cancel\"}";
+                    try { Thread.sleep(500L * (attempt + 1)); } catch (Exception e) {}
+                }
+                if (res == null || res.contains("\"error\"")) return res == null ? "{\"error\":\"part\"}" : res;
+                sent += len;
+                final int pct = (int) Math.round(sent * 100.0 / data.length);
+                final int s2 = sent;
+                final long secs = Math.max(1, (System.currentTimeMillis() - t0) / 1000);
+                jsCall("window.__phUpProg && window.__phUpProg(" + pct + "," + s2 + "," + data.length + "," + secs + ");");
+            }
+            return httpBody("POST", base + "api/up/done", token, "application/json",
+                    ("{\"id\":\"" + id + "\",\"parts\":" + parts + ",\"type\":\"" + ct.replace("\"", "") + "\"}").getBytes("UTF-8"), 60000);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     public class Bridge {
@@ -956,6 +1060,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void bioAsk() { bioShowPrompt(); }
 
+        @JavascriptInterface
+        public void upCancel() { upCancelled = true; }
+
+        /* several pictures at once: the phone's own picker hands back a list, each one is copied
+           here and the page shows them together before anything is sent */
+        @JavascriptInterface
+        public void pickMulti() {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    i.setType("image/*");
+                    startActivityForResult(i, REQ_MULTI);
+                } catch (Throwable t) {
+                    jsCall("window.__phMulti && window.__phMulti('[]');");
+                }
+            }});
+        }
+
 
         /* the same thumbnails as above, made off the JS thread: the page shows the screen at once and
            fills it when the picture is ready, instead of freezing while a 12MP photo is decoded */
@@ -1146,7 +1269,14 @@ public class MainActivity extends Activity {
 
         /* send a file the app itself created (a voice note) to the server */
         @JavascriptInterface
-        public void uploadPath(final String path, final String mime) {
+        public void uploadPath(final String path, final String mime) { uploadOne(path, mime, ""); }
+
+        /* the same upload, answering on a tag of its own: that is how several pictures picked at
+           once are sent one after another without mixing up their answers */
+        @JavascriptInterface
+        public void uploadPathTagged(final String path, final String mime, final String tag) { uploadOne(path, mime, tag); }
+
+        private void uploadOne(final String path, final String mime, final String tag) {
             new Thread(new Runnable() {
                 public void run() {
                     String result;
@@ -1167,37 +1297,34 @@ public class MainActivity extends Activity {
                         String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
                         if (base == null || base.length() == 0) base = BASE;
                         if (!base.endsWith("/")) base = base + "/";
-                        java.net.URL url = new java.net.URL(base + "api/upload?name=" + java.net.URLEncoder.encode(f.getName(), "UTF-8"));
-                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) url.openConnection();
-                        c.setRequestMethod("POST");
-                        c.setDoOutput(true);
-                        c.setConnectTimeout(20000);
-                        c.setReadTimeout(120000);
-                        c.setRequestProperty("Authorization", "Bearer " + token);
-                        c.setRequestProperty("content-type", ct);
-                        java.io.OutputStream os = c.getOutputStream();
-                        os.write(data);
-                        os.close();
-                        int code = c.getResponseCode();
-                        if (code == 200) {
-                            java.io.InputStream rs = c.getInputStream();
-                            java.io.ByteArrayOutputStream rb = new java.io.ByteArrayOutputStream();
-                            int r;
-                            while ((r = rs.read(buf)) > 0) rb.write(buf, 0, r);
-                            rs.close();
-                            result = new String(rb.toByteArray(), "UTF-8");
+                        upCancelled = false;
+                        /* big files go up in pieces with progress; small ones keep the single POST */
+                        if (data.length > 1048576) {
+                            String chunked = uploadChunked(base, token, data, ct);
+                            if (chunked != null && !chunked.contains("\"error\"")) {
+                                result = chunked;
+                            } else if (chunked != null && chunked.contains("cancel")) {
+                                result = "{\"error\":\"cancelled\",\"code\":\"cancel\"}";
+                            } else {
+                                result = chunked != null ? chunked : "{\"error\":\"upload failed\"}";
+                            }
                         } else {
-                            result = "{\"error\":\"HTTP " + code + "\"}";
+                            result = httpBody("POST", base + "api/upload?name="
+                                    + java.net.URLEncoder.encode(f.getName(), "UTF-8"), token, ct, data, 120000);
                         }
                     } catch (Exception e) {
                         result = "{\"error\":\"upload failed\"}";
                     }
                     try { f_delete(path); } catch (Exception e) {}
                     final String payload = result;
+                    final String tg = tag == null ? "" : tag;
                     runOnUiThread(new Runnable() {
                         public void run() {
                             try {
-                                if (web != null) web.evaluateJavascript("window.__phUploaded && window.__phUploaded(" + JSONObject.quote(payload) + ");", null);
+                                String call = tg.length() == 0
+                                        ? "window.__phUploaded && window.__phUploaded(" + JSONObject.quote(payload) + ");"
+                                        : "window.__phUploadedTag && window.__phUploadedTag(" + JSONObject.quote(tg) + "," + JSONObject.quote(payload) + ");";
+                                if (web != null) web.evaluateJavascript(call, null);
                             } catch (Exception e) {}
                         }
                     });

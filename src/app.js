@@ -3550,6 +3550,76 @@ $('#edSend').addEventListener('click', async () => {
   ed.sending = false;
 });
 
+/* ---------- several pictures at once ----------
+   the phone's picker hands back a list; they are shown together, any of them can be dropped, one
+   caption covers them all, and they go up one after another so a weak link is never asked for six
+   uploads at the same time. */
+let multiPaths = [];
+const multiWaiters = {};
+function multiOpen(paths){
+  multiPaths = (paths || []).slice(0, 10);
+  const box = $('#multiPrev'); if(!box) return;
+  const grid = $('#multiGrid'); if(grid) grid.innerHTML = '';
+  multiPaths.forEach((p, i) => {
+    const cell = document.createElement('div'); cell.className = 'mp-cell';
+    const img = document.createElement('img'); img.alt = '';
+    try { const b = window.PhoneHealthBridge; if(b && typeof b.localThumb === 'function') img.src = b.localThumb(p, 360); } catch(e){}
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '\u2715';
+    x.addEventListener('click', () => { const rest = multiPaths.slice(); rest.splice(i, 1); multiOpen(rest); });
+    cell.appendChild(img); cell.appendChild(x); grid.appendChild(cell);
+  });
+  const c = $('#mpCount'); if(c) c.textContent = String(multiPaths.length);
+  const cap = $('#multiCap'); if(cap) cap.value = '';
+  box.classList.remove('hidden');
+}
+function multiClose(){
+  const box = $('#multiPrev'); if(box) box.classList.add('hidden');
+  multiPaths = [];
+}
+async function multiSend(){
+  const cap = (($('#multiCap') && $('#multiCap').value) || '').trim();
+  const list = multiPaths.slice();
+  const br = window.PhoneHealthBridge;
+  multiClose();
+  if(!list.length || !br || typeof br.uploadPathTagged !== 'function') return;
+  let first = true;
+  for(let i = 0; i < list.length; i++){
+    const tag = 'm' + Date.now().toString(36) + i;
+    try {
+      const r = await new Promise((res, rej) => {
+        multiWaiters[tag] = res;
+        try { br.uploadPathTagged(list[i], 'image/jpeg', tag); } catch(e){ delete multiWaiters[tag]; rej(e); return; }
+        setTimeout(() => { if(multiWaiters[tag]){ delete multiWaiters[tag]; rej(new Error('timeout')); } }, 180000);
+      });
+      if(r && r.key){
+        await send('image', {mediaKey: r.key, mediaType: r.type || 'image/jpeg', mediaSize: r.size || 0, body: (first && cap) ? cap : null});
+        first = false;
+      } else {
+        toast(L('تعذّر رفع صورة','Could not upload a picture'));
+      }
+    } catch(e){
+      toast(L('تعذّر رفع صورة','Could not upload a picture'));
+    }
+  }
+  upPill(false);
+}
+window.__phUploadedTag = function(tag, raw){
+  const f = multiWaiters[tag];
+  if(!f) return;
+  delete multiWaiters[tag];
+  let r = {}; try { r = JSON.parse(raw); } catch(e){ r = {}; }
+  f(r);
+};
+window.__phMulti = function(paths){ try { multiOpen(Array.isArray(paths) ? paths : []); } catch(e){} };
+$('#mpClose') && $('#mpClose').addEventListener('click', multiClose);
+$('#mpSend') && $('#mpSend').addEventListener('click', multiSend);
+$('#attMulti') && $('#attMulti').addEventListener('click', () => {
+  try { closeAttach(); } catch(e){}
+  const b = window.PhoneHealthBridge;
+  if(b && typeof b.pickMulti === 'function'){ try { b.pickMulti(); return; } catch(e){} }
+  toast(L('اختيار صور متعددة محتاج تحديث التطبيق','Several pictures at once needs the app update'));
+});
+
 /* ---------- a video is watched before it goes out ----------
    the file uploads in the background the moment it is recorded, but nothing is sent until he has
    seen it and pressed send: the same rule the photos already follow. */
@@ -3633,7 +3703,17 @@ window.__phSaved = function(r){
 /* ---------- in-app gallery: the phone's own photos and videos, picked and sent inside the app ---------- */
 let galPending = null;
 function galKind(mime){ return String(mime || '').indexOf('video') === 0 ? 'video' : 'image'; }
+/* progress from the phone's own uploader */
+window.__phUpProg = function(pct, sent, total, secs){
+  try { upPill(true, L('جارٍ الرفع ','Uploading ') + pct + '%' + upSpeed(sent, secs), pct); } catch(e){}
+};
+$('#upCancel') && $('#upCancel').addEventListener('click', () => {
+  try { const b = window.PhoneHealthBridge; if(b && typeof b.upCancel === 'function') b.upCancel(); } catch(e){}
+  upPill(false);
+  toast(L('اتلغى الرفع','Upload cancelled'));
+});
 window.__phUploaded = function(raw){
+  try { upPill(false); } catch(e){}
   let r = {};
   try { r = typeof raw === 'string' ? JSON.parse(raw) : (raw || {}); } catch(e){ r = {}; }
   if(recPending){
@@ -3820,6 +3900,52 @@ async function uploadPlain(blob, name){
   } catch(e){ throw e; }
 }
 
+/* ---------- an upload that survives a weak link ----------
+   the file goes up in 2 MB pieces; a piece that fails is retried on its own, and the phone shows how
+   far it got instead of one long silent POST that ends in a failed upload. */
+function upPill(show, text, pct){
+  const el = $('#upPill'); if(!el) return;
+  if(!show){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  const t = $('#upTxt'); if(t) t.textContent = text || '';
+  const b = $('#upBar'); if(b) b.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+}
+function upSpeed(sent, secs){
+  if(!secs || secs < 0.3) return '';
+  const mbs = (sent / 1048576) / secs;
+  return mbs >= 0.1 ? ' · ' + mbs.toFixed(1) + ' MB/s' : '';
+}
+async function upChunked(blob, type, onProg){
+  const size = blob.size;
+  const init = await api('/api/up/init', {method: 'POST', json: true, body: {size: size, type: type}});
+  const chunk = init.chunk || 2097152;
+  const parts = Math.max(1, Math.ceil(size / chunk));
+  let sent = 0;
+  const t0 = Date.now();
+  for(let i = 0; i < parts; i++){
+    const slice = blob.slice(i * chunk, Math.min(size, (i + 1) * chunk));
+    let tries = 0;
+    for(;;){
+      try {
+        const r = await fetch('/api/up/part?id=' + encodeURIComponent(init.id) + '&n=' + i, {
+          method: 'PUT',
+          headers: {'Authorization': 'Bearer ' + state.token, 'content-type': 'application/octet-stream'},
+          body: slice
+        });
+        if(!r.ok) throw new Error('HTTP ' + r.status);
+        break;
+      } catch(e){
+        tries++;
+        if(tries >= 4) throw e;
+        await new Promise(res => setTimeout(res, 500 * tries));
+      }
+    }
+    sent += slice.size;
+    if(onProg) onProg(sent, size, (Date.now() - t0) / 1000);
+  }
+  return await api('/api/up/done', {method: 'POST', json: true, body: {id: init.id, parts: parts, type: type}});
+}
+
 async function uploadBlob(blob, name){
   if(EK){
     try {
@@ -3827,9 +3953,20 @@ async function uploadBlob(blob, name){
       blob = new Blob([sealed], {type: blob.type});
     } catch(e){}
   }
+  const type = blob.type || 'application/octet-stream';
+  if(blob.size > 1048576){
+    upPill(true, L('جارٍ الرفع…','Uploading…'), 0);
+    try {
+      const out = await upChunked(blob, type, (sent, size, secs) => {
+        upPill(true, L('جارٍ الرفع ','Uploading ') + Math.round(sent / size * 100) + '%' + upSpeed(sent, secs), sent / size * 100);
+      });
+      upPill(false);
+      return out;
+    } catch(e){ upPill(false); throw e; }
+  }
   const r = await fetch('/api/upload?name=' + encodeURIComponent(name || ''), {
     method: 'POST',
-    headers: {'Authorization': 'Bearer ' + state.token, 'content-type': blob.type || 'application/octet-stream'},
+    headers: {'Authorization': 'Bearer ' + state.token, 'content-type': type},
     body: blob
   });
   if(!r.ok) throw new Error('HTTP ' + r.status);

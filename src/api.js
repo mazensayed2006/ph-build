@@ -20,6 +20,8 @@ function b64urlEncode(buf){
 const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
 function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const CHUNK = 2 * 1024 * 1024;
+const MAX_MEDIA = 24 * 1024 * 1024;
 function rndHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n)).buffer); }
 function cat(...arrs){
   const total = arrs.reduce((a, b) => a + b.length, 0);
@@ -1262,11 +1264,74 @@ async function api(req, env, url){
     return j({ok: true, key: key, size: buf.byteLength});
   }
 
+  /* ---------- big files, a piece at a time ----------
+     one 20 MB POST either fits or dies, and a phone on a weak link dies often. the file is cut into
+     2 MB pieces, each piece can be retried on its own, and the finished file is put together here.
+     the store holds 25 MB per object, so the whole file is capped just under that. */
+  if(p === '/api/up/init' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const size = parseInt(b.size || 0, 10);
+    const type = String(b.type || 'application/octet-stream').split(';')[0];
+    if(!size || size < 1) return j({error: 'ملف فارغ', code: 'empty'}, 400);
+    if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 24 ميجا', code: 'size', max: MAX_MEDIA}, 413);
+    return j({id: Date.now().toString(36) + rndHex(6), chunk: CHUNK, size: size, type: type});
+  }
+
+  if(p === '/api/up/part' && m === 'PUT'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const id = url.searchParams.get('id') || '';
+    const n = parseInt(url.searchParams.get('n') || '-1', 10);
+    if(!/^[a-z0-9]{8,40}$/.test(id) || n < 0 || n > 64) return j({error: 'bad part'}, 400);
+    const buf = await req.arrayBuffer();
+    if(!buf.byteLength || buf.byteLength > CHUNK + 4096) return j({error: 'bad chunk'}, 400);
+    await env.MEDIA.put('p/' + id + '/' + n, buf, {metadata: {ct: 'application/octet-stream'}});
+    return j({ok: true, n: n, got: buf.byteLength});
+  }
+
+  /* what already arrived, so a dropped upload carries on instead of starting again */
+  if(p === '/api/up/state' && m === 'GET'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const id = url.searchParams.get('id') || '';
+    const count = parseInt(url.searchParams.get('n') || '0', 10);
+    const have = [];
+    for(let i = 0; i < Math.min(count, 64); i++){
+      const o = await env.MEDIA.getWithMetadata('p/' + id + '/' + i, 'arrayBuffer');
+      if(o && o.value) have.push(i);
+    }
+    return j({id: id, have: have});
+  }
+
+  if(p === '/api/up/done' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = String(b.id || '');
+    const count = parseInt(b.parts || 0, 10);
+    const type = String(b.type || 'application/octet-stream').split(';')[0];
+    if(!/^[a-z0-9]{8,40}$/.test(id) || count < 1 || count > 64) return j({error: 'bad upload'}, 400);
+    const pieces = [];
+    let total = 0;
+    for(let i = 0; i < count; i++){
+      const o = await env.MEDIA.getWithMetadata('p/' + id + '/' + i, 'arrayBuffer');
+      if(!o || !o.value) return j({error: 'missing part ' + i, code: 'part', n: i}, 409);
+      pieces.push(new Uint8Array(o.value));
+      total += o.value.byteLength;
+    }
+    if(!total || total > MAX_MEDIA) return j({error: 'bad size', code: 'size'}, 413);
+    const whole = new Uint8Array(total);
+    let at = 0;
+    for(const piece of pieces){ whole.set(piece, at); at += piece.byteLength; }
+    const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
+    await env.MEDIA.put(key, whole, {metadata: {ct: type}});
+    for(let i = 0; i < count; i++){ try { await env.MEDIA.delete('p/' + id + '/' + i); } catch(e){} }
+    return j({key: key, type: type, size: total});
+  }
+
   if(p === '/api/upload' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
     const buf = await req.arrayBuffer();
-    if(buf.byteLength > 20 * 1024 * 1024) return j({error: 'الملف أكبر من 20 ميجا'}, 413);
+    if(buf.byteLength > MAX_MEDIA) return j({error: 'الملف أكبر من 24 ميجا'}, 413);
     if(!buf.byteLength) return j({error: 'ملف فارغ'}, 400);
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
     await env.MEDIA.put(key, buf, {metadata: {ct: type}});
