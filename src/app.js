@@ -1116,7 +1116,8 @@ $('#chatMenu').addEventListener('click', () => {
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 $('#sheetAvatar').addEventListener('click', pickAvatar);
 $('#profAv').addEventListener('click', pickAvatar);
-$('#ekBtn').addEventListener('click', () => {
+if($('#ekBtn')) $('#ekBtn').remove();
+$('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
   ekState();
   if(!ekHasKey()){ ekSetup(true); return; }
   openForm(L('تشفير الرسايل القديمة', 'Encrypt older messages'), [
@@ -2175,6 +2176,8 @@ async function ekDerive(pass, saltHex){
   return true;
 }
 async function ekEnc(text){
+  /* encryption is off: what leaves this phone is plain again */
+  if(true) return text;
   if(!EK || typeof text !== 'string' || !text) return text;
   try {
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -2217,6 +2220,51 @@ async function ekKeyWorks(){
     }
     return false;
   } catch(e){ return true; }
+}
+
+/* encryption is being taken out: whatever was sealed gets opened once, here, from this phone's key,
+   and put back on the server as it was */
+async function ekUndoAll(){
+  if(!EK) return {done: 0, media: 0};
+  let since = 0, all = [];
+  for(let g = 0; g < 40; g++){
+    const r = await api('/api/thread?since=' + since + '&limit=400');
+    const ms = r.messages || [];
+    all = all.concat(ms);
+    if(ms.length < 400) break;
+    since = ms[ms.length - 1].id;
+  }
+  let done = 0, media = 0;
+  for(const m of all){
+    try {
+      if(typeof m.body === 'string' && m.body.indexOf(EK_TAG) === 0){
+        const t = await ekDec(m.body);
+        if(t !== null){
+          await api('/api/msg/rewrite', {method: 'POST', json: true, body: {id: m.id, body: t}});
+          done++;
+        }
+      }
+      if(m.mediaKey){
+        const r = await fetch(mediaUrl(m.mediaKey));
+        if(r.ok){
+          const buf = await r.arrayBuffer();
+          const u = new Uint8Array(buf);
+          if(u[0] === 0x45 && u[1] === 0x31){
+            const plain = await decBytes(buf);
+            const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+            const up = await uploadPlain(new Blob([plain], {type: type}), 'restored');
+            await api('/api/msg/media', {method: 'POST', json: true, body: {id: m.id, key: up.key}});
+            media++;
+          }
+        }
+      }
+    } catch(e){}
+  }
+  try { localStorage.setItem('ph_ek_off', '1'); localStorage.removeItem('ph_ek'); } catch(e){}
+  const b = window.PhoneHealthBridge;
+  if(b && typeof b.ekClear === 'function'){ try { b.ekClear(); } catch(e){} }
+  EK = null;
+  return {done: done, media: media};
 }
 
 /* turn the key on for this phone: the same words on both phones give the same key */
@@ -2984,8 +3032,19 @@ function compressImage(file){
   });
 }
 
+async function uploadPlain(blob, name){
+  try {
+    const r = await fetch('/api/upload?name=' + encodeURIComponent(name || 'file'), {
+      method: 'POST', headers: {'Authorization': 'Bearer ' + state.token, 'content-type': blob.type || 'application/octet-stream'},
+      body: blob
+    });
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } catch(e){ throw e; }
+}
+
 async function uploadBlob(blob, name){
-  if(EK){
+  if(false && EK){
     try {
       const sealed = await encBytes(await blob.arrayBuffer());
       blob = new Blob([sealed], {type: blob.type});
@@ -3896,7 +3955,14 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   refreshNotifSwitch();
   const cachedMe = meCached();
   if(cachedMe){ state.me = cachedMe.user; state.peer = cachedMe.peer; state.hasPin = !!cachedMe.hasPin; }
-  try { await ekRestore(); } catch(e){}
+  try {
+    await ekRestore();
+    if(EK && !localStorage.getItem('ph_ek_off') && state.token){
+      toast(L('بفك تشفير الرسايل القديمة…','Opening the old encrypted messages…'));
+      const r = await ekUndoAll().catch(() => null);
+      if(r) toast(L('خلص: ' + (r.done + r.media) + ' عنصر رجع عادي','Done: ' + (r.done + r.media) + ' items are plain again'));
+    }
+  } catch(e){}
   if(state.token){
     try {
       const r = await api('/api/me');

@@ -509,6 +509,17 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean ekClear() {
+            try {
+                getSharedPreferences("ph", MODE_PRIVATE).edit().remove(EK_PREF).apply();
+                java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                if (ks.containsAlias(EK_ALIAS)) ks.deleteEntry(EK_ALIAS);
+                return true;
+            } catch (Throwable t) { return false; }
+        }
+
+        @JavascriptInterface
         public String ekLoad() {
             try {
                 String stored = getSharedPreferences("ph", MODE_PRIVATE).getString(EK_PREF, "");

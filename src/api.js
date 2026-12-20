@@ -1109,6 +1109,20 @@ async function api(req, env, url){
     return j({ok: true, id: id, scope: 'all', deletedAt: now});
   }
 
+  /* point a message at a different stored file (used when an encrypted picture is put back as it was) */
+  if(p === '/api/msg/media' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const key = String(b.key || '').slice(0, 200);
+    if(!id || !key) return j({error: 'bad media'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, to_user FROM messages WHERE id = ?').bind(id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(row.from_user !== me.id && row.to_user !== me.id) return j({error: 'forbidden'}, 403);
+    await db(env).prepare('UPDATE messages SET media_key = ? WHERE id = ?').bind(key, id).run();
+    return j({ok: true, id: id, key: key});
+  }
+
   if(p === '/api/msg/rewrite' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
