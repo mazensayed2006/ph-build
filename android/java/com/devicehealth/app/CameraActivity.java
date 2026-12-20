@@ -373,6 +373,18 @@ public class CameraActivity extends Activity {
         if (cam == null || busy || recording) return;
         busy = true;
         try {
+            /* the JPEG is written with the sensor's own orientation: without this hint the
+               picture comes out on its side, exactly like a video without a rotation */
+            try {
+                android.hardware.Camera.CameraInfo ci = new android.hardware.Camera.CameraInfo();
+                android.hardware.Camera.getCameraInfo(camId, ci);
+                int deg = (ci.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_FRONT)
+                        ? (360 - ci.orientation) % 360
+                        : ci.orientation % 360;
+                android.hardware.Camera.Parameters pp = cam.getParameters();
+                pp.setRotation(deg);
+                cam.setParameters(pp);
+            } catch (Exception e) {}
             cam.takePicture(null, null, new Camera.PictureCallback() {
                 public void onPictureTaken(byte[] data, Camera camera) {
                     busy = false;
