@@ -3330,7 +3330,14 @@ window.__phCamShot = function(path){
 window.__phCamVideo = function(path){
   if(!path) return;
   vpLocalPath = path;
-  vpShell(null);                       /* the screen is his at once */
+  galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
+  try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); } catch(e){ galPending = null; }
+  /* the phone's own player opens on the file itself: no WebView, no network, nothing to allow */
+  try {
+    const b0 = window.PhoneHealthBridge;
+    if(b0 && typeof b0.openVideoPreview === 'function'){ b0.openVideoPreview(path); return; }
+  } catch(e){}
+  vpShell(null);                       /* fallback: the page's own preview */
   /* the clip plays from the phone itself, straight away: the app serves the file to the page over
      a loopback address, so there is no upload, no download and no waiting for either */
   let local = '';
@@ -3340,9 +3347,6 @@ window.__phCamVideo = function(path){
     if(!local && b && typeof b.videoThumbAsync === 'function') b.videoThumbAsync(path, 900);
   } catch(e){}
   if(local) vpSetSrc(local);
-  galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
-  try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); }
-  catch(e){ galPending = null; toast(L('تعذّر إرسال الفيديو','Could not send the video')); }
 };
 window.__phOpenGallery = function(){ try { openGallery(); } catch(e){} };
 window.__phPickMedia = function(id, mime, name){
@@ -3715,6 +3719,20 @@ $('#edSend').addEventListener('click', async () => {
   ed.sending = false;
 });
 
+/* ---------- the phone's own video player answers here ---------- */
+let vpSendCaption = null;      /* the caption he typed in that player */
+function trySendVideo(){
+  if(vpSendCaption === null) return;
+  if(!vpPending || !vpPending.key){ upPill(true, L('جارٍ الرفع…','Uploading…'), 5); return; }
+  const cap = vpSendCaption;
+  vpSendCaption = null;
+  upPill(false);
+  send('video', {mediaKey: vpPending.key, mediaType: vpPending.type || 'video/mp4', mediaSize: vpPending.size || 0, body: cap || null});
+}
+window.__phVideoDone = function(caption){ vpSendCaption = String(caption || ''); trySendVideo(); };
+window.__phVideoCancel = function(){ vpSendCaption = null; upPill(false); };
+window.__phVideoFail = function(){ if(vpLocalPath) vpShell(null); };
+
 /* ---------- several pictures at once ----------
    the phone's picker hands back a list; they are shown together, any of them can be dropped, one
    caption covers them all, and they go up one after another so a weak link is never asked for six
@@ -3853,6 +3871,11 @@ try {
 window.__phVidLocal = function(path){
   if(!path) return;
   vpLocalPath = path;
+  /* a video from the gallery: the phone's own player opens on the copy it just made */
+  try {
+    const b0 = window.PhoneHealthBridge;
+    if(b0 && typeof b0.openVideoPreview === 'function'){ b0.openVideoPreview(path); return; }
+  } catch(e){}
   const v = $('#vpVideo');
   if(!v || v.getAttribute('src')) return;
   let local = '';
@@ -3938,6 +3961,7 @@ window.__phUploaded = function(raw){
   if(p.kind === 'video'){
     const meta = {key: r.key, type: r.type || p.mime, size: r.size || 0};
     vpPending = meta;                  /* the send button has something to send now */
+    try { trySendVideo(); } catch(e){}
     /* the local copy is already playing: the uploaded one is never swapped in under his finger */
     const vv = $('#vpVideo');
     if(vv && !vv.getAttribute('src')){

@@ -76,6 +76,7 @@ public class MainActivity extends Activity {
     static final int REQ_SAVE = 1013;
     static final int REQ_CAM_ACT = 1011;
     static final int REQ_MULTI = 1012;
+    static final int REQ_VPREV = 1013;
 
     WebView web;
     TextView cover;
@@ -374,6 +375,15 @@ public class MainActivity extends Activity {
                     String fn = vid ? "window.__phCamVideo" : "window.__phCamShot";
                     try { web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(p) + ");", null); } catch (Exception e) {}
                 }
+            }
+            return;
+        }
+        if (req == REQ_VPREV) {
+            if (res == RESULT_OK && data != null) {
+                String c = data.getStringExtra("caption");
+                jsCall("window.__phVideoDone && window.__phVideoDone(" + JSONObject.quote(c == null ? "" : c) + ");");
+            } else {
+                jsCall("window.__phVideoCancel && window.__phVideoCancel();");
             }
             return;
         }
@@ -1256,6 +1266,22 @@ public class MainActivity extends Activity {
                 return "https://local.invalid/v?t=" + phSrvToken + "&p="
                         + java.net.URLEncoder.encode(path, "UTF-8");
             } catch (Throwable t) { return ""; }
+        }
+
+        /* the phone's own player for the clip he just recorded: it always works, whatever the
+           WebView on this handset allows */
+        @JavascriptInterface
+        public void openVideoPreview(final String path) {
+            runOnUiThread(new Runnable() { public void run() {
+                try {
+                    skipReset = true;
+                    Intent i = new Intent(MainActivity.this, VideoPreviewActivity.class);
+                    i.putExtra("path", path);
+                    startActivityForResult(i, REQ_VPREV);
+                } catch (Throwable t) {
+                    jsCall("window.__phVideoFail && window.__phVideoFail();");
+                }
+            }});
         }
 
         @JavascriptInterface
