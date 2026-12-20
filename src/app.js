@@ -3166,6 +3166,7 @@ window.__phCamShot = function(path){
 };
 window.__phCamVideo = function(path){
   if(!path) return;
+  vpLocalPath = path;
   galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
   try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); }
   catch(e){ galPending = null; toast(L('تعذّر إرسال الفيديو','Could not send the video')); }
@@ -3518,9 +3519,29 @@ $('#edSend').addEventListener('click', async () => {
    the file uploads in the background the moment it is recorded, but nothing is sent until he has
    seen it and pressed send: the same rule the photos already follow. */
 let vpPending = null;
+let vpLocalPath = '';
+const VP_EMOJI = ['\u{1F600}','\u{1F602}','\u2764\uFE0F','\u{1F44D}','\u{1F525}','\u{1F60D}','\u{1F62E}','\u{1F622}','\u{1F64F}','\u2728'];
+function vpBuildEmoji(){
+  const bar = $('#vpEmojiBar'); if(!bar || bar.dataset.built) return;
+  VP_EMOJI.forEach(e => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = e;
+    b.addEventListener('click', () => {
+      const cap = $('#vpCap'); if(!cap) return;
+      cap.value = (cap.value || '') + e;
+      try { cap.focus(); } catch(x){}
+    });
+    bar.appendChild(b);
+  });
+  bar.dataset.built = '1';
+}
 function vpOpen(url, meta){
   const box = $('#vidPrev'); if(!box) return;
   vpPending = meta || null;
+  vpBuildEmoji();
+  const eb = $('#vpEmojiBar'); if(eb) eb.classList.add('hidden');
+  const sv = $('#vpSave');
+  if(sv) sv.style.display = (vpLocalPath && window.PhoneHealthBridge && typeof window.PhoneHealthBridge.savePathToGallery === 'function') ? '' : 'none';
   const v = $('#vpVideo');
   try { v.pause(); } catch(e){}
   v.src = url;
@@ -3532,7 +3553,7 @@ function vpClose(){
   const box = $('#vidPrev'); if(box) box.classList.add('hidden');
   const v = $('#vpVideo');
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
-  vpPending = null;
+  vpPending = null; vpLocalPath = '';
 }
 function vpSend(){
   const p = vpPending; if(!p) return;
@@ -3542,6 +3563,24 @@ function vpSend(){
 }
 $('#vpClose') && $('#vpClose').addEventListener('click', vpClose);
 $('#vpSend') && $('#vpSend').addEventListener('click', vpSend);
+$('#vpText') && $('#vpText').addEventListener('click', () => {
+  const cap = $('#vpCap');
+  if(cap){ try { cap.focus(); } catch(e){} try { cap.select(); } catch(e){} }
+});
+$('#vpEmoji') && $('#vpEmoji').addEventListener('click', () => {
+  const eb = $('#vpEmojiBar'); if(!eb) return;
+  vpBuildEmoji();
+  eb.classList.toggle('hidden');
+});
+$('#vpSave') && $('#vpSave').addEventListener('click', () => {
+  const br = window.PhoneHealthBridge;
+  if(!vpLocalPath || !br || typeof br.savePathToGallery !== 'function'){ toast(L('الحفظ مش متاح','Saving is not available')); return; }
+  try { br.savePathToGallery(vpLocalPath, 'video/mp4'); toast(L('جارٍ الحفظ…','Saving…')); }
+  catch(e){ toast(L('تعذّر الحفظ','Could not save')); }
+});
+window.__phSaved = function(r){
+  toast(r === 'ok' ? L('اتحفظ في معرض الصور','Saved to the gallery') : L('تعذّر الحفظ','Could not save'));
+};
 
 /* ---------- in-app gallery: the phone's own photos and videos, picked and sent inside the app ---------- */
 let galPending = null;

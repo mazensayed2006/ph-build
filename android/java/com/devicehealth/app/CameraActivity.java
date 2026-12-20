@@ -46,6 +46,7 @@ public class CameraActivity extends Activity {
     private boolean finished = false;
     private boolean recording = false;
     private String videoPath = "";
+    private int videoTry = 2;          /* 2 = 1080p, 1 = 720p, 0 = 480p */
     private String flashMode = Camera.Parameters.FLASH_MODE_OFF;
 
     private ImageView flashBtn;
@@ -517,7 +518,23 @@ public class CameraActivity extends Activity {
         try {
             File f = outFile("v", ".mp4");
             videoPath = f.getAbsolutePath();
-            try { Camera.Parameters cp0 = cam.getParameters(); cp0.setRecordingHint(true); cam.setParameters(cp0); } catch (Exception e) {}
+            /* the size and the bitrate are read while the camera still belongs to us: after
+               unlock() the parameters are no longer reliable, and that is how the recording fell
+               back to a soft 480p */
+            int vw = 0, vh = 0;
+            try {
+                Camera.Parameters cp0 = cam.getParameters();
+                cp0.setRecordingHint(true);
+                cam.setParameters(cp0);
+                int capPx = videoTry >= 2 ? 1920 * 1080 : (videoTry == 1 ? 1280 * 720 : 848 * 480);
+                java.util.List<Camera.Size> list = cp0.getSupportedVideoSizes();
+                if (list == null || list.isEmpty()) list = cp0.getSupportedPreviewSizes();
+                for (Camera.Size sz : list) {
+                    long px = (long) sz.width * sz.height;
+                    if (px > capPx) continue;
+                    if (px > (long) vw * vh) { vw = sz.width; vh = sz.height; }
+                }
+            } catch (Exception e) {}
             try { cam.stopPreview(); } catch (Exception e) {}
             cam.unlock();
             rec = new MediaRecorder();
@@ -529,19 +546,11 @@ public class CameraActivity extends Activity {
             rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
             rec.setOutputFile(videoPath);
             try {
-                Camera.Parameters cp = cam.getParameters();
-                Camera.Size vs = null;
-                List<Camera.Size> list = cp.getSupportedVideoSizes();
-                if (list == null || list.isEmpty()) list = cp.getSupportedPreviewSizes();
-                for (Camera.Size sz : list) {
-                    long px = (long) sz.width * sz.height;
-                    if (px > 1920L * 1080L) continue;
-                    if (vs == null || px > (long) vs.width * vs.height) vs = sz;
-                }
-                if (vs != null) {
-                    rec.setVideoSize(vs.width, vs.height);
-                    long px = (long) vs.width * vs.height;
-                    rec.setVideoEncodingBitRate((int) (px >= 1920L * 1080L ? 14000000 : (px >= 1280L * 720L ? 9000000 : 5000000)));
+                if (vw > 0 && vh > 0) {
+                    rec.setVideoSize(vw, vh);
+                    long px = (long) vw * vh;
+                    /* sharp at every size: 1080p ~9 Mbps, 720p ~6, 480p ~3 */
+                    rec.setVideoEncodingBitRate((int) (px >= 1920L * 1080L ? 9000000 : (px >= 1280L * 720L ? 6000000 : (px >= 848L * 480L ? 3000000 : 2000000))));
                 }
                 rec.setVideoFrameRate(30);
                 rec.setAudioEncodingBitRate(128000);
@@ -561,6 +570,12 @@ public class CameraActivity extends Activity {
             recording = false;
             cleanupRec();
             try { cam.lock(); cam.startPreview(); } catch (Exception e2) {}
+            /* the phone refused this size: come back one step lower rather than lose the video */
+            if (videoTry > 0) {
+                videoTry--;
+                try { new File(videoPath).delete(); } catch (Exception e3) {}
+                h.post(new Runnable() { public void run() { startVideo(); } });
+            }
         }
     }
 
@@ -588,6 +603,7 @@ public class CameraActivity extends Activity {
             return;
         }
         cleanupRec();
+        videoTry = 2;
         try { cam.lock(); Camera.Parameters cp1 = cam.getParameters(); cp1.setRecordingHint(false); cam.setParameters(cp1); } catch (Exception e) {}
         if (videoPath != null && new File(videoPath).length() > 0) deliver(videoPath, "video");
         else { setResult(RESULT_CANCELED); finish(); }

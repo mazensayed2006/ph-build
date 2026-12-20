@@ -956,6 +956,45 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void bioAsk() { bioShowPrompt(); }
 
+        /* the video the camera just made, kept in the phone's own gallery when he asks for it */
+        @JavascriptInterface
+        public void savePathToGallery(final String path, final String mime) {
+            new Thread(new Runnable() { public void run() {
+                String res = "err";
+                try {
+                    java.io.File f = new java.io.File(path);
+                    if (!f.exists() || f.length() == 0) throw new Exception("missing");
+                    boolean vid = mime == null || mime.startsWith("video");
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, f.getName());
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, vid ? "video/mp4" : "image/jpeg");
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        v.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                                vid ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES);
+                    }
+                    android.net.Uri coll = vid ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                    android.net.Uri u = getContentResolver().insert(coll, v);
+                    if (u != null) {
+                        java.io.OutputStream os = getContentResolver().openOutputStream(u);
+                        java.io.FileInputStream in = new java.io.FileInputStream(f);
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                        in.close();
+                        os.close();
+                        res = "ok";
+                    }
+                } catch (Throwable t) { res = "err"; }
+                final String r = res;
+                runOnUiThread(new Runnable() { public void run() {
+                    try {
+                        if (web != null) web.evaluateJavascript("window.__phSaved && window.__phSaved(" + JSONObject.quote(r) + ");", null);
+                    } catch (Throwable t) {}
+                }});
+            }});
+        }
+
         /* voice notes recorded by the app itself: no dependence on the WebView's media stack */
         @JavascriptInterface
         public boolean startRec() {

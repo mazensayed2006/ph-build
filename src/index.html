@@ -415,15 +415,15 @@
   <!-- ============ VIDEO PREVIEW: watched, captioned, then sent by hand ============ -->
   <div class="vidprev hidden" id="vidPrev">
     <div class="vp-top">
-      <button class="iconbtn" id="vpClose" aria-label="إغلاق">✕</button>
-      <span class="vp-title">فيديو</span>
-      <span class="vp-gap"></span>
+      <button class="edrb" id="vpText" aria-label="نص"><img src="/ed-text.png" alt=""></button>
+      <button class="edrb" id="vpEmoji" aria-label="ملصقات"><img src="/ed-sticker.png" alt=""></button>
+      <button class="edrb" id="vpSave" aria-label="حفظ"><img src="/ed-save.png" alt=""></button>
+      <button class="edrb vpsendb" id="vpSend" aria-label="إرسال"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
+      <button class="edrb" id="vpClose" aria-label="إغلاق"><img src="/ed-close.png" alt=""></button>
     </div>
+    <div class="vp-emoji hidden" id="vpEmojiBar"></div>
     <div class="vp-stage"><video id="vpVideo" controls playsinline preload="metadata"></video></div>
-    <div class="vp-bottom">
-      <input id="vpCap" type="text" placeholder="إضافة شرح توضيحي…" autocomplete="off">
-      <button class="vpsend" id="vpSend" aria-label="إرسال"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l16-8-6 16-3-6-7-2z"/></svg></button>
-    </div>
+    <div class="vp-capwrap"><input id="vpCap" type="text" placeholder="إضافة شرح توضيحي…" autocomplete="off"></div>
   </div>
 
   <div class="editor hidden" id="editor">
