@@ -2870,6 +2870,7 @@ $('#edSend').addEventListener('click', async () => {
     toast(L('جارٍ الرفع…','Uploading…'));
     const blob = await edBlob();
     const up = await uploadBlob(blob, 'photo.jpg');
+    ed.sentKey = up.key;
     edClose();
     await send('image', {mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size, body: cap || null});
   } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
@@ -2894,6 +2895,9 @@ window.__phUploaded = function(raw){
   if(!p) return;
   try { closeGallery(); } catch(e){}
   if(p.kind === 'image'){
+    /* the edited picture already went out from the editor: the upload of the untouched original
+       that was still running must never reopen the screen on it */
+    if(ed.sentKey){ ed.sentKey = null; try { closeGallery(); } catch(e){} return; }
     if(ed.open && ed.img){ ed.pendingKey = r.key; return; }   /* the editor is already open on the local copy */
     const t0 = performance.now();
     mediaSrc(r.key).then(u => { edTiming.fetch = Math.round(performance.now() - t0); edOpen(u, r.key, 'image'); });
