@@ -242,11 +242,13 @@ function openViewer(m){
   box.innerHTML = '';
   if(/^video\//.test(String(m.mediaType || ''))){
     const el = document.createElement('video');
-    el.src = mediaUrl(m.mediaKey); el.controls = true; el.autoplay = true; el.playsInline = true;
+    el.controls = true; el.autoplay = true; el.playsInline = true;
+    mediaSrc(m.mediaKey).then(u => { el.src = u; });
     box.appendChild(el);
   } else {
     const el = document.createElement('img');
-    el.src = mediaUrl(m.mediaKey); el.alt = '';
+    el.alt = '';
+    mediaSrc(m.mediaKey).then(u => { el.src = u; });
     box.appendChild(el);
   }
   v.classList.remove('hidden');
@@ -1218,7 +1220,7 @@ function audioBar(m, opts){
   wrap.dir = 'ltr';
   const audio = document.createElement('audio');
   audio.preload = 'metadata';
-  audio.src = mediaUrl(m.mediaKey);
+  mediaSrc(m.mediaKey).then(u => { audio.src = u; });
   wrap._audio = audio;
 
   const play = document.createElement('button');
@@ -1462,11 +1464,13 @@ function fillMsg(el, m){
   if(m.kind === 'text'){
     const s = document.createElement('span'); s.textContent = m.body || ''; s.setAttribute('dir', 'auto'); el.appendChild(s);
   } else if(m.kind === 'image'){
-    const img = document.createElement('img'); img.src = mediaUrl(m.mediaKey); img.loading = 'lazy'; img.alt = '';
+    const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
+    mediaSrc(m.mediaKey).then(u => { img.src = u; });
     img.addEventListener('click', () => openViewer(m));
     el.appendChild(img);
   } else if(m.kind === 'video'){
-    const v = document.createElement('video'); v.src = mediaUrl(m.mediaKey); v.controls = true; v.preload = 'metadata'; v.playsInline = true;
+    const v = document.createElement('video'); v.controls = true; v.preload = 'metadata'; v.playsInline = true;
+    mediaSrc(m.mediaKey).then(u => { v.src = u; });
     /* the bubble takes the shape of the clip itself, so a portrait recording is never boxed like a wide one */
     v.addEventListener('loadedmetadata', () => {
       if(v.videoWidth && v.videoHeight){
@@ -1873,6 +1877,42 @@ $('#searchInput').addEventListener('keydown', e => {
 });
 
 function mediaUrl(key){ return '/api/media/' + encodeURIComponent(key) + '?t=' + encodeURIComponent(state.token); }
+
+/* ---------- pictures, voice notes and video are encrypted like the words ----------
+   the file leaves this phone as ciphertext and is opened only here, into a blob */
+const MEDIA_TAG = 'E1';
+const mediaBlobs = new Map();
+async function encBytes(buf){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, EK, new Uint8Array(buf)));
+  const all = new Uint8Array(2 + iv.length + ct.length);
+  all[0] = 0x45; all[1] = 0x31;               /* 'E','1' */
+  all.set(iv, 2); all.set(ct, 2 + iv.length);
+  return all.buffer;
+}
+async function decBytes(buf){
+  const u = new Uint8Array(buf);
+  if(u.length < 14 || u[0] !== 0x45 || u[1] !== 0x31) return buf;   /* not ours: send it through as it is */
+  const iv = u.slice(2, 14);
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: iv}, EK, u.slice(14));
+  return pt;
+}
+/* a displayable address for a media key: decrypts once, then reuses the blob */
+async function mediaSrc(key){
+  if(!key) return '';
+  if(!EK) return mediaUrl(key);
+  if(mediaBlobs.has(key)) return mediaBlobs.get(key);
+  try {
+    const r = await fetch(mediaUrl(key));
+    if(!r.ok) return mediaUrl(key);
+    const buf = await r.arrayBuffer();
+    const plain = await decBytes(buf);
+    const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+    const url = URL.createObjectURL(new Blob([plain], {type: type}));
+    mediaBlobs.set(key, url);
+    return url;
+  } catch(e){ return mediaUrl(key); }
+}
 
 function startPolling(){
   stopPolling();
@@ -2702,7 +2742,7 @@ window.__phUploaded = function(raw){
   if(!r || !r.key){ toast(L('تعذّر رفع الصورة','Could not upload')); return; }
   if(!p) return;
   try { closeGallery(); } catch(e){}
-  if(p.kind === 'image'){ edOpen(mediaUrl(r.key), r.key, 'image'); return; }   /* review before sending */
+  if(p.kind === 'image'){ mediaSrc(r.key).then(u => edOpen(u, r.key, 'image')); return; }   /* review before sending */
   send(p.kind, {mediaKey: r.key, mediaType: r.type || p.mime, mediaSize: r.size || 0});
 };
 window.__phMediaReady = function(){ try { galLoad(); } catch(e){} };
@@ -2837,6 +2877,12 @@ function compressImage(file){
 }
 
 async function uploadBlob(blob, name){
+  if(EK){
+    try {
+      const sealed = await encBytes(await blob.arrayBuffer());
+      blob = new Blob([sealed], {type: blob.type});
+    } catch(e){}
+  }
   const r = await fetch('/api/upload?name=' + encodeURIComponent(name || ''), {
     method: 'POST',
     headers: {'Authorization': 'Bearer ' + state.token, 'content-type': blob.type || 'application/octet-stream'},
