@@ -928,7 +928,10 @@ function paintAvatar(el, key, letter){
   if(!el) return;
   if(key){
     el.classList.add('hasimg');
-    el.innerHTML = '<img alt="" src="' + avatarUrl(key) + '">';
+    el.innerHTML = '<img alt="">';
+    const img = el.querySelector('img');
+    /* the picture is encrypted like every other file: it has to be opened before it can be shown */
+    mediaSrc(key).then(u => { if(img && img.isConnected) img.src = u; }).catch(() => {});
   } else {
     el.classList.remove('hasimg');
     el.textContent = letter || '—';
