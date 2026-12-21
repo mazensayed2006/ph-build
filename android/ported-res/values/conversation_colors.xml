@@ -13,6 +13,4 @@
     <color name="signal_inverse_transparent_05">#0D000000</color>
     <color name="reactions_overlay_any_emoji_background">@color/signal_colorSurfaceVariant_16_no_alpha</color>
     <color name="reactions_overlay_any_emoji_foreground">@color/signal_colorOnSurfaceVariant</color>
-    <color name="signal_colorTransparent2">#29FFFFFF</color>
-    <color name="signal_colorTransparentInverse4">#B8000000</color>
 </resources>
