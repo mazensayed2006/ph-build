@@ -219,3 +219,26 @@ new-story action and the story-creation result listener in `MultiselectForwardFr
 routes registration in `AppSettingsNavigationActivity`. The types their own signatures name -
 `Stories.MediaTransform.SendRequirements`, `StoryViewerArgs`, `StoryArchiveDuration` - are kept,
 because those are in signatures rather than in screens.
+
+## Where wire/stack stands
+
+The branch compiles their tree and is measured by one number: the Kotlin error count in CI. It has
+gone 8,095 -> 6,689 -> 7,555 -> 7,380 -> 6,666 -> 6,352 -> 5,557 -> 5,504 -> 4,688 -> 4,572. The
+one rise was porting the whole stories package; trimming it to the layer brought it back down.
+
+Two build-level causes were worth more than any file: `viewBinding` was off, and once on, their
+binding imports still pointed at `org.thoughtcrime.securesms.databinding` while ours are generated in
+`com.devicehealth.app.databinding`. That pair was 674 errors in ConversationFragment alone.
+
+Ported since: their whole `conversation` package, their `contacts` package, their own
+`org.signal.paging` library (theirs, not androidx's), `lib/ui-components`, `lib/password-manager`, the
+media keyboard module, and the stories layer. Dependencies added at their pins: ringrtc-android,
+sqlcipher-android, credentials, play-services-base, coroutines-play-services, coroutines-rx3, paging.
+
+Cut from the UI, each with a CUT-LOG entry: payments, donations, gift and badge screens; the
+internal-debug screens; the registration screens; the change-number flow; device transfer. The
+models, repositories and data layers underneath all of them stay.
+
+Still open and known: the text-story editor in media send is a story screen that survived the trim
+because removing it needs a parameter change in a kept Compose screen; `R.array`/`R.integer` were
+ported but the next CI run will say whether that closed it.
