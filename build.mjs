@@ -58,9 +58,13 @@ const assets = {
   '/icon-192.png': ['image/png', b64('icons/icon-192.png'), 'public, max-age=604800'],
   '/icon-512.png': ['image/png', b64('icons/icon-512.png'), 'public, max-age=604800'],
   '/icon-maskable-512.png': ['image/png', b64('icons/icon-maskable-512.png'), 'public, max-age=604800'],
-  '/tick-one.png': ['image/png', b64('ticks/one.png'), 'public, max-age=604800'],
-  '/tick-two.png': ['image/png', b64('ticks/two.png'), 'public, max-age=604800'],
-  '/tick-read.png': ['image/png', b64('ticks/read.png'), 'public, max-age=604800'],
+  /* the green chat's ticks: the glyphs cut out of his own pictures, alpha only, so the mask paints
+     the check and nothing else. these used to point at src/ticks/*.png, which are the full pictures
+     the glyphs were cut from - a 720px canvas whose alpha covers the whole frame, so the mask
+     painted a solid block: the filled blue blobs he saw instead of the double tick. */
+  '/tick-one.png': ['image/png', b64('tick-one.png'), 'public, max-age=604800'],
+  '/tick-two.png': ['image/png', b64('tick-two.png'), 'public, max-age=604800'],
+  '/tick-read.png': ['image/png', b64('tick-read.png'), 'public, max-age=604800'],
   /* the blue chat's Signal-shaped ticks. they have to be listed here: a file that exists in src/
      but not in this map is simply not served, and a mask url that 404s renders nothing at all. */
   '/tick-one-sig.png': ['image/png', b64('tick-one-sig.png'), 'public, max-age=604800'],
