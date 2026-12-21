@@ -812,8 +812,6 @@ let phBuildChecked = 0;
 function phBusyNow(){
   try{
     if(typeof ed !== 'undefined' && ed && ed.open) return true;
-    const cam = document.querySelector('#camView');
-    if(cam && !cam.classList.contains('hidden')) return true;
     const att = document.querySelector('#attachPanel');
     if(att && !att.classList.contains('hidden')) return true;
     if(typeof recording !== 'undefined' && recording) return true;
@@ -934,7 +932,6 @@ const PH_OVERLAYS = [
       ['vidPrev', () => vpClose()],
       ['editor', () => { if(!edBack()) edClose(); }],
       ['galSheet', () => closeGallery()],
-      ['camView', () => camStop()],
       ['viewer', () => closeViewer()],
       ['attachPanel', () => closeAttach()],
       ['pollSheet', () => closePoll()],
@@ -5475,7 +5472,7 @@ $('#camBtn').addEventListener('click', () => {
   if(br && typeof br.startCam === 'function'){
     try { phIntentStart(); br.startCam(); return; } catch(e){}
   }
-  camStart();
+  toast(L('تعذّر فتح الكاميرا','Could not open the camera'));
 });
 $('#fileInput').addEventListener('click', () => { try { $('#fileInput').removeAttribute('capture'); } catch(e){} });
 $('#fileInput').addEventListener('change', async e => {
@@ -8135,54 +8132,6 @@ $('#galClose').addEventListener('click', closeGallery);
 $('#galPerm').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
   if(br && typeof br.askMedia === 'function'){ try { phIntentStart(); br.askMedia(); return; } catch(e){} }
-});
-
-/* ---------- in-app camera: the phone's camera inside the app, never a jump to another app ---------- */
-let camStream = null;
-let camFacing = 'environment';
-function camStop(){
-  try { if(camStream){ camStream.getTracks().forEach(t => t.stop()); } } catch(e){}
-  camStream = null;
-  const v = $('#camVideo');
-  if(v){ try { v.srcObject = null; } catch(e){} }
-  const box = $('#camView');
-  if(box) box.classList.add('hidden');
-}
-async function camStart(){
-  camStop();
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    toast(L('الكاميرا مش متاحة على الجهاز ده','The camera is not available on this device'));
-    return;
-  }
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: camFacing}, audio: false});
-    const v = $('#camVideo');
-    v.srcObject = camStream;
-    try { await v.play(); } catch(e){}
-    $('#camView').classList.remove('hidden');
-  } catch(e){
-    camStop();
-    toast(L('تعذّر فتح الكاميرا، راجع إذن الكاميرا','Could not open the camera, check the permission'));
-  }
-}
-$('#camClose').addEventListener('click', camStop);
-$('#camFlip').addEventListener('click', () => { camFacing = (camFacing === 'environment') ? 'user' : 'environment'; camStart(); });
-$('#camShot').addEventListener('click', async () => {
-  const v = $('#camVideo');
-  if(!v || !v.videoWidth){ toast(L('الكاميرا لسه بتفتح','The camera is still starting')); return; }
-  try {
-    const c = document.createElement('canvas');
-    c.width = v.videoWidth; c.height = v.videoHeight;
-    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
-    camStop();
-    toast(L('جارٍ الرفع…','Uploading…'));
-    const up = await uploadBlob(blob, 'photo.jpg');
-    await send('image', {mediaKey: up.key, mediaType: up.type, mediaSize: up.size});
-  } catch(e){
-    camStop();
-    toast(L('تعذّر إرسال الصورة','Could not send the photo'));
-  }
 });
 
 function compressImage(file){

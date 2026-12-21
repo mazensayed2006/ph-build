@@ -79,8 +79,8 @@ public class MainActivity extends Activity {
     static final int REQ_SAVE = 1013;
     static final int REQ_CAM_ACT = 1011;
     static final int REQ_MULTI = 1012;
-    static final int REQ_VPREV = 1013;
     static final int REQ_PICK = 1020;
+    static final int REQ_VEDIT = 1021;
 
     WebView web;
     TextView cover;
@@ -405,15 +405,6 @@ public class MainActivity extends Activity {
             }
             return;
         }
-        if (req == REQ_VPREV) {
-            if (res == RESULT_OK && data != null) {
-                String c = data.getStringExtra("caption");
-                jsCall("window.__phVideoDone && window.__phVideoDone(" + JSONObject.quote(c == null ? "" : c) + ");");
-            } else {
-                jsCall("window.__phVideoCancel && window.__phVideoCancel();");
-            }
-            return;
-        }
         if (req == REQ_MULTI) {
             java.util.List<String> paths = new java.util.ArrayList<String>();
             try {
@@ -438,6 +429,21 @@ public class MainActivity extends Activity {
             }
             sb.append("]");
             jsCall("window.__phMulti && window.__phMulti(" + sb.toString() + ");");
+            return;
+        }
+        if (req == REQ_VEDIT) {
+            if (res == RESULT_OK && data != null) {
+                org.json.JSONObject o = new org.json.JSONObject();
+                try {
+                    o.put("path", data.getStringExtra("path"));
+                    o.put("trimStart", data.getLongExtra("trimStart", 0));
+                    o.put("trimEnd", data.getLongExtra("trimEnd", 0));
+                    o.put("muted", data.getBooleanExtra("muted", false));
+                } catch (Throwable t) {}
+                jsCall("window.__phVideoEdited && window.__phVideoEdited(" + JSONObject.quote(o.toString()) + ");");
+            } else {
+                jsCall("window.__phVideoEdited && window.__phVideoEdited('[]');");
+            }
             return;
         }
         if (req == REQ_CAM_ACT) {
@@ -1421,18 +1427,19 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return ""; }
         }
 
-        /* the phone's own player for the clip he just recorded: it always works, whatever the
-           WebView on this handset allows */
+        /* the clip's screen: their player and their trim bar, natively, the way the camera opens.
+           it hands back the same shape the camera does - the path, the range and the mute - so the
+           page keeps its one send path */
         @JavascriptInterface
-        public void openVideoPreview(final String path) {
+        public void openVideoEditor(final String path) {
             runOnUiThread(new Runnable() { public void run() {
                 try {
                     skipReset = true;
-                    Intent i = new Intent(MainActivity.this, VideoPreviewActivity.class);
+                    Intent i = new Intent(MainActivity.this, VideoEditActivity.class);
                     i.putExtra("path", path);
-                    startActivityForResult(i, REQ_VPREV);
+                    startActivityForResult(i, REQ_VEDIT);
                 } catch (Throwable t) {
-                    jsCall("window.__phVideoFail && window.__phVideoFail();");
+                    jsCall("window.__phVideoEditFail && window.__phVideoEditFail();");
                 }
             }});
         }

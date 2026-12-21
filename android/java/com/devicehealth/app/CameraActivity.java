@@ -22,7 +22,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -32,8 +31,9 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/* the app's own camera screen, laid out like WhatsApp's: recent media strip, shutter row
-   (flip / shutter / gallery), flash and close on top, and two tabs: video and photo. */
+/* the app's own camera screen, at their numbers: close and flash on top, the duration in the
+   middle, and one row of gallery / shutter / switch over a mode bar (StandardCameraHud.kt,
+   MediaCaptureScreen.kt). */
 public class CameraActivity extends Activity {
 
     private SurfaceView surface;
@@ -45,7 +45,6 @@ public class CameraActivity extends Activity {
        the finger dragged far enough up to leave the clip running on its own. */
     private boolean held = false, locked = false;
     private ImageView shot;
-    private HorizontalScrollView strip;
     private TextView lockChip;
     private boolean busy = false;
     private boolean finished = false;
@@ -58,8 +57,6 @@ public class CameraActivity extends Activity {
 
     private ImageView flashBtn, closeBtn, galleryBtn, flip;
     private boolean videoMode = false;
-    private TextView timerBtn;          /* shutter delay: off -> 3s -> 10s, like Signal's timer */
-    private int timerSec = 0;
     private android.view.ScaleGestureDetector scaleDet;
     private int zoomMax = 0, zoomNow = 0;
     private TextView zoomChip;
@@ -379,35 +376,10 @@ public class CameraActivity extends Activity {
         return g;
     }
 
-    /* the shutter delay, the way the phone's own camera offers it: off, three seconds, ten */
-    private void cycleTimer() {
-        if (recording) return;
-        timerSec = timerSec == 0 ? 3 : (timerSec == 3 ? 10 : 0);
-        timerBtn.setText(timerSec == 0 ? "\u23F1" : String.valueOf(timerSec));
-        timerBtn.setBackground(circle(timerSec == 0 ? 0x61000000 : 0xCC2C6BED));
-    }
-
     private void countdownThenShoot() {
-        if (timerSec <= 0) { shootPhoto(); return; }
-        if (busy) return;
-        busy = true;
-        final int[] left = {timerSec};
-        timer.setText(String.valueOf(left[0]));
-        timer.setVisibility(View.VISIBLE);
-        final Runnable tick = new Runnable() {
-            public void run() {
-                left[0]--;
-                if (left[0] <= 0) {
-                    timer.setVisibility(View.GONE);
-                    busy = false;
-                    shootPhoto();
-                    return;
-                }
-                timer.setText(String.valueOf(left[0]));
-                h.postDelayed(this, 1000);
-            }
-        };
-        h.postDelayed(tick, 1000);
+      /* there is no shutter delay: their hud has no timer control, so a tap is a shot */
+      if(busy) return;
+      shootPhoto();
     }
 
     /* the mode the camera will really take: the one asked for when the phone lists it, torch when
@@ -477,49 +449,6 @@ public class CameraActivity extends Activity {
                 } catch (Throwable t) {}
             }
         });
-    }
-
-    /* the phone's own recent photos and videos */
-    private void fillRecent(LinearLayout thumbs) {
-        try {
-            Uri coll = MediaStore.Files.getContentUri("external");
-            String[] proj = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.DISPLAY_NAME};
-            String sel = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'image/%' OR " + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'video/%')";
-            Cursor c = getContentResolver().query(coll, proj, sel, null, MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            int n = 0;
-            while (c != null && c.moveToNext() && n < 14) {
-                final long id = c.getLong(0);
-                final String mime = c.getString(1) == null ? "" : c.getString(1);
-                final String name = c.getString(2) == null ? "" : c.getString(2);
-                ImageView iv = new ImageView(this);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(58), dp(58));
-                lp.rightMargin = dp(4);
-                lp.topMargin = dp(4);
-                iv.setLayoutParams(lp);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setBackgroundColor(0xFF22303A);
-                try {
-                    Bitmap bm = getContentResolver().loadThumbnail(ContentUris.withAppendedId(coll, id), new android.util.Size(180, 180), null);
-                    if (bm != null) iv.setImageBitmap(bm);
-                } catch (Exception e) {}
-                iv.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (recording) return;
-                        finished = true;
-                        Intent out = new Intent();
-                        out.putExtra("kind", "media");
-                        out.putExtra("mediaId", id);
-                        out.putExtra("mime", mime);
-                        out.putExtra("name", name);
-                        setResult(RESULT_OK, out);
-                        finish();
-                    }
-                });
-                thumbs.addView(iv);
-                n++;
-            }
-            try { if (c != null) c.close(); } catch (Exception e) {}
-        } catch (Exception e) {}
     }
 
     private void openCam() {
@@ -799,8 +728,7 @@ public class CameraActivity extends Activity {
             timer.setVisibility(View.VISIBLE);
             /* the button turns red for as long as a clip runs, so it is never a guess */
             if (shot != null) shot.setColorFilter(0xFFFF5252);
-            /* while a clip runs the strip goes, the way Signal leaves only the button and what the
-               finger can reach: it also frees the space the lock sits in */
+            /* the switch goes while a clip runs, the way theirs hides it */
             if (flip != null) flip.setVisibility(View.INVISIBLE);
             h.post(tick);
         } catch (Exception e) {

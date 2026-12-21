@@ -58,4 +58,8 @@ dependencies {
     implementation 'androidx.media3:media3-transformer:1.4.1'
     implementation 'androidx.media3:media3-common:1.4.1'
     implementation 'androidx.media3:media3-effect:1.4.1'
+    /* their player is a media3 ExoPlayer wrapper (lib/video VideoPlayer.java), so the player and
+       its UI view come in at the same version as the transformer we already ship */
+    implementation 'androidx.media3:media3-exoplayer:1.4.1'
+    implementation 'androidx.media3:media3-ui:1.4.1'
 }
