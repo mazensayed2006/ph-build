@@ -149,3 +149,18 @@ checked: all 92 files are byte-identical to their source apart from the one adde
 `PlayStoreUtil.kt`; every file's `package` line matches the directory it sits in; the single `R.`
 reference in the package resolves to a string this branch names; and every import that is neither in
 this package nor in the app tree is listed above.
+
+## The serialization package (added on fix/network)
+
+Five files of their `core/serialization` module live here, at
+`org/signal/core/util/serialization/`, because their `lib/network` API models annotate properties
+with them and that is where the package resolves:
+
+`ByteArrayToBase64Serializer`, `ByteArrayToBase64NoPaddingSerializer`,
+`ByteArrayToUrlSafeBase64Serializer`, `ECPublicKeyToBase64Serializer`, `KEMPublicKeyToBase64Serializer`.
+
+All five are byte-identical to `core/serialization/src/main/java/org/signal/core/util/serialization/`
+at `c05596c`; each file's git blob hash equals their blob hash. The rest of that module is not
+ported: `SignalJson` is already in `../editor-port/appsrc`, and the other ten serializers
+(`ACISerializer`, `ServiceIdSerializer`, `MasterKeyToBase64Serializer`, ...) are imported nowhere in
+this tree yet. Their dependency here is `org.signal.core.util.Base64`, which `../editor-port` carries.
