@@ -268,7 +268,8 @@ html[data-theme="light"] .msg.me.hit{background:#D3F5C8}
 .recline b{font-size:13px;color:var(--red)}
 .recline .link{flex:1;text-align:start}
 
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+/* the editor sits at 90; a form opened from it (the text entry) has to land on top of it */
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:120}
 .sheet-in{width:100%;max-width:520px;background:var(--card2);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px 0 calc(18px + max(env(safe-area-inset-bottom, 0px), var(--sab, 0px)));display:flex;flex-direction:column;gap:0;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border:var(--hair) solid var(--outline)}
 /* the rows must keep their height, or a long sheet squeezes them and the bottom is unreachable */
 .sheet-in > *{flex:0 0 auto}

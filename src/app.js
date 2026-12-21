@@ -5503,12 +5503,74 @@ function edQueuePaint(){
 function edQueueThumbUrl(it){
   try {
     if(it.thumb) return it.thumb;
-    if(it.url && String(it.url).slice(0, 5) === 'data:') return it.url;
-    if(it.key && window.PhoneHealthBridge && PhoneHealthBridge.mediaThumb) return PhoneHealthBridge.mediaThumb(it.key, 96);
+    const br = window.PhoneHealthBridge;
+    if(br && br.mediaThumb){
+      if(it.id !== undefined && it.id !== null){ const u = br.mediaThumb(it.id, 96); if(u) return u; }
+      if(it.key){ const u2 = br.mediaThumb(it.key, 96); if(u2) return u2; }
+    }
     if(it.url) return it.url;
   } catch(e){}
   return '';
 }
+/* their row drives the pager: dragging it moves the pages, and a flick past 500px/s turns exactly
+   one page (ThumbnailRow.kt:160-170), while a long press starts a reorder (rememberReorderableListState). */
+(function(){
+  const box = $('#edDots');
+  if(!box) return;
+  const STRIDE = ED_THUMB + ED_THUMB_GAP;
+  let id = null, x0 = 0, lastX = 0, lastT = 0, vx = 0, moved = false, reorder = null, holdTimer = 0, holdIdx = -1;
+  const at = e => { const r = box.getBoundingClientRect(); return e.clientX - r.left + box.scrollLeft; };
+  const start = (ev) => {
+    if(edQueue.length < 2) return;
+    id = ev.pointerId; x0 = ev.clientX; lastX = ev.clientX; lastT = performance.now(); vx = 0; moved = false; reorder = null; holdIdx = -1;
+    try { box.setPointerCapture(ev.pointerId); } catch(e){}
+    const t = ev.target.closest && ev.target.closest('.edth');
+    if(t){
+      holdIdx = Array.prototype.indexOf.call(box.querySelectorAll('.edth'), t);
+      holdTimer = setTimeout(() => { reorder = holdIdx; holdIdx = -1; try { navigator.vibrate && navigator.vibrate(10); } catch(e){} }, 400);
+    }
+  };
+  const move = (ev) => {
+    if(id === null || ev.pointerId !== id) return;
+    const dx = ev.clientX - lastX;
+    const now = performance.now();
+    vx = dx / Math.max(1, now - lastT) * 1000; lastT = now; lastX = ev.clientX;
+    if(Math.abs(ev.clientX - x0) > 6){ moved = true; clearTimeout(holdTimer); }
+    if(reorder !== null){
+      ev.preventDefault();
+      const r = box.getBoundingClientRect();
+      const over = Math.max(0, Math.min(edQueue.length - 1, Math.floor((ev.clientX - r.left + box.scrollLeft) / STRIDE)));
+      if(over !== reorder){
+        const it = edQueue.splice(reorder, 1)[0];
+        edQueue.splice(over, 0, it);
+        if(edIdx === reorder) edIdx = over;
+        else if(reorder < edIdx && over >= edIdx) edIdx--;
+        else if(reorder > edIdx && over <= edIdx) edIdx++;
+        reorder = over;
+        edQueuePaint();
+      }
+      return;
+    }
+    const pages = Math.round((ev.clientX - x0) / STRIDE);
+    if(pages && moved){
+      ev.preventDefault();
+      const target = Math.max(0, Math.min(edQueue.length - 1, edIdx + pages));
+      if(target !== edIdx){ edQueueGo(target); x0 = ev.clientX; }
+    }
+  };
+  const end = () => {
+    clearTimeout(holdTimer);
+    if(id === null) return;
+    if(reorder !== null){ reorder = null; edQueuePaint(); }
+    else if(!moved && vx === 0){ /* a tap is the tile's own click */ }
+    else if(Math.abs(vx) > 500){ edQueueGo(edIdx + (vx < 0 ? 1 : -1)); }
+    id = null;
+  };
+  box.addEventListener('pointerdown', start);
+  box.addEventListener('pointermove', move);
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+})();
 /* the overlay's trash takes the preview out of the queue, the way their DeleteBox does */
 function edQueueDrop(i){
   if(edQueue.length <= 1) return;
@@ -6019,6 +6081,7 @@ function edSetTool(sel){
   try { edPillPaint(); } catch(e){}
   try { edStatePaint(); } catch(e){}
   try { edHuePaint(); } catch(e){}
+  try { edStylePaint(); } catch(e){}
 }
 /* their toolbar has three states and each shows only its own buttons
    (ImageEditorToolbar.kt:60-71: crop -> crop toolbar, drawing -> draw toolbar, otherwise the
@@ -6071,7 +6134,38 @@ $('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#
 $('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; edSetTool('#edPen2'); });
 $('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'marker'; edSetTool('#edMarker'); });
 $('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixelate'; edSetTool('#edPixel'); });
-$('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
+/* their colour bar's one toggle (DrawModeColorBar.kt:38-58, TextModeColorBar.kt:74): with a text
+   element selected it cycles the text style, otherwise it switches the brush and the highlighter.
+   the glyph follows the mode - TextSquare for text, the pen and highlighter icons for drawing. */
+const ED_GLYPH = {
+  text: 'M8.94 16.9l0.87-2.4h4.38l0.87 2.4c0.13 0.36 0.47 0.6 0.85 0.6 0.64 0 1.08-0.63 0.86-1.22l-3.25-8.96c-0.17-0.5-0.64-0.82-1.17-0.82h-0.7c-0.53 0-1 0.33-1.17 0.82l-3.25 8.96c-0.22 0.6 0.22 1.22 0.86 1.22 0.38 0 0.72-0.24 0.85-0.6ZM12 8.47l1.6 4.4h-3.2l1.6-4.4Z',
+  pen: 'M1.13 12C1.13 6 5.99 1.12 12 1.12 18 1.13 22.88 6 22.88 12c0 6-4.87 10.88-10.88 10.88C6 22.88 1.12 18 1.12 12ZM12 2.87c-5.04 0-9.13 4.09-9.13 9.13 0 2.73 1.2 5.18 3.1 6.85l1.2-3.4c0.07-0.22 0.17-0.52 0.38-0.76 0.17-0.2 0.4-0.36 0.64-0.45 0.1-0.05 0.22-0.07 0.32-0.09l1.51-4.41c0.23-0.66 0.4-1.18 0.57-1.56 0.16-0.36 0.36-0.73 0.7-0.91 0.44-0.24 0.98-0.24 1.42 0 0.34 0.18 0.54 0.55 0.7 0.9 0.17 0.39 0.34 0.91 0.57 1.57l1.5 4.41c0.11 0.02 0.22 0.04 0.33 0.09 0.25 0.1 0.47 0.25 0.64 0.45 0.2 0.24 0.31 0.54 0.39 0.76l1.19 3.4c1.9-1.67 3.1-4.12 3.1-6.85 0-5.04-4.09-9.13-9.13-9.13Zm0 18.25c1.65 0 3.2-0.44 4.54-1.2l-1.41-4.05H8.87l-1.41 4.05c1.33 0.76 2.89 1.2 4.54 1.2Z'
+};
+function edStylePaint(){
+  const b = $('#edAa'); if(!b) return;
+  const i = ed.sel;
+  const textMode = i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text';
+  const svg = b.querySelector('svg path');
+  if(svg) svg.setAttribute('d', textMode ? ED_GLYPH.text : ED_GLYPH.pen);
+  b.setAttribute('aria-label', textMode ? 'تبديل شكل النص' : 'التبديل بين القلم والماركر');
+  b.classList.toggle('on', textMode || ed.tool === 'marker');
+}
+$('#edAa') && $('#edAa').addEventListener('click', () => {
+  const i = ed.sel;
+  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
+    edPushHistory();
+    ed.items[i].bg = !ed.items[i].bg;
+    edRender(); edStylePaint();
+    return;
+  }
+  ed.tool = (ed.tool === 'marker') ? 'pen' : 'marker';
+  ed.color = edHueToColor(ed.tool, ed.hues[ed.tool] || 0);
+  edSetTool(null);
+  ed.tool = (ed.tool === null) ? (ed.tool = ed.tool) : ed.tool;
+  edSetTool(ed.tool === 'marker' ? '#edMarker' : '#edPen2');
+  ed.tool = (ed.tool === 'marker') ? 'marker' : 'pen';
+  try { edStylePaint(); } catch(e){}
+});
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 /* one colour bar per mode, each with its own state: the draw bar reads drawColorBarState
    (DrawModeColorBar.kt:30) and the text bar reads textColorBarState (TextModeColorBar.kt:31), so a
@@ -6365,7 +6459,11 @@ $('#cropAspect') && $('#cropAspect').addEventListener('click', () => {
   const b = $('#cropAspect');
   if(edCrop.lock){ edCrop.lock = 0; if(b) b.classList.remove('on'); }
   else { edCrop.lock = edCrop.rect.w / edCrop.rect.h; if(b) b.classList.add('on'); }
-  if(b) b.setAttribute('aria-label', edCrop.lock ? 'نسبة الأبعاد مقفولة' : 'نسبة الأبعاد غير مقفولة');
+  if(b){
+    b.setAttribute('aria-label', edCrop.lock ? 'نسبة الأبعاد مقفولة' : 'نسبة الأبعاد غير مقفولة');
+    const g = b.querySelector('svg');
+    if(g) g.innerHTML = edCrop.lock ? '<path d="M6.88 2.5c0-0.48-0.4-0.88-0.88-0.88S5.12 2.02 5.12 2.5v2.63H2.5C2.02 5.13 1.62 5.52 1.62 6s0.4 0.88 0.88 0.88h12.75c1.04 0 1.88 0.83 1.88 1.87 0 0.48 0.39 0.88 0.87 0.88s0.88-0.4 0.88-0.88c0-2-1.63-3.62-3.63-3.62H6.87V2.5Z"/><path d="M6 8.38c0.48 0 0.88 0.39 0.88 0.87v3.95c0 0.85 0 1.44 0.03 1.9 0.04 0.45 0.1 0.69 0.2 0.86 0.2 0.4 0.53 0.73 0.93 0.93 0.17 0.1 0.41 0.16 0.86 0.2 0.46 0.03 1.05 0.04 1.9 0.04h0.7c0.48 0 0.88 0.39 0.88 0.87s-0.4 0.88-0.88 0.88h-0.74c-0.8 0-1.47 0-2-0.05C8.2 18.8 7.7 18.7 7.24 18.45c-0.73-0.37-1.32-0.96-1.7-1.7-0.23-0.46-0.33-0.95-0.37-1.5-0.05-0.54-0.05-1.2-0.04-2.01V9.25c0-0.48 0.39-0.88 0.87-0.88Z"/><path d="M15.13 14c0-1.59 1.28-2.88 2.87-2.88s2.88 1.3 2.88 2.88v2.2l0.03 0.02c0.37 0.19 0.68 0.5 0.87 0.87 0.13 0.24 0.17 0.5 0.2 0.78 0.02 0.27 0.02 0.6 0.02 1v0.75c0 0.4 0 0.74-0.02 1-0.03 0.29-0.07 0.55-0.2 0.79-0.19 0.37-0.5 0.68-0.87 0.87-0.24 0.13-0.5 0.17-0.78 0.2-0.27 0.02-0.6 0.02-1 0.02h-2.25c-0.4 0-0.74 0-1-0.02-0.29-0.03-0.55-0.07-0.79-0.2-0.37-0.19-0.68-0.5-0.87-0.87-0.13-0.24-0.17-0.5-0.2-0.78-0.02-0.27-0.02-0.6-0.02-1v-0.75c0-0.4 0-0.74 0.02-1 0.03-0.29 0.07-0.55 0.2-0.79 0.19-0.37 0.5-0.68 0.87-0.87l0.04-0.02V14Zm1.74 2h2.25v-2c0-0.62-0.5-1.13-1.12-1.13-0.62 0-1.13 0.5-1.13 1.13v2Z"/>' : '<path d="M6.88 2.5c0-0.48-0.4-0.88-0.88-0.88S5.12 2.02 5.12 2.5v2.63H2.5C2.02 5.13 1.62 5.51 1.62 6s0.4 0.88 0.88 0.88H15c1.17 0 2.13 0.95 2.13 2.12 0 0.48 0.39 0.88 0.87 0.88s0.88-0.4 0.88-0.88c0-2.14-1.74-3.88-3.88-3.88H6.87V2.5Z"/><path d="M6 8.38c0.48 0 0.88 0.39 0.88 0.87v4.25c0 0.71 0 1.2 0.02 1.58 0.03 0.38 0.07 0.58 0.14 0.73 0.21 0.52 0.63 0.94 1.15 1.15 0.15 0.07 0.35 0.11 0.73 0.14 0.38 0.02 0.87 0.02 1.58 0.02 0.48 0 0.88 0.4 0.88 0.88s-0.4 0.88-0.88 0.88h-0.03c-0.67 0-1.22 0-1.67-0.04-0.46-0.03-0.88-0.1-1.28-0.26-0.95-0.4-1.7-1.15-2.1-2.1-0.17-0.4-0.23-0.82-0.26-1.28-0.04-0.45-0.04-1-0.04-1.67V9.25c0-0.48 0.4-0.88 0.88-0.88Z"/><path d="M23.38 14c0-1.59-1.3-2.88-2.88-2.88-1.59 0-2.88 1.3-2.88 2.88v2h-1.74c-0.4 0-0.74 0-1 0.02-0.29 0.03-0.55 0.07-0.79 0.2-0.37 0.19-0.68 0.5-0.87 0.87-0.13 0.24-0.17 0.5-0.2 0.78-0.02 0.27-0.02 0.6-0.02 1v0.75c0 0.4 0 0.74 0.02 1 0.03 0.29 0.07 0.55 0.2 0.79 0.19 0.37 0.5 0.68 0.87 0.87 0.24 0.13 0.5 0.17 0.78 0.2 0.27 0.02 0.6 0.02 1 0.02h1.75c0.4 0 0.74 0 1-0.02 0.29-0.03 0.55-0.07 0.79-0.2 0.37-0.19 0.68-0.5 0.87-0.87 0.13-0.24 0.17-0.5 0.2-0.78 0.02-0.27 0.02-0.6 0.02-1v-0.75c0-0.4 0-0.74-0.02-1-0.03-0.29-0.07-0.55-0.2-0.79-0.19-0.37-0.5-0.68-0.87-0.87l-0.04-0.02V14c0-0.62 0.5-1.13 1.13-1.13 0.62 0 1.13 0.5 1.13 1.13v1c0 0.48 0.39 0.88 0.87 0.88s0.88-0.4 0.88-0.88v-1Z"/>';
+  }
   const r = $('#cropAspect svg'); if(r) r.style.opacity = edCrop.lock ? .55 : 1;
 });
 $('#cropClear') && $('#cropClear').addEventListener('click', () => {
