@@ -116,3 +116,27 @@ These matched the path pattern but are backup-key screens that sit under a subsc
 - `MessageBackupsKeyRecordScreen` -> `backup-port/org/thoughtcrime/securesms/backup/v2/ui/verify/ForgotBackupKeyFragment.kt`, `settings-port/org/thoughtcrime/securesms/components/settings/app/backups/local/LocalBackupsEntry.kt`, `settings-port/org/thoughtcrime/securesms/components/settings/app/backups/remote/BackupKeyDisplayEntry.kt`
 - `MessageBackupsKeyVerifyScreen` -> `backup-port/org/thoughtcrime/securesms/backup/v2/ui/verify/ConfirmBackupKeyDisplayFragment.kt`, `settings-port/org/thoughtcrime/securesms/components/settings/app/backups/local/LocalBackupsEntry.kt`, `settings-port/org/thoughtcrime/securesms/components/settings/app/backups/remote/BackupKeyDisplayEntry.kt`
 - `SubscriptionNotFoundBottomSheet` -> `settings-port/org/thoughtcrime/securesms/components/settings/app/backups/remote/RemoteBackupsSettingsFragment.kt`
+
+## Calls and webrtc: the scope, before cutting
+
+Decision: calls are cut. This app is text and media between two people and has never placed a call.
+
+What the code says, measured before touching anything: 48 distinct `org.thoughtcrime.securesms.{calls,
+service.webrtc, components.webrtc, webrtc}.*` symbols are imported by files we keep, and the heaviest
+are `service.webrtc.links` (31 imports), `webrtc.audio` (21), `service.webrtc` (18) and
+`service.webrtc.state` (11). By the rule that has held all night, that means the webrtc layer is named
+in signatures across the conversation and notification code, so the layer stays and only the screens go.
+
+To cut (screens and their surfaces): the call log (`CallLogActivity`, `CallLogFragment`,
+`CallLogAdapter`), the in-call UI under `components/webrtc`, the call notification builders, and the
+`calls/log` + `calls/links` screens.
+
+To keep: `service.webrtc.*` (the controllers and state the conversation code names), `webrtc.audio`,
+`webrtc.locks`, `service.webrtc.links` (call-link credentials are referenced by the backup importer).
+
+Before cutting, list every place a person can start a call: the call button in the conversation header,
+the call entry in the conversation menu, call notifications, and the call log entry in settings. Those
+are product surfaces, so they come back as a list to main rather than as edits made on the strength of
+a general instruction.
+
+Not yet applied.
