@@ -2403,11 +2403,15 @@ const TICK_SVG = {
   /* two sets, and the theme picks one. blue is Signal exactly as it draws it: symbol_messagestatus_sent_24
      (one check in a ring) and _delivered_24 (two checks, each in a ring), pathData untouched.
      green is the plain pair he asked for on 21 dec: one check, two overlapping checks, no ring. */
-  oneRing: '<svg viewBox="0 0 12 12" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8.46 4.3c0.17-0.26 0.1-0.6-0.16-0.76-0.26-0.17-0.6-0.1-0.76 0.16L5.22 7.3 4.19 5.92c-0.18-0.24-0.53-0.3-0.77-0.11-0.24 0.18-0.3 0.53-0.11 0.77l1.5 2c0.1 0.14 0.28 0.23 0.46 0.22 0.18 0 0.34-0.1 0.44-0.25L8.46 4.3Z"/><path d="M6 0C2.69 0 0 2.69 0 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6ZM1.1 6c0-2.7 2.2-4.9 4.9-4.9s4.9 2.2 4.9 4.9-2.2 4.9-4.9 4.9S1.1 8.7 1.1 6Z"/></svg>',
-  twoRing: '<svg viewBox="0 0 18 12" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 0c0.67 0 1.32 0.11 1.92 0.31-0.36 0.26-0.7 0.55-1 0.88C6.62 1.13 6.32 1.1 6 1.1 3.3 1.1 1.1 3.3 1.1 6s2.2 4.9 4.9 4.9c0.31 0 0.62-0.03 0.92-0.09 0.3 0.33 0.64 0.62 1 0.88C7.32 11.89 6.67 12 6 12c-3.31 0-6-2.69-6-6s2.69-6 6-6Z"/><path d="M4.19 5.92l0.9 1.2c0.09 0.55 0.24 1.09 0.46 1.6C5.46 8.76 5.37 8.8 5.27 8.8c-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C3.13 6.34 3.18 5.99 3.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11Z"/><path d="M14.3 3.54c0.25 0.16 0.33 0.5 0.16 0.76l-2.75 4.25c-0.1 0.15-0.26 0.24-0.44 0.25-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C9.13 6.34 9.18 5.99 9.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11l1.03 1.37 2.32-3.59c0.16-0.25 0.5-0.33 0.76-0.16Z"/><path d="M6 6c0-3.31 2.69-6 6-6s6 2.69 6 6-2.69 6-6 6-6-2.69-6-6Zm6-4.9C9.3 1.1 7.1 3.3 7.1 6s2.2 4.9 4.9 4.9 4.9-2.2 4.9-4.9-2.2-4.9-4.9-4.9Z"/></svg>',
+  oneRing: '<svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M8.46 4.3c0.17-0.26 0.1-0.6-0.16-0.76-0.26-0.17-0.6-0.1-0.76 0.16L5.22 7.3 4.19 5.92c-0.18-0.24-0.53-0.3-0.77-0.11-0.24 0.18-0.3 0.53-0.11 0.77l1.5 2c0.1 0.14 0.28 0.23 0.46 0.22 0.18 0 0.34-0.1 0.44-0.25L8.46 4.3Z"/><path d="M6 0C2.69 0 0 2.69 0 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6ZM1.1 6c0-2.7 2.2-4.9 4.9-4.9s4.9 2.2 4.9 4.9-2.2 4.9-4.9 4.9S1.1 8.7 1.1 6Z"/></svg>',
+  twoRing: '<svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor" aria-hidden="true"><path d="M6 0c0.67 0 1.32 0.11 1.92 0.31-0.36 0.26-0.7 0.55-1 0.88C6.62 1.13 6.32 1.1 6 1.1 3.3 1.1 1.1 3.3 1.1 6s2.2 4.9 4.9 4.9c0.31 0 0.62-0.03 0.92-0.09 0.3 0.33 0.64 0.62 1 0.88C7.32 11.89 6.67 12 6 12c-3.31 0-6-2.69-6-6s2.69-6 6-6Z"/><path d="M4.19 5.92l0.9 1.2c0.09 0.55 0.24 1.09 0.46 1.6C5.46 8.76 5.37 8.8 5.27 8.8c-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C3.13 6.34 3.18 5.99 3.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11Z"/><path d="M14.3 3.54c0.25 0.16 0.33 0.5 0.16 0.76l-2.75 4.25c-0.1 0.15-0.26 0.24-0.44 0.25-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C9.13 6.34 9.18 5.99 9.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11l1.03 1.37 2.32-3.59c0.16-0.25 0.5-0.33 0.76-0.16Z"/><path d="M6 6c0-3.31 2.69-6 6-6s6 2.69 6 6-2.69 6-6 6-6-2.69-6-6Zm6-4.9C9.3 1.1 7.1 3.3 7.1 6s2.2 4.9 4.9 4.9 4.9-2.2 4.9-4.9-2.2-4.9-4.9-4.9Z"/></svg>',
   /* green: the three glyphs cut straight out of his own pictures (21 dec) - one grey check,
      two overlapping grey checks, two overlapping blue checks - kept as masks so the shape,
      stroke weight and spacing are his pixels, and only the colour is set by the theme. */
+  /* their read glyph, verbatim from symbol_messagestatus_read_24.xml (18x12dp): the same pair of
+     circles as delivered, but the circles are filled, which is what makes read look different
+     from delivered. without it the two states drew the identical pair. */
+  readRing: '<svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M6 0.25c0.69 0 1.35 0.12 1.96 0.34C6.3 1.82 5.25 3.8 5.25 6c0 0.37 0.03 0.74 0.09 1.1L5.22 7.29 4.19 5.92c-0.18-0.24-0.53-0.3-0.77-0.11-0.24 0.18-0.3 0.53-0.11 0.77l1.5 2c0.1 0.14 0.28 0.23 0.46 0.22 0.18 0 0.34-0.1 0.44-0.25L5.73 8.5c0.47 1.16 1.25 2.16 2.23 2.9-0.61 0.22-1.27 0.34-1.96 0.34-3.18 0-5.75-2.57-5.75-5.75S2.82 0.25 6 0.25Z"/><path d="M12 0.25C8.82 0.25 6.25 2.82 6.25 6s2.57 5.75 5.75 5.75S17.75 9.18 17.75 6 15.18 0.25 12 0.25Zm2.3 3.29c0.25 0.16 0.33 0.5 0.16 0.76l-2.75 4.25c-0.1 0.15-0.26 0.24-0.44 0.25-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C9.13 6.34 9.18 5.99 9.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11l1.03 1.37 2.32-3.59c0.16-0.25 0.5-0.33 0.76-0.16Z"/></svg>',
   onePlain: '<i class="tkm one"></i>',
   twoPlain: '<i class="tkm two"></i>',
 };
@@ -2417,12 +2421,18 @@ const TICK_SVG = {
     /* two shapes only, Signal's own: one tick for sent, the overlapping pair for delivered.
        A read message keeps the pair — Signal's read glyph is a check inside a circle, and he
        does not want a circle on the bubble, so that shape is not used at all. */
-    const shape = (m.deliveredAt || m.readAt) ? 'two' : 'one';
+    /* three states, three of their drawables: symbol_messagestatus_sent_24 (12x12, one ring),
+       _delivered_24 (18x12, two hollow rings) and _read_24 (18x12, the same pair filled). the
+       filled pair is the only thing that tells read from delivered in their app, and we were
+       drawing the delivered glyph for both. */
+    const shape = m.readAt ? 'read' : ((m.deliveredAt) ? 'two' : 'one');
     const k = document.createElement('span');
-    k.className = 'tick ' + shape + (m.readAt ? ' read' : '');
+    k.className = 'tick ' + (shape === 'read' ? 'two read' : shape) + (m.readAt ? ' read' : '');
     /* both sets live in the bubble and the stylesheet shows the one this theme wants, so a theme
        switch never needs the list to be rebuilt */
-    k.innerHTML = '<span class="tk-a">' + TICK_SVG[shape + 'Ring'] + '</span><span class="tk-b">' + TICK_SVG[shape + 'Plain'] + '</span>';
+    const ringKey = shape === 'read' ? 'readRing' : (shape + 'Ring');
+    const plainKey = shape === 'read' ? 'twoPlain' : (shape + 'Plain');
+    k.innerHTML = '<span class="tk-a">' + TICK_SVG[ringKey] + '</span><span class="tk-b">' + TICK_SVG[plainKey] + '</span>';
     k.setAttribute('role','img');
     k.setAttribute('aria-label', m.readAt ? L('اتقريت','Read') : (m.deliveredAt ? L('وصلت','Delivered') : L('اتبعتن','Sent')));
     t.appendChild(k);

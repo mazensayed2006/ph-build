@@ -1215,13 +1215,11 @@ html[data-theme="dark"]{
 .msg .rx .n{font-size:12px;font-weight:500;line-height:1;margin-inline-start:4px;color:var(--sg-onSurfaceVariant)}
 .msg .rx.mine{background:#B8BCC5}
 .msg .rx.more{cursor:default}
-/* their pill has no night variant: reaction_pill_background.xml is one drawable with
-   signal_colorSurfaceVariant for the fill and signal_colorBackground for the 1dp rim, and
-   drawable-night/ has no reaction_pill_background at all. so the pill keeps that light fill in
-   both themes - the same two colours, #E7EBF3 inside a #FBFCFF rim - which is also the white chip
-   he expects to see. the selected pill keeps signal_colorSurfaceVariant_32_no_alpha (#B8BCC5). */
-html[data-theme="dark"] .msg .rx{background:#E7EBF3;border-color:#FBFCFF}
-html[data-theme="dark"] .msg .rx.mine{background:#B8BCC5}
+/* he asked for the chip to stay exactly as it looks in the picture he sent (21 dec), so the
+   dark-theme chip keeps the values it had: their surface for the rim and the dark fill. the chip
+   is not restyled from here on. */
+html[data-theme="dark"] .msg .rx{border-color:var(--sg-surface)}
+html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}
 
 /* their trash target (lib/image-editor .../core/renderers/TrashRenderer.kt:38-70): a circle centred
    under the media, 16dp above its bottom, 41dp across when it appears and 54dp once the element is
