@@ -235,7 +235,33 @@ public class MediaPickerActivity extends Activity {
 
         setContentView(root);
         updateSend();
-        load();
+        /* android 13 hands photos and videos out as two separate grants. this screen used to open on
+           whichever one had been granted, so a phone that allowed photos and not videos showed a
+           library of pictures and no videos, with nothing on screen to say a permission was missing.
+           the missing half is asked for here and the grid is loaded again once it lands. */
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !videoPermitted()) {
+            try {
+                requestPermissions(new String[]{"android.permission.READ_MEDIA_VIDEO"}, REQ_VIDEO);
+            } catch (Exception e) {
+                load();
+            }
+        } else {
+            load();
+        }
+    }
+
+    private static final int REQ_VIDEO = 0x9E21;
+
+    private boolean videoPermitted() {
+        try {
+            return checkSelfPermission("android.permission.READ_MEDIA_VIDEO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) { return true; }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_VIDEO) load();
     }
 
     /* ---------- the phone's own library ---------- */
@@ -247,7 +273,7 @@ public class MediaPickerActivity extends Activity {
                     MediaStore.MediaColumns.DATE_ADDED, MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME};
             Cursor c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ip, null, null,
                     MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            while (c != null && c.moveToNext() && all.size() < 5000) {
+            while (c != null && c.moveToNext() && all.size() < 2500) {
                 Item it = new Item();
                 it.id = c.getLong(0);
                 it.name = c.getString(1) == null ? "" : c.getString(1);
@@ -262,28 +288,47 @@ public class MediaPickerActivity extends Activity {
             try { if (c != null) c.close(); } catch (Exception e) {}
         } catch (Throwable t) {}
 
-        try {
-            String[] vp = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                    MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE,
-                    MediaStore.MediaColumns.DATE_ADDED, MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
-                    MediaStore.Video.VideoColumns.DURATION};
-            Cursor c = getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, vp, null, null,
-                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            while (c != null && c.moveToNext() && all.size() < 5000) {
-                Item it = new Item();
-                it.id = c.getLong(0);
-                it.name = c.getString(1) == null ? "" : c.getString(1);
-                it.mime = c.getString(2) == null ? "video/mp4" : c.getString(2);
-                it.size = c.getLong(3);
-                it.date = c.getLong(4);
-                it.album = c.getString(5) == null ? "" : c.getString(5);
-                it.dur = c.getLong(6);
-                it.video = true;
-                it.uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, it.id);
-                all.add(it);
+        /* the video half of the library. it asks for DURATION first, and if the store refuses that
+           column it asks again without it: the query used to be one try whose failure was swallowed,
+           so on a store that threw there were no videos in the grid at all and nothing said why.
+           rows go into their own list so a cursor that dies halfway leaves no half-page behind. */
+        String[] vpFull = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_ADDED, MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME,
+                MediaStore.Video.VideoColumns.DURATION};
+        String[] vpBare = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_ADDED, MediaStore.Video.VideoColumns.BUCKET_DISPLAY_NAME};
+        String[][] videoPlans = {vpFull, vpBare};
+        for (int plan = 0; plan < videoPlans.length; plan++) {
+            String[] vp = videoPlans[plan];
+            java.util.List<Item> vids = new ArrayList<Item>();
+            Cursor vc = null;
+            boolean ok = false;
+            try {
+                vc = getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, vp, null, null,
+                        MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                while (vc != null && vc.moveToNext() && vids.size() < 2500) {
+                    Item it = new Item();
+                    it.id = vc.getLong(0);
+                    it.name = vc.getString(1) == null ? "" : vc.getString(1);
+                    it.mime = vc.getString(2) == null ? "video/mp4" : vc.getString(2);
+                    it.size = vc.getLong(3);
+                    it.date = vc.getLong(4);
+                    it.album = vc.getString(5) == null ? "" : vc.getString(5);
+                    it.dur = vp.length > 6 ? vc.getLong(6) : 0;
+                    it.video = true;
+                    it.uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, it.id);
+                    vids.add(it);
+                }
+                ok = true;
+            } catch (Throwable t) {
+                ok = false;
+            } finally {
+                try { if (vc != null) vc.close(); } catch (Exception e) {}
             }
-            try { if (c != null) c.close(); } catch (Exception e) {}
-        } catch (Throwable t) {}
+            if (ok) { all.addAll(vids); break; }
+        }
 
         java.util.Collections.sort(all, new java.util.Comparator<Item>() {
             public int compare(Item a, Item b) { return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); }
