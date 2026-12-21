@@ -292,18 +292,5 @@ sealed interface StickerManagementConfirmation {
   data object CopiedPack : StickerManagementConfirmation
 }
 
-data class StickerPack(
-  val record: StickerPackRecord,
-  val isBlessed: Boolean,
-  val downloadStatus: DownloadStatus
-) {
-  val id = StickerPackId(record.packId)
-  val key = StickerPackKey(record.packKey)
-  val isInstalled = record.isInstalled
-
-  sealed class DownloadStatus {
-    data object NotDownloaded : DownloadStatus()
-    data object InProgress : DownloadStatus()
-    data object Downloaded : DownloadStatus()
-  }
-}
+/* StickerPack is declared in its own file (tail-port, stickers/manage/StickerPack.kt); the copy that used to sit
+   here was lifted out so one class has one home. */
