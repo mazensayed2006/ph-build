@@ -297,3 +297,14 @@ The order above still holds - package first, then one message, then the three pi
 1. Write the Worker API shape and the Turso schema down before any bridge code: one `messages` table keyed by conversation, carrying sender, ciphertext, timestamp and whatever envelope fields their client already sends, plus the key-material rows their client expects to fetch.
 2. Send exactly one message from a ported native screen to that endpoint, and read it back from the endpoint. No history, no dual read, no store mapping - the empty local store is correct by design, not a gap.
 3. Only when that one message round-trips: the full bridge, in the three pieces already listed.
+
+### The constraints the server document has to satisfy
+
+His words for what the bridge must look like on the device, recorded so the design does not drift:
+
+- Push arrives from us, with a fallback to fetching when the app is opened. No polling.
+- A copy of the keys, encrypted with a passphrase, kept on the server for recovery.
+- As little metadata as the system can be made to work with.
+- Limited local storage: the phone keeps what it needs to show, not a full archive.
+
+**What the ported tree actually has for push, as of tonight:** nothing live. `FcmUtil.java` was ported and it calls `FirebaseMessaging.getInstance()`, and `AdvancedPrivacySettingsRepository` names `FirebaseInstallations`, but their receiver (`FcmReceiveService`) is not in our tree at all - it is only mentioned in a comment in `FcmFetchManager`. There is no `google-services.json` in `app/` and no google-services plugin in `build.gradle`. So push is a piece we build, not a piece we inherit, and it needs our own Firebase project (theirs would point at their server) or a connection our Worker holds open. That is a decision, not a task.
