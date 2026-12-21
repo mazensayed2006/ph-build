@@ -340,7 +340,7 @@ function saveMediaItem(m){
     return;
   }
   if(b && b.saveMedia){
-    try { b.saveMedia(mediaUrl(m.mediaKey), mediaName(m), mime); return; } catch(e){}
+    try { phIntentStart(); b.saveMedia(mediaUrl(m.mediaKey), mediaName(m), mime); return; } catch(e){}
   }
   toast(L('الحفظ متاح من داخل التطبيق','Saving works inside the app'));
 }
@@ -748,12 +748,23 @@ let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = fal
 function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
 /* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
    can never be what he finds when he comes back */
+/* the app hands itself to another activity for the camera, the gallery, the contact list or a save
+   dialog, and the system pauses us on the way out. that pause is our own doing, not him leaving the
+   app, so it must not close what he was doing: the capture has to come back into the editor. every
+   bridge call that starts one of those activities marks the trip, and the result clears it. */
+let phIntentAwayAt = 0;
+function phIntentStart(){ phIntentAwayAt = Date.now(); }
+function phIntentActive(){ return !!phIntentAwayAt && (Date.now() - phIntentAwayAt) < 180000; }
+function phIntentDone(){ phIntentAwayAt = 0; }
 function phCloseSheets(){
   try { document.querySelectorAll('.sheet').forEach(el => el.classList.add('hidden')); } catch(e){}
   try { document.querySelectorAll('.menu, .popmenu').forEach(el => el.classList.add('hidden')); } catch(e){}
 }
 window.__phPause = function(){
   try {
+    /* our own trip to the camera or the picker: the system pauses us on the way out, and that is
+       not him leaving the app. nothing closes, nothing moves. */
+    if(phIntentActive()) return;
     const s = state.screen;
     const hadSheet = !!document.querySelector('.sheet:not(.hidden)');
     phCloseSheets();
@@ -781,6 +792,8 @@ document.addEventListener('visibilitychange', () => {
   if(document.hidden){ try { phCloseAllOverlays(); } catch(e){} }
 });
 window.__phResume = function(){
+  /* coming back from the camera or the picker: the result is on its way into the editor */
+  if(phIntentActive()) return;
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
      chat, never the editor, the camera, the viewer or the video screen. the health screen is the
      only screen this app restores to, which is the whole point of the disguise. */
@@ -1565,7 +1578,7 @@ function pickAvatar(){
   if(br && typeof br.pickGallery === 'function'){
     avPicking = true;
     avPickAt = Date.now();
-    try { br.pickGallery('image'); return; } catch(e){ avPicking = false; }
+    try { phIntentStart(); br.pickGallery('image'); return; } catch(e){ avPicking = false; }
   }
   return pickAvatarFile();
 }
@@ -3339,8 +3352,8 @@ function qrPick(how){
   if(!b){ toast(L('الكاميرا والمعرض في التطبيق بس', 'Camera and gallery work in the app')); return; }
   qrPicking = true;
   try {
-    if(how === 'cam' && typeof b.startCam === 'function'){ b.startCam(); return; }
-    if(typeof b.pickGallery === 'function'){ b.pickGallery('image'); return; }
+    if(how === 'cam' && typeof b.startCam === 'function'){ phIntentStart(); b.startCam(); return; }
+    if(typeof b.pickGallery === 'function'){ phIntentStart(); b.pickGallery('image'); return; }
   } catch(e){}
   qrPicking = false;
   toast(L('تعذّر الفتح', 'Could not open'));
@@ -4840,7 +4853,7 @@ function pickFromPhoneGallery(kind){
   closeAttach();
   avPicking = false;
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery(kind); return; } catch(e){} }
+  if(br && typeof br.pickGallery === 'function'){ try { phIntentStart(); br.pickGallery(kind); return; } catch(e){} }
   armPick(); $('#fileInput').click();
 }
 /* the Gallery tile opens this app's own media screen: photos and videos in one grid, the way
@@ -4853,7 +4866,7 @@ $('#attGallery').addEventListener('click', () => {
      because it only ever opened this same screen. */
   closeAttach();
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
+  if(br && typeof br.openPicker === 'function'){ try { phIntentStart(); br.openPicker(); return; } catch(e){} }
   galSelMode = true;
   galSel = [];
   openGallery();
@@ -4947,7 +4960,7 @@ $('#attContact').addEventListener('click', () => {
   closeAttach();
   const b = window.PhoneHealthBridge;
   if(b && typeof b.pickContact === 'function'){
-    try { b.pickContact(); return; } catch(e){}
+    try { phIntentStart(); b.pickContact(); return; } catch(e){}
   }
   openForm(L('مشاركة جهة اتصال','Share a contact'), [
     {key:'n', label: L('الاسم','Name')},
@@ -4996,6 +5009,7 @@ $('#docInput').addEventListener('change', async e => {
 /* the camera is drawn by the app itself when the bridge exists: the WebView's media stack on some
    phones refuses to open it at all */
 window.__phCamShot = function(path){
+  phIntentDone();
   if(!path) return;
   /* a picture taken or picked to read the other person's code is decoded, never sent */
   if(qrPicking){ qrPicking = false; qrDecodePath(path); return; }
@@ -5016,6 +5030,7 @@ window.__phCamShot = function(path){
   else toast(L('تعذّر فتح الصورة','Could not open the picture'));
 };
 window.__phCamVideo = function(path){
+  phIntentDone();
   if(!path) return;
   vpLocalPath = path;
   /* nothing is uploaded here. the clip opens on the trim screen and leaves when he taps send
@@ -5187,6 +5202,7 @@ function phPickedDrainVideos(){
 }
 window.__phOpenGallery = function(){ try { openGallery(); } catch(e){} };
 window.__phPickMedia = function(id, mime, name){
+  phIntentDone();
   const br = window.PhoneHealthBridge;
   if(!br) return;
   const kind = String(mime || '').indexOf('video') === 0 ? 'video' : 'image';
@@ -5197,12 +5213,13 @@ window.__phPickMedia = function(id, mime, name){
   if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
   phOpenQueue([{url: u, spare: phAltUrlOfId(id, mime || 'image/jpeg'), id: id, mime: mime || 'image/jpeg', kind: 'image', edit: null}], '');
 };
-window.__phCamFail = function(){ toast(L('تعذّر فتح الكاميرا','Could not open the camera')); };
+window.__phCamFail = function(){
+  phIntentDone(); toast(L('تعذّر فتح الكاميرا','Could not open the camera')); };
 $('#camBtn').addEventListener('click', () => {
   avPicking = false;
   const br = window.PhoneHealthBridge;
   if(br && typeof br.startCam === 'function'){
-    try { br.startCam(); return; } catch(e){}
+    try { phIntentStart(); br.startCam(); return; } catch(e){}
   }
   camStart();
 });
@@ -6149,8 +6166,8 @@ $('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {
   edAddMode = true;      /* what comes back from the picker joins the selection, it does not replace it */
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
-  if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
+  if(br && typeof br.openPicker === 'function'){ try { phIntentStart(); br.openPicker(); return; } catch(e){} }
+  if(br && typeof br.pickGallery === 'function'){ try { phIntentStart(); br.pickGallery('image'); return; } catch(e){} }
   try { pickFromPhoneGallery('image'); } catch(e){}
 });
 /* exactly one tool may be lit, and only while it is the active one. Signal's toolbar is a row of
@@ -6768,7 +6785,7 @@ $('#edSave').addEventListener('click', async () => {
     const br = window.PhoneHealthBridge;
     if(br && typeof br.saveMedia === 'function'){
       /* the app downloads the picture itself, so it needs the full address, not a page-relative one */
-      br.saveMedia(location.origin + mediaUrl(up.key), 'IMG_' + Date.now() + '.jpg', 'image/jpeg');
+      phIntentStart(); br.saveMedia(location.origin + mediaUrl(up.key), 'IMG_' + Date.now() + '.jpg', 'image/jpeg');
     } else { toast(L('الحفظ متاح جوه التطبيق','Saving works inside the app')); }
   } catch(e){ toast(L('تعذّر الحفظ','Could not save')); }
 });
@@ -7577,8 +7594,8 @@ $('#vpEmoji') && $('#vpEmoji').addEventListener('click', () => {
 });
 $('#vpAdd') && $('#vpAdd').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
-  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
+  if(br && typeof br.pickGallery === 'function'){ try { phIntentStart(); br.pickGallery('image'); return; } catch(e){} }
+  if(br && typeof br.openPicker === 'function'){ try { phIntentStart(); br.openPicker(); return; } catch(e){} }
   toast(L('الإضافة مش متاحة','Adding is not available'));
 });
 $('#vpSave') && $('#vpSave').addEventListener('click', () => {
