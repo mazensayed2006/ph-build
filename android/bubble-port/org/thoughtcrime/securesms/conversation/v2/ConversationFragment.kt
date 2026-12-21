@@ -4866,7 +4866,7 @@ class ConversationFragment :
     }
 
     override fun onViewStickerPackLink(packId: String, packKey: String) {
-      startActivity(StickerPackPreviewActivityV2.createIntent(StickerPackId(packId), StickerPackKey(packKey)))
+      // The sticker pack preview screen was removed on purpose: stickers are not part of this app.
     }
 
     override fun onShowSafetyTips(forGroup: Boolean) {
