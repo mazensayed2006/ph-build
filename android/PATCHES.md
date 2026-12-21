@@ -410,3 +410,29 @@ showing an empty conversation, which is the honest state of the port today.
 
 With 1–3, this branch plus patches 5–8 is the whole entry point: launch → seed → whoami → the one
 conversation.
+
+## The registration flow is already in the build
+
+`android/registration-port/PORT-NOTES.md` says the package is parked, but
+`android/app/build.gradle:41-42` lists `../registration-port` in both `java.srcDirs` and
+`kotlin.srcDirs`. So the ported registration UI — 52 files, 8,023 lines, with the `R` imports already
+rewritten — **is compiled today**. What is missing is on the Worker, not in the app.
+
+That makes the mandatory re-registration above a Worker task, not an app task:
+
+| Endpoint | Today |
+|---|---|
+| `POST /v1/verification/session` | not implemented (`bridge/README.md`, "What this branch does not do yet") |
+| `GET /v1/verification/session/{id}` | not implemented |
+| `POST /v1/verification/session/{id}/code` | not implemented |
+| `PUT /v1/verification/session/{id}/code` | not implemented |
+| `POST /v1/registration` | implemented and working |
+
+The client calls the session endpoints first, so registration against the Worker fails at step 1 today.
+Once those four answer as `BRIDGE-DESIGN.md` §3.2 describes, the app registers itself, uploads its own
+identity keys and prekeys, and the seeded account and its vault password are retired.
+
+`NativeConversationActivity.registrationStarter` is the app-side hook for that moment: when there is no
+registered account it hands control to the ported flow instead of showing the notice. Wire it in
+`ApplicationContext.onCreate` beside the other two hooks, with whichever entry point the registration
+package exposes (`RegistrationIntents` is the place to look), and delete the seeded-account path.
