@@ -6142,6 +6142,15 @@ function edSetTool(sel){
   try { if(ed.tool && ed.hues) ed.color = edHueToColor(ed.tool, ed.hues[ed.tool] || 0); } catch(e){}
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
+  /* arming a drawing tool puts the editor in its draw state, whichever control armed it: their
+     drawing toolbar is the state, not a side effect of one particular button */
+  try {
+    const edb = $('#editor');
+    if(edb){
+      const drawTool = !!ed.tool && ed.tool !== 'crop';
+      edb.classList.toggle('draw', drawTool);
+    }
+  } catch(e){}
   try { edPillPaint(); } catch(e){}
   try { edStatePaint(); } catch(e){}
   try { edHuePaint(); } catch(e){}

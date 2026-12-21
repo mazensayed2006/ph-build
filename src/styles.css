@@ -842,7 +842,7 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 #editor.draw .edtop.drawrow{display:flex}
 #editor.draw #edFiltersBtn,#editor.draw .edchev{display:none}
 .edcolorbar{display:none}
-#editor.draw .edcolorbar{display:flex;align-items:center;gap:10px}
+#editor.draw .edcolorbar{display:flex;align-items:center;gap:0}   /* their Row declares no spacing (DrawModeColorBar.kt:32-40) */
 .edcolorbar input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:24px;border-radius:12px;outline:none;
   background:linear-gradient(90deg,#f00 0%,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,#f00 100%)}
 .edcolorbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
