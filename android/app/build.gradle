@@ -7,6 +7,8 @@ plugins {
     /* their schema, their generator: their .proto files under ../protowire, wired as their app module
        wires them, so their generated protobuf classes come from their own definitions */
     id 'com.squareup.wire' version '6.4.5'
+    /* their screens navigate with the actions their navigation graphs generate */
+    id 'androidx.navigation.safeargs.kotlin' version '2.9.8'
 }
 
 def vp = new Properties()
@@ -34,15 +36,9 @@ android {
             /* their Kotlin and their Java sit in the same tree, and the Kotlin compiler has to
                see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
                into the java one, so both are listed in both */
-<<<<<<< HEAD
             java.srcDirs = ['../java', '../store-port-next', '../glue', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../payments-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../signal-service-port', '../storage-port', '../store-port', '../tail-port', '../ui-port', '../util-port', '../video-port', '../viewer-port']
             kotlin.srcDirs = ['../java', '../store-port-next', '../glue', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../payments-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../signal-service-port', '../storage-port', '../store-port', '../tail-port', '../ui-port', '../util-port', '../video-port', '../viewer-port']
             res.srcDirs = ['../res', '../avatar-res', '../bubble-res', '../donations-res', '../emoji-res', '../ported-res', '../share-res']
-=======
-            java.srcDirs = ['../java', '../store-port-next', '../glue', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../payments-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../signal-service-port', '../storage-port', '../store-port', '../ui-port', '../util-port', '../video-port', '../viewer-port']
-            kotlin.srcDirs = ['../java', '../store-port-next', '../glue', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../payments-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../signal-service-port', '../storage-port', '../store-port', '../ui-port', '../util-port', '../video-port', '../viewer-port']
-            res.srcDirs = ['../res', '../avatar-res', '../bubble-res', '../donations-res', '../emoji-res', '../ported-res', '../share-res']
->>>>>>> parent of c4b9ba7 (wire/stack: their app-settings navigation graphs and their safe-args plugin, so the actions their activity calls exist)
             assets.srcDirs = ['../assets', '../emoji-assets']
         }
     }
