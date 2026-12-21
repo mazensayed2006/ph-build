@@ -21,4 +21,5 @@
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+    <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
 </resources>

@@ -24,9 +24,10 @@ import androidx.core.content.ContextCompat;
 
 final class OurEditorTheme {
 
+  /* the width slider only: their colour bar carries their own spectrum and any filter over it
+     flattens the gradient into one colour */
   private static final int[] ACCENT_IDS = {
-      R.id.image_editor_hud_draw_width_bar,
-      R.id.image_editor_hud_draw_color_bar
+      R.id.image_editor_hud_draw_width_bar
   };
 
   private static final int[] TEXT_IDS = {

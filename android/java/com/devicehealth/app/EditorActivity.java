@@ -33,7 +33,13 @@ import org.thoughtcrime.securesms.scribbles.ImageEditorHudV2;
 import java.io.File;
 import java.io.FileOutputStream;
 
-public class EditorActivity extends Activity implements ImageEditorHudV2.EventListener {
+/* AppCompatActivity, not a plain Activity, and that is the fix for their empty button glyphs: their
+   layout tints every icon with app:tint (v2_media_image_editor_hud.xml: cancel and done use
+   app:tint="@color/signal_dark_colorOnSurface" over a #000 vector). app:tint is an AppCompat
+   attribute, honoured only when AppCompat's inflater creates the views; a plain Activity uses the
+   platform inflater, drops it, and their black glyphs disappear on their grey circles. It also gives
+   us the FragmentActivity base their ImageEditorFragment will need when it hosts this screen. */
+public class EditorActivity extends androidx.appcompat.app.AppCompatActivity implements ImageEditorHudV2.EventListener {
 
   public static final String EXTRA_PATH = "path";
 
@@ -108,10 +114,15 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
       @Override public void onEntityDoubleTap(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
     });
     hud.setEventListener(this);
-    /* No setMode here on purpose: their HUD starts with its tool row laid out as their layout draws
-       it, and every setMode call presents that mode instead - Mode.NONE hides the whole tool set
-       (presentModeNone :345-351, allModeTools :81), and DRAW hides the row and shows the colour and
-       width bars. Their editor is entered in that untouched starting state. */
+    /* Their HUD presents its own mode at construction (ImageEditorHudV2.kt:91-94 calls
+       setMode(currentMode), and currentMode starts as Mode.NONE at :40), and presentModeNone
+       (:345-351) hides allModeTools - which at :81 includes the entire button row. Their fragment
+       never presents a mode for an ordinary picture either: its only enterMode calls are for the
+       avatar flows (:291 CROP, :295 DRAW). The mode is supplied by their host, through the public
+       setMode their fragment exposes (:176-182) - and DRAW is the mode their own code returns to
+       whenever a tool is left (:386, :413) and the one the draw button enters (:104). That is the
+       call we make here, and nothing else about their HUD is touched. */
+    hud.setMode(ImageEditorHudV2.Mode.DRAW);
     updateHudDialRotation();
   }
 
