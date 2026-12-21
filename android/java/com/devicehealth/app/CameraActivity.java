@@ -56,7 +56,8 @@ public class CameraActivity extends Activity {
        report was that it did not open with the flash at all. */
     private String flashMode = Camera.Parameters.FLASH_MODE_ON;
 
-    private ImageView flashBtn;
+    private ImageView flashBtn, closeBtn, galleryBtn, flip;
+    private boolean videoMode = false;
     private TextView timerBtn;          /* shutter delay: off -> 3s -> 10s, like Signal's timer */
     private int timerSec = 0;
     private android.view.ScaleGestureDetector scaleDet;
@@ -72,58 +73,49 @@ public class CameraActivity extends Activity {
     private long recT0 = 0;
     private final android.os.Handler h = new android.os.Handler();
 
+    private String L(String ar, String en) {
+        String l = java.util.Locale.getDefault().getLanguage();
+        return "ar".equals(l) ? ar : en;
+    }
+
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        /* camera frame on top, black tab bar at the bottom: nothing else below it */
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xFF000000);
-
+        /* their camera hud, at their measured numbers. close is a 48dp circle 16dp in from the
+           top-start corner; the flash sits the same distance in at the top-end and cycles their
+           three modes; the recording duration rides top-centre and is only there while a clip runs.
+           (StandardCameraHud.kt: TOP_CONTROL_SIZE 48 :102, TOP_CONTROL_MARGIN 16 :105, close
+           TopStart :298-309, flash TopEnd :324-341, duration TopCenter :349-355) */
         FrameLayout frame = new FrameLayout(this);
-        root.addView(frame, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        frame.setBackgroundColor(0xFF000000);
 
         surface = new SurfaceView(this);
         frame.addView(surface, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        /* top row: flash on the left, close on the right */
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tp.topMargin = dp(22);
-        tp.leftMargin = dp(9);
-        tp.rightMargin = dp(14);
-        frame.addView(top, tp);
-        flashBtn = mkCircleIcon(R.drawable.cam_flash, 36, 22);
+        closeBtn = mkCircleIcon(R.drawable.cam_icon_x, 48, 24);
+        closeBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        clp.gravity = Gravity.TOP | Gravity.START;
+        clp.topMargin = dp(16);
+        clp.leftMargin = dp(16);
+        frame.addView(closeBtn, clp);
+
+        flashBtn = mkCircleIcon(R.drawable.cam_icon_flash_on, 48, 24);
         flashBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { toggleFlash(); }
         });
         flashBtn.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) { showDiag(); return true; }
         });
-        ImageView close = mkIcon(R.drawable.cam_close, 40, 26);
-        close.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { finish(); }
-        });
-        top.addView(flashBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
-        timerBtn = new TextView(this);
-        timerBtn.setText("\u23F1");
-        timerBtn.setTextSize(15);
-        timerBtn.setTextColor(0xFFFFFFFF);
-        timerBtn.setGravity(Gravity.CENTER);
-        timerBtn.setBackground(circle(0x61000000));
-        timerBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { cycleTimer(); }
-        });
-        LinearLayout.LayoutParams tbp = new LinearLayout.LayoutParams(dp(36), dp(36));
-        tbp.leftMargin = dp(10);
-        top.addView(timerBtn, tbp);
-        View spacer = new View(this);
-        top.addView(spacer, new LinearLayout.LayoutParams(0, dp(1), 1f));
-        top.addView(close, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        flp.gravity = Gravity.TOP | Gravity.END;
+        flp.topMargin = dp(16);
+        flp.rightMargin = dp(16);
+        frame.addView(flashBtn, flp);
 
         /* a thin line of numbers, hidden until he long-presses the flash icon */
         diag = new TextView(this);
@@ -138,41 +130,49 @@ public class CameraActivity extends Activity {
         dlp.leftMargin = dp(8);
         frame.addView(diag, dlp);
 
-        /* recent media strip, sitting just above the shutter row */
-        strip = new HorizontalScrollView(this);
-        strip.setHorizontalScrollBarEnabled(false);
-        LinearLayout thumbs = new LinearLayout(this);
-        thumbs.setOrientation(LinearLayout.HORIZONTAL);
-        strip.addView(thumbs, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(74)));
-        FrameLayout.LayoutParams sp2 = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74));
-        sp2.gravity = Gravity.BOTTOM;
-        sp2.bottomMargin = dp(96);
-        strip.setLayoutParams(sp2);
-        frame.addView(strip);
-        fillRecent(thumbs);
+        /* the duration, top-centre, shown only while a clip runs */
+        timer = new TextView(this);
+        timer.setTextColor(0xFFFFFFFF);
+        timer.setTextSize(14);
+        timer.setPadding(dp(10), dp(4), dp(10), dp(4));
+        timer.setBackground(pill(0xCC333333));
+        timer.setVisibility(View.GONE);
+        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        tlp.topMargin = dp(16);
+        frame.addView(timer, tlp);
 
-        /* shutter row: flip / shutter / gallery */
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(74));
+        /* the bottom row, their split: the gallery thumbnail at the start, the shutter in the
+           middle, the camera switch at the end, 40dp in from the sides and the bottom. the shutter
+           is a 124dp target with a 76dp ring. (StandardCameraHud.kt:645-660,
+           res/values/dimen.xml camera_capture_button_size 124 / camera_capture_image_button_size 76,
+           GalleryThumbnailButton.kt 52dp box / 44dp image) */
+        FrameLayout row = new FrameLayout(this);
+        FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(124));
         rp.gravity = Gravity.BOTTOM;
-        rp.bottomMargin = dp(30);
-        row.setLayoutParams(rp);
-        row.setPadding(dp(22), 0, dp(22), 0);
+        rp.bottomMargin = dp(40);
+        row.setPadding(dp(40), 0, dp(40), 0);
+        frame.addView(row, rp);
 
-        ImageView flip = mkCircleIcon(R.drawable.cam_flip, 48, 26);
-        flip.setOnClickListener(new View.OnClickListener() {
+        galleryBtn = mkCircleIcon(R.drawable.cam_icon_album_plus, 52, 44);
+        galleryBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (recording) return;
-                camId = (camId == 0) ? 1 : 0;
-                reopen();
+                finished = true;
+                setResult(RESULT_OK, new Intent().putExtra("kind", "gallery"));
+                finish();
             }
         });
-        shot = mkIcon(R.drawable.cam_shutter, 62, 62);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(dp(52), dp(52));
+        glp.gravity = Gravity.START | Gravity.CENTER_VERTICAL;
+        row.addView(galleryBtn, glp);
+        loadLatestThumb();
+
+        shot = mkIcon(R.drawable.cam_shutter, 124, 76);
         shot.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (recording) { held = false; locked = false; stopVideo(); return; }
+                if (videoMode) { startVideo(); return; }
                 countdownThenShoot();
             }
         });
@@ -199,32 +199,21 @@ public class CameraActivity extends Activity {
                 return false;
             }
         });
-        ImageView gallery = mkCircleIcon(R.drawable.cam_gallery, 45, 24);
-        gallery.setOnClickListener(new View.OnClickListener() {
+        FrameLayout.LayoutParams shlp = new FrameLayout.LayoutParams(dp(124), dp(124));
+        shlp.gravity = Gravity.CENTER;
+        row.addView(shot, shlp);
+
+        flip = mkCircleIcon(R.drawable.cam_icon_switch, 48, 24);
+        flip.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (recording) return;
-                finished = true;
-                setResult(RESULT_OK, new Intent().putExtra("kind", "gallery"));
-                finish();
+                camId = (camId == 0) ? 1 : 0;
+                reopen();
             }
         });
-        row.addView(flip, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        View s1 = new View(this); row.addView(s1, new LinearLayout.LayoutParams(0, dp(1), 1f));
-        row.addView(shot, new LinearLayout.LayoutParams(dp(62), dp(62)));
-        View s2 = new View(this); row.addView(s2, new LinearLayout.LayoutParams(0, dp(1), 1f));
-        row.addView(gallery, new LinearLayout.LayoutParams(dp(45), dp(45)));
-        frame.addView(row);
-
-        /* recording timer */
-        timer = new TextView(this);
-        timer.setTextColor(0xFFFF5252);
-        timer.setTextSize(14);
-        FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        tlp.topMargin = dp(30);
-        timer.setLayoutParams(tlp);
-        timer.setVisibility(View.GONE);
-        frame.addView(timer);
+        FrameLayout.LayoutParams swp = new FrameLayout.LayoutParams(dp(48), dp(48));
+        swp.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        row.addView(flip, swp);
 
         /* the lock the finger drags to, so a clip can go on without holding the button */
         lockChip = new TextView(this);
@@ -235,23 +224,66 @@ public class CameraActivity extends Activity {
         lockChip.setBackground(circle(0x99000000));
         FrameLayout.LayoutParams lcp = new FrameLayout.LayoutParams(dp(34), dp(34));
         lcp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lcp.bottomMargin = dp(104);
+        lcp.bottomMargin = dp(200);
         frame.addView(lockChip, lcp);
 
-        setContentView(root);
-
-        surface.getHolder().addCallback(new SurfaceHolder.Callback() {
-            public void surfaceCreated(SurfaceHolder sh) { startPreview(sh); }
-            public void surfaceChanged(SurfaceHolder sh, int f, int w, int ht) { startPreview(sh); }
-            public void surfaceDestroyed(SurfaceHolder sh) { }
+        /* the mode bar, 44dp tall at the bottom-start, its 2dp inset above the 20dp the controls
+           sit up from the bottom, a pill with the two capture modes.
+           (MediaCaptureScreen.kt:58-61, MediaCaptureModeBar.kt:65, CameraDisplay DISPLAY_19_9
+           getToggleBottomMargin 20) */
+        tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setGravity(Gravity.CENTER_VERTICAL);
+        tabs.setBackground(pill(0xCC333333));
+        final TextView modePhoto = new TextView(this);
+        final TextView modeVideo = new TextView(this);
+        android.widget.LinearLayout.LayoutParams mp = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        mp.leftMargin = dp(20); mp.rightMargin = dp(20);
+        modePhoto.setText(L("صورة", "Photo"));
+        modeVideo.setText(L("فيديو", "Video"));
+        for (TextView t : new TextView[]{modePhoto, modeVideo}) {
+            t.setTextSize(14);
+            t.setGravity(Gravity.CENTER);
+            t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+            t.setPadding(dp(4), 0, dp(4), 0);
+        }
+        modePhoto.setLayoutParams(new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        modeVideo.setLayoutParams(new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        modePhoto.setPadding(dp(20), 0, dp(20), 0);
+        modeVideo.setPadding(dp(20), 0, dp(20), 0);
+        modePhoto.setTextColor(0xFFFFFFFF);
+        modeVideo.setTextColor(0xB3FFFFFF);
+        modePhoto.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (recording) return;
+                videoMode = false;
+                modePhoto.setTextColor(0xFFFFFFFF);
+                modeVideo.setTextColor(0xB3FFFFFF);
+            }
         });
+        modeVideo.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (recording) return;
+                videoMode = true;
+                modePhoto.setTextColor(0xB3FFFFFF);
+                modeVideo.setTextColor(0xFFFFFFFF);
+            }
+        });
+        tabs.addView(modePhoto);
+        tabs.addView(modeVideo);
+        FrameLayout.LayoutParams mbp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        mbp.gravity = Gravity.BOTTOM | Gravity.START;
+        mbp.bottomMargin = dp(22);
+        frame.addView(tabs, mbp);
 
-        /* zoom: two fingers on the picture, the way every camera does it. the chip says how far. */
+        setContentView(frame);
+
+        /* zoom, in the bar's slot above the row: 40dp bottom padding + the 124dp button + 16dp */
         zoomChip = new TextView(this);
         zoomChip.setTextSize(13);
         zoomChip.setTextColor(0xFFFFFFFF);
         zoomChip.setPadding(dp(10), dp(5), dp(10), dp(5));
-        zoomChip.setBackground(circle(0x99000000));
+        zoomChip.setBackground(pill(0xCC333333));
         zoomChip.setVisibility(View.GONE);
         FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         zlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
@@ -290,7 +322,8 @@ public class CameraActivity extends Activity {
         ImageView v = mkIcon(res, boxDp, iconDp);
         android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
         g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(0x61000000);
+        /* their control background: #CC333333 (feature/camera res/values/colors.xml:8) */
+        g.setColor(0xCC333333);
         v.setBackground(g);
         return v;
     }
@@ -315,6 +348,14 @@ public class CameraActivity extends Activity {
             h.removeCallbacks(hideZoom);
             h.postDelayed(hideZoom, 1200);
         }
+    }
+
+    private android.graphics.drawable.GradientDrawable pill(int color) {
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        g.setCornerRadius(dp(22));
+        g.setColor(color);
+        return g;
     }
 
     private android.graphics.drawable.GradientDrawable circle(int color) {
@@ -378,17 +419,50 @@ public class CameraActivity extends Activity {
                 /* a clip has no flash of its own: the light stays on for the whole take */
                 flashMode = Camera.Parameters.FLASH_MODE_TORCH.equals(flashMode)
                         ? Camera.Parameters.FLASH_MODE_OFF : Camera.Parameters.FLASH_MODE_TORCH;
+            } else if (Camera.Parameters.FLASH_MODE_OFF.equals(flashMode)) {
+                flashMode = Camera.Parameters.FLASH_MODE_ON;
+            } else if (Camera.Parameters.FLASH_MODE_ON.equals(flashMode)) {
+                flashMode = Camera.Parameters.FLASH_MODE_AUTO;
             } else {
-                /* photo: on <-> off, nothing in between */
-                flashMode = Camera.Parameters.FLASH_MODE_OFF.equals(flashMode)
-                        ? Camera.Parameters.FLASH_MODE_ON : Camera.Parameters.FLASH_MODE_OFF;
+                flashMode = Camera.Parameters.FLASH_MODE_OFF;
             }
             flashMode = supportedFlash(p, flashMode);
             p.setFlashMode(flashMode);
             cam.setParameters(p);
-            boolean on = !Camera.Parameters.FLASH_MODE_OFF.equals(flashMode);
-            flashBtn.setImageResource(on ? R.drawable.cam_flash_on : R.drawable.cam_flash);
+            /* their icons, one per mode: FlashOff = symbol_flash_slash_24,
+               FlashOn = symbol_flash_24, FlashAuto = symbol_flash_auto_24 (SignalIcons.kt:92-94) */
+            flashBtn.setImageResource(Camera.Parameters.FLASH_MODE_OFF.equals(flashMode) ? R.drawable.cam_icon_flash_off
+                    : (Camera.Parameters.FLASH_MODE_AUTO.equals(flashMode) ? R.drawable.cam_icon_flash_auto
+                    : R.drawable.cam_icon_flash_on));
         } catch (Exception e) {}
+    }
+
+    /* the gallery button is the phone's most recent picture, the way their gallery button is
+       (GalleryThumbnailButton.kt: a 44dp CENTER_CROP image in a 52dp circle) */
+    private void loadLatestThumb() {
+        if (galleryBtn == null) return;
+        final ImageView target = galleryBtn;
+        h.post(new Runnable() {
+            public void run() {
+                try {
+                    Uri coll = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+                    Cursor c = getContentResolver().query(coll, new String[]{MediaStore.MediaColumns._ID}, null, null,
+                            MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                    if (c != null && c.moveToNext()) {
+                        long id = c.getLong(0);
+                        c.close();
+                        final Bitmap bm = getContentResolver().loadThumbnail(ContentUris.withAppendedId(coll, id), new android.util.Size(180, 180), null);
+                        if (bm != null) runOnUiThread(new Runnable() {
+                            public void run() {
+                                target.setPadding(0, 0, 0, 0);
+                                target.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                                target.setImageBitmap(bm);
+                            }
+                        });
+                    } else if (c != null) c.close();
+                } catch (Throwable t) {}
+            }
+        });
     }
 
     /* the phone's own recent photos and videos */
@@ -713,7 +787,7 @@ public class CameraActivity extends Activity {
             if (shot != null) shot.setColorFilter(0xFFFF5252);
             /* while a clip runs the strip goes, the way Signal leaves only the button and what the
                finger can reach: it also frees the space the lock sits in */
-            if (strip != null) strip.setVisibility(View.INVISIBLE);
+            if (flip != null) flip.setVisibility(View.INVISIBLE);
             h.post(tick);
         } catch (Exception e) {
             recording = false;
@@ -747,7 +821,7 @@ public class CameraActivity extends Activity {
         timer.setVisibility(View.GONE);
         if (lockChip != null) lockChip.setVisibility(View.GONE);
         if (shot != null) shot.clearColorFilter();
-        if (strip != null) strip.setVisibility(View.VISIBLE);
+        if (flip != null) flip.setVisibility(View.VISIBLE);
         try { rec.stop(); } catch (Exception e) {
             cleanupRec();
             try { cam.lock(); cam.startPreview(); } catch (Exception e2) {}
