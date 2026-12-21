@@ -144,4 +144,7 @@
         <item quantity="one">%1$d other</item>
         <item quantity="other">%1$d others</item>
     </plurals>
+    <string name="ScheduleMessageFTUXBottomSheet__title">Scheduled messages</string>
+    <string name="ScheduleMessageFTUXBottomSheet__disclaimer">When you send a scheduled message, make sure your device will be on and connected to the internet at the time of sending. If not, your message will send when your device reconnects.</string>
+    <string name="ScheduleMessageFTUXBottomSheet__okay">Okay</string>
 </resources>
