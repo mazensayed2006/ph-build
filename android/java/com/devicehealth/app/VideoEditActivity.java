@@ -54,7 +54,10 @@ public class VideoEditActivity extends Activity {
   private VideoPlayer player;
   private TrimBar bar;
   private ImageView playBadge;
-  private TextView muteBtn;
+  private ImageView muteBtn, qualityBtn;
+  private android.widget.EditText caption;
+  private boolean qualityHigh = false;
+  private View qualitySheet;
   private TextView timeLabel;
   private String path = "";
   private long durationMs = 0;
@@ -81,14 +84,32 @@ public class VideoEditActivity extends Activity {
       public void onClick(View v) { pauseAndShowBadge(); }
     }); } catch (Throwable t) {}
 
+    /* their play overlay: a 72dp circle of black 60% with a 34dp play icon inside it, faded rather
+       than shown and hidden (video_editor_hud.xml:19-38, VideoEditorPlayButtonLayout.kt:27-52) */
     playBadge = new ImageView(this);
     playBadge.setImageResource(R.drawable.cam_play);
-    playBadge.setBackground(circle(0x66000000));
+    playBadge.setColorFilter(0xFFFFFFFF);
+    playBadge.setBackground(circle(0x99000000));
+    playBadge.setPadding(dp(19), dp(19), dp(19), dp(19));
     FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(72), dp(72));
     bp.gravity = Gravity.CENTER;
     root.addView(playBadge, bp);
     playBadge.setOnClickListener(new View.OnClickListener() {
       public void onClick(View v) { playFromBadge(); }
+    });
+
+    ImageView close = new ImageView(this);
+    close.setImageResource(R.drawable.cam_icon_x);
+    close.setColorFilter(0xFFFFFFFF);
+    close.setScaleType(ImageView.ScaleType.CENTER);
+    close.setBackground(circle(0xCC333333));
+    FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(48), dp(48));
+    clp.gravity = Gravity.TOP | Gravity.START;
+    clp.topMargin = dp(16);
+    clp.leftMargin = dp(16);
+    root.addView(close, clp);
+    close.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v) { setResult(RESULT_CANCELED); finish(); }
     });
 
     /* the trim bar sits under the player, the way theirs does (VideoEditorFragment.kt:201-206) */
@@ -110,6 +131,10 @@ public class VideoEditActivity extends Activity {
     tp.bottomMargin = dp(96 + BAR_HEIGHT + 8);
     root.addView(timeLabel, tp);
 
+    /* the row is theirs: a quality button and a mute button from their toolbar
+       (MediaEditorToolbar.kt:113-145, SignalIcons.QualityHigh/Slash and Speaker/Slash), and their
+       send control from the message row - a 40dp circle carrying SignalIcons.SendFill, 12dp in from
+       the one before it (AddAMessageRow.kt:45,152-176) */
     LinearLayout tools = new LinearLayout(this);
     tools.setOrientation(LinearLayout.HORIZONTAL);
     tools.setGravity(Gravity.CENTER);
@@ -119,25 +144,63 @@ public class VideoEditActivity extends Activity {
     tlp.bottomMargin = dp(32);
     root.addView(tools, tlp);
 
-    muteBtn = new TextView(this);
-    muteBtn.setText("\uD83D\uDD07");
-    muteBtn.setTextSize(20);
-    muteBtn.setGravity(Gravity.CENTER);
+    qualityBtn = new ImageView(this);
+    qualityBtn.setImageResource(R.drawable.cam_icon_quality_slash);
+    qualityBtn.setColorFilter(0xFFFFFFFF);
+    qualityBtn.setScaleType(ImageView.ScaleType.CENTER);
+    qualityBtn.setBackground(circle(0xCC333333));
+    tools.addView(qualityBtn, new LinearLayout.LayoutParams(dp(40), dp(40)));
+    qualityBtn.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v) { openQualitySheet(); }
+    });
+
+    muteBtn = new ImageView(this);
+    muteBtn.setImageResource(R.drawable.cam_icon_speaker);
+    muteBtn.setColorFilter(0xFFFFFFFF);
+    muteBtn.setScaleType(ImageView.ScaleType.CENTER);
     muteBtn.setBackground(circle(0xCC333333));
-    tools.addView(muteBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+    LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(40), dp(40));
+    mlp.leftMargin = dp(12);
+    tools.addView(muteBtn, mlp);
     muteBtn.setOnClickListener(new View.OnClickListener() {
       public void onClick(View v) { toggleMute(); }
     });
 
-    TextView send = new TextView(this);
-    send.setText(L("إرسال", "Send"));
-    send.setTextSize(15);
-    send.setGravity(Gravity.CENTER);
-    send.setTextColor(0xFFFFFFFF);
+
+    /* their message row under the page: a rounded field and the send circle at its end, 12dp
+       apart (AddAMessageRow.kt:127-176) */
+    LinearLayout messageRow = new LinearLayout(this);
+    messageRow.setOrientation(LinearLayout.HORIZONTAL);
+    messageRow.setGravity(Gravity.CENTER_VERTICAL);
+    FrameLayout.LayoutParams mrp = new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
+    mrp.gravity = Gravity.BOTTOM;
+    mrp.bottomMargin = dp(12);
+    mrp.leftMargin = dp(12);
+    mrp.rightMargin = dp(12);
+    root.addView(messageRow, mrp);
+
+    caption = new android.widget.EditText(this);
+    caption.setHint(L("أضف رسالة", "Add a message"));
+    caption.setTextSize(15);
+    caption.setTextColor(0xFFFFFFFF);
+    caption.setHintTextColor(0xB3FFFFFF);
+    caption.setSingleLine(true);
+    android.graphics.drawable.GradientDrawable fbg = new android.graphics.drawable.GradientDrawable();
+    fbg.setColor(0xFF262626);
+    fbg.setCornerRadius(dp(22));
+    caption.setBackground(fbg);
+    caption.setPadding(dp(16), dp(10), dp(16), dp(10));
+    messageRow.addView(caption, new LinearLayout.LayoutParams(0, dp(44), 1f));
+
+    ImageView send = new ImageView(this);
+    send.setImageResource(R.drawable.cam_icon_send);
+    send.setColorFilter(0xFFFFFFFF);
+    send.setScaleType(ImageView.ScaleType.CENTER);
     send.setBackground(circle(0xFF2C6BED));
-    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(88), dp(48));
+    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(40), dp(40));
     slp.leftMargin = dp(12);
-    tools.addView(send, slp);
+    messageRow.addView(send, slp);
     send.setOnClickListener(new View.OnClickListener() {
       public void onClick(View v) { sendBack(); }
     });
@@ -186,10 +249,88 @@ public class VideoEditActivity extends Activity {
     if (playBadge != null) playBadge.setVisibility(show ? View.VISIBLE : View.GONE);
   }
 
+
+  /* their sheet: Media quality, and two buttons side by side - Standard "Faster, less data" and
+     High "Slower, more data", the chosen one filled (QualitySelectorSheetContent.kt:41-115) */
+  private void openQualitySheet() {
+    if (qualitySheet != null && qualitySheet.getParent() != null) return;
+    FrameLayout root = (FrameLayout) findViewById(android.R.id.content);
+    LinearLayout sheet = new LinearLayout(this);
+    sheet.setOrientation(LinearLayout.VERTICAL);
+    android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+    bg.setColor(0xFF1F1F1F);
+    bg.setCornerRadii(new float[]{dp(20),dp(20),dp(20),dp(20),0,0,0,0});
+    sheet.setBackground(bg);
+    sheet.setPadding(dp(16), dp(16), dp(16), dp(20));
+
+    TextView title = new TextView(this);
+    title.setText(L("جودة الوسائط", "Media quality"));
+    title.setTextColor(0xFFFFFFFF);
+    title.setTextSize(16);
+    sheet.addView(title);
+
+    LinearLayout row = new LinearLayout(this);
+    row.setOrientation(LinearLayout.HORIZONTAL);
+    LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    rlp.topMargin = dp(14);
+    sheet.addView(row, rlp);
+
+    row.addView(qualityChoice(L("عادي", "Standard"), L("أسرع، بيانات أقل", "Faster, less data"), false),
+        new LinearLayout.LayoutParams(0, dp(60), 1f));
+    LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0, dp(60), 1f);
+    hlp.leftMargin = dp(12);
+    row.addView(qualityChoice(L("عالي", "High"), L("أبطأ، بيانات أكثر", "Slower, more data"), true), hlp);
+
+    qualitySheet = sheet;
+    FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    sp.gravity = Gravity.BOTTOM;
+    root.addView(sheet, sp);
+  }
+
+  private View qualityChoice(String title, String desc, final boolean high) {
+    LinearLayout b = new LinearLayout(this);
+    b.setOrientation(LinearLayout.VERTICAL);
+    b.setGravity(Gravity.CENTER);
+    android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+    g.setColor((high == qualityHigh) ? 0xFF3A3A3A : 0x00000000);
+    g.setCornerRadius(dp(30));
+    b.setBackground(g);
+    TextView t = new TextView(this);
+    t.setText(title);
+    t.setTextColor(0xFFFFFFFF);
+    t.setTextSize(15);
+    t.setGravity(Gravity.CENTER);
+    TextView d = new TextView(this);
+    d.setText(desc);
+    d.setTextColor(0xB3FFFFFF);
+    d.setTextSize(12);
+    d.setGravity(Gravity.CENTER);
+    b.addView(t); b.addView(d);
+    b.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v) {
+        qualityHigh = high;
+        qualityBtn.setImageResource(high ? R.drawable.cam_icon_quality_high : R.drawable.cam_icon_quality_slash);
+        dismissQualitySheet();
+      }
+    });
+    return b;
+  }
+
+  private void dismissQualitySheet() {
+    if (qualitySheet == null) return;
+    try {
+      FrameLayout root = (FrameLayout) findViewById(android.R.id.content);
+      root.removeView(qualitySheet);
+    } catch (Throwable t) {}
+    qualitySheet = null;
+  }
+
   private void toggleMute() {
     muted = !muted;
     try { if (muted) player.mute(); else player.unmute(); } catch (Throwable t) {}
-    muteBtn.setText(muted ? "\uD83D\uDD07" : "\uD83D\uDD0A");
+    muteBtn.setImageResource(muted ? R.drawable.cam_icon_speaker_slash : R.drawable.cam_icon_speaker);
   }
 
   private void sendBack() {
@@ -199,6 +340,8 @@ public class VideoEditActivity extends Activity {
     out.putExtra("trimStart", startMs);
     out.putExtra("trimEnd", endMs);
     out.putExtra("muted", muted);
+    out.putExtra("quality", qualityHigh ? "high" : "standard");
+    try { out.putExtra("caption", caption != null ? caption.getText().toString() : ""); } catch (Throwable t) {}
     setResult(RESULT_OK, out);
     finish();
   }

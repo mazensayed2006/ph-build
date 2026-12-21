@@ -5281,8 +5281,10 @@ window.__phVideoEdited = function(raw){
   if(!o || !o.path) return;
   const it = {url: '', spare: '', id: 0, path: o.path, mime: 'video/mp4', kind: 'video', edit: null,
               dur: o.trimEnd || 0,
+              /* the quality he picked on their screen rides with this clip, not the app's setting */
+              quality: o.quality === 'high' ? 'high' : 'standard',
               trim: {trimStart: o.trimStart || 0, trimEnd: o.trimEnd || 0, muted: o.muted ? 1 : 0}};
-  try { sendVideoRowFirst(it, ''); } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
+  try { sendVideoRowFirst(it, o.caption || ''); } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
 };
 window.__phVideoEditFail = function(){ toast(L('تعذّر فتح الفيديو','Could not open the video')); };
 function phNativeVideo(path){
@@ -6156,7 +6158,8 @@ async function sendVideoRowFirst(it, cap){
           const t0 = Date.now();
           window.__phTrimDone = p2 => { try { resolve(p2); } catch(e){ reject(e); } };
           window.__phTrimFail = w => reject(new Error(w || 'trim'));
-          try { br.trimVideo(path, Math.round(it.trim.trimStart || 0), Math.round(it.trim.trimEnd || (it.dur || 0)), !!it.trim.muted, state.quality === 'high'); }
+          const hiQ = it.quality ? it.quality === 'high' : state.quality === 'high';
+          try { br.trimVideo(path, Math.round(it.trim.trimStart || 0), Math.round(it.trim.trimEnd || (it.dur || 0)), !!it.trim.muted, hiQ); }
           catch(e){ reject(e); }
           setTimeout(() => { if(Date.now() - t0 > 180000) reject(new Error('trim timeout')); }, 180000);
         });

@@ -56,6 +56,7 @@ public class CameraActivity extends Activity {
     private String flashMode = Camera.Parameters.FLASH_MODE_ON;
 
     private ImageView flashBtn, closeBtn, galleryBtn, flip;
+    private View shutterVeil;   /* their shutter flash: black over the preview, in 50ms, out 200ms */
     private boolean videoMode = false;
     private android.view.ScaleGestureDetector scaleDet;
     private int zoomMax = 0, zoomNow = 0;
@@ -287,6 +288,18 @@ public class CameraActivity extends Activity {
         mbp.bottomMargin = dp(22);
         frame.addView(tabs, mbp);
 
+        /* their shutter flash (StandardCameraHud.kt:400-413): the whole frame goes black for the
+           shot, in over 50ms and out over 200ms, clipped to the preview's 16dp corners */
+        shutterVeil = new View(this);
+        android.graphics.drawable.GradientDrawable vg = new android.graphics.drawable.GradientDrawable();
+        vg.setColor(0xFF000000);
+        vg.setCornerRadius(dp(16));
+        shutterVeil.setBackground(vg);
+        shutterVeil.setAlpha(0f);
+        shutterVeil.setVisibility(View.INVISIBLE);
+        frame.addView(shutterVeil, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         setContentView(frame);
 
         /* zoom, in the bar's slot above the row: 40dp bottom padding + the 124dp button + 16dp */
@@ -359,6 +372,22 @@ public class CameraActivity extends Activity {
             h.removeCallbacks(hideZoom);
             h.postDelayed(hideZoom, 1200);
         }
+    }
+
+    /* their timing: fade in 50ms, fade out 200ms (StandardCameraHud.kt:403-404) */
+    private void shutterFlash() {
+        if (shutterVeil == null) return;
+        shutterVeil.setVisibility(View.VISIBLE);
+        shutterVeil.animate().cancel();
+        shutterVeil.setAlpha(0f);
+        shutterVeil.animate().alpha(1f).setDuration(50).withEndAction(new Runnable() {
+            public void run() {
+                if (shutterVeil == null) return;
+                shutterVeil.animate().alpha(0f).setDuration(200).withEndAction(new Runnable() {
+                    public void run() { if (shutterVeil != null) shutterVeil.setVisibility(View.INVISIBLE); }
+                }).start();
+            }
+        }).start();
     }
 
     private android.graphics.drawable.GradientDrawable pill(int color) {
@@ -633,6 +662,7 @@ public class CameraActivity extends Activity {
     private void shootPhoto() {
         if (cam == null || busy || recording) return;
         busy = true;
+        shutterFlash();
         try {
             /* the frame comes out exactly as the sensor saw it: the turning happens in one place,
                fixPhoto(), with the same number the preview uses */
