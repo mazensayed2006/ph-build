@@ -1743,6 +1743,28 @@ public class MainActivity extends Activity {
         /* a small copy of a picture that is still only on this phone: the editor opens with it
            at once, instead of waiting for an upload, a download and a decrypt */
         private String thumbOfPath(String path, int max) {
+            /* the picture itself, byte for byte, when it is small enough to hand over whole: no
+               decode, no scale, no re-encode, so the colour profile inside the file is the camera's
+               own and nothing of ours can rewrite a pixel. the decode-and-scale path below stays for
+               files too big to carry as a data url. */
+            try {
+                java.io.File f = new java.io.File(path);
+                String lc = path == null ? "" : path.toLowerCase();
+                if (f.exists() && f.length() > 0 && f.length() <= 6_000_000L
+                        && (lc.endsWith(".jpg") || lc.endsWith(".jpeg"))) {
+                    byte[] raw = new byte[(int) f.length()];
+                    java.io.FileInputStream in = new java.io.FileInputStream(f);
+                    try {
+                        int off = 0;
+                        while (off < raw.length) {
+                            int n = in.read(raw, off, raw.length - off);
+                            if (n <= 0) break;
+                            off += n;
+                        }
+                    } finally { try { in.close(); } catch (Throwable t) { } }
+                    return "data:image/jpeg;base64," + android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP);
+                }
+            } catch (Throwable t) { }
             try {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
@@ -1757,20 +1779,6 @@ public class MainActivity extends Activity {
                 int bw = b.getWidth(), bh = b.getHeight();
                 float sc = Math.min(1f, (float) max / Math.max(bw, bh));
                 if (sc < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (bw * sc)), Math.max(1, (int) (bh * sc)), true);
-                /* colour. a camera JPEG is usually Display P3, and decodeFile keeps that colour space,
-                   so the numbers in b are P3 numbers. a JPEG carries no profile when we write it, and
-                   the page reads it as sRGB: P3 numbers read as sRGB are the washed-out picture he
-                   saw. drawing into a fresh sRGB bitmap makes Canvas do the conversion first. */
-                try {
-                    android.graphics.ColorSpace cs = b.getColorSpace();
-                    if (cs != null && !cs.isSrgb()) {
-                        android.graphics.Bitmap conv = android.graphics.Bitmap.createBitmap(
-                                b.getWidth(), b.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
-                        conv.setColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB));
-                        new android.graphics.Canvas(conv).drawBitmap(b, 0f, 0f, new android.graphics.Paint());
-                        b = conv;
-                    }
-                } catch (Throwable t) { }
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);
                 return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
