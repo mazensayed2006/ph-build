@@ -5848,13 +5848,17 @@ async function sendMediaRowFirst(blobOrNull, cap, kind){
   let id = 0;
   try {
     const r = await api('/api/send', {method: 'POST', json: true, body: {kind: kind || 'image', body: cap || null, pending: true}});
+    phMark('rowCreated');
     id = (r && r.message && r.message.id) || 0;
   } catch(e){ id = 0; }
   if(!id){ if(pb){ pendingSet(pb, 'failed'); } return; }
   const push = async () => {
     try {
+      phMark('sendResp');
       pendingSet(pb, 'processing');
+      phMark('blobStart');
       const blob = blobOrNull ? blobOrNull : await edBlob();
+      phMark('blobDone');
       const up = await uploadBlob(blob, 'photo.jpg');
       await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size || 0}});
       pendingDone(pb);
@@ -8056,7 +8060,16 @@ try { window.__phState = state; } catch(e){}
    upload marks its own stages, and the message POST marks 'post', so every gap is a subtraction
    between marks of the same clock and nothing can be mistaken for a duration. */
 const phMarks = {};
-try { window.__phMark = function(name){ try { phMarks[String(name)] = performance.now(); } catch(e){} }; } catch(e){}
+function phMark(name){
+  try {
+    const n = String(name);
+    phMarks[n] = performance.now();
+    /* the editor calls its tap 'editorSend'; it is the same moment as 'tap' for the reading */
+    if(n === 'editorSend') phMarks.tap = phMarks[n];
+  } catch(e){}
+}
+try { window.__phMark = phMark; } catch(e){}
+try { window.phMark = phMark; } catch(e){}
 function upBytes(n){
   n = Math.max(0, +n || 0);
   if(n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
@@ -8113,6 +8126,7 @@ async function upChunked(blob, type, onProg){
 }
 
 async function uploadBlob(blob, name){
+  phMark('upStart');
   const dSealT0 = performance.now();   /* TEMPORARY: seal start */
   if(EK){
     try {
@@ -8169,6 +8183,7 @@ async function uploadBlob(blob, name){
     try {
       fetch('/api/diag/client', {method:'POST', headers:{'Authorization':'Bearer '+state.token,'content-type':'application/json'},
         body: JSON.stringify((function(){
+          const marks = {}; Object.keys(phMarks).forEach(k => { marks[k] = Math.round(phMarks[k]); });
           const abs = {tapAbs: phMarks.tap || 0, openAbs: Math.round(dT0),
                        firstEvAbs: dEvents.length ? Math.round(dT0 + dEvents[0][0]) : 0,
                        lastEvAbs: dEvents.length ? Math.round(dT0 + dEvents[dEvents.length-1][0]) : 0,
@@ -8179,7 +8194,7 @@ async function uploadBlob(blob, name){
             tapToOpen: d(abs.tapAbs, abs.openAbs), tapToFirstEv: d(abs.tapAbs, abs.firstEvAbs),
             tapToLastEv: d(abs.tapAbs, abs.lastEvAbs), tapToPost: d(abs.tapAbs, abs.postAbs),
             openToFirstEv: d(abs.openAbs, abs.firstEvAbs), lastEvToPost: d(abs.lastEvAbs, abs.postAbs),
-            outcome: 'ok', events: dEvents.slice(0, 200)});
+            outcome: 'ok', marks: marks, events: dEvents.slice(0, 200)});
         })())});
     } catch(e){}
     return out;
