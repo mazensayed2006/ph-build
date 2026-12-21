@@ -88,16 +88,20 @@ rather than added.
 | `org.signal.core.util.writeVarInt32`, `writeZeros` | `core/util-jvm/.../util/OutputStreamExtensions.kt` | no |
 | `org.signal.core.util.toJson` | `core/util-jvm/.../util/WireProtoJson.kt` | no |
 | `org.signal.core.util.stream.MacInputStream`, `MacOutputStream`, `LimitedInputStream` | `core/util-jvm/.../util/stream/` | no |
-| `org.signal.core.util.Util` | `core/util/.../util/Util.java` | no (`core-util-port` does not carry it) |
+| `org.signal.core.util.Util` | `core/util/.../util/Util.java` | yes, `android/editor-port/.../util/Util.java` (`getSecretBytes`) |
 | `org.signal.core.util.logging.Log` | `core/util-jvm/.../util/logging/Log.kt` | yes, `android/editor-port/.../logging/Log.kt` |
 | `org.signal.core.models.AccountEntropyPool`, `org.signal.core.models.ServiceId.ACI`, `org.signal.core.models.backup.BackupId`, `org.signal.core.models.backup.MessageBackupKey` | `core/util-jvm/.../models/` | no |
 | `org.signal.libsignal.protocol.IdentityKeyPair`, `zkgroup.profiles.ProfileKey`, `messagebackup.BackupForwardSecrecyToken`, `messagebackup.MessageBackupSizing` | the `org.signal:libsignal-android` artifact | no, not declared in `app/build.gradle` |
 | `com.google.common.io.CountingInputStream` | guava | no, not declared in `app/build.gradle` |
 | `androidx.annotation.VisibleForTesting` | androidx | yes |
 
-The first six rows are all the same gap: their **`core/util-jvm`** module is not ported. What is
-parked today as `core-util-port` is their `core/util` Android module only, and every one of those
-symbols lives in `core/util-jvm` beside it. Two files carry the weight: `EncryptedBackupReader.kt`
+The five rows marked no for `core/util-jvm` are all the same gap, and it is already closed on a
+branch: **`port/core-util-jvm`** carries `android/core-util-jvm-port/`, and every one of those files
+is there (InputStreamExtensions, OutputStreamExtensions, WireProtoJson, stream/MacInputStream,
+stream/MacOutputStream, stream/LimitedInputStream, models/AccountEntropyPool, models/ServiceId,
+models/backup/BackupId, models/backup/MessageBackupKey). It is not in main yet, so this package
+still does not compile against main today. What is parked in main as `core-util-port` is their
+`core/util` Android module only, which is why the `Util` and `Log` rows are already satisfied. Two files carry the weight: `EncryptedBackupReader.kt`
 and `EncryptedBackupWriter.kt` between them import all of the util extensions, all three stream
 helpers, `Util`, `AccountEntropyPool`, `ServiceId.ACI`, `BackupId`, `MessageBackupKey` and both
 messagebackup classes. The three plain files (`LocalBackupMetadata`, `BackupExportWriter`,
@@ -106,7 +110,7 @@ messagebackup classes. The three plain files (`LocalBackupMetadata`, `BackupExpo
 ## Deployer
 
 - Add `../archive-port` to `java.srcDirs` and `kotlin.srcDirs` in `app/build.gradle`, in the same
-  commit that lands `core/util-jvm` and its models, never before.
+  commit that lands `../core-util-jvm-port` (branch `port/core-util-jvm`), never before.
 - Add `implementation 'com.google.guava:guava:33.6.0-android'` (their `google-guava-android` pin
   in `libs.versions.toml` at `c05596c`) and `implementation 'org.signal:libsignal-android:0.109.2'`
   (their `libsignal-android` pin, `version.ref = "libsignal-client"`). libsignal is not on Maven
