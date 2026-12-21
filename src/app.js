@@ -251,7 +251,7 @@ function profTile(m, grid){
     } else {
       const img = document.createElement('img');
       img.loading = 'lazy'; img.alt = '';
-      mediaSrc(m.mediaKey).then(u => { img.src = u; }).catch(() => {});
+      mediaSrc(m.mediaKey).then(u => { if(u) img.src = u; else d.classList.add('pblank'); }).catch(() => { d.classList.add('pblank'); });
       d.appendChild(img);
     }
     d.addEventListener('click', () => openViewer(m));
@@ -2861,9 +2861,11 @@ function videoPoster(m, atMs){
   const at = atMs == null ? 100 : atMs;
   const key = base + '@' + at;
   if(vidPosters.has(key)) return vidPosters.get(key);
-  const p = videoStillNative(base, at).then(native => {
-    if(native){ vidPosters.set(key, Promise.resolve(native)); return native; }
-    return videoPosterCanvas(base, at);
+  /* the page draws the still from the decrypted file; the native decoder was being handed the
+     sealed bytes, which is why a clip's tile showed a fragment of text instead of a picture */
+  const p = videoPosterCanvas(base, at).then(url => {
+    if(url){ vidPosters.set(key, Promise.resolve(url)); return url; }
+    return videoStillNative(base, at);
   });
   vidPosters.set(key, p);
   return p;
@@ -4719,15 +4721,33 @@ async function mediaSrc(key){
       }
     } catch(e){}
   }
-  if(!rec) return mediaUrl(key);
+  if(!rec) return '';
+  let plain = null;
+  try { plain = await decBytes(await rec.blob.arrayBuffer()); } catch(e){ plain = null; }
+  if(!plain){
+    /* the copy on this phone does not open: a truncated write, or a file sealed with a key it no
+       longer has. It is dropped and fetched once more; if it still does not open the tile shows
+       nothing rather than the sealed bytes, because a broken icon was ciphertext being decoded. */
+    try { await mediaDelete(key); } catch(e){}
+    try {
+      const r = await fetch(mediaUrl(key) + '&cb=' + Date.now(), {cache: 'no-store'});
+      if(r && r.ok){
+        const b = await r.blob();
+        if(b && b.size){
+          const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+          plain = await decBytes(await b.arrayBuffer());
+          if(plain){ mdbWrite(() => mediaPut(key, b, type)); }
+        }
+      }
+    } catch(e){ plain = null; }
+  }
+  if(!plain) return '';
   try {
-    const plain = await decBytes(await rec.blob.arrayBuffer());
     const url = URL.createObjectURL(new Blob([plain], {type: rec.type || 'application/octet-stream'}));
     mediaBlobs.set(key, url);
-    /* the picture is on screen before the copy is kept: a slow write never holds a thumbnail back */
     if(fresh){ const f = fresh; mdbWrite(() => mediaPut(key, f.blob, f.type)); }
     return url;
-  } catch(e){ return mediaUrl(key); }
+  } catch(e){ return ''; }
 }
 
 function startPolling(){

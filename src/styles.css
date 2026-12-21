@@ -1467,3 +1467,6 @@ html[data-theme="light"] .schedbar{background:#fff}
 /* the pencil that replaced the settings row, over the avatar */
 .profhead{position:relative}
 .profedit{position:absolute;top:14px;left:14px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted)}
+/* a tile whose file this phone cannot open: a plain block, not a broken-image icon */
+.ptile.pblank{background:#161616}
+.ptile.pblank img{display:none}
