@@ -5251,7 +5251,6 @@ $('#qSheet') && $('#qSheet').addEventListener('click', e => { if(e.target && e.t
 try { const q0 = localStorage.getItem('ph_quality'); if(q0 === 'high' || q0 === 'standard') state.quality = q0; } catch(e){}
 setTimeout(() => { try { phQPaint(); } catch(e){} }, 0);
 
-const ED_EMOJI = ['😀','😂','🥰','😍','😎','😭','😡','🤔','👍','👏','🙏','❤️','🔥','✨','💯','🎉','⭐','🌹','☕','🎵','🐱','⚽','🚗','💡'];
 
 function edBuildBase(){
   const img = ed.img;
@@ -5458,12 +5457,12 @@ function edWait(){
   ed.tool = null; ed.mediaKind = null;
   try { const eb0 = $('#editor'); if(eb0) eb0.classList.remove('draw'); } catch(e){}
   try { edSetTool(null); } catch(e){}
-  ['#edEmojiBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.caption = '';
   /* every image opens neutral: the next one in a batch starts with nothing armed either */
   ed.tool = null;
   document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
-  ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const e = $('#editor'); if(e) e.classList.remove('hidden');
   const l = $('#edLoading'); if(l) l.classList.remove('hidden');
@@ -5503,7 +5502,6 @@ function edOpen(url, key, kind, spareUrl){
   try { edStatePaint(); } catch(e){}
   phEdPush();
   edBuildFilterBar();
-  edBuildEmojiBar();
   const img = new Image();
   img.crossOrigin = 'anonymous';
   img.onload = () => {
@@ -5846,7 +5844,7 @@ function edBack(){
   if(ed.tool){
     ed.tool = null;
     document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
-    ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+    ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
     return true;
   }
   return false;
@@ -5858,30 +5856,13 @@ function edClose(){
   ed.open = false;
   const e = $('#editor'); if(e) e.classList.add('hidden');
   if(phEdHist){ phEdHist = false; try { history.back(); } catch(x){} }
-  ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.img = null; ed.base = null;
 }
 /* the filter bar is gone: Signal's editor toolbar is crop/rotate, pen, draw, text, sticker and blur
    (feature/media-send/.../edit/image/ImageEditorToolbar.kt:84-155) and it has no filter tool, so
    the row of coloured filter tiles was ours and is removed rather than repaired. */
 function edBuildFilterBar(){}
-function edBuildEmojiBar(){
-  const bar = $('#edEmojiBar');
-  if(!bar || bar.dataset.built) return;
-  bar.dataset.built = '1';
-  ED_EMOJI.forEach(e => {
-    const b = document.createElement('button');
-    b.className = 'edemo';
-    b.textContent = e;
-    b.addEventListener('click', () => {
-      edPushHistory();
-      ed.items.push({type: 'emoji', text: e, x: 0.5, y: 0.5, size: 0.16});
-      ed.sel = ed.items.length - 1;
-      edRender();
-    });
-    bar.appendChild(b);
-  });
-}
 /* drawing and dragging on the picture
    ported from Signal's touch layer: one session per gesture, every pointer fed in, and a second
    finger commits the stroke instead of smearing it (lib/image-editor/.../ImageEditorTouchHandler.kt
@@ -6283,7 +6264,6 @@ $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
   const edb = $('#editor'); if(edb) edb.classList.add('draw');
   edSetTool('#edPen');
-  $('#edEmojiBar').classList.add('hidden');
   const cb0 = $('#edCropBar'); if(cb0) cb0.classList.add('hidden');
 });
 /* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
@@ -6419,9 +6399,14 @@ $('#edTextBg') && $('#edTextBg').addEventListener('click', () => {
     edRender();
   }
 });
-$('#edEmoji').addEventListener('click', () => {
-  $('#edEmojiBar').classList.toggle('hidden');
-  const cb = $('#edCropBar'); if(cb) cb.classList.add('hidden');
+/* their emoji button opens the message entry with the emoji keyboard already up
+   (AddAMessageRow.kt:117-125, AddMessageClick(startWithEmojiKeyboard = true)). our field sits on this
+   same row, so the tap puts the caret in it and raises the keyboard, which is where the emoji are. */
+$('#edEmojiOpen') && $('#edEmojiOpen').addEventListener('click', () => {
+  const c = $('#edCaption'); if(!c) return;
+  c.focus();
+  const n = c.value.length;
+  try { c.setSelectionRange(n, n); } catch(e){}
 });
 /* one icon for rotate and crop, like the reference: it opens a small row */
 /* ---------- crop screen ---------- */
@@ -6590,7 +6575,7 @@ function edCropOpen(){
   requestAnimationFrame(() => { try { edCropPlace(); } catch(e){} });
   setTimeout(() => { try { edCropPlace(); } catch(e){} }, 120);
   const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
-  ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const eb = $('#editor'); if(eb) eb.classList.remove('draw');
   edCropPaint();
 }

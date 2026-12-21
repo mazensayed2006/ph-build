@@ -603,8 +603,14 @@ html[data-acc="green"] .msg.me .tick.read{color:#0C71F3}
 .edfilters{flex:none;display:flex;gap:8px;padding:8px 12px;background:#0d1117;overflow-x:auto}
 .edchev{flex:none;display:flex;flex-direction:column;align-items:center;gap:5px;background:#0b0b0c;border:0;color:#fff;font-size:12.5px;padding:6px 0 2px;cursor:pointer;line-height:1.1}
 .edchev-i{width:9px;height:9px;border-left:2px solid #fff;border-top:2px solid #fff;transform:rotate(45deg);display:block}
-.edcap{flex:none;display:flex;align-items:center;margin:0 10px 8px;height:48px;border-radius:12px;background:#1c1f24;padding:0 12px}
-#edCaption{flex:1;min-width:0;background:none;border:0;color:#fff;font:inherit;font-size:15px;outline:none;padding:0 8px 0 4px;text-align:right}
+/* the caption row is their AddAMessageRow: the pill (weight 1, 44dp tall, 24dp corners) holding the
+   emoji button and the field, then the send circle outside it with 12dp between them
+   (feature/media-send/.../edit/AddAMessageRow.kt:86-105, 149-169) */
+.edcap{flex:none;display:flex;align-items:center;margin:0 10px 8px;height:44px}
+.edcapbox{flex:1;min-width:0;display:flex;align-items:center;gap:4px;height:44px;border-radius:24px;padding:0 6px 0 8px;background:rgba(255,255,255,.10)}
+#edCaption{flex:1;min-width:0;background:none;border:0;color:#fff;font:inherit;font-size:15px;outline:none;padding:0 16px 0 4px;text-align:right}
+/* their send circle keeps 12dp of space from the pill (AddAMessageRow.kt:166-168) */
+.edcap .edsend{margin-left:12px}
 #edCaption::placeholder{color:#8b8f96}
 .edcapimg{flex:none;display:grid;place-items:center;color:#fff}
 .edcapimg svg{stroke:currentColor;fill:none;stroke-width:1.6}
@@ -771,8 +777,8 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 .vp-tools{align-self:center;display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.10)}
 .vptool{width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}
 .vptool.on{background:var(--acc);color:#fff}
-.vp-composer,.edcap{display:flex;align-items:center;gap:4px;height:44px;border-radius:24px;padding:0 6px 0 8px;background:rgba(255,255,255,.10)}
-.vp-composer input,.edcap input{flex:1;min-width:0;height:100%;border:0;background:none;color:#fff;font:inherit;font-size:15px;outline:none;padding:0 6px}
+.vp-composer{display:flex;align-items:center;gap:4px;height:44px;border-radius:24px;padding:0 6px 0 8px;background:rgba(255,255,255,.10)}
+.vp-composer input,.edcapbox input{flex:1;min-width:0;height:100%;border:0;background:none;color:#fff;font:inherit;font-size:15px;outline:none;padding:0 6px}
 .vpci{width:40px;height:40px;border:0;border-radius:50%;background:none;color:rgba(255,255,255,.82);display:grid;place-items:center;cursor:pointer}
 .vpci img{width:22px;height:22px;filter:invert(1);opacity:.85}
 .vpsend,.edsend{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer}
