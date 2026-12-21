@@ -668,6 +668,24 @@
        share and the overflow, the media filling the screen, and under it their seek row and
        transport (feature/media-viewer/.../MediaViewerScreen.kt:136-172,
        components/MediaViewerTopBar.kt:48-108, components/MediaViewerBottomBar.kt:81-130) -->
+  <!-- their schedule menu (ScheduleMessageContextMenu.kt): the next three of 8/12/18/21, plus
+       Monday 08:00 on a Friday or Saturday, plus "Pick Date & Time", anchored above the send button -->
+  <div class="schedmenu hidden" id="schedMenu" role="menu"></div>
+  <!-- their time picker sheet (ScheduleMessageTimePickerBottomSheet.kt + its layout): 48x2dp grabber
+       16dp from the top, title 30dp under it, the timezone line 56dp in from each side 24dp under
+       the title, the day and time selectors, and their "Schedule send" button -->
+  <div class="sheet schedsheet hidden" id="schedSheet">
+    <div class="sheet-in">
+      <div class="schedgrab"></div>
+      <div class="schedtitle" id="schedTitle">Schedule message</div>
+      <div class="schedtz" id="schedTz"></div>
+      <div class="schedrow">
+        <button class="schedsel" id="schedDay"><span id="schedDayText">Today</span><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 15.38a.88.88 0 0 1-.62-.26l-6.5-6.5a.88.88 0 1 1 1.24-1.24L12 13.26l5.88-5.88a.88.88 0 1 1 1.24 1.24l-6.5 6.5a.88.88 0 0 1-.62.26Z"/></svg></button>
+        <button class="schedsel" id="schedTime"><span id="schedTimeText">1:00 pm</span><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 15.38a.88.88 0 0 1-.62-.26l-6.5-6.5a.88.88 0 1 1 1.24-1.24L12 13.26l5.88-5.88a.88.88 0 1 1 1.24 1.24l-6.5 6.5a.88.88 0 0 1-.62.26Z"/></svg></button>
+      </div>
+      <button class="schedsend" id="schedSend">Schedule send</button>
+    </div>
+  </div>
   <div class="mv hidden" id="mvView">
     <div class="mv-stage">
       <!-- their pager: one page per media item, side by side, 24dp apart, snapping to a page

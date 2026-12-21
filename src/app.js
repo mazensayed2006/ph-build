@@ -5219,6 +5219,293 @@ function closeAttach(){
   const p = $('#attachPanel'); if(p) p.classList.add('hidden');
   setEmojiBtnMode('emoji');
 }
+/* ---------- scheduled messages ----------
+   their feature, ported: ScheduleMessageContextMenu.kt decides the times (the preset hours 8, 12,
+   18 and 21, the next three of them, plus Monday 08:00 when today is a Friday or a Saturday, plus
+   "Pick Date & Time"), ScheduleMessageTimePickerBottomSheet.kt is the sheet, and
+   ScheduledMessageManager holds the message until its time and sends it then - their own disclaimer
+   says a message that could not go at its time goes when the device reconnects, which is what the
+   flush on open does here. */
+const SCHED_KEY = 'ph_sched';
+const SCHED_PRESETS = [8, 12, 18, 21];   /* ScheduleMessageContextMenu.kt:21 */
+function schedAll(){
+  try { const a = JSON.parse(localStorage.getItem(SCHED_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; }
+}
+function schedSave(list){ try { localStorage.setItem(SCHED_KEY, JSON.stringify(list)); } catch(e){} }
+function schedHour(ts){ return new Date(ts).getHours(); }
+function schedDayLabel(ts){
+  const d = new Date(ts), now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  const tmr = new Date(now); tmr.setDate(now.getDate() + 1);
+  if(sameDay) return schedHour(ts) >= 19 ? L('الليلة','Tonight') : L('اليوم','Today');   /* DateUtils.kt:292-297 */
+  if(d.toDateString() === tmr.toDateString()) return L('غدًا','Tomorrow');
+  return d.toLocaleDateString(LOCALE, {weekday: 'long'});
+}
+function schedTimeLabel(ts){
+  return new Date(ts).toLocaleTimeString(LOCALE, {hour: 'numeric', minute: '2-digit', hour12: true});
+}
+/* DateUtils.getScheduledMessageDateString: "%1$s at %2$s" */
+function schedLabel(ts){ return L(schedDayLabel(ts) + ' الساعة ' + schedTimeLabel(ts), schedDayLabel(ts) + ' at ' + schedTimeLabel(ts)); }
+function schedNextTimes(){
+  const now = new Date();
+  const out = [];
+  let day = new Date(now); day.setMinutes(0, 0, 0);
+  let idx = SCHED_PRESETS.findIndex(h => h > now.getHours());
+  if(idx === -1){ day.setDate(day.getDate() + 1); idx = 0; }
+  while(out.length < 3){
+    day.setHours(SCHED_PRESETS[idx]);
+    out.push(day.getTime());
+    idx++;
+    if(idx >= SCHED_PRESETS.length){
+      idx = 0;
+      const n = new Date(day); n.setDate(n.getDate() + 1); day = n;
+    }
+  }
+  const dow = now.getDay();
+  if(dow === 5 || dow === 6){
+    /* their Friday/Saturday row: the next Monday at 08:00 */
+    const mon = new Date(now);
+    mon.setDate(mon.getDate() + ((8 - dow) % 7 || 7));
+    mon.setHours(8, 0, 0, 0);
+    out.push(mon.getTime());
+  }
+  out.push(-1);              /* their sentinel for "Pick Date & Time" */
+  return out.reverse();      /* theirs reverses it, so the picker is the top row */
+}
+const SCHED_DAY_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 6.75a5.25 5.25 0 1 0 0 10.5 5.25 5.25 0 0 0 0-10.5ZM5.5 12a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Z"/><path d="M12 1.5c0.48 0 0.88 0.4 0.88 0.88v1.5a0.88 0.88 0 1 1-1.76 0v-1.5c0-0.49 0.4-0.88 0.88-0.88Zm0 17.74c0.48 0 0.88 0.4 0.88 0.88v1.5a0.88.88 0 1 1-1.76 0v-1.5c0-0.48 0.4-0.88 0.88-0.88ZM1.5 12c0-0.48 0.4-0.88 0.88-0.88h1.5a0.88.88 0 1 1 0 1.76h-1.5A0.88.88 0 0 1 1.5 12Zm17.74 0c0-0.48 0.4-0.88 0.88-0.88h1.5a0.88.88 0 1 1 0 1.76h-1.5a0.88.88 0 0 1-0.88-0.88Z"/></svg>';
+const SCHED_NIGHT_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12.6 2.4a0.9 0.9 0 0 1 0.3 0.98 7.1 7.1 0 0 0 9.1 9.1 0.9 0.9 0 0 1 1.16 1.1A9.6 9.6 0 1 1 11.5 2.1a0.9 0.9 0 0 1 1.1 0.3Z"/></svg>';
+const SCHED_CAL_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7.5 2.25c0.48 0 0.88 0.4 0.88 0.88V4.5h7.24V3.13a0.88.88 0 1 1 1.76 0V4.5h1.12A2.88 2.88 0 0 1 21.38 7.38v11.5A2.88 2.88 0 0 1 18.5 21.75h-13a2.88 2.88 0 0 1-2.88-2.87V7.38A2.88 2.88 0 0 1 5.5 4.5h1.12V3.13c0-0.49 0.4-0.88 0.88-0.88ZM4.38 9.13v9.75c0 0.62 0.5 1.12 1.12 1.12h13c0.62 0 1.12-0.5 1.12-1.12V9.13H4.38Z"/></svg>';
+function schedMenuClose(){ const m = document.getElementById('schedMenu'); if(m){ m.classList.add('hidden'); m.innerHTML = ''; } }
+function schedMenuOpen(){
+  const menu = document.getElementById('schedMenu');
+  const btn = document.getElementById('sendBtn');
+  if(!menu || !btn) return;
+  menu.innerHTML = '';
+  const add = (icon, label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = icon + '<span>' + label + '</span>';
+    b.addEventListener('click', () => { schedMenuClose(); try { fn(); } catch(e){} });
+    menu.appendChild(b);
+  };
+  schedNextTimes().forEach(ts => {
+    if(ts > 0) add(schedHour(ts) >= 18 ? SCHED_NIGHT_ICON : SCHED_DAY_ICON, schedLabel(ts), () => schedAdd(ts));
+    else add(SCHED_CAL_ICON, L('اختر التاريخ والوقت','Pick Date & Time'), () => schedSheetOpen());
+  });
+  menu.classList.remove('hidden');
+  const r = btn.getBoundingClientRect();
+  const mr = menu.getBoundingClientRect();
+  /* their menu opens above the anchor, offset by 12dp (ScheduleMessageContextMenu.kt:40-42) */
+  const left = Math.max(8, Math.min(window.innerWidth - mr.width - 8, r.right - mr.width + 12));
+  const top = Math.max(8, r.top - mr.height - 12);
+  menu.style.left = left + 'px';
+  menu.style.top = top + 'px';
+}
+/* the sheet's own numbers: it opens on now rounded up to the next 5 minutes, and a time in the past
+   asks first and then sends at once (ScheduleMessageTimePickerBottomSheet.kt:60-79) */
+let schedPick = 0;
+let schedHeld = false;   /* a hold on the send button just opened the menu */
+function schedSheetOpen(){
+  const inp = document.getElementById('textInput');
+  if(!inp || !String(inp.value || '').trim()){ toast(L('اكتب رسالة الأول','Type a message first')); return; }
+  const now = new Date();
+  now.setSeconds(0, 0);
+  now.setMinutes(now.getMinutes() + (5 - (now.getMinutes() % 5)));
+  schedPick = now.getTime();
+  schedSheetPaint();
+  const sh = document.getElementById('schedSheet');
+  if(sh){ sh.classList.remove('hidden'); try { syncBars(); } catch(e){} }
+}
+function schedSheetPaint(){
+  const d = new Date(schedPick);
+  const day = document.getElementById('schedDayText'); if(day) day.textContent = schedDayLabel(schedPick);
+  const time = document.getElementById('schedTimeText'); if(time) time.textContent = schedTimeLabel(schedPick);
+  const tz = document.getElementById('schedTz');
+  if(tz){
+    const off = -d.getTimezoneOffset();
+    const sign = off < 0 ? '-' : '+';
+    const hh = String(Math.floor(Math.abs(off) / 60)).padStart(2, '0');
+    const mm = String(Math.abs(off) % 60).padStart(2, '0');
+    const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone || '').replace(/_/g, ' ');
+    tz.textContent = L('كل الأوقات بتوقيت (' + sign + hh + ':' + mm + ') ' + zone,
+                       'All times in (' + sign + hh + ':' + mm + ') ' + zone);
+  }
+}
+function schedSheetClose(){ const sh = document.getElementById('schedSheet'); if(sh) sh.classList.add('hidden'); }
+function schedAdd(at, body){
+  const inp = document.getElementById('textInput');
+  const text = (body != null ? body : (inp ? inp.value : '')).trim();
+  if(!text) { toast(L('اكتب رسالة الأول','Type a message first')); return; }
+  if(at < Date.now()){ /* their warning before sending immediately */
+    if(!window.confirm(L('الوقت اللي اخترته عدّى. الرسالة هتتبعت على طول.','Selected time is in the past. This will send the message immediately.'))) return;
+    send('text', {body: text});
+    if(inp){ inp.value = ''; try { phDraftSave(); syncInputDir(); window.autoGrow(inp); } catch(e){} }
+    return;
+  }
+  const list = schedAll();
+  list.push({cid: 's' + Date.now() + Math.floor(Math.random() * 1000), at: at, body: text, createdAt: Date.now()});
+  list.sort((a, b) => a.at - b.at);
+  schedSave(list);
+  if(inp){ inp.value = ''; try { phDraftSave(); syncInputDir(); window.autoGrow(inp); } catch(e){} }
+  schedPaint();
+  schedArm();
+  toast(L('هتتبعت ' + schedLabel(at), 'Scheduled for ' + schedLabel(at)));
+}
+function schedRemove(cid){
+  schedSave(schedAll().filter(x => x.cid !== cid));
+  schedPaint();
+  schedArm();
+}
+function schedSendNow(cid){
+  const it = schedAll().find(x => x.cid === cid);
+  if(!it) return;
+  schedRemove(cid);
+  send('text', {body: it.body});
+}
+/* a scheduled message sits at the end of the thread, marked with its time - theirs keeps it in the
+   conversation until it is sent, and so does this */
+function schedPaint(){
+  const list = document.getElementById('msgList');
+  if(!list) return;
+  list.querySelectorAll('.msg.sched').forEach(el => el.remove());
+  const items = schedAll();
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'msg me sched';
+    row.dataset.cid = it.cid;
+    const b = document.createElement('div');
+    b.className = 'bub';
+    const body = document.createElement('span');
+    body.className = 'bub-body';
+    body.dir = 'auto';
+    body.textContent = it.body;
+    b.appendChild(body);
+    const t = document.createElement('div');
+    t.className = 'meta';
+    const clock = document.createElement('span');
+    clock.className = 'schedclock';
+    clock.innerHTML = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2.25A9.75 9.75 0 1 0 21.75 12 9.76 9.76 0 0 0 12 2.25Zm0 17.75A8 8 0 1 1 20 12a8 8 0 0 1-8 8Zm0.88-12.5v4.06l2.86 1.72a0.88.88 0 1 1-0.9 1.5l-3.3-1.98a0.88 0.88 0 0 1-0.42-0.75V7.5a0.88.88 0 1 1 1.76 0Z"/></svg>';
+    t.appendChild(clock);
+    const lbl = document.createElement('span');
+    lbl.textContent = schedLabel(it.at);
+    t.appendChild(lbl);
+    b.appendChild(t);
+    row.appendChild(b);
+    row.addEventListener('contextmenu', e => { e.preventDefault(); schedItemMenu(it, e); });
+    let hold = null;
+    row.addEventListener('pointerdown', e => { hold = setTimeout(() => { hold = null; schedItemMenu(it, e); }, 500); });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev => row.addEventListener(ev, () => { clearTimeout(hold); }));
+    list.appendChild(row);
+  });
+  if(items.length){ try { if(stickBottom) scrollBottom(); } catch(e){} }
+}
+/* their list menu: Send now, Reschedule, Delete (ScheduledMessagesBottomSheet) */
+function schedItemMenu(it, ev){
+  const menu = document.getElementById('schedMenu');
+  if(!menu) return;
+  menu.innerHTML = '';
+  const add = (icon, label, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = icon + '<span>' + label + '</span>';
+    b.addEventListener('click', () => { schedMenuClose(); try { fn(); } catch(e){} });
+    menu.appendChild(b);
+  };
+  add('<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M5.54 3.06c-0.83-0.4-1.79 0.2-1.79 1.13V8.9c0 0.58 0.4 1.08 0.96 1.21L12.59 12l-7.88 1.88C4.15 14 3.75 14.5 3.75 15.09v4.72c0 0.92 0.96 1.53 1.79 1.13l16.5-7.81c0.95-0.45 0.95-1.8 0-2.26L5.53 3.06Z"/></svg>', L('ابعت دلوقتي','Send now'), () => schedSendNow(it.cid));
+  add(SCHED_CAL_ICON, L('غيّر الوقت','Reschedule'), () => {
+    const inp = document.getElementById('textInput');
+    if(inp){ inp.value = it.body; try { syncInputDir(); } catch(e){} }
+    schedRemove(it.cid);
+    schedSheetOpen();
+  });
+  add('<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M9.5 3.25h5a0.88 0.88 0 1 1 0 1.75h-5a0.88.88 0 0 1 0-1.75ZM4.5 5.88c0-0.49 0.4-0.88 0.88-0.88h13.24a0.88.88 0 1 1 0 1.75H5.38a0.88.88 0 0 1-0.88-0.87Zm1.75 3.5c0-0.48 0.4-0.88 0.88-0.88h9.74a0.88.88 0 1 1 0 1.76H7.13a0.88.88 0 0 1-0.88-0.88Zm1.75 4.5v5.5c0 0.62 0.5 1.12 1.12 1.12h5.76c0.62 0 1.12-0.5 1.12-1.12v-5.5H18.5v5.5A2.88 2.88 0 0 1 15.63 22H8.37a2.88 2.88 0 0 1-2.87-2.87v-5.5H8Z"/></svg>', L('امسح','Delete'), () => {
+    if(window.confirm(L('امسح الرسالة المجدولة؟','Delete selected scheduled message?'))) schedRemove(it.cid);
+  });
+  menu.classList.remove('hidden');
+  const mr = menu.getBoundingClientRect();
+  const x = ev && ev.clientX ? ev.clientX : window.innerWidth / 2;
+  const y = ev && ev.clientY ? ev.clientY : window.innerHeight / 2;
+  menu.style.left = Math.max(8, Math.min(window.innerWidth - mr.width - 8, x - mr.width / 2)) + 'px';
+  menu.style.top = Math.max(8, Math.min(window.innerHeight - mr.height - 8, y - mr.height - 12)) + 'px';
+}
+/* their manager: the oldest message decides when the phone next wakes */
+let schedTimer = null;
+function schedArm(){
+  clearTimeout(schedTimer);
+  const items = schedAll();
+  if(!items.length) return;
+  const next = Math.min.apply(null, items.map(x => x.at));
+  const delay = Math.max(0, next - Date.now());
+  schedTimer = setTimeout(() => { schedFlush(); }, Math.min(delay, 2147483000));
+}
+function schedFlush(){
+  const items = schedAll();
+  if(!items.length){ schedArm(); return; }
+  const now = Date.now();
+  const due = items.filter(x => x.at <= now);
+  const rest = items.filter(x => x.at > now);
+  if(due.length){
+    due.forEach(it => { try { send('text', {body: it.body}); } catch(e){} });
+    schedSave(rest);
+    schedPaint();
+  }
+  schedArm();
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ try { schedFlush(); } catch(e){} } });
+setTimeout(() => { try { schedArm(); schedFlush(); } catch(e){} }, 2500);
+(function(){
+  const btn = document.getElementById('sendBtn');
+  if(btn){
+    let t = null;
+    /* a hold opens their menu; the release that follows must not also send the message, which is
+       what a plain click on this button does */
+    btn.addEventListener('pointerdown', e => {
+      t = setTimeout(() => { t = null; schedHeld = true; try { schedMenuOpen(); } catch(err){} }, 500);
+      if(navigator.vibrate) navigator.vibrate(8);
+    });
+    ['pointerup','pointercancel','pointerleave'].forEach(ev => btn.addEventListener(ev, () => { clearTimeout(t); }));
+    btn.addEventListener('click', e => {
+      if(schedHeld){ schedHeld = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
+  const send = document.getElementById('schedSend');
+  if(send) send.addEventListener('click', () => {
+    const at = schedPick;
+    schedSheetClose();
+    if(at < Date.now()){ schedAdd(at); return; }
+    schedAdd(at);
+  });
+  const day = document.getElementById('schedDay');
+  if(day) day.addEventListener('click', () => {
+    /* their sheet opens a calendar; this moves a day at a time, which is the same choice without a
+       calendar widget of ours on top of their sheet */
+    const d = new Date(schedPick); d.setDate(d.getDate() + 1); schedPick = d.getTime(); schedSheetPaint();
+  });
+  const time = document.getElementById('schedTime');
+  if(time) time.addEventListener('click', () => {
+    const d = new Date(schedPick);
+    const inp = document.createElement('input');
+    inp.type = 'time';
+    inp.value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    inp.style.position = 'fixed'; inp.style.opacity = '0'; inp.style.pointerEvents = 'none';
+    document.body.appendChild(inp);
+    const done = () => {
+      const v = String(inp.value || '');
+      const m = v.match(/^(\d{1,2}):(\d{2})/);
+      if(m){ const nd = new Date(schedPick); nd.setHours(Number(m[1]), Number(m[2]), 0, 0); schedPick = nd.getTime(); }
+      schedSheetPaint();
+      try { inp.remove(); } catch(e){}
+    };
+    inp.addEventListener('change', done);
+    inp.addEventListener('blur', done);
+    try { inp.showPicker ? inp.showPicker() : inp.focus(); } catch(e){ try { inp.focus(); } catch(e2){} }
+  });
+  document.addEventListener('click', e => {
+    const m = document.getElementById('schedMenu');
+    if(m && !m.classList.contains('hidden') && !e.target.closest('#schedMenu') && !e.target.closest('#sendBtn')) schedMenuClose();
+  }, true);
+})();
+
 function armPick(){ phPicking = true; setTimeout(() => { phPicking = false; }, 120000); }
 $('#attachBtn').addEventListener('click', () => { if(attOpen()) closeAttach(); else openAttach(); });
 /* the small + that takes the mic's place once there is text: the same attachment panel */
