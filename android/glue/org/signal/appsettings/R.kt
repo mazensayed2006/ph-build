@@ -1,7 +1,7 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
-   names their ported code asks of signal.appsettings are forwarded to our own R.
+   names their ported code asks of org.signal.appsettings are forwarded to our own R.
    Generated from the call sites, filtered to names our res dirs define. */
-package signal.appsettings
+package org.signal.appsettings
 
 object R {
     object color {
