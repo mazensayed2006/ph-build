@@ -75,20 +75,4 @@
         <item name="android:shadowDy">0</item>
         <item name="android:shadowRadius">2</item>
     </style>
-    <style name="ConversationContextMenuAnimation" parent="@android:style/Animation">
-        <item name="android:windowEnterAnimation">@anim/delay_fade_in</item>
-        <item name="android:windowExitAnimation">@anim/shrink_fade_out</item>
-    </style>
-    <!-- Their core/ui style of this name parents TextAppearance.Material3.BodyMedium, which this
-         app does not ship; the same text metrics are set here without that parent. -->
-    <style name="Signal_Text_BodyMedium">
-        <item name="android:textSize">14sp</item>
-        <item name="android:lineSpacingExtra">6sp</item>
-    </style>
-    <!-- Their style of this name parents a core/ui widget style this app does not ship, so it is
-         declared here without that parent: the sheet keeps its tint and loses the corner override. -->
-    <style name="Widget_Signal_FixedRoundedCorners_Messages">
-        <item name="backgroundTint">@color/signal_colorSurface</item>
-        <item name="android:elevation">0dp</item>
-    </style>
 </resources>
