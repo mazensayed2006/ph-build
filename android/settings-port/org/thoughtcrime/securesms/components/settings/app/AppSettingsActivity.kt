@@ -138,7 +138,9 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
     startActivity(intent)
   }
 
-  override fun resolveNavGraphId(): Int = R.navigation.app_settings_with_change_number
+  /* Their graph is not ported: this app has no navigation graph for their settings tree, and the
+     routes our own activity knows are carried as intents instead. */
+  override fun resolveNavGraphId(): Int = 0
 
   override fun resolveStartBundle(): Bundle? = null
 

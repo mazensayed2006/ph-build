@@ -90,6 +90,7 @@ object R {
         val conversation_scheduled_messages_bar__number_of_messages = com.devicehealth.app.R.plurals.conversation_scheduled_messages_bar__number_of_messages
     }
     object string {
+        val preferences__incognito_keyboard_learn_more = com.devicehealth.app.R.string.preferences__incognito_keyboard_learn_more
         val AccountSettingsFragment__account = com.devicehealth.app.R.string.AccountSettingsFragment__account
         val AccountSettingsFragment__account_and_recovery = com.devicehealth.app.R.string.AccountSettingsFragment__account_and_recovery
         val AccountSettingsFragment__authentication_required = com.devicehealth.app.R.string.AccountSettingsFragment__authentication_required

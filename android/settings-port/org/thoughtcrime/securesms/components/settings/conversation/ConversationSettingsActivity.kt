@@ -71,7 +71,8 @@ open class ConversationSettingsActivity : NavGraphHostActivity(), ConversationSe
 
     private fun getIntent(context: Context): Intent {
       return Intent(context, ConversationSettingsActivity::class.java)
-        .putExtra(ARG_NAV_GRAPH, R.navigation.conversation_settings)
+        // Their graph is not ported; the screens this app reaches are opened as intents.
+        .putExtra(ARG_NAV_GRAPH, 0)
     }
   }
 }

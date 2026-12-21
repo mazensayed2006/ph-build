@@ -47,7 +47,7 @@ class ConversationSettingsNavHostFragment : NavHostFragment(), FragmentBackPress
 
   override fun onCreate(savedInstanceState: Bundle?) {
     val args = requireArguments().getBundle(NavGraphHostActivity.ARG_START_BUNDLE)
-    navController.setGraph(R.navigation.conversation_settings, args)
+    // Their graph is not ported; the host stays empty rather than pointing at a graph this app lacks.
     super.onCreate(savedInstanceState)
   }
 
