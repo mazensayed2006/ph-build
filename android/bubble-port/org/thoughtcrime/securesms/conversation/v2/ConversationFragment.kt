@@ -303,7 +303,6 @@ import org.thoughtcrime.securesms.groups.ui.LeaveGroupDialog
 import org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity
 import org.thoughtcrime.securesms.groups.ui.invitesandrequests.invite.GroupLinkInviteFriendsBottomSheetDialogFragment
 import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupDescriptionDialog
-import org.thoughtcrime.securesms.groups.ui.migration.GroupsV1MigrationInfoBottomSheetDialogFragment
 import org.thoughtcrime.securesms.groups.ui.migration.GroupsV1MigrationSuggestionsDialog
 import org.thoughtcrime.securesms.groups.v2.GroupAddMembersResult
 import org.thoughtcrime.securesms.groups.v2.GroupBlockJoinRequestResult
@@ -4415,7 +4414,7 @@ class ConversationFragment :
     }
 
     override fun onGroupMigrationLearnMoreClicked(membershipChange: GroupMigrationMembershipChange) {
-      GroupsV1MigrationInfoBottomSheetDialogFragment.show(parentFragmentManager, membershipChange)
+      // The groups-v1 migration sheet was removed on purpose with the group screens.
     }
 
     override fun onChatSessionRefreshLearnMoreClicked() {

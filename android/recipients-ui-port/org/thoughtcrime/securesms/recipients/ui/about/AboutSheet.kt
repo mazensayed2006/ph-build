@@ -60,7 +60,6 @@ import org.thoughtcrime.securesms.components.emoji.EmojiTextView
 import org.thoughtcrime.securesms.conversation.v2.UnverifiedProfileNameBottomSheet
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabel
-import org.thoughtcrime.securesms.groups.ui.incommon.GroupsInCommonActivity
 import org.thoughtcrime.securesms.nicknames.ViewNoteSheet
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.stories.settings.my.SignalConnectionsBottomSheetDialogFragment
@@ -157,7 +156,7 @@ class AboutSheet : ComposeBottomSheetDialogFragment() {
 
   private fun openGroupsInCommon() {
     dismiss()
-    startActivity(GroupsInCommonActivity.createIntent(requireContext(), recipientId))
+    // Groups in common was removed on purpose with the group screens.
   }
 
   private fun openMemberLabelScreen() {

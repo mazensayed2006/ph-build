@@ -48,17 +48,10 @@ import org.thoughtcrime.securesms.components.settings.conversation.individual.Re
 import org.thoughtcrime.securesms.conversation.ConversationIntents
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
-import org.thoughtcrime.securesms.groups.ui.EndGroupDialog
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
-import org.thoughtcrime.securesms.groups.ui.GroupLimitDialog
 import org.thoughtcrime.securesms.groups.ui.LeaveGroupDialog
-import org.thoughtcrime.securesms.groups.ui.MemberSearchFragment
-import org.thoughtcrime.securesms.groups.ui.addmembers.AddMembersActivity
-import org.thoughtcrime.securesms.groups.ui.addtogroup.AddToGroupsActivity
 import org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity
 import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupDescriptionDialog
-import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupInviteSentDialog
-import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupsLearnMoreBottomSheetDialogFragment
 import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.main.MainNavigationEventSink
 import org.thoughtcrime.securesms.main.MainNavigationEvents
@@ -294,7 +287,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         GroupDescriptionDialog.show(childFragmentManager, action.groupId, null, action.shouldLinkify)
       }
       ConversationSettingsAction.ShowGroupsLearnMore -> {
-        GroupsLearnMoreBottomSheetDialogFragment.show(parentFragmentManager)
+        // The groups explainer was removed on purpose with the group screens.
       }
       ConversationSettingsAction.ShowInviteFriends -> {
         startActivity(AppSettingsActivity.invite(requireContext()))
@@ -396,7 +389,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         // The donation checkout was removed on purpose with the payment screens; the action is unhandled.
       }
       is ConversationSettingsAction.AddToAGroup -> {
-        startActivity(AddToGroupsActivity.createIntent(requireContext(), action.recipientId, action.groupMembership))
+        // Adding to a group was removed on purpose with the group screens.
       }
       is ConversationSettingsAction.OpenGroupConversation -> {
         CommunicationActions.startConversation(requireActivity(), action.recipient, null)
@@ -405,15 +398,13 @@ class ConversationSettingsFragment : ComposeFragment() {
         }
       }
       is ConversationSettingsAction.NavigateToMemberSearch -> {
-        navController.safeNavigate(
-          ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToMemberSearchFragment(action.groupId, action.canAdd, action.hasGroupLink)
-        )
+        // Member search was removed on purpose with the group screens.
       }
       is ConversationSettingsAction.AddMembersToGroup -> {
-        startActivityForResult(AddMembersActivity.createIntent(requireContext(), action), REQUEST_CODE_ADD_MEMBERS_TO_GROUP)
+        // Adding members was removed on purpose with the group screens: this app has no groups.
       }
       ConversationSettingsAction.ShowGroupHardLimitDialog -> {
-        GroupLimitDialog.showHardLimitMessage(requireContext())
+        // The group size limit dialog was removed on purpose with the group screens.
       }
       is ConversationSettingsAction.ShowRecipientBottomSheet -> {
         RecipientBottomSheetDialogFragment.show(parentFragmentManager, action.recipientId, action.groupId)
@@ -437,7 +428,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         LeaveGroupDialog.handleLeavePushGroup(requireActivity(), action.groupId.requirePush(), null)
       }
       is ConversationSettingsAction.ShowEndGroupDialog -> {
-        EndGroupDialog.show(this, action.groupId, action.groupTitle)
+        // The end-group dialog was removed on purpose with the group screens.
       }
       is ConversationSettingsAction.ShowBlockDialog -> {
         BlockUnblockDialog.showBlockFor(requireContext(), action.recipient) {
@@ -487,7 +478,7 @@ class ConversationSettingsFragment : ComposeFragment() {
       }
       is ConversationSettingsAction.ShowGroupInvitesSentDialog -> {
         if (action.invitesSentTo.isNotEmpty()) {
-          GroupInviteSentDialog.show(childFragmentManager, action.invitesSentTo)
+          // The group invite dialog was removed on purpose with the group screens.
         }
       }
       is ConversationSettingsAction.ShowMembersAdded -> {
