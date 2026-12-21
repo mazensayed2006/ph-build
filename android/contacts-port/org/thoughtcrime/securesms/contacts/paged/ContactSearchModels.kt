@@ -821,10 +821,15 @@ object ContactSearchModels {
     private val headerActionView: MaterialButton = itemView.findViewById(R.id.section_header_action)
 
     override fun bind(model: HeaderModel) {
+      // Stories are off in this app: their section keeps its key and carries no label, so it is
+      // handled before the resource lookup rather than mapped to a resource that does not exist.
+      if (model.header.sectionKey == ContactSearchConfiguration.SectionKey.STORIES) {
+        headerTextView.text = ""
+        return
+      }
+
       headerTextView.setText(
         when (model.header.sectionKey) {
-          // Stories are off in this app; the section keeps its key and shows no label.
-          ContactSearchConfiguration.SectionKey.STORIES -> -1
           ContactSearchConfiguration.SectionKey.RECENTS -> R.string.ContactsCursorLoader_recent_chats
           ContactSearchConfiguration.SectionKey.INDIVIDUALS -> R.string.ContactsCursorLoader_contacts
           ContactSearchConfiguration.SectionKey.GROUPS -> R.string.ContactsCursorLoader_groups
