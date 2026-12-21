@@ -218,3 +218,12 @@ contact list to sync or delete from, and no sticker packs to preview.
 Edits in kept files, each one line: `NewConversationActivity` no longer opens the create-group screen,
 and `ConversationFragment` no longer opens a sticker pack preview from three places (the media
 keyboard action, a sticker message tap, and a sticker pack link).
+
+## Group settings section, from the chat settings screen
+
+This app has one conversation between two people and no groups, so a group section in settings is a room we do not have.
+
+- `settings-port/.../settings/conversation/group/GroupSettingsScreen.kt` - the group settings screen itself. Cut.
+- `settings-port/.../settings/conversation/group/GroupSettingsViewModel.kt` - its view model. Cut; nothing we keep names it in a signature any more.
+- `settings-port/.../settings/conversation/group/GroupSettingsState.kt`, `GroupSettingsEvent.kt` - its state and events. Cut.
+- `settings-port/.../settings/conversation/ConversationSettingsFragment.kt` - edited, not cut: the group view model, the add-members result listener, the `GroupContent` composable, the `group` half of `dispatch`, the add-members activity-result branch and the six `group = {...}` arguments came out, each with a one-line note where the branch was emptied. The individual, note-to-self and release-notes sections are untouched, and the group action arms in `handleAction` stay because `ConversationSettingsAction` is a type we keep.

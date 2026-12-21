@@ -40,9 +40,6 @@ import org.thoughtcrime.securesms.PushContactSelectionActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.calls.YouAreAlreadyInACallSnackbar
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsEvent
-import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsScreen
-import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsViewModel
 import org.thoughtcrime.securesms.components.settings.conversation.individual.IndividualSettingsEvent
 import org.thoughtcrime.securesms.components.settings.conversation.individual.IndividualSettingsScreen
 import org.thoughtcrime.securesms.components.settings.conversation.individual.IndividualSettingsViewModel
@@ -109,10 +106,6 @@ class ConversationSettingsFragment : ComposeFragment() {
     factoryProducer = { IndividualSettingsViewModel.Factory(requireNotNull(args.recipientId), args.kind, callMessageIds, repository) }
   )
 
-  private val groupViewModel: GroupSettingsViewModel by viewModels(
-    factoryProducer = { GroupSettingsViewModel.Factory(requireNotNull(args.groupId), callMessageIds, repository) }
-  )
-
   private var transitionCallback: TransitionCallback? = null
   private var mainNavigationEventSink: MainNavigationEventSink? = null
 
@@ -153,9 +146,6 @@ class ConversationSettingsFragment : ComposeFragment() {
       navController.safeNavigate(ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToMemberLabelFragment(groupId))
     }
 
-    parentFragmentManager.setFragmentResultListener(MemberSearchFragment.RESULT_ADD_MEMBERS, viewLifecycleOwner) { _, _ ->
-      groupViewModel.onEvent(GroupSettingsEvent.AddMembersClicked)
-    }
   }
 
   override fun onDestroyView() {
@@ -167,15 +157,9 @@ class ConversationSettingsFragment : ComposeFragment() {
    * Runs whichever of these applies to the conversation we're showing. Used to forward the things that happen to the
    * fragment -- activity results, dialog confirmations -- into the live view model's own events.
    */
-  private fun dispatch(
-    individual: (IndividualSettingsViewModel) -> Unit = {},
-    group: (GroupSettingsViewModel) -> Unit = {}
-  ) {
-    if (args.kind == ConversationSettingsKind.GROUP) {
-      group(groupViewModel)
-    } else {
-      individual(individualViewModel)
-    }
+  private fun dispatch(individual: (IndividualSettingsViewModel) -> Unit = {}) {
+    // The group half of this screen was removed on purpose: this app has no groups.
+    individual(individualViewModel)
   }
 
   @Composable
@@ -184,7 +168,7 @@ class ConversationSettingsFragment : ComposeFragment() {
       ConversationSettingsKind.INDIVIDUAL -> IndividualContent()
       ConversationSettingsKind.NOTE_TO_SELF -> NoteToSelfContent()
       ConversationSettingsKind.RELEASE_NOTES -> ReleaseNotesContent()
-      ConversationSettingsKind.GROUP -> GroupContent()
+      ConversationSettingsKind.GROUP -> Unit // The group settings screen was removed on purpose: this app has no groups.
     }
   }
 
@@ -233,21 +217,6 @@ class ConversationSettingsFragment : ComposeFragment() {
     )
   }
 
-  @Composable
-  private fun GroupContent() {
-    val state by groupViewModel.state.collectAsStateWithLifecycle()
-
-    CollectActions(groupViewModel.actions) { action -> handleAction(action) }
-    NotifyWhenLoaded(state.isLoaded)
-
-    GroupSettingsScreen(
-      state = state,
-      onEvent = groupViewModel::onEvent,
-      onNavigationClick = { requireActivity().onBackPressedDispatcher.onBackPressed() },
-      onAvatarViewCreated = { avatarView = it }
-    )
-  }
-
   /**
    * Animates the media viewer up out of the rail item the user tapped. [bounds] arrive in window coordinates, since the
    * rail is Compose and has no view of its own to hand over, so they have to be moved into our root view's space first.
@@ -277,16 +246,10 @@ class ConversationSettingsFragment : ComposeFragment() {
   @Suppress("DEPRECATION")
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     when (requestCode) {
-      REQUEST_CODE_ADD_MEMBERS_TO_GROUP -> {
-        if (data != null) {
-          val selected: List<RecipientId> = requireNotNull(data.getParcelableArrayListExtraCompat(PushContactSelectionActivity.KEY_SELECTED_RECIPIENTS, RecipientId::class.java))
-          groupViewModel.onEvent(GroupSettingsEvent.AddMembersSelected(selected))
-        }
-      }
+      // Adding members was removed on purpose with the group screens.
       REQUEST_CODE_RETURN_FROM_MEDIA -> {
         dispatch(
-          individual = { it.onEvent(IndividualSettingsEvent.MediaRailEvent(RecentMediaRailEvents.RefreshRequested)) },
-          group = { it.onEvent(GroupSettingsEvent.MediaRailEvent(RecentMediaRailEvents.RefreshRequested)) }
+          individual = { it.onEvent(IndividualSettingsEvent.MediaRailEvent(RecentMediaRailEvents.RefreshRequested)) }
         )
       }
       REQUEST_CODE_ADD_CONTACT, REQUEST_CODE_VIEW_CONTACT -> {
@@ -364,8 +327,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         childFragmentManager.setFragmentResultListener(MuteUntilTimePickerBottomSheet.REQUEST_KEY, viewLifecycleOwner) { _, bundle ->
           val muteUntil = bundle.getLong(MuteUntilTimePickerBottomSheet.RESULT_TIMESTAMP)
           dispatch(
-            individual = { it.onEvent(IndividualSettingsEvent.MuteDurationSelected(muteUntil)) },
-            group = { it.onEvent(GroupSettingsEvent.MuteDurationSelected(muteUntil)) }
+            individual = { it.onEvent(IndividualSettingsEvent.MuteDurationSelected(muteUntil)) }
           )
         }
         MuteUntilTimePickerBottomSheet.show(childFragmentManager)
@@ -480,16 +442,14 @@ class ConversationSettingsFragment : ComposeFragment() {
       is ConversationSettingsAction.ShowBlockDialog -> {
         BlockUnblockDialog.showBlockFor(requireContext(), action.recipient) {
           dispatch(
-            individual = { it.onEvent(IndividualSettingsEvent.BlockConfirmed) },
-            group = { it.onEvent(GroupSettingsEvent.BlockConfirmed) }
+            individual = { it.onEvent(IndividualSettingsEvent.BlockConfirmed) }
           )
         }
       }
       is ConversationSettingsAction.ShowUnblockDialog -> {
         BlockUnblockDialog.showUnblockFor(requireContext(), action.recipient) {
           dispatch(
-            individual = { it.onEvent(IndividualSettingsEvent.UnblockConfirmed) },
-            group = { it.onEvent(GroupSettingsEvent.UnblockConfirmed) }
+            individual = { it.onEvent(IndividualSettingsEvent.UnblockConfirmed) }
           )
         }
       }
@@ -499,15 +459,13 @@ class ConversationSettingsFragment : ComposeFragment() {
           action.recipient,
           {
             dispatch(
-              individual = { it.onEvent(IndividualSettingsEvent.ReportSpamConfirmed) },
-              group = { it.onEvent(GroupSettingsEvent.ReportSpamConfirmed) }
+              individual = { it.onEvent(IndividualSettingsEvent.ReportSpamConfirmed) }
             )
           },
           if (action.canBlock) {
             Runnable {
               dispatch(
-                individual = { it.onEvent(IndividualSettingsEvent.BlockAndReportSpamConfirmed) },
-                group = { it.onEvent(GroupSettingsEvent.BlockAndReportSpamConfirmed) }
+                individual = { it.onEvent(IndividualSettingsEvent.BlockAndReportSpamConfirmed) }
               )
             }
           } else {
