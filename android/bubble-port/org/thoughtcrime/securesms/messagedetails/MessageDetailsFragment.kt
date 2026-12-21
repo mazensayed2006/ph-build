@@ -45,7 +45,6 @@ import org.thoughtcrime.securesms.mms.StickerSlide
 import org.thoughtcrime.securesms.polls.PollOption
 import org.thoughtcrime.securesms.polls.PollRecord
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.safety.SafetyNumberBottomSheet.forOutgoingMessageRecord
 import org.thoughtcrime.securesms.util.Material3OnScrollHelper
 import org.thoughtcrime.securesms.util.SystemWindowInsetsSetter
 import org.thoughtcrime.securesms.util.fragments.requireListener
@@ -148,8 +147,7 @@ class MessageDetailsFragment : Fragment(), MessageDetailsAdapter.Callbacks {
   }
 
   override fun onErrorClicked(messageRecord: MessageRecord) {
-    forOutgoingMessageRecord(requireContext(), messageRecord)
-      .show(childFragmentManager)
+    // The safety number sheet was removed on purpose: this build has no manual verification.
   }
 
   override fun onViewEditHistoryClicked(record: MessageRecord) {

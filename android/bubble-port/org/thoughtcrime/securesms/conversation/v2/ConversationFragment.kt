@@ -346,7 +346,6 @@ import org.thoughtcrime.securesms.recipients.ui.disappearingmessages.RecipientDi
 import org.thoughtcrime.securesms.registration.ui.RegistrationIntents
 import org.thoughtcrime.securesms.revealable.ViewOnceMessageActivity
 import org.thoughtcrime.securesms.revealable.ViewOnceUtil
-import org.thoughtcrime.securesms.safety.SafetyNumberBottomSheet
 import org.thoughtcrime.securesms.sharing.MultiShareArgs
 import org.thoughtcrime.securesms.sharing.v2.ShareActivity
 import org.thoughtcrime.securesms.sms.MessageSender
@@ -422,7 +421,6 @@ class ConversationFragment :
   ScheduleMessageTimePickerBottomSheet.ScheduleCallback,
   ScheduleMessageDialogCallback,
   ConversationBottomSheetCallback,
-  SafetyNumberBottomSheet.Callbacks,
   EnableCallNotificationSettingsDialog.Callback,
   DoubleTapEditEducationSheet.Callback,
   FragmentBackPressedInfoProvider {
@@ -1457,22 +1455,6 @@ class ConversationFragment :
 
   override fun onSchedulePermissionsGranted(metricId: String?, scheduledDate: Long) {
     sendMessage(scheduledDate = scheduledDate)
-  }
-
-  override fun sendAnywayAfterSafetyNumberChangedInBottomSheet(destinations: List<RecipientSearchKey>) {
-    Log.d(TAG, "onSendAnywayAfterSafetyNumberChange")
-    viewModel
-      .updateIdentityRecords()
-      .subscribeBy(
-        onError = { t -> Log.w(TAG, "Error sending", t) },
-        onComplete = { sendMessage() }
-      )
-      .addTo(disposables)
-  }
-
-  override fun onMessageResentAfterSafetyNumberChangeInBottomSheet() {
-    Log.d(TAG, "onMessageResentAfterSafetyNumberChange")
-    viewModel.updateIdentityRecordsInBackground()
   }
 
   override fun onCanceled() = Unit
@@ -3089,9 +3071,9 @@ class ConversationFragment :
 
   private fun handleRecentSafetyNumberChange(changedRecords: List<IdentityRecord>) {
     val recipient = viewModel.recipientSnapshot ?: return
-    SafetyNumberBottomSheet
-      .forIdentityRecordsAndDestination(changedRecords, RecipientSearchKey(recipient.id, false))
-      .show(childFragmentManager)
+    // The safety number sheet was removed on purpose: this build has no manual verification. The identity
+    // records are still updated below, so the state stays true even though nothing shows it.
+    viewModel.updateIdentityRecordsInBackground()
   }
 
   private fun addSharedContactToGroup(contact: Contact, groupRecipient: Recipient) {
@@ -4321,17 +4303,11 @@ class ConversationFragment :
         ConversationDialogs.displayTerminatedGroupSendFailedDialog(requireContext(), messageRecord)
       } else if (messageRecord.isFailedAdminDelete) {
         val canRetry = MessageConstraintsUtil.isValidAdminDeleteSend(message = messageRecord, currentTime = System.currentTimeMillis(), isAdmin = conversationGroupViewModel.isAdmin(), isResend = true)
-        if (messageRecord.isIdentityMismatchFailure && canRetry) {
-          SafetyNumberBottomSheet
-            .forIncomingMessageRecord(messageRecord, viewModel.recipientSnapshot!!)
-            .show(childFragmentManager)
-        } else {
-          ConversationDialogs.displayDeletionFailedDialog(requireContext(), messageRecord, canRetry)
-        }
+        // The safety number sheet was removed on purpose, so a deletion failure always shows the plain dialog.
+        ConversationDialogs.displayDeletionFailedDialog(requireContext(), messageRecord, canRetry)
       } else if (messageRecord.isIdentityMismatchFailure) {
-        SafetyNumberBottomSheet
-          .forOutgoingMessageRecord(requireContext(), messageRecord)
-          .show(childFragmentManager)
+        // The safety number sheet was removed on purpose; the failure shows as a plain send failure.
+        ConversationDialogs.displayMessageCouldNotBeSentDialog(requireContext(), messageRecord)
       } else if (messageRecord.hasFailedWithNetworkFailures()) {
         ConversationDialogs.displayMessageCouldNotBeSentDialog(requireContext(), messageRecord)
       } else {
@@ -4344,7 +4320,7 @@ class ConversationFragment :
     }
 
     override fun onIncomingIdentityMismatchClicked(recipientId: RecipientId) {
-      SafetyNumberBottomSheet.forRecipientId(recipientId).show(parentFragmentManager)
+      // The safety number sheet was removed on purpose: this build has no manual verification.
     }
 
     override fun onRegisterVoiceNoteCallbacks(onPlaybackStartObserver: Observer<VoiceNotePlaybackState>) {
