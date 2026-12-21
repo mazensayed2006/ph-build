@@ -1,6 +1,6 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
    names their ported code asks of org.signal.mediaviewer.R are forwarded to our own R.
-   Generated from the call sites and filtered to the names our own res actually has. */
+   Generated from the call sites and filtered to names our own res dirs define in their base configuration. */
 package org.signal.mediaviewer
 
 object R {

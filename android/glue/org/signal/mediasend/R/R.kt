@@ -1,6 +1,6 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
    names their ported code asks of org.signal.mediasend.R are forwarded to our own R.
-   Generated from the call sites and filtered to the names our own res actually has. */
+   Generated from the call sites and filtered to names our own res dirs define in their base configuration. */
 package org.signal.mediasend
 
 object R {
@@ -38,6 +38,7 @@ object R {
         val AddAMessageRow__toggle_view_once = com.devicehealth.app.R.string.AddAMessageRow__toggle_view_once
         val AddAMessageRow__view_once_media = com.devicehealth.app.R.string.AddAMessageRow__view_once_media
         val BlurFacesBar__blur_faces = com.devicehealth.app.R.string.BlurFacesBar__blur_faces
+        val ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission = com.devicehealth.app.R.string.ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission
         val DocumentPage__unnamed_file = com.devicehealth.app.R.string.DocumentPage__unnamed_file
         val DrawAnywhereToBlurPill__draw_anywhere_to_blur = com.devicehealth.app.R.string.DrawAnywhereToBlurPill__draw_anywhere_to_blur
         val DrawModeColorBar__brush = com.devicehealth.app.R.string.DrawModeColorBar__brush
