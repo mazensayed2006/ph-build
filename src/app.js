@@ -756,6 +756,13 @@ let phIntentAwayAt = 0;
 function phIntentStart(){ phIntentAwayAt = Date.now(); }
 function phIntentActive(){ return !!phIntentAwayAt && (Date.now() - phIntentAwayAt) < 180000; }
 function phIntentDone(){ phIntentAwayAt = 0; }
+/* a result that comes back from the camera, the picker or the editor lands BEFORE the activity
+   resumes, so clearing the intent there made the resume that follows look like a real leave and
+   the app dropped him on the health page with the photo still waiting. the mark outlives the
+   resume by a few seconds and the resume honours it. */
+let phReturnAt = 0;
+function phIntentDoneSoon(){ phReturnAt = Date.now(); setTimeout(phIntentDone, 2000); }
+function phReturning(){ return !!phReturnAt && (Date.now() - phReturnAt) < 8000; }
 function phCloseSheets(){
   try { document.querySelectorAll('.sheet').forEach(el => el.classList.add('hidden')); } catch(e){}
   try { document.querySelectorAll('.menu, .popmenu').forEach(el => el.classList.add('hidden')); } catch(e){}
@@ -794,6 +801,9 @@ document.addEventListener('visibilitychange', () => {
 window.__phResume = function(){
   /* coming back from the camera or the picker: the result is on its way into the editor */
   if(phIntentActive()) return;
+  /* a result has just landed (shutter, picker, editor): this resume is the way back into the
+     chat, not a leave, so nothing is closed and nothing is reset */
+  if(phReturning()){ phReturnAt = 0; return; }
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
      chat, never the editor, the camera, the viewer or the video screen. the health screen is the
      only screen this app restores to, which is the whole point of the disguise. */
@@ -5009,7 +5019,7 @@ $('#docInput').addEventListener('change', async e => {
 /* the camera is drawn by the app itself when the bridge exists: the WebView's media stack on some
    phones refuses to open it at all */
 window.__phCamShot = function(path){
-  phIntentDone();
+  phIntentDoneSoon();
   if(!path) return;
   /* a picture taken or picked to read the other person's code is decoded, never sent */
   if(qrPicking){ qrPicking = false; qrDecodePath(path); return; }
@@ -5030,7 +5040,7 @@ window.__phCamShot = function(path){
   else toast(L('تعذّر فتح الصورة','Could not open the picture'));
 };
 window.__phCamVideo = function(path){
-  phIntentDone();
+  phIntentDoneSoon();
   if(!path) return;
   vpLocalPath = path;
   /* nothing is uploaded here. the clip opens on the trim screen and leaves when he taps send
