@@ -746,6 +746,7 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) setTi
    never actually stops within the grace window we restore the screen the user was on. */
 let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = false;
 let phCover = null;   /* what was on screen when the cover went up */
+let phRestoring = false;   /* true only while a screen is being put back after the cover */
 let phAfterPin = null;   /* the same record, held until the PIN is accepted */
 function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
 /* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
@@ -780,7 +781,7 @@ window.__phPause = function(){
        it - the draft in the composer, the picture open in the editor, the sheet, the scroll of the
        thread, the search he ran. only the screen on top changes, and the way back puts it back.
        nothing is closed here any more, which is what used to wipe the edit and the draft. */
-    phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0};
+    phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0, y: (window.scrollY || 0)};
     setChatNative(false);
     show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
@@ -862,8 +863,10 @@ window.__phResume = function(){
   if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin){
     phClearGrace();
     try { setChatNative(cov.screen === 'chat'); } catch(e){}
+    phRestoring = true;
     try { show(cov.screen); } catch(e){}
-    phRestoreScroll(cov.scroll);
+    phRestoring = false;
+    phRestoreScroll(cov.scroll, cov.y);
     return;
   }
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
@@ -996,7 +999,8 @@ function show(name){
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
   if(name === 'chat') startPolling();
-  window.scrollTo(0,0);
+  /* coming back from the cover restores where he was, so the page is not sent to the top */
+  if(!phRestoring) window.scrollTo(0,0);
 }
 document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
   if(b.dataset.tab === 'scan'){ openScan(); } else { show(b.dataset.tab); }
@@ -1736,18 +1740,24 @@ function syncJumpBtn(){
 /* the list is a live thing: a poll can append older pages while the cover is up, and showing the
    screen again puts it back at the top. the place he was reading is put back explicitly, twice,
    so neither the reveal nor the page that lands just after it moves him. */
-function phRestoreScroll(top){
-  if(typeof top !== 'number' || !isFinite(top) || top <= 0) return;
-  const put = () => { try { const l = $('#msgList'); if(l) l.scrollTop = top; } catch(e){} };
+function phRestoreScroll(top, y){
+  const put = () => {
+    try { if(typeof top === 'number' && isFinite(top) && top > 0){ const l = $('#msgList'); if(l) l.scrollTop = top; } } catch(e){}
+    /* the settings, the profile and the scan screens scroll the page itself, and show() used to
+       send every screen to the top - so their place was lost on every return */
+    try { if(typeof y === 'number' && isFinite(y) && y > 0) window.scrollTo(0, y); } catch(e){}
+  };
   put(); setTimeout(put, 120); setTimeout(put, 400);
 }
 function afterUnlock(){
   const cov = phAfterPin; phAfterPin = null;
   const hadList = !!($('#msgList') && $('#msgList').children.length);
   if(cov && cov.screen === 'chat' && hadList){
+    phRestoring = true;
     try { setChatNative(true); show('chat'); } catch(e){ try { openChat(); } catch(e2){} }
+    phRestoring = false;
     try { syncInputDir(); } catch(e){}
-    phRestoreScroll(cov.scroll);
+    phRestoreScroll(cov.scroll, cov.y);
     return;
   }
   openChat();
