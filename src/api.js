@@ -1419,8 +1419,13 @@ async function api(req, env, url){
     if(!row || Number(row.from_user) !== Number(me.id)) return j({error: 'forbidden'}, 403);
     if(row.kind !== 'image' && row.kind !== 'video' && row.kind !== 'file') return j({error: 'not media'}, 400);
     const aT0 = Date.now(), aRid = rndHex(8);
-    await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ? WHERE id = ?')
-      .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, id).run();
+    /* upd_at is what tells a polling client that this row changed. without it the attach landed on
+       the server and the phone never heard: the row had already been read while it was still empty,
+       the thread fetch only asks for ids past the newest one it holds, and the update cursor reads
+       upd_at - so the bubble sat on "Sending..." for good. every other write in this file bumps it;
+       these two did not. */
+    await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ?, upd_at = ? WHERE id = ?')
+      .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, Date.now(), id).run();
     const aT1 = Date.now();
     try { await reindexMessage(env, id); } catch(e){}
     const aT2 = Date.now();
@@ -1524,7 +1529,9 @@ async function api(req, env, url){
     const row = await db(env).prepare('SELECT id, from_user, to_user FROM messages WHERE id = ?').bind(id).first();
     if(!row) return j({error: 'not found'}, 404);
     if(row.from_user !== me.id && row.to_user !== me.id) return j({error: 'forbidden'}, 403);
-    await db(env).prepare('UPDATE messages SET media_key = ? WHERE id = ?').bind(key, id).run();
+    /* same reason as /api/attach: the change has to reach the update cursor or the other phone
+       (and this one) keeps the row as it was before the file landed */
+    await db(env).prepare('UPDATE messages SET media_key = ?, upd_at = ? WHERE id = ?').bind(key, Date.now(), id).run();
     await db(env).prepare('UPDATE attach_index SET media_key = ? WHERE msg_id = ?').bind(key, id).run();
     return j({ok: true, id: id, key: key});
   }

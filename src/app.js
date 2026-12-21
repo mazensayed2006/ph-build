@@ -2686,8 +2686,12 @@ const TICK_SVG = {
   onePlain: '<i class="tkm one"></i>',
   twoPlain: '<i class="tkm two"></i>',
 };
+  /* a picture or a clip of mine whose file has not landed yet is still on its way, whatever the row
+     says: without this the keyless row drew a sent tick next to the word "Sending...", which is the
+     one combination that cannot be true (Signal draws the pending ring for an unfilled attachment) */
+  const mediaWaiting = !m.mediaKey && m.mine && !m.deletedAt && (m.kind === 'image' || m.kind === 'video');
   if(m.failed){ const k = document.createElement('span'); k.className = 'ticks fail'; k.textContent = '!'; t.appendChild(k); }
-  else if(m.pending){
+  else if(m.pending || mediaWaiting){
     /* their sending ring, turning like theirs does (DeliveryStatusView.startRotation) */
     const k = document.createElement('span');
     k.className = 'tick pend';
