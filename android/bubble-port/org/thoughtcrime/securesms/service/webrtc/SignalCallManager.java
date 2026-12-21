@@ -76,7 +76,6 @@ import org.thoughtcrime.securesms.ringrtc.CameraEventListener;
 import org.thoughtcrime.securesms.ringrtc.CameraState;
 import org.thoughtcrime.securesms.ringrtc.RemotePeer;
 import org.thoughtcrime.securesms.service.webrtc.links.CallLinkRoomId;
-import org.thoughtcrime.securesms.service.webrtc.links.SignalCallLinkManager;
 import org.thoughtcrime.securesms.service.webrtc.state.WebRtcEphemeralState;
 import org.thoughtcrime.securesms.service.webrtc.state.WebRtcServiceState;
 import org.thoughtcrime.securesms.util.RecipientAccessList;
@@ -1458,9 +1457,8 @@ public final class SignalCallManager implements CallManager.Observer, GroupCall.
     }
   }
 
-  public @NonNull SignalCallLinkManager getCallLinkManager() {
-    return new SignalCallLinkManager(Objects.requireNonNull(callManager));
-  }
+  /* Call links were removed on purpose with the calls screens: nothing in this app creates or joins one.
+     The link data types stay because they are columns on the recipient and call tables. */
 
   public void addAsset(String assetGroup, byte[] content) throws CallException {
     if (callManager == null) {

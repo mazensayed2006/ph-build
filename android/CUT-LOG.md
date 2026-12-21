@@ -235,3 +235,13 @@ His decision (Dec 21, 11:49 PM): one conversation is the whole app. There is no 
 - No chat-list screen exists in this tree to remove; the ported tree had none.
 - The recipient picker package (`recipients-ui-port`: `RecipientPicker`, `RecipientSelection`, `SelectedRecipientChips`, `RecipientLookupFailureMessage`, `findby/`) exists to feed new-conversation and forward-to. With one conversation there is nothing to pick, so it is queued for removal once the conversation and settings branches land, so the two do not collide.
 - Kept, because a kept screen uses them: `bottomsheet/RecipientBottomSheetDialogFragment`, `about/AboutSheet` - both are reached from the chat's own settings.
+
+## Call links: the behaviour, not the data
+
+Calls are gone, so nothing in this app creates, joins or refreshes a call link. His decision: keep the data types (they are columns on the recipient and call tables), remove what talks to the server.
+
+- `bubble-port/.../service/webrtc/links/SignalCallLinkManager.kt` - the manager that creates, peeks and updates links. Cut.
+- `jobs-port/.../jobs/RefreshCallLinkDetailsJob.kt` - its refresh job. Cut.
+- `SignalCallManager.getCallLinkManager()` - the only place the manager was constructed. Branch removed with a note; the class is otherwise untouched.
+- `JobManagerFactories` - the job's registration line removed with a note.
+- Kept on purpose: `CallLinkRoomId`, `CallLinkCredentials`, `CallLinkState`, `ReadCallLinkResult`. `CallLinkRoomId` is a field on `Recipient` and is queried by `RecipientTable` and `CallLinkTable`; removing it would change the recipient model rather than delete a call screen.
