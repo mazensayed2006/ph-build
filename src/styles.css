@@ -1183,6 +1183,10 @@ html[data-theme="dark"]{
    (light #FFFFFF, dark #121212; values/light_colors.xml:157). so ours takes the theme accent,
    which is the same colour our bubbles use, and the glyph takes the accent's contrast colour. */
 .plusbtn{width:40px;height:40px;background:var(--wa-acc);color:var(--wa-acc-txt)}
+/* user, 21 Dec: in the green theme the circle takes the green theme's own green, #1F8A4C, in both
+   light and dark - in dark, --wa-acc resolves to the pale #9FD9B7, which is the send tint, not the
+   theme's green. blue theme is untouched and still takes --wa-acc (#2C6BED). */
+html[data-acc="green"] .plusbtn{background:#1F8A4C;color:#fff}
 .plusbtn svg{width:22px;height:22px}
 /* their scroll-to-bottom control: 20dp chevron, the count above it in their unread badge colours
    (unread_count_background_new.xml: signal_colorPrimary, radius 9dp, min 18dp, padding 6/2) */
