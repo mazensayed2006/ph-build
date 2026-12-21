@@ -780,8 +780,9 @@ function phCoverTouch(){
     phCoverTouchT = setTimeout(() => {
       try {
         const l = $('#msgList');
+        const mvNow = (phOverlayOpen('mvView') && mvMsg && mvMsg.id) ? {id: mvMsg.id, index: mvIndex} : null;
         phCoverStore({screen: state.screen, sheet: !!document.querySelector('.sheet:not(.hidden)'),
-                      scroll: (l && l.scrollTop) || 0, y: window.scrollY || 0});
+                      scroll: (l && l.scrollTop) || 0, y: window.scrollY || 0, mv: mvNow});
       } catch(e){}
     }, 250);
   } catch(e){}
@@ -876,12 +877,17 @@ window.__phPause = function(){
        it - the draft in the composer, the picture open in the editor, the sheet, the scroll of the
        thread, the search he ran. only the screen on top changes, and the way back puts it back.
        nothing is closed here any more, which is what used to wipe the edit and the draft. */
-    phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0, y: (window.scrollY || 0)};
+    const mvNow = (phOverlayOpen('mvView') && mvMsg && mvMsg.id) ? {id: mvMsg.id, index: mvIndex} : null;
+    phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0, y: (window.scrollY || 0), mv: mvNow};
     phCoverStore(phCover);
     try { phDraftSave(); } catch(e){}   /* the composer is written on the phone on the way out too */
     phDiag('cover', {screen: s, y: phCover.y, listTop: phCover.scroll, sheet: hadSheet, hasPin: !!state.hasPin});
     setChatNative(false);
     show('home');
+    /* the cover goes over everything, not only the chat: a photo, a clip, the editor or a sheet
+       left on top of the health page is exactly the exposure the cover exists to prevent. each of
+       them is remembered before it is closed and put back once the health page has been passed. */
+    try { phCloseAllOverlays(); } catch(e){}
     if(s === 'chat' || s === 'pin' || s === 'auth'){
       /* only an overlay that never actually took the app away may come back where it was: the
          keyboard or an autofill sheet pauses the activity for a moment and closing the chat on
@@ -955,24 +961,13 @@ window.__phResume = function(){
     try { setChatNative(false); show('home'); } catch(e){}
     return;
   }
-  /* back to where he was, with everything as it was left: the health page was only a cover */
-  const cov = phCover || phCoverLoad(); phCover = null;
-  phDiag('resume', {screen: cov && cov.screen, y: cov && cov.y});
-  if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin && !phPinOnPhone()){
-    phClearGrace();
-    try { setChatNative(cov.screen === 'chat'); } catch(e){}
-    phRestoring = true;
-    try { show(cov.screen); } catch(e){}
-    phRestoring = false;
-    phRestoreScroll(cov.scroll, cov.y);
-    try { phDraftRestore(); } catch(e){}
-    /* the same clip, on the same page, with the trim and the edits he had made */
-    try { edRestoreAfterReturn(); } catch(e){}
-    return;
-  }
-  /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
-     chat, never the editor, the camera, the viewer or the video screen. the health screen is the
-     only screen this app restores to, which is the whole point of the disguise. */
+  /* the cover is not bypassed on the way back. a return always lands on the health page, with or
+     without a PIN, and the place he left is handed back only after the health page is passed (the
+     five taps, or the PIN). handing it back here opened the app straight onto the photo or the
+     chat, which is the exposure the cover exists to prevent. */
+  phAfterPin = phCover || phAfterPin || phCoverLoad();
+  phCover = null;
+  phDiag('resume-gate', {screen: phAfterPin && phAfterPin.screen, y: phAfterPin && phAfterPin.y});
   phClearGrace();
   try { phCloseAllOverlays(); } catch(e){}
   try { setChatNative(false); show('home'); } catch(e){}
@@ -1034,6 +1029,7 @@ const PH_OVERLAYS = [
       ['editor', () => { if(!edBack()) edClose(); }],
       ['galSheet', () => closeGallery()],
       ['viewer', () => closeViewer()],
+      ['mvView', () => mvClose()],
       ['attachPanel', () => closeAttach()],
       ['pollSheet', () => closePoll()],
       ['formSheet', () => closeForm()],
@@ -1921,6 +1917,23 @@ function phPlaceApply(){
   const drop = () => { phPlace = null; };
   ['touchstart','pointerdown','wheel','keydown'].forEach(ev => l.addEventListener(ev, drop, {passive: true}));
 })();
+/* the viewer and the clip player are screens of this app too: the cover goes over them, and the
+   photo or the clip comes back only after the health page has been passed */
+function phRestoreViewer(cov){
+  if(!cov || !cov.mv || !cov.mv.id) return;
+  const m = state.msgs && state.msgs[cov.mv.id];
+  if(!m || !m.mediaKey) return;
+  try { mvOpen(m); } catch(e){}
+  const want = cov.mv.index;
+  if(typeof want === 'number' && want >= 0){
+    setTimeout(() => {
+      try {
+        const i = mvItems.findIndex(x => x.id === cov.mv.id);
+        if(i >= 0 && i !== want && mvItems[want]){ mvPagerJump(want, false); mvActivate(want); }
+      } catch(e){}
+    }, 260);
+  }
+}
 function phRestoreScroll(top, y){
   /* the thread is fetched after the screen is shown, so on a cold start the list is empty when the
      place is asked for and setting it once lands at the top - which is how he came back to the
@@ -1985,6 +1998,7 @@ function afterUnlock(){
     try { syncInputDir(); } catch(e){}
     phRestoreScroll(cov.scroll, cov.y);
     try { phDraftRestore(); } catch(e){}
+    try { phRestoreViewer(cov); } catch(e){}
     try { edRestoreAfterReturn(); } catch(e){}
     phCoverClear();
     phDiagRestored('chat', cov);
@@ -2003,6 +2017,7 @@ function afterUnlock(){
   if(cov) phRestoreScroll(cov.scroll, cov.y);
 
   try { phDraftRestore(); } catch(e){}
+  try { phRestoreViewer(cov); } catch(e){}
   try { edRestoreAfterReturn(); } catch(e){}
   phCoverClear();
   phDiagRestored('openChat', cov);
