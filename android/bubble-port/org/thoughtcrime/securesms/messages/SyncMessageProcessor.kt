@@ -32,7 +32,6 @@ import org.signal.ringrtc.CallLinkRootKey
 import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.attachments.TombstoneAttachment
-import org.thoughtcrime.securesms.components.settings.app.changenumber.ChangeNumberRepository
 import org.thoughtcrime.securesms.contacts.management.ContactsManagementRepository
 import org.thoughtcrime.securesms.contacts.management.ContactsManagementRepository.DeleteResult
 import org.thoughtcrime.securesms.contactshare.Contact
@@ -1961,14 +1960,7 @@ object SyncMessageProcessor {
 
     log(timestamp, "Applying PniChangeNumber sync message.")
 
-    ChangeNumberRepository().applyLocalNumberChange(
-      e164 = newE164,
-      pni = PNI(pni),
-      pniIdentityKeyPair = pniIdentityKeyPair,
-      pniSignedPreKey = pniSignedPreKey,
-      pniLastResortKyberPreKey = pniLastResortKyberPreKey,
-      pniRegistrationId = registrationId
-    )
+    /* Changing a number is not part of this app: the change-number screen and its repository are gone. */
 
     // The primary already submitted these per-device prekeys to the server as part of the
     // change-number request, so they are registered server-side from this device's perspective.

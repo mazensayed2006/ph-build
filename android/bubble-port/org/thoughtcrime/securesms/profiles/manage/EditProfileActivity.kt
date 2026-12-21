@@ -81,7 +81,7 @@ class EditProfileActivity : PassphraseRequiredActivity() {
 
   private fun tryLaunchActivity(route: AppSettingsRoute): Boolean {
     val intent = when (route) {
-      is AppSettingsRoute.DonationsRoute.Donations -> AppSettingsActivity.subscriptions(this).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      /* The donation screen was removed on purpose: this app takes no payments, so no route opens one. */
       else -> return false
     }
 
