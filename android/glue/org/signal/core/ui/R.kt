@@ -405,6 +405,8 @@ object R {
         val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
         val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
         val image_assistant_screen_security = com.devicehealth.app.R.drawable.image_assistant_screen_security
+        val chat_wallpaper_preview_bubble_8 = com.devicehealth.app.R.drawable.chat_wallpaper_preview_bubble_8
+        val tooltip_arrow_up = com.devicehealth.app.R.drawable.tooltip_arrow_up
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1790,6 +1792,7 @@ object R {
         val AssistantScreenSecurityBottomSheet__body = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__body
         val AssistantScreenSecurityBottomSheet__title = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__title
         val AssistantScreenSecurityBottomSheet__turn_off_screen_security = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__turn_off_screen_security
+        val CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body
@@ -1957,6 +1960,7 @@ object R {
         val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
         val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
         val inline_query_emoji_result = com.devicehealth.app.R.layout.inline_query_emoji_result
+        val gradient_tool_tooltip = com.devicehealth.app.R.layout.gradient_tool_tooltip
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back

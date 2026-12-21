@@ -172,4 +172,5 @@
     <string name="AssistantScreenSecurityBottomSheet__title">Screen security is enabled</string>
     <string name="AssistantScreenSecurityBottomSheet__body">AI assistant apps can scan your content. To prevent this, screen security has been enabled. This will also disable screenshots.</string>
     <string name="AssistantScreenSecurityBottomSheet__turn_off_screen_security">Turn off screen security</string>
+    <string name="CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient">Drag to change the direction of the gradient</string>
 </resources>
