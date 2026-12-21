@@ -1,28 +1,26 @@
 # Resources the settings port asks for
 
-Every key below is read by a file in `android/settings-port/org/thoughtcrime/securesms/components/settings`.
-Their internal keys are kept as they are; the bodies are ours to write at the resource stage.
+Every key below is read by a file in `android/settings-port/org/thoughtcrime/securesms/components/settings` through our own `R` (their `org.thoughtcrime.securesms.R` is edited to `com.devicehealth.app.R` in 157 files).
 
-Nothing in this port declares a resource. This file is the inventory the resource stage works from.
-
+Their internal keys are kept as they are; the bodies are ours to write at the resource stage. Nothing in this port declares a resource - this file is the inventory the resource stage works from.
 | type | referenced | already in our `android/res` | missing |
 |---|---|---|---|
 | anim | 5 | 0 | 5 |
 | array | 1 | 0 | 1 |
-| color | 13 | 11 | 2 |
-| dimen | 4 | 1 | 3 |
-| drawable | 89 | 0 | 89 |
+| color | 6 | 4 | 2 |
+| dimen | 3 | 0 | 3 |
+| drawable | 69 | 0 | 69 |
 | id | 154 | 0 | 154 |
 | layout | 52 | 0 | 52 |
 | menu | 1 | 0 | 1 |
 | navigation | 4 | 0 | 4 |
 | plurals | 25 | 0 | 25 |
 | raw | 1 | 0 | 1 |
-| string | 683 | 10 | 673 |
-| style | 5 | 0 | 5 |
-| **total** | **1037** | **22** | **1015** |
+| string | 651 | 1 | 650 |
+| style | 1 | 0 | 1 |
+| **total** | **973** | **5** | **968** |
 
-Keys that already exist in our res are the generic ones our own screens use; every other key is new.
+Read through another module's `R`, not counted above and not this port's to declare: `CoreUiR` 38 keys (`org.signal.core.ui`), `AppSettingsR` 20 (`org.signal.appsettings`, stage 2 of this branch), `SignalLoginR` 1, `MediaSendR` 3, `CoreUtilsR` 2.
 
 ## anim (5 missing)
 
@@ -55,7 +53,7 @@ chat_folder_row_height
 signal_m3_toolbar_height
 ```
 
-## drawable (89 missing)
+## drawable (69 missing)
 
 ```
 bank_transfer
@@ -85,34 +83,24 @@ illustration_scan_qr_transfer
 image_folder_sheet
 image_signal_backups
 image_signal_backups_key
-image_signal_logo_wordmark
 logo_ideal_wero
 paypal
-qrcode_logo
 symbol_archive_24
 symbol_archive_up_24
 symbol_arrow_circle_down_24
 symbol_arrow_downleft_24
-symbol_arrow_start_24
 symbol_arrow_upright_24
-symbol_backup_24
 symbol_backup_error_24
-symbol_badge_multi_24
 symbol_bell_20
 symbol_bell_24
 symbol_bell_badge_24
 symbol_bell_slash_24
-symbol_block_24
 symbol_calendar_24
 symbol_calendar_one
 symbol_calendar_week
 symbol_chat_badge_24
 symbol_chat_check
 symbol_chevron_down_24
-symbol_chevron_right_24
-symbol_color_24
-symbol_device_phone_24
-symbol_edit_24
 symbol_filter_24
 symbol_folder_24
 symbol_folder_settings
@@ -120,32 +108,22 @@ symbol_gift_24
 symbol_group_24
 symbol_group_light_20
 symbol_heart_24
-symbol_help_24
-symbol_invite_24
 symbol_key_24
 symbol_leave_24
 symbol_list_bullet_24
 symbol_missed_incoming_24
 symbol_official_20
-symbol_open_20
-symbol_person_circle_24
 symbol_person_fill_24
 symbol_person_light_24
-symbol_phone_24
-symbol_plus_24
 symbol_plus_circle_24
 symbol_plus_compact_16
 symbol_receipt_24
 symbol_safety_number_24
-symbol_search_24
 symbol_spam_24
-symbol_speaker_24
 symbol_star_outline_24
 symbol_tag_24
 symbol_timer_24
 symbol_timer_slash_24
-symbol_trash_24
-symbol_x_24
 symbol_x_circle_24
 ```
 
@@ -416,22 +394,11 @@ RemoteBackupsSettingsFragment__your_subscription_on_this_device_is_valid
 third_party_licenses
 ```
 
-## string (673 missing)
+## string (650 missing)
 
 ```
 AccountLockedFragment__learn_more_url
 AccountLockedFragment__your_account_has_been_locked_to_protect_your_privacy
-AccountSettingsFragment__account
-AccountSettingsFragment__change_phone_number
-AccountSettingsFragment__to_add_this_method_confirm_its_you
-AccountSettingsFragment__to_delete_your_account_confirm_its_you
-AccountSettingsFragment__to_remove_this_method_confirm_its_you
-AccountSettingsFragment__to_view_your_signal_login_confirm_its_you
-AccountSettingsFragment__unlock_to_add_two_factor_method
-AccountSettingsFragment__unlock_to_confirm_its_you
-AccountSettingsFragment__unlock_to_remove_two_factor_method
-AccountSettingsFragment__unlock_to_view_signal_login
-AccountSettingsRepository__passkey
 AddAllowedMembers__add_people_and_groups_you_want_notifications_and_calls_from_when_this_profile_is_on
 AddAllowedMembers__add_people_or_groups
 AddAllowedMembers__allow_all_calls
@@ -548,7 +515,6 @@ ChatFoldersFragment__unmute_all
 ChatFoldersFragment__unread
 ChatFoldersFragment__unread_messages
 ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission
-ChatsSettingsFragment__chat_folders
 CommunicationActions_no_browser_found
 ConversationActivity_cant_start_group_call
 ConversationActivity_only_admins_of_this_group_can_start_a_call
@@ -761,9 +727,6 @@ GatewaySelectorBottomSheet__ideal_wero
 GroupMemberLabel__error_no_edit_permission
 GroupRecipientListItem__add_member_label
 GroupRecipientListItem_admin
-HelpSettingsFragment__contact_us
-HelpSettingsFragment__support_center
-HiddenContactsScreen__search
 IdealTransferDetailsFragment__confirm_your_donation_with_ideal_wero
 IdealTransferDetailsFragment__continue
 IdealTransferDetailsFragment__email
@@ -780,7 +743,6 @@ InAppPaymentErrors__error_processing_payment
 InAppPaymentErrors__your_payment_couldnt_be_processed
 InAppPaymentErrors__your_payment_is_still
 InAppPaymentInProgressFragment__processing_donation
-Invite__lets_switch_to_signal
 LinkedDeviceAccountLearnMoreBottomSheet__linked_devices
 LinkedDeviceAccountLearnMoreBottomSheet__linked_devices_let_you_access
 LinkedDeviceAccountLearnMoreBottomSheet__some_account_settings
@@ -1009,7 +971,6 @@ ResetRecoveryKeyBottomSheet__reset_your_recovery_key
 ResetRecoveryKeyBottomSheet__resetting_your_recovery_key_will_create_a_new_key
 ResumeRestoreCellular_resume_using_cellular_message
 ResumeRestoreCellular_resume_using_cellular_title
-SignalLoginViewDetailsScreen__no_password_manager_available
 SoundsAndNotificationsSettingsFragment__custom_notifications
 SoundsAndNotificationsSettingsFragment__mute_notifications
 SoundsAndNotificationsSettingsFragment__not_muted
@@ -1047,9 +1008,7 @@ SubscriptionNotFoundBottomSheet__your_subscription_couldnt_be_restored
 SubscriptionNotFoundBottomSheet__your_subscription_recently_expired
 SubscriptionNotFoundBottomSheet__youre_signed_into_the_play_store_with_a_different_google_account
 Subscription__contact_support
-TotpRepository__authenticator
 UnifiedOnDeviceBackupsSettingsScreen__view_recovery_key
-UsernameLinkSettingsScreen__camera_needed
 UsernameLinkSettings_scan_this_qr_code
 YourInformationIsPrivateBottomSheet__signal_does_not_and_cannot
 YourInformationIsPrivateBottomSheet__signal_does_not_collect
@@ -1070,14 +1029,10 @@ donate_faq_url
 donate_url
 donation_decline_code_error_url
 google_pay_url
-install_url
 note_to_self
 ok
 pending_transfer_url
-preferences__chat_color_and_wallpaper
 preferences__donate_to_signal
-preferences__help
-preferences__incognito_keyboard_learn_more
 preferences__internal_details
 preferences__internal_preferences
 preferences__internal_stories_dialog_launcher
@@ -1094,19 +1049,15 @@ terms_and_privacy_policy_url
 verify_display_fragment__link
 ```
 
-## style (5 missing)
+## style (1 missing)
 
 ```
 Signal_DayNight_Dialog_FullScreen
-Signal_Text_BodyLarge
-Signal_Text_HeadlineMedium
-Signal_Text_TitleLarge
-Signal_Text_TitleMedium
 ```
 
 ## String and plural bodies that name their app or advertise their product
 
-Kept verbatim in this port because the keys are theirs; each body below has to be reworded at the resource stage, never carried over.
+Their keys are kept; each body below has to be reworded at the resource stage, never carried over.
 
 | key | their body |
 |---|---|
@@ -1156,5 +1107,3 @@ Kept verbatim in this port because the keys are theirs; each body below has to b
 | `YourInformationIsPrivateBottomSheet__signal_does_not_collect` | Signal does not collect or store any of your personal information when you make a donation. |
 | `app_name` | Signal |
 | `preferences__donate_to_signal` | Donate to Signal |
-
-`app_name` is among them and is read by `app/internal/InternalSettingsFragment.kt`.

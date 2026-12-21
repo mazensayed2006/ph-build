@@ -113,8 +113,8 @@ feature goes: `app/AppSettingsRepository.kt`, `app/backups/BackupStateObserver.k
 
 ## Brand, left for the res stage rather than invented
 
-- No string body was changed. `RESOURCES.md` in this directory lists all **1,037** resource keys the
-  package reads, of which **1,015** do not exist in our `android/res` yet, and quotes the **46**
+- No string body was changed. `RESOURCES.md` in this directory lists all **973** resource keys the
+  package reads, of which **968** do not exist in our `android/res` yet, and quotes the **46**
   string and plural bodies that name their app or advertise their product (Signal Secure Backups,
   "Donate to Signal", the donor badge, their `app_name`, and so on).
 - Hardcoded brand text in the code, left exactly as theirs, each one a person-visible string:
