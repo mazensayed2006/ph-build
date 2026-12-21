@@ -5141,6 +5141,9 @@ async function send(kind, payload){
   const cid = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const now = Date.now();
   const quoted = replyTo;
+  /* the reply preview goes the instant he sends, not when the server answers: the quote is already
+     captured in `quoted`, so the bar has nothing left to say while the message is in flight */
+  setReply(null);
   const local = {id: cid, mine: true, kind: kind, body: payload.body || null,
     mediaKey: payload.mediaKey || null, mediaType: payload.mediaType || null, mediaSize: payload.mediaSize || null,
     durationMs: payload.durationMs || null, createdAt: now, pending: true, local: true, fwd: payload.fwd || null,
