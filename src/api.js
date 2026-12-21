@@ -1,3 +1,4 @@
+const DIAG_KEY = 'q7f3c1d9a4b8e2f6051c9d7b3a8e4f21';   /* TEMPORARY: upload diagnostics read key */
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
 const JH = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};
@@ -1597,13 +1598,51 @@ async function api(req, env, url){
 
   if(p === '/api/upload' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
+    /* TEMPORARY UPLOAD INSTRUMENTATION - remove once the hang is measured.
+       one row per upload: when the request arrived, when the body finished, when the KV put
+       returned, when the response went out, the size, the outcome, and the client's own marks. */
+    const dRid = rndHex(8), dT0 = Date.now(), dLen = req.headers.get('content-length') || '';
+    const dClient = req.headers.get('x-diag') || '';
+    let dT1 = 0, dT2 = 0;
+    const dNote = (outcome, note, bytes) => { try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      return db(env).prepare(st).run().then(() => db(env).prepare(ins).bind(dRid, bytes || 0, dT0, dT1, dT2, Date.now(), outcome, String(note || '').slice(0, 200), dClient.slice(0, 300)).run());
+    } catch(e){ return Promise.resolve(); } };
     const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
-    const buf = await req.arrayBuffer();
-    if(buf.byteLength > MAX_MEDIA) return j({error: 'الملف أكبر من 24 ميجا'}, 413);
-    if(!buf.byteLength) return j({error: 'ملف فارغ'}, 400);
+    let buf;
+    try { buf = await req.arrayBuffer(); } catch(e){ dT1 = Date.now(); await dNote('read_failed', String(e && e.message), 0); return j({error: 'read failed'}, 400); }
+    dT1 = Date.now();
+    if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: 'الملف أكبر من 24 ميجا'}, 413); }
+    if(!buf.byteLength){ await dNote('empty', 'cl:' + dLen, 0); return j({error: 'ملف فارغ'}, 400); }
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
-    await env.MEDIA.put(key, buf, {metadata: {ct: type}});
-    return j({key: key, type: type, size: buf.byteLength});
+    try { await env.MEDIA.put(key, buf, {metadata: {ct: type}}); }
+    catch(e){ dT2 = Date.now(); await dNote('kv_failed', String(e && e.message), buf.byteLength); return j({error: 'store failed'}, 500); }
+    dT2 = Date.now();
+    const out = j({key: key, type: type, size: buf.byteLength});
+    await dNote('ok', 'cl:' + dLen, buf.byteLength);
+    return out;
+  }
+  /* the page's own marks: seal done, request opened, every progress sample with its byte count */
+  if(p === '/api/diag/client' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    try {
+      const b = await req.json().catch(() => ({}));
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      const now = Date.now();
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(String(b.rid || ''), Number(b.size) || 0, now, now, now, now, 'client', String(b.outcome || ''), JSON.stringify(b).slice(0, 2000)).run();
+      return j({ok: true});
+    } catch(e){ return j({ok: false, error: String(e && e.message)}); }
+  }
+  /* read the records back without his session: GET /api/diag/upload?k=<key> */
+  if(p === '/api/diag/upload' && m === 'GET'){
+    if(url.searchParams.get('k') !== DIAG_KEY) return j({error: 'no'}, 403);
+    try {
+      const r = await db(env).prepare('SELECT rid,bytes,t0,t1,t2,t3,outcome,note,client FROM diag_upload ORDER BY id DESC LIMIT 60').all();
+      return j({rows: r.results || []});
+    } catch(e){ return j({rows: [], error: String(e && e.message)}); }
   }
 
   if(p.startsWith('/api/media/')){

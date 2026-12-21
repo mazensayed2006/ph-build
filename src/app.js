@@ -8090,6 +8090,7 @@ async function upChunked(blob, type, onProg){
 }
 
 async function uploadBlob(blob, name){
+  const dSealT0 = performance.now();   /* TEMPORARY: seal start */
   if(EK){
     try {
       const sealed = await encBytes(await blob.arrayBuffer());
@@ -8118,14 +8119,18 @@ async function uploadBlob(blob, name){
      still while the file is moving. fetch reports no upload progress at all, which is why the ring
      used to freeze for the whole transfer. */
   upPill(true, '', 0, 0, blob.size);
+  const dT0 = performance.now(); const dEvents = [];
   try {
     const out = await new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/upload?name=' + encodeURIComponent(name || ''));
       xhr.setRequestHeader('Authorization', 'Bearer ' + state.token);
       xhr.setRequestHeader('content-type', type);
+      /* TEMPORARY: the page's own marks, so the server record and the phone record line up */
+      xhr.setRequestHeader('x-diag', 'seal:' + Math.round(dT0 - dSealT0) + ',open:' + Math.round(performance.now() - dT0));
       xhr.upload.onprogress = ev => {
         if(!ev.lengthComputable) return;
+        try { dEvents.push([Math.round(performance.now() - dT0), ev.loaded]); } catch(e){}
         upPill(true, '', ev.loaded / ev.total * 100, ev.loaded, ev.total);
         try { if(activePending) pendingSet(activePending, 'upload', ev.loaded, ev.total); } catch(e){}
       };
@@ -8137,6 +8142,11 @@ async function uploadBlob(blob, name){
       xhr.send(blob);
     });
     upPill(false);
+    /* TEMPORARY: the samples go up in one small request so the reading is on the server */
+    try {
+      fetch('/api/diag/client', {method:'POST', headers:{'Authorization':'Bearer '+state.token,'content-type':'application/json'},
+        body: JSON.stringify({rid: name || '', size: blob.size, sealMs: Math.round(dT0 - dSealT0), openMs: Math.round(dT0), outcome: 'ok', events: dEvents.slice(0, 200)})});
+    } catch(e){}
     return out;
   } catch(e){ upPill(false); throw e; }
 }
