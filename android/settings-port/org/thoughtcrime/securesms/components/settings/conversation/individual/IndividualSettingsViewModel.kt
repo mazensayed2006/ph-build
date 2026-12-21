@@ -130,7 +130,7 @@ class IndividualSettingsViewModel(
         BlockAndSpamHandler.avatarClickAction(state.recipient, state.storyViewState, repository.isStoriesFeatureEnabled())?.let { _actions.send(it) }
       }
       is IndividualSettingsEvent.BadgeClicked -> {
-        _actions.send(ConversationSettingsAction.ShowBadgeSheet(recipientId, event.badge))
+        // The badge sheet was removed on purpose with the payment screens; the tap does nothing.
       }
       IndividualSettingsEvent.HeadlineClicked -> {
         _actions.send(ConversationSettingsAction.ShowAboutSheet(state.recipient))
@@ -198,7 +198,7 @@ class IndividualSettingsViewModel(
         _actions.send(ConversationSettingsAction.OpenContactUs)
       }
       IndividualSettingsEvent.DonateClicked -> {
-        _actions.send(ConversationSettingsAction.OpenDonate)
+        // The donation checkout was removed on purpose with the payment screens; the row does nothing.
       }
       IndividualSettingsEvent.AddToAGroupClicked -> {
         val groupMembership = repository.getGroupMembership(recipientId)

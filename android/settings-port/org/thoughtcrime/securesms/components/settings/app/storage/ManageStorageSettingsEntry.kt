@@ -20,8 +20,6 @@ import org.signal.appsettings.routes.AppSettingsNavigationEvent
 import org.signal.core.ui.BottomSheetUtil
 import org.signal.core.ui.compose.CollectActions
 import org.signal.core.util.logging.Log
-import org.thoughtcrime.securesms.billing.upgrade.UpgradeToEnableOptimizedStorageSheet
-import org.thoughtcrime.securesms.billing.upgrade.UpgradeToPaidTierBottomSheet
 import org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity
 
 private val TAG = Log.tag(ManageStorageSettingsViewModel::class)
@@ -36,25 +34,11 @@ fun ManageStorageSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) 
   val viewModel: ManageStorageSettingsViewModel = viewModel { ManageStorageSettingsViewModel(parentEventEmitter = parentEventEmitter) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  DisposableEffect(activity, lifecycleOwner) {
-    val fragmentManager = activity?.supportFragmentManager
-    fragmentManager?.let {
-      UpgradeToPaidTierBottomSheet.addResultListener(it, lifecycleOwner) {
-        viewModel.onEvent(ManageStorageSettingsEvent.PaidTierUpgradeCompleted)
-      }
-    }
-    onDispose { fragmentManager?.clearFragmentResultListener(UpgradeToPaidTierBottomSheet.RESULT_KEY) }
-  }
-
   CollectActions(viewModel.actions) { action ->
     when (action) {
       ManageStorageSettingsAction.NavigateToReviewStorage -> activity?.startActivity(MediaOverviewActivity.forAll(activity))
       ManageStorageSettingsAction.ShowUpgradeToEnableOptimizedStorage -> {
-        if (activity == null) {
-          Log.w(TAG, "Unable to show the optimized storage upgrade without a FragmentActivity.")
-        } else {
-          UpgradeToEnableOptimizedStorageSheet().show(activity.supportFragmentManager, BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG)
-        }
+        // The storage upgrade sheet was removed on purpose with the payment screens; nothing to show.
       }
     }
   }
