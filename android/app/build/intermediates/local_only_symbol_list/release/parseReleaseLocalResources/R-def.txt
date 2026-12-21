@@ -1,5 +1,6 @@
 R_DEF: Internal format may change without notice
 local
+attr? playerLayoutId
 color accent
 color bg
 color ic_bg
@@ -8,9 +9,28 @@ drawable cam_flash
 drawable cam_flash_on
 drawable cam_flip
 drawable cam_gallery
+drawable cam_icon_album_plus
+drawable cam_icon_flash_auto
+drawable cam_icon_flash_off
+drawable cam_icon_flash_on
+drawable cam_icon_quality_high
+drawable cam_icon_quality_slash
+drawable cam_icon_save
+drawable cam_icon_send
+drawable cam_icon_speaker
+drawable cam_icon_speaker_slash
+drawable cam_icon_switch
+drawable cam_icon_x
+drawable cam_play
 drawable cam_shutter
 drawable ic_bg_grad
+id exo_content_frame
+id progress_bar
+id video_view
+layout media_preview_exoplayer_layout
+layout video_player
 mipmap ic_fg
 mipmap ic_launcher
 string app_name
 style AppTheme
+styleable VideoPlayer playerLayoutId

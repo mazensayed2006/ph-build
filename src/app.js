@@ -756,11 +756,79 @@ function phCoverLoad(){
   try {
     const o = JSON.parse(localStorage.getItem(PH_COVER_KEY) || 'null');
     if(!o || !o.screen) return null;
-    if(Date.now() - (o.at || 0) > 30 * 60 * 1000) return null;   /* a leave, not a new day */
+    /* a leave is not always minutes long: closing the app from the recents list kills the process
+       and he may open it again the next morning. the place he left is still the place he wants,
+       so the record lives for a week instead of half an hour. */
+    if(Date.now() - (o.at || 0) > 7 * 24 * 3600 * 1000) return null;
     return o;
   } catch(e){ return null; }
 }
 function phCoverClear(){ try { localStorage.removeItem(PH_COVER_KEY); } catch(e){} }
+/* the pause hook is a call into the page, and a process being torn down - a back press, a swipe
+   out of recents, a phone going to sleep - can take the page before that call lands. so the place
+   is also written while he is in it: as he scrolls, as the screen changes, as he types. whatever
+   ends the app, the phone already holds the last place he was actually at. */
+let phCoverTouchT = null;
+function phCoverTouch(){
+  try {
+    if(document.hidden) return;
+    const sc = state.screen;
+    /* the cover screens are not places he is in: writing the health page here would erase the
+       chat he left a second earlier */
+    if(!sc || sc === 'home' || sc === 'pin' || sc === 'auth') return;
+    clearTimeout(phCoverTouchT);
+    phCoverTouchT = setTimeout(() => {
+      try {
+        const l = $('#msgList');
+        phCoverStore({screen: state.screen, sheet: !!document.querySelector('.sheet:not(.hidden)'),
+                      scroll: (l && l.scrollTop) || 0, y: window.scrollY || 0});
+      } catch(e){}
+    }, 250);
+  } catch(e){}
+}
+/* ---------- the draft, kept on the phone ----------
+   the cover's record holds the screen and the scroll, but not what he had typed. a process kill is
+   the one leave that takes the page with it, so the words in the composer are written on the phone
+   as he types and put back when the chat comes up again. the reply he had armed is kept with them,
+   because a draft that loses its quote is not the draft he left. */
+const PH_LEFT_KEY = 'ph_left_by';   /* how the app was last left, when the page itself knew */
+const PH_DRAFT_KEY = 'ph_draft';
+let phDraftTimer = null;
+function phDraftSave(){
+  try {
+    const el = $('#textInput');
+    const text = el ? String(el.value || '') : '';
+    const rid = replyTo && replyTo.id ? replyTo.id : null;
+    if(!text && !rid){ localStorage.removeItem(PH_DRAFT_KEY); return; }
+    localStorage.setItem(PH_DRAFT_KEY, JSON.stringify({text: text, replyId: rid, at: Date.now()}));
+  } catch(e){}
+}
+function phDraftSaveSoon(){
+  clearTimeout(phDraftTimer);
+  phDraftTimer = setTimeout(phDraftSave, 120);
+}
+function phDraftLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(PH_DRAFT_KEY) || 'null');
+    if(!o) return null;
+    if(Date.now() - (o.at || 0) > 7 * 24 * 3600 * 1000) return null;   /* a week is not a draft any more */
+    return o;
+  } catch(e){ return null; }
+}
+function phDraftRestore(){
+  const o = phDraftLoad();
+  if(!o) return;
+  const el = $('#textInput');
+  if(el && o.text){
+    el.value = o.text;
+    try { el.dispatchEvent(new Event('input', {bubbles: true})); } catch(e){}
+    try { if(window.syncComposer) window.syncComposer(); else { syncInputDir(); window.autoGrow(el); } } catch(e){}
+  }
+  if(o.replyId && state.msgs && state.msgs[o.replyId]){
+    try { replyTo = state.msgs[o.replyId]; if(window.setReplyBar) setReplyBar(); } catch(e){}
+  }
+}
+
 /* TEMPORARY DIAG (comes out with the rest of the instrumentation): what the cover recorded, what
    the unlock asked for and what came back, kept on the phone and sent up so the record survives a
    page that is thrown away between the leave and the return */
@@ -810,6 +878,7 @@ window.__phPause = function(){
        nothing is closed here any more, which is what used to wipe the edit and the draft. */
     phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0, y: (window.scrollY || 0)};
     phCoverStore(phCover);
+    try { phDraftSave(); } catch(e){}   /* the composer is written on the phone on the way out too */
     phDiag('cover', {screen: s, y: phCover.y, listTop: phCover.scroll, sheet: hadSheet, hasPin: !!state.hasPin});
     setChatNative(false);
     show('home');
@@ -896,6 +965,7 @@ window.__phResume = function(){
     try { show(cov.screen); } catch(e){}
     phRestoring = false;
     phRestoreScroll(cov.scroll, cov.y);
+    try { phDraftRestore(); } catch(e){}
     /* the same clip, on the same page, with the trim and the edits he had made */
     try { edRestoreAfterReturn(); } catch(e){}
     return;
@@ -1036,8 +1106,10 @@ window.phBack = function(){
     if(selMode){ selExit(); return 'handled'; }
     const cur = state.screen;
     /* back from the chat leaves the app, exactly like a normal messenger: never the PIN or
-       sign-in screen, and never a sign-out */
-    if(cur === 'chat') return 'exit';
+       sign-in screen, and never a sign-out. the page dies with the activity, so the press leaves
+       a note on the phone: the next start hands the place back rather than opening at the newest
+       message. a swipe out of recents leaves no such note. */
+    if(cur === 'chat'){ try { localStorage.setItem(PH_LEFT_KEY, 'back'); } catch(e){} return 'exit'; }
     if(cur === 'profile'){ navSilent = true; show('chat'); navSilent = false; return 'handled'; }
     if(cur === 'manage'){ navSilent = true; show('settings'); navSilent = false; return 'handled'; }
     if(cur === 'settings' || cur === 'scan'){ navSilent = true; show('home'); navSilent = false; return 'handled'; }
@@ -1066,6 +1138,7 @@ function show(name){
   const prev = state.screen;
   if(!navSilent && prev && prev !== name) navStack.push(prev);
   state.screen = name;
+  try { phCoverTouch(); } catch(e){}
   Object.entries(SCREENS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
   const tabbar = $('#tabbar');
   if(tabbar) tabbar.classList.add('hidden');
@@ -1231,7 +1304,9 @@ async function openHidden(){
     if(!cached) { openChat(); return; }
   }
   if(state.hasPin || phPinOnPhone()){ showPin(); return; }
-  openChat();
+  /* no lock on this phone: the way in is the same hand-back the unlock does - the screen, the place
+     in the thread and the draft he left - instead of a fresh open at the newest message */
+  afterUnlock();
 }
 
 /* ---------- last scan time ---------- */
@@ -1817,14 +1892,69 @@ function syncJumpBtn(){
 /* the list is a live thing: a poll can append older pages while the cover is up, and showing the
    screen again puts it back at the top. the place he was reading is put back explicitly, twice,
    so neither the reveal nor the page that lands just after it moves him. */
+/* the place he left, held while the thread is painted under it.
+   a return repaints the list - the phone's own copy, then the server's rows - and every repaint
+   ended in pinBottom(), which is the newest message. so the place is not a one-off write: it is
+   armed, re-applied after every paint until the list can hold it, and dropped the moment his
+   finger touches the list, so it never fights him. */
+let phPlace = null;
+function phPlaceArm(top){
+  phPlace = (typeof top === 'number' && isFinite(top) && top > 0) ? {top: top, until: Date.now() + 25000, done: false} : null;
+  if(phPlace) stickBottom = false;
+  return phPlace;
+}
+function phPlaceApply(){
+  if(!phPlace) return false;
+  if(Date.now() > phPlace.until){ phPlace = null; return false; }
+  const l = $('#msgList');
+  if(!l) return false;
+  /* the list only reaches the place once it is tall enough to hold it: a phone whose thread is
+     still arriving has a list too short to scroll, and writing the place there lands at the top -
+     which is the first message. so it is written the moment it fits, and asked for again on every
+     paint until then. */
+  if(l.scrollHeight - l.clientHeight >= phPlace.top - 4){ l.scrollTop = phPlace.top; phPlace.done = true; }
+  return true;
+}
+(() => {
+  const l = $('#msgList');
+  if(!l) return;
+  const drop = () => { phPlace = null; };
+  ['touchstart','pointerdown','wheel','keydown'].forEach(ev => l.addEventListener(ev, drop, {passive: true}));
+})();
 function phRestoreScroll(top, y){
+  /* the thread is fetched after the screen is shown, so on a cold start the list is empty when the
+     place is asked for and setting it once lands at the top - which is how he came back to the
+     newest message. the place is put again as the messages arrive, until it sticks. */
+  const wanted = (typeof top === 'number' && isFinite(top) && top > 0) ? top : 0;
   const put = () => {
-    try { if(typeof top === 'number' && isFinite(top) && top > 0){ const l = $('#msgList'); if(l) l.scrollTop = top; } } catch(e){}
+    try {
+      const l = $('#msgList');
+      if(l && wanted > 0 && Math.abs(l.scrollTop - wanted) > 2 && l.scrollHeight - l.clientHeight >= wanted - 4){
+        l.scrollTop = wanted;
+      }
+    } catch(e){}
     /* the settings, the profile and the scan screens scroll the page itself, and show() used to
        send every screen to the top - so their place was lost on every return */
     try { if(typeof y === 'number' && isFinite(y) && y > 0) window.scrollTo(0, y); } catch(e){}
   };
-  put(); setTimeout(put, 120); setTimeout(put, 400);
+  put();
+  phPlaceArm(wanted);
+  const ticks = [120, 400, 900, 1600, 2600, 4000, 6000];
+  ticks.forEach((ms, i) => setTimeout(() => {
+    put();
+    if(i === ticks.length - 1 && phPlace && phPlace.done){
+      /* the place has been reached: from here the list behaves normally again, and whether new
+         messages follow the bottom is decided by where he actually is, not by where he was before
+         the leave. a place the list still cannot hold stays armed - the next paint asks again -
+         rather than being dropped and leaving him at the top of the thread. */
+      const l = $('#msgList');
+      if(l){
+        const away = l.scrollHeight - l.scrollTop - l.clientHeight;
+        stickBottom = away < 40;
+      }
+      phPlace = null;
+    }
+  }, ms));
 }
 function afterUnlock(){
   /* the record may have been lost with the page (his phone can throw the web layer away while he
@@ -1854,6 +1984,7 @@ function afterUnlock(){
     phRestoring = false;
     try { syncInputDir(); } catch(e){}
     phRestoreScroll(cov.scroll, cov.y);
+    try { phDraftRestore(); } catch(e){}
     try { edRestoreAfterReturn(); } catch(e){}
     phCoverClear();
     phDiagRestored('chat', cov);
@@ -1864,8 +1995,15 @@ function afterUnlock(){
     return;
   }
   openChat();
-  /* the thread had to be built again, but what he was editing is remembered: it goes back on top
-     of it, with its page, its edits and its trim */
+  /* a thread built from nothing opens at the newest message, by his word: after a swipe-away the
+     chat comes up at the bottom, never at the top. a back press is the exception - he pressed back
+     from the chat itself, so the place he pressed it from is the place he is handed. what he had
+     typed is still his either way, so the draft goes back in the box */
+  let byBack = false;
+  try { byBack = localStorage.getItem(PH_LEFT_KEY) === 'back'; localStorage.removeItem(PH_LEFT_KEY); } catch(e){}
+  if(byBack && cov) phRestoreScroll(cov.scroll, cov.y);
+
+  try { phDraftRestore(); } catch(e){}
   try { edRestoreAfterReturn(); } catch(e){}
   phCoverClear();
   phDiagRestored('openChat', cov);
@@ -1879,6 +2017,12 @@ function phDiagRestored(branch, cov){
   }, 700);
 }
 function openChat(){
+  /* a fresh open lands at the newest message. this is the one place it is decided, so a repaint
+     that arrives while the list is still being filled can never leave him at the top of the thread -
+     which is what a cold start did: the list was painted, the scroll event saw the top as "scrolled
+     up", and the bottom was never taken. */
+  stickBottom = true;
+  phPlace = null;
   try { tofuPaint(); } catch(e){}
   $('#sheet').classList.add('hidden');
   const peerName = state.peer && state.peer.displayName;
@@ -3116,13 +3260,22 @@ function renderWindow(total){
     .sort((a, b) => a.id - b.id);
   if(!all.length) return;
   const list = $('#msgList');
+  /* the scroll events of a repaint are not him scrolling: they used to be read as "he scrolled up"
+     the moment the list was emptied, which cancelled the bottom for the whole session */
+  phPainting = true;
+  const keep = (!phPlace && !stickBottom) ? anchorOf(list) : null;
   list.innerHTML = '';
   list.dataset.day = '';
   const n = Math.min(all.length, Math.max(80, winCount));
   const slice = all.slice(-n);
   rendering = true;
   try { slice.forEach(m => addMsg(m, false)); } finally { rendering = false; }
-  pinBottom();
+  /* a return is mid-restore: the list is being painted under the place he left, so the bottom is
+     not where it goes */
+  if(phPlace){ phPlaceApply(); syncJumpBtn(); }
+  else if(stickBottom){ pinBottom(); }
+  else if(keep){ restoreAnchor(list, keep, 0); }
+  requestAnimationFrame(() => { phPainting = false; });
 }
 let olderBusy = false;
 /* Signal keeps the item under the top edge pinned while older pages come in
@@ -3195,9 +3348,10 @@ async function showOlder(){
     olderBusy = false;
   }
 }
+let phPainting = false;
 document.addEventListener('scroll', e => {
   const list = e.target;
-  if(list && list.id === 'msgList'){
+  if(list && list.id === 'msgList' && !phPainting){
     const away = list.scrollHeight - list.scrollTop - list.clientHeight;
     if(away > 200) stickBottom = false;
     if(away < 40) stickBottom = true;
@@ -3205,7 +3359,9 @@ document.addEventListener('scroll', e => {
   if(list && list.id === 'msgList' && list.scrollTop < 300 && !olderBusy){
     showOlder();
   }
+  if(list && list.id === 'msgList'){ try { phCoverTouch(); } catch(e){} }
 }, true);
+window.addEventListener('scroll', () => { try { phCoverTouch(); } catch(e){} }, {passive: true});
 
 /* ---------- keep every picture, voice note, video and file on the phone ----------
    each one is downloaded exactly once and then served from the phone's own cache; a slow background
@@ -4137,7 +4293,8 @@ function addMsg(m, animate){
   cacheMsgs();
   try { refreshProfileData(); } catch(e){}
   try { syncJumpBtn(); } catch(e){}
-  if(animate && stickBottom){ list.scrollTop = list.scrollHeight; }
+  if(phPlace){ phPlaceApply(); }
+  else if(animate && stickBottom){ list.scrollTop = list.scrollHeight; }
 }
 
 /* ---------- search inside the chat, like WhatsApp: hits, up/down, jump + highlight ---------- */
@@ -4981,6 +5138,8 @@ $('#sendBtn').addEventListener('click', sendText);
   b.addEventListener('mousedown', e => { e.preventDefault(); });
 });
 $('#textInput').addEventListener('focus', () => { try { if(!$('#textInput').value) syncInputDir(); } catch(e){} });
+/* every keystroke is a draft on the phone, so a process kill cannot take it */
+$('#textInput').addEventListener('input', phDraftSaveSoon);
 $('#textInput').addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendText(); }
 });
@@ -4989,6 +5148,7 @@ function sendText(){
   const v = inp.value.trim();
   if(!v) return;
   inp.value = '';
+  try { phDraftSave(); } catch(e){}
   try { if(window.syncComposer) window.syncComposer(); else { syncInputDir(); window.autoGrow(inp); } } catch(e){}
   send('text', {body: v});
   /* sending must not take the keyboard away: the box stays focused and ready for the next line */

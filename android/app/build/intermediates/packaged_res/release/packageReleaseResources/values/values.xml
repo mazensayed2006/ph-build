@@ -11,4 +11,7 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <declare-styleable name="VideoPlayer">
+        <attr format="dimension" name="playerLayoutId"/>
+    </declare-styleable>
 </resources>
