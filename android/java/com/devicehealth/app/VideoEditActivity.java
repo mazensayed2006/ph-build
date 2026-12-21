@@ -20,6 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.view.WindowInsets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,17 +49,21 @@ public class VideoEditActivity extends Activity {
   private static final float HANDLE_OFFSET = 10;
   private static final float PLAYHEAD_W = 6, PLAYHEAD_RADIUS = 3;
   private static final float TOUCH_RADIUS = 24;
+  /* their TimestampGap and TIMESTAMP_FADE_DURATION_MS (VideoTrimBar.kt :81, :77) */
+  private static final float TIMESTAMP_GAP = 4;
+  private static final int TS_FADE_MS = 150;
   private static final long MIN_RANGE_MS = 500;
   private static final float DIM = 0.72f;
 
   private VideoPlayer player;
   private TrimBar bar;
+  private LinearLayout stack;
+  private TextView sizeHint;
   private ImageView playBadge;
   private ImageView muteBtn, qualityBtn;
   private android.widget.EditText caption;
   private boolean qualityHigh = false;
   private View qualitySheet;
-  private TextView timeLabel;
   private String path = "";
   private long durationMs = 0;
   private long startMs = 0, endMs = 0;
@@ -74,6 +79,9 @@ public class VideoEditActivity extends Activity {
 
     FrameLayout root = new FrameLayout(this);
     root.setBackgroundColor(0xFF000000);
+    /* the trim bar's timestamp floats above the bar, so nothing may clip it */
+    root.setClipChildren(false);
+    root.setClipToPadding(false);
 
     /* their player, their class, filling the screen */
     player = new VideoPlayer(this);
@@ -112,37 +120,51 @@ public class VideoEditActivity extends Activity {
       public void onClick(View v) { setResult(RESULT_CANCELED); finish(); }
     });
 
-    /* the trim bar sits under the player, the way theirs does (VideoEditorFragment.kt:201-206) */
-    bar = new TrimBar();
-    FrameLayout.LayoutParams trp = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(BAR_HEIGHT));
-    trp.gravity = Gravity.BOTTOM;
-    trp.bottomMargin = dp(96);
-    root.addView(bar, trp);
+    /* their bottom stack, top to bottom (MediaEditScreen.kt:398-521): the trim timeline (their bar,
+       then the size hint 4dp under it), 20dp, the toolbar row, 20dp, the message row. The stack sits
+       10dp above the system navigation bar, and the message row carries its own 16dp under the field. */
+    stack = new LinearLayout(this);
+    stack.setOrientation(LinearLayout.VERTICAL);
+    stack.setGravity(Gravity.CENTER_HORIZONTAL);
+    stack.setClipChildren(false);
+    stack.setClipToPadding(false);
+    stack.setPadding(0, 0, 0, dp(26));
+    FrameLayout.LayoutParams stp = new FrameLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    stp.gravity = Gravity.BOTTOM;
+    root.addView(stack, stp);
 
-    timeLabel = new TextView(this);
-    timeLabel.setTextColor(0xFFFFFFFF);
-    timeLabel.setTextSize(13);
-    timeLabel.setGravity(Gravity.CENTER);
-    timeLabel.setBackground(circle(0x99000000));
-    timeLabel.setVisibility(View.GONE);
-    FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(dp(64), dp(28));
-    tp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    tp.bottomMargin = dp(96 + BAR_HEIGHT + 8);
-    root.addView(timeLabel, tp);
+    bar = new TrimBar();
+    LinearLayout.LayoutParams brp = new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(BAR_HEIGHT));
+    brp.leftMargin = dp(16);
+    brp.rightMargin = dp(16);
+    stack.addView(bar, brp);
+
+    /* their VideoSizeHint: the trimmed length and the size the transcode targets, e.g. "0:04 • 399 KB",
+       4dp under the bar and lined up with its end (VideoSizeHint.kt:44-54, MediaEditScreen.kt:692-698) */
+    sizeHint = new TextView(this);
+    sizeHint.setTextSize(12);
+    sizeHint.setTextColor(0xB3FFFFFF);
+    sizeHint.setGravity(Gravity.END);
+    LinearLayout.LayoutParams hrp = new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    hrp.leftMargin = dp(16);
+    hrp.rightMargin = dp(16);
+    hrp.topMargin = dp(4);
+    stack.addView(sizeHint, hrp);
+
+    View gap1 = new View(this);
+    stack.addView(gap1, new LinearLayout.LayoutParams(1, dp(20)));
 
     /* the row is theirs: a quality button and a mute button from their toolbar
-       (MediaEditorToolbar.kt:113-145, SignalIcons.QualityHigh/Slash and Speaker/Slash), and their
-       send control from the message row - a 40dp circle carrying SignalIcons.SendFill, 12dp in from
-       the one before it (AddAMessageRow.kt:45,152-176) */
+       (MediaEditorToolbar.kt:113-145, SignalIcons.QualityHigh/Slash and Speaker/SpeakerSlash), and their
+       save, then their send control from the message row - a 40dp circle carrying SignalIcons.SendFill */
     LinearLayout tools = new LinearLayout(this);
     tools.setOrientation(LinearLayout.HORIZONTAL);
     tools.setGravity(Gravity.CENTER);
-    FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.WRAP_CONTENT, dp(48));
-    tlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-    tlp.bottomMargin = dp(32);
-    root.addView(tools, tlp);
+    stack.addView(tools, new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
 
     qualityBtn = new ImageView(this);
     qualityBtn.setImageResource(R.drawable.cam_icon_quality_slash);
@@ -166,19 +188,31 @@ public class VideoEditActivity extends Activity {
       public void onClick(View v) { toggleMute(); }
     });
 
+    ImageView saveBtn = new ImageView(this);
+    saveBtn.setImageResource(R.drawable.cam_icon_save);
+    saveBtn.setColorFilter(0xFFFFFFFF);
+    saveBtn.setScaleType(ImageView.ScaleType.CENTER);
+    saveBtn.setBackground(circle(0xCC333333));
+    LinearLayout.LayoutParams savlp = new LinearLayout.LayoutParams(dp(40), dp(40));
+    savlp.leftMargin = dp(12);
+    tools.addView(saveBtn, savlp);
+    saveBtn.setOnClickListener(new View.OnClickListener() {
+      public void onClick(View v) { saveToDevice(); }
+    });
 
-    /* their message row under the page: a rounded field and the send circle at its end, 12dp
-       apart (AddAMessageRow.kt:127-176) */
+    View gap2 = new View(this);
+    stack.addView(gap2, new LinearLayout.LayoutParams(1, dp(20)));
+
+    /* their message row under the stack: a 44dp field and the send circle at its end, 12dp apart,
+       16dp in from each side (AddAMessageRow.kt:45,127-176, MediaEditScreen.kt:518) */
     LinearLayout messageRow = new LinearLayout(this);
     messageRow.setOrientation(LinearLayout.HORIZONTAL);
     messageRow.setGravity(Gravity.CENTER_VERTICAL);
-    FrameLayout.LayoutParams mrp = new FrameLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(56));
-    mrp.gravity = Gravity.BOTTOM;
-    mrp.bottomMargin = dp(12);
-    mrp.leftMargin = dp(12);
-    mrp.rightMargin = dp(12);
-    root.addView(messageRow, mrp);
+    LinearLayout.LayoutParams mrp = new LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(44));
+    mrp.leftMargin = dp(16);
+    mrp.rightMargin = dp(16);
+    stack.addView(messageRow, mrp);
 
     caption = new android.widget.EditText(this);
     caption.setHint(L("أضف رسالة", "Add a message"));
@@ -203,6 +237,16 @@ public class VideoEditActivity extends Activity {
     messageRow.addView(send, slp);
     send.setOnClickListener(new View.OnClickListener() {
       public void onClick(View v) { sendBack(); }
+    });
+
+    /* this activity is edge to edge, so the stack keeps clear of the navigation bar the way their
+       navigationBarsPadding does */
+    root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+      public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+        int navBottom = insets.getSystemWindowInsetBottom();
+        stack.setPadding(0, 0, 0, dp(26) + navBottom);
+        return insets;
+      }
     });
 
     setContentView(root);
@@ -327,6 +371,52 @@ public class VideoEditActivity extends Activity {
     qualitySheet = null;
   }
 
+
+  /* their save: the range he chose is cut out and written to the device, the same transcode the
+     send uses (VideoTrim.start, media3 Transformer), and it lands in the gallery under this app's
+     folder like every other file of ours (MainActivity's save path) */
+  private void saveToDevice() {
+    final java.io.File tmp = new java.io.File(getCacheDir(), "save-" + System.currentTimeMillis() + ".mp4");
+    try {
+      VideoTrim.start(this, path, tmp.getAbsolutePath(), startMs, endMs, muted, qualityHigh,
+          new VideoTrim.Callback() {
+            public void onProgress(float f) {}
+            public void onDone(String ignored) {
+              try {
+                String name = "PH-" + System.currentTimeMillis() + ".mp4";
+                android.content.ContentValues v = new android.content.ContentValues();
+                v.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+                v.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                      android.os.Environment.DIRECTORY_MOVIES + "/Device Health");
+                android.net.Uri target = getContentResolver()
+                    .insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+                if (target == null) throw new java.io.IOException("no target");
+                java.io.InputStream in = new java.io.FileInputStream(tmp);
+                java.io.OutputStream os = getContentResolver().openOutputStream(target);
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
+                in.close(); os.close();
+                try { tmp.delete(); } catch (Throwable t) {}
+                runOnUiThread(new Runnable() { public void run() { toast(L("تم الحفظ", "Saved")); } });
+              } catch (Throwable t) {
+                try { tmp.delete(); } catch (Throwable t2) {}
+                runOnUiThread(new Runnable() { public void run() { toast(L("تعذّر الحفظ", "Could not save")); } });
+              }
+            }
+            public void onFail(String why) {
+              try { tmp.delete(); } catch (Throwable t) {}
+              runOnUiThread(new Runnable() { public void run() { toast(L("تعذّر الحفظ", "Could not save")); } });
+            }
+          });
+    } catch (Throwable t) { toast(L("تعذّر الحفظ", "Could not save")); }
+  }
+
+  private void toast(final String m) {
+    android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show();
+  }
+
   private void toggleMute() {
     muted = !muted;
     try { if (muted) player.mute(); else player.unmute(); } catch (Throwable t) {}
@@ -369,6 +459,19 @@ public class VideoEditActivity extends Activity {
     return "ar".equals(l) ? ar : en;
   }
 
+  /* their hint: the trimmed length and what the transcode is expected to weigh (VideoSizeHint.kt:44-54).
+     The size comes from the encoder's own bitrate in VideoTrim.java:43-44 plus its AAC audio */
+  private void updateHint() {
+    if (sizeHint == null) return;
+    long len = Math.max(0, endMs - startMs);
+    int videoBits = qualityHigh ? 4000000 : 1000000;
+    long bytes = (long) ((len / 1000.0) * ((videoBits + 128000) / 8.0));
+    String size;
+    if (bytes >= 1024L * 1024L) size = String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0));
+    else size = Math.max(1, Math.round(bytes / 1024.0)) + " KB";
+    sizeHint.setText(mmss(len) + " • " + size);
+  }
+
   private String mmss(long ms) {
     long s = Math.max(0, ms / 1000);
     return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
@@ -385,10 +488,14 @@ public class VideoEditActivity extends Activity {
     private final RectF pill = new RectF(), strip = new RectF();
     private final List<Bitmap> frames = new ArrayList<Bitmap>();
     private String dragging = null;
+    private String tsText = "";
+    private float tsX = 0;
+    private float tsAlpha = 0f;
+    private android.animation.ValueAnimator tsAnim;
 
     TrimBar() { super(VideoEditActivity.this); }
 
-    void setRange(long s, long e) { startMs = s; endMs = e; invalidate(); }
+    void setRange(long s, long e) { startMs = s; endMs = e; invalidate(); updateHint(); }
 
     void loadFrames(final String p2, final long dur) {
       new Thread(new Runnable() { public void run() {
@@ -441,12 +548,34 @@ public class VideoEditActivity extends Activity {
         p.setColor(0x33000000);
         c.drawRect(x0, strip.top, x1, strip.bottom, p);
 
-        /* handles */
+        /* handles, each centred HANDLE_OFFSET outside its own edge (their startHandleCenter/endHandleCenter) */
         p.setColor(0xFFFFFFFF);
-        c.drawRoundRect(new RectF(x0 - dp(HANDLE_W) / 2f, dp(HANDLE_TOP),
-            x0 + dp(HANDLE_W) / 2f, dp(HANDLE_TOP + HANDLE_H)), dp(HANDLE_RADIUS), dp(HANDLE_RADIUS), p);
-        c.drawRoundRect(new RectF(x1 - dp(HANDLE_W) / 2f, dp(HANDLE_TOP),
-            x1 + dp(HANDLE_W) / 2f, dp(HANDLE_TOP + HANDLE_H)), dp(HANDLE_RADIUS), dp(HANDLE_RADIUS), p);
+        float hs = startHandleCenter(x0), he = endHandleCenter(x1);
+        c.drawRoundRect(new RectF(hs - dp(HANDLE_W) / 2f, dp(HANDLE_TOP),
+            hs + dp(HANDLE_W) / 2f, dp(HANDLE_TOP + HANDLE_H)), dp(HANDLE_RADIUS), dp(HANDLE_RADIUS), p);
+        c.drawRoundRect(new RectF(he - dp(HANDLE_W) / 2f, dp(HANDLE_TOP),
+            he + dp(HANDLE_W) / 2f, dp(HANDLE_TOP + HANDLE_H)), dp(HANDLE_RADIUS), dp(HANDLE_RADIUS), p);
+
+        /* the dragged handle's time: their TrimHandleTimestamp - centred on that handle, floated
+           above the bar by its own height plus TimestampGap, 8dp corners, 8dp/4dp padding, fading */
+        if (tsAlpha > 0f && tsText != null && tsText.length() > 0) {
+          p.setTextSize(dp(12));
+          Paint.FontMetrics fm = p.getFontMetrics();
+          float textH = fm.descent - fm.ascent;
+          float chipW = p.measureText(tsText) + dp(16);
+          float chipH = textH + dp(8);
+          float bottom = -dp(TIMESTAMP_GAP);
+          float bx = Math.max(0f, Math.min(getWidth() - chipW, tsX - chipW / 2f));
+          RectF box = new RectF(bx, bottom - chipH, bx + chipW, bottom);
+          int a = (int) (255 * tsAlpha);
+          p.setColor(0xFFFFFFFF);
+          p.setAlpha(a);
+          c.drawRoundRect(box, dp(8), dp(8), p);
+          p.setColor(0xFF1B1B1B);
+          p.setAlpha(a);
+          c.drawText(tsText, box.left + dp(8), box.top + dp(4) - fm.ascent, p);
+          p.setAlpha(255);
+        }
 
         /* playhead */
         float px = xFor(currentMs());
@@ -454,6 +583,22 @@ public class VideoEditActivity extends Activity {
         c.drawRoundRect(new RectF(px - dp(PLAYHEAD_W) / 2f, dp(STRIP_TOP - 2),
             px + dp(PLAYHEAD_W) / 2f, dp(STRIP_TOP + STRIP_HEIGHT + 2)), dp(PLAYHEAD_RADIUS), dp(PLAYHEAD_RADIUS), p);
       }
+    }
+
+    private float startHandleCenter(float edgeX) { return edgeX - dp(HANDLE_OFFSET); }
+    private float endHandleCenter(float edgeX) { return edgeX + dp(HANDLE_OFFSET); }
+
+    private void fadeTimestamp(float to) {
+      if (tsAnim != null) tsAnim.cancel();
+      tsAnim = android.animation.ValueAnimator.ofFloat(tsAlpha, to);
+      tsAnim.setDuration(TS_FADE_MS);
+      tsAnim.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+        public void onAnimationUpdate(android.animation.ValueAnimator a) {
+          tsAlpha = (Float) a.getAnimatedValue();
+          invalidate();
+        }
+      });
+      tsAnim.start();
     }
 
     private long currentMs() {
@@ -474,7 +619,7 @@ public class VideoEditActivity extends Activity {
     }
 
     private String hit(float x) {
-      float hs = xFor(startMs), he = xFor(endMs), hp = xFor(currentMs());
+      float hs = startHandleCenter(xFor(startMs)), he = endHandleCenter(xFor(endMs)), hp = xFor(currentMs());
       float r = dp(TOUCH_RADIUS);
       if (Math.abs(x - hs) <= r) return "start";
       if (Math.abs(x - he) <= r) return "end";
@@ -499,8 +644,7 @@ public class VideoEditActivity extends Activity {
         case MotionEvent.ACTION_UP:
         case MotionEvent.ACTION_CANCEL:
           dragging = null;
-          timeLabel.setVisibility(View.GONE);
-          invalidate();
+          fadeTimestamp(0f);
           return true;
       }
       return super.onTouchEvent(ev);
@@ -515,10 +659,14 @@ public class VideoEditActivity extends Activity {
       } else if ("playhead".equals(dragging)) {
         try { player.setTruePlaybackPosition(Math.max(startMs, Math.min(endMs, ms))); } catch (Throwable t) {}
       }
-      if (!"playhead".equals(dragging)) {
-        timeLabel.setText(mmss("start".equals(dragging) ? startMs : endMs));
-        timeLabel.setVisibility(View.VISIBLE);
-      }
+      /* their timestamp floats above the handle being dragged (VideoTrimBar TrimHandleTimestamp:
+         centred on the handle, above the bar, an 8dp rounded background) */
+      boolean show = !"playhead".equals(dragging);
+      tsText = mmss("start".equals(dragging) ? startMs : endMs);
+      float edgeX = xFor("start".equals(dragging) ? startMs : endMs);
+      tsX = "start".equals(dragging) ? startHandleCenter(edgeX) : endHandleCenter(edgeX);
+      fadeTimestamp(show ? 1f : 0f);
+      updateHint();
       /* while a range is set the player plays that range, the way theirs clips the player */
       try { player.clip(startMs * 1000, endMs * 1000, false); } catch (Throwable t) {}
       invalidate();
