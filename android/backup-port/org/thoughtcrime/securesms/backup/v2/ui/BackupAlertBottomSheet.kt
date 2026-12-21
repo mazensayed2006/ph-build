@@ -44,7 +44,6 @@ import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.core.util.PlayStoreUtil
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
-import org.thoughtcrime.securesms.billing.launchManageBackupsSubscription
 import org.thoughtcrime.securesms.components.contactsupport.ContactSupportDialogFragment
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.jobs.BackupMessagesJob
@@ -64,11 +63,8 @@ class BackupAlertBottomSheet : ComposeBottomSheetDialogFragment() {
 
     @JvmStatic
     fun create(backupAlert: BackupAlert): DialogFragment {
-      return if (backupAlert is BackupAlert.MediaBackupsAreOff) {
-        MediaBackupsAreOffBottomSheet()
-      } else {
-        BackupAlertBottomSheet()
-      }.apply {
+      // The paid media-backup upsell was removed on purpose: every alert renders as the plain sheet.
+      return BackupAlertBottomSheet().apply {
         arguments = bundleOf(ARG_ALERT to backupAlert)
       }
     }
@@ -95,8 +91,8 @@ class BackupAlertBottomSheet : ComposeBottomSheetDialogFragment() {
         startActivity(AppSettingsActivity.remoteBackups(requireContext()))
       }
 
-      BackupAlert.FailedToRenew -> launchManageBackupsSubscription()
-      is BackupAlert.MediaBackupsAreOff -> error("Use MediaBackupsAreOffBottomSheet instead.")
+      BackupAlert.FailedToRenew -> startActivity(AppSettingsActivity.remoteBackups(requireContext()))
+      is BackupAlert.MediaBackupsAreOff -> startActivity(AppSettingsActivity.remoteBackups(requireContext()))
 
       is BackupAlert.DownloadYourBackupData -> {
         performFullMediaDownload()
@@ -121,7 +117,7 @@ class BackupAlertBottomSheet : ComposeBottomSheetDialogFragment() {
       BackupAlert.ExpiredAndDowngraded -> Unit
       is BackupAlert.CouldNotCompleteBackup -> Unit
       BackupAlert.FailedToRenew -> Unit
-      is BackupAlert.MediaBackupsAreOff -> error("Use MediaBackupsAreOffBottomSheet instead.")
+      is BackupAlert.MediaBackupsAreOff -> Unit
       is BackupAlert.DownloadYourBackupData -> Unit
       is BackupAlert.DiskFull -> {
         displaySkipRestoreDialog()
@@ -191,7 +187,7 @@ private fun AlertContainer(
 @Composable
 private fun AlertIcon(backupAlert: BackupAlert) {
   when (backupAlert) {
-    is BackupAlert.MediaBackupsAreOff -> error("Use MediaBackupsAreOffBottomSheet instead.")
+    is BackupAlert.MediaBackupsAreOff -> BackupAlertImage()
     BackupAlert.FailedToRenew, BackupAlert.ExpiredAndDowngraded -> {
       BackupAlertImage()
     }
@@ -215,7 +211,7 @@ private fun Body(backupAlert: BackupAlert) {
     is BackupAlert.DiskFull -> DiskFullBody(requiredSpace = alert.requiredSpace)
     BackupAlert.BackupFailed -> BackupFailedBody()
     BackupAlert.CouldNotRedeemBackup -> CouldNotRedeemBackup()
-    is BackupAlert.MediaBackupsAreOff -> error("Use MediaBackupsAreOffBottomSheet instead.")
+    is BackupAlert.MediaBackupsAreOff -> BackupFailedBody()
     BackupAlert.ExpiredAndDowngraded -> SubscriptionExpired()
   }
 }
@@ -355,7 +351,7 @@ private fun BackupFailedBody() {
 private fun rememberBackupsIconColors(backupAlert: BackupAlert): BackupsIconColors {
   return remember(backupAlert) {
     when (backupAlert) {
-      BackupAlert.ExpiredAndDowngraded, BackupAlert.FailedToRenew, is BackupAlert.MediaBackupsAreOff -> error("Not icon-based options.")
+      BackupAlert.ExpiredAndDowngraded, BackupAlert.FailedToRenew, is BackupAlert.MediaBackupsAreOff -> BackupsIconColors.Warning
       is BackupAlert.CouldNotCompleteBackup, BackupAlert.BackupFailed, is BackupAlert.DiskFull, BackupAlert.CouldNotRedeemBackup -> BackupsIconColors.Warning
       is BackupAlert.DownloadYourBackupData -> BackupsIconColors.Error
     }
@@ -367,7 +363,7 @@ private fun titleString(backupAlert: BackupAlert): String {
   return when (backupAlert) {
     is BackupAlert.CouldNotCompleteBackup -> stringResource(R.string.BackupAlertBottomSheet__couldnt_complete_backup)
     BackupAlert.FailedToRenew -> stringResource(R.string.BackupAlertBottomSheet__your_backups_subscription_failed_to_renew)
-    is BackupAlert.MediaBackupsAreOff -> error("Use MediaBackupsAreOffBottomSheet instead.")
+    is BackupAlert.MediaBackupsAreOff -> stringResource(R.string.BackupAlertBottomSheet__couldnt_complete_backup)
     is BackupAlert.DownloadYourBackupData -> {
       if (backupAlert.isLastDay) {
         stringResource(R.string.BackupAlertBottomSheet__download_your_backup_data_today)
@@ -391,7 +387,7 @@ private fun rememberPrimaryAction(
   val label = when (backupAlert) {
     is BackupAlert.CouldNotCompleteBackup -> stringResource(R.string.BackupAlertBottomSheet__back_up_now)
     BackupAlert.FailedToRenew -> stringResource(R.string.BackupAlertBottomSheet__manage_subscription)
-    is BackupAlert.MediaBackupsAreOff -> error("Not supported.")
+    is BackupAlert.MediaBackupsAreOff -> stringResource(R.string.BackupAlertBottomSheet__back_up_now)
     is BackupAlert.DownloadYourBackupData -> stringResource(R.string.BackupAlertBottomSheet__download_backup_now)
     is BackupAlert.DiskFull -> stringResource(R.string.BackupAlertBottomSheet__got_it)
     is BackupAlert.BackupFailed -> stringResource(R.string.BackupAlertBottomSheet__check_for_update)
@@ -415,7 +411,7 @@ private fun rememberSecondaryAction(
   val labelResource = when (backupAlert) {
     is BackupAlert.CouldNotCompleteBackup -> R.string.BackupAlertBottomSheet__try_later
     BackupAlert.FailedToRenew, BackupAlert.ExpiredAndDowngraded -> R.string.BackupAlertBottomSheet__not_now
-    is BackupAlert.MediaBackupsAreOff -> error("Not supported.")
+    is BackupAlert.MediaBackupsAreOff -> R.string.BackupAlertBottomSheet__try_later
     is BackupAlert.DownloadYourBackupData -> R.string.BackupAlertBottomSheet__dont_download_backup
     is BackupAlert.DiskFull -> R.string.BackupAlertBottomSheet__skip_restore
     is BackupAlert.BackupFailed -> R.string.BackupAlertBottomSheet__contact_support

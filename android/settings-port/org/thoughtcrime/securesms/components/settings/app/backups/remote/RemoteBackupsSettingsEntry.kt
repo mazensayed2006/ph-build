@@ -28,9 +28,7 @@ import org.thoughtcrime.securesms.backup.ArchiveUploadProgress
 import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlert
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlertBottomSheet
-import org.thoughtcrime.securesms.billing.launchManageBackupsSubscription
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.components.settings.app.subscription.MessageBackupsCheckoutLauncher.rememberBackupsCheckoutLauncher
 import org.thoughtcrime.securesms.help.HelpFragment
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher
@@ -66,14 +64,9 @@ fun RemoteBackupsSettingsEntry(
     viewModel.requestSnackbar(RemoteBackupsSettingsState.Snackbar.AEP_KEY_ROTATED)
   }
 
-  val checkoutLauncher = rememberBackupsCheckoutLauncher { backUpLater ->
-    if (backUpLater) {
-      viewModel.requestSnackbar(RemoteBackupsSettingsState.Snackbar.BACKUP_WILL_BE_CREATED_OVERNIGHT)
-    }
-  }
-
-  val callbacks = remember(activity, viewModel, checkoutLauncher, scope, forQuickRestore, parentEventEmitter) {
-    EntryCallbacks(activity, viewModel, checkoutLauncher, scope, forQuickRestore, parentEventEmitter)
+  // The paid backup checkout was removed on purpose: the same controls now start the free backup.
+  val callbacks = remember(activity, viewModel, scope, forQuickRestore, parentEventEmitter) {
+    EntryCallbacks(activity, viewModel, scope, forQuickRestore, parentEventEmitter)
   }
 
   RemoteBackupsSettingsContent(
@@ -89,7 +82,6 @@ fun RemoteBackupsSettingsEntry(
 private class EntryCallbacks(
   private val activity: FragmentActivity,
   private val viewModel: RemoteBackupsSettingsViewModel,
-  private val checkoutLauncher: ActivityResultLauncher<MessageBackupTier?>,
   private val scope: CoroutineScope,
   private val forQuickRestore: Boolean,
   private val parentEventEmitter: (AppSettingsNavigationEvent) -> Unit
@@ -101,13 +93,13 @@ private class EntryCallbacks(
 
   override fun onBackupTypeActionClick(tier: MessageBackupTier) {
     when (tier) {
-      MessageBackupTier.FREE -> checkoutLauncher.launch(MessageBackupTier.PAID)
-      MessageBackupTier.PAID -> scope.launch { launchManageBackupsSubscription(activity) }
+      MessageBackupTier.FREE -> viewModel.onBackupNowClick(forQuickRestore)
+      MessageBackupTier.PAID -> Unit
     }
   }
 
   override fun onLaunchBackupsCheckoutFlow() {
-    checkoutLauncher.launch(null)
+    viewModel.onBackupNowClick(forQuickRestore)
   }
 
   override fun onBackUpUsingCellularClick(canUseCellular: Boolean) {
@@ -167,7 +159,7 @@ private class EntryCallbacks(
   }
 
   override fun onRenewLostSubscription() {
-    checkoutLauncher.launch(MessageBackupTier.PAID)
+    // There is no paid backup tier to renew; the row is left inert on purpose.
   }
 
   override fun onCancelUploadClick() {

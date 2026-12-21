@@ -5,7 +5,6 @@
 
 package org.thoughtcrime.securesms.backup.v2.ui.subscription
 
-import android.app.Activity
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -48,7 +47,6 @@ import com.devicehealth.app.R
 import org.thoughtcrime.securesms.backup.DeletionState
 import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
 import org.thoughtcrime.securesms.components.settings.app.account.signallogin.SignalLoginViewDetailsAction
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.InAppPaymentCheckoutDelegate
 import org.thoughtcrime.securesms.compose.Nav
 import org.thoughtcrime.securesms.database.InAppPaymentTable
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -59,7 +57,7 @@ import org.signal.signallogin.R as SignalLoginR
 /**
  * Handles the selection, payment, and changing of a user's backup tier.
  */
-class MessageBackupsFlowFragment : ComposeFragment(), InAppPaymentCheckoutDelegate.ErrorHandlerCallback {
+class MessageBackupsFlowFragment : ComposeFragment() {
 
   companion object {
 
@@ -103,17 +101,7 @@ class MessageBackupsFlowFragment : ComposeFragment(), InAppPaymentCheckoutDelega
     }
   }
 
-  private val errorHandler = InAppPaymentCheckoutDelegate.ErrorHandler()
-
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-    errorHandler.attach(
-      fragment = this,
-      errorHandlerCallback = this,
-      inAppPaymentIdSource = viewModel.stateFlow.asFlowable()
-        .filter { it.inAppPayment != null }
-        .map { it.inAppPayment!!.id }
-    )
-
     viewLifecycleOwner.lifecycleScope.launch(SignalDispatchers.Main) {
       repeatOnLifecycle(Lifecycle.State.RESUMED) {
         viewModel.deletionState.collectLatest {
@@ -330,7 +318,7 @@ class MessageBackupsFlowFragment : ComposeFragment(), InAppPaymentCheckoutDelega
         MessageBackupsStage.CANCEL -> requireActivity().finishAfterTransition()
         MessageBackupsStage.CHECKOUT_SHEET -> AppDependencies.billingApi.launchBillingFlow(requireActivity())
         MessageBackupsStage.COMPLETED -> {
-          requireActivity().setResult(Activity.RESULT_OK, MessageBackupsCheckoutActivity.createResultData())
+          // The paid backup checkout was removed on purpose; there is no checkout result to hand back.
           requireActivity().finishAfterTransition()
         }
 
@@ -370,9 +358,7 @@ class MessageBackupsFlowFragment : ComposeFragment(), InAppPaymentCheckoutDelega
     }
   }
 
-  override fun onUserLaunchedAnExternalApplication() = error("Not supported by this fragment.")
 
-  override fun navigateToDonationPending(inAppPayment: InAppPaymentTable.InAppPayment) = error("Not supported by this fragment.")
   override fun exitCheckoutFlow() {
     requireActivity().finishAfterTransition()
   }

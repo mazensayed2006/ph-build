@@ -12,12 +12,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.signal.appsettings.routes.AppSettingsNavigationEvent
+import org.signal.appsettings.routes.AppSettingsRoute
 import org.signal.core.ui.compose.CollectActions
-import org.thoughtcrime.securesms.components.settings.app.subscription.MessageBackupsCheckoutLauncher.rememberBackupsCheckoutLauncher
 import org.thoughtcrime.securesms.util.CommunicationActions
 
 /**
- * Top-level backups settings, wired to its view model and to the checkout flow it can start.
+ * Top-level backups settings, wired to its view model. The paid checkout it used to start was removed
+ * on purpose, so the backups row opens the backup screen instead.
  */
 @Composable
 fun BackupsSettingsEntry(
@@ -34,13 +35,12 @@ fun BackupsSettingsEntry(
   }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  val checkoutLauncher = rememberBackupsCheckoutLauncher {
-    viewModel.onEvent(BackupsSettingsEvent.CheckoutCompleted)
-  }
-
   CollectActions(viewModel.actions) { action ->
     when (action) {
-      BackupsSettingsAction.LaunchCheckout -> checkoutLauncher.launch(null)
+      BackupsSettingsAction.LaunchCheckout -> {
+        // The paid checkout was removed on purpose: the row opens the backup screen, which backs up for free.
+        parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
+      }
       is BackupsSettingsAction.OpenSupportArticle -> CommunicationActions.openBrowserLink(context, action.url)
     }
   }

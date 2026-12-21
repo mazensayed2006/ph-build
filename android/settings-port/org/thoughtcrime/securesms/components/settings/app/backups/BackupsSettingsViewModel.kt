@@ -84,9 +84,10 @@ class BackupsSettingsViewModel(
       viewModelScope.launch { repository.refreshBackupFileTimestamp() }
     }
 
+    // The paid checkout was removed on purpose; a deep link that asked for it lands on the backup screen.
     if (launchCheckoutFlow && repository.isPrimaryDevice() && savedStateHandle.get<Boolean>(KEY_CHECKOUT_LAUNCHED) != true) {
       savedStateHandle[KEY_CHECKOUT_LAUNCHED] = true
-      _actions.trySend(BackupsSettingsAction.LaunchCheckout)
+      parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
     }
   }
 
@@ -101,7 +102,8 @@ class BackupsSettingsViewModel(
           is BackupState.Error -> Unit
           BackupState.None -> {
             if (!state.isLinkedDevice) {
-              _actions.send(BackupsSettingsAction.LaunchCheckout)
+              // The paid checkout was removed on purpose; the row opens the screen that backs up for free.
+              parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
             }
           }
           else -> parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
