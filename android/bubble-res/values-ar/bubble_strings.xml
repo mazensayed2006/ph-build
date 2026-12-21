@@ -64,6 +64,8 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationItem_you_deleted_this_message">حذفتَ هذه الرسالة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DocumentView_document_file">ملف المستند</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DocumentView_unnamed_file">ملف بدون اسم</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DoubleTapEditEducationSheet__double_tap_edit_title">انقر مرّتين للتعديل</string>
@@ -71,6 +73,14 @@
     <string name="DoubleTapEditEducationSheet__got_it">تم</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DoubleTapEditEducationSheet__quickly_tap_twice">انقر مرّتين بسرعة على رسائلك لتعديلها. يُمكنك تعديل رسائلك لمدة تصل إلى 24 ساعة بعد إرسالها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1p5x">x1.5</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1x">x1</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__2x">x2</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__p5x">x5.0</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Poll__poll_question">استطلاع: %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -106,11 +116,17 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_add_to_contacts">الإضافة إلى جهات الاتصال</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_add_to_group">إضافة إلى مجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_invite_to_signal">اُدْعُ إلى سيجنال</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_message_button">رسالة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="StarredMessages__s_chevron_s" translatable="false">%1$s \u203A %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="audio_view__download_accessibility_description">تنزيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="audio_view__play_pause_accessibility_description">تشغيل … إيقاف مؤقَّت</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="conversation_item__mms_image_description">رسالة وسائط</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -121,4 +137,10 @@
     <string name="conversation_item_sent__pending_approval_description">في انتظار الموافقة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="conversation_item_sent__send_failed_indicator_description">فشل الإرسال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__cancel_accessibility_description">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__download_accessibility_description">تنزيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__upload_accessibility_description">تحميل</string>
 </resources>

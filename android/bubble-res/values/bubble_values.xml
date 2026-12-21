@@ -521,6 +521,8 @@
     <!-- app/src/main/res/values/material_colors.xml -->
     <color name="grey_500">#9E9E9E</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_missing_icon_color">@color/core_grey_60</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="recv_gift_button_tint">@color/transparent_white_80</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="release_notes_bubble">#FF9294BC</color>
@@ -531,17 +533,27 @@
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="sent_gift_button_tint">@color/transparent_white_70</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="shared_contact_item_button_color">@color/core_grey_02</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_background_primary">@color/signal_colorBackground</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_icon_tint_secondary">@color/signal_colorOnSurfaceVariant</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_inverse_transparent">@color/transparent_black</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_hint">@color/core_grey_45</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_text_primary">@color/signal_colorOnSurface</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_primary_disabled">@color/core_grey_25</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
     <!-- app/src/main/res/values/colors.xml -->
+    <color name="touch_highlight">#400099cc</color>
+    <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent">#00FFFFFF</color>
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black">#00000000</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_black_05">#0D000000</color>
     <!-- app/src/main/res/values/colors.xml -->
@@ -561,11 +573,17 @@
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_white_60">#99ffffff</color>
     <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_70">#b2ffffff</color>
+    <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_white_80">#ccffffff</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_white_90">#e6ffffff</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="wallpaper_bubble_color">@color/signal_colorTransparent4</color>
 
     <!-- dimen -->
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_compose_height">44dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="conversation_group_left_gutter">52dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
@@ -577,17 +595,25 @@
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="conversation_item_avatar_size">28dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_item_date_text_size">12sp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="conversation_item_reply_size">38dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="conversation_vertical_message_spacing_collapse">1dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="conversation_vertical_message_spacing_default">8dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_default_dimens">210dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_gif_width">240dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="media_bubble_max_height">320dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="media_bubble_max_height_condensed">150dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="media_bubble_max_width">240dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_min_height">100dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="media_bubble_min_width_solo">150dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
@@ -630,6 +656,8 @@
     <dimen name="quote_corner_radius_large">10dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="quote_corner_radius_preview">18dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_story_emoji_margin">24dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="quote_story_thumb_height">64dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
@@ -707,6 +735,8 @@
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationItem_you_deleted_this_message">You deleted this message</string>
     <!-- app/src/main/res/values/strings.xml -->
+    <string name="DocumentView_document_file">Document file</string>
+    <!-- app/src/main/res/values/strings.xml -->
     <string name="DocumentView_unnamed_file">Unnamed file</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="DoubleTapEditEducationSheet__double_tap_edit_title">Double tap to edit</string>
@@ -714,6 +744,14 @@
     <string name="DoubleTapEditEducationSheet__got_it">Got it</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="DoubleTapEditEducationSheet__quickly_tap_twice">Quickly tap twice on your messages to edit them. You can edit your messages up to 24hrs after they’ve been sent.</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1p5x">1.5x</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1x">1x</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__2x">2x</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__p5x">.5x</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="Poll__poll_question">Poll: %1$s</string>
     <!-- app/src/main/res/values/strings.xml -->
@@ -749,11 +787,17 @@
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SharedContactView_add_to_contacts">Add to Contacts</string>
     <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_add_to_group">Add to group</string>
+    <!-- app/src/main/res/values/strings.xml -->
     <string name="SharedContactView_invite_to_signal">Invite to Signal</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SharedContactView_message_button">Message</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="StarredMessages__s_chevron_s" translatable="false">%1$s \u203A %2$s</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="audio_view__download_accessibility_description">Download</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="audio_view__play_pause_accessibility_description">Play … Pause</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="conversation_item__mms_image_description">Media message</string>
     <!-- app/src/main/res/values/strings.xml -->
@@ -764,6 +808,12 @@
     <string name="conversation_item_sent__pending_approval_description">Pending Approval</string>
     <!-- app/src/main/res/values/strings.xml -->
     <string name="conversation_item_sent__send_failed_indicator_description">Send Failed</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__cancel_accessibility_description">Cancel</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__download_accessibility_description">Download</string>
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__upload_accessibility_description">Upload</string>
 
     <!-- array -->
     <!-- app/src/main/res/values/arrays.xml -->
