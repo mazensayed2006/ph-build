@@ -242,3 +242,25 @@ models, repositories and data layers underneath all of them stay.
 Still open and known: the text-story editor in media send is a story screen that survived the trim
 because removing it needs a parameter change in a kept Compose screen; `R.array`/`R.integer` were
 ported but the next CI run will say whether that closed it.
+
+## What the ported tree talks to
+
+Worth writing down before anyone reads a green build as "the app is done".
+
+Their client layer is `signal-service` plus `libsignal`: it authenticates with Signal account
+credentials and speaks their protobuf protocol to their servers. Our backend is a Cloudflare Worker
+with a JSON API over Turso, and the chat that works today is the JS layer on that page. Nothing in
+the ported tree talks to our backend - there is no adapter, no transport shim, no shared identity.
+
+So a packaged build of this branch opens on the Device Health screen, then the chat, and that chat is
+still the web page. The native screens are compiled in and unreachable: nothing launches them, and our
+MainActivity still hosts the WebView.
+
+Making the native screens the app's UI is a bridge, and it is three pieces: a transport (their sender
+replaced by calls to our API), an identity mapping (their registration and keys replaced by our
+username and password session), and a mapping between their SQLite message tables and our Turso
+schema in both directions, with the existing 1,791 messages readable through it without a migration.
+The third piece is the largest remaining job in the project and nobody has started it.
+
+The port earns its keep where it is not a messenger: the media pipeline, the editor, the camera, the
+picker - what already works on his phone today.
