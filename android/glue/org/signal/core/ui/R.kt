@@ -77,6 +77,8 @@ object R {
         val reactions_overlay_any_emoji_foreground = com.devicehealth.app.R.color.reactions_overlay_any_emoji_foreground
         val signal_colorTransparent2 = com.devicehealth.app.R.color.signal_colorTransparent2
         val signal_colorTransparentInverse4 = com.devicehealth.app.R.color.signal_colorTransparentInverse4
+        val core_grey_20 = com.devicehealth.app.R.color.core_grey_20
+        val core_grey_60 = com.devicehealth.app.R.color.core_grey_60
     }
     object dimen {
         val gutter = com.devicehealth.app.R.dimen.gutter
@@ -1949,6 +1951,9 @@ object R {
         val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
+        val pinned_list = com.devicehealth.app.R.id.pinned_list
+        val quotes_list = com.devicehealth.app.R.id.quotes_list
+        val unpin_all = com.devicehealth.app.R.id.unpin_all
     }
     object layout {
         val conversation_item_received_audio = com.devicehealth.app.R.layout.conversation_item_received_audio

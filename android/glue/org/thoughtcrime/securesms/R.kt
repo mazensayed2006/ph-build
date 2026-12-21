@@ -758,6 +758,10 @@ object R {
         val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
+        val pinned_list = com.devicehealth.app.R.id.pinned_list
+        val quotes_list = com.devicehealth.app.R.id.quotes_list
+        val scheduled_list = com.devicehealth.app.R.id.scheduled_list
+        val unpin_all = com.devicehealth.app.R.id.unpin_all
     }
     object layout {
         val activity_place_picker = com.devicehealth.app.R.layout.activity_place_picker
