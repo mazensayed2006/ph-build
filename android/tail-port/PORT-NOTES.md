@@ -79,3 +79,42 @@ rebranded here.
   destinations. The 25 call sites in `settings-port`'s `AppSettingsActivity.kt` (byte-identical to
   their file except the `R` import) need either that plugin plus the graph, or to be rewritten against
   our route model. The build owner picks.
+
+## Added later: the account-login package the backup flow names
+
+The backup flow's "view details" and "save as PDF" screens are theirs from `lib/signal-login`, which
+the tail build never had. They were ported when the backup layer went to zero errors, into this
+directory, same package and path as their source at `c05596c`:
+
+| File | Their path | Lines |
+| --- | --- | --- |
+| `RecoveryKeyGroups.kt` | `lib/signal-login/src/main/java/org/signal/signallogin/RecoveryKeyGroups.kt` | 32 |
+| `SignalLoginTestTags.kt` | `.../signallogin/SignalLoginTestTags.kt` | 31 |
+| `beta/SignalLoginBeta.kt` | `.../signallogin/beta/SignalLoginBeta.kt` | 81 |
+| `card/SignalLoginCard.kt` | `.../signallogin/card/SignalLoginCard.kt` | 195 |
+| `details/SignalLoginKeyDetails.kt` | `.../signallogin/details/SignalLoginKeyDetails.kt` | 234 |
+| `fonts/MonoTypeface.kt` | `.../signallogin/fonts/MonoTypeface.kt` | 29 |
+| `pdf/SignalLoginPdfRenderer.kt` | `.../signallogin/pdf/SignalLoginPdfRenderer.kt` | 311 |
+| `viewdetails/SignalLoginViewDetailsScreen.kt` | `.../signallogin/viewdetails/SignalLoginViewDetailsScreen.kt` | 469 |
+| `viewdetails/SignalLoginViewDetailsState.kt` | `.../signallogin/viewdetails/SignalLoginViewDetailsState.kt` | 49 |
+| `warning/DoNotShareLoginBottomSheet.kt` | `.../signallogin/warning/DoNotShareLoginBottomSheet.kt` | 138 |
+
+Kotlin is byte-for-byte theirs. What came with them, none of it code:
+
+- `glue/org/signal/signallogin/R.kt` - the module's R forwarded to ours, the same shape as the other
+  five forwarders in `android/glue`.
+- `ported-res/drawable/` - `image_signal_login_card`, `image_signal_login_card_x_small`,
+  `image_signal_login_keys`, `symbol_error_triangle_40`. Their vectors, no text in them.
+- `ported-res/values/strings.xml` - the 29 string keys the package reads. Names are theirs; bodies are
+  our own wording (see `BRAND-REWRITES.md`): "Signal Login" reads "Account Login", and no body names
+  their app.
+- `assets/fonts/MonoSpecial-Regular.ttf` - the monospace face `MonoTypeface` loads from assets. It is
+  their font file, copied unchanged, and it is an asset rather than a resource because that is where
+  their own code looks for it.
+
+Two more classes the backup layer needed, same directory:
+
+- `org/thoughtcrime/securesms/compose/Nav.kt` - their `Nav.Host` wrapper around `NavHost`; every
+  `NavGraphBuilder.composable(...)` call in the backup flow is inside it.
+- `org/signal/core/ui/ViewModelFactory.kt` - their `viewModel { }` delegate, which lives in the app
+  module rather than `core/ui`, so the tail build never picked it up.

@@ -186,8 +186,6 @@ fun MessageBackupsKeyRecordScreen(
 
   var displayRecoveryKeyCopyWarning by remember { mutableStateOf(false) }
   if (displayRecoveryKeyCopyWarning) {
-    val context = LocalContext.current
-    val url = stringResource(R.string.recovery_key_phishing_support_url)
     val events: (RecoveryKeyWarningSheetEvent) -> Unit = {
       when (it) {
         RecoveryKeyWarningSheetEvent.GotItClick -> {
@@ -195,7 +193,7 @@ fun MessageBackupsKeyRecordScreen(
           displayRecoveryKeyCopyWarning = false
         }
         RecoveryKeyWarningSheetEvent.LearnMoreClick -> {
-          CommunicationActions.openBrowserLink(context, url)
+          // Their support article is not in this app (their links were not ported).
           displayRecoveryKeyCopyWarning = false
         }
 
