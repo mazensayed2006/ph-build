@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fallback emoji size, used only when a TextView's paint reports no font metrics. -->
+    <dimen name="emoji_default_text_size">16sp</dimen>
+    <dimen name="emoji_drawer_item_width">46dp</dimen>
+
+    <!-- the two colours their emoji views and layouts draw with, values as their own res defines them -->
+    <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
+    <color name="signal_button_secondary_text_disabled">@color/core_grey_25</color>
+</resources>
