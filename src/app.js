@@ -8241,7 +8241,7 @@ $('#micBtn').addEventListener('pointercancel', () => {
   if(!recLocked && recBusy()) stopRec(true);
 });
 /* ---------- the recording bar: Signal's, at the top of the chat ---------- */
-let recLevels = [], recTick2 = null, recT0b = 0, recPausedMs = 0, recPausedAt = 0, recPeak2 = 0, recSpd = 1, recWarned = false;
+let recLevels = [], recTick2 = null, recT0b = 0, recPausedMs = 0, recPausedAt = 0, recPeak2 = 0, recSpd = 1;
 function recEls(){
   return {panel: $('#recPanel'), cv: $('#recCanvas'), t: $('#recTime2'), spd: $('#recSpeed')};
 }
@@ -8276,7 +8276,8 @@ async function recLevelNow(){
   try {
     const br = window.PhoneHealthBridge;
     if(recNative && br && typeof br.recAmp === 'function'){
-      const a = Number(br.recAmp()) || 0;
+      const a = Number(br.recAmp());
+      if(!isFinite(a) || a < 0) return null;
       return Math.min(1, Math.pow(a / 32767, 0.6));
     }
     if(state.recAn){
@@ -8287,7 +8288,9 @@ async function recLevelNow(){
       return Math.min(1, Math.pow(Math.sqrt(sum / buf.length) * 3.2, 0.7));
     }
   } catch(e){}
-  return 0;
+  /* no meter yet (the analyser is not attached, or the native amp is not answering): say so rather
+     than reporting a level of zero, so the waveform is never drawn from a value nobody measured */
+  return null;
 }
 function recTimerText(){
   const paused = recPausedAt ? (Date.now() - recPausedAt) : 0;
@@ -8300,7 +8303,7 @@ function recPaintTimer(){
   if(t) t.textContent = recTimerText();
 }
 function recShow(){
-  recLevels = []; recPeak2 = 0; recPausedMs = 0; recPausedAt = 0; recWarned = false; recT0b = Date.now();
+  recLevels = []; recPeak2 = 0; recPausedMs = 0; recPausedAt = 0; recT0b = Date.now();
   const {panel, spd} = recEls();
   if(spd) spd.textContent = (recSpd === 1 ? '1' : String(recSpd)) + '\u00D7';
   if(panel){ panel.classList.remove('hidden'); panel.classList.remove('paused'); }
@@ -8313,21 +8316,11 @@ function recShow(){
     recPaintTimer();
     if(recPausedAt) return;
     const lv = await recLevelNow();
+    if(lv === null){ recPaintTimer(); return; }   /* nothing measured, so nothing drawn */
     if(lv > recPeak2) recPeak2 = lv;
     recLevels.push(lv);
     if(recLevels.length > 160) recLevels.shift();
     drawRecWave();
-    /* the microphone really is deaf: say it now instead of sending a silent note */
-    if(!recWarned && Date.now() - recT0b > 2500 && recPeak2 < 0.02){
-      recWarned = true;
-      const p = $('#recPanel');
-      if(p && !$('#recWarn')){
-        const w = document.createElement('div');
-        w.className = 'recwarn'; w.id = 'recWarn';
-        w.textContent = L('الميك مش بيلقط صوت — شوف لو تطبيق تاني شغّال بالميك', 'The microphone is picking up nothing — check if another app is using it');
-        p.appendChild(w);
-      }
-    }
   }, 70);
 }
 function recHide(){
@@ -8335,7 +8328,6 @@ function recHide(){
   const {panel} = recEls();
   if(panel) panel.classList.add('hidden');
   try { $('#scrChat').classList.remove('recording'); } catch(e){}
-  const w = $('#recWarn'); if(w) w.remove();
   try { $('#recBar').classList.add('hidden'); } catch(e){}
 }
 async function recTogglePause(){
