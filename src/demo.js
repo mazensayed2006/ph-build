@@ -125,6 +125,14 @@
       return Promise.resolve(json(payload));
     }
     if(path === '/api/upload') return Promise.resolve(json({key: 'demo-up-' + Date.now(), type: 'image/jpeg', size: 12000}));
+    if(path === '/api/up/init') return Promise.resolve(json({id: 'demo' + Date.now().toString(36), chunk: 2097152, size: body.size || 0, type: body.type || 'image/jpeg'}));
+    if(path === '/api/up/part') return Promise.resolve(json({ok: true}));
+    if(path === '/api/up/done') return Promise.resolve(json({key: 'demo-up-' + Date.now(), type: body.type || 'image/jpeg', size: 12000}));
+    if(path === '/api/attach'){
+      var am = null; msgs.forEach(function(x){ if(x.id === body.id) am = x; });
+      if(am){ am.mediaKey = body.mediaKey || am.mediaKey; am.mediaType = body.mediaType || am.mediaType; am.mediaSize = body.mediaSize || am.mediaSize; }
+      return Promise.resolve(json({ok: true}));
+    }
     if(path === '/api/send'){
       var id = nextId++;
       var m = {id: id, mine: true, kind: body.kind || 'text', body: body.body || null,
@@ -240,7 +248,10 @@
     mediaPath: function(id){ return '/demo/clip-' + id + '.mp4'; },
     videoThumbAsync: function(path, size){ setTimeout(function(){ if(window.__phVidThumb) window.__phVidThumb(path, swatch('VIDEO', size || 480, size || 480)); }, 30); },
     trimVideo: function(path, a, b, mute){ setTimeout(function(){ if(window.__phTrimDone) window.__phTrimDone(path); }, 30); },
-    uploadMedia: function(){}, uploadPath: function(){}, uploadPathTagged: function(){},
+    uploadMedia: function(){}, uploadPath: function(){},
+    uploadPathTagged: function(path, mime, tag){
+      setTimeout(function(){ if(window.__phUploadedTag) window.__phUploadedTag(tag, JSON.stringify({key: 'demo-up-' + Date.now().toString(36), type: mime || 'image/jpeg', size: 12000})); }, 40);
+    },
     appVersion: function(){ return 'demo'; }
   };
 })();

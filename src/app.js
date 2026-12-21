@@ -5320,7 +5320,8 @@ function edSay(ms){ edAwait = 0; }
 /* the picture the phone made for us, off the JS thread */
 window.__phThumb = function(path, dataUrl){
   if(!dataUrl){ toast(L('تعذّر فتح الصورة','Could not open the image')); edAwait = 0; edLoaded(); edClose(); return; }
-  try { edOpen(dataUrl, null, 'image'); } catch(e){ edAwait = 0; edLoaded(); }
+  window.__phQueueOpening = 1;
+  try { edOpen(dataUrl, null, 'image'); } catch(e){ edAwait = 0; edLoaded(); } finally { window.__phQueueOpening = 0; }
 };
 function edOpen(url, key, kind, spareUrl){
   const t0 = performance.now();
@@ -5403,6 +5404,7 @@ function edOpen(url, key, kind, spareUrl){
    are kept per item, and nothing is uploaded until send. */
 let edQueue = [];       /* [{url, id, mime, kind, edit, path, poster, trim}] */
 let vpQueueItem = null; /* the item the trim screen was opened for, when it came from the pager */
+let edAddMode = false;  /* the plus was tapped inside the pager: the next pick adds, it does not replace */
 let edIdx = 0;
 function edSnapEdit(){
   return {strokes: (ed.strokes || []).map(st => ({...st, points: st.points.slice()})), items: (ed.items || []).slice(),
@@ -5764,6 +5766,7 @@ $('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
   try { vpPlayPaint(); } catch(e){}
 });
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {
+  edAddMode = true;      /* what comes back from the picker joins the selection, it does not replace it */
   const br = window.PhoneHealthBridge;
   if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
   if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
@@ -6227,27 +6230,35 @@ window.__phPickedNative = function(raw, caption){
   try { list = typeof raw === 'string' ? JSON.parse(raw) : (raw || []); } catch(e){ list = []; }
   if(!Array.isArray(list) || !list.length) return;
   const cap = String(caption || '').trim();
-  const vids = [], imgs = [];
+  /* every picked item becomes a page, in the order he picked it, pictures and clips alike. nothing
+     is moved to another list and nothing is skipped when a thumbnail cannot be made: an item with no
+     picture yet is still his item, and its frame arrives on the page. this is where a selection of
+     four came out as three - the clip was taken out of the queue, and any picture whose copy could
+     not be staged was dropped without a word. */
+  const items = [];
   list.forEach(it => {
     if(!it || !it.path) return;
-    (String(it.mime || '').indexOf('video') === 0 ? vids : imgs).push(it);
-  });
-  /* a clip on its own keeps its trim screen, as it always has */
-  if(!imgs.length && vids.length === 1){ try { window.__phCamVideo(vids[0].path); return; } catch(e){} }
-  const items = [];
-  imgs.forEach(it => {
+    const isVid = String(it.mime || '').indexOf('video') === 0;
+    if(isVid){
+      items.push({url: '', spare: '', id: 0, path: it.path, mime: it.mime || 'video/mp4', kind: 'video', edit: null, dur: it.dur || 0});
+      return;
+    }
     const u = phUrlOfPath(it.path, it.mime || 'image/jpeg');
-    if(u) items.push({url: u, spare: phAltUrlOfPath(it.path), id: 0, path: it.path, mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
+    items.push({url: u || '', spare: phAltUrlOfPath(it.path), id: 0, path: it.path,
+                mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
   });
-  vids.forEach(v => phPickedVideos.push(v.path));
-  if(!items.length){
-    if(!phPickedVideos.length) toast(L('تعذّر فتح الصور','Could not open the pictures'));
-    phPickedDrainVideos();
+  if(!items.length){ toast(L('تعذّر فتح الصور','Could not open the pictures')); return; }
+  /* the plus inside the pager adds to the selection instead of replacing it */
+  if(edAddMode && ed.open){
+    edAddMode = false;
+    const at = edIdx;
+    items.forEach(x => edQueue.push(x));
+    edIdx = at;
+    try { edQueuePaint(); } catch(e){}
+    try { toast(L('اتضاف ' + items.length, items.length + ' added')); } catch(e){}
     return;
   }
-  /* THIS is the path the phone's own picker answers on, and it used to upload every picked file
-     straight away and send it: that is the "goes out with no editor" he saw. the selection now
-     goes into the editor and nothing leaves until he taps send. */
+  edAddMode = false;
   phOpenQueue(items, cap);
 };
 $('#mpClose') && $('#mpClose').addEventListener('click', multiClose);
