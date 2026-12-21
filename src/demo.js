@@ -32,6 +32,8 @@
     {id: 2002, mine: true, kind: 'text', body: 'The build finished early today, so we can review the whole thing before the meeting starts and still ship it on time.', createdAt: now - 20000},
     {id: 2003, mine: false, kind: 'text', body: 'الاجتماع اتأجل، خلينا نعمل review للكود الأول وبعدين نبعت الـ build الجديد للناس.', createdAt: now - 15000},
     {id: 2004, mine: true, kind: 'text', body: 'We should test the update first, وبعد كده نقرر إذا هننزله النهاردة ولا نستنى لبكرة الصبح.', createdAt: now - 10000},
+    {id: 2005, mine: false, kind: 'text', body: 'الرسالة دي عليها تفاعل من الاتنين، دوس على التفاعل تشوف مين عملها.', createdAt: now - 8000,
+      reactions: [{e: '❤️', n: 2, mine: true, users: [{id: 2, name: 'Ammon', avatar: null, me: false}, {id: 1, name: 'Demo', avatar: null, me: true}]}]},
     {id: 1002, mine: true, kind: 'text', body: 'تمام، شوفتها', createdAt: now - 20000, deliveredAt: now - 19000, readAt: now - 18000}
   ];
 
