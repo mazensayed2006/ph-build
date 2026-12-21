@@ -1227,3 +1227,8 @@ html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}
   pointer-events:none}
 .edtrash.hot{width:54px;height:54px;margin-bottom:-6.5px}
 .edtrash.hidden{display:none}
+/* their compose field: it ends where the attachment buttons begin (conversation_input_panel.xml,
+   embedded_text_editor_container ends at attachment_barrier), carries their 2dp of inner padding
+   (ComposeEditText padding 2dp), and takes its direction from the interface rather than from
+   whatever the empty field inherited. */
+#textInput{unicode-bidi:plaintext;padding:8px 2px}
