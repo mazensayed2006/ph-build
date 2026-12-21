@@ -1321,3 +1321,30 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 /* their edit mode hides both attachment entries: quickAttachment.hide and inlineAttachment.hide
    (ConversationFragment.updateToggleButtonState, inEditMessageMode branch) */
 .composer.editing #inlineAttBtn{display:none}
+
+/* ---------- full media screen (their MediaOverviewActivity, mediaoverview/v2) ---------- */
+.mtabs{display:flex;gap:2px;padding:0 8px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.mtabs::-webkit-scrollbar{display:none}
+.mtab{flex:0 0 auto;padding:12px 12px 10px;background:none;border:0;color:var(--txt2);font-size:14.5px;font-weight:600;position:relative}
+.mtab.on{color:var(--txt)}
+.mtab.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2.5px;border-radius:2px;background:var(--acc)}
+.mtool{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px 4px}
+.msort{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--txt);font-size:13.5px;font-weight:600;padding:6px 2px}
+.msort svg{transition:transform .15s ease}
+.msort.up svg{transform:rotate(180deg)}
+.mlayout{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+.mediawrap{padding-top:0}
+.mday{font-size:13px;font-weight:700;color:var(--txt2);padding:14px 2px 8px}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.mcell{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--card);border:1px solid var(--line);padding:0}
+.mcell img{width:100%;height:100%;object-fit:cover;display:block}
+.mcell .mplay{position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.55)}
+.mlist{display:flex;flex-direction:column;gap:2px}
+.mrow{display:flex;align-items:center;gap:10px;padding:8px 2px;background:none;border:0;color:var(--txt);text-align:start;width:100%}
+.mrow .mthumb{width:40px;height:40px;border-radius:8px;overflow:hidden;background:var(--card);border:1px solid var(--line);flex:0 0 auto;display:grid;place-items:center}
+.mrow .mthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mrow .mname{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .mmeta{font-size:12px;color:var(--txt2);flex:0 0 auto}
+
+/* their shared media section ends with a "See all" that opens the full media screen */
+.profsee{display:block;width:100%;text-align:start;background:none;border:0;color:var(--acc);font-size:14px;font-weight:600;padding:10px 2px 4px}
