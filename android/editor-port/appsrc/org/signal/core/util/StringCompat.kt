@@ -1,15 +1,13 @@
 package org.signal.core.util
 
 /*
- * OURS, not theirs - one line of their core:util that our slice does not carry: a null-or-blank
- * check on CharSequence, used by their media summary pill.
+ * OURS, not theirs - two lines of their core:util that our slice did not carry when the editor
+ * was ported.
+ *
+ * The null-or-blank check that used to live here is gone: `core-util-jvm-port` now carries their
+ * own `CharSequence?.isNotNullOrBlank()` verbatim, and two declarations of one extension in one
+ * package make every call site ambiguous. Their copy is the one that stays.
  */
-
-@OptIn(kotlin.contracts.ExperimentalContracts::class)
-fun CharSequence?.isNotNullOrBlank(): Boolean {
-  kotlin.contracts.contract { returns(true) implies (this@isNotNullOrBlank != null) }
-  return this != null && isNotBlank()
-}
 
 /** OURS: their core:util `next` - the following value in a list, wrapping. */
 fun <T> List<T>.next(current: T): T {
