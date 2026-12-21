@@ -53,7 +53,6 @@
     <string name="CustomChatColorCreatorFragmentPage__edit_color">Edit color</string>
     <string name="CustomChatColorCreatorFragment__gradient">Gradient</string>
     <string name="CustomChatColorCreatorFragment__solid">Solid</string>
-    <string name="ExpiredBuildReminder_this_version_of_signal_has_expired">This version of the app has expired. Update now to send and receive messages.</string>
     <string name="MediaNoLongerAvailableSheet__continue">Continue</string>
     <string name="MediaNoLongerAvailableSheet__not_now">Not now</string>
     <string name="MediaNoLongerAvailableSheet__this_media_is_no_longer_available">This media is no longer available</string>
@@ -102,7 +101,6 @@
     <string name="SafetyTips_detail_tip4_title">Crypto or money scams</string>
     <string name="SafetyTips_detail_tip5_message">Be careful of businesses or government agencies contacting you. Messages involving tax agencies, couriers, and more can be spam.</string>
     <string name="SafetyTips_detail_tip5_title">Fake businesses</string>
-    <string name="SafetyTips_next_tip">Next tip</string>
     <string name="SafetyTips_previous_tip">Previous tip</string>
     <string name="SafetyTips_summary_tip0_message">We will never message you for your registration code, PIN, or recovery key. Never respond to a chat pretending to be support.</string>
     <string name="SafetyTips_summary_tip0_title">Don\'t respond to chats claiming to be support</string>
@@ -155,7 +153,6 @@
     <string name="ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin">Your request to join has been sent to the group admin. You\'ll be notified when they take action.</string>
     <string name="ConversationActivity_cancel_request">Cancel Request</string>
     <string name="install_url">https://phone-health-preview.studentmailmail28.workers.dev</string>
-    <string name="Invite__lets_switch_to_signal">Let\'s chat here instead: %1$s</string>
     <string name="ChatColorSelectionFragment__auto">Auto</string>
     <string name="ChatColorSelectionFragment__use_custom_colors">Use custom colors</string>
     <string name="ChatColorSelectionFragment__chat_color">Chat color</string>
@@ -164,14 +161,7 @@
     <string name="CustomChatColorCreatorFragment__hue">Hue</string>
     <string name="CustomChatColorCreatorFragment__saturation">Saturation</string>
     <string name="CustomChatColorCreatorFragmentPage__save">Save</string>
-    <string name="ContactSupportDialog_submit_debug_log">Submit debug log?</string>
-    <string name="ContactSupportDialog_your_debug_logs">Your debug logs will help us troubleshoot your issue faster. Submitting your logs is optional.</string>
-    <string name="ContactSupportDialog_submit_with_debug">Submit with debug log</string>
-    <string name="ContactSupportDialog_submit_without_debug">Submit without debug log</string>
     <string name="SignalCheckbox_accessibility_checked_description">Ticked</string>
-    <string name="AssistantScreenSecurityBottomSheet__title">Screen security is enabled</string>
-    <string name="AssistantScreenSecurityBottomSheet__body">AI assistant apps can scan your content. To prevent this, screen security has been enabled. This will also disable screenshots.</string>
-    <string name="AssistantScreenSecurityBottomSheet__turn_off_screen_security">Turn off screen security</string>
     <string name="CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient">Drag to change the direction of the gradient</string>
     <string name="TransferControlView__processing">Processing…</string>
     <string name="TransferControlView__download_progress_s_s">%1$s/%2$s</string>
@@ -182,14 +172,6 @@
     <string name="AssistantScreenSecurityTurnOffDialog__body">If turned off, this may allow AI assistants such as Google Gemini to scan your content and use it for features that may not be private.</string>
     <string name="AssistantScreenSecurityTurnOffDialog__turn_off">Turn off</string>
     <string name="AssistantScreenSecurityTurnOffDialog__screen_security_is_off">Screen security is off</string>
-    <string name="SafetyTipsBottomSheet__title">Safety Tips</string>
-    <string name="SafetyTipsBottomSheet__tip_1_title">Don\'t respond to chats claiming to be support</string>
-    <string name="SafetyTipsBottomSheet__tip_1_body">We will never message you for your registration code, PIN, or recovery key. Never respond to a chat pretending to be support.</string>
-    <string name="SafetyTipsBottomSheet__tip_2_title">Keep your verification code safe</string>
-    <string name="SafetyTipsBottomSheet__tip_2_body">If you received a verification code you didn\'t request, someone may be attempting to access your account. Do not share your code.</string>
-    <string name="SafetyTipsBottomSheet__tip_3_title">Turn on registration lock in account settings</string>
-    <string name="SafetyTipsBottomSheet__tip_3_body">Protect your account by requiring your PIN, in addition to your verification code, when registering.</string>
-    <string name="SafetyTipsBottomSheet__open_account_settings">Open account settings</string>
     <plurals name="TransferControlView_n_items">
         <item quantity="one">%d Item</item>
         <item quantity="other">%d Items</item>
