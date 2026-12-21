@@ -872,11 +872,11 @@ public class ApplicationMigrations {
     }
 
     if (lastSeenVersion < Version.FIX_CHANGE_NUMBER_ERROR) {
-      jobs.put(Version.FIX_CHANGE_NUMBER_ERROR, new FixChangeNumberErrorMigrationJob());
+      // The change-number repair jobs were removed with the change-number flow.
     }
 
     if (lastSeenVersion < Version.FIX_CHANGE_NUMBER_ERROR_2) {
-      jobs.put(Version.FIX_CHANGE_NUMBER_ERROR_2, new FixChangeNumberErrorMigrationJob());
+      // The change-number repair jobs were removed with the change-number flow.
     }
 
     if (lastSeenVersion < Version.CHAT_FOLDER_STORAGE_SYNC) {

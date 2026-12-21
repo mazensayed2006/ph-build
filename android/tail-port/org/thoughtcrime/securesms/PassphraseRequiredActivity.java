@@ -23,7 +23,6 @@ import org.signal.registration.RegistrationActivity;
 import org.signal.registration.RegistrationRoute;
 import org.thoughtcrime.securesms.clockskew.ClockSkewActivity;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
-import org.thoughtcrime.securesms.components.settings.app.changenumber.ChangeNumberLockActivity;
 import org.thoughtcrime.securesms.crypto.MasterSecretUtil;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.devicetransfer.olddevice.OldDeviceTransferActivity;
@@ -193,7 +192,8 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       return STATE_TRANSFER_ONGOING;
     } else if (SignalStore.misc().isOldDeviceTransferLocked()) {
       return STATE_TRANSFER_LOCKED;
-    } else if (SignalStore.misc().isChangeNumberLocked() && getClass() != ChangeNumberLockActivity.class) {
+    } else if (false) {
+      // The change-number flow was removed on purpose: this app has no phone number to change.
       return STATE_CHANGE_NUMBER_LOCK;
     } else if (ClockSkewDetector.INSTANCE.isDetected() && getClass() != ClockSkewActivity.class) {
       return STATE_CLOCK_SKEW;
@@ -305,7 +305,8 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   private Intent getChangeNumberLockIntent() {
-    return ChangeNumberLockActivity.createIntent(this);
+    // The change-number flow was removed on purpose.
+    return null;
   }
 
   private Intent getClockSkewIntent() {

@@ -59,7 +59,9 @@ class AccountSettingsFragment : ComposeFragment() {
         Bundle().apply { TwoFactorNavArgs.putRenamedMethod(this, route.toTwoFactorMethod()) }
       )
       AppSettingsRoute.AccountRoute.AdvancedPinSettings -> navController.safeNavigate(R.id.action_accountSettingsFragment_to_advancedPinSettingsActivity)
-      AppSettingsRoute.ChangeNumberRoute.Start -> navController.safeNavigate(R.id.action_accountSettingsFragment_to_changePhoneNumberFragment)
+      AppSettingsRoute.ChangeNumberRoute.Start -> {
+        // The change-number screen was removed on purpose: this app has no phone number.
+      }
       AppSettingsRoute.AccountRoute.OldDeviceTransfer -> navController.safeNavigate(R.id.action_accountSettingsFragment_to_oldDeviceTransferActivity)
       AppSettingsRoute.AccountRoute.ExportAccountData -> navController.safeNavigate(R.id.action_accountSettingsFragment_to_exportAccountFragment)
       AppSettingsRoute.AccountRoute.DeleteAccount -> navController.safeNavigate(R.id.action_accountSettingsFragment_to_deleteAccountFragment)

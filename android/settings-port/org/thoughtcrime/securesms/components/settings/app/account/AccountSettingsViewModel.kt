@@ -140,7 +140,7 @@ class AccountSettingsViewModel(
         parentEventEmitter.navigateTo(AppSettingsRoute.AccountRoute.AdvancedPinSettings)
       }
       AccountSettingsEvent.ChangePhoneNumberClicked -> {
-        parentEventEmitter.navigateTo(AppSettingsRoute.ChangeNumberRoute.Start)
+        // The change-number screen was removed on purpose: this app has no phone number.
       }
       AccountSettingsEvent.TransferAccountClicked -> {
         parentEventEmitter.navigateTo(AppSettingsRoute.AccountRoute.OldDeviceTransfer)

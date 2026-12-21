@@ -57,7 +57,6 @@ import org.thoughtcrime.securesms.mediasend.v2.review.AddMessageDialogFragment
 import org.thoughtcrime.securesms.mediasend.v2.text.TextStoryPostCreationFragment
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
-import org.thoughtcrime.securesms.registration.olddevice.QuickTransferOldDeviceActivity
 import org.thoughtcrime.securesms.safety.SafetyNumberBottomSheet
 import org.thoughtcrime.securesms.stickers.search.ImageEditorStickerSearch
 import org.thoughtcrime.securesms.util.CommunicationActions
@@ -218,8 +217,7 @@ class MediaSendV3Activity :
               }
 
               is MediaSendFlowHudCommand.GoToQuickTransfer -> {
-                startActivity(QuickTransferOldDeviceActivity.intent(this, it.qrData))
-                finish()
+                // Device transfer was removed on purpose: there is no old device to transfer from.
               }
 
               is MediaSendFlowHudCommand.FinishWithResult -> finishWithResult(it.payload)

@@ -28,7 +28,6 @@ import org.thoughtcrime.securesms.components.enableSettingsEdgeToEdge
 import org.thoughtcrime.securesms.components.settings.app.account.registerAccountRoutes
 import org.thoughtcrime.securesms.components.settings.app.appearance.registerAppearanceRoutes
 import org.thoughtcrime.securesms.components.settings.app.backups.registerBackupsRoutes
-import org.thoughtcrime.securesms.components.settings.app.changenumber.registerChangeNumberRoutes
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.registerChatFoldersRoutes
 import org.thoughtcrime.securesms.components.settings.app.chats.registerChatsRoutes
 import org.thoughtcrime.securesms.components.settings.app.help.registerHelpRoutes
@@ -111,7 +110,7 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
               registerBadgeScreens(router::onEvent)
               registerUsernameLinkScreens(router::onEvent)
               registerLinkDeviceRoutes(router::onEvent)
-              registerChangeNumberRoutes()
+              // The change-number routes were removed on purpose: this app has no phone number.
               // The internal-debug and stories settings screens were removed on purpose, so their
               // routes are no longer registered.
             }

@@ -289,16 +289,7 @@ fun AccountSettingsScreen(
         )
       }
 
-      if (!state.userUnregistered && !state.isPhoneNumberless) {
-        item {
-          Rows.TextRow(
-            text = stringResource(R.string.AccountSettingsFragment__change_phone_number),
-            enabled = state.isNotDeprecatedOrUnregistered,
-            onClick = { onEvent(AccountSettingsEvent.ChangePhoneNumberClicked) },
-            modifier = Modifier.testTag(AccountSettingsTestTags.ROW_CHANGE_PHONE_NUMBER)
-          )
-        }
-      }
+      // The change-phone-number row was removed on purpose: this app has no phone number.
 
       item {
         Rows.TextRow(
