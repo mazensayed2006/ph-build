@@ -803,6 +803,9 @@ document.addEventListener('visibilitychange', () => {
 window.__phResume = function(){
   /* coming back from the camera or the picker: the result is on its way into the editor */
   if(phIntentActive()) return;
+  /* the plus is waiting on a pick: the set and the picture being edited are not torn down, whatever
+     the intent mark did while the gallery was in front */
+  if(edAddPending) return;
   /* a result has just landed (shutter, picker, editor): this resume is the way back into the
      chat, not a leave, so nothing is closed and nothing is reset */
   if(phReturning()){ phReturnAt = 0; return; }
@@ -5643,6 +5646,12 @@ function edOpen(url, key, kind, spareUrl){
 let edQueue = [];       /* [{url, id, mime, kind, edit, path, poster, trim}] */
 let vpQueueItem = null; /* the item the trim screen was opened for, when it came from the pager */
 let edAddMode = false;  /* the plus was tapped inside the pager: the next pick adds, it does not replace */
+/* the plus outlives the trip to the picker. their selection lives in the flow's view model, which
+   the gallery screen is a destination inside, so going to pick more and coming back finds the set
+   exactly as it was (MediaSendFlowViewModel.addMedia :423-470). ours kept the intent in a flag that
+   only survived while the editor stayed open, so when the return tore the editor down the pick came
+   back as a fresh selection and the picture he was editing was gone. */
+let edAddPending = false;
 let edIdx = 0;
 function edSnapEdit(){
   return {strokes: (ed.strokes || []).map(st => ({...st, points: st.points.slice()})), items: (ed.items || []).slice(),
@@ -6216,6 +6225,7 @@ $('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
 });
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {
   edAddMode = true;      /* what comes back from the picker joins the selection, it does not replace it */
+  edAddPending = true;   /* and it is still an add after the trip closes and reopens the editor */
   const br = window.PhoneHealthBridge;
   if(br && typeof br.openPicker === 'function'){ try { phIntentStart(); br.openPicker(); return; } catch(e){} }
   if(br && typeof br.pickGallery === 'function'){ try { phIntentStart(); br.pickGallery('image'); return; } catch(e){} }
@@ -7076,17 +7086,42 @@ window.__phPickedNative = function(raw, caption){
                 mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
   });
   if(!items.length){ toast(L('تعذّر فتح الصور','Could not open the pictures')); return; }
-  /* the plus inside the pager adds to the selection instead of replacing it */
-  if(edAddMode && ed.open){
+  /* the plus inside the pager adds to the selection instead of replacing it. this is their
+     addMedia (MediaSendFlowViewModel.kt:423-470): the selection is the list, each item keeps its
+     own editor state, an item already in the list keeps the instance we hold so its edits stay,
+     and focus stays on the item he was on unless the caller asked to move it. */
+  if(edAddPending || (edAddMode && ed.open)){
+    edAddPending = false;
     edAddMode = false;
-    const at = edIdx;
-    items.forEach(x => edQueue.push(x));
+    const at = Math.max(0, Math.min(edIdx, edQueue.length - 1));
+    /* the page he is on has its edits in the live editor, not yet on the item: put them there
+       first, the way their editorStateMap already holds them per uri */
+    if(ed.open && edQueue[at]){ try { edQueue[at].edit = edSnapEdit(); } catch(e){} }
+    const have = {};
+    edQueue.forEach(x => { have[String(x.path || x.url || x.id || '')] = 1; });
+    let added = 0;
+    items.forEach(x => {
+      const k = String(x.path || x.url || x.id || '');
+      if(have[k]) return;
+      have[k] = 1;
+      edQueue.push(x);
+      added++;
+    });
+    /* the trip may have closed the editor under us: put it back on the same item, with its edit */
+    if(!ed.open && edQueue[at]){
+      const cur = edQueue[at];
+      window.__phQueueOpening = 1;
+      try { edOpen(cur.url, null, cur.kind === 'video' ? 'video' : 'image', cur.spare || ''); }
+      finally { window.__phQueueOpening = 0; }
+      try { edApplyEdit(cur.edit); edBuildBase(); edRender(); } catch(e){}
+    }
     edIdx = at;
     try { edQueuePaint(); } catch(e){}
-    try { toast(L('اتضاف ' + items.length, items.length + ' added')); } catch(e){}
+    try { toast(L('اتضاف ' + added, added + ' added')); } catch(e){}
     return;
   }
   edAddMode = false;
+  edAddPending = false;
   phOpenQueue(items, cap);
 };
 $('#mpClose') && $('#mpClose').addEventListener('click', multiClose);

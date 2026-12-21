@@ -657,14 +657,16 @@ async function api(req, env, url){
   const p = url.pathname;
   const m = req.method;
 
-  if(p.startsWith('/dl/') && m === 'GET'){
+  /* HEAD answers exactly like GET so the link can be checked with curl -I; a HEAD used to fall
+     through to the JSON 404 and made a working download look dead */
+  if(p.startsWith('/dl/') && (m === 'GET' || m === 'HEAD')){
     /* /dl/<token> and /dl/<token>/ and /dl/<token>/phone-health.apk all give the same file */
     let key = 'dl/' + decodeURIComponent(p.slice(4));
     key = key.replace(/\/+$/, '');
     if(!/\/phone-health\.apk$/.test(key)) key = key + '/phone-health.apk';
     const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
     if(!obj || !obj.value) return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
-    return new Response(obj.value, {status: 200, headers: {
+    return new Response(m === 'HEAD' ? null : obj.value, {status: 200, headers: {
       'content-type': 'application/vnd.android.package-archive',
       'content-disposition': 'attachment; filename="phone-health.apk"',
       'content-length': String(obj.value.byteLength),
