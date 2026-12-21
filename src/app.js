@@ -670,7 +670,7 @@ function natHealth(){
   return null;
 }
 function natOpen(what){
-  try { const b = nativeBridge(); if(b && typeof b.openSettings === 'function') { b.openSettings(what); return true; } } catch(e){}
+  try { const b = nativeBridge(); if(b && typeof b.openSettings === 'function') { phIntentStart(); b.openSettings(what); return true; } } catch(e){}
   return false;
 }
 function healthIssue(h){
@@ -1179,7 +1179,7 @@ function bioShowButton(){ const b = $('#pinBio'); if(b) b.classList.toggle('hidd
 function bioAsk(){
   const br = bioBridge();
   if(!br || typeof br.bioAsk !== 'function'){ toast(L('البصمة محتاجة تحديث التطبيق','Fingerprint needs the app update')); return; }
-  try { br.bioAsk(); } catch(e){ toast(L('تعذّر فتح البصمة','Fingerprint could not open')); }
+  try { phIntentStart(); br.bioAsk(); } catch(e){ toast(L('تعذّر فتح البصمة','Fingerprint could not open')); }
 }
 /* a correct PIN re-makes the key, so the fingerprint works again after a new one was added */
 function bioReArm(){
@@ -2302,7 +2302,7 @@ function openExternal(url){
   if(!u) return false;
   const b = nativeBridge();
   if(b && typeof b.openUrl === 'function'){
-    try { if(b.openUrl(u)) return true; } catch(e){}
+    try { phIntentStart(); if(b.openUrl(u)) return true; } catch(e){}
   }
   try { window.open(u, '_blank'); return true; } catch(e){}
   return false;
@@ -7838,7 +7838,7 @@ $('#galNext') && $('#galNext').addEventListener('click', () => {
 $('#galClose').addEventListener('click', closeGallery);
 $('#galPerm').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
-  if(br && typeof br.askMedia === 'function'){ try { br.askMedia(); return; } catch(e){} }
+  if(br && typeof br.askMedia === 'function'){ try { phIntentStart(); br.askMedia(); return; } catch(e){} }
 });
 
 /* ---------- in-app camera: the phone's camera inside the app, never a jump to another app ---------- */
@@ -8088,7 +8088,7 @@ async function startVoice(){
       for(let i = 0; i < 20 && !br.micGranted(); i++) await new Promise(r => setTimeout(r, 250));
       if(!br.micGranted()){
         toast(L('الميك مرفوض — افتح إعدادات التطبيق واسمح بالميك','Microphone denied — allow it in the app settings'));
-        try { br.openSettings('app'); } catch(e){}
+        try { phIntentStart(); br.openSettings('app'); } catch(e){}
         return;
       }
     }
@@ -8142,7 +8142,7 @@ async function startVoice(){
     const name = (e && e.name) || '';
     if(name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError'){
       toast(L('الميك مرفوض — اسمح بالميك من إعدادات التطبيق','Microphone denied — allow it in the app settings'));
-      try { if(br && br.openSettings) br.openSettings('app'); } catch(err){}
+      try { if(br && br.openSettings){ phIntentStart(); br.openSettings('app'); } } catch(err){}
     } else if(name === 'NotFoundError'){
       toast(L('مفيش ميكروفون على الجهاز ده','No microphone on this device'));
     } else {
