@@ -54,6 +54,14 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
+  /**
+   * OURS. The ported conversation fragment calls this when its first render has settled. Their activity
+   * used the same signal to finish a postponed shared-element transition; ours has no such transition,
+   * so there is nothing to finish - the method exists so their code has somewhere to call.
+   */
+  public void onFirstRender() {
+  }
+
     /* OURS, not theirs: their ported screens return to the app root with these intents.
        In their app the root is their MainActivity; here it is this activity. */
     public static Intent clearTop(Context context) {
