@@ -862,7 +862,11 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 .croptop .edrb{background:rgba(255,255,255,.14)}
 .cropclear{margin-inline-start:auto;height:40px;padding:0 20px;border:0;border-radius:20px;
   background:rgba(255,255,255,.14);color:#fff;font:inherit;font-size:15px;cursor:pointer}
-.cropframe{position:absolute;border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 9999px rgba(0,0,0,.55);touch-action:none}
+/* their crop overlay (lib/image-editor .../renderers/CropAreaRenderer.java:40-90, crop_area_renderer.xml):
+   the area outside the crop is blacked out with #7f000000, and the edge is marked by 32dp arms 2dp
+   thick - an L at each corner and a bar at each mid-edge - in #ffffffff. there is no continuous
+   border line: a line lying along the crop edge is what made the picture look like it had two edges. */
+.cropframe{position:absolute;border:0;box-shadow:0 0 0 9999px rgba(0,0,0,.5);touch-action:none}
 .ch{position:absolute;width:24px;height:24px;background:transparent}
 .ch.tl{left:-12px;top:-12px;cursor:nwse-resize}.ch.tr{right:-12px;top:-12px;cursor:nesw-resize}
 .ch.bl{left:-12px;bottom:-12px;cursor:nesw-resize}.ch.br{right:-12px;bottom:-12px;cursor:nwse-resize}
@@ -870,14 +874,15 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 .ch.eb{left:50%;bottom:-10px;margin-left:-12px;width:24px;height:20px;cursor:ns-resize}
 .ch.el{top:50%;left:-10px;margin-top:-12px;width:20px;height:24px;cursor:ew-resize}
 .ch.er{top:50%;right:-10px;margin-top:-12px;width:20px;height:24px;cursor:ew-resize}
-.ch::after{content:'';position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;background:#fff}
-.ch.et::after,.ch.eb::after{width:28px;height:3px;margin:-1px 0 0 -14px}
-.ch.el::after,.ch.er::after{width:3px;height:28px;margin:-14px 0 0 -1px}
-.cropscale{position:absolute;left:12px;right:12px;bottom:112px;height:40px;border-radius:20px;
-  background:rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.cropscale::before{content:'';position:absolute;inset:10px 14px;
-  background:repeating-linear-gradient(90deg,rgba(255,255,255,.55) 0 1px,transparent 1px 14px)}
-.cropscale i{position:relative;width:2px;height:26px;background:#fff}
+.ch::after{content:'';position:absolute;box-sizing:border-box;border-color:#fff;border-style:solid;border-width:0}
+.ch.tl::after{left:10px;top:10px;width:32px;height:32px;border-left-width:2px;border-top-width:2px}
+.ch.tr::after{right:10px;top:10px;width:32px;height:32px;border-right-width:2px;border-top-width:2px}
+.ch.bl::after{left:10px;bottom:10px;width:32px;height:32px;border-left-width:2px;border-bottom-width:2px}
+.ch.br::after{right:10px;bottom:10px;width:32px;height:32px;border-right-width:2px;border-bottom-width:2px}
+.ch.et::after,.ch.eb::after{left:50%;width:32px;height:2px;margin-left:-16px;background:#fff}
+.ch.et::after{top:10px}.ch.eb::after{bottom:10px}
+.ch.el::after,.ch.er::after{top:50%;width:2px;height:32px;margin-top:-16px;background:#fff}
+.ch.el::after{left:10px}.ch.er::after{right:10px}
 .croprow{position:absolute;left:12px;right:12px;bottom:40px;display:flex;align-items:center;justify-content:space-between}
 .croprow .edrb{width:48px;height:48px}
 
@@ -887,8 +892,7 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 #editor.cropmode .ed-bottom{display:none}
 /* the crop screen keeps two bands under the media: the rotation ruler and the button row. the media
    box gives up that space, so nothing is drawn over the picture (their layout: media, ruler, row). */
-#editor.cropmode .edcanvas{margin-bottom:calc(224px + env(safe-area-inset-bottom, 0px))}
-.cropscale{bottom:104px}
+#editor.cropmode .edcanvas{margin-bottom:calc(168px + env(safe-area-inset-bottom, 0px))}
 .croprow{bottom:32px}
 /* their rotation dial: a 56dp pill, ticks every 12dp (minor 12dp, major 24dp every fifth), the degree
    readout at the start with 16dp before and 24dp after, a hairline divider, then the tick field
@@ -899,7 +903,7 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 .rotdial .deg{font-size:15px;padding:0 24px 0 16px;position:relative;z-index:1;flex:none}
 .rotdial .sep{width:1px;align-self:stretch;margin:22px 0;background:currentColor;opacity:.35;flex:none}
 .rotdial canvas{flex:1;height:56px;display:block}
-#editor.cropmode .edcanvas{margin-bottom:calc(224px + env(safe-area-inset-bottom, 0px))}
+#editor.cropmode .edcanvas{margin-bottom:calc(168px + env(safe-area-inset-bottom, 0px))}
 
 /* the quality button: Signal's two drawables, one shown at a time (MediaEditorToolbar.kt:117-131) */
 .qiq{display:inline-flex;align-items:center;justify-content:center}
@@ -1044,9 +1048,16 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 
 /* the pager dots under the picture: one per picked item, the current one filled
    (MediaEditScreen.kt keeps one pager page per selected item) */
-.eddots{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;height:16px;margin-bottom:4px}
-.eddots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35);display:block}
-.eddots i.on{background:#fff}
+/* their thumbnail row: 44x44 previews with an 8dp corner, 4dp apart, the row padded so the centred
+   preview sits in the middle of the screen, and the centred one carrying the delete overlay
+   (ThumbnailRow.kt:63-75,86,172-215; MediaSendMetrics.kt:21-22) */
+.eddots{flex:none;display:flex;align-items:center;justify-content:flex-start;gap:4px;height:52px;margin-bottom:2px;box-sizing:border-box;min-width:0;max-width:100%;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.eddots::-webkit-scrollbar{display:none}
+.eddots .edth{position:relative;flex:none;width:44px;height:44px;border-radius:8px;overflow:hidden;background:#2b2f33}
+.eddots .edth img{width:100%;height:100%;object-fit:cover;display:block}
+.eddots .edth .del{position:absolute;inset:0;background:rgba(0,0,0,.32);display:flex;align-items:center;justify-content:center}
+.eddots .edth .del svg{width:24px;height:24px;color:#fff}
 
 /* a media bubble whose file is still going up: the transfer state on the bubble itself */
 .mpend{display:flex;align-items:center;gap:8px;color:var(--wa-sub);font-size:14px;padding:6px 2px}

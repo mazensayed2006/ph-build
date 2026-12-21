@@ -5465,17 +5465,58 @@ function edApplyEdit(st){
   ed.items = (st && st.items) ? st.items : [];
   ed.rot = (st && st.rot) || 0; ed.crop = (st && st.crop) || 0; ed.filter = (st && st.filter) || 'none';
 }
+/* their thumbnail row (ThumbnailRow.kt): 44dp previews, 8dp corners, 4dp apart, the row padded by
+   (screen - 44) / 2 so the centred preview is centred, with up to 8dp of extra padding on the one
+   under the pager, the centred preview carrying the trash overlay (ThumbnailRow.kt:172-215,
+   MediaSendMetrics.kt:21-22). */
+const ED_THUMB = 44, ED_THUMB_GAP = 4, ED_THUMB_MAXPAD = 8;
 function edQueuePaint(){
   const box = $('#edDots');
   if(!box) return;
   if(edQueue.length < 2){ box.classList.add('hidden'); box.innerHTML = ''; return; }
   box.classList.remove('hidden');
+  const host = box.parentElement || box;
+  const edge = Math.max(0, ((host.clientWidth || box.clientWidth) - ED_THUMB) / 2);
+  box.style.paddingLeft = Math.max(0, edge - ED_THUMB_MAXPAD) + 'px';
+  box.style.paddingRight = (edge + ED_THUMB_MAXPAD) + 'px';
   box.innerHTML = '';
-  edQueue.forEach((_, i) => {
-    const d = document.createElement('i');
-    if(i === edIdx) d.className = 'on';
+  edQueue.forEach((it, i) => {
+    const d = document.createElement('button');
+    d.className = 'edth' + (i === edIdx ? ' on' : '');
+    d.type = 'button';
+    d.setAttribute('aria-label', 'صورة ' + (i + 1));
+    const url = edQueueThumbUrl(it);
+    if(url){ const im = document.createElement('img'); im.src = url; im.alt = ''; d.appendChild(im); }
+    if(i === edIdx){
+      const del = document.createElement('span');
+      del.className = 'del';
+      del.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 4V3H9v1H4v2h1v13c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V6h1V4h-5zm2 15H7V6h10v13zM9 8h2v9H9V8zm4 0h2v9h-2V8z"/></svg>';
+      del.addEventListener('click', ev => { ev.stopPropagation(); edQueueDrop(i); });
+      d.appendChild(del);
+    }
+    d.addEventListener('click', () => { if(i !== edIdx) edQueueGo(i); });
     box.appendChild(d);
   });
+  const on = box.querySelector('.edth.on');
+  if(on) { try { on.scrollIntoView({block: 'nearest', inline: 'center'}); } catch(e){} }
+}
+function edQueueThumbUrl(it){
+  try {
+    if(it.thumb) return it.thumb;
+    if(it.url && String(it.url).slice(0, 5) === 'data:') return it.url;
+    if(it.key && window.PhoneHealthBridge && PhoneHealthBridge.mediaThumb) return PhoneHealthBridge.mediaThumb(it.key, 96);
+    if(it.url) return it.url;
+  } catch(e){}
+  return '';
+}
+/* the overlay's trash takes the preview out of the queue, the way their DeleteBox does */
+function edQueueDrop(i){
+  if(edQueue.length <= 1) return;
+  edQueue.splice(i, 1);
+  if(edIdx >= edQueue.length) edIdx = edQueue.length - 1;
+  edQueuePaint();
+  const it = edQueue[edIdx];
+  if(it){ try { edOpen(it.url, it.key || null, it.kind === 'video' ? 'video' : 'image', it.spare || ''); } catch(e){} }
 }
 function edQueueGo(i){
   if(i < 0 || i >= edQueue.length || i === edIdx) return;
@@ -6163,17 +6204,9 @@ function edCropPlace(){
   /* the ruler sits in its own band under the media, and the button row in its own band at the
      bottom of the screen - the layout of their crop screen: media, ruler, buttons, nothing over the
      picture. */
-  const ruler = ui.querySelector('.cropscale');
-  if(ruler){
-    ruler.style.position = 'fixed';
-    ruler.style.left = '16px';
-    ruler.style.right = '16px';
-    ruler.style.width = 'auto';
-    ruler.style.top = (r.bottom + 12) + 'px';
-  }
   const dialEl = $('#rotDial');
   if(dialEl){
-    dialEl.style.top = (r.bottom + 12 + 22 + 8) + 'px';
+    dialEl.style.top = (r.bottom + 16) + 'px';
     dialEl.style.bottom = 'auto';
     try { edDialPaint(); } catch(e){}
   }
