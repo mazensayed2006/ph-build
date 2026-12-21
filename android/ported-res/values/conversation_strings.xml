@@ -156,4 +156,17 @@
     <string name="ConversationActivity_cancel_request">Cancel Request</string>
     <string name="install_url">https://phone-health-preview.studentmailmail28.workers.dev</string>
     <string name="Invite__lets_switch_to_signal">Let\'s chat here instead: %1$s</string>
+    <string name="ChatColorSelectionFragment__auto">Auto</string>
+    <string name="ChatColorSelectionFragment__use_custom_colors">Use custom colors</string>
+    <string name="ChatColorSelectionFragment__chat_color">Chat color</string>
+    <string name="ChatColorSelectionFragment__edit">Edit</string>
+    <string name="ChatColorSelectionFragment__duplicate">Duplicate</string>
+    <string name="CustomChatColorCreatorFragment__hue">Hue</string>
+    <string name="CustomChatColorCreatorFragment__saturation">Saturation</string>
+    <string name="CustomChatColorCreatorFragmentPage__save">Save</string>
+    <string name="ContactSupportDialog_submit_debug_log">Submit debug log?</string>
+    <string name="ContactSupportDialog_your_debug_logs">Your debug logs will help us troubleshoot your issue faster. Submitting your logs is optional.</string>
+    <string name="ContactSupportDialog_submit_with_debug">Submit with debug log</string>
+    <string name="ContactSupportDialog_submit_without_debug">Submit without debug log</string>
+    <string name="HelpFragment__debug_log">Debug Log:</string>
 </resources>

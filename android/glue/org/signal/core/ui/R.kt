@@ -396,6 +396,8 @@ object R {
         val signal_context_menu_item_background_top = com.devicehealth.app.R.drawable.signal_context_menu_item_background_top
         val chat_wallpaper_preview_bubble_10 = com.devicehealth.app.R.drawable.chat_wallpaper_preview_bubble_10
         val incognito_pill_background = com.devicehealth.app.R.drawable.incognito_pill_background
+        val chat_color_selection_bg = com.devicehealth.app.R.drawable.chat_color_selection_bg
+        val ic_compose_24 = com.devicehealth.app.R.drawable.ic_compose_24
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1764,6 +1766,19 @@ object R {
         val ConversationActivity_you_cant_send_messages_to_this_group = com.devicehealth.app.R.string.ConversationActivity_you_cant_send_messages_to_this_group
         val ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin = com.devicehealth.app.R.string.ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin
         val DisabledInputView__incognito_mode = com.devicehealth.app.R.string.DisabledInputView__incognito_mode
+        val ChatColorSelectionFragment__auto = com.devicehealth.app.R.string.ChatColorSelectionFragment__auto
+        val ChatColorSelectionFragment__chat_color = com.devicehealth.app.R.string.ChatColorSelectionFragment__chat_color
+        val ChatColorSelectionFragment__duplicate = com.devicehealth.app.R.string.ChatColorSelectionFragment__duplicate
+        val ChatColorSelectionFragment__edit = com.devicehealth.app.R.string.ChatColorSelectionFragment__edit
+        val ChatColorSelectionFragment__use_custom_colors = com.devicehealth.app.R.string.ChatColorSelectionFragment__use_custom_colors
+        val ContactSupportDialog_submit_debug_log = com.devicehealth.app.R.string.ContactSupportDialog_submit_debug_log
+        val ContactSupportDialog_submit_with_debug = com.devicehealth.app.R.string.ContactSupportDialog_submit_with_debug
+        val ContactSupportDialog_submit_without_debug = com.devicehealth.app.R.string.ContactSupportDialog_submit_without_debug
+        val ContactSupportDialog_your_debug_logs = com.devicehealth.app.R.string.ContactSupportDialog_your_debug_logs
+        val CustomChatColorCreatorFragmentPage__save = com.devicehealth.app.R.string.CustomChatColorCreatorFragmentPage__save
+        val CustomChatColorCreatorFragment__hue = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__hue
+        val CustomChatColorCreatorFragment__saturation = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__saturation
+        val HelpFragment__debug_log = com.devicehealth.app.R.string.HelpFragment__debug_log
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body
@@ -1914,6 +1929,11 @@ object R {
         val conversation_incognito_mode = com.devicehealth.app.R.layout.conversation_incognito_mode
         val conversation_no_longer_a_member = com.devicehealth.app.R.layout.conversation_no_longer_a_member
         val conversation_requesting_bottom_banner = com.devicehealth.app.R.layout.conversation_requesting_bottom_banner
+        val chat_color_custom_adapter_item = com.devicehealth.app.R.layout.chat_color_custom_adapter_item
+        val chat_color_selection_adapter_item = com.devicehealth.app.R.layout.chat_color_selection_adapter_item
+        val chat_colors_fragment_context_menu = com.devicehealth.app.R.layout.chat_colors_fragment_context_menu
+        val custom_chat_color_creator_fragment = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment
+        val custom_chat_color_creator_fragment_page = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment_page
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back
