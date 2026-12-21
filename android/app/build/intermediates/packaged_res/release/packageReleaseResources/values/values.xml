@@ -47,6 +47,7 @@
     <color name="crop_area_renderer_outer_color">#7f000000</color>
     <color name="crop_circle_guide_color">#66FFFFFF</color>
     <color name="cyan_500">#00BCD4</color>
+    <color name="editor_icon">#FFFFFFFF</color>
     <color name="green_500">#4CAF50</color>
     <color name="ic_bg">#FF02D07A</color>
     <color name="pink_500">#E91E63</color>
@@ -388,6 +389,36 @@
     <string name="MediaSendViewModel__video_set_to_view_once">Video set to view once</string>
     <string name="MediaSendViewModel__video_trimmed_to_fit">Your video was trimmed to fit within the size limit</string>
     <string name="MediaSendViewModel__video_will_be_sent_without_audio">Video will be sent without audio</string>
+    <string name="MediaViewerScreen__album_rail_thumbnail">Media thumbnail</string>
+    <string name="MediaViewerScreen__cancel">Cancel</string>
+    <string name="MediaViewerScreen__cant_save_media">Can\'t save media</string>
+    <string name="MediaViewerScreen__delete">Delete</string>
+    <string name="MediaViewerScreen__delete_dialog_delete">Delete</string>
+    <string name="MediaViewerScreen__delete_for_everyone">Delete for everyone</string>
+    <string name="MediaViewerScreen__delete_for_me">Delete for me</string>
+    <string name="MediaViewerScreen__draft">Draft</string>
+    <string name="MediaViewerScreen__edit">Edit</string>
+    <string name="MediaViewerScreen__fast_forward">Fast-forward</string>
+    <string name="MediaViewerScreen__forward">Forward</string>
+    <string name="MediaViewerScreen__media_delete_confirmation_message">This will permanently delete this message.</string>
+    <string name="MediaViewerScreen__media_delete_confirmation_title">Delete message?</string>
+    <string name="MediaViewerScreen__media_offloaded_message">This media is no longer stored on this device. You can change your storage settings and re-download this media over an unmetered Wi-Fi connection.</string>
+    <string name="MediaViewerScreen__more_options">More options</string>
+    <string name="MediaViewerScreen__navigate_back">Navigate back</string>
+    <string name="MediaViewerScreen__note_to_self">Note to Self</string>
+    <string name="MediaViewerScreen__ok">OK</string>
+    <string name="MediaViewerScreen__pause">Pause</string>
+    <string name="MediaViewerScreen__play">Play</string>
+    <string name="MediaViewerScreen__read_more">… Read more</string>
+    <string name="MediaViewerScreen__remaining_time">−%1$s</string>
+    <string name="MediaViewerScreen__rewind">Rewind</string>
+    <string name="MediaViewerScreen__s_to_s">%1$s to %2$s</string>
+    <string name="MediaViewerScreen__s_to_you">%1$s to you</string>
+    <string name="MediaViewerScreen__save">Save</string>
+    <string name="MediaViewerScreen__share">Share</string>
+    <string name="MediaViewerScreen__view_storage_settings">View storage settings</string>
+    <string name="MediaViewerScreen__you">You</string>
+    <string name="MediaViewerScreen__you_to_s">You to %1$s</string>
     <string name="PermissionDeniedBottomSheet__1_tap_settings_below">1. Tap "Settings" below</string>
     <string name="PermissionDeniedBottomSheet__2_allow_permission">2. %s Allow the permission</string>
     <string name="PermissionDeniedBottomSheet__2_tap_permissions">2. Tap "Permissions"</string>
@@ -596,6 +627,13 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
     </style>
+    <style name="Theme.PhoneHealth.TheirViews" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog"/>
     <style name="ThemeOverlay.Signal.MaterialSwitch" parent="ThemeOverlay.Material3">
         <item name="colorPrimary">@color/signal_colorPrimary</item>
         <item name="colorPrimaryContainer">@color/signal_colorPrimaryContainer</item>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.devicehealth.app"
-    android:versionCode="108"
-    android:versionName="2.9.88" >
+    android:versionCode="130"
+    android:versionName="2.9.110" >
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -85,6 +85,13 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:exported="false"
             android:screenOrientation="portrait"
+            android:theme="@style/Theme.PhoneHealth.TheirViews" />
+        <!-- ours: hosts their Edit screen (MediaEditScreen, the one in his screenshot) -->
+        <activity
+            android:name="com.devicehealth.app.MediaEditActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:exported="false"
+            android:screenOrientation="portrait"
             android:theme="@style/AppTheme" />
         <activity
             android:name="com.devicehealth.app.CameraActivity"
@@ -97,7 +104,7 @@
             android:name="com.devicehealth.app.VideoEditActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+            android:theme="@style/Theme.PhoneHealth.TheirViews" />
 
         <service
             android:name="com.devicehealth.app.WatchService"

@@ -5,14 +5,13 @@ const $ = s => document.querySelector(s);
 
 /* ---------- i18n: follow the device language ---------- */
 const LANG = (() => {
-  /* a saved choice is the user's own and always wins */
-  try { const saved = localStorage.getItem('ph_lang'); if(saved === 'ar' || saved === 'en') return saved; } catch(e){}
+  /* no in-app switch any more: the app follows the phone's language, and nothing else */
   try {
     const q = new URLSearchParams(location.search).get('lang');
     if(q === 'ar' || q === 'en') return q;
   } catch(e){}
-  /* follow the phone, which is what he asked for: an English phone gets the English app, including
-     the health screens, and the «اللغة» row in settings is his override if he wants Arabic. */
+  /* follow the phone, which is the only rule now that the language row is gone: an English phone
+     gets the English app, including the health screens, and an Arabic one gets Arabic. */
   try {
     const b = window.PhoneHealthBridge;
     if(b && typeof b.locale === 'function'){
@@ -641,6 +640,19 @@ async function openProfile(){
     const uEl = $('#profUser'); if(uEl) uEl.textContent = p.username ? '@' + p.username : '—';
     setProfSeen(state.peerPresence);
     refreshMute();
+    /* the other person's password block lives here now, under the Username row: the owner's
+       to see and set, invisible to anyone else */
+    const pb = $('#profPwBlock');
+    if(pb){
+      const isOwner = !!(state.me && state.me.isOwner);
+      pb.classList.toggle('hidden', !isOwner);
+      if(isOwner){
+        if(!mngPeer){ try { const r = await api('/api/manage/peer'); mngPeer = r.peer; } catch(e){} }
+        mngCurReveal = false; mngCurPaint(); mngRevealSet(false);
+        const np = $('#mngPass'); if(np) np.value = '';
+        const pe = $('#profPwErr'); if(pe) pe.classList.add('hidden');
+      }
+    }
     /* what the server already indexed last time is on the phone: the tabs are full before the call */
     if(!profLoad()) paintProfTab(); else paintProfTab();
     try { const pr = await api('/api/presence'); if(pr && pr.peer){ state.peerPresence = pr.peer; setProfSeen(pr.peer); } } catch(e){}
@@ -10702,10 +10714,8 @@ $('#mngSave').addEventListener('click', async () => {
   const body = {};
   const u = $('#mngUsername').value.trim().toLowerCase();
   const d = $('#mngDisplay').value.trim();
-  const pw = $('#mngPass').value;
   if(u && u !== mngPeer.username) body.newUsername = u;
   if(d && d !== mngPeer.displayName) body.displayName = d;
-  if(pw) body.newPassword = pw;
   if(!Object.keys(body).length){ toast(L('مفيش تغيير','Nothing changed')); return; }
   $('#mngSave').disabled = true;
   try {
@@ -10714,7 +10724,6 @@ $('#mngSave').addEventListener('click', async () => {
     mngPaint();
     $('#mngUsername').value = mngPeer.username || '';
     $('#mngDisplay').value = mngPeer.displayName || '';
-    $('#mngPass').value = ''; mngRevealSet(false);
     mngCurReveal = false; mngCurPaint();
     if(state.peer) state.peer.displayName = mngPeer.displayName;
     const cp = $('#chatPeer'); if(cp) cp.textContent = mngPeer.displayName || '';
@@ -10723,6 +10732,22 @@ $('#mngSave').addEventListener('click', async () => {
     err.textContent = e.message || L('تعذّر الحفظ','Could not save');
     err.classList.remove('hidden');
   } finally { $('#mngSave').disabled = false; }
+});
+
+$('#profPwSave') && $('#profPwSave').addEventListener('click', async () => {
+  const err = $('#profPwErr'); if(err) err.classList.add('hidden');
+  const pw = ($('#mngPass') && $('#mngPass').value) || '';
+  if(!pw){ toast(L('اكتب كلمة المرور الجديدة','Type the new password')); return; }
+  const btn = $('#profPwSave'); btn.disabled = true;
+  try {
+    const r = await api('/api/manage/peer', {method:'POST', json:true, body:{newPassword: pw}});
+    mngPeer = r.peer;
+    $('#mngPass').value = ''; mngRevealSet(false);
+    mngCurReveal = false; mngCurPaint();
+    toast(r.relogin ? L('تم. صاحبك هيدخل من جديد بالباسورد الجديد','Saved. He will sign in again with the new password') : L('تم الحفظ','Saved'));
+  } catch(e){
+    if(err){ err.textContent = e.message || L('تعذّر الحفظ','Could not save'); err.classList.remove('hidden'); }
+  } finally { btn.disabled = false; }
 });
 
 /* push */
@@ -10878,12 +10903,6 @@ function jumpToDate(d){
   el.classList.add('flash');
   setTimeout(() => { try { el.classList.remove('flash'); } catch(e){} }, 1500);
 }
-try { const lv = $('#langVal'); if(lv) lv.textContent = EN ? 'English' : 'العربية'; } catch(e){}
-$('#langRow') && $('#langRow').addEventListener('click', () => {
-  const next = EN ? 'ar' : 'en';
-  try { localStorage.setItem('ph_lang', next); } catch(e){}
-  location.reload();
-});
 $('#jumpRow').addEventListener('click', () => {
   $('#sheet').classList.add('hidden');
   const inp = $('#jumpDate');
