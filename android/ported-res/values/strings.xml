@@ -1937,4 +1937,7 @@
 <string name="SignalLoginPdf__recovery_key">Recovery Key</string>
 <string name="SignalLoginPdf__signal_is_a_501c3_nonprofit">Device Health</string>
 <string name="MessageSyncScreen__syncing_messages">Syncing messages</string>
+    <string name="next">Next</string>
+    <string name="SafetyTips_next_tip">Next tip</string>
+    <string name="FindByActivity__next">Next</string>
 </resources>
