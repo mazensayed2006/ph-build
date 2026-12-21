@@ -114,6 +114,9 @@ object R {
         val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
         val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
         val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
+        val reactions_overlay_any_emoji_background = com.devicehealth.app.R.color.reactions_overlay_any_emoji_background
+        val reactions_overlay_any_emoji_foreground = com.devicehealth.app.R.color.reactions_overlay_any_emoji_foreground
+        val signal_colorTransparentInverse4 = com.devicehealth.app.R.color.signal_colorTransparentInverse4
     }
     object dimen {
         val contact_selection_actions_tap_area = com.devicehealth.app.R.dimen.contact_selection_actions_tap_area
@@ -455,6 +458,14 @@ object R {
         val image_assistant_screen_security = com.devicehealth.app.R.drawable.image_assistant_screen_security
         val chat_wallpaper_preview_bubble_8 = com.devicehealth.app.R.drawable.chat_wallpaper_preview_bubble_8
         val tooltip_arrow_up = com.devicehealth.app.R.drawable.tooltip_arrow_up
+        val ic_any_emoji_32 = com.devicehealth.app.R.drawable.ic_any_emoji_32
+        val safetytip_48_lock = com.devicehealth.app.R.drawable.safetytip_48_lock
+        val safetytip_48_message = com.devicehealth.app.R.drawable.safetytip_48_message
+        val safetytip_48_pin = com.devicehealth.app.R.drawable.safetytip_48_pin
+        val symbol_arrow_down_24 = com.devicehealth.app.R.drawable.symbol_arrow_down_24
+        val symbol_arrow_up_24 = com.devicehealth.app.R.drawable.symbol_arrow_up_24
+        val symbol_calendar_24 = com.devicehealth.app.R.drawable.symbol_calendar_24
+        val triangle_right = com.devicehealth.app.R.drawable.triangle_right
     }
     object id {
         val address_view = com.devicehealth.app.R.id.address_view
@@ -829,6 +840,10 @@ object R {
         val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
         val inline_query_emoji_result = com.devicehealth.app.R.layout.inline_query_emoji_result
         val gradient_tool_tooltip = com.devicehealth.app.R.layout.gradient_tool_tooltip
+        val conversation_typing_view = com.devicehealth.app.R.layout.conversation_typing_view
+        val message_quotes_bottom_sheet = com.devicehealth.app.R.layout.message_quotes_bottom_sheet
+        val pinned_messages_bottom_sheet = com.devicehealth.app.R.layout.pinned_messages_bottom_sheet
+        val scheduled_messages_bottom_sheet = com.devicehealth.app.R.layout.scheduled_messages_bottom_sheet
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
@@ -866,6 +881,7 @@ object R {
         val ConversationFragment_group_member_count = com.devicehealth.app.R.plurals.ConversationFragment_group_member_count
         val CustomChatColorCreatorFragmentPage__this_color_is_used = com.devicehealth.app.R.plurals.CustomChatColorCreatorFragmentPage__this_color_is_used
         val MessageRequestProfileView_other_members = com.devicehealth.app.R.plurals.MessageRequestProfileView_other_members
+        val TransferControlView_n_items = com.devicehealth.app.R.plurals.TransferControlView_n_items
     }
     object raw {
         val map_style = com.devicehealth.app.R.raw.map_style
@@ -1417,6 +1433,43 @@ object R {
         val AssistantScreenSecurityBottomSheet__title = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__title
         val AssistantScreenSecurityBottomSheet__turn_off_screen_security = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__turn_off_screen_security
         val CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__drag_to_change_the_direction_of_the_gradient
+        val AssistantScreenSecurityTurnOffDialog__body = com.devicehealth.app.R.string.AssistantScreenSecurityTurnOffDialog__body
+        val AssistantScreenSecurityTurnOffDialog__screen_security_is_off = com.devicehealth.app.R.string.AssistantScreenSecurityTurnOffDialog__screen_security_is_off
+        val AssistantScreenSecurityTurnOffDialog__title = com.devicehealth.app.R.string.AssistantScreenSecurityTurnOffDialog__title
+        val AssistantScreenSecurityTurnOffDialog__turn_off = com.devicehealth.app.R.string.AssistantScreenSecurityTurnOffDialog__turn_off
+        val EditMessageHistoryDialog_title = com.devicehealth.app.R.string.EditMessageHistoryDialog_title
+        val Invite__lets_switch_to_signal = com.devicehealth.app.R.string.Invite__lets_switch_to_signal
+        val MessageQuotesBottomSheet_replies = com.devicehealth.app.R.string.MessageQuotesBottomSheet_replies
+        val NetworkFailure__retry = com.devicehealth.app.R.string.NetworkFailure__retry
+        val PinnedMessage__check_connection = com.devicehealth.app.R.string.PinnedMessage__check_connection
+        val PinnedMessage__couldnt_unpin_all = com.devicehealth.app.R.string.PinnedMessage__couldnt_unpin_all
+        val PinnedMessage__unpin = com.devicehealth.app.R.string.PinnedMessage__unpin
+        val PinnedMessage__unpin_body = com.devicehealth.app.R.string.PinnedMessage__unpin_body
+        val PinnedMessage__unpin_title = com.devicehealth.app.R.string.PinnedMessage__unpin_title
+        val SafetyTipsBottomSheet__open_account_settings = com.devicehealth.app.R.string.SafetyTipsBottomSheet__open_account_settings
+        val SafetyTipsBottomSheet__tip_1_body = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_1_body
+        val SafetyTipsBottomSheet__tip_1_title = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_1_title
+        val SafetyTipsBottomSheet__tip_2_body = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_2_body
+        val SafetyTipsBottomSheet__tip_2_title = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_2_title
+        val SafetyTipsBottomSheet__tip_3_body = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_3_body
+        val SafetyTipsBottomSheet__tip_3_title = com.devicehealth.app.R.string.SafetyTipsBottomSheet__tip_3_title
+        val SafetyTipsBottomSheet__title = com.devicehealth.app.R.string.SafetyTipsBottomSheet__title
+        val ScheduleMessageFTUXBottomSheet__disclaimer = com.devicehealth.app.R.string.ScheduleMessageFTUXBottomSheet__disclaimer
+        val ScheduleMessageFTUXBottomSheet__okay = com.devicehealth.app.R.string.ScheduleMessageFTUXBottomSheet__okay
+        val ScheduleMessageFTUXBottomSheet__title = com.devicehealth.app.R.string.ScheduleMessageFTUXBottomSheet__title
+        val ScheduledMessagesBottomSheet_delete_dialog_action = com.devicehealth.app.R.string.ScheduledMessagesBottomSheet_delete_dialog_action
+        val ScheduledMessagesBottomSheet_delete_dialog_message = com.devicehealth.app.R.string.ScheduledMessagesBottomSheet_delete_dialog_message
+        val ScheduledMessagesBottomSheet_deleting_progress_message = com.devicehealth.app.R.string.ScheduledMessagesBottomSheet_deleting_progress_message
+        val ScheduledMessagesBottomSheet_menu_reschedule = com.devicehealth.app.R.string.ScheduledMessagesBottomSheet_menu_reschedule
+        val ScheduledMessagesBottomSheet_menu_send_now = com.devicehealth.app.R.string.ScheduledMessagesBottomSheet_menu_send_now
+        val ThumbnailView_Play_video_description = com.devicehealth.app.R.string.ThumbnailView_Play_video_description
+        val TransferControlView__download = com.devicehealth.app.R.string.TransferControlView__download
+        val TransferControlView__download_progress_s_s = com.devicehealth.app.R.string.TransferControlView__download_progress_s_s
+        val TransferControlView__processing = com.devicehealth.app.R.string.TransferControlView__processing
+        val TransferControlView__upload = com.devicehealth.app.R.string.TransferControlView__upload
+        val conversation_selection__menu_copy = com.devicehealth.app.R.string.conversation_selection__menu_copy
+        val conversation_selection__menu_delete = com.devicehealth.app.R.string.conversation_selection__menu_delete
+        val install_url = com.devicehealth.app.R.string.install_url
     }
     object style {
         val Signal_DayNight = com.devicehealth.app.R.style.Signal_DayNight
@@ -1431,5 +1484,7 @@ object R {
         val Theme_Signal_RoundedBottomSheet = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet
         val Theme_Signal_RoundedBottomSheet_Light = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet_Light
         val ConversationContextMenuAnimation = com.devicehealth.app.R.style.ConversationContextMenuAnimation
+        val Signal_Text_BodyMedium = com.devicehealth.app.R.style.Signal_Text_BodyMedium
+        val Widget_Signal_FixedRoundedCorners_Messages = com.devicehealth.app.R.style.Widget_Signal_FixedRoundedCorners_Messages
     }
 }

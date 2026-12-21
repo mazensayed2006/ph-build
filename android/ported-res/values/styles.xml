@@ -85,4 +85,10 @@
         <item name="android:textSize">14sp</item>
         <item name="android:lineSpacingExtra">6sp</item>
     </style>
+    <!-- Their style of this name parents a core/ui widget style this app does not ship, so it is
+         declared here without that parent: the sheet keeps its tint and loses the corner override. -->
+    <style name="Widget_Signal_FixedRoundedCorners_Messages">
+        <item name="backgroundTint">@color/signal_colorSurface</item>
+        <item name="android:elevation">0dp</item>
+    </style>
 </resources>
