@@ -5103,6 +5103,14 @@ function edWait(){
   ed.open = true;
   ed.mediaKey = null; ed.kind = 'image'; ed.img = null;
   ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
+  /* Signal's editor opens with nothing armed: no tool selected, no colour row, no brush controls
+     (ImageEditorToolbar.kt - the tools are toggle buttons whose selected state is the tool in use,
+     and the colour bar belongs to the draw state). ours kept the last tool and the .draw class, so
+     it could open already in the drawing state with the colour row showing. */
+  ed.tool = null; ed.kind = null;
+  try { const eb0 = $('#editor'); if(eb0) eb0.classList.remove('draw'); } catch(e){}
+  try { edSetTool(null); } catch(e){}
+  ['#edEmojiBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.caption = '';
   /* every image opens neutral: the next one in a batch starts with nothing armed either */
   ed.tool = null;
@@ -5131,6 +5139,7 @@ function edOpen(url, key, kind){
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const hd = $('#edHd'); if(hd) hd.classList.remove('on');
   $('#editor').classList.remove('hidden');
+  try { edSetTool(null); } catch(e){}
   phEdPush();
   edBuildFilterBar();
   edBuildEmojiBar();
@@ -5172,23 +5181,10 @@ function edClose(){
   ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.img = null; ed.base = null;
 }
-function edBuildFilterBar(){
-  const bar = $('#edFilterBar');
-  if(!bar || bar.dataset.built) return;
-  bar.dataset.built = '1';
-  ED_FILTERS.forEach(f => {
-    const b = document.createElement('button');
-    b.className = 'edf' + (f[0] === 'none' ? ' on' : '');
-    b.textContent = L(f[1], f[1]);
-    b.dataset.f = f[0];
-    b.addEventListener('click', () => {
-      ed.filter = f[0];
-      bar.querySelectorAll('.edf').forEach(x => x.classList.toggle('on', x.dataset.f === f[0]));
-      edBuildBase(); edRender();
-    });
-    bar.appendChild(b);
-  });
-}
+/* the filter bar is gone: Signal's editor toolbar is crop/rotate, pen, draw, text, sticker and blur
+   (feature/media-send/.../edit/image/ImageEditorToolbar.kt:84-155) and it has no filter tool, so
+   the row of coloured filter tiles was ours and is removed rather than repaired. */
+function edBuildFilterBar(){}
 function edBuildEmojiBar(){
   const bar = $('#edEmojiBar');
   if(!bar || bar.dataset.built) return;
@@ -5272,32 +5268,33 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
   if(br && typeof br.pickGallery === 'function'){ try { br.pickGallery('image'); return; } catch(e){} }
   try { pickFromPhoneGallery('image'); } catch(e){}
 });
+/* exactly one tool may be lit, and only while it is the active one. Signal's toolbar is a row of
+   toggle buttons whose selected state is the tool in use (ImageEditorToolbar.kt:22-23
+   iconToggleButtonColors, and each tool's onClick begins that edit at :84-155). our pen button was
+   lit on tap and never cleared, so it stayed highlighted with no tool active. */
+function edSetTool(sel){
+  try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
+  if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
+}
 $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
   const edb = $('#editor'); if(edb) edb.classList.add('draw');
-  $('#edPen').classList.add('on');
-  $('#edPenBar').classList.toggle('hidden', false);
+  edSetTool('#edPen');
   $('#edEmojiBar').classList.add('hidden');
   const cb0 = $('#edCropBar'); if(cb0) cb0.classList.add('hidden');
 });
 /* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
-$('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; });
-$('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; });
-$('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pen'; });
-$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'marker'; });
-$('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pixelate'; });
+$('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
+$('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
+$('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pen'; edSetTool('#edPen2'); });
+$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'marker'; edSetTool('#edMarker'); });
+$('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pixelate'; edSetTool('#edPixel'); });
 $('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edHue') && $('#edHue').addEventListener('input', e => {
+  /* the slider sets the colour of the armed tool, it does not arm one: Signal's colour bar is part
+     of the draw state (ImageEditorHudV2.kt:124-138 onColorChanged) */
   ed.color = 'hsl(' + e.target.value + ',85%,55%)';
-  ed.tool = 'pen'; ed.kind = ed.kind || 'pen';
-});
-$('#edPenBar').addEventListener('click', e => {
-  const b = e.target.closest('.edsw');
-  if(!b) return;
-  ed.color = b.dataset.color;
-  ed.tool = 'pen';
-  $('#edPenBar').querySelectorAll('.edsw').forEach(x => x.classList.toggle('on', x === b));
 });
 $('#edText').addEventListener('click', () => {
   openForm(L('نص على الصورة','Text on the picture'), [{key: 't', label: L('النص','Text')}], async v => {
@@ -5309,7 +5306,6 @@ $('#edText').addEventListener('click', () => {
 });
 $('#edEmoji').addEventListener('click', () => {
   $('#edEmojiBar').classList.toggle('hidden');
-  $('#edPenBar').classList.add('hidden');
   const cb = $('#edCropBar'); if(cb) cb.classList.add('hidden');
 });
 /* one icon for rotate and crop, like the reference: it opens a small row */
@@ -5450,12 +5446,6 @@ $('#edCropBar').addEventListener('click', e => {
 $('#edHd') && $('#edHd').addEventListener('click', () => {
   ed.hd = !ed.hd;
   const hdb = $('#edHd'); if(hdb) hdb.classList.toggle('on', ed.hd);
-});
-$('#edFiltersBtn').addEventListener('click', () => {
-  $('#edFilterBar').classList.toggle('hidden');
-  $('#edPenBar').classList.add('hidden');
-  $('#edEmojiBar').classList.add('hidden');
-  const cb = $('#edCropBar'); if(cb) cb.classList.add('hidden');
 });
 $('#edSave').addEventListener('click', async () => {
   try {
