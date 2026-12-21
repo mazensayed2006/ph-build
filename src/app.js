@@ -825,6 +825,7 @@ function applyTheme(){
   if(m) m.setAttribute('content', t === 'dark' ? (skin === 'funtouch' ? '#08090C' : '#000000') : (skin === 'funtouch' ? '#F1F3F8' : '#F7F7F7'));
   const tn = document.querySelector('#themeName');
   if(tn) tn.textContent = t === 'dark' ? L('داكن','Dark') : L('فاتح','Light');
+  try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
 }
 function applyLook(){ applySkin(); applyTheme(); }
 window.__phTheme = function(){ try { applyTheme(); } catch(e){} };
@@ -893,7 +894,7 @@ function show(name){
   Object.entries(SCREENS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
   const tabbar = $('#tabbar');
   if(tabbar) tabbar.classList.add('hidden');
-  try { syncBars(); } catch(e){}
+  try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
   if(name === 'chat') startPolling();
   window.scrollTo(0,0);
@@ -8537,6 +8538,7 @@ function accApply(){
 function accSet(v){
   try { localStorage.setItem('ph_acc', v); } catch(e){}
   accApply();
+  try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
 }
 try { accApply(); } catch(e){}
 document.querySelectorAll('#accRow .accsw').forEach(b => {
@@ -9157,15 +9159,49 @@ async function react(m, emoji){
   } catch(e){ toast(L('تعذّر التفاعل','Could not react')); }
 }
 
-/* ---------- system bars follow the screen's colours (no black strip around the app) ---------- */
+/* ---------- system bars follow the screen's colours (no seam above or below the app) ----------
+   the strip at the bottom is not drawn by the page: the native window paints it, and
+   MainActivity.setBars() hands whatever colour the page sends straight to
+   Window.setNavigationBarColor(). it used to be a fixed #1F2C34 on the chat screen (light
+   #F0F2F5), which is not the colour of anything in our chat, so the strip sat on a different
+   shade than the composer above it. now the page sends the composer's own background
+   (var(--sg-surface)) for the strip and the top bar's background for the status bar, read from
+   the page at call time, so each one continues the surface it touches. */
+function barHexOf(c){
+  try {
+    c = String(c || '').trim();
+    if(!c) return null;
+    if(c.charAt(0) === '#'){
+      if(c.length === 4) return ('#' + c[1]+c[1]+c[2]+c[2]+c[3]+c[3]).toLowerCase();
+      if(c.length === 7) return c.toLowerCase();
+      return null;
+    }
+    const m = c.match(/rgba?\(([^)]+)\)/);
+    if(!m) return null;
+    const p = m[1].split(',').map(v => parseFloat(v));
+    if(p.length > 3 && p[3] < 1) return null;
+    const h = n => ('0' + Math.max(0, Math.min(255, Math.round(n))).toString(16)).slice(-2);
+    return '#' + h(p[0]) + h(p[1]) + h(p[2]);
+  } catch(e){ return null; }
+}
+/* the custom property flips the instant the theme does, while the element's own background is
+   still interpolating for 200ms, so the colour the bar has to match is read from the variable */
+function barVarHex(name, el){
+  try { const v = barHexOf(getComputedStyle(document.documentElement).getPropertyValue(name)); if(v) return v; } catch(e){}
+  try { return el ? barHexOf(getComputedStyle(el).backgroundColor) : null; } catch(e){ return null; }
+}
 function syncBars(){
   try {
     const b = nativeBridge();
     if(!b || typeof b.setBars !== 'function') return;
+    void document.documentElement.offsetHeight; /* flush the style change first, or the read is one theme behind */
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     const chat = (typeof state !== 'undefined') && state.screen === 'chat';
-    const head = chat ? (dark ? '#1F2C34' : '#F0F2F5') : (dark ? '#000000' : '#F7F7F7');
-    b.setBars(head, head, !dark);
+    const page = barVarHex('--bg', document.body) || (dark ? '#000000' : '#F7F7F7');
+    const surface = barVarHex('--sg-surface', $('.composer')) || page;
+    const bottom = chat ? surface : page;
+    const top = chat ? surface : bottom;
+    b.setBars(top, bottom, !dark);
   } catch(e){}
 }
 syncBars();
