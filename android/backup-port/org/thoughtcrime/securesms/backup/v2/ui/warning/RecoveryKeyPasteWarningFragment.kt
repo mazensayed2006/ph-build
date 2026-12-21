@@ -8,13 +8,10 @@ package org.thoughtcrime.securesms.backup.v2.ui.warning
 import android.content.DialogInterface
 import android.os.Bundle
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.setFragmentResult
 import org.signal.core.ui.compose.ComposeBottomSheetDialogFragment
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.backup.v2.ui.warning.RecoveryKeyPasteWarningFragment.Companion.REQUEST_KEY
-import org.thoughtcrime.securesms.util.CommunicationActions
 
 /**
  * Displayed via the [org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsFragment] whenever the user
@@ -47,9 +44,6 @@ class RecoveryKeyPasteWarningFragment : ComposeBottomSheetDialogFragment() {
 
   @Composable
   override fun SheetContent() {
-    val context = LocalContext.current
-    val url = stringResource(R.string.recovery_key_phishing_support_url)
-
     val eventHandler: (RecoveryKeyWarningSheetEvent) -> Unit = {
       when (it) {
         RecoveryKeyWarningSheetEvent.DoNotShareClick -> {
@@ -61,7 +55,7 @@ class RecoveryKeyPasteWarningFragment : ComposeBottomSheetDialogFragment() {
         }
 
         RecoveryKeyWarningSheetEvent.LearnMoreClick -> {
-          CommunicationActions.openBrowserLink(context, url)
+          // Their support article is not in this app (their links were not ported), so this just closes.
           dismissAllowingStateLoss()
         }
 

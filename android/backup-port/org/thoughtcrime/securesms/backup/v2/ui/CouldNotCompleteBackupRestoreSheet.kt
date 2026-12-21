@@ -25,8 +25,8 @@ class CouldNotCompleteBackupRestoreSheet : ComposeBottomSheetDialogFragment() {
     CouldNotCompleteBackupRestoreSheetContent(
       onOkClick = { dismiss() },
       onLearnMoreClick = {
+        // Their support article is not in this app (their links were not ported), so this just closes.
         dismiss()
-        CommunicationActions.openBrowserLink(requireContext(), getString(R.string.backup_support_url))
       }
     )
   }

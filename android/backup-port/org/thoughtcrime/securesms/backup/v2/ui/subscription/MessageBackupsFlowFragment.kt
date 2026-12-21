@@ -353,13 +353,9 @@ class MessageBackupsFlowFragment : ComposeFragment() {
       }
 
       SignalLoginViewDetailsAction.LaunchSaveAsPdf -> savePdfLauncher.launch(SignalLoginPdfRenderer.suggestedFileName(requireContext()))
-      SignalLoginViewDetailsAction.OpenDoNotShareLearnMoreArticle -> CommunicationActions.openBrowserLink(requireContext(), getString(R.string.recovery_key_phishing_support_url))
+      // Their support article is not in this app (their links were not ported), so nothing opens.
+      SignalLoginViewDetailsAction.OpenDoNotShareLearnMoreArticle -> Unit
       is SignalLoginViewDetailsAction.CopyTextToClipboard -> Util.copyToClipboardSensitive(requireContext(), action.text)
     }
-  }
-
-
-  override fun exitCheckoutFlow() {
-    requireActivity().finishAfterTransition()
   }
 }

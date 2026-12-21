@@ -1022,3 +1022,47 @@ The whole body is their link. Left unported so no Signal URL ships; supply our o
 - `terms_and_privacy_policy_url` — `https://signal.org/legal`
 - `username_support_url` — `https://support.signal.org/hc/articles/6712070553754`
 - `verify_display_fragment__link` — `https://support.signal.org/hc/articles/10223569377562`
+
+## `SignalLoginViewDetailsScreen__signal_login`
+
+**was:** Signal Login
+
+**now:** Account Login
+
+## `SignalLoginViewDetailsScreen__signal_login_pdf`
+
+**was:** Signal Login.pdf
+
+**now:** Account Login.pdf
+
+## `SignalLoginPdf__your_signal_login`
+
+**was:** Your Signal Login
+
+**now:** Your Account Login
+
+## `SignalLoginViewDetailsScreen__only_store_your_credentials`
+
+**was:** Only store your credentials in a password manager that you trust is secure. Signal does not make a recommendation on which password manager is right for you.
+
+**now:** Only store your credentials in a password manager that you trust is secure. Device Health does not make a recommendation on which password manager is right for you.
+
+## `DoNotShareLoginBottomSheet__do_not_share_your_signal_login`
+
+**was:** Do not share your Signal Login
+
+**now:** Do not share your Account Login
+
+## `DoNotShareLoginBottomSheet__do_not_share_your_signal_login_with_anyone`
+
+**was:** Do not share your Signal Login with anyone. This will let them take over your account. <b>Signal will never message you</b> for your account ID or recovery key. Never respond to a chat pretending to be Signal.
+
+**now:** Do not share your Account Login with anyone. This will let them take over your account. <b>Device Health will never message you</b> for your account ID or recovery key. Never respond to a chat pretending to be Device Health.
+
+## `SignalLoginPdf__signal_is_a_501c3_nonprofit`
+
+**was:** Signal is a 501c3 nonprofit
+
+**now:** Device Health
+
+The key is theirs and stays; the body was their organisation's tax status, which has no equivalent here.
