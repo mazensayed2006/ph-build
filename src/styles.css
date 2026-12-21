@@ -358,10 +358,10 @@ html[dir="ltr"] .battmeta{text-align:right}
 /* the bubble carries both sets of glyphs; the theme decides which one is seen.
    blue: Signal's own sent/delivered drawables, ring included, exactly as Signal draws them.
    green: one plain check for sent, the overlapping pair for delivered, no ring anywhere. */
-.tick .tk-a{display:none}
+/* the row carries one set, chosen when it is drawn, so both are simply shown. no selector decides
+   which set is real any more: that is what let a green thread draw the blue glyphs. */
+.tick .tk-a{display:inline-flex}
 .tick .tk-b{display:inline-flex}
-html[data-acc="blue"] .tick .tk-a{display:inline-flex}
-html[data-acc="blue"] .tick .tk-b{display:none}
 html[data-acc="blue"] .msg.me .tick{color:#fff}
 /* green chat stays exactly as he approved it: grey ticks, blue #34B7F1 once read */
 /* green, from his own picture (21 dec): the sent check and the delivered pair are white at 62% over
@@ -1301,13 +1301,11 @@ html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}
    whatever the empty field inherited. */
 #textInput{unicode-bidi:plaintext;padding:8px 2px}
 /* their pending ring turns while the message is on its way (DeliveryStatusView.startRotation) */
-.tick.pend .tk-a.spin{display:none;animation:phspin 1.4s linear infinite}
-html[data-acc="blue"] .tick.pend .tk-a.spin{display:inline-flex}
+.tick.pend .tk-a.spin{display:inline-flex;animation:phspin 1.4s linear infinite}
 @keyframes phspin{to{transform:rotate(360deg)}}
 /* the green theme's pending marker stays the circle character it always was; the blue theme shows
    their sending ring instead (see the .tick.pend rule above). */
 .tick.pend .tk-b.pendchar{display:inline-flex;font-size:9px;color:var(--wa-time)}
-html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 /* their edit mode in the composer (conversation_input_panel.xml):
    the exit circle is 40dp with 14dp before it and 12dp after, the title sits 16dp in and 12dp
    down inside the bubble, and the toggle becomes their check (send_edit_button, symbol_check_24). */

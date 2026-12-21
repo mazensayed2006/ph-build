@@ -2951,7 +2951,9 @@ const TICK_SVG = {
     k.className = 'tick pend';
     /* the ring is the blue theme's (their glyph); the green theme keeps exactly what it showed
        before this change - the plain circle character - so nothing of the green indicator moved. */
-    k.innerHTML = '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span><span class="tk-b pendchar">\u25CB</span>';
+    k.innerHTML = (accGet() === 'green')
+      ? '<span class="tk-b pendchar">\u25CB</span>'
+      : '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span>';
     k.setAttribute('role','img');
     k.setAttribute('aria-label', L('بيتبعت','Sending'));
     t.appendChild(k);
@@ -2969,9 +2971,15 @@ const TICK_SVG = {
     k.className = 'tick ' + (shape === 'read' ? 'two read' : shape) + (m.readAt ? ' read' : '');
     /* both sets live in the bubble and the stylesheet shows the one this theme wants, so a theme
        switch never needs the list to be rebuilt */
+    /* one set only, chosen here from the accent this phone is on. the row used to carry both and
+       let a stylesheet selector decide, which meant a page running an older stylesheet - or any
+       rule that hid the green half - silently drew the blue glyphs in a green thread. now a green
+       thread has nothing but his pictures in the row, and a blue thread nothing but theirs. */
     const ringKey = shape === 'read' ? 'readRing' : (shape + 'Ring');
     const plainKey = shape === 'read' ? 'twoPlain' : (shape + 'Plain');
-    k.innerHTML = '<span class="tk-a">' + TICK_SVG[ringKey] + '</span><span class="tk-b">' + TICK_SVG[plainKey] + '</span>';
+    k.innerHTML = (accGet() === 'green')
+      ? '<span class="tk-b">' + TICK_SVG[plainKey] + '</span>'
+      : '<span class="tk-a">' + TICK_SVG[ringKey] + '</span>';
     k.setAttribute('role','img');
     k.setAttribute('aria-label', m.readAt ? L('اتقريت','Read') : (m.deliveredAt ? L('وصلت','Delivered') : L('اتبعتن','Sent')));
     t.appendChild(k);
@@ -9765,6 +9773,8 @@ function accSet(v){
   try { localStorage.setItem('ph_acc', v); } catch(e){}
   accApply();
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
+  /* the glyph in a row is chosen when the row is drawn, so a switch of accent redraws the thread */
+  try { if(state.screen === 'chat' && state.threadLoaded) renderWindow(); } catch(e){}
 }
 try { accApply(); } catch(e){}
 document.querySelectorAll('#accRow .accsw').forEach(b => {
