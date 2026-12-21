@@ -6889,7 +6889,12 @@ async function uploadBlob(blob, name){
     } catch(e){}
   }
   const type = blob.type || 'application/octet-stream';
-  if(blob.size > 1048576){
+  /* one request for anything a photo or a short clip can weigh. the pieces are for files too big
+     for a single body, and they cost real time on a small one: measured against the live worker
+     with a 2.6MB file, the whole body in one request took 1.07s while two 1.3MB pieces took 3.4s
+     (each piece is its own write, then the finish step reads them all back and writes the file
+     again). Signal sends an attachment in one request for the same reason. */
+  if(blob.size > 8 * 1048576){
     upPill(true, '', 0, 0, blob.size);
     try {
       const out = await upChunked(blob, type, (sent, size, secs) => {
