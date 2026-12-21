@@ -76,6 +76,9 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+        /* their screens bind their layouts through androidx.viewbinding.ViewBinding; without this
+           flag the class does not exist and every binding.<id> in their code is an error */
+        viewBinding true
     }
 
     lint { abortOnError false; checkReleaseBuilds false }
