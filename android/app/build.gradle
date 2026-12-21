@@ -1,4 +1,7 @@
-plugins { id 'com.android.application' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 
 def vp = new Properties()
 file('../version.properties').withInputStream { vp.load(it) }
@@ -19,10 +22,12 @@ android {
         main {
             manifest.srcFile '../AndroidManifest.xml'
             java.srcDirs = ['../java']
+            kotlin.srcDirs = ['../editor-port', '../java']
             res.srcDirs = ['../res']
             assets.srcDirs = ['../assets']
         }
     }
+    kotlinOptions { jvmTarget = '1.8' }
 
     signingConfigs {
         release {
@@ -54,6 +59,12 @@ android {
 }
 
 dependencies {
+    /* their loader. theirs pins Glide 5.0.9 through lib:glide, and 5.0.9 refuses to build against
+       anything below API 37; this sandbox has SDK 34, so it is the last 4.x (4.16.0). the editor's
+       UriGlideRenderer is theirs unmodified on top of it - every call it makes exists in both. */
+    implementation 'com.github.bumptech.glide:glide:4.16.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.media3:media3-transformer:1.4.1'
     implementation 'androidx.media3:media3-common:1.4.1'

@@ -13,6 +13,7 @@ import android.graphics.Point;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Parcel;
 import android.renderscript.Allocation;
@@ -23,9 +24,11 @@ import android.renderscript.ScriptIntrinsicBlur;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import android.graphics.BitmapFactory;
-import android.os.Handler;
-import android.os.Looper;
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
 
 import org.signal.core.util.BitmapExtensionsKt;
 import org.signal.core.util.logging.Log;
@@ -36,7 +39,7 @@ import org.signal.imageeditor.core.SelectableRenderer;
 import org.signal.imageeditor.core.model.EditorElement;
 import org.signal.imageeditor.core.model.EditorModel;
 
-import java.io.InputStream;
+import java.util.concurrent.ExecutionException;
 
 /**
  * Uses Glide to load an image and implements a {@link Renderer}.
@@ -62,9 +65,9 @@ public final class UriGlideRenderer implements SelectableRenderer {
   private final int                     maxWidth;
   private final int                     maxHeight;
   private final float                   blurRadius;
+  private final RequestListener<Bitmap> bitmapRequestListener;
 
   private boolean selected;
-  private boolean loading;
 
   @Nullable private Bitmap bitmap;
   @Nullable private Bitmap blurredBitmap;
@@ -75,11 +78,16 @@ public final class UriGlideRenderer implements SelectableRenderer {
   }
 
   public UriGlideRenderer(@NonNull Uri imageUri, boolean decryptable, int maxWidth, int maxHeight, float blurRadius) {
+    this(imageUri, decryptable, maxWidth, maxHeight, blurRadius, null);
+  }
+
+  public UriGlideRenderer(@NonNull Uri imageUri, boolean decryptable, int maxWidth, int maxHeight, float blurRadius, @Nullable RequestListener<Bitmap> bitmapRequestListener) {
     this.imageUri              = imageUri;
     this.decryptable           = decryptable;
     this.maxWidth              = maxWidth;
     this.maxHeight             = maxHeight;
     this.blurRadius            = blurRadius;
+    this.bitmapRequestListener = bitmapRequestListener;
     paint.setAntiAlias(true);
     paint.setFilterBitmap(true);
     paint.setDither(true);
@@ -87,28 +95,28 @@ public final class UriGlideRenderer implements SelectableRenderer {
 
   @Override
   public void render(@NonNull RendererContext rendererContext) {
-    if (getBitmap() == null && !loading) {
-      /* theirs went through Glide's cache; this app has no Glide, so the same decode is done with
-         BitmapFactory at the same size limit, on a worker for the preview and inline when the
-         renderer is asked for a blocking load. */
+    if (getBitmap() == null) {
       if (rendererContext.isBlockingLoad()) {
-        setBitmap(rendererContext, loadBitmap(rendererContext.context, false));
+        try {
+          Bitmap bitmap = getGlideRequestBuilder(rendererContext.context, false).submit().get();
+          setBitmap(rendererContext, bitmap);
+        } catch (ExecutionException | InterruptedException e) {
+          throw new RuntimeException(e);
+        }
       } else {
-        loading = true;
-        final Context appContext = rendererContext.context.getApplicationContext();
-        final RendererContext rc = rendererContext;
-        new Thread(new Runnable() {
-          public void run() {
-            final Bitmap loaded = loadBitmap(appContext, true);
-            new Handler(Looper.getMainLooper()).post(new Runnable() {
-              public void run() {
-                loading = false;
-                setBitmap(rc, loaded);
-                rc.invalidate.onInvalidate(UriGlideRenderer.this);
-              }
-            });
+        getGlideRequestBuilder(rendererContext.context, true).into(new CustomTarget<Bitmap>() {
+          @Override
+          public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+            setBitmap(rendererContext, resource);
+
+            rendererContext.invalidate.onInvalidate(UriGlideRenderer.this);
           }
-        }).start();
+
+          @Override
+          public void onLoadCleared(@Nullable Drawable placeholder) {
+            bitmap = null;
+          }
+        });
       }
     }
 
@@ -177,9 +185,7 @@ public final class UriGlideRenderer implements SelectableRenderer {
     }
   }
 
-  /** the same bounds Glide was given: at most maxWidth x maxHeight, and no more than the preview
-   *  limit when this is the preview pass */
-  private Bitmap loadBitmap(@NonNull Context context, boolean preview) {
+  private RequestBuilder<Bitmap> getGlideRequestBuilder(@NonNull Context context, boolean preview) {
     int width  = this.maxWidth;
     int height = this.maxHeight;
 
@@ -188,31 +194,12 @@ public final class UriGlideRenderer implements SelectableRenderer {
       height = Math.min(height, PREVIEW_DIMENSION_LIMIT);
     }
 
-    try {
-      BitmapFactory.Options bounds = new BitmapFactory.Options();
-      bounds.inJustDecodeBounds = true;
-      try (InputStream in = context.getContentResolver().openInputStream(imageUri)) {
-        BitmapFactory.decodeStream(in, null, bounds);
-      } catch (Exception e) {
-        return null;
-      }
-      int sample = 1;
-      while (bounds.outWidth / (sample * 2) >= width && bounds.outHeight / (sample * 2) >= height) sample *= 2;
-
-      BitmapFactory.Options opts = new BitmapFactory.Options();
-      opts.inSampleSize = sample;
-      Bitmap decoded;
-      try (InputStream in = context.getContentResolver().openInputStream(imageUri)) {
-        decoded = BitmapFactory.decodeStream(in, null, opts);
-      } catch (Exception e) {
-        return null;
-      }
-      if (decoded == null) return null;
-      return BitmapExtensionsKt.scaleWithAspectRatio(decoded, width, height);
-    } catch (Exception e) {
-      Log.w(TAG, "could not load " + imageUri);
-      return null;
-    }
+    return Glide.with(context)
+                   .asBitmap()
+                   .override(width, height)
+                   .centerInside()
+                   .addListener(bitmapRequestListener)
+                   .load(imageUri);   /* ours are plain content:// and file:// uris, not their decryptable wrapper */
   }
 
   @Override

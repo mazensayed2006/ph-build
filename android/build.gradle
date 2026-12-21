@@ -1,1 +1,6 @@
-plugins { id 'com.android.application' version '8.5.2' apply false }
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+    /* their editor is Kotlin, and their library is theirs: the Kotlin plugin lets their sources
+       compile as they are instead of being rewritten by hand */
+    id 'org.jetbrains.kotlin.android' version '2.2.20' apply false
+}

@@ -38,6 +38,23 @@
                         "endColumns": "12",
                         "endOffsets": "543"
                     }
+                },
+                {
+                    "source": "/home/sandbox/.gradle/caches/transforms-4/96399c757a18b07dff24a9f3fbc3bc14/transformed/appcompat-1.6.1/res/values-night-v8/values-night-v8.xml",
+                    "from": {
+                        "startLines": "2,3,4,5,6,7,8,9",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "55,125,209,293,389,491,593,687",
+                        "endColumns": "69,83,83,95,101,101,93,88",
+                        "endOffsets": "120,204,288,384,486,588,682,771"
+                    },
+                    "to": {
+                        "startLines": "11,12,13,14,15,16,17,18",
+                        "startColumns": "4,4,4,4,4,4,4,4",
+                        "startOffsets": "548,618,702,786,882,984,1086,1180",
+                        "endColumns": "69,83,83,95,101,101,93,88",
+                        "endOffsets": "613,697,781,877,979,1081,1175,1264"
+                    }
                 }
             ]
         }

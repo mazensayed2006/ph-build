@@ -11,7 +11,7 @@ import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 
 import org.signal.imageeditor.core.Bounds;
-import org.signal.imageeditor.R;
+import com.devicehealth.app.R;
 import org.signal.imageeditor.core.SelectableRenderer;
 import org.signal.imageeditor.core.renderers.CropAreaRenderer;
 import org.signal.imageeditor.core.renderers.FillRenderer;

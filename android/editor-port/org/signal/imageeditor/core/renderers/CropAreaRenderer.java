@@ -11,7 +11,7 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.core.content.res.ResourcesCompat;
 
-import org.signal.imageeditor.R;
+import com.devicehealth.app.R;
 import org.signal.imageeditor.core.Bounds;
 import org.signal.imageeditor.core.Renderer;
 import org.signal.imageeditor.core.RendererContext;
