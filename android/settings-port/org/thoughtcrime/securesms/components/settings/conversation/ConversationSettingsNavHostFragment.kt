@@ -36,12 +36,12 @@ class ConversationSettingsNavHostFragment : NavHostFragment(), FragmentBackPress
       val kind = ConversationSettingsKind.from(recipient)
 
       val args = if (recipient.isGroup) {
-        ConversationSettingsFragmentArgs.Builder(null, recipient.requireGroupId(), null, kind)
+        ConversationSettingsArgs.bundle(null, recipient.requireGroupId(), null, kind)
       } else {
-        ConversationSettingsFragmentArgs.Builder(recipientId, null, null, kind)
-      }.build()
+        ConversationSettingsArgs.bundle(recipientId, null, null, kind)
+      }
 
-      return bundleOf(NavGraphHostActivity.ARG_START_BUNDLE to args.toBundle())
+      return bundleOf(NavGraphHostActivity.ARG_START_BUNDLE to args)
     }
   }
 

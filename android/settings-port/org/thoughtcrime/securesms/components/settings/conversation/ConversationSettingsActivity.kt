@@ -34,9 +34,7 @@ open class ConversationSettingsActivity : NavGraphHostActivity(), ConversationSe
   companion object {
     @JvmStatic
     fun forGroup(context: Context, groupId: GroupId): Intent {
-      val startBundle = ConversationSettingsFragmentArgs.Builder(null, groupId, null, ConversationSettingsKind.GROUP)
-        .build()
-        .toBundle()
+      val startBundle = ConversationSettingsArgs.bundle(null, groupId, null, ConversationSettingsKind.GROUP)
 
       return getIntent(context)
         .putExtra(ARG_START_BUNDLE, startBundle)
@@ -44,9 +42,7 @@ open class ConversationSettingsActivity : NavGraphHostActivity(), ConversationSe
 
     @JvmStatic
     fun forRecipient(context: Context, recipient: Recipient): Intent {
-      val startBundle = ConversationSettingsFragmentArgs.Builder(recipient.id, null, null, ConversationSettingsKind.from(recipient))
-        .build()
-        .toBundle()
+      val startBundle = ConversationSettingsArgs.bundle(recipient.id, null, null, ConversationSettingsKind.from(recipient))
 
       return getIntent(context)
         .putExtra(ARG_START_BUNDLE, startBundle)
@@ -56,13 +52,11 @@ open class ConversationSettingsActivity : NavGraphHostActivity(), ConversationSe
     fun forCall(context: Context, callPeer: Recipient, callMessageIds: LongArray): Intent {
       val kind = ConversationSettingsKind.from(callPeer)
 
-      val startBundleBuilder = if (callPeer.isGroup) {
-        ConversationSettingsFragmentArgs.Builder(null, callPeer.requireGroupId(), callMessageIds, kind)
+      val startBundle = if (callPeer.isGroup) {
+        ConversationSettingsArgs.bundle(null, callPeer.requireGroupId(), callMessageIds, kind)
       } else {
-        ConversationSettingsFragmentArgs.Builder(callPeer.id, null, callMessageIds, kind)
+        ConversationSettingsArgs.bundle(callPeer.id, null, callMessageIds, kind)
       }
-
-      val startBundle = startBundleBuilder.build().toBundle()
 
       return getIntent(context)
         .setClass(context, CallInfoActivity::class.java)
