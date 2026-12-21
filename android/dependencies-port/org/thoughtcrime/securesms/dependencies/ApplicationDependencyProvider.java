@@ -128,7 +128,6 @@ import org.thoughtcrime.securesms.service.PinnedMessageManager;
 import org.thoughtcrime.securesms.service.ScheduledMessageManager;
 import org.thoughtcrime.securesms.service.TrimThreadsByDateManager;
 import org.thoughtcrime.securesms.service.UnreadReminderManager;
-import org.thoughtcrime.securesms.service.webrtc.SignalCallManager;
 import org.thoughtcrime.securesms.shakereport.ShakeToReport;
 import org.thoughtcrime.securesms.stories.Stories;
 import org.thoughtcrime.securesms.util.AdaptiveSleepTimer;
@@ -432,9 +431,7 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
   }
 
   @Override
-  public @NonNull SignalCallManager provideSignalCallManager() {
-    return new SignalCallManager(context);
-  }
+  /* Calls were removed on purpose with the call stack. */
 
   @Override
   public @NonNull PendingRetryReceiptManager providePendingRetryReceiptManager() {

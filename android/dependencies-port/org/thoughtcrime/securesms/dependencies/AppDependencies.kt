@@ -78,7 +78,6 @@ import org.thoughtcrime.securesms.service.PinnedMessageManager
 import org.thoughtcrime.securesms.service.ScheduledMessageManager
 import org.thoughtcrime.securesms.service.TrimThreadsByDateManager
 import org.thoughtcrime.securesms.service.UnreadReminderManager
-import org.thoughtcrime.securesms.service.webrtc.SignalCallManager
 import org.thoughtcrime.securesms.shakereport.ShakeToReport
 import org.thoughtcrime.securesms.util.EarlyMessageCache
 import org.thoughtcrime.securesms.util.FrameRateTracker
@@ -215,10 +214,7 @@ object AppDependencies {
     provider.provideDeletedCallEventManager()
   }
 
-  @JvmStatic
-  val signalCallManager: SignalCallManager by lazy {
-    provider.provideSignalCallManager()
-  }
+  /* Calls were removed on purpose with the call stack: nothing in this app places or answers one. */
 
   @JvmStatic
   val shakeToReport: ShakeToReport by lazy {
@@ -570,7 +566,6 @@ object AppDependencies {
     fun provideDatabaseObserver(): DatabaseObserver
     fun providePayments(paymentsApi: PaymentsApi): Payments
     fun provideShakeToReport(): ShakeToReport
-    fun provideSignalCallManager(): SignalCallManager
     fun providePendingRetryReceiptManager(): PendingRetryReceiptManager
     fun providePendingRetryReceiptCache(): PendingRetryReceiptCache
     fun provideProtocolStore(): SignalServiceDataStoreImpl

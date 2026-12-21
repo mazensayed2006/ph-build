@@ -517,7 +517,7 @@ open class MessageContentProcessor(private val context: Context) {
           return
         }
 
-        CallMessageProcessor.process(senderRecipient, envelope, content, metadata, serverDeliveredTimestamp)
+        // Call messages were removed on purpose with the call stack.
       }
 
       content.receiptMessage != null -> {

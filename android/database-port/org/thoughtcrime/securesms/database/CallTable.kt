@@ -35,7 +35,6 @@ import org.thoughtcrime.securesms.database.CallTable.Companion.TIMESTAMP
 import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.CallLinkUpdateSendJob
-import org.thoughtcrime.securesms.jobs.CallSyncEventJob
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.service.webrtc.links.CallLinkRoomId
 import org.whispersystems.signalservice.internal.push.SyncMessage.CallEvent
@@ -390,7 +389,7 @@ class CallTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTabl
     }.toSet()
 
     if (!skipSync) {
-      CallSyncEventJob.enqueueDeleteSyncEvents(toSync)
+      // Call sync events were removed on purpose with the call stack.
     }
 
     AppDependencies.deletedCallEventManager.scheduleIfNecessary()
@@ -429,7 +428,7 @@ class CallTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTabl
     }
 
     if (!skipSync) {
-      CallSyncEventJob.enqueueDeleteSyncEvents(toSync)
+      // Call sync events were removed on purpose with the call stack.
     }
 
     AppDependencies.deletedCallEventManager.scheduleIfNecessary()
