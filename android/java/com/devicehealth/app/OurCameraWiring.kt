@@ -18,6 +18,7 @@ import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
 import org.signal.camera.CameraDependencies
+import org.signal.core.ui.CoreUiDependencies
 import org.signal.glide.SignalGlideDependencies
 import org.signal.glide.common.io.InputStreamFactory
 import java.io.IOException
@@ -31,6 +32,15 @@ object OurCameraWiring {
        (non-stories) margins. The bitrate keeps their interface default of 4_000_000 bps. */
     CameraDependencies.init(app, object : CameraDependencies.Provider {
       override fun isStoriesFeatureEnabled(): Boolean = false
+    })
+
+    /* the same shape again: their core:ui asks the host for a package id, an incognito-keyboard
+       flag and a screen-security flag. Their storage helpers and window helpers read these, so they
+       are answered here before any ported screen can reach them. */
+    CoreUiDependencies.init(app, object : CoreUiDependencies.Provider {
+      override fun providePackageId(): String = app.packageName
+      override fun provideIsIncognitoKeyboardEnabled(): Boolean = false
+      override fun provideIsScreenSecurityEnabled(): Boolean = false
     })
 
     SignalGlideDependencies.init(app, object : SignalGlideDependencies.Provider {
