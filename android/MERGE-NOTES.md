@@ -338,3 +338,6 @@ There is no chat list and no "pick a person" screen. The single conversation is 
    - Rule: a new res directory is not real until something from it appears in a build.
 2. **A feature is not one directory.** `ConversationActivity` lives in `conversation-port` and `ConversationFragment` - six thousand lines of it - lives in `bubble-port`. Someone searching the first concluded the screen had never been ported. The mapping so far: conversation-port = activity, adapters, repository; bubble-port = fragment, view model, items, keyboard, components; settings-port = settings screens; recipients-ui-port = pickers and sheets; database-port and store-port = tables and stores.
    - Rule: before declaring a type missing, search by file name across the whole tree, not by path.
+
+3. **A style whose parent does not exist here.** A ported `<style>` with `parent="TextAppearance.Material3.BodyMedium"` merges fine and then dies at `parseReleaseLocalResources` with "Failed to parse XML resource file .../values/values.xml" and no line number, which reads like broken XML. The cause is the missing parent.
+   - Rule: before porting a style, check its `parent` exists in our values; if it does not, define the style without a parent and copy the attributes it needs.
