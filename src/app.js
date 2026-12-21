@@ -10204,6 +10204,14 @@ function accApply(){
   const v = accGet();
   document.documentElement.setAttribute('data-acc', v);
   document.querySelectorAll('#accRow .accsw').forEach(b => b.classList.toggle('on', b.dataset.acc === v));
+  /* the native editor's controls take the same accent, so the editor and the chat agree */
+  try {
+    const br = window.PhoneHealthBridge;
+    if(br && typeof br.setEditorAccent === 'function'){
+      const c = getComputedStyle(document.documentElement).getPropertyValue('--wa-acc').trim();
+      if(c) br.setEditorAccent(c);
+    }
+  } catch(e){}
 }
 function accSet(v){
   try { localStorage.setItem('ph_acc', v); } catch(e){}

@@ -2522,6 +2522,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return ""; }
         }
 
+        /* OURS: the accent the chat is using, so the native editor's controls follow the same
+           theme he picked. The page sends it whenever the theme or the accent changes. */
+        @JavascriptInterface
+        public void setEditorAccent(String hex) { OurEditorTheme.setAccent(hex); }
+
         @JavascriptInterface
         public String theme() {
             try {

@@ -19,9 +19,11 @@ object SignalStore {
   val imageEditor: ImageEditorValues = ImageEditorValues()
 
   class ImageEditorValues {
-    private var markerPercentage: Int = 50
-    private var blurPercentage: Int = 50
-    private var highlighterPercentage: Int = 50
+    /* their defaults: getInteger(..., 0) in ImageEditorValues.kt - the seek bar starts at the
+       left, which is the thin end of the range. */
+    private var markerPercentage: Int = 0
+    private var blurPercentage: Int = 0
+    private var highlighterPercentage: Int = 0
 
     fun getMarkerPercentage(): Int = markerPercentage
     fun setMarkerPercentage(value: Int) { markerPercentage = value }
@@ -34,12 +36,19 @@ object SignalStore {
 
     /* their HUD reads these as a Pair<Float, Float> and puts them straight on a seek bar's
        min and max (ImageEditorHudV2.kt:527), so that is the shape they come back in. */
-    fun getMarkerWidthRange(): Pair<Float, Float> = WIDTH_RANGE
-    fun getBlurWidthRange(): Pair<Float, Float> = WIDTH_RANGE
-    fun getHighlighterWidthRange(): Pair<Float, Float> = WIDTH_RANGE
+    fun getMarkerWidthRange(): Pair<Float, Float> = MARKER_WIDTH_RANGE
+    fun getBlurWidthRange(): Pair<Float, Float> = BLUR_WIDTH_RANGE
+    fun getHighlighterWidthRange(): Pair<Float, Float> = HIGHLIGHTER_WIDTH_RANGE
 
+    /* Their own numbers, from lib/storage/.../keyvalue/ImageEditorValues.kt: these are fractions of
+       the picture's width, not pixels - their ImageEditorView turns the width into a stroke with
+       `thickness * Bounds.FULL_BOUNDS.width()` (ImageEditorView.java:445), and the drawing renderer
+       works in that normalised space. A range in pixels (5..60) is a stroke over the whole picture:
+       that is what filled the canvas with the brush colour on the first touch. */
     private companion object {
-      val WIDTH_RANGE = 5f to 60f
+      val MARKER_WIDTH_RANGE      = 0.01f to 0.05f
+      val HIGHLIGHTER_WIDTH_RANGE = 0.03f to 0.08f
+      val BLUR_WIDTH_RANGE        = 0.052f to 0.092f
     }
   }
 }

@@ -73,6 +73,7 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
 
     hud = new ImageEditorHudV2(this);
     hideStickerButton();
+    OurEditorTheme.apply(this, hud);
     root.addView(hud, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
