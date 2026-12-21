@@ -1634,6 +1634,10 @@ function pickAvatarFile(){
 }
 
 /* ---------- the button that takes you back to the newest message ---------- */
+/* the last message he has actually seen in this thread, kept on the phone: a leave, a reload or a
+   re-render never turns something he already read back into unread */
+function phReadGet(){ try { return Number(localStorage.getItem('ph_read')) || 0; } catch(e){ return 0; } }
+function phReadSet(v){ try { localStorage.setItem('ph_read', String(v || 0)); } catch(e){} }
 function syncJumpBtn(){
   const b = $('#jumpBtn'), l = $('#msgList');
   if(!b || !l) return;
@@ -1643,12 +1647,24 @@ function syncJumpBtn(){
      (ConversationScrollToView.setUnreadCount, ConversationScrollButtonState.unreadCount) */
   const cnt = b.querySelector('.jcount');
   if(cnt){
+    /* their number is unread, not "everything below me" (ConversationScrollToView.setUnreadCount
+       takes the thread's unread count). what he has already had on screen is read, and that mark
+       is kept on this phone, so a message he scrolled past before leaving never comes back as
+       unread after a reload. */
+    const box = l.getBoundingClientRect();
+    let mark = phReadGet();
+    l.querySelectorAll('.msg').forEach(el => {
+      const r = el.getBoundingClientRect();
+      const id = Number(el.dataset.id) || 0;
+      if(r.top < box.bottom - 4 && id > mark) mark = id;
+    });
+    if(mark > phReadGet()) phReadSet(mark);
     let n = 0;
     if(away){
-      const box = l.getBoundingClientRect();
       l.querySelectorAll('.msg.them').forEach(el => {
         const r = el.getBoundingClientRect();
-        if(r.top >= box.bottom - 4) n++;
+        const id = Number(el.dataset.id) || 0;
+        if(r.top >= box.bottom - 4 && id > mark) n++;
       });
     }
     cnt.textContent = n > 999 ? '999+' : String(n);
