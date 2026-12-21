@@ -5967,15 +5967,17 @@ function edPillPaint(){
   p.classList.toggle('hidden', ed.tool !== 'pixelate');
 }
 function edSetTool(sel){
-  try { if(ed && ed.tool && ed.hues) ed.color = edHueToColor(ed.tool === 'text' ? 'text' : ed.tool, ed.hues[ed.tool] || 0); } catch(e){}
   /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
      armed tool exactly as the button's own handler set it, instead of silently clearing it */
   if(!sel) ed.tool = null;
   else if(ED_TOOL_OF[sel]) ed.tool = ED_TOOL_OF[sel];
+  /* arming a tool brings that tool's own colour back: the bar is per mode (DrawModeColorBar.kt:30) */
+  try { if(ed.tool && ed.hues) ed.color = edHueToColor(ed.tool, ed.hues[ed.tool] || 0); } catch(e){}
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
   try { edPillPaint(); } catch(e){}
   try { edStatePaint(); } catch(e){}
+  try { edHuePaint(); } catch(e){}
 }
 /* their toolbar has three states and each shows only its own buttons
    (ImageEditorToolbar.kt:60-71: crop -> crop toolbar, drawing -> draw toolbar, otherwise the
