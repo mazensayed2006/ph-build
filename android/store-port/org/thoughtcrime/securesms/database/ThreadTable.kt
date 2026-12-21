@@ -9,7 +9,6 @@ import android.net.Uri
 import androidx.core.content.contentValuesOf
 import com.fasterxml.jackson.annotation.JsonProperty
 import org.json.JSONObject
-import org.jsoup.helper.StringUtil
 import org.signal.core.database.SqlUtil
 import org.signal.core.database.delete
 import org.signal.core.database.exists
@@ -1321,12 +1320,12 @@ class ThreadTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
   }
 
   fun restorePins(threadIds: Collection<Long>) {
-    Log.d(TAG, "Restoring pinned threads " + StringUtil.join(threadIds, ","))
+    Log.d(TAG, "Restoring pinned threads " + threadIds.joinToString(","))
     pinConversations(threadIds, true)
   }
 
   fun pinConversations(threadIds: Collection<Long>) {
-    Log.d(TAG, "Pinning threads " + StringUtil.join(threadIds, ","))
+    Log.d(TAG, "Pinning threads " + threadIds.joinToString(","))
     pinConversations(threadIds, false)
   }
 
