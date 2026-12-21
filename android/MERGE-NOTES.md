@@ -112,3 +112,27 @@ CreateReleaseChannelJob.
 `SlideDeck.java` is in `mms-port/org/thoughtcrime/securesms/mms/`, not in the old parked batch.
 `PartAuthority.java` stays in `/tmp/parked/batch3` until the store layer compiles. At wiring, delete
 the two staged copies of `PushMediaConstraints.java` under `android/staged/editor/`.
+
+## The wiring branch (wire/stack), and what it has settled
+
+Every port directory is in `java.srcDirs`/`kotlin.srcDirs` there, JDK 21, `-jvm-default=no-compatibility`,
+Signal's maven, their runtime libraries at their pins (libsignal-client and libsignal-android 0.109.2,
+okhttp 5.3.2, rxjava 3.1.12, kotlinx-coroutines, androidx sqlite/work/emoji2), and the two schemas the
+network and core-util-jvm ports need. It is a test bed: it is never merged into main until the runner
+builds it green.
+
+Two glue files of ours live in `android/glue`, both declared OURS in their header and both mechanical:
+- `org/thoughtcrime/securesms/BuildConfig.kt` - the constants their code reads, with this app's values.
+  Their server hosts, enclave keys and Stripe keys are empty on purpose: their network stack is not
+  what carries the chat, and filling them would change where the app talks.
+- `org/signal/core/ui/R.kt` - the resource names their 49 files ask of their module R, forwarded to
+  our own R. Generated from the call sites.
+
+Error count on the branch, run by run, is the progress measure: 9,610 after the first wiring, 23,779
+once the library-less layers joined (777 libsignal references with no artifact behind them), 17,790
+after their runtime libraries went in, 13,934 after recipients, keyvalue and jobmanager. What is
+left is mostly packages not ported yet: account, backup (in flight), settings, misc.
+
+Wiring notes from the ports, to apply when each layer goes in: delete the editor-port SignalStore stub
+when keyvalue is wired; keep jobmanager-port and drop bubble-port's copy of that package; add the two
+services and two receivers plus their bools to the manifest; `../store-port` joins kotlin.srcDirs.
