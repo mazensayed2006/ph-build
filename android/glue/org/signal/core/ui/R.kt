@@ -5,6 +5,8 @@ package org.signal.core.ui
 
 object R {
     object color {
+        val signal_colorPrimaryContainer = com.devicehealth.app.R.color.signal_colorPrimaryContainer
+        val signal_colorOnPrimaryContainer = com.devicehealth.app.R.color.signal_colorOnPrimaryContainer
         val blue_500 = com.devicehealth.app.R.color.blue_500
         val core_grey_25 = com.devicehealth.app.R.color.core_grey_25
         val core_grey_45 = com.devicehealth.app.R.color.core_grey_45

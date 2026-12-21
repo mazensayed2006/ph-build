@@ -90,6 +90,18 @@ object R {
         val conversation_scheduled_messages_bar__number_of_messages = com.devicehealth.app.R.plurals.conversation_scheduled_messages_bar__number_of_messages
     }
     object string {
+        val AccountSettingsFragment__to_add_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_add_this_method_confirm_its_you
+        val AccountSettingsFragment__to_delete_your_account_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_delete_your_account_confirm_its_you
+        val AccountSettingsFragment__to_remove_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_remove_this_method_confirm_its_you
+        val AccountSettingsFragment__to_view_your_signal_login_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_view_your_signal_login_confirm_its_you
+        val AccountSettingsFragment__unlock_to_add_two_factor_method = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_add_two_factor_method
+        val AccountSettingsFragment__unlock_to_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_confirm_its_you
+        val AccountSettingsFragment__unlock_to_remove_two_factor_method = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_remove_two_factor_method
+        val AccountSettingsFragment__unlock_to_view_signal_login = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_view_signal_login
+        val AccountSettingsRepository__passkey = com.devicehealth.app.R.string.AccountSettingsRepository__passkey
+        val HiddenContactsScreen__search = com.devicehealth.app.R.string.HiddenContactsScreen__search
+        val TotpRepository__authenticator = com.devicehealth.app.R.string.TotpRepository__authenticator
+
         val preferences__incognito_keyboard_learn_more = com.devicehealth.app.R.string.preferences__incognito_keyboard_learn_more
         val AccountSettingsFragment__account = com.devicehealth.app.R.string.AccountSettingsFragment__account
         val AccountSettingsFragment__account_and_recovery = com.devicehealth.app.R.string.AccountSettingsFragment__account_and_recovery
