@@ -55,6 +55,14 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     @JvmStatic
     var seedTarget: AccountSeedTarget? = null
 
+    /**
+     * Starts the ported registration flow when there is no account to run as. The registration UI is
+     * already compiled (`registration-port` is in `srcDirs`), so this is one intent once the Worker
+     * serves the four verification-session endpoints; until then it stays null and the screen says so.
+     */
+    @JvmStatic
+    var registrationStarter: ((Context) -> Unit)? = null
+
   }
 
   data class ChatTarget(val recipientId: String, val threadId: Long)
@@ -87,6 +95,13 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     val target = targetProvider?.invoke(this)
 
     if (target == null) {
+      val starter = registrationStarter
+      if (starter != null && seedTarget?.isRegistered() != true) {
+        starter(this)
+        finish()
+        return
+      }
+
       showNotice(
         "The chat is not wired to a peer yet.\n\n" +
           "The ported recipient and thread tables are not in the tree, so there is no conversation to open."
