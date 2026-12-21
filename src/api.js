@@ -51,9 +51,12 @@ function asset(path, req){
     else return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
   }
   const bin = b64urlDecode(a[1]);
+  /* code revalidates on every open: a page that kept an old app.js for five minutes looked
+     exactly like a fix that never arrived */
+  const isCode = /\.(js|json)$/.test(path) || path === '/';
   const headers = {
     'content-type': a[0],
-    'cache-control': a[2] || 'public, max-age=300',
+    'cache-control': isCode ? 'no-cache' : (a[2] || 'public, max-age=300'),
     'service-worker-allowed': '/',
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff'

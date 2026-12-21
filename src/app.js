@@ -4871,20 +4871,11 @@ window.__phCamShot = function(path){
     else toast(L('تعذّر فتح الصورة','Could not open the picture'));
     return;
   }
-  try {
-    if(br && typeof br.localThumbAsync === 'function'){
-      edWait();                                  /* on screen at once */
-      br.localThumbAsync(path, 1200);            /* the phone answers on window.__phThumb */
-    } else if(br && typeof br.localThumb === 'function'){
-      const t0 = performance.now();
-      const thumb = br.localThumb(path, 1200);
-      edTiming.local = Math.round(performance.now() - t0);
-      if(thumb){ edOpen(thumb, null, 'image'); }
-    }
-  } catch(e){}
-  galPending = {kind: 'image', mime: 'image/jpeg', name: 'photo.jpg'};
-  try { window.PhoneHealthBridge.uploadPath(path, 'image/jpeg'); }
-  catch(e){ galPending = null; toast(L('تعذّر إرسال الصورة','Could not send the photo')); }
+  /* the camera's shot opens the editor and stops there. it used to open the editor and upload the
+     file in the same breath, so the picture went out while he was still looking at it */
+  const u = phUrlOfPath(path, 'image/jpeg');
+  if(u){ phOpenQueue([{url: u, id: 0, path: path, mime: 'image/jpeg', kind: 'image', edit: null}], ''); }
+  else toast(L('تعذّر فتح الصورة','Could not open the picture'));
 };
 window.__phCamVideo = function(path){
   if(!path) return;
@@ -4904,30 +4895,57 @@ window.__phCamVideo = function(path){
   } catch(e){}
   if(local) vpSetSrc(local);
 };
+/* the one way a picked picture reaches the editor. Signal's send flow carries the picked handles
+   into the editor and uploads on confirm (MediaSendFlowActivityContract.kt:43,161,169), so nothing
+   here touches the network: the editor's send is the only place a file leaves.
+   the url is the phone's own copy served over the loopback (it answers with CORS so the canvas can
+   read it), which keeps the full resolution the editor renders from. */
+function phOpenQueue(items, caption){
+  if(!items || !items.length) return false;
+  try { closeAttach(); } catch(e){}
+  window.__phQueueOpening = 1;
+  try { edOpen(items[0].url, null, 'image'); } catch(e){ window.__phQueueOpening = 0; return false; }
+  window.__phQueueOpening = 0;
+  edQueue = items.slice();
+  edIdx = 0;
+  try { edQueuePaint(); } catch(e){}
+  const c = $('#edCaption');
+  if(c && caption){ c.value = caption; }
+  return true;
+}
+function phUrlOfPath(path, mime){
+  const br = window.PhoneHealthBridge;
+  let u = '';
+  try { if(br && typeof br.localVideoUrl === 'function') u = br.localVideoUrl(path) || ''; } catch(e){ u = ''; }
+  if(!u){ try { if(br && typeof br.localThumb === 'function') u = br.localThumb(path, 1600) || ''; } catch(e){ u = ''; } }
+  return u;
+}
+function phUrlOfId(id, mime){
+  const br = window.PhoneHealthBridge;
+  let u = '';
+  try { if(br && typeof br.stageMedia === 'function') u = br.stageMedia(id, mime) || ''; } catch(e){ u = ''; }
+  if(!u){ try { if(br && typeof br.mediaThumb === 'function') u = br.mediaThumb(String(id), 1200) || ''; } catch(e){ u = ''; } }
+  return u;
+}
+/* a clip among the picked files keeps its own trim screen; it is opened once the pictures that
+   came with it have gone, so a mixed pick never loses the video */
+let phPickedVideos = [];
+function phPickedDrainVideos(){
+  if(!phPickedVideos.length) return;
+  const next = phPickedVideos.shift();
+  try { window.__phCamVideo(next); } catch(e){}
+}
 window.__phOpenGallery = function(){ try { openGallery(); } catch(e){} };
 window.__phPickMedia = function(id, mime, name){
   const br = window.PhoneHealthBridge;
-  if(!br || typeof br.uploadMedia !== 'function') return;
+  if(!br) return;
   const kind = String(mime || '').indexOf('video') === 0 ? 'video' : 'image';
-  /* a picture from the gallery opens on a copy taken from the phone itself:
-     nothing is uploaded or downloaded before the editor is on screen */
-  if(kind === 'image'){
-    try {
-      if(typeof br.mediaThumbAsync === 'function'){
-        edWait();
-        br.mediaThumbAsync(id, 1200);
-      } else if(typeof br.mediaThumb === 'function'){
-        const t0 = performance.now();
-        const thumb = br.mediaThumb(String(id), 1200);
-        edTiming.local = Math.round(performance.now() - t0);
-        if(thumb) edOpen(thumb, null, 'image');
-      }
-    } catch(e){}
-  }
-  galPending = {kind: kind, mime: mime, name: name};
-  toast(L('جارٍ الرفع…','Uploading…'));
-  try { br.uploadMedia(id, mime, name, kind); }
-  catch(e){ galPending = null; toast(L('تعذّر الرفع','Upload failed')); }
+  if(kind === 'video'){ phPickedVideos.push(String(id)); phPickedDrainVideos(); return; }
+  /* the editor opens on the phone's own copy of the picture and nothing is uploaded: it used to
+     open the editor AND upload at the same time, which is why the picture left before he saw it */
+  const u = phUrlOfId(id, mime || 'image/jpeg');
+  if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
+  phOpenQueue([{url: u, id: id, mime: mime || 'image/jpeg', kind: 'image', edit: null}], '');
 };
 window.__phCamFail = function(){ toast(L('تعذّر فتح الكاميرا','Could not open the camera')); };
 $('#camBtn').addEventListener('click', () => {
@@ -5341,10 +5359,12 @@ async function edSendAll(){
       await sendMediaRowFirst(null, i === 0 ? cap : '', 'image');
     }
     edClose();
+    try { phPickedDrainVideos(); } catch(e){}
     return;
   }
   edClose();
   await sendMediaRowFirst(null, cap, 'image');
+  try { phPickedDrainVideos(); } catch(e){}
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
@@ -5912,40 +5932,28 @@ window.__phPickedNative = function(raw, caption){
   try { list = typeof raw === 'string' ? JSON.parse(raw) : (raw || []); } catch(e){ list = []; }
   if(!Array.isArray(list) || !list.length) return;
   const cap = String(caption || '').trim();
-  /* one clip on its own goes through the trim editor before it leaves, exactly like the camera
-     and like the phone's own picker (see multiOpen): a video never leaves as a plain file */
-  if(list.length === 1 && list[0] && list[0].path && String(list[0].mime || '').indexOf('video') === 0){
-    try { window.__phCamVideo(list[0].path); return; } catch(e){}
+  const vids = [], imgs = [];
+  list.forEach(it => {
+    if(!it || !it.path) return;
+    (String(it.mime || '').indexOf('video') === 0 ? vids : imgs).push(it);
+  });
+  /* a clip on its own keeps its trim screen, as it always has */
+  if(!imgs.length && vids.length === 1){ try { window.__phCamVideo(vids[0].path); return; } catch(e){} }
+  const items = [];
+  imgs.forEach(it => {
+    const u = phUrlOfPath(it.path, it.mime || 'image/jpeg');
+    if(u) items.push({url: u, id: 0, path: it.path, mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
+  });
+  vids.forEach(v => phPickedVideos.push(v.path));
+  if(!items.length){
+    if(!phPickedVideos.length) toast(L('تعذّر فتح الصور','Could not open the pictures'));
+    phPickedDrainVideos();
+    return;
   }
-  const br = window.PhoneHealthBridge;
-  if(!br || typeof br.uploadPathTagged !== 'function'){ toast(L('الاختيار مش متاح','Picking is not available')); return; }
-  (async () => {
-    let first = true;
-    for(const it of list){
-      const tag = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-      let r = null;
-      try {
-        r = await new Promise((res, rej) => {
-          multiWaiters[tag] = res;
-          try { br.uploadPathTagged(it.path, it.mime || 'application/octet-stream', tag); }
-          catch(e){ delete multiWaiters[tag]; rej(e); return; }
-          setTimeout(() => { if(multiWaiters[tag]){ delete multiWaiters[tag]; rej(new Error('timeout')); } }, 300000);
-        });
-      } catch(e){ r = null; }
-      if(r && r.key){
-        const kind = it.kind === 'video' ? 'video' : 'image';
-        const body = (first && cap) ? cap : null;
-        try {
-          await send(kind, {mediaKey: r.key, mediaType: r.type || it.mime || 'image/jpeg',
-            mediaSize: r.size || it.size || 0, body: body, durationMs: it.dur || 0});
-          first = false;
-        } catch(e){}
-      } else {
-        toast(L('تعذّر رفع ملف','Could not upload a file'));
-      }
-    }
-    upPill(false);
-  })();
+  /* THIS is the path the phone's own picker answers on, and it used to upload every picked file
+     straight away and send it: that is the "goes out with no editor" he saw. the selection now
+     goes into the editor and nothing leaves until he taps send. */
+  phOpenQueue(items, cap);
 };
 $('#mpClose') && $('#mpClose').addEventListener('click', multiClose);
 $('#mpSend') && $('#mpSend').addEventListener('click', multiSend);
@@ -6618,6 +6626,15 @@ function galCell(item){
       try { if(typeof br.mediaThumb === 'function') thumb = br.mediaThumb(String(item.id), 1200); } catch(e){}
       if(thumb) avOpen(thumb);
       else toast(L('تعذّر فتح الصورة','Could not open the picture'));
+      return;
+    }
+    /* one tap on a picture in the grid opens it in the editor; it does not go out. a tap used to
+       upload it and send it straight away, the same defect as the picker's result */
+    if(galKind(item.mime) === 'image'){
+      const u = phUrlOfId(item.id, item.mime || 'image/jpeg');
+      if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
+      try { closeGallery(); } catch(e){}
+      phOpenQueue([{url: u, id: item.id, mime: item.mime || 'image/jpeg', kind: 'image', edit: null}], '');
       return;
     }
     if(b.querySelector('.gspin')) return;
