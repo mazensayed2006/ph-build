@@ -2053,4 +2053,10 @@
     <string name="SignalConnectionsBottomSheet__accepting_a_message_request">Accepting a message request</string>
     <string name="SignalConnectionsBottomSheet__having_them_in_your_system_contacts">Having them in your phone contacts</string>
     <string name="SignalConnectionsBottomSheet__your_connections_can_see_your_name">Your connections can see your name and photo.</string>
+
+  <!-- Clock skew screen. Our own wording: the device clock is wrong and the app cannot talk to the server until it is fixed. -->
+  <string name="ClockSkewActivity__title">Date is inaccurate</string>
+  <string name="ClockSkewActivity__date_inaccurate_description">Your device date is inaccurate.\nAdjust your clock and try again.</string>
+  <string name="ClockSkewActivity__time_prefix">Your device date and time is:\n%1$s</string>
+  <string name="ClockSkewActivity__adjust_date_button">Adjust date</string>
 </resources>
