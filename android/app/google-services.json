@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "930531499557",
+    "project_id": "phone-health-app",
+    "storage_bucket": "phone-health-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:930531499557:android:138548c9eddb0dcf55e9cc",
+        "android_client_info": {
+          "package_name": "com.devicehealth.wiring"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKzifZJey26o9-dzW7jJuRMMj31n5ujZI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
