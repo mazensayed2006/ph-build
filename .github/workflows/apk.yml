@@ -44,10 +44,28 @@ jobs:
           sed -i "s#/downloads/phone-health/.secrets/ks.pass2#$GITHUB_WORKSPACE/.ci/ks.pass#" android/app/build.gradle
           grep -n "storeFile\|storePassword" android/app/build.gradle | head -4
 
+      - name: gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # our gradle.properties is tuned for the 2 GB box the app is developed on; the runner has 7 GB
+      # and the Kotlin compiler needs it (it failed with "Not enough memory to run compilation")
+      - name: build settings for the runner
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' android/gradle.properties
+          sed -i 's/^kotlin.compiler.execution.strategy=.*/kotlin.compiler.execution.strategy=daemon/' android/gradle.properties
+          echo 'kotlin.daemon.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=512m' >> android/gradle.properties
+          grep -E 'jvmargs|strategy' android/gradle.properties
+
       - name: assemble
         working-directory: android
         run: |
-          gradle :app:assembleRelease --no-daemon --console=plain -q
+          gradle :app:assembleRelease --no-daemon --console=plain
           ls -l app/build/outputs/apk/release/
 
       - uses: actions/upload-artifact@v4
