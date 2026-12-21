@@ -96,3 +96,19 @@ None is in a `srcDirs` path. `store-port-next` still holds only the nine leaf fi
   database and model layers are compiled.
 - `store-port`'s Kotlin needs core/util's extensions, so `../store-port` joins `kotlin.srcDirs` in
   the same commit that wires core/util and the database, never before.
+
+## Brand policy, settled (applies to every port from here)
+
+Internal resource keys keep their names. Nothing else does. Every string a person can read - screen
+text, dialog, notification title or body, permission prompt, channel name, contact name, file name -
+is our own wording, and none of it names their app or advertises their product. The 17 key renames
+the jobs-mms port already made stand as a declared edit; no port renames another key.
+Known text to replace at the resource stage rather than rebrand: ApkUpdateJob's "Downloading Signal
+update" / "Downloading Signal $versionName", and the release-channel contact named "Signal" in
+CreateReleaseChannelJob.
+
+## Where the last two files live now
+
+`SlideDeck.java` is in `mms-port/org/thoughtcrime/securesms/mms/`, not in the old parked batch.
+`PartAuthority.java` stays in `/tmp/parked/batch3` until the store layer compiles. At wiring, delete
+the two staged copies of `PushMediaConstraints.java` under `android/staged/editor/`.
