@@ -5276,21 +5276,50 @@ function edRender(){
     g.globalAlpha = 1;
   });
   /* text and emoji */
-  ed.items.forEach(it => {
+  ed.items.forEach((it, idx) => {
     const size = it.size * cv.width;
     g.font = (it.type === 'emoji' ? '' : '600 ') + size + 'px sans-serif';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    const cx = it.x * cv.width, cy = it.y * cv.height;
+    const wpx = g.measureText(it.text).width;
+    /* a text element can carry its own background plate, which is the style toggle in their text bar
+       (TextModeColorBar.kt:74 TextStyleToggle) */
+    if(it.type === 'text' && it.bg){
+      const pad = size * 0.28;
+      g.fillStyle = 'rgba(0,0,0,.55)';
+      const bw = wpx + pad * 2, bh = size * 1.25;
+      const rr2 = Math.min(bh / 2, size * 0.3);
+      g.beginPath();
+      if(g.roundRect) g.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, rr2);
+      else g.rect(cx - bw / 2, cy - bh / 2, bw, bh);
+      g.fill();
+    }
     if(it.type === 'text'){
       g.lineWidth = Math.max(2, size * 0.08);
       g.strokeStyle = 'rgba(0,0,0,.55)';
-      g.strokeText(it.text, it.x * cv.width, it.y * cv.height);
+      g.strokeText(it.text, cx, cy);
       g.fillStyle = it.color || '#ffffff';
     } else {
       g.fillStyle = '#ffffff';
     }
-    g.fillText(it.text, it.x * cv.width, it.y * cv.height);
+    g.fillText(it.text, cx, cy);
+    /* the selected element shows its box and its scale handle, the way a selected renderer does in
+       their editor (SelectedElementGuideRenderer.kt, and ElementScaleEditSession.kt:27 for the drag) */
+    if(ed.sel === idx){
+      const bw = wpx + size * 0.5, bh = size * 1.35;
+      g.strokeStyle = 'rgba(255,255,255,.85)';
+      g.lineWidth = Math.max(2, cv.width * 0.003);
+      g.strokeRect(cx - bw / 2, cy - bh / 2, bw, bh);
+      const hx = cx + bw / 2, hy = cy + bh / 2;
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(hx, hy, Math.max(9, cv.width * 0.018), 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.35)';
+      g.beginPath(); g.arc(hx, hy, Math.max(9, cv.width * 0.018), 0, Math.PI * 2); g.stroke();
+      ed.handle = {x: hx / cv.width, y: hy / cv.height, item: idx};
+    }
   });
+  if(ed.sel === null || ed.sel === undefined) ed.handle = null;
 }
 const edTiming = {local: null, fetch: null, decode: null, base: null, paint: null};
 window.__edTiming = edTiming;
@@ -5585,7 +5614,7 @@ async function edSendAll(){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
-window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null, strokeKinds: (ed.strokes || []).map(x => x.kind), strokeWidths: (ed.strokes || []).map(x => Math.round((x.width || 0) * 10000) / 10000), lit: Array.from(document.querySelectorAll('#editor .edrb.on')).map(b => b.id)}; };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null, strokeKinds: (ed.strokes || []).map(x => x.kind), strokeWidths: (ed.strokes || []).map(x => Math.round((x.width || 0) * 10000) / 10000), sel: (ed.sel === undefined ? null : ed.sel), handle: ed.handle || null, itemSizes: (ed.items || []).map(x => Math.round((x.size || 0) * 1000) / 1000), itemBgs: (ed.items || []).map(x => !!x.bg), lit: Array.from(document.querySelectorAll('#editor .edrb.on')).map(b => b.id)}; };
 window.__phEdBack = function(){ return edBack(); };
 /* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
    and the editor stays; with nothing armed, back leaves the editor */
@@ -5623,6 +5652,7 @@ function edBuildEmojiBar(){
     b.addEventListener('click', () => {
       edPushHistory();
       ed.items.push({type: 'emoji', text: e, x: 0.5, y: 0.5, size: 0.16});
+      ed.sel = ed.items.length - 1;
       edRender();
     });
     bar.appendChild(b);
@@ -5660,6 +5690,41 @@ function edBuildEmojiBar(){
      tool). the swipe used to be listened for on the wrapper, which never saw it once the canvas
      had the pointer, and an armed tool from a previous open made it dead as well. */
   cv.addEventListener('pointerdown', ev => {
+    /* a selected element owns the gesture that starts on it: its scale handle, or its own box.
+       this has to come before the page turn, because with no tool armed the canvas would otherwise
+       hand every touch to the pager and the handle could never be dragged. */
+    if(ed.tool === null || ed.tool === undefined){
+      const p0 = pos(ev);
+      if(ed.handle && ed.sel !== null && ed.sel !== undefined){
+        const dx = (p0.x - ed.handle.x) * cv.width, dy = (p0.y - ed.handle.y) * cv.height;
+        if(Math.sqrt(dx * dx + dy * dy) < Math.max(24, cv.width * 0.055)){
+          const it = ed.items[ed.sel];
+          if(it){
+            edPushHistory();
+            ed.scaling = {item: ed.sel, startSize: it.size, startDist: Math.max(0.0001, Math.hypot(p0.x - it.x, p0.y - it.y))};
+            pid = ev.pointerId;
+            try { cv.setPointerCapture(pid); } catch(e){}
+            try { ev.preventDefault(); } catch(e){}
+            return;
+          }
+        }
+      }
+      for(let i = ed.items.length - 1; i >= 0; i--){
+        const it = ed.items[i];
+        if(Math.abs(it.x - p0.x) < 0.14 && Math.abs(it.y - p0.y) < 0.07){
+          edPushHistory();
+          ed.sel = i;
+          ed.drag = it; pid = ev.pointerId;
+          try { cv.setPointerCapture(pid); } catch(e){}
+          const now = Date.now();
+          if(ed.lastTap && ed.lastTap.idx === i && now - ed.lastTap.t < 400 && it.type === 'text'){ ed.lastTap = null; edEditText(i); }
+          else ed.lastTap = {idx: i, t: now};
+          edRenderSoon();
+          try { ev.preventDefault(); } catch(e){}
+          return;
+        }
+      }
+    }
     if(ed.tool === null || ed.tool === undefined){
       swId = ev.pointerId; swX = ev.clientX; swY = ev.clientY; swMoved = false;
       /* the page turn claims the gesture here, so the browser does not get to scroll instead and
@@ -5677,10 +5742,40 @@ function edBuildEmojiBar(){
     }
     ev.preventDefault();
     const p = pos(ev);
+    /* the scale handle first: it sits at the element's corner and is the only thing that resizes it */
+    if(ed.handle && ed.sel !== null && ed.sel !== undefined){
+      const h = ed.handle;
+      const dx = (p.x - h.x) * cv.width, dy = (p.y - h.y) * cv.height;
+      if(Math.sqrt(dx * dx + dy * dy) < Math.max(22, cv.width * 0.05)){
+        ed.scaling = {item: h.item, startSize: ed.items[h.item].size, startDist: Math.max(1, Math.hypot(p.x - ed.items[h.item].x, p.y - ed.items[h.item].y))};
+        pid = ev.pointerId;
+        try { cv.setPointerCapture(pid); } catch(e){}
+        edPushHistory();
+        return;
+      }
+    }
     for(let i = ed.items.length - 1; i >= 0; i--){
       const it = ed.items[i];
-      if(Math.abs(it.x - p.x) < 0.09 && Math.abs(it.y - p.y) < 0.05){ ed.drag = it; pid = ev.pointerId; try { cv.setPointerCapture(pid); } catch(e){} return; }
+      if(Math.abs(it.x - p.x) < 0.14 && Math.abs(it.y - p.y) < 0.07){
+        edPushHistory();
+        ed.sel = i;
+        ed.drag = it; pid = ev.pointerId;
+        try { cv.setPointerCapture(pid); } catch(e){}
+        /* a second tap on the same element opens its words again, which is their double-tap
+           (ImageController.beginTextEditing at ImageController.kt:530) */
+        const now = Date.now();
+        if(ed.lastTap && ed.lastTap.idx === i && now - ed.lastTap.t < 400 && it.type === 'text'){
+          ed.lastTap = null;
+          edEditText(i);
+        } else {
+          ed.lastTap = {idx: i, t: now};
+        }
+        edRenderSoon();
+        return;
+      }
     }
+    ed.sel = null;
+    edRenderSoon();
     if(!ed.tool) return;
     pid = ev.pointerId;
     try { cv.setPointerCapture(pid); } catch(e){}
@@ -5690,6 +5785,16 @@ function edBuildEmojiBar(){
     edRenderSoon();
   });
   cv.addEventListener('pointermove', ev => {
+    if(ed.scaling && ev.pointerId === pid){
+      const p = pos(ev);
+      const it = ed.items[ed.scaling.item];
+      if(it){
+        const d = Math.hypot(p.x - it.x, p.y - it.y);
+        it.size = Math.max(0.03, Math.min(0.5, ed.scaling.startSize * (d / ed.scaling.startDist)));
+        edRenderSoon();
+      }
+      return;
+    }
     if(swId !== null){
       if(ev.pointerId !== swId) return;
       if(Math.abs(ev.clientX - swX) > 10 || Math.abs(ev.clientY - swY) > 10) swMoved = true;
@@ -5706,6 +5811,7 @@ function edBuildEmojiBar(){
     edRenderSoon();
   });
   cv.addEventListener('pointerup', ev => {
+    if(ed.scaling && ev.pointerId === pid){ ed.scaling = null; endStroke(); return; }
     if(swId !== null && ev.pointerId === swId){
       const dx = ev.clientX - swX, dy = ev.clientY - swY;
       swId = null;
@@ -5798,6 +5904,8 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
    toolbar (ImageEditorUndoRedoButtons.kt:51,64). a snapshot here is the same thing in one value:
    every stroke, every placed element, the rotation and the crop. */
 let edHist = {undo: [], redo: []};
+/* the selected element, the scale handle it shows, and the text element's own colour and plate */
+ed.sel = null; ed.handle = null; ed.scaling = null; ed.lastTap = null;
 function edSnapshot(){
   return JSON.stringify({
     strokes: (ed.strokes || []).map(st => ({color: st.color, width: st.width, kind: st.kind, points: st.points.map(p => ({x: p.x, y: p.y}))})),
@@ -5876,18 +5984,56 @@ $('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixe
 $('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edHue') && $('#edHue').addEventListener('input', e => {
+  const i = ed.sel;
+  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
+    ed.items[i].color = 'hsl(' + e.target.value + ',85%,60%)';
+    ed.textColor = ed.items[i].color;
+    edRender();
+    return;
+  }
   /* the slider sets the colour of the armed tool, it does not arm one: Signal's colour bar is part
      of the draw state (ImageEditorHudV2.kt:124-138 onColorChanged) */
   ed.color = 'hsl(' + e.target.value + ',85%,55%)';
 });
-$('#edText').addEventListener('click', () => {
-  openForm(L('نص على الصورة','Text on the picture'), [{key: 't', label: L('النص','Text')}], async v => {
+/* text is an element, not a stamp: it is added, it stays selected so it can be moved or scaled, and
+   tapping it twice opens its words again - their enterTextMode / beginTextEditing /
+   finishTextEditing order (ImageController.kt:522,530,535), where empty text is dropped and text
+   that was typed stays selected */
+function edAddText(t){
+  const txt = String(t || '').trim();
+  if(!txt) return;
+  edPushHistory();
+  ed.items.push({type: 'text', text: txt.slice(0, 80), x: 0.5, y: 0.5, size: 0.09, color: ed.textColor || '#ffffff', bg: !!ed.textBg});
+  ed.sel = ed.items.length - 1;
+  edRender();
+}
+function edEditText(i){
+  const it = ed.items[i];
+  if(!it) return;
+  openForm(L('تعديل النص','Edit the text'), [{key: 't', label: L('النص','Text'), value: it.text}], async v => {
     const t = String(v.t || '').trim();
-    if(!t) return;
     edPushHistory();
-    ed.items.push({type: 'text', text: t.slice(0, 80), x: 0.5, y: 0.5, size: 0.09, color: '#ffffff'});
+    if(!t){ ed.items.splice(i, 1); ed.sel = null; }   /* empty drops the element, as theirs does */
+    else { it.text = t.slice(0, 80); }
     edRender();
   });
+}
+window.__phEdAddText = edAddText;
+$('#edText').addEventListener('click', () => {
+  openForm(L('نص على الصورة','Text on the picture'), [{key: 't', label: L('النص','Text')}], async v => {
+    edAddText(v.t);
+  });
+});
+/* their text bar carries its own colour (TextModeColorBar.kt:31) and a style toggle (:74) */
+$('#edTextBg') && $('#edTextBg').addEventListener('click', () => {
+  ed.textBg = !ed.textBg;
+  $('#edTextBg').classList.toggle('on', !!ed.textBg);
+  const i = ed.sel;
+  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
+    edPushHistory();
+    ed.items[i].bg = !!ed.textBg;
+    edRender();
+  }
 });
 $('#edEmoji').addEventListener('click', () => {
   $('#edEmojiBar').classList.toggle('hidden');
