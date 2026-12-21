@@ -6319,7 +6319,7 @@ $('#edAa') && $('#edAa').addEventListener('click', () => {
   /* their toggle swaps the armed paint mode: brush <-> highlighter (DrawModeColorBar.kt:38-58) */
   edArmTool(ed.tool === 'marker' ? 'pen' : 'marker');
 });
-$('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
+$('#edText2') && $('#edText2').addEventListener('click', edOpenTextEntry);
 /* one colour bar per mode, each with its own state: the draw bar reads drawColorBarState
    (DrawModeColorBar.kt:30) and the text bar reads textColorBarState (TextModeColorBar.kt:31), so a
    colour picked for the marker is still the marker's when the marker comes back, and picking a text
@@ -6379,11 +6379,14 @@ function edEditText(i){
   });
 }
 window.__phEdAddText = edAddText;
-$('#edText').addEventListener('click', () => {
+/* their text tool lives in the draw toolbar, not the idle one: the none-state toolbar is
+   CropRotate, BrushPen and the shared buttons, and Text is a toggle inside the draw toolbar
+   (ImageEditorToolbar.kt:85-100 and :117-155). one entry point, so there is no hidden duplicate. */
+function edOpenTextEntry(){
   openForm(L('نص على الصورة','Text on the picture'), [{key: 't', label: L('النص','Text')}], async v => {
     edAddText(v.t);
   });
-});
+}
 /* their text bar carries its own colour (TextModeColorBar.kt:31) and a style toggle (:74) */
 /* their emoji button opens the message entry with the emoji keyboard already up
    (AddAMessageRow.kt:117-125, AddMessageClick(startWithEmojiKeyboard = true)). our field sits on this

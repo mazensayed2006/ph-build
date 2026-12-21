@@ -1075,7 +1075,7 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
    the tool row. the drawing tools belong to a picture and are hidden here. */
 .edplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .edplay.hidden{display:none}
-#editor.vidpage #edPen,#editor.vidpage #edMarker,#editor.vidpage #edPixel,#editor.vidpage #edText,#editor.vidpage #edCrop,#editor.vidpage #edSave{display:none}
+#editor.vidpage #edPen,#editor.vidpage #edMarker,#editor.vidpage #edPixel,#editor.vidpage #edCrop,#editor.vidpage #edSave{display:none}
 
 /* the clip's player and its trim strip, shown on the page itself: they are the same elements the
    trim screen uses, moved here while a clip's page is up, so the geometry and the drag are theirs */
@@ -1118,8 +1118,8 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 #editor .edwidthwrap #edWidth{transform:rotate(-90deg);transform-origin:center;width:174px;height:48px}
 
 /* the three toolbar states, each showing only its own buttons (ImageEditorToolbar.kt:60-71) */
-#editor.statenone #edPen2,#editor.statenone #edText2,#editor.statenone #edPixel,#editor.statenone #edText{display:none}
-#editor.statedraw #edCrop,#editor.statedraw #edQuality,#editor.statedraw #edSave,#editor.statedraw #edAdd,#editor.statedraw #edText{display:none}
+#editor.statenone #edPen2,#editor.statenone #edText2,#editor.statenone #edPixel{display:none}
+#editor.statedraw #edCrop,#editor.statedraw #edQuality,#editor.statedraw #edSave,#editor.statedraw #edAdd{display:none}
 #editor .edtop-left .edrb,#editor .edtop-left .edrb svg{width:48px;height:48px}
 
 /* ================= the chat chrome, from Signal's own files =================
