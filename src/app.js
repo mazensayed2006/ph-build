@@ -2070,6 +2070,25 @@ async function loadThread(){
     /* from the newest message this phone already has: opening the chat asks for what is new,
        not for the whole thread over again (that was the wait after a notification) */
     const hadLocal = Number(state.lastId || 0) > 0;
+    /* a cold start paints the phone's own copy first, and that copy can be older than the server
+       row it came from - a media message cached before its file landed has no key in it, and the
+       incremental fetch below only asks for ids past the newest one this phone holds, so that row
+       would never be read again and its bubble would say "sending" for good. one tail fetch of the
+       newest rows on the first load of a session puts the server's version of them back. */
+    if(hadLocal && !state.warmTail){
+      state.warmTail = true;
+      try {
+        const t = await api('/api/thread?tail=1&limit=200');
+        const ms = t.messages || [];
+        for(const m of ms){
+          await decMsg(m);
+          state.msgs[m.id] = m;
+          const el = $('#msgList') && $('#msgList').querySelector('[data-id="' + m.id + '"]');
+          if(el){ try { fillMsg(el, m); } catch(e){} }
+        }
+        if(t.t) state.chgTs = t.t;
+      } catch(e){}
+    }
     let since = hadLocal ? Number(state.lastId) : 0, guard = 0, last = null, fresh = 0;
     const seen = new Set();
     while(guard++ < 40){
@@ -2650,6 +2669,9 @@ function videoPosterCanvas(key, atMs){
   return p;
 }
 
+/* the rows this session is still filling in: added when the row is created, dropped when the file
+   has landed or the attempt failed. the bubble's pending ring reads this and nothing else. */
+const sendingIds = new Set();
 function fillMsg(el, m){
   el.innerHTML = '';
   el.classList.remove('deleted');
@@ -2664,12 +2686,15 @@ function fillMsg(el, m){
   if(m.kind === 'text'){
     const s = document.createElement('span'); linkifyInto(s, m.body || ''); s.setAttribute('dir', 'auto'); el.appendChild(s);
   } else if(m.kind === 'image'){
-    if(!m.mediaKey){
+    if(!m.mediaKey && sendingIds.has(m.id)){
       /* the row is here, the file is still going up: Signal draws the transfer on the bubble itself
          (TransferControls.kt, the progress ring on the message) */
       const w = document.createElement('div'); w.className = 'mpend';
       w.innerHTML = '<span class="pring spin"></span>' + L('بيتبعت…','Sending…');
       el.appendChild(w);
+    } else if(!m.mediaKey){
+      /* a row this session is not sending, with no file on it: a placeholder, never a sending state */
+      el.appendChild(mediaPlaceholder(m, L('صورة', 'Photo')));
     } else if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
       el.appendChild(mediaPlaceholder(m, L('صورة', 'Photo')));
     } else {
@@ -2679,10 +2704,12 @@ function fillMsg(el, m){
       el.appendChild(img);
     }
   } else if(m.kind === 'video'){
-    if(!m.mediaKey){
+    if(!m.mediaKey && sendingIds.has(m.id)){
       const w = document.createElement('div'); w.className = 'mpend';
       w.innerHTML = '<span class="pring spin"></span>' + L('بيتبعت…','Sending…');
       el.appendChild(w);
+    } else if(!m.mediaKey){
+      el.appendChild(mediaPlaceholder(m, L('فيديو', 'Video')));
     } else if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
       el.appendChild(mediaPlaceholder(m, L('فيديو', 'Video')));
       el.appendChild(document.createTextNode(''));
@@ -2755,7 +2782,10 @@ const TICK_SVG = {
   /* a picture or a clip of mine whose file has not landed yet is still on its way, whatever the row
      says: without this the keyless row drew a sent tick next to the word "Sending...", which is the
      one combination that cannot be true (Signal draws the pending ring for an unfilled attachment) */
-  const mediaWaiting = !m.mediaKey && m.mine && !m.deletedAt && (m.kind === 'image' || m.kind === 'video');
+  /* pending is a client-side state for a row this session is still sending, never a guess made from
+     a missing key: a row the server has finished with must not wear the ring because this phone has
+     not caught up yet */
+  const mediaWaiting = !m.mediaKey && m.mine && !m.deletedAt && (m.kind === 'image' || m.kind === 'video') && sendingIds.has(m.id);
   if(m.failed){ const k = document.createElement('span'); k.className = 'ticks fail'; k.textContent = '!'; t.appendChild(k); }
   else if(m.pending || mediaWaiting){
     /* their sending ring, turning like theirs does (DeliveryStatusView.startRotation) */
@@ -6185,6 +6215,7 @@ async function sendMediaRowFirst(blobOrNull, cap, kind){
     const r = await api('/api/send', {method: 'POST', json: true, body: {kind: kind || 'image', body: cap || null, pending: true}});
     phMark('rowCreated');
     id = (r && r.message && r.message.id) || 0;
+    if(id) sendingIds.add(id);
   } catch(e){ id = 0; }
   if(!id){ if(pb){ pendingSet(pb, 'failed'); } return; }
   const push = async () => {
@@ -6197,6 +6228,7 @@ async function sendMediaRowFirst(blobOrNull, cap, kind){
       const up = await uploadBlob(blob, 'photo.jpg');
       await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size || 0}});
       pendingDone(pb);
+      sendingIds.delete(id);
       try { await loadThread(); } catch(e){}
     } catch(e){
       pendingFail(pb, push);       /* the row is safe; the retry only re-sends the file */
@@ -6221,6 +6253,7 @@ async function sendVideoRowFirst(it, cap){
     const r = await api('/api/send', {method: 'POST', json: true, body: {kind: 'video', body: cap || null, pending: true}});
     phMark('rowCreated');
     id = (r && r.message && r.message.id) || 0;
+    if(id) sendingIds.add(id);
   } catch(e){ id = 0; }
   if(!id){ if(pb) pendingSet(pb, 'failed'); phVideoRecord(it, 'no-row', vStage); return; }
   const push = async () => {
@@ -6262,6 +6295,7 @@ async function sendVideoRowFirst(it, cap){
       await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'video/mp4', mediaSize: up.size || 0, durationMs: it.dur || 0}});
       phMark('attachResp');
       pendingDone(pb);
+      sendingIds.delete(id);
       vStage = 'thread';
       phMark('threadStart');
       try { await loadThread(); } catch(e){}
@@ -8073,10 +8107,13 @@ function mvRailBuild(m){
     if(it.id === (m && m.id)) selectedEl = cell;
   });
   rail.appendChild(track);
-  /* their rail is centred on the item being shown */
+  /* their rail is centred on the item being shown: the scroll is set from where that tile actually
+     sits against the row's own box, not from an offset that another ancestor may own */
   if(selectedEl){
-    const left = selectedEl.offsetLeft - (rail.clientWidth - selectedEl.offsetWidth) / 2;
-    rail.scrollLeft = Math.max(0, left);
+    const rr = rail.getBoundingClientRect();
+    const er = selectedEl.getBoundingClientRect();
+    const delta = (er.left - rr.left) - (rail.clientWidth - er.width) / 2;
+    rail.scrollLeft = Math.max(0, rail.scrollLeft + delta);
   }
 }
 

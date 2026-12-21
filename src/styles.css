@@ -1383,7 +1383,7 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 .mv-rail{display:flex;overflow-x:auto;overflow-y:hidden;padding:8px 0 0;scrollbar-width:none}
 .mv-rail.hidden{display:none}
 .mv-rail::-webkit-scrollbar{display:none}
-.mv-rail-track{display:flex;gap:8px;padding:0 calc((100% - 44px) / 2);box-sizing:border-box;min-width:100%}
+.mv-rail-track{display:flex;gap:8px;padding:0 calc(50% - 22px);box-sizing:border-box;width:max-content;flex:0 0 auto}
 .mv-rail-item{position:relative;width:44px;height:44px;flex:0 0 44px;padding:0;border:2.5px solid transparent;
   border-radius:6px;background:transparent;cursor:pointer}
 .mv-rail-item.on{border-color:rgba(199,205,209,.9)}
