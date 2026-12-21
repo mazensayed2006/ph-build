@@ -227,3 +227,11 @@ This app has one conversation between two people and no groups, so a group secti
 - `settings-port/.../settings/conversation/group/GroupSettingsViewModel.kt` - its view model. Cut; nothing we keep names it in a signature any more.
 - `settings-port/.../settings/conversation/group/GroupSettingsState.kt`, `GroupSettingsEvent.kt` - its state and events. Cut.
 - `settings-port/.../settings/conversation/ConversationSettingsFragment.kt` - edited, not cut: the group view model, the add-members result listener, the `GroupContent` composable, the `group` half of `dispatch`, the add-members activity-result branch and the six `group = {...}` arguments came out, each with a one-line note where the branch was emptied. The individual, note-to-self and release-notes sections are untouched, and the group action arms in `handleAction` stay because `ConversationSettingsAction` is a type we keep.
+
+## Screens that exist only to choose a conversation
+
+His decision (Dec 21, 11:49 PM): one conversation is the whole app. There is no chat list and no person picker.
+
+- No chat-list screen exists in this tree to remove; the ported tree had none.
+- The recipient picker package (`recipients-ui-port`: `RecipientPicker`, `RecipientSelection`, `SelectedRecipientChips`, `RecipientLookupFailureMessage`, `findby/`) exists to feed new-conversation and forward-to. With one conversation there is nothing to pick, so it is queued for removal once the conversation and settings branches land, so the two do not collide.
+- Kept, because a kept screen uses them: `bottomsheet/RecipientBottomSheetDialogFragment`, `about/AboutSheet` - both are reached from the chat's own settings.

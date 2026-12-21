@@ -308,3 +308,12 @@ His words for what the bridge must look like on the device, recorded so the desi
 - Limited local storage: the phone keeps what it needs to show, not a full archive.
 
 **What the ported tree actually has for push, as of tonight:** nothing live. `FcmUtil.java` was ported and it calls `FirebaseMessaging.getInstance()`, and `AdvancedPrivacySettingsRepository` names `FirebaseInstallations`, but their receiver (`FcmReceiveService`) is not in our tree at all - it is only mentioned in a comment in `FcmFetchManager`. There is no `google-services.json` in `app/` and no google-services plugin in `build.gradle`. So push is a piece we build, not a piece we inherit, and it needs our own Firebase project (theirs would point at their server) or a connection our Worker holds open. That is a decision, not a task.
+
+## One conversation, and it is the whole app (his decision)
+
+There is no chat list and no "pick a person" screen. The single conversation is the screen the app is for, and that is what the native build opens on. Recorded here because it decides which screens exist at all, not just how they look:
+
+- Anything that exists to choose a conversation, list conversations, or start a new one is out: the chat list, new-conversation, forward-to, and the recipient picker that fed them.
+- The recipient screens that a kept screen uses stay: the contact details sheet and the about sheet are reached from the chat's own settings, so they are part of the conversation, not part of a list.
+- The entry point is ours (`MainActivity`, the health page). It stays the way in, and the conversation is what it opens once the cover is passed.
+
