@@ -36,3 +36,18 @@ Two of those are host objects of the same family we have already answered four t
 Read every default their composables and fragment arguments carry and decide each one explicitly,
 and name every host answer as ours. Two of today's three camera faults were a default of theirs left
 in place (captureMode) and a host answer never supplied (VIBRATE + the dependency objects).
+
+## Measured, not guessed (first compile attempt, reverted to keep the tree green)
+Their ImageEditorFragment pulls a deep app-level graph: ResizeAnimation, TooltipPopup, KeyboardEntryDialogFragment
+(which itself needs KeyboardAwareLinearLayout and a Signal theme), MediaUtil, SaveAttachmentUtil, StreamUtil,
+AppDependencies, SignalStore, FontTypefaceProvider, MediaAnimations, PushMediaConstraints, StickerSearchContract,
+AttachmentSaver, SimpleProgressDialog, SystemWindowInsetsSetter, requireListener, customizeOnDraw, visible.
+Each of those pulls more; this is their app, not a screen.
+
+Their HUD, by contrast, needs six things: R, TooltipPopup, SignalStore, MediaAnimations,
+util/ViewExtensions.kt (customizeOnDraw and visible live there), and its own HSVColorSlider.
+
+So the shape to build is: their ImageEditorView (already compiled in) plus their ImageEditorHudV2 in an
+activity of ours, with TooltipPopup and MediaAnimations ported, ViewExtensions ported, and SignalStore
+answered as ours (only the members the HUD reads). Their fragment is their send-pipeline glue and is not
+needed for the editor screen itself.
