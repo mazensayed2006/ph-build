@@ -4542,19 +4542,54 @@ function mediaUrl(key){ return '/api/media/' + encodeURIComponent(key) + '?t=' +
    the file leaves this phone as ciphertext and is opened only here, into a blob */
 const MEDIA_TAG = 'E1';
 const mediaBlobs = new Map();
+/* OURS: the key media is sealed with when there is no passphrase. it is the same secret on both
+   phones - ECDH between the two identity keys, run through HKDF - so a fresh install with no
+   passphrase still sends its pictures sealed. the passphrase key is used first when it exists, so
+   files written before this change still open. */
+let CK = null, CK_AT = 0;
+async function convKey(){
+  if(CK && (Date.now() - CK_AT) < 10 * 60 * 1000) return CK;
+  try {
+    const peer = await peerPubOnly();
+    if(!peer) return null;
+    const me = await idInit();
+    if(!me || !me.blob || !me.blob.id || !me.blob.id.priv) return null;
+    const priv = await crypto.subtle.importKey('jwk', me.blob.id.priv, {name: 'ECDH', namedCurve: 'P-256'}, false, ['deriveBits']);
+    const pub = await crypto.subtle.importKey('raw', ekBuf(peer), {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: pub}, priv, 256));
+    const base = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    CK = await crypto.subtle.deriveKey(
+      {name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('ph-conv-media-v1')},
+      base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
+    CK_AT = Date.now();
+    return CK;
+  } catch(e){ return null; }
+}
+async function peerPubOnly(){
+  try {
+    const r = await api('/api/keys', {method: 'GET'});
+    if(r && r.pub){ try { tofuCheck(r.pub); } catch(e){} return r.pub; }
+  } catch(e){}
+  return null;
+}
+
 async function encBytes(buf){
+  const key = ekHasKey() ? EK : await convKey();
+  if(!key) return null;
+  const which = ekHasKey() ? 0x31 : 0x32;     /* '1' passphrase key, '2' conversation key */
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, EK, new Uint8Array(buf)));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, key, new Uint8Array(buf)));
   const all = new Uint8Array(2 + iv.length + ct.length);
-  all[0] = 0x45; all[1] = 0x31;               /* 'E','1' */
+  all[0] = 0x45; all[1] = which;              /* 'E','1' or 'E','2' */
   all.set(iv, 2); all.set(ct, 2 + iv.length);
   return all.buffer;
 }
 async function decBytes(buf){
   const u = new Uint8Array(buf);
-  if(u.length < 14 || u[0] !== 0x45 || u[1] !== 0x31) return buf;   /* not ours: send it through as it is */
+  if(u.length < 14 || u[0] !== 0x45 || (u[1] !== 0x31 && u[1] !== 0x32)) return buf;   /* not ours: send it through as it is */
+  const key = u[1] === 0x32 ? await convKey() : EK;
   const iv = u.slice(2, 14);
-  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: iv}, EK, u.slice(14));
+  const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: iv}, key, u.slice(14));
   return pt;
 }
 /* a displayable address for a media key: decrypts once, then reuses the blob */
@@ -4898,7 +4933,10 @@ async function peerBundle(fresh){
 }
 async function ratchetSeal(text){
   try {
-    if(!EK || EK_OFF || typeof text !== 'string' || !text) return null;
+    /* OURS: the ratchet is built on the identity keys, so it needs no passphrase. this guard used
+       to refuse to seal until the passphrase was set, which left a fresh install sending in the
+       clear - the one thing that must never happen. */
+    if(typeof text !== 'string' || !text) return null;
     const peer = await peerBundle();
     if(!peer) return null;
     const R = await ratchetLib();
@@ -5200,9 +5238,24 @@ async function send(kind, payload){
     if(quoted && quoted.id) body.replyTo = quoted.id;
     /* nothing goes out to a key he has not accepted: the banner explains it and the tap accepts */
     if(tofuChanged()){ if(el) el.remove(); delete state.msgs[cid]; toast(L('اقبل المفتاح الجديد الأول', 'Accept the new key first')); tofuPaint(); return; }
-    if(EK && kind !== 'file' && typeof body.body === 'string' && body.body){
+    /* OURS: nothing leaves this phone in the clear. the ratchet is the path for every message; the
+       passphrase key stays only as a second path for threads written with it. when neither can seal -
+       the other phone has not published its keys yet - the message is held and goes out by itself,
+       it is never sent as plaintext. */
+    if(typeof body.body === 'string' && body.body){
       const e2 = await ratchetSeal(body.body);
-      body.body = e2 || await ekEnc(body.body);
+      if(e2){ body.body = e2; }
+      else if(ekHasKey()){ body.body = await ekEnc(body.body); }
+      const sealedNow = typeof body.body === 'string' && (body.body.indexOf('E2:') === 0 || body.body.indexOf(EK_TAG) === 0);
+      if(!sealedNow){
+        local.pending = false;
+        state.msgs[cid] = local;
+        el.classList.remove('pending'); el.classList.add('failed');
+        fillMsg(el, local);
+        const qh = pendingLoad(); qh.push({id: cid, kind: kind, payload: payload, createdAt: now}); pendingSave(qh);
+        toast(L('مستنيين مفتاح الطرف التاني — هتتبعت لوحدها','Waiting for the other phone key - it will send by itself'));
+        return;
+      }
     }
     const r = await api('/api/send', {method:'POST', json:true, body});
     try { window.__phMark && window.__phMark('post'); } catch(e){}
@@ -9672,11 +9725,15 @@ async function upChunked(blob, type, onProg){
 async function uploadBlob(blob, name){
   phMark('upStart');
   const dSealT0 = performance.now();   /* TEMPORARY: seal start */
-  if(EK){
-    try {
-      const sealed = await encBytes(await blob.arrayBuffer());
-      blob = new Blob([sealed], {type: blob.type});
-    } catch(e){}
+  /* OURS: a file never leaves this phone unsealed. the passphrase key seals it when it exists, the
+     conversation key derived from the two identity keys seals it otherwise. */
+  try {
+    const sealed = await encBytes(await blob.arrayBuffer());
+    if(!sealed || sealed.byteLength < 14) throw new Error('no key to seal with');
+    blob = new Blob([sealed], {type: blob.type});
+  } catch(e){
+    toast(L('مستنيين مفتاح الطرف التاني — الملف ما اتبعتش','Waiting for the other phone key - the file was not sent'));
+    throw e;
   }
   const type = blob.type || 'application/octet-stream';
   /* one request for anything a photo or a short clip can weigh. the pieces are for files too big
