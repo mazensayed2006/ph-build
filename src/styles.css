@@ -1177,7 +1177,12 @@ html[data-theme="dark"]{
    above the bubble's bottom, not 2dp above the panel's. our row is the bubble's own margin (8px)
    plus their 2dp, which puts the circle's centre on the bubble's centre. */
 .ctog{width:40px;height:40px;margin:0 14px 10px 0;align-self:flex-end}
-.plusbtn{width:40px;height:40px;background:var(--sg-primary);color:#fff}
+/* their toggle takes the conversation's chat colour, not a fixed one: its background is
+   circle_tintable filtered with chatColors.asSingleColor() (ConversationFragment.kt:2503-2507),
+   and only the glyph inside carries conversation_send_button_tint = signal_colorNeutral
+   (light #FFFFFF, dark #121212; values/light_colors.xml:157). so ours takes the theme accent,
+   which is the same colour our bubbles use, and the glyph takes the accent's contrast colour. */
+.plusbtn{width:40px;height:40px;background:var(--wa-acc);color:var(--wa-acc-txt)}
 .plusbtn svg{width:22px;height:22px}
 /* their scroll-to-bottom control: 20dp chevron, the count above it in their unread badge colours
    (unread_count_background_new.xml: signal_colorPrimary, radius 9dp, min 18dp, padding 6/2) */
