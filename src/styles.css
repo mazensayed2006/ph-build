@@ -341,9 +341,10 @@ html[dir="ltr"] .battmeta{text-align:right}
 .msg .ticks.one{letter-spacing:0}
 
 /* ticks: his own glyphs, used as a mask so one asset tints for every state */
-.tick{display:inline-block;background-color:currentColor;vertical-align:-1px;margin-inline-start:3px;
-  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;
-  -webkit-mask-size:contain;mask-size:contain}
+/* the tick is a container now, not a painted box: it used to carry background-color:currentColor,
+   which is a solid rectangle behind the glyph, and a mask on top of that - one more way to end up
+   with a blob where a check should be */
+.tick{display:inline-block;vertical-align:-1px;margin-inline-start:3px}
 /* his rule (20 dec): one grey tick = sent, two grey ticks = delivered, and two ticks in the
    chat's own colour once it is read - white on the blue chat, blue on the green one.
    no rim, no halo, plain glyphs. */
@@ -369,12 +370,13 @@ html[data-acc="blue"] .msg.me .tick{color:#fff}
 html[data-acc="green"] .msg.me .tick{color:rgba(255,255,255,.62)}
 /* the read blue is now sampled from his own blue-check picture: #0C71F3 */
 html[data-acc="green"] .msg.me .tick.read{color:#0C71F3}
-/* the green glyphs are his pictures, used as masks so only the colour changes:
-   one check for sent, the overlapping pair for delivered, his blue pair for read */
-.tick .tk-b .tkm{display:block;background-color:currentColor;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain}
-.tick .tk-b .tkm.one{width:14px;height:14px;-webkit-mask-image:url(/tick-one.png);mask-image:url(/tick-one.png)}
-.tick .tk-b .tkm.two{width:21px;height:14px;-webkit-mask-image:url(/tick-two.png);mask-image:url(/tick-two.png)}
-.tick.read .tk-b .tkm.two{-webkit-mask-image:url(/tick-read.png);mask-image:url(/tick-read.png)}
+/* the green glyphs are his pictures as he drew them (21 dec), shown as pictures: his grey check for
+   sent, his grey pair for delivered, his blue pair for read. no mask, no tint - the colour is his
+   own pixels, cut to the glyph with a clean alpha and nothing of the frame around it. */
+.tick .tk-b .tkm{display:block;background-repeat:no-repeat;background-position:center;background-size:contain}
+.tick .tk-b .tkm.one{width:18px;height:14px;background-image:url(/tick-one.png)}
+.tick .tk-b .tkm.two{width:22px;height:14px;background-image:url(/tick-two.png)}
+.tick.read .tk-b .tkm.two{background-image:url(/tick-read.png)}
 
 
 /* manage peer account */
