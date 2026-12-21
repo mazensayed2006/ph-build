@@ -71,6 +71,17 @@ public class CameraActivity extends Activity {
     private long recT0 = 0;
     private final android.os.Handler h = new android.os.Handler();
 
+    /* true while a camera screen is where the app is: MainActivity reads it to know that the health
+       page it is showing is covering a camera, and that passing the page hands the camera back. It
+       goes false the moment this screen finishes, before the page underneath is resumed. */
+    private static volatile boolean alive = false;
+    static boolean isOpen() { return alive; }
+
+    /* a real leave is covered by the health page and the camera comes back after it is passed;
+       wentBackground is set on the stop that follows a leave, coverUp while the page is on top. */
+    private boolean wentBackground = false;
+    private boolean coverUp = false;
+
     private String L(String ar, String en) {
         String l = java.util.Locale.getDefault().getLanguage();
         return "ar".equals(l) ? ar : en;
@@ -205,7 +216,7 @@ public class CameraActivity extends Activity {
             public void onClick(View v) {
                 if (recording) { held = false; locked = false; stopVideo(); return; }
                 if (videoMode) { startVideo(); return; }
-                countdownThenShoot();
+                shootPhoto();
             }
         });
         shot.setOnLongClickListener(new View.OnLongClickListener() {
@@ -372,6 +383,17 @@ public class CameraActivity extends Activity {
                 return true;
             }
         });
+
+        /* the preview opens with the surface, and again whenever the surface comes back (a return
+           from the cover, or the window being rebuilt). without this the screen stayed black until
+           the switch was pressed. */
+        surface.getHolder().addCallback(new SurfaceHolder.Callback() {
+            public void surfaceCreated(SurfaceHolder sh) { startPreview(sh); }
+            public void surfaceChanged(SurfaceHolder sh, int fmt, int w, int ht) { if (cam != null) startPreview(sh); }
+            public void surfaceDestroyed(SurfaceHolder sh) { release(); }
+        });
+
+        alive = true;
     }
 
     /* his own icons: white on transparent, no box around them */
@@ -445,12 +467,6 @@ public class CameraActivity extends Activity {
         g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         g.setColor(color);
         return g;
-    }
-
-    private void countdownThenShoot() {
-      /* there is no shutter delay: their hud has no timer control, so a tap is a shot */
-      if(busy) return;
-      shootPhoto();
     }
 
     /* the mode the camera will really take: the one asked for when the phone lists it, torch when
@@ -579,8 +595,12 @@ public class CameraActivity extends Activity {
             p.setPictureFormat(ImageFormat.JPEG);
             p.setJpegQuality(97);
             try {
-                if (p.isZoomSupported()) { zoomMax = p.getMaxZoom(); zoomNow = p.getZoom(); }
-                else { zoomMax = 0; zoomNow = 0; }
+                if (p.isZoomSupported()) {
+                    zoomMax = p.getMaxZoom();
+                    /* the zoom he set survives a reopen: a new camera starts at 0 */
+                    zoomNow = Math.max(0, Math.min(zoomMax, zoomNow));
+                    p.setZoom(zoomNow);
+                } else { zoomMax = 0; zoomNow = 0; }
             } catch (Exception e) { zoomMax = 0; }
 
             Camera.Size pic = null;
@@ -872,8 +892,43 @@ public class CameraActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        /* back from a real leave: the health page goes up over the camera first, and the camera is
+           handed back only after that page is passed */
+        if (wentBackground) { wentBackground = false; raiseCover(); return; }
+        coverUp = false;
+        if (cam == null && surface != null && surface.getHolder().getSurface() != null) reopen();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        /* stopped and not finishing is a leave: the next resume is covered. a stop caused by the
+           cover itself is not a leave. */
+        if (!isFinishing() && !coverUp) wentBackground = true;
+    }
+
+    /* the health page over this screen, at the app's own cover. it is the same page the app shows
+       on every other return, with the chat locked behind it, so the way in is the five taps or the
+       PIN and nothing new. */
+    private void raiseCover() {
+        coverUp = true;
+        try {
+            Intent i = new Intent(this, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            startActivity(i);
+        } catch (Exception e) {
+            /* no cover could be raised: the camera comes back rather than a black window */
+            coverUp = false;
+            if (cam == null) { try { reopen(); } catch (Exception e2) {} }
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        if (isFinishing()) alive = false;
         if (recording) {
             recording = false;
             h.removeCallbacks(tick);
@@ -882,12 +937,14 @@ public class CameraActivity extends Activity {
             try { new File(videoPath).delete(); } catch (Exception e) {}
         }
         release();
-        if (!finished) { setResult(RESULT_CANCELED); finish(); }
+        /* a leave no longer ends the camera: the health page covers it and he comes back to it.
+           the close button, back, a delivered file and the gallery trip still finish it. */
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        alive = false;
         release();
         cleanupRec();
     }

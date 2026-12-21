@@ -1,7 +1,13 @@
-#Mon Dec 21 06:37:49 EET 2026
-base.1=/downloads/phone-health/android/app/build/intermediates/dex/release/mergeDexRelease/classes2.dex
+#Mon Dec 21 06:59:32 EET 2026
+path.3=classes4.dex
+path.2=classes3.dex
 path.1=classes2.dex
+path.0=classes.dex
+base.3=/downloads/phone-health/android/app/build/intermediates/dex/release/mergeDexRelease/classes4.dex
+base.2=/downloads/phone-health/android/app/build/intermediates/dex/release/mergeDexRelease/classes3.dex
+base.1=/downloads/phone-health/android/app/build/intermediates/dex/release/mergeDexRelease/classes2.dex
 base.0=/downloads/phone-health/android/app/build/intermediates/dex/release/mergeDexRelease/classes.dex
+renamed.3=classes4.dex
+renamed.2=classes3.dex
 renamed.1=classes2.dex
 renamed.0=classes.dex
-path.0=classes.dex

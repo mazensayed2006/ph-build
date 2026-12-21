@@ -1,6 +1,6 @@
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
 }
 
 def vp = new Properties()
@@ -8,7 +8,8 @@ file('../version.properties').withInputStream { vp.load(it) }
 
 android {
     namespace 'com.devicehealth.app'
-    compileSdk 34
+    /* 37 because their compose ui 1.12.1 states minCompileSdk=37 and camera-core 1.6.1 states 36 */
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.devicehealth.app'
@@ -21,13 +22,15 @@ android {
     sourceSets {
         main {
             manifest.srcFile '../AndroidManifest.xml'
-            java.srcDirs = ['../java']
-            kotlin.srcDirs = ['../editor-port', '../java']
+            /* their Kotlin and their Java sit in the same tree, and the Kotlin compiler has to
+               see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
+               into the java one, so both are listed in both */
+            java.srcDirs = ['../java', '../editor-port', '../camera-port']
+            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port']
             res.srcDirs = ['../res']
             assets.srcDirs = ['../assets']
         }
     }
-    kotlinOptions { jvmTarget = '1.8' }
 
     signingConfigs {
         release {
@@ -47,25 +50,33 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
     }
 
-    packagingOptions {
-        resources.excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+    packaging {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+        }
+    }
+
+    buildFeatures {
+        compose true
     }
 
     lint { abortOnError false; checkReleaseBuilds false }
 }
 
 dependencies {
-    /* their loader. theirs pins Glide 5.0.9 through lib:glide, and 5.0.9 refuses to build against
-       anything below API 37; this sandbox has SDK 34, so it is the last 4.x (4.16.0). the editor's
-       UriGlideRenderer is theirs unmodified on top of it - every call it makes exists in both. */
-    implementation 'com.github.bumptech.glide:glide:4.16.0'
-    implementation 'androidx.appcompat:appcompat:1.6.1'
+    /* their loader, at their pinned version now that the toolchain reaches compileSdk 37: theirs
+       is 5.0.9 through lib:glide, and 5.0.9 refuses to build below API 37 */
+    implementation 'com.github.bumptech.glide:glide:5.0.9'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
 
     implementation 'androidx.core:core:1.13.1'
+    /* the fingerprint package is gone from SDK 37; androidx.biometric answers the same question
+       on the versions the old code asked it of */
+    implementation 'androidx.biometric:biometric:1.1.0'
     implementation 'androidx.media3:media3-transformer:1.4.1'
     implementation 'androidx.media3:media3-common:1.4.1'
     implementation 'androidx.media3:media3-effect:1.4.1'
@@ -73,4 +84,25 @@ dependencies {
        its UI view come in at the same version as the transformer we already ship */
     implementation 'androidx.media3:media3-exoplayer:1.4.1'
     implementation 'androidx.media3:media3-ui:1.4.1'
+
+    /* their camera is Compose over CameraX, and their picker is Compose over Paging: their
+       versions, from gradle/libs.versions.toml (compose-bom 2026.09.00, camera 1.6.1, paging 3.4.0) */
+    implementation platform('androidx.compose:compose-bom:2026.09.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.10.0'
+    implementation 'androidx.camera:camera-core:1.6.1'
+    implementation 'androidx.camera:camera-camera2:1.6.1'
+    implementation 'androidx.camera:camera-lifecycle:1.6.1'
+    implementation 'androidx.camera:camera-view:1.6.1'
+    implementation 'androidx.paging:paging-runtime:3.4.0'
+    implementation 'androidx.paging:paging-compose:3.4.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

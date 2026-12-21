@@ -1,5 +1,6 @@
 R_DEF: Internal format may change without notice
 local
+attr? imageEditorView_blackoutColor
 attr? playerLayoutId
 color accent
 color bg
@@ -53,4 +54,5 @@ mipmap ic_fg
 mipmap ic_launcher
 string app_name
 style AppTheme
+styleable ImageEditorView imageEditorView_blackoutColor
 styleable VideoPlayer playerLayoutId

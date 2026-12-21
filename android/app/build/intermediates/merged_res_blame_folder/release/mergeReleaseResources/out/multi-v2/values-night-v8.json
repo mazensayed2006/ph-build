@@ -1,7 +1,7 @@
 {
     "logs": [
         {
-            "outputFile": "com.devicehealth.app-mergeReleaseResources-2:/values-night-v8/values-night-v8.xml",
+            "outputFile": "com.devicehealth.app-mergeReleaseResources-1:/values-night-v8/values-night-v8.xml",
             "map": [
                 {
                     "source": "/downloads/phone-health/android/res/values-night/colors.xml",
@@ -40,7 +40,7 @@
                     }
                 },
                 {
-                    "source": "/home/sandbox/.gradle/caches/transforms-4/96399c757a18b07dff24a9f3fbc3bc14/transformed/appcompat-1.6.1/res/values-night-v8/values-night-v8.xml",
+                    "source": "/home/sandbox/.gradle/caches/9.6.0/transforms/f58b3d2aa8002de0299905689d456e4d/transformed/appcompat-1.7.1/res/values-night-v8/values-night-v8.xml",
                     "from": {
                         "startLines": "2,3,4,5,6,7,8,9",
                         "startColumns": "4,4,4,4,4,4,4,4",

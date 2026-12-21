@@ -736,6 +736,21 @@ window.__phHome = function(){
   } catch(e){}
 };
 setInterval(() => { try { if(document.hidden) return; if(!document.querySelector('#scrChat').classList.contains('hidden') || !document.querySelector('#scrSettings').classList.contains('hidden')) paintHealth(); } catch(e){} }, 5000);
+/* ---------- the cover over the native camera ----------
+   the camera screen is a trip, not a place: it is not in the chat and the page is not what he is
+   looking at. when he leaves from it, the health page goes up over it (MainActivity asks the page
+   for this on the resume that follows a leave while a camera is open), and passing the page hands
+   the camera back instead of restoring the chat. the flag is kept in sessionStorage so a page that
+   reloads under the cover (a new build landing) still hands the camera back. */
+const PH_CAM_COVER = 'ph_cam_cover';
+function phCamCoverOn(){ try { sessionStorage.setItem(PH_CAM_COVER, '1'); } catch(e){} }
+function phCamCoverOff(){ try { sessionStorage.removeItem(PH_CAM_COVER); } catch(e){} }
+function phCamCoverUp(){ try { return sessionStorage.getItem(PH_CAM_COVER) === '1'; } catch(e){ return false; } }
+window.__phCameraCover = function(){
+  phCamCoverOn();
+  try { setChatNative(false); show('home'); } catch(e){}
+};
+window.__phCameraClear = function(){ phCamCoverOff(); };
 document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(paintHealth, 800); });
 
 /* background reset that tolerates system overlays (autofill sheet, keyboard, permission dialog):
@@ -1970,6 +1985,16 @@ function phRestoreScroll(top, y){
   }, ms));
 }
 function afterUnlock(){
+  /* the page was covering the camera: passing it hands the camera back, and nothing of the chat is
+     restored here - the camera is a trip, and it is still the place he is in */
+  if(phCamCoverUp()){
+    phCamCoverOff();
+    phAfterPin = null; phCover = null; phClearGrace();
+    try {
+      const b = nativeBridge();
+      if(b && b.backToCamera){ b.backToCamera(); return; }
+    } catch(e){}
+  }
   /* the record may have been lost with the page (his phone can throw the web layer away while he
      is gone), so the unlock takes it from memory, from the cover, or from the phone's own copy */
   const fromMem = phAfterPin || phCover;

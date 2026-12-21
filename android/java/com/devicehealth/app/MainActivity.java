@@ -270,6 +270,12 @@ public class MainActivity extends Activity {
         boolean returning = skipReset;
         skipReset = false;
         if (web != null) web.evaluateJavascript("window.__phResume && window.__phResume();", null);
+        /* a camera screen is the place the app is in: the health page here is covering it, so
+           passing the page hands the camera back instead of opening the chat in front of it */
+        if (web != null) {
+            if (CameraActivity.isOpen()) web.evaluateJavascript("window.__phCameraCover && window.__phCameraCover();", null);
+            else web.evaluateJavascript("window.__phCameraClear && window.__phCameraClear();", null);
+        }
         if (returning) return;
     }
 
@@ -581,11 +587,11 @@ public class MainActivity extends Activity {
                         android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK)
                         == android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS;
             }
-            if (Build.VERSION.SDK_INT >= 28) {
-                android.hardware.fingerprint.FingerprintManager fm =
-                        (android.hardware.fingerprint.FingerprintManager) getSystemService(FINGERPRINT_SERVICE);
-                return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
-            }
+            /* android.hardware.fingerprint is gone from SDK 37, and its replacement for these
+               versions is androidx.biometric, which answers for every API level the same way */
+            androidx.biometric.BiometricManager legacy = androidx.biometric.BiometricManager.from(this);
+            return legacy.canAuthenticate(androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                    == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS;
         } catch (Throwable t) {}
         return false;
     }
@@ -1336,6 +1342,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void stopCam() { }
+
+        /* the health page was passed while it was covering the camera: close the cover and the
+           camera underneath comes back, at the state it was left in */
+        @JavascriptInterface
+        public void backToCamera() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (web != null) web.evaluateJavascript("window.__phCameraClear && window.__phCameraClear();", null);
+                    } catch (Exception e) {}
+                    finish();
+                }
+            });
+        }
 
         @JavascriptInterface
         public String bioStatus() {

@@ -17,6 +17,9 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <declare-styleable name="ImageEditorView">
+        <attr format="color" name="imageEditorView_blackoutColor"/>
+    </declare-styleable>
     <declare-styleable name="VideoPlayer">
         <attr format="dimension" name="playerLayoutId"/>
     </declare-styleable>

@@ -1,10 +1,10 @@
 {
     "logs": [
         {
-            "outputFile": "com.devicehealth.app-mergeReleaseResources-2:/values-v16/values-v16.xml",
+            "outputFile": "com.devicehealth.app-mergeReleaseResources-1:/values-v16/values-v16.xml",
             "map": [
                 {
-                    "source": "/home/sandbox/.gradle/caches/transforms-4/96399c757a18b07dff24a9f3fbc3bc14/transformed/appcompat-1.6.1/res/values-v16/values-v16.xml",
+                    "source": "/home/sandbox/.gradle/caches/9.6.0/transforms/f58b3d2aa8002de0299905689d456e4d/transformed/appcompat-1.7.1/res/values-v16/values-v16.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

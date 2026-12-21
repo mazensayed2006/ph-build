@@ -1,6 +1,12 @@
 plugins {
-    id 'com.android.application' version '8.5.2' apply false
-    /* their editor is Kotlin, and their library is theirs: the Kotlin plugin lets their sources
-       compile as they are instead of being rewritten by hand */
-    id 'org.jetbrains.kotlin.android' version '2.2.20' apply false
+    /* their toolchain, at their versions: AGP 9.4.0 and Gradle 9.6 (gradle/libs.versions.toml,
+       gradle-wrapper.properties), because their Compose and CameraX artifacts refuse to build on
+       anything older (compose ui 1.12.1 needs compileSdk 37 and AGP 9.1+, camera-core 1.6.1 needs
+       compileSdk 36 and AGP 8.9.1+) */
+    id 'com.android.application' version '9.4.0' apply false
+    /* AGP 9 carries Kotlin support itself (the org.jetbrains.kotlin.android plugin is refused by
+       it), so their Kotlin sources compile without a separate Kotlin plugin */
+    /* their camera hud is Compose: the compose compiler ships with Kotlin 2.x as its own plugin,
+       at their pinned Kotlin version */
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20' apply false
 }
