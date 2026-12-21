@@ -49,19 +49,8 @@ open class ConversationSettingsActivity : NavGraphHostActivity(), ConversationSe
     }
 
     @JvmStatic
-    fun forCall(context: Context, callPeer: Recipient, callMessageIds: LongArray): Intent {
-      val kind = ConversationSettingsKind.from(callPeer)
-
-      val startBundle = if (callPeer.isGroup) {
-        ConversationSettingsArgs.bundle(null, callPeer.requireGroupId(), callMessageIds, kind)
-      } else {
-        ConversationSettingsArgs.bundle(callPeer.id, null, callMessageIds, kind)
-      }
-
-      return getIntent(context)
-        .setClass(context, CallInfoActivity::class.java)
-        .putExtra(ARG_START_BUNDLE, startBundle)
-    }
+    /* forCall is gone with the call screen: this app has no calls, so nothing builds a call-info
+       intent any more. */
 
     private fun getIntent(context: Context): Intent {
       return Intent(context, ConversationSettingsActivity::class.java)

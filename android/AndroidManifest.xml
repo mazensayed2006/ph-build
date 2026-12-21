@@ -385,10 +385,6 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.components.settings.conversation.CallInfoActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <receiver android:name="org.signal.core.util.ClearClipboardAlarmReceiver" android:exported="false"/>
         <activity android:name="org.thoughtcrime.securesms.clockskew.ClockSkewActivity"
             android:exported="false"

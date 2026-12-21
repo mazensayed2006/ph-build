@@ -2104,6 +2104,36 @@ object R {
     }
     object id {
         @JvmField
+        val chat_wallpaper_choose_from_photos = com.devicehealth.app.R.id.chat_wallpaper_choose_from_photos
+        @JvmField
+        val chat_wallpaper_color_dot = com.devicehealth.app.R.id.chat_wallpaper_color_dot
+        @JvmField
+        val chat_wallpaper_dark_theme_dims_wallpaper = com.devicehealth.app.R.id.chat_wallpaper_dark_theme_dims_wallpaper
+        @JvmField
+        val chat_wallpaper_preview = com.devicehealth.app.R.id.chat_wallpaper_preview
+        @JvmField
+        val chat_wallpaper_recycler = com.devicehealth.app.R.id.chat_wallpaper_recycler
+        @JvmField
+        val chat_wallpaper_reset_all_wallpapers = com.devicehealth.app.R.id.chat_wallpaper_reset_all_wallpapers
+        @JvmField
+        val chat_wallpaper_reset_chat_colors = com.devicehealth.app.R.id.chat_wallpaper_reset_chat_colors
+        @JvmField
+        val chat_wallpaper_set_chat_color = com.devicehealth.app.R.id.chat_wallpaper_set_chat_color
+        @JvmField
+        val chat_wallpaper_set_wallpaper = com.devicehealth.app.R.id.chat_wallpaper_set_wallpaper
+        @JvmField
+        val dim_slider = com.devicehealth.app.R.id.dim_slider
+        @JvmField
+        val preview_cancel = com.devicehealth.app.R.id.preview_cancel
+        @JvmField
+        val preview_dim = com.devicehealth.app.R.id.preview_dim
+        @JvmField
+        val preview_image = com.devicehealth.app.R.id.preview_image
+        @JvmField
+        val preview_set_wallpaper = com.devicehealth.app.R.id.preview_set_wallpaper
+        @JvmField
+        val preview_title = com.devicehealth.app.R.id.preview_title
+        @JvmField
         val menu_account = com.devicehealth.app.R.id.menu_account
         @JvmField
         val reactions_bottom_view_recipient_avatar = com.devicehealth.app.R.id.reactions_bottom_view_recipient_avatar
@@ -4472,6 +4502,14 @@ object R {
     }
     object layout {
         @JvmField
+        val chat_wallpaper_fragment = com.devicehealth.app.R.layout.chat_wallpaper_fragment
+        @JvmField
+        val chat_wallpaper_preview_activity = com.devicehealth.app.R.layout.chat_wallpaper_preview_activity
+        @JvmField
+        val chat_wallpaper_selection_fragment = com.devicehealth.app.R.layout.chat_wallpaper_selection_fragment
+        @JvmField
+        val chat_wallpaper_selection_fragment_adapter_item = com.devicehealth.app.R.layout.chat_wallpaper_selection_fragment_adapter_item
+        @JvmField
         val reactions_bottom_sheet_dialog_fragment_recipient_item = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recipient_item
         @JvmField
         val reactions_bottom_sheet_dialog_fragment_recycler = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recycler
@@ -5547,6 +5585,16 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        @JvmField
+        val ChatWallpaperFragment__reset = com.devicehealth.app.R.string.ChatWallpaperFragment__reset
+        @JvmField
+        val ChatWallpaperFragment__reset_chat_color_question = com.devicehealth.app.R.string.ChatWallpaperFragment__reset_chat_color_question
+        @JvmField
+        val ChatWallpaperFragment__reset_wallpaper_question = com.devicehealth.app.R.string.ChatWallpaperFragment__reset_wallpaper_question
+        @JvmField
+        val ChatWallpaperPreviewActivity__set_wallpaper = com.devicehealth.app.R.string.ChatWallpaperPreviewActivity__set_wallpaper
+        @JvmField
+        val ChatWallpaperSelectionFragment__picture_unusable = com.devicehealth.app.R.string.ChatWallpaperSelectionFragment__picture_unusable
         @JvmField
         val place_share_unknown_address = com.devicehealth.app.R.string.place_share_unknown_address
         @JvmField
