@@ -716,3 +716,128 @@ Listed so nobody has to guess which parts were read and which were reasoned.
    The shape in §7.1 is a proposal, not a reading.
 6. **Numbers.** The size, RAM and battery statements in §7.4 are qualitative. No measurement was taken
    on this build.
+
+---
+
+## 9. Execution plan
+
+This section is the working list. Read it instead of the document above; every step names the files it
+touches, what it produces, and the one check that says it is done. Steps are in dependency order. If a
+step's check fails, stop there: the next step assumes it.
+
+### Ground rules for whoever executes this
+
+* Branch off `wire/stack`, never commit to it. One commit per step, message `bridge: <step id> <what>`.
+* Do not edit `src/index.html`, `src/app.js`, `src/styles.css`, the web routes in `src/api.js`, or
+  `schema.sql`. The web app is the disguise and it must keep working exactly as it does now. The only
+  change allowed in `src/api.js` is one dispatch line to the new bridge module, behind a `/v1/` or
+  `/v2/` prefix.
+* Do not touch `SignalServiceCipher`, `SignalSessionBuilder`, the stores, or anything under
+  `api/crypto/`. If a change there looks necessary, it is a design change: stop and say so.
+* Do not enable sealed sender, do not add `UNIDENTIFIED_SENDER_TRUST_ROOTS`, do not implement groups,
+  calls, backups, payments or storage sync.
+* Every step ends with the app building. A step that leaves the tree not building is not done.
+
+### The steps
+
+**B0. Baseline.** Branch `bridge/impl` off `wire/stack` at `bd7e35b`.
+Files: none. Check: `git log --oneline -1` shows `bd7e35b` as the parent, and the build's current error
+count is written down in the commit message so the next step has a number to compare against.
+
+**B1. Point the app at our server, and turn off the Google detour.**
+Files: `glue/org/thoughtcrime/securesms/BuildConfig.kt` (`SIGNAL_URL`, `SIGNAL_CDN_URL`,
+`SIGNAL_CDN2_URL`, `SIGNAL_CDN3_URL`, `STORAGE_URL` = the Worker origin);
+`bubble-port/.../push/SignalServiceNetworkAccess.kt` (`getConfiguration()` returns
+`uncensoredConfiguration` unconditionally).
+Check: the Worker's request log shows the app's first call arriving at our origin, and shows no request
+to `google.com/service`. If the app's log mentions `www.google.com`, this step is not done.
+
+**B2. Schema.**
+Files: new `schema-bridge.sql` (the six tables in §4, copied verbatim); one appended block in
+`migrate_turso.mjs` that applies it. Do not edit `schema.sql`.
+Check: `SELECT name FROM sqlite_master WHERE type='table'` returns the six `bridge_*` tables plus the
+four existing ones; `PRAGMA table_info(messages)` is identical to before the change.
+
+**B3. The Worker's bridge module.**
+Files: new `src/bridge.js`; in `src/api.js`, one line early in the fetch handler:
+`const r = await bridge(req, env, url); if (r) return r;`.
+Implements, in this order, because each is needed by the next: `whoami`, `PUT /v2/keys`,
+`GET /v2/keys/…`, `PUT /v1/messages/…`, `GET /v1/queue`, `POST /v1/queue/ack`, `PUT
+/v1/accounts/attributes`, `PUT /v1/devices/capabilities`. Registration (§3.2, §3.3) can land here too
+or in B6.
+Auth helper: parse `Authorization: Basic`, split on the first `:`, accept `{aci}` or `{e164}` or
+`{aci}.{deviceId}` as the username.
+Check, by `curl` in one script:
+`whoami` with no header → 401; with the seeded account → 200 and the right `uuid`;
+`PUT /v2/keys?identity=aci` with 100 prekeys → 200, `SELECT count(*) FROM bridge_prekeys` = 100;
+`GET /v2/keys/{aci}/1` twice → two different `preKey.keyId` values and two rows with `used_at` set;
+`PUT /v1/messages/{aci}` → 200 and one `bridge_envelopes` row whose `content` is not readable;
+`GET /v1/queue` on the destination → the same ciphertext in base64; `POST /v1/queue/ack` → `acked_at`
+set.
+
+**B4. The adapter.**
+Files: new `signal-service-port/.../internal/websocket/WorkerChatConnection.kt` (§2.1);
+`dependencies-port/.../NetworkDependenciesModule.kt` and `ApplicationDependencyProvider.java`: the
+`WebSocketFactory` provider returns this class instead of the libsignal one.
+Check: with the app running, the Worker log shows `GET /v1/queue` arriving about once a second while
+the app is in the foreground and stopping when it is not; a `PUT /v1/keepalive` never reaches the
+Worker (it is answered locally); the app's own log has no `LibSignalChatConnection` and no websocket
+connect attempt.
+
+**B5. Move the last four libsignal-native calls onto the request path.**
+Files: new `network-port/.../api/WorkerMessageApiV2.kt` (subclass of `MessageApiV2`, overriding the
+four `open` methods, §2.2); edits in place to the four `KeysApiV2` setters, bodies copied from
+`KeysApi.kt:50-92`; DI swap in `ApplicationDependencyProvider.java`.
+Check: a send produces `PUT /v1/messages/…` in the Worker log and **no** gRPC attempt; a prekey refill
+produces `PUT /v2/keys`. If the log shows `AuthKeysService` or a `grpc` host, a call was missed.
+
+**B6. Registration.**
+Files: `src/bridge.js` (the four session endpoints and `POST /v1/registration`).
+Check: `curl` the four-step sequence and then `whoami` with the password the client sent; the row in
+`bridge_accounts` has a `uuid`-shaped `aci` and `pni`; a second registration of the same number returns
+the same `uuid` with `reregistration: true` and a new password works.
+
+**B7. The proof: one message, both directions.**
+This is §5 with real accounts instead of seeded rows. Files: none new.
+Check: the four acceptance lines in §5, verbatim. Nothing after this step starts until they all pass.
+
+**B8. FCM (needs Mazen's Google account).**
+Files: `android/app/google-services.json` (from the Firebase console), `app/build.gradle` (the
+`com.google.gms.google-services` plugin), a new `FirebaseMessagingService` subclass that posts a local
+notification and triggers one queue pull, `POST /v1/devices/push_token` in `src/bridge.js`, and the
+Worker's push send on envelope insert.
+Check: with the app swiped away, a message from the other phone produces a notification within 10
+seconds, and opening it shows the message with no duplicate.
+
+**B9. Key backup with a passphrase.**
+Files: `src/bridge.js` (`PUT`/`GET /v1/backup/keys`), the app's first-run and restore screens, and the
+wrap/unwrap using the ported KDF.
+Check: reinstall on the second phone → number + passphrase → same ACI as before
+(`whoami` `uuid` unchanged) → the queued envelopes decrypt.
+
+**B10. Attachments (phase 2).**
+Files: `src/bridge.js` (`POST /v4/attachments/form/upload`, `PUT`/`GET {cdn}/{key}`), `attachments`
+table.
+Check: an image sent from one phone arrives and opens on the other; the stored bytes are not the
+original file (they are the client's ciphertext).
+
+**B11. Logging audit.**
+Files: `src/bridge.js`, `src/api.js` (log lines only).
+Check: `wrangler tail` shows method, path with ids redacted, status and duration, and nothing else. No
+body, no query string, no `source_aci`.
+
+### What "done" means for the bridge
+
+Two phones, real registration, text both ways with the app open and with it closed, a reinstall that
+recovers the identity, and a Worker log that contains no message content, no names and no numbers.
+
+### Five things that will look like bugs and are not
+
+1. A `401` on the first send attempt, followed by a `200`: that is the client's sealed-sender attempt
+   falling back to authenticated. Expected.
+2. `404` on `/v1/profile/…` and on `/v1/storage/manifest`: that is "no profile" and "no manifest".
+   Expected until phase 3.
+3. `204` from `/v1/queue` most of the time: that is an empty mailbox, not an error.
+4. One tick and no second tick on a sent message: no server delivery receipt (§3.6). Expected until the
+   recipient's client sends its own receipt.
+5. `GET /v1/keepalive` missing from the Worker log: the adapter answers it locally. Expected.
