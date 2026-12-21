@@ -438,7 +438,6 @@
     <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
-    <color name="signal_text_toolbar_subtitle">@color/transparent_white_90</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_text_toolbar_title">@color/signal_colorBackground</color>
@@ -3252,7 +3251,6 @@
     <string name="conversation_selection__menu_unstar" translatable="false">Unstar (Labs)</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="delete">Delete</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="document_view__cancel_accessibility_description">Cancel</string>
