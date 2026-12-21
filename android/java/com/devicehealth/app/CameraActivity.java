@@ -44,7 +44,7 @@ public class CameraActivity extends Activity {
        held is true while a finger is the only thing keeping the clip alive; locked is set when
        the finger dragged far enough up to leave the clip running on its own. */
     private boolean held = false, locked = false;
-    private ImageView shot;
+    private CaptureButtonView shot;
     private TextView lockChip;
     private boolean busy = false;
     private boolean finished = false;
@@ -180,7 +180,7 @@ public class CameraActivity extends Activity {
         row.addView(galleryBtn, glp);
         loadLatestThumb();
 
-        shot = mkIcon(R.drawable.cam_shutter, 124, 76);
+        shot = new CaptureButtonView(this);   /* their own numbers, see CaptureButtonView */
         shot.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (recording) { held = false; locked = false; stopVideo(); return; }
@@ -199,14 +199,19 @@ public class CameraActivity extends Activity {
         shot.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, android.view.MotionEvent ev) {
                 int a = ev.getActionMasked();
+                if (a == android.view.MotionEvent.ACTION_DOWN && shot != null && !recording) {
+                    shot.setState(CaptureButtonView.PRESSED);
+                }
                 if (a == android.view.MotionEvent.ACTION_MOVE && recording && held && !locked
                         && ev.getY() < -dp(70)) {
                     locked = true;
                     if (lockChip != null) lockChip.setVisibility(View.VISIBLE);
+                    if (shot != null) shot.setState(CaptureButtonView.LOCKED);
                 }
                 if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                     if (recording && held && !locked) stopVideo();
                     held = false;
+                    if (shot != null && !recording) shot.setState(CaptureButtonView.IDLE);
                 }
                 return false;
             }
@@ -756,8 +761,8 @@ public class CameraActivity extends Activity {
             recording = true;
             recT0 = System.currentTimeMillis();
             timer.setVisibility(View.VISIBLE);
-            /* the button turns red for as long as a clip runs, so it is never a guess */
-            if (shot != null) shot.setColorFilter(0xFFFF5252);
+            /* their held state: the shape stays at the pressed size and turns their red over 200ms */
+            if (shot != null) shot.setState(CaptureButtonView.HELD);
             /* the switch goes while a clip runs, the way theirs hides it */
             if (flip != null) flip.setVisibility(View.INVISIBLE);
             h.post(tick);
@@ -792,7 +797,7 @@ public class CameraActivity extends Activity {
         h.removeCallbacks(tick);
         timer.setVisibility(View.GONE);
         if (lockChip != null) lockChip.setVisibility(View.GONE);
-        if (shot != null) shot.clearColorFilter();
+        if (shot != null) shot.setState(CaptureButtonView.IDLE);
         if (flip != null) flip.setVisibility(View.VISIBLE);
         try { rec.stop(); } catch (Exception e) {
             cleanupRec();
