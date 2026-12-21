@@ -205,3 +205,40 @@
     {id:'d6', mime:'video/mp4', name:'VID_2402.mp4', size:305000, date:995, durationMs:31000, thumb:'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="300" height="300"%3E%3Cdefs%3E%3ClinearGradient id="g" x1="0" y1="0" x2="1" y2="1"%3E%3Cstop offset="0" stop-color="%238ad0d9"/%3E%3Cstop offset="1" stop-color="%2333707f"/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width="300" height="300" fill="url(%23g)"/%3E%3C/svg%3E'}
   ];
 })();
+
+/* A stand-in for the phone's bridge, so the media path can be walked in a browser: the strip fills
+   from mediaList, a tile's thumbnail comes from mediaThumb exactly as the phone's does, and the
+   editor opens on that picture. Nothing here reaches the network or the real thread. */
+(function(){
+  var sandbox = location.hostname.indexOf('skin-preview') > -1;
+  if(!sandbox && location.search.indexOf('demo=1') < 0) return;
+  function swatch(label, w, h){
+    var c = document.createElement('canvas'); c.width = w || 480; c.height = h || 480;
+    var x = c.getContext('2d');
+    var g = x.createLinearGradient(0, 0, c.width, c.height);
+    g.addColorStop(0, '#2f6f4e'); g.addColorStop(1, '#1d4a7a');
+    x.fillStyle = g; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = 'rgba(255,255,255,.85)';
+    x.font = 'bold ' + Math.round(c.width / 8) + 'px sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(label, c.width / 2, c.height / 2);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  var items = [
+    {id: 1, mime: 'image/jpeg', name: 'one.jpg'},
+    {id: 2, mime: 'image/jpeg', name: 'two.jpg'},
+    {id: 3, mime: 'video/mp4', name: 'clip.mp4', dur: 9000}
+  ];
+  window.PhoneHealthBridge = {
+    mediaAllowed: function(){ return true; },
+    askMedia: function(){},
+    mediaList: function(){ return JSON.stringify(items); },
+    mediaThumb: function(id, size){ return swatch('IMG ' + id, size || 480, size || 480); },
+    localThumb: function(path, size){ return swatch('FILE', size || 480, size || 480); },
+    stageMedia: function(){ return ''; },
+    localVideoUrl: function(){ return ''; },
+    mediaPath: function(id){ return '/demo/clip-' + id + '.mp4'; },
+    uploadMedia: function(){}, uploadPath: function(){}, uploadPathTagged: function(){},
+    appVersion: function(){ return 'demo'; }
+  };
+})();

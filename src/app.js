@@ -4611,11 +4611,11 @@ function attSendMedia(item){
      the uploader here, and on his phone that did nothing at all - no screen, no bubble, no word.
      a path is what the trim screen needs, so the id is turned into one first. */
   if(kind === 'video'){
+    /* the same queue the pictures go through, with the clip's own review step */
     let path = '';
     try { if(typeof br.mediaPath === 'function') path = br.mediaPath(item.id) || ''; } catch(e){ path = ''; }
     if(!path){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
-    try { closeAttach(); } catch(e){}
-    try { window.__phCamVideo(path); } catch(e){ toast(L('تعذّر فتح الفيديو','Could not open the video')); }
+    phOpenQueue([{url: '', path: path, id: item.id, mime: item.mime || 'video/mp4', kind: 'video', edit: null}], '');
     return;
   }
   if(typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
@@ -4892,8 +4892,9 @@ window.__phCamShot = function(path){
 window.__phCamVideo = function(path){
   if(!path) return;
   vpLocalPath = path;
-  galPending = {kind: 'video', mime: 'video/mp4', name: 'video.mp4'};
-  try { window.PhoneHealthBridge.uploadPath(path, 'video/mp4'); } catch(e){ galPending = null; }
+  /* nothing is uploaded here. the clip opens on the trim screen and leaves when he taps send
+     there, which is the same order the pictures follow and the order he asked for: it used to go
+     up the moment the screen opened, before he had cut a single frame */
   /* the editor screen, not the phone's plain player: a clip on its way out has to be cut and can
      be muted before it leaves, so both the camera and the picker land on the same screen */
   vpShell(null);
@@ -4912,8 +4913,20 @@ window.__phCamVideo = function(path){
    here touches the network: the editor's send is the only place a file leaves.
    the url is the phone's own copy served over the loopback (it answers with CORS so the canvas can
    read it), which keeps the full resolution the editor renders from. */
+/* one queue for both kinds, like theirs: a picked picture and a picked clip enter the same send
+   flow (MediaSendFlowActivityContract.kt collects MediaItem for image and video alike), the review
+   step comes before anything leaves, and the upload happens on send. a clip's review step is the
+   trim screen, which is also where their flow cuts it; a picture's is the editor. the entry point
+   and the order are the same for both. */
 function phOpenQueue(items, caption){
   if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
+  if(items[0] && items[0].kind === 'video'){
+    const vp = items[0].path || '';
+    if(!vp){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return false; }
+    try { closeAttach(); } catch(e){}
+    try { window.__phCamVideo(vp); } catch(e){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return false; }
+    return true;
+  }
   try { closeAttach(); } catch(e){}
   window.__phQueueOpening = 1;
   try { edOpen(items[0].url, null, 'image', items[0].spare || ''); } catch(e){ window.__phQueueOpening = 0; return false; }
