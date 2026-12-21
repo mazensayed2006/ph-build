@@ -1,7 +1,8 @@
 /* OURS, not theirs. The one binding from BridgeChatTargets to the ported store: the recipient row and
-   the thread row the conversation screen opens on. It calls four table methods and nothing else, so
+   the thread row the conversation screen opens on. It calls five table methods and nothing else, so
    the seed has no opinion about their schema - RecipientTable and ThreadTable own that, and
-   `getOrInsertFromE164` / `getOrCreateThreadIdFor` are their own idempotent entry points. */
+   `getByE164`, `getOrInsertFromE164`, `getThreadIdIfExistsFor` and `getOrCreateThreadIdFor` are their
+   own entry points. */
 
 package org.thoughtcrime.securesms.bridge
 
@@ -14,43 +15,37 @@ class SignalStoreChatTargets : BridgeChatTargets {
   private val TAG = Log.tag(SignalStoreChatTargets::class)
 
   /**
-   * A message row is a conversation; so is any thread but the one being seeded. Counted straight out
-   * of the database because neither table exposes a row count, and a count is all this needs.
+   * A message row is a conversation; so is any thread but ours. Counted straight out of the database
+   * because neither table exposes a row count, and a count is all this needs.
    */
-  override fun hasRealData(threadId: Long): Boolean {
+  override fun hasRealData(ourThreadId: Long?): Boolean {
     if (count("SELECT count(*) FROM message", null) > 0) {
       return true
     }
 
-    return count("SELECT count(*) FROM thread WHERE _id != ?", arrayOf(threadId.toString())) > 0
-  }
-
-  override fun hasRecipient(recipientId: String): Boolean {
-    return SignalDatabase.recipients.getExistingRecords(listOf(RecipientId.from(recipientId))).isNotEmpty()
-  }
-
-  override fun insertRecipient(recipientId: String, e164: String): String {
-    val actual = SignalDatabase.recipients.getOrInsertFromE164(e164)
-
-    if (actual.serialize() != recipientId) {
-      Log.w(TAG, "The store assigned recipient ${actual.serialize()} for $e164; the seed asked for $recipientId")
+    if (ourThreadId == null) {
+      return count("SELECT count(*) FROM thread", null) > 0
     }
 
-    return actual.serialize()
+    return count("SELECT count(*) FROM thread WHERE _id != ?", arrayOf(ourThreadId.toString())) > 0
   }
 
-  override fun hasThread(threadId: Long): Boolean {
-    return SignalDatabase.threads.getThreadRecord(threadId) != null
+  override fun recipientIdFor(e164: String): String? {
+    val id = SignalDatabase.recipients.getByE164(e164)
+    return if (id.isPresent) id.get().serialize() else null
   }
 
-  override fun insertThread(threadId: Long, recipientId: String): Long {
-    val actual = SignalDatabase.threads.getOrCreateThreadIdFor(RecipientId.from(recipientId), isGroup = false)
+  override fun insertRecipient(e164: String): String {
+    return SignalDatabase.recipients.getOrInsertFromE164(e164).serialize()
+  }
 
-    if (actual != threadId) {
-      Log.w(TAG, "The store assigned thread $actual for recipient $recipientId; the seed asked for $threadId")
-    }
+  override fun threadIdFor(recipientId: String): Long? {
+    val id = SignalDatabase.threads.getThreadIdIfExistsFor(RecipientId.from(recipientId))
+    return if (id == -1L) null else id
+  }
 
-    return actual
+  override fun insertThread(recipientId: String): Long {
+    return SignalDatabase.threads.getOrCreateThreadIdFor(RecipientId.from(recipientId), isGroup = false)
   }
 
   private fun count(sql: String, args: Array<String>?): Long {

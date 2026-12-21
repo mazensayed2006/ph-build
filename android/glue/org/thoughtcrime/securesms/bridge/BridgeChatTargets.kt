@@ -22,34 +22,41 @@ data class BridgeChatTarget(val recipientId: String, val threadId: Long)
  * The store operations the seed needs, and nothing else.
  *
  * The production binding is [SignalStoreChatTargets] over `SignalDatabase`; a test passes an
- * in-memory one. Every method takes the id the caller wants, and the two `insert` methods return the
- * id the store actually assigned.
+ * in-memory one.
+ *
+ * The recipient is found by its number and the thread by its recipient, never by an id the caller
+ * picked: `recipient` already holds a deleted-contact row at `_id` 1 the moment the database is
+ * created, so an id-first lookup would hand the thread to that row instead of to the peer.
  */
 interface BridgeChatTargets {
 
   /**
    * True when the store already holds a conversation a person would notice losing: any message row,
-   * or any thread row other than [threadId]. The seed refuses rather than writing beside it.
+   * or any thread row other than [ourThreadId]. [ourThreadId] is the thread this seed would use, or
+   * null when there is none yet. The seed refuses rather than writing beside real data.
    */
-  fun hasRealData(threadId: Long): Boolean
+  fun hasRealData(ourThreadId: Long?): Boolean
 
-  fun hasRecipient(recipientId: String): Boolean
+  /** The store's id for [e164], or null when no recipient row has that number. */
+  fun recipientIdFor(e164: String): String?
 
   /** Creates the recipient row for [e164] and returns the id the store assigned. */
-  fun insertRecipient(recipientId: String, e164: String): String
+  fun insertRecipient(e164: String): String
 
-  fun hasThread(threadId: Long): Boolean
+  /** The thread id [recipientId] already has, or null. */
+  fun threadIdFor(recipientId: String): Long?
 
   /** Creates the thread row for [recipientId] and returns the id the store assigned. */
-  fun insertThread(threadId: Long, recipientId: String): Long
+  fun insertThread(recipientId: String): Long
 }
 
 /**
  * Writes the one recipient row and the one thread row the conversation screen needs, in that order,
  * and only when they are not already there.
  *
- * Idempotent: a second call finds both rows and writes nothing. It refuses outright when the store
- * holds real data, so a store that ever ran a real conversation is never seeded over.
+ * Idempotent: a second call finds both rows by the peer's number and writes nothing. It refuses
+ * outright when the store holds real data, so a store that ever ran a real conversation is never
+ * seeded over.
  */
 object BridgeChatSeeder {
 
@@ -69,22 +76,29 @@ object BridgeChatSeeder {
   }
 
   /**
-   * @param recipientId the recipient id to seed. The store may assign a different one; [Outcome.Ready]
-   *   carries the one it holds.
-   * @param threadId the thread id to seed, on the same terms.
-   * @param e164 the peer's number, which is what the recipient row is actually keyed by.
+   * @param recipientId the recipient id the caller expects. The store may hold a different one;
+   *   [Outcome.Ready] carries the one it holds.
+   * @param threadId the thread id the caller expects, on the same terms.
+   * @param e164 the peer's number, which is what the recipient row is keyed by.
    */
   fun seed(targets: BridgeChatTargets, recipientId: String, threadId: Long, e164: String): Outcome {
-    if (targets.hasRealData(threadId)) {
-      Log.w(TAG, "The store already holds a conversation; not seeding recipient $recipientId / thread $threadId")
+    val knownRecipientId = targets.recipientIdFor(e164)
+    val knownThreadId = knownRecipientId?.let { targets.threadIdFor(it) }
+
+    if (targets.hasRealData(knownThreadId)) {
+      Log.w(TAG, "The store already holds a conversation; not seeding $e164 (recipient $knownRecipientId / thread $knownThreadId)")
       return Outcome.Refused("The store already holds a conversation")
     }
 
-    val insertedRecipient = !targets.hasRecipient(recipientId)
-    val resolvedRecipientId = if (insertedRecipient) targets.insertRecipient(recipientId, e164) else recipientId
+    val insertedRecipient = knownRecipientId == null
+    val resolvedRecipientId = knownRecipientId ?: targets.insertRecipient(e164)
 
-    val insertedThread = !targets.hasThread(threadId)
-    val resolvedThreadId = if (insertedThread) targets.insertThread(threadId, resolvedRecipientId) else threadId
+    val insertedThread = knownThreadId == null
+    val resolvedThreadId = knownThreadId ?: targets.insertThread(resolvedRecipientId)
+
+    if (resolvedRecipientId != recipientId || resolvedThreadId != threadId) {
+      Log.i(TAG, "The store holds recipient $resolvedRecipientId / thread $resolvedThreadId for $e164; the caller expected $recipientId / $threadId")
+    }
 
     Log.i(TAG, "The one conversation is in the store: recipient $resolvedRecipientId (inserted=$insertedRecipient), thread $resolvedThreadId (inserted=$insertedThread)")
 

@@ -69,6 +69,37 @@ companion imports, and the short-path files above.
 
 ---
 
+## The seed, step by step, and why it is idempotent
+
+The peer's number is the key; ids are never the key. That matters because `recipient` is not empty on
+a fresh install: `SignalDatabase.onCreateTablesIndexesAndTriggers` calls
+`RecipientTable.insertDeletedContactAtCreationTime(db)`, so `_id` 1 is their deleted-contact row before
+anything else exists. A seed that looked the recipient up by a hard-coded id would hand the thread to
+that row, and the conversation would open on a contact that is not the peer.
+
+First launch, fresh store:
+
+1. `recipientIdFor("+201000000001")` → null (no row with that number).
+2. `hasRealData(null)` → `message` count 0, `thread` count 0 → false, so the seed proceeds.
+3. `insertRecipient` → `getOrInsertFromE164` → `_id` 2, the peer's row.
+4. `insertThread("2")` → `getOrCreateThreadIdFor` → `thread._id` 1, referencing recipient 2.
+5. Returns `BridgeChatTarget("2", 1)`.
+
+Second launch, same store:
+
+1. `recipientIdFor` → `"2"`; `threadIdFor("2")` → `1`.
+2. `hasRealData(1)` → `message` count 0, `thread` count where `_id != 1` → 0 → false.
+3. `knownRecipientId` and `knownThreadId` are both non-null, so neither `insert` is called and nothing
+   is written.
+
+Any launch after a real conversation exists: `hasRealData` sees a message row (or a thread that is
+not ours) and returns `Outcome.Refused` before anything is written.
+
+That walkthrough is read off the code and their table definitions. It has not been run: there is no
+JDK, Android SDK, Gradle or emulator on this machine (see item 4 at the end).
+
+---
+
 ## Patch 1 — `AccountValues.kt` moves to `keyvalue-port` (applied here)
 
 The class is theirs and belongs to the key-value layer; it only ever lived in `bubble-port` because
@@ -156,9 +187,11 @@ store's own ids if it disagrees.
 
 ## What is still missing for the conversation screen to open on one recipient
 
-1. **The peer's number.** Nothing in the tree, in `MERGE-NOTES.md`, in `PATCHES.md`, or in the bridge
-   design's account table names a second account. The seeded account is `+201005613464` (the app's
-   own); the conversation needs a peer that is a *different* number, or the chat opens on itself.
+1. **The peer's number — Mazen's decision, not a build step.** Nothing in the tree, in
+   `MERGE-NOTES.md`, in `PATCHES.md`, or in the bridge design's account table names a second account:
+   the seeded account is `+201005613464` (the app's own). The build runs on the placeholder
+   `+201000000001` until he names the real peer; the seed itself is correct either way, because the
+   number is one constant and nothing else in the tree reads it.
 2. **The account seed's binding.** `SignalStoreAccountSeedTarget` (patch 6 of `bridge/app-adapter`)
    needs `AccountValues`, which is in the tree — so that patch can be applied as written once both
    branches are merged. Its setter names should be checked against `AccountValues`; they are
@@ -168,6 +201,6 @@ store's own ids if it disagrees.
 4. **A build.** There is no JDK, Android SDK or Gradle on this machine, so nothing here was compiled.
    What was checked is what a compiler would check first: every class named by the new files exists in
    the tree at the package path they import, and every method called on the ported tables exists with
-   that name and shape (`getExistingRecords`, `getOrInsertFromE164`, `getThreadRecord`,
+   that name and shape (`getByE164`, `getOrInsertFromE164`, `getThreadIdIfExistsFor`,
    `getOrCreateThreadIdFor`, `readableDatabase.rawQuery`). The Kotlin error count in CI is the real
    measure, and this branch cannot produce it.
