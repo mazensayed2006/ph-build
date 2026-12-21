@@ -7955,6 +7955,8 @@ function upPill(show, text, pct, sent, total){
     else t.textContent = '';
   }
 }
+/* the upload path, reachable for the build check (no picture needs to be picked to test it) */
+try { window.__phUpload = uploadBlob; } catch(e){}
 function upBytes(n){
   n = Math.max(0, +n || 0);
   if(n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
@@ -8034,13 +8036,32 @@ async function uploadBlob(blob, name){
       return out;
     } catch(e){ upPill(false); throw e; }
   }
-  const r = await fetch('/api/upload?name=' + encodeURIComponent(name || ''), {
-    method: 'POST',
-    headers: {'Authorization': 'Bearer ' + state.token, 'content-type': type},
-    body: blob
-  });
-  if(!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  /* one request, but not a blind one: XHR is the only thing in the page that reports how many
+     bytes have actually left the phone, so the ring is driven by upload.onprogress and cannot sit
+     still while the file is moving. fetch reports no upload progress at all, which is why the ring
+     used to freeze for the whole transfer. */
+  upPill(true, '', 0, 0, blob.size);
+  try {
+    const out = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/upload?name=' + encodeURIComponent(name || ''));
+      xhr.setRequestHeader('Authorization', 'Bearer ' + state.token);
+      xhr.setRequestHeader('content-type', type);
+      xhr.upload.onprogress = ev => {
+        if(!ev.lengthComputable) return;
+        upPill(true, '', ev.loaded / ev.total * 100, ev.loaded, ev.total);
+        try { if(activePending) pendingSet(activePending, 'upload', ev.loaded, ev.total); } catch(e){}
+      };
+      xhr.onload = () => {
+        if(xhr.status < 200 || xhr.status >= 300){ reject(new Error('HTTP ' + xhr.status)); return; }
+        try { resolve(JSON.parse(xhr.responseText)); } catch(e){ reject(e); }
+      };
+      xhr.onerror = () => reject(new Error('network'));
+      xhr.send(blob);
+    });
+    upPill(false);
+    return out;
+  } catch(e){ upPill(false); throw e; }
 }
 
 /* voice */
