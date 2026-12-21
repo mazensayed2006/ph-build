@@ -4,6 +4,9 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.serialization'
     /* their Media/MediaFolder/TransformProperties are @Parcelize, as they are in core/util */
     id 'org.jetbrains.kotlin.plugin.parcelize'
+    /* their schema, their generator: their .proto files under ../protowire, wired as their app module
+       wires them, so their generated protobuf classes come from their own definitions */
+    id 'com.squareup.wire' version '6.4.5'
 }
 
 def vp = new Properties()
@@ -28,8 +31,8 @@ android {
             /* their Kotlin and their Java sit in the same tree, and the Kotlin compiler has to
                see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
                into the java one, so both are listed in both */
-            java.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port']
-            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port']
+            java.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next']
+            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port-next']
             res.srcDirs = ['../res']
             assets.srcDirs = ['../assets']
         }
@@ -145,4 +148,20 @@ dependencies {
     implementation 'androidx.sqlite:sqlite-framework:2.5.0'
     implementation 'androidx.paging:paging-compose:3.4.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+}
+
+wire {
+    kotlin {
+        javaInterop = true
+    }
+    /* every proto in one source set: in their build each module generates its own and the app
+       depends on it; here the app is the only module, so all of their schemas generate together */
+    sourcePath {
+        srcDir('../protowire/app')
+        srcDir('../protowire/libsignal-service')
+        srcDir('../protowire/archive')
+        srcDir('../protowire/storage')
+        srcDir('../protowire/emoji')
+        srcDir('../protowire/registration')
+    }
 }
