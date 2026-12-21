@@ -4648,6 +4648,7 @@ async function send(kind, payload){
       body.body = e2 || await ekEnc(body.body);
     }
     const r = await api('/api/send', {method:'POST', json:true, body});
+    try { window.__phMark && window.__phMark('post'); } catch(e){}
     if(el) el.remove();
     delete state.msgs[cid];
     pendingSave(pendingLoad().filter(x => x.id !== cid));
@@ -8045,6 +8046,11 @@ function upPill(show, text, pct, sent, total){
 /* the upload path, reachable for the build check (no picture needs to be picked to test it) */
 try { window.__phUpload = uploadBlob; } catch(e){}
 try { window.__phState = state; } catch(e){}
+/* TEMPORARY: one clock for the whole send. the editor's send tap marks 'tap' through this, the
+   upload marks its own stages, and the message POST marks 'post', so every gap is a subtraction
+   between marks of the same clock and nothing can be mistaken for a duration. */
+const phMarks = {};
+try { window.__phMark = function(name){ try { phMarks[String(name)] = performance.now(); } catch(e){} }; } catch(e){}
 function upBytes(n){
   n = Math.max(0, +n || 0);
   if(n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
@@ -8138,7 +8144,7 @@ async function uploadBlob(blob, name){
       xhr.setRequestHeader('Authorization', 'Bearer ' + state.token);
       xhr.setRequestHeader('content-type', type);
       /* TEMPORARY: the page's own marks, so the server record and the phone record line up */
-      xhr.setRequestHeader('x-diag', 'seal:' + Math.round(dT0 - dSealT0) + ',open:' + Math.round(performance.now() - dT0));
+      xhr.setRequestHeader('x-diag', 'seal:' + Math.round(dT0 - dSealT0) + ',open:' + Math.round(performance.now() - dT0) + ',tapAbs:' + Math.round(dSealT0));
       xhr.upload.onprogress = ev => {
         if(!ev.lengthComputable) return;
         try { dEvents.push([Math.round(performance.now() - dT0), ev.loaded]); } catch(e){}
@@ -8156,7 +8162,19 @@ async function uploadBlob(blob, name){
     /* TEMPORARY: the samples go up in one small request so the reading is on the server */
     try {
       fetch('/api/diag/client', {method:'POST', headers:{'Authorization':'Bearer '+state.token,'content-type':'application/json'},
-        body: JSON.stringify({rid: name || '', size: blob.size, sealMs: Math.round(dT0 - dSealT0), openMs: Math.round(dT0), outcome: 'ok', events: dEvents.slice(0, 200)})});
+        body: JSON.stringify((function(){
+          const abs = {tapAbs: phMarks.tap || 0, openAbs: Math.round(dT0),
+                       firstEvAbs: dEvents.length ? Math.round(dT0 + dEvents[0][0]) : 0,
+                       lastEvAbs: dEvents.length ? Math.round(dT0 + dEvents[dEvents.length-1][0]) : 0,
+                       postAbs: phMarks.post || 0};
+          const d = (a, b) => (a && b) ? Math.round(b - a) : null;
+          return Object.assign({rid: name || '', size: blob.size}, abs, {
+            sealMs: Math.round(dT0 - dSealT0),
+            tapToOpen: d(abs.tapAbs, abs.openAbs), tapToFirstEv: d(abs.tapAbs, abs.firstEvAbs),
+            tapToLastEv: d(abs.tapAbs, abs.lastEvAbs), tapToPost: d(abs.tapAbs, abs.postAbs),
+            openToFirstEv: d(abs.openAbs, abs.firstEvAbs), lastEvToPost: d(abs.lastEvAbs, abs.postAbs),
+            outcome: 'ok', events: dEvents.slice(0, 200)});
+        })())});
     } catch(e){}
     return out;
   } catch(e){ upPill(false); throw e; }
