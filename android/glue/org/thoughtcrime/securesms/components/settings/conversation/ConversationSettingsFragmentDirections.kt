@@ -41,7 +41,7 @@ class ConversationSettingsDirection(private val routeName: String) : NavDirectio
 
   internal fun setLongArray(key: String, value: LongArray): ConversationSettingsDirection = apply { bundle.putLongArray(key, value) }
 
-  internal fun setInitialValue(value: Long?): ConversationSettingsDirection = apply { if (value != null) bundle.putLong("initialValue", value) }
+  internal fun setInitialValue(value: Int?): ConversationSettingsDirection = apply { if (value != null) bundle.putLong("initialValue", value) }
 
   internal fun setForResultMode(value: Boolean): ConversationSettingsDirection = apply { bundle.putBoolean("forResultMode", value) }
 

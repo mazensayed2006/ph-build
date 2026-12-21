@@ -58,6 +58,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.NotificationsRoute.Notifications -> AppSettingsFragmentDirections.actionDirectToNotificationsSettingsFragment()
       AppSettingsRoute.ChangeNumberRoute.Start -> {
         // The change-number screen was removed on purpose: this app has no phone number.
+        null
       }
       is AppSettingsRoute.DonationsRoute.Donations -> AppSettingsFragmentDirections.actionDirectToManageDonations().setDirectToCheckoutType(appSettingsRoute.directToCheckoutType)
       AppSettingsRoute.NotificationsRoute.MutedNotifications -> AppSettingsFragmentDirections.actionDirectToChatsSettingsFragment()

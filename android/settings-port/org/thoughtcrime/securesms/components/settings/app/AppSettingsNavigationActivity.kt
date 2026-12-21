@@ -22,7 +22,6 @@ import org.signal.core.util.getParcelableExtraCompat
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.avatar.picker.AvatarPickerResult
 import org.thoughtcrime.securesms.avatar.picker.registerAvatarPickerScreens
-import org.thoughtcrime.securesms.badges.self.registerBadgeScreens
 import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
 import org.thoughtcrime.securesms.components.enableSettingsEdgeToEdge
 import org.thoughtcrime.securesms.components.settings.app.account.registerAccountRoutes
@@ -103,7 +102,6 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
               registerBackupsRoutes(router::onEvent)
               registerEditProfileScreens(router::onEvent)
               registerAvatarPickerScreens(router::onEvent, onResult = { router.resultBus.sendResult<AvatarPickerResult>(result = it) })
-              registerBadgeScreens(router::onEvent)
               registerUsernameLinkScreens(router::onEvent)
               // The donation, link-device and change-number routes were removed on purpose: this app has
               // no payment screens, no device linking and no phone number.

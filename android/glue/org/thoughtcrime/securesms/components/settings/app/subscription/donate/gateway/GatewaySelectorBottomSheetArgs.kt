@@ -9,10 +9,12 @@ package org.thoughtcrime.securesms.components.settings.app.subscription.donate.g
 
 import android.os.Bundle
 import org.signal.core.models.recipients.RecipientId
+import org.thoughtcrime.securesms.database.InAppPaymentTable
 
 class GatewaySelectorBottomSheetArgs private constructor(private val bundle: Bundle) {
 
-  val inAppPaymentId: Long get() = bundle.getLong("inAppPaymentId")
+  val inAppPaymentId: InAppPaymentTable.InAppPaymentId
+    get() = InAppPaymentTable.InAppPaymentId(bundle.getLong("inAppPaymentId"))
 
   companion object {
     @JvmStatic

@@ -306,7 +306,7 @@ private fun ContactSelectionListFragment.setUpCallbacks(
     return@setOnItemLongClickListener false
   }
 
-  fragment.setOnRefreshListener { callbacks.refresh?.onRefresh() }
+  // Pull-to-refresh needs their swipe-refresh layout, which this build does not carry; the list reloads on open.
 }
 
 private suspend fun showItemContextMenu(

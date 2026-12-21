@@ -14,7 +14,7 @@ class ExpireTimerSettingsFragmentArgs private constructor(private val bundle: Bu
 
   val recipientId: RecipientId? get() = bundle.getParcelable("recipientId") as? RecipientId
   val forResultMode: Boolean get() = bundle.getBoolean("forResultMode")
-  val initialValue: Long? get() = if (bundle.containsKey("initialValue")) bundle.getLong("initialValue") else null
+  val initialValue: Int? get() = if (bundle.containsKey("initialValue")) bundle.getInt("initialValue") else null
 
   companion object {
     @JvmStatic
