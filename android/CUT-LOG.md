@@ -227,3 +227,27 @@ This app has one conversation between two people and no groups, so a group secti
 - `settings-port/.../settings/conversation/group/GroupSettingsViewModel.kt` - its view model. Cut; nothing we keep names it in a signature any more.
 - `settings-port/.../settings/conversation/group/GroupSettingsState.kt`, `GroupSettingsEvent.kt` - its state and events. Cut.
 - `settings-port/.../settings/conversation/ConversationSettingsFragment.kt` - edited, not cut: the group view model, the add-members result listener, the `GroupContent` composable, the `group` half of `dispatch`, the add-members activity-result branch and the six `group = {...}` arguments came out, each with a one-line note where the branch was emptied. The individual, note-to-self and release-notes sections are untouched, and the group action arms in `handleAction` stay because `ConversationSettingsAction` is a type we keep.
+
+## Seventh cut: forwarding to another conversation
+
+This app has one chat. There is nobody to forward to, so the forward sheet — its activity, its
+bottom sheet, its fragment, its full-screen dialog, its screen, its bottom bar and its view model
+(11 files under `conversation/mutiselect/forward`) — is gone. Kept, because it is the data layer and
+nothing else names it any more: `MultiselectForwardRepository.kt` and `MultiselectForwardState.kt`.
+
+Edits in kept files, each one line of intent:
+- `ConversationFragment` - the `MultiselectForwardBottomSheet.Callback` supertype and its two
+  callbacks, the sticker-pack send branch and `handleForwardMessageParts` are emptied with a note.
+- `ShareActivity` - the `MultiselectForwardFragment.Callback` supertype, its six callbacks and the
+  `ensureFragment` body are emptied with a note. Sharing into the app still resolves its data; it
+  no longer shows a recipient list.
+
+## Deferred, not cut: the media overview
+
+`MediaOverviewActivity` is not in the app, and `ConversationFragment.handleViewMedia` no longer opens
+it. This one is a **gap, not a silent cut**: the media overview is wanted, and it is deferred because
+it needs the media layer underneath it - one glide module (ours is a version behind theirs:
+`GlideStreamConfig` is missing `MIN_MARK_LIMIT`/`MAX_MARK_LIMIT`), `lib/apng`, `lib/blurhash`, the
+fonts package (`TypefaceCache`, `TextToScript`) and the generated `databaseprotos`
+(`BodyRangeList`, `StoryTextPost`) which our tree does not build. Porting the screen without them
+adds errors instead of removing them.

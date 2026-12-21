@@ -254,9 +254,6 @@ import org.thoughtcrime.securesms.conversation.drafts.DraftViewModel
 import org.thoughtcrime.securesms.conversation.mutiselect.ConversationItemAnimator
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectItemDecoration
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectPart
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardBottomSheet
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragment
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragmentArgs
 import org.thoughtcrime.securesms.conversation.quotes.MessageQuotesBottomSheet
 import org.thoughtcrime.securesms.conversation.ui.edit.EditMessageHistoryDialog
 import org.thoughtcrime.securesms.conversation.ui.error.EnableCallNotificationSettingsDialog
@@ -315,7 +312,6 @@ import org.thoughtcrime.securesms.main.MainNavigationEvents
 import org.thoughtcrime.securesms.main.MainNavigationViewModel
 import org.thoughtcrime.securesms.main.MainSnackbarHostKey
 import org.thoughtcrime.securesms.mediakeyboard.SignalMediaKeyboardRepository
-import org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity
 import org.thoughtcrime.securesms.mediapreview.MediaIntentFactory
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import org.thoughtcrime.securesms.mediaviewer.MediaViewerActivity
@@ -430,7 +426,6 @@ class ConversationFragment :
   ConversationBottomSheetCallback,
   SafetyNumberBottomSheet.Callbacks,
   EnableCallNotificationSettingsDialog.Callback,
-  MultiselectForwardBottomSheet.Callback,
   DoubleTapEditEducationSheet.Callback,
   FragmentBackPressedInfoProvider {
 
@@ -840,17 +835,7 @@ class ConversationFragment :
       // message. A child of this fragment, as with sticker search.
       is MediaKeyboardAction.SendStickerPackClicked -> {
         container.onHostWindowShown()
-        MultiselectForwardFragment.showBottomSheet(
-          supportFragmentManager = childFragmentManager,
-          multiselectForwardFragmentArgs = MultiselectForwardFragmentArgs(
-            multiShareArgs = listOf(
-              MultiShareArgs.Builder()
-                .withDraftText(StickerUrl.createShareLink(action.packId, action.packKey))
-                .build()
-            ),
-            title = R.string.StickerManagement_share_sheet_title
-          )
-        )
+        // the forward sheet was removed on purpose: this app has one chat to send into
       }
 
       // The keyboard has already confirmed this with the user.
@@ -1498,11 +1483,7 @@ class ConversationFragment :
     adapter.notifyDataSetChanged()
   }
 
-  override fun onFinishForwardAction() {
-    finishActionMode()
-  }
-
-  override fun onDismissForwardSheet() = Unit
+  // forwarding to another conversation was removed on purpose: this app has one chat
 
   override fun getFragmentBackPressedInfo(): Flow<FragmentBackPressedInfo> {
     return viewModel.backPressedState.map {
@@ -3617,9 +3598,7 @@ class ConversationFragment :
   private fun handleForwardMessageParts(messageParts: Set<MultiselectPart>) {
     inputPanel.clearQuote()
 
-    MultiselectForwardFragmentArgs.create(requireContext(), messageParts) { args ->
-      MultiselectForwardFragment.showBottomSheet(childFragmentManager, args)
-    }
+    // the forward sheet was removed on purpose: this app has one chat to send into
   }
 
   private fun handleSaveAttachment(record: MmsMessageRecord) {
@@ -5001,7 +4980,8 @@ class ConversationFragment :
     }
 
     override fun handleViewMedia() {
-      startActivity(MediaOverviewActivity.forThread(requireContext(), args.threadId))
+      // The media overview is deferred on purpose: it needs the media layer ported first
+      // (a single glide module and the generated database protos). Nothing opens here yet.
     }
 
     override fun handleAddShortcut() {
