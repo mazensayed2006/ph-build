@@ -63,6 +63,9 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     @JvmStatic
     var registrationStarter: ((Context) -> Unit)? = null
 
+    @JvmStatic
+    fun intent(context: Context): android.content.Intent = android.content.Intent(context, NativeConversationActivity::class.java)
+
   }
 
   data class ChatTarget(val recipientId: String, val threadId: Long)
@@ -95,8 +98,8 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     val target = targetProvider?.invoke(this)
 
     if (target == null) {
-      val starter = registrationStarter
-      if (starter != null && seedTarget?.isRegistered() != true) {
+      val starter = registrationStarter ?: { context: Context -> context.startActivity(NativeRegistrationActivity.intent(context)) }
+      if (seedTarget?.isRegistered() != true) {
         starter(this)
         finish()
         return
