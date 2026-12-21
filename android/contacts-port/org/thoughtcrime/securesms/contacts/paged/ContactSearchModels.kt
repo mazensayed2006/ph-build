@@ -823,7 +823,8 @@ object ContactSearchModels {
     override fun bind(model: HeaderModel) {
       headerTextView.setText(
         when (model.header.sectionKey) {
-          ContactSearchConfiguration.SectionKey.STORIES -> R.string.ContactsCursorLoader_my_stories
+          // Stories are off in this app; the section keeps its key and shows no label.
+          ContactSearchConfiguration.SectionKey.STORIES -> -1
           ContactSearchConfiguration.SectionKey.RECENTS -> R.string.ContactsCursorLoader_recent_chats
           ContactSearchConfiguration.SectionKey.INDIVIDUALS -> R.string.ContactsCursorLoader_contacts
           ContactSearchConfiguration.SectionKey.GROUPS -> R.string.ContactsCursorLoader_groups
