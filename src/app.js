@@ -3773,14 +3773,27 @@ function syncSearchNav(){
   setOn(up, n > 0 && searchIdx > 0);
   setOn(down, n > 0 && searchIdx < n - 1);
 }
-function searchJump(i){
-  searchHits = searchHits.filter(id => $('#msgList').querySelector('[data-id="' + id + '"]'));
+/* a hit can be older than the painted window. their search runs over the conversation, so an
+   old match must still open: paint older pages until the message exists, then jump to it */
+async function ensurePainted(id){
+  const list = $('#msgList');
+  let guard = 0;
+  while(!list.querySelector('[data-id="' + id + '"]') && guard++ < 8){
+    const before = list.querySelectorAll('.msg').length;
+    try { await showOlder(); } catch(e){ break; }
+    if(list.querySelectorAll('.msg').length === before) break;
+    await new Promise(r => setTimeout(r, 60));
+  }
+  return !!list.querySelector('[data-id="' + id + '"]');
+}
+async function searchJump(i){
   if(!searchHits.length) return;
   if(i < 0) i = searchHits.length - 1;
   if(i >= searchHits.length) i = 0;
   searchIdx = i;
   document.querySelectorAll('#msgList .msg.hit').forEach(el => el.classList.remove('hit'));
-  const el = $('#msgList').querySelector('[data-id="' + searchHits[i] + '"]');
+  let el = $('#msgList').querySelector('[data-id="' + searchHits[i] + '"]');
+  if(!el){ await ensurePainted(searchHits[i]); el = $('#msgList').querySelector('[data-id="' + searchHits[i] + '"]'); }
   if(el){
     el.classList.add('hit');
     try { el.scrollIntoView({block: 'center'}); } catch(e){}
@@ -3810,7 +3823,6 @@ function runSearch(q){
     .sort((a, b) => a.id - b.id);
   const list = $('#msgList');
   all.forEach(m => {
-    if(!list.querySelector('[data-id="' + m.id + '"]')) return;
     if(arNorm(searchTextOf(m)).indexOf(term) >= 0) searchHits.push(m.id);
   });
   if(!searchHits.length){ try { syncSearchNav(); } catch(e){} return; }
