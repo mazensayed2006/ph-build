@@ -24,7 +24,6 @@ import org.signal.core.ui.navigation.ResultEffect
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.app.backups.remote.BackupKeyRotated
 import org.thoughtcrime.securesms.lock.v2.CreateSvrPinActivity
-import org.thoughtcrime.securesms.payments.backup.PaymentsRecoveryStartFragmentArgs
 import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.pin.PinOptOutDialog
 
@@ -56,10 +55,7 @@ fun AdvancedPinSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) ->
       }
       AdvancedPinSettingsAction.LaunchPinCreation -> pinCreationLauncher.launch(CreateSvrPinActivity.getIntentForPinCreate(context))
       AdvancedPinSettingsAction.LaunchRecoveryPhraseRecording -> {
-        val intent = Intent(context, PaymentsActivity::class.java)
-          .putExtra(PaymentsActivity.EXTRA_PAYMENTS_STARTING_ACTION, R.id.action_directly_to_paymentsBackup)
-          .putExtra(PaymentsActivity.EXTRA_STARTING_ARGUMENTS, PaymentsRecoveryStartFragmentArgs.Builder().setFinishOnConfirm(true).build().toBundle())
-        context.startActivity(intent)
+        // Payments were removed on purpose with the payment screens: there is no recovery phrase to record.
       }
     }
   }
