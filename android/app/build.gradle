@@ -142,13 +142,15 @@ dependencies {
     /* the fingerprint package is gone from SDK 37; androidx.biometric answers the same question
        on the versions the old code asked it of */
     implementation 'androidx.biometric:biometric:1.1.0'
-    implementation 'androidx.media3:media3-transformer:1.4.1'
-    implementation 'androidx.media3:media3-common:1.4.1'
-    implementation 'androidx.media3:media3-effect:1.4.1'
-    /* their player is a media3 ExoPlayer wrapper (lib/video VideoPlayer.java), so the player and
-       its UI view come in at the same version as the transformer we already ship */
-    implementation 'androidx.media3:media3-exoplayer:1.4.1'
-    implementation 'androidx.media3:media3-ui:1.4.1'
+    /* their pin: gradle/libs.versions.toml has androidx-media3 = 1.11.1, and their voice note
+       player is a media3 session (MediaController, MediaSessionService, SessionCommand), which
+       only exists from media3-session. One version for the whole group, never two. */
+    implementation 'androidx.media3:media3-transformer:1.11.1'
+    implementation 'androidx.media3:media3-common:1.11.1'
+    implementation 'androidx.media3:media3-effect:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-session:1.11.1'
+    implementation 'androidx.media3:media3-ui:1.11.1'
 
     /* their camera is Compose over CameraX, and their picker is Compose over Paging: their
        versions, from gradle/libs.versions.toml (compose-bom 2026.09.00, camera 1.6.1, paging 3.4.0) */
