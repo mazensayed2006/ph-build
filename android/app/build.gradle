@@ -103,8 +103,9 @@ dependencies {
     implementation 'androidx.navigation:navigation-compose:2.9.8'
 
     /* their database port parses link previews with org.jsoup; their build got it transitively,
-       ours does not, so it is named here */
-    implementation 'org.jsoup:jsoup:1.18.1'
+       ours does not, so it is named here. 1.17.2 and not 1.18: ThreadTable imports
+       org.jsoup.helper.StringUtil, which 1.18 removed */
+    implementation 'org.jsoup:jsoup:1.17.2'
 
     /* ---- their runtime libraries, at their pins (libs.versions.toml) ---- */
     /* libsignal is published only on Signal's own maven, and 0.109.2 is the version their code
