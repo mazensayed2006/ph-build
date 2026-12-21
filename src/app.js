@@ -333,9 +333,15 @@ function saveMediaItem(m){
   if(EK && b && b.saveMediaB64){
     (async () => {
       try {
-        const r = await fetch(mediaUrl(m.mediaKey));
-        if(!r.ok) throw new Error('HTTP ' + r.status);
-        const plain = await decBytes(await r.arrayBuffer());
+        let buf = null;
+        const rec = await mediaGet(m.mediaKey);          /* the copy on this phone first */
+        if(rec && rec.blob) buf = await rec.blob.arrayBuffer();
+        if(!buf){
+          const r = await fetch(mediaUrl(m.mediaKey));
+          if(!r.ok) throw new Error('HTTP ' + r.status);
+          buf = await r.arrayBuffer();
+        }
+        const plain = await decBytes(buf);
         b.saveMediaB64(ekB64(plain), mediaName(m), mime);
       } catch(e){ toast(L('تعذّر الحفظ','Could not save')); }
     })();
@@ -3101,6 +3107,7 @@ async function wipeLocal(){
       } catch(e){ res(); }
     });
   } catch(e){}
+  try { await mediaClearAll(); } catch(e){}
   try { await caches.delete(MEDIA_CACHE); } catch(e){}
   try { localStorage.removeItem('ph_pending'); localStorage.removeItem('ph_last'); } catch(e){}
   state.msgs = {}; state.lastId = 0; state.chgTs = 0;
@@ -4179,13 +4186,6 @@ function fmtBytes(b){
   if(n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' ميجا';
   return (n / (1024 * 1024 * 1024)).toFixed(2) + ' جيجا';
 }
-async function mediaCacheEntries(){
-  try {
-    const cache = await caches.open(MEDIA_CACHE);
-    const reqs = await cache.keys();
-    return reqs.filter(r => new URL(r.url).pathname.indexOf('/api/media/') === 0);
-  } catch(e){ return []; }
-}
 async function storePaint(){
   const total = $('#storeTotal'), rows = $('#storeRows'), val = $('#storeVal');
   let usage = 0, mediaBytes = 0, msgBytes = 0, files = 0;
@@ -4193,12 +4193,13 @@ async function storePaint(){
     const est = await navigator.storage.estimate();
     usage = est.usage || 0;
     const d = est.usageDetails || {};
-    mediaBytes = d.caches || 0;
     msgBytes = d.indexedDB || 0;
   } catch(e){}
-  const entries = await mediaCacheEntries();
+  /* the media files are ours to count now: each record carries its own size */
+  const entries = await mediaList();
   files = entries.length;
-  if(!mediaBytes && files){ mediaBytes = 0; }   /* the browser keeps the number, not us */
+  mediaBytes = entries.reduce((n, r) => n + (r.size || 0), 0);
+  msgBytes = Math.max(0, msgBytes - mediaBytes);
   if(total) total.textContent = fmtBytes(usage);
   if(val) val.textContent = fmtBytes(usage);
   if(rows){
@@ -4225,25 +4226,22 @@ async function storeOpen(){
   await storePaint();
 }
 async function clearMedia(olderThanMs){
-  const cache = await caches.open(MEDIA_CACHE);
-  const entries = await mediaCacheEntries();
+  const entries = await mediaList();
+  const whenOf = {};
+  for(const k of Object.keys(state.msgs)){
+    const m = state.msgs[k];
+    if(m && m.mediaKey) whenOf[m.mediaKey] = m.createdAt || 0;
+  }
   let freed = 0, n = 0;
   const cutoff = olderThanMs ? (Date.now() - olderThanMs) : 0;
-  for(const req of entries){
-    const p = new URL(req.url).pathname;
-    let when = 0;
-    for(const k of Object.keys(state.msgs)){
-      const m = state.msgs[k];
-      if(m && m.mediaKey && mediaPath(m.mediaKey) === p){ when = m.createdAt || 0; break; }
-    }
+  for(const rec of entries){
+    const when = whenOf[rec.key] || rec.at || 0;
     if(cutoff && when && when > cutoff) continue;
-    try {
-      const r = await cache.match(req);
-      if(r){ try { freed += (await r.clone().arrayBuffer()).byteLength; } catch(e){} }
-      await cache.delete(req);
-      n++;
-    } catch(e){}
+    freed += rec.size || 0;
+    await mediaDelete(rec.key);
+    n++;
   }
+  for(const u of mediaBlobs.values()){ try { URL.revokeObjectURL(u); } catch(e){} }
   mediaBlobs.clear();
   mediaDone.clear();
   try { await loadThread(); } catch(e){}
@@ -4268,35 +4266,118 @@ $('#storeAllBtn') && $('#storeAllBtn').addEventListener('click', () => {
   clearMedia(0);
 });
 
-const MEDIA_CACHE = 'ph-media-v1';
+const MEDIA_CACHE = 'ph-media-v1';   /* the old bucket: kept only so a phone that still has it can be moved over */
 const mediaDone = new Set();
 let pfBusy = false;
 function mediaPath(key){ return '/api/media/' + encodeURIComponent(key); }
+
+/* ---------- OURS: received media lives in the app's own durable storage ----------
+   Pictures, voice notes and video used to sit in the page's CacheStorage bucket, which a phone
+   cleaner wiping "cache" takes with it. They now sit in an IndexedDB store inside the app's private
+   data area: a cache clear does not touch it, the gallery never sees it, and nothing in it is
+   readable without the key, because the bytes are stored exactly as they arrived - sealed.
+   One record per media key, so the same file fetched again replaces its copy instead of adding one. */
+const MDB_NAME = 'ph-media-db', MDB_STORE = 'm';
+let mdbPromise = null;
+function mdbOpen(){
+  if(mdbPromise) return mdbPromise;
+  mdbPromise = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open(MDB_NAME, 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if(!d.objectStoreNames.contains(MDB_STORE)) d.createObjectStore(MDB_STORE, {keyPath: 'key'});
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => { mdbPromise = null; rej(r.error); };
+      r.onblocked = () => { mdbPromise = null; rej(new Error('blocked')); };
+    } catch(e){ mdbPromise = null; rej(e); }
+  });
+  return mdbPromise;
+}
+function mdbRun(mode, fn){
+  return mdbOpen().then(d => new Promise((res, rej) => {
+    let out;
+    try {
+      const tx = d.transaction(MDB_STORE, mode);
+      out = fn(tx.objectStore(MDB_STORE));
+      tx.oncomplete = () => res(out && out.result !== undefined ? out.result : out);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    } catch(e){ rej(e); }
+  }));
+}
+async function mediaPut(key, blob, type, atMs){
+  if(!key || !blob) return false;
+  try {
+    await mdbRun('readwrite', st => st.put({key: key, blob: blob, type: type || blob.type || '', size: blob.size || 0, ts: Date.now(), at: atMs || 0}));
+    return true;
+  } catch(e){ return false; }
+}
+async function mediaGet(key){
+  if(!key) return null;
+  try { return await mdbRun('readonly', st => st.get(key)); } catch(e){ return null; }
+}
+async function mediaKeys(){
+  try { return new Set(await mdbRun('readonly', st => st.getAllKeys()) || []); } catch(e){ return new Set(); }
+}
+async function mediaList(){
+  try {
+    const all = await mdbRun('readonly', st => st.getAll());
+    return (all || []).map(r => ({key: r.key, size: r.size || 0, ts: r.ts || 0, at: r.at || 0}));
+  } catch(e){ return []; }
+}
+async function mediaDelete(key){
+  if(!key) return;
+  try { await mdbRun('readwrite', st => st.delete(key)); } catch(e){}
+}
+async function mediaClearAll(){
+  try { await mdbRun('readwrite', st => st.clear()); } catch(e){}
+}
+/* a phone that still has the old bucket keeps its pictures: every one is moved over once, then the
+   bucket is emptied, so nothing is downloaded a second time and nothing is lost in the move */
+let migBusy = false;
+async function mediaMigrate(){
+  if(migBusy) return;
+  migBusy = true;
+  try {
+    const have = await mediaKeys();
+    let cache = null;
+    try { cache = await caches.open(MEDIA_CACHE); } catch(e){}
+    if(!cache) return;
+    const reqs = await cache.keys();
+    for(const req of reqs){
+      try {
+        const p = new URL(req.url).pathname;
+        if(p.indexOf('/api/media/') !== 0) continue;
+        const key = decodeURIComponent(p.slice('/api/media/'.length));
+        if(!key) continue;
+        if(!have.has(key)){
+          const r = await cache.match(req);
+          if(r && r.ok){
+            const b = await r.blob();
+            if(b && b.size) await mediaPut(key, b, (r.headers.get('content-type') || '').split(';')[0]);
+          }
+        }
+        await cache.delete(req);
+      } catch(e){}
+    }
+  } catch(e){} finally { migBusy = false; }
+}
 async function prefetchMedia(){
   if(pfBusy || navigator.onLine === false || !state.token) return;
   if(!autoMediaOn()) return;   /* the owner chose to download on demand */
   pfBusy = true;
   try {
-    let cache = null;
-    try { cache = await caches.open(MEDIA_CACHE); } catch(e){}
+    try { await mediaMigrate(); } catch(e){}
     const all = Object.keys(state.msgs).map(k => state.msgs[k])
       .filter(m => m && m.mediaKey && !m.deletedAt);
-    /* what is already on this phone, in one cheap lookup: the cache's own key list, not a fetch and
-       not an in-memory set that dies with the page. this used to be a per-item cache.match inside the
-       download loop, so every open walked the whole set and counted cached files as work - hence
-       "Saving media... 25/26" on a chat where nothing was missing. */
-    const have = new Set();
-    /* the cache keeps the request URL it was filled with, and that URL carries the token, so the
-       comparison is on the path: matching the full URL made every open treat every file as missing */
-    try {
-      const reqs = cache ? await cache.keys() : [];
-      for(const q of reqs){ try { have.add(new URL(q.url).pathname); } catch(e){ have.add(q.url); } }
-    } catch(e){}
-    const keyUrl = k => { try { return new URL(mediaPath(k), location.href).pathname; } catch(e){ return mediaPath(k); } };
-
+    /* what is already on this phone, in one cheap key list: no fetch per file, and no in-memory set
+       that dies with the page (that made every open count saved files as work) */
+    const have = await mediaKeys();
     const missing = [];
     for(const m of all){
-      if(have.has(keyUrl(m.mediaKey))) mediaDone.add(m.mediaKey);
+      if(have.has(m.mediaKey)) mediaDone.add(m.mediaKey);
       else missing.push(m);
     }
 
@@ -4311,22 +4392,11 @@ async function prefetchMedia(){
         if(navigator.onLine === false) return;
         const m = queue.shift();
         try {
-          /* a file that is already there in full is done; a partial one is thrown away and fetched again */
-          let complete = false;
-          if(cache){
-            const hit = await cache.match(mediaPath(m.mediaKey), {ignoreSearch: true});
-            if(hit){
-              let size = 0;
-              try { size = (await hit.clone().arrayBuffer()).byteLength; } catch(e){ size = 0; }
-              const want = parseInt(hit.headers.get('content-length') || '0', 10) || 0;
-              complete = size > 0 && (!want || size === want);
-              if(!complete){ try { await cache.delete(mediaPath(m.mediaKey)); } catch(e){} }
-            }
-          }
-          if(complete){ mediaDone.add(m.mediaKey); }
-          else {
-            const r = await fetch(mediaUrl(m.mediaKey));
-            if(r && r.ok) mediaDone.add(m.mediaKey);
+          const r = await fetch(mediaUrl(m.mediaKey), {cache: 'no-store'});
+          if(r && r.ok){
+            const b = await r.blob();
+            /* an empty answer is not a file: it is fetched again on the next pass */
+            if(b && b.size && await mediaPut(m.mediaKey, b, (r.headers.get('content-type') || '').split(';')[0], m.createdAt || 0)) mediaDone.add(m.mediaKey);
           }
         } catch(e){}
         done++;
@@ -4343,18 +4413,13 @@ async function prefetchMedia(){
   } finally { pfBusy = false; }
 }
 
+/* a media file whose message is gone (deleted, purged) does not stay on the phone */
 async function sweepMedia(){
-  let cache = null;
-  try { cache = await caches.open(MEDIA_CACHE); } catch(e){ return; }
-  const keep = new Set(Object.keys(state.msgs).map(k => state.msgs[k]).filter(m => m && m.mediaKey && !m.deletedAt).map(m => mediaPath(m.mediaKey)));
+  const keep = new Set(Object.keys(state.msgs).map(k => state.msgs[k])
+    .filter(m => m && m.mediaKey && !m.deletedAt).map(m => m.mediaKey));
   if(!keep.size) return;
-  const reqs = await cache.keys();
-  for(const req of reqs){
-    try {
-      const p = new URL(req.url).pathname;
-      if(p.indexOf('/api/media/') === 0 && !keep.has(p)) await cache.delete(req);
-    } catch(e){}
-  }
+  const list = await mediaList();
+  for(const r of list){ if(!keep.has(r.key)) await mediaDelete(r.key); }
 }
 
 /* offline: a bar in the chat, and nothing pretends to have gone out */
@@ -4615,15 +4680,21 @@ async function mediaSrc(key){
   /* the demo's stand-in is an array in one place and a function in another: only call it when it
      really is a function, or a video's bubble never gets its address and the send dies silently */
   if(typeof window.__phDemoMedia === 'function') return window.__phDemoMedia(key);
-  if(!EK) return mediaUrl(key);
   if(mediaBlobs.has(key)) return mediaBlobs.get(key);
   try {
-    const r = await fetch(mediaUrl(key));
-    if(!r.ok) return mediaUrl(key);
-    const buf = await r.arrayBuffer();
-    const plain = await decBytes(buf);
-    const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
-    const url = URL.createObjectURL(new Blob([plain], {type: type}));
+    let rec = await mediaGet(key);            /* the durable copy on this phone first */
+    if(!rec){
+      const r = await fetch(mediaUrl(key));
+      if(!r.ok) return mediaUrl(key);
+      const type = (r.headers.get('content-type') || 'application/octet-stream').split(';')[0];
+      const b = await r.blob();
+      if(!b || !b.size) return mediaUrl(key);
+      await mediaPut(key, b, type);
+      rec = {blob: b, type: type};
+    }
+    const raw = await rec.blob.arrayBuffer();
+    const plain = await decBytes(raw);
+    const url = URL.createObjectURL(new Blob([plain], {type: rec.type || 'application/octet-stream'}));
     mediaBlobs.set(key, url);
     return url;
   } catch(e){ return mediaUrl(key); }
@@ -5124,6 +5195,7 @@ async function ekLoadAll(){
 /* the phone keeps a copy of every picture for offline use, keyed by path: after a blob changes
    on the server that copy has to go, otherwise every read here sees the old plaintext */
 async function mediaCacheDrop(key){
+  try { await mediaDelete(key); } catch(e){}
   try { const c = await caches.open('ph-media-v1'); await c.delete('/api/media/' + encodeURIComponent(key)); } catch(e){}
 }
 /* is this blob already sealed? ask for its first two bytes only */

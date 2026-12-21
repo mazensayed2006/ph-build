@@ -13,21 +13,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if(e.request.method !== 'GET') return;
-  if(url.pathname.startsWith('/api/media/')){
-    e.respondWith((async () => {
-      const cache = await caches.open(MEDIA);
-      const hit = await cache.match(url.pathname);
-      if(hit) return hit;
-      try {
-        const res = await fetch(e.request);
-        if(res && res.ok){ try { await cache.put(url.pathname, res.clone()); } catch(err){} }
-        return res;
-      } catch(err){
-        return new Response('', {status: 504});
-      }
-    })());
-    return;
-  }
+  /* media is kept by the page itself, in the app's durable store: the cache bucket is not used for it,
+     so a cache clear cannot take his pictures with it */
+  if(url.pathname.startsWith('/api/media/')) return;
   if(url.pathname.startsWith('/api/')) return;
   /* the page itself is fetched fresh every launch: a cached shell keeps an old screen for a whole
      launch after every deploy, and a screen whose markup changed then runs against new script */
