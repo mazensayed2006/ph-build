@@ -1,8 +1,7 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
-   names their ported code asks of org.signal.appsettings are forwarded to our own R.
-   Generated from the call sites, including the ones that import it under an alias such as
-   CoreUiR, and filtered to names our res dirs define. */
-package org.signal.appsettings
+   names their ported code asks of signal.appsettings are forwarded to our own R.
+   Generated from the call sites, filtered to names our res dirs define. */
+package signal.appsettings
 
 object R {
     object color {
@@ -14,6 +13,12 @@ object R {
         val storage_color_photos = com.devicehealth.app.R.color.storage_color_photos
         val storage_color_stickers = com.devicehealth.app.R.color.storage_color_stickers
         val storage_color_videos = com.devicehealth.app.R.color.storage_color_videos
+        val conversation_navigation_wallpaper = com.devicehealth.app.R.color.conversation_navigation_wallpaper
+        val release_notes_background = com.devicehealth.app.R.color.release_notes_background
+        val release_notes_background_pattern = com.devicehealth.app.R.color.release_notes_background_pattern
+        val signal_background_primary = com.devicehealth.app.R.color.signal_background_primary
+        val sticky_header_foreground_wallpaper = com.devicehealth.app.R.color.sticky_header_foreground_wallpaper
+        val wallpaper_compose_background = com.devicehealth.app.R.color.wallpaper_compose_background
     }
     object drawable {
         val app_icon_tutorial_apps_homescreen = com.devicehealth.app.R.drawable.app_icon_tutorial_apps_homescreen
@@ -42,6 +47,31 @@ object R {
         val image_totp_phone = com.devicehealth.app.R.drawable.image_totp_phone
         val navbar_compact = com.devicehealth.app.R.drawable.navbar_compact
         val navbar_normal = com.devicehealth.app.R.drawable.navbar_normal
+        val change_number = com.devicehealth.app.R.drawable.change_number
+        val ic_arrow_left_24 = com.devicehealth.app.R.drawable.ic_arrow_left_24
+        val ic_drag_handle = com.devicehealth.app.R.drawable.ic_drag_handle
+        val ic_mic_24 = com.devicehealth.app.R.drawable.ic_mic_24
+        val ic_notification = com.devicehealth.app.R.drawable.ic_notification
+        val image_folder_sheet = com.devicehealth.app.R.drawable.image_folder_sheet
+        val release_chat_background = com.devicehealth.app.R.drawable.release_chat_background
+        val sticky_date_header_background = com.devicehealth.app.R.drawable.sticky_date_header_background
+        val sticky_date_header_background_wallpaper = com.devicehealth.app.R.drawable.sticky_date_header_background_wallpaper
+        val symbol_archive_24 = com.devicehealth.app.R.drawable.symbol_archive_24
+        val symbol_archive_up_24 = com.devicehealth.app.R.drawable.symbol_archive_up_24
+        val symbol_bell_20 = com.devicehealth.app.R.drawable.symbol_bell_20
+        val symbol_chat_badge_24 = com.devicehealth.app.R.drawable.symbol_chat_badge_24
+        val symbol_error_triangle_fill_24 = com.devicehealth.app.R.drawable.symbol_error_triangle_fill_24
+        val symbol_folder_24 = com.devicehealth.app.R.drawable.symbol_folder_24
+        val symbol_group_light_20 = com.devicehealth.app.R.drawable.symbol_group_light_20
+        val symbol_heart_24 = com.devicehealth.app.R.drawable.symbol_heart_24
+        val symbol_official_20 = com.devicehealth.app.R.drawable.symbol_official_20
+        val symbol_person_light_24 = com.devicehealth.app.R.drawable.symbol_person_light_24
+        val symbol_plus_circle_24 = com.devicehealth.app.R.drawable.symbol_plus_circle_24
+        val symbol_plus_compact_16 = com.devicehealth.app.R.drawable.symbol_plus_compact_16
+        val symbol_spam_24 = com.devicehealth.app.R.drawable.symbol_spam_24
+        val symbol_star_outline_24 = com.devicehealth.app.R.drawable.symbol_star_outline_24
+        val symbol_timer_24 = com.devicehealth.app.R.drawable.symbol_timer_24
+        val symbol_timer_slash_24 = com.devicehealth.app.R.drawable.symbol_timer_slash_24
     }
     object plurals {
         val ChatsSettingsFragment__d_folder = com.devicehealth.app.R.plurals.ChatsSettingsFragment__d_folder
@@ -49,6 +79,15 @@ object R {
         val PrivacySettingsScreen__d_hidden_contacts = com.devicehealth.app.R.plurals.PrivacySettingsScreen__d_hidden_contacts
         val preferences_storage__s_messages_plural = com.devicehealth.app.R.plurals.preferences_storage__s_messages_plural
         val preferences_storage__this_will_permanently_trim_all_conversations_to_the_d_most_recent_messages = com.devicehealth.app.R.plurals.preferences_storage__this_will_permanently_trim_all_conversations_to_the_d_most_recent_messages
+        val ChatFoldersFragment__d_chat_types = com.devicehealth.app.R.plurals.ChatFoldersFragment__d_chat_types
+        val ChatFoldersFragment__d_chats = com.devicehealth.app.R.plurals.ChatFoldersFragment__d_chats
+        val ChatFoldersFragment__d_chats_excluded = com.devicehealth.app.R.plurals.ChatFoldersFragment__d_chats_excluded
+        val ConversationActivity_edit_message_too_many_edits = com.devicehealth.app.R.plurals.ConversationActivity_edit_message_too_many_edits
+        val ConversationActivity_edit_message_too_old = com.devicehealth.app.R.plurals.ConversationActivity_edit_message_too_old
+        val ConversationFragment_delete_selected_body = com.devicehealth.app.R.plurals.ConversationFragment_delete_selected_body
+        val ConversationFragment_delete_selected_title = com.devicehealth.app.R.plurals.ConversationFragment_delete_selected_title
+        val conversation_context__s_selected = com.devicehealth.app.R.plurals.conversation_context__s_selected
+        val conversation_scheduled_messages_bar__number_of_messages = com.devicehealth.app.R.plurals.conversation_scheduled_messages_bar__number_of_messages
     }
     object string {
         val AccountSettingsFragment__account = com.devicehealth.app.R.string.AccountSettingsFragment__account
@@ -709,5 +748,176 @@ object R {
         val preferences_storage__this_will_permanently_delete_all_message_history_and_media = com.devicehealth.app.R.string.preferences_storage__this_will_permanently_delete_all_message_history_and_media
         val preferences_storage__videos = com.devicehealth.app.R.string.preferences_storage__videos
         val preferences_use_proxy = com.devicehealth.app.R.string.preferences_use_proxy
+        val AttachmentManager_cant_open_media_selection = com.devicehealth.app.R.string.AttachmentManager_cant_open_media_selection
+        val ChangeNumberFragment__continue = com.devicehealth.app.R.string.ChangeNumberFragment__continue
+        val ChangeNumberFragment__use_this_to_change_your_current_phone_number_to_a_new_phone_number = com.devicehealth.app.R.string.ChangeNumberFragment__use_this_to_change_your_current_phone_number_to_a_new_phone_number
+        val ChatFoldersEducationSheet__choose_to_show_unread = com.devicehealth.app.R.string.ChatFoldersEducationSheet__choose_to_show_unread
+        val ChatFoldersEducationSheet__continue = com.devicehealth.app.R.string.ChatFoldersEducationSheet__continue
+        val ChatFoldersEducationSheet__create_folders_for_family = com.devicehealth.app.R.string.ChatFoldersEducationSheet__create_folders_for_family
+        val ChatFoldersEducationSheet__easily_add_suggested = com.devicehealth.app.R.string.ChatFoldersEducationSheet__easily_add_suggested
+        val ChatFoldersFragment__add = com.devicehealth.app.R.string.ChatFoldersFragment__add
+        val ChatFoldersFragment__all_chats = com.devicehealth.app.R.string.ChatFoldersFragment__all_chats
+        val ChatFoldersFragment__create_a_folder = com.devicehealth.app.R.string.ChatFoldersFragment__create_a_folder
+        val ChatFoldersFragment__edit_folder = com.devicehealth.app.R.string.ChatFoldersFragment__edit_folder
+        val ChatFoldersFragment__folder_added = com.devicehealth.app.R.string.ChatFoldersFragment__folder_added
+        val ChatFoldersFragment__folders = com.devicehealth.app.R.string.ChatFoldersFragment__folders
+        val ChatFoldersFragment__groups = com.devicehealth.app.R.string.ChatFoldersFragment__groups
+        val ChatFoldersFragment__one_on_one_chats = com.devicehealth.app.R.string.ChatFoldersFragment__one_on_one_chats
+        val ChatFoldersFragment__only_direct_messages = com.devicehealth.app.R.string.ChatFoldersFragment__only_direct_messages
+        val ChatFoldersFragment__only_group_messages = com.devicehealth.app.R.string.ChatFoldersFragment__only_group_messages
+        val ChatFoldersFragment__organize_your_chats = com.devicehealth.app.R.string.ChatFoldersFragment__organize_your_chats
+        val ChatFoldersFragment__suggested_folders = com.devicehealth.app.R.string.ChatFoldersFragment__suggested_folders
+        val ChatFoldersFragment__unread = com.devicehealth.app.R.string.ChatFoldersFragment__unread
+        val ChatFoldersFragment__unread_messages = com.devicehealth.app.R.string.ChatFoldersFragment__unread_messages
+        val ChatStickerConfirmation__reply_to_s = com.devicehealth.app.R.string.ChatStickerConfirmation__reply_to_s
+        val ChatStickerConfirmation__reply_to_yourself = com.devicehealth.app.R.string.ChatStickerConfirmation__reply_to_yourself
+        val ConversationActivity_added_to_home_screen = com.devicehealth.app.R.string.ConversationActivity_added_to_home_screen
+        val ConversationActivity_allow_access_microphone = com.devicehealth.app.R.string.ConversationActivity_allow_access_microphone
+        val ConversationActivity_error_sending_media = com.devicehealth.app.R.string.ConversationActivity_error_sending_media
+        val ConversationActivity_full = com.devicehealth.app.R.string.ConversationActivity_full
+        val ConversationActivity_invalid_recipient = com.devicehealth.app.R.string.ConversationActivity_invalid_recipient
+        val ConversationActivity_join = com.devicehealth.app.R.string.ConversationActivity_join
+        val ConversationActivity_message_is_empty_exclamation = com.devicehealth.app.R.string.ConversationActivity_message_is_empty_exclamation
+        val ConversationActivity_signal_needs_microphone_access_voice_message = com.devicehealth.app.R.string.ConversationActivity_signal_needs_microphone_access_voice_message
+        val ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages = com.devicehealth.app.R.string.ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages
+        val ConversationActivity_signal_to_send_audio_messages = com.devicehealth.app.R.string.ConversationActivity_signal_to_send_audio_messages
+        val ConversationActivity_there_is_no_app_available_to_handle_this_link_on_your_device = com.devicehealth.app.R.string.ConversationActivity_there_is_no_app_available_to_handle_this_link_on_your_device
+        val ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone = com.devicehealth.app.R.string.ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone
+        val ConversationFragment__block_request = com.devicehealth.app.R.string.ConversationFragment__block_request
+        val ConversationFragment__block_request_button = com.devicehealth.app.R.string.ConversationFragment__block_request_button
+        val ConversationFragment__blocked = com.devicehealth.app.R.string.ConversationFragment__blocked
+        val ConversationFragment__cancel = com.devicehealth.app.R.string.ConversationFragment__cancel
+        val ConversationFragment__content_description_back_button = com.devicehealth.app.R.string.ConversationFragment__content_description_back_button
+        val ConversationFragment__content_description_launch_signal_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_signal_button
+        val ConversationFragment__deleted_for_me = com.devicehealth.app.R.string.ConversationFragment__deleted_for_me
+        val ConversationFragment__keep_pinned = com.devicehealth.app.R.string.ConversationFragment__keep_pinned
+        val ConversationFragment__no_longer_verified = com.devicehealth.app.R.string.ConversationFragment__no_longer_verified
+        val ConversationFragment__press_and_hold_a_sticker_to_add_to_favorites = com.devicehealth.app.R.string.ConversationFragment__press_and_hold_a_sticker_to_add_to_favorites
+        val ConversationFragment__replace = com.devicehealth.app.R.string.ConversationFragment__replace
+        val ConversationFragment__replace_body = com.devicehealth.app.R.string.ConversationFragment__replace_body
+        val ConversationFragment__replace_title = com.devicehealth.app.R.string.ConversationFragment__replace_title
+        val ConversationFragment__s_will_not_be_able_to_join_or_request_to_join_this_group_via_the_group_link = com.devicehealth.app.R.string.ConversationFragment__s_will_not_be_able_to_join_or_request_to_join_this_group_via_the_group_link
+        val ConversationFragment_attachment_backfill_failed_title = com.devicehealth.app.R.string.ConversationFragment_attachment_backfill_failed_title
+        val ConversationFragment_attachment_backfill_not_found = com.devicehealth.app.R.string.ConversationFragment_attachment_backfill_not_found
+        val ConversationFragment_attachment_backfill_timeout = com.devicehealth.app.R.string.ConversationFragment_attachment_backfill_timeout
+        val ConversationFragment_block = com.devicehealth.app.R.string.ConversationFragment_block
+        val ConversationFragment_cannot_record_voice_message_during_call = com.devicehealth.app.R.string.ConversationFragment_cannot_record_voice_message_during_call
+        val ConversationFragment_delete_for_everyone = com.devicehealth.app.R.string.ConversationFragment_delete_for_everyone
+        val ConversationFragment_delete_for_everyone_title = com.devicehealth.app.R.string.ConversationFragment_delete_for_everyone_title
+        val ConversationFragment_failed_to_open_message = com.devicehealth.app.R.string.ConversationFragment_failed_to_open_message
+        val ConversationFragment_photo_failed = com.devicehealth.app.R.string.ConversationFragment_photo_failed
+        val ConversationFragment_quoted_message_and_group_not_found = com.devicehealth.app.R.string.ConversationFragment_quoted_message_and_group_not_found
+        val ConversationFragment_quoted_message_no_longer_available = com.devicehealth.app.R.string.ConversationFragment_quoted_message_no_longer_available
+        val ConversationFragment_quoted_message_not_found = com.devicehealth.app.R.string.ConversationFragment_quoted_message_not_found
+        val ConversationFragment_reply_directly_not_supported = com.devicehealth.app.R.string.ConversationFragment_reply_directly_not_supported
+        val ConversationFragment_report_spam = com.devicehealth.app.R.string.ConversationFragment_report_spam
+        val ConversationFragment_reported_as_spam = com.devicehealth.app.R.string.ConversationFragment_reported_as_spam
+        val ConversationFragment_reported_as_spam_and_blocked = com.devicehealth.app.R.string.ConversationFragment_reported_as_spam_and_blocked
+        val ConversationFragment_reported_spam = com.devicehealth.app.R.string.ConversationFragment_reported_spam
+        val ConversationFragment_reported_spam_message = com.devicehealth.app.R.string.ConversationFragment_reported_spam_message
+        val ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation = com.devicehealth.app.R.string.ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation
+        val ConversationFragment_view_once_media_is_deleted_after_sending = com.devicehealth.app.R.string.ConversationFragment_view_once_media_is_deleted_after_sending
+        val ConversationFragment_you_accepted_a_message_request_from_s = com.devicehealth.app.R.string.ConversationFragment_you_accepted_a_message_request_from_s
+        val ConversationFragment_you_already_viewed_this_message = com.devicehealth.app.R.string.ConversationFragment_you_already_viewed_this_message
+        val ConversationFragment_you_can_swipe_to_the_left_reply = com.devicehealth.app.R.string.ConversationFragment_you_can_swipe_to_the_left_reply
+        val ConversationFragment_you_can_swipe_to_the_right_reply = com.devicehealth.app.R.string.ConversationFragment_you_can_swipe_to_the_right_reply
+        val ConversationListFragment_unarchive = com.devicehealth.app.R.string.ConversationListFragment_unarchive
+        val ConversationSettingsFragment__archive_chat = com.devicehealth.app.R.string.ConversationSettingsFragment__archive_chat
+        val ConversationSettingsFragment__block = com.devicehealth.app.R.string.ConversationSettingsFragment__block
+        val ConversationSettingsFragment__block_group = com.devicehealth.app.R.string.ConversationSettingsFragment__block_group
+        val ConversationSettingsFragment__delete_chat = com.devicehealth.app.R.string.ConversationSettingsFragment__delete_chat
+        val ConversationSettingsFragment__disappearing_messages = com.devicehealth.app.R.string.ConversationSettingsFragment__disappearing_messages
+        val ConversationSettingsFragment__sounds_and_notifications = com.devicehealth.app.R.string.ConversationSettingsFragment__sounds_and_notifications
+        val ConversationSettingsFragment__starred_messages = com.devicehealth.app.R.string.ConversationSettingsFragment__starred_messages
+        val ConversationSettingsFragment__unblock = com.devicehealth.app.R.string.ConversationSettingsFragment__unblock
+        val ConversationSettingsFragment__unblock_group = com.devicehealth.app.R.string.ConversationSettingsFragment__unblock_group
+        val ConversationTitleView_you = com.devicehealth.app.R.string.ConversationTitleView_you
+        val CreateFoldersFragment__delete_folder = com.devicehealth.app.R.string.CreateFoldersFragment__delete_folder
+        val CreateFoldersFragment__delete_this_chat_folder = com.devicehealth.app.R.string.CreateFoldersFragment__delete_this_chat_folder
+        val GiphyActivity_error_while_retrieving_full_resolution_gif = com.devicehealth.app.R.string.GiphyActivity_error_while_retrieving_full_resolution_gif
+        val GroupManagement_invite_single_user = com.devicehealth.app.R.string.GroupManagement_invite_single_user
+        val LinkedDeviceAccountSettingsFragment__delete_app_data = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__delete_app_data
+        val LinkedDeviceAccountSettingsFragment__delete_app_data_question = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__delete_app_data_question
+        val LinkedDeviceAccountSettingsFragment__this_is_a_linked_device = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__this_is_a_linked_device
+        val LinkedDeviceAccountSettingsFragment__this_will_delete_all_data_and_messages = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__this_will_delete_all_data_and_messages
+        val LinkedDeviceAccountSettingsFragment__this_will_remove_all_data = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__this_will_remove_all_data
+        val LinkedDeviceAccountSettingsFragment__to_manage_your_account_settings = com.devicehealth.app.R.string.LinkedDeviceAccountSettingsFragment__to_manage_your_account_settings
+        val LocalArchiveJob__exporting_media = com.devicehealth.app.R.string.LocalArchiveJob__exporting_media
+        val MultiselectForwardFragment__only_admins_can_send_messages_to_this_group = com.devicehealth.app.R.string.MultiselectForwardFragment__only_admins_can_send_messages_to_this_group
+        val PaymentTombstoneLearnMoreDialog_message = com.devicehealth.app.R.string.PaymentTombstoneLearnMoreDialog_message
+        val PaymentTombstoneLearnMoreDialog_title = com.devicehealth.app.R.string.PaymentTombstoneLearnMoreDialog_title
+        val PinnedMessage__check_connection = com.devicehealth.app.R.string.PinnedMessage__check_connection
+        val PinnedMessage__couldnt_pin = com.devicehealth.app.R.string.PinnedMessage__couldnt_pin
+        val PinnedMessage__couldnt_unpin = com.devicehealth.app.R.string.PinnedMessage__couldnt_unpin
+        val PinnedMessage__not_found = com.devicehealth.app.R.string.PinnedMessage__not_found
+        val Poll__check_connection = com.devicehealth.app.R.string.Poll__check_connection
+        val Poll__couldnt_end_poll = com.devicehealth.app.R.string.Poll__couldnt_end_poll
+        val Poll__end_poll = com.devicehealth.app.R.string.Poll__end_poll
+        val Poll__end_poll_body = com.devicehealth.app.R.string.Poll__end_poll_body
+        val Poll__end_poll_title = com.devicehealth.app.R.string.Poll__end_poll_title
+        val Poll__unable_poll = com.devicehealth.app.R.string.Poll__unable_poll
+        val Poll__waiting_for_network = com.devicehealth.app.R.string.Poll__waiting_for_network
+        val ReleaseNotes__keep_up_to_date = com.devicehealth.app.R.string.ReleaseNotes__keep_up_to_date
+        val ReleaseNotes__this_is_official_chat = com.devicehealth.app.R.string.ReleaseNotes__this_is_official_chat
+        val ScheduleMessageTimePickerBottomSheet__select_date_title = com.devicehealth.app.R.string.ScheduleMessageTimePickerBottomSheet__select_date_title
+        val SharedContactDetailsScreen__join_me_on_signal = com.devicehealth.app.R.string.SharedContactDetailsScreen__join_me_on_signal
+        val SharedContactView_add_s_to_s = com.devicehealth.app.R.string.SharedContactView_add_s_to_s
+        val SharedContactView_add_to_group = com.devicehealth.app.R.string.SharedContactView_add_to_group
+        val StickerFavorites__added_to_favorites = com.devicehealth.app.R.string.StickerFavorites__added_to_favorites
+        val StickerFavorites__favorites_limit_reached = com.devicehealth.app.R.string.StickerFavorites__favorites_limit_reached
+        val StickerFavorites__removed_from_favorites = com.devicehealth.app.R.string.StickerFavorites__removed_from_favorites
+        val StickerFavorites__unknown_error = com.devicehealth.app.R.string.StickerFavorites__unknown_error
+        val StickerManagement_share_sheet_title = com.devicehealth.app.R.string.StickerManagement_share_sheet_title
+        val conversation_activity__group_action_not_allowed_group_ended = com.devicehealth.app.R.string.conversation_activity__group_action_not_allowed_group_ended
+        val conversation_export__export_cancelled = com.devicehealth.app.R.string.conversation_export__export_cancelled
+        val conversation_export__export_complete = com.devicehealth.app.R.string.conversation_export__export_complete
+        val conversation_export__export_failed = com.devicehealth.app.R.string.conversation_export__export_failed
+        val conversation_export__exporting = com.devicehealth.app.R.string.conversation_export__exporting
+        val conversation_export__preparing = com.devicehealth.app.R.string.conversation_export__preparing
+        val conversation_selection__menu_copy = com.devicehealth.app.R.string.conversation_selection__menu_copy
+        val conversation_selection__menu_delete = com.devicehealth.app.R.string.conversation_selection__menu_delete
+        val conversation_selection__menu_edit = com.devicehealth.app.R.string.conversation_selection__menu_edit
+        val conversation_selection__menu_forward = com.devicehealth.app.R.string.conversation_selection__menu_forward
+        val conversation_selection__menu_message_details = com.devicehealth.app.R.string.conversation_selection__menu_message_details
+        val conversation_selection__menu_reply = com.devicehealth.app.R.string.conversation_selection__menu_reply
+        val conversation_selection__menu_reply_directly = com.devicehealth.app.R.string.conversation_selection__menu_reply_directly
+        val conversation_selection__menu_save = com.devicehealth.app.R.string.conversation_selection__menu_save
+        val conversation_selection__menu_star = com.devicehealth.app.R.string.conversation_selection__menu_star
+        val conversation_selection__menu_unstar = com.devicehealth.app.R.string.conversation_selection__menu_unstar
+        val delete = com.devicehealth.app.R.string.delete
+        val note_to_self = com.devicehealth.app.R.string.note_to_self
+        val preferences__donate_to_signal = com.devicehealth.app.R.string.preferences__donate_to_signal
+        val preferences_account_delete_all_data_failed = com.devicehealth.app.R.string.preferences_account_delete_all_data_failed
+    }
+    object anim {
+        val conversation_scroll_date_header_slide_to_top = com.devicehealth.app.R.anim.conversation_scroll_date_header_slide_to_top
+        val fade_scale_in = com.devicehealth.app.R.anim.fade_scale_in
+        val slide_from_top = com.devicehealth.app.R.anim.slide_from_top
+        val slide_to_end = com.devicehealth.app.R.anim.slide_to_end
+    }
+    object dimen {
+        val chat_folder_row_height = com.devicehealth.app.R.dimen.chat_folder_row_height
+        val conversation_bottom_padding = com.devicehealth.app.R.dimen.conversation_bottom_padding
+        val default_custom_keyboard_size = com.devicehealth.app.R.dimen.default_custom_keyboard_size
+        val signal_m3_toolbar_height = com.devicehealth.app.R.dimen.signal_m3_toolbar_height
+    }
+    object id {
+        val menu_search = com.devicehealth.app.R.id.menu_search
+        val scheduled_messages_show_all = com.devicehealth.app.R.id.scheduled_messages_show_all
+        val scheduled_messages_text = com.devicehealth.app.R.id.scheduled_messages_text
+    }
+    object layout {
+        val conversation_item_received_audio = com.devicehealth.app.R.layout.conversation_item_received_audio
+        val conversation_item_received_multimedia = com.devicehealth.app.R.layout.conversation_item_received_multimedia
+        val conversation_item_received_thumbnail = com.devicehealth.app.R.layout.conversation_item_received_thumbnail
+        val conversation_item_sent_audio = com.devicehealth.app.R.layout.conversation_item_sent_audio
+        val conversation_item_sent_multimedia = com.devicehealth.app.R.layout.conversation_item_sent_multimedia
+        val conversation_item_sent_thumbnail = com.devicehealth.app.R.layout.conversation_item_sent_thumbnail
+        val conversation_item_thumbnail_thumbnail_view_stub = com.devicehealth.app.R.layout.conversation_item_thumbnail_thumbnail_view_stub
+        val conversation_item_update = com.devicehealth.app.R.layout.conversation_item_update
+        val v2_conversation_background = com.devicehealth.app.R.layout.v2_conversation_background
+        val v2_conversation_fragment = com.devicehealth.app.R.layout.v2_conversation_fragment
+        val v2_conversation_item_text_only_incoming = com.devicehealth.app.R.layout.v2_conversation_item_text_only_incoming
+        val v2_conversation_item_text_only_outgoing = com.devicehealth.app.R.layout.v2_conversation_item_text_only_outgoing
     }
 }

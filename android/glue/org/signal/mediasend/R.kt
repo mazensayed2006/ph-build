@@ -1,8 +1,7 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
-   names their ported code asks of org.signal.mediasend are forwarded to our own R.
-   Generated from the call sites, including the ones that import it under an alias such as
-   CoreUiR, and filtered to names our res dirs define. */
-package org.signal.mediasend
+   names their ported code asks of signal.mediasend are forwarded to our own R.
+   Generated from the call sites, filtered to names our res dirs define. */
+package signal.mediasend
 
 object R {
     object drawable {
@@ -86,5 +85,6 @@ object R {
         val QualitySelectorBottomSheetDialog__standard = com.devicehealth.app.R.string.QualitySelectorBottomSheetDialog__standard
         val ScheduleSendMenu__pick_date_and_time = com.devicehealth.app.R.string.ScheduleSendMenu__pick_date_and_time
         val TextModeColorBar__toggle_between_text_styles = com.devicehealth.app.R.string.TextModeColorBar__toggle_between_text_styles
+        val ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission = com.devicehealth.app.R.string.ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission
     }
 }
