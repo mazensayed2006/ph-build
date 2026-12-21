@@ -257,6 +257,71 @@ async function pqLastResortFor(env, dev, identity) {
 
 /* ---------- handlers ---------- */
 
+/* BRIDGE-DESIGN.md §3.2 — the registration session, the client's first call.
+   The shapes are the client's own (RegistrationApiV2.SessionMetadata and the three request
+   bodies). No SMS is sent: the session records that a code was requested and accepts any
+   well-formed code, which is temporary until a real code has somewhere to come from. */
+function sessionJson(row) {
+  return {
+    id: row.id,
+    nextSms: 0,
+    nextCall: 0,
+    nextVerificationAttempt: 0,
+    allowedToRequestCode: true,
+    requestedInformation: [],
+    verified: !!row.verified
+  };
+}
+
+async function createSession(req, env) {
+  let body = null;
+  try { body = await req.json(); } catch (e) { body = null; }
+  const number = body && body.number ? String(body.number) : '';
+  if (!isE164(number)) return j({ error: 'number required' }, 422);
+  const id = crypto.randomUUID();
+  await q(env, 'INSERT INTO bridge_registration_sessions (id, e164, created_at, updated_at, verified, code_requested) VALUES (?,?,?,?,0,0)', [id, number, now(), now()]);
+  const row = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  return j(sessionJson(row));
+}
+
+async function getSession(env, id) {
+  const row = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  if (!row) return empty(404);
+  return j(sessionJson(row));
+}
+
+/* PATCH carries a captcha or push-challenge token. We never ask for either (requestedInformation
+   is empty), so there is nothing to check; answering 200 with the metadata keeps the client's
+   screen moving if it ever calls this. */
+async function patchSession(req, env, id) {
+  const row = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  if (!row) return empty(404);
+  await q(env, 'UPDATE bridge_registration_sessions SET updated_at = ? WHERE id = ?', [now(), id]);
+  return j(sessionJson(row));
+}
+
+async function requestCode(env, id) {
+  const row = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  if (!row) return empty(404);
+  if (row.verified) return j(sessionJson(row), 409);          /* already verified */
+  await q(env, 'UPDATE bridge_registration_sessions SET code_requested = 1, updated_at = ? WHERE id = ?', [now(), id]);
+  const after = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  return j(sessionJson(after));
+}
+
+async function submitCode(req, env, id) {
+  const row = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  if (!row) return empty(404);
+  let body = null;
+  try { body = await req.json(); } catch (e) { body = null; }
+  const code = body && body.verificationCode != null ? String(body.verificationCode) : '';
+  if (!/^\d{4,8}$/.test(code)) return j({ error: 'verification code is malformed' }, 400);
+  if (row.verified || !row.code_requested) return j(sessionJson(row), 409);
+  await q(env, 'UPDATE bridge_registration_sessions SET verified = 1, updated_at = ? WHERE id = ?', [now(), id]);
+  const after = await one(env, 'SELECT * FROM bridge_registration_sessions WHERE id = ?', [id]);
+  return j(sessionJson(after));
+}
+
 /* BRIDGE-DESIGN.md §3.3 — POST /v1/registration.
    The four verification-session endpoints (§3.2) are not part of this phase; the client's
    sessionId is accepted and not checked. Everything else the client must get back is here. */
@@ -488,6 +553,14 @@ export default {
     try {
       if (p === '/ping') return new Response('OK', { status: 200, headers: { 'content-type': 'text/plain' } });
       if (p === '/v1/keepalive') return empty(200);
+
+      if (p === '/v1/verification/session' && m === 'POST') return await createSession(req, env);
+      let vs = /^\/v1\/verification\/session\/([^/]+)$/.exec(p);
+      if (vs && m === 'GET') return await getSession(env, decodeURIComponent(vs[1]));
+      if (vs && m === 'PATCH') return await patchSession(req, env, decodeURIComponent(vs[1]));
+      let vc = /^\/v1\/verification\/session\/([^/]+)\/code$/.exec(p);
+      if (vc && m === 'POST') return await requestCode(env, decodeURIComponent(vc[1]));
+      if (vc && m === 'PUT') return await submitCode(req, env, decodeURIComponent(vc[1]));
 
       if (p === '/v1/registration' && m === 'POST') return await registration(req, env);
       if (p === '/v1/accounts/whoami' && m === 'GET') return await whoami(req, env);

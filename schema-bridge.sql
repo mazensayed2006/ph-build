@@ -76,3 +76,14 @@ CREATE TABLE IF NOT EXISTS bridge_key_backups (
   created_at            INTEGER NOT NULL,
   updated_at            INTEGER NOT NULL
 );
+
+-- §3.2 registration sessions. Not one of §4's six tables: a session is short-lived state, but it
+-- has to survive between requests, so it gets its own table instead of sharing one of the others.
+CREATE TABLE IF NOT EXISTS bridge_registration_sessions (
+  id                    TEXT PRIMARY KEY,
+  e164                  TEXT,
+  created_at            INTEGER NOT NULL,
+  updated_at            INTEGER NOT NULL,
+  verified              INTEGER NOT NULL DEFAULT 0,
+  code_requested        INTEGER NOT NULL DEFAULT 0
+);

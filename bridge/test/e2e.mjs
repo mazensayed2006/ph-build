@@ -21,10 +21,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 const bridge = (await import(path.join(ROOT, 'src/bridge.js'))).default;
 
-let pass = 0, fail = 0;
-const results = [];
-function check(n, name, ok, detail) {
-  results.push({ n, name, ok, detail });
+let pass = 0, fail = 0, n = 0;
+function check(name, ok, detail) {
+  n++;
   if (ok) pass++; else fail++;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${String(n).padStart(2)}  ${name}${detail ? '   [' + detail + ']' : ''}`);
 }
@@ -190,29 +189,29 @@ const regBody = (identity, regId, pniRegId) => ({
 });
 
 const regA = await call('POST', '/v1/registration', { user: A_NUMBER, pass: A_PASS, body: regBody(A_IDENTITY, 11111, 22222) });
-check(1, 'POST /v1/registration (A) → 200 with a uuid aci and a pni',
+check('POST /v1/registration (A) → 200 with a uuid aci and a pni',
   regA.status === 200 && /^[0-9a-f-]{36}$/.test(regA.json?.uuid || '') && /^[0-9a-f-]{36}$/.test(regA.json?.pni || ''),
   `status ${regA.status}, aci ${regA.json?.uuid}`);
 const ACI_A = regA.json?.uuid;
 const regB = await call('POST', '/v1/registration', { user: B_NUMBER, pass: B_PASS, body: regBody(B_IDENTITY, 33333, 44444) });
-check(2, 'POST /v1/registration (B) → 200, second account row',
+check('POST /v1/registration (B) → 200, second account row',
   regB.status === 200 && dbRows('SELECT count(*) AS c FROM bridge_accounts')[0].c === 2,
   `status ${regB.status}, accounts ${dbRows('SELECT count(*) AS c FROM bridge_accounts')[0].c}`);
 const ACI_B = regB.json?.uuid;
-check(3, 'both device rows carry the identity keys the client sent',
+check('both device rows carry the identity keys the client sent',
   dbRows('SELECT aci_identity_key FROM bridge_devices').length === 2 &&
   dbRows('SELECT aci_identity_key FROM bridge_devices').some(r => r.aci_identity_key === A_IDENTITY),
   `devices ${dbRows('SELECT count(*) AS c FROM bridge_devices')[0].c}`);
 
 /* ---------- 2. whoami and auth ---------- */
 const who = await call('GET', '/v1/accounts/whoami', { user: A_NUMBER, pass: A_PASS });
-check(4, 'GET /v1/accounts/whoami → 200, uuid is A\'s aci', who.status === 200 && who.json?.uuid === ACI_A, `uuid ${who.json?.uuid}`);
+check('GET /v1/accounts/whoami → 200, uuid is A\'s aci', who.status === 200 && who.json?.uuid === ACI_A, `uuid ${who.json?.uuid}`);
 const who401 = await call('GET', '/v1/accounts/whoami', {});
-check(5, 'whoami with no Authorization → 401', who401.status === 401, `status ${who401.status}`);
+check('whoami with no Authorization → 401', who401.status === 401, `status ${who401.status}`);
 const whoBad = await call('GET', '/v1/accounts/whoami', { user: A_NUMBER, pass: 'wrong' });
-check(6, 'whoami with a wrong password → 401', whoBad.status === 401, `status ${whoBad.status}`);
+check('whoami with a wrong password → 401', whoBad.status === 401, `status ${whoBad.status}`);
 const whoAci = await call('GET', '/v1/accounts/whoami', { user: ACI_A + '.1', pass: A_PASS });
-check(7, 'whoami as {aci}.{deviceId} → 200', whoAci.status === 200 && whoAci.json?.uuid === ACI_A, `status ${whoAci.status}`);
+check('whoami as {aci}.{deviceId} → 200', whoAci.status === 200 && whoAci.json?.uuid === ACI_A, `status ${whoAci.status}`);
 
 /* ---------- 3. prekey upload ---------- */
 const preKeys = Array.from({ length: 100 }, (_, i) => ({ keyId: 100 + i, publicKey: b64NoPad(33) }));
@@ -225,7 +224,7 @@ const up = await call('PUT', '/v2/keys?identity=aci', {
   }
 });
 const pkCount = dbRows('SELECT count(*) AS c FROM bridge_prekeys WHERE kind = ?', 'ec')[0].c;
-check(8, 'PUT /v2/keys?identity=aci with 100 prekeys → 200, 100 ec rows',
+check('PUT /v2/keys?identity=aci with 100 prekeys → 200, 100 ec rows',
   up.status === 200 && pkCount === 100, `status ${up.status}, ec rows ${pkCount}`);
 
 /* ---------- 4. prekey fetch consumes ---------- */
@@ -233,13 +232,13 @@ const k1 = await call('GET', `/v2/keys/${ACI_A}/1`, { user: B_NUMBER, pass: B_PA
 const k2 = await call('GET', `/v2/keys/${ACI_A}/1`, { user: B_NUMBER, pass: B_PASS });
 const used = dbRows('SELECT count(*) AS c FROM bridge_prekeys WHERE used_at IS NOT NULL AND kind = ?', 'ec')[0].c;
 const id1 = k1.json?.devices?.[0]?.preKey?.keyId, id2 = k2.json?.devices?.[0]?.preKey?.keyId;
-check(9, 'GET /v2/keys/{aci}/1 twice → two different preKey ids', k1.status === 200 && id1 !== undefined && id1 !== id2, `${id1} then ${id2}`);
-check(10, 'both consumed keys are marked used (UPDATE, not SELECT)', used === 2, `used rows ${used}`);
-check(11, 'the bundle carries identityKey, signedPreKey and pqPreKey',
+check('GET /v2/keys/{aci}/1 twice → two different preKey ids', k1.status === 200 && id1 !== undefined && id1 !== id2, `${id1} then ${id2}`);
+check('both consumed keys are marked used (UPDATE, not SELECT)', used === 2, `used rows ${used}`);
+check('the bundle carries identityKey, signedPreKey and pqPreKey',
   !!k1.json?.identityKey && !!k1.json?.devices?.[0]?.signedPreKey?.signature && !!k1.json?.devices?.[0]?.pqPreKey?.publicKey,
   `identityKey ${String(k1.json?.identityKey).slice(0, 8)}…`);
 const kUnknown = await call('GET', '/v2/keys/00000000-0000-4000-8000-000000000000/1', { user: B_NUMBER, pass: B_PASS });
-check(12, 'GET /v2/keys for an unknown account → 404', kUnknown.status === 404, `status ${kUnknown.status}`);
+check('GET /v2/keys for an unknown account → 404', kUnknown.status === 404, `status ${kUnknown.status}`);
 
 /* ---------- 5. send one message A → B ---------- */
 const PLAIN = 'hello from the other side ' + Date.now();
@@ -255,61 +254,61 @@ const send = await call('PUT', `/v1/messages/${ACI_B}?story=false`, {
   }
 });
 const env1 = dbRows('SELECT * FROM bridge_envelopes')[0];
-check(13, 'PUT /v1/messages/{aciB} → 200 {needsSync:false}',
+check('PUT /v1/messages/{aciB} → 200 {needsSync:false}',
   send.status === 200 && send.json?.needsSync === false, `status ${send.status}`);
-check(14, 'one bridge_envelopes row, type 3, source_aci = A (from auth, not the body)',
+check('one bridge_envelopes row, type 3, source_aci = A (from auth, not the body)',
   dbRows('SELECT count(*) AS c FROM bridge_envelopes')[0].c === 1 && env1?.type === 3 && env1?.source_aci === ACI_A,
   `rows 1, type ${env1?.type}, source ${String(env1?.source_aci).slice(0, 8)}…`);
-check(15, 'the stored content is the ciphertext bytes, not plaintext',
+check('the stored content is the ciphertext bytes, not plaintext',
   Buffer.from(env1.content).equals(CIPHER) && Buffer.from(env1.content).toString('utf8') !== PLAIN,
   `${Buffer.from(env1.content).length} bytes`);
 
 const send401 = await call('PUT', `/v1/messages/${ACI_B}?story=false`, {
   body: { destination: ACI_B, timestamp: TS, messages: [{ type: 1, destinationDeviceId: 1, content: 'AAAA' }] }
 });
-check(16, 'unauthenticated PUT /v1/messages → 401 (sealed sender is not served)', send401.status === 401, `status ${send401.status}`);
+check('unauthenticated PUT /v1/messages → 401 (sealed sender is not served)', send401.status === 401, `status ${send401.status}`);
 const send404 = await call('PUT', '/v1/messages/00000000-0000-4000-8000-000000000000?story=false', {
   user: A_NUMBER, pass: A_PASS,
   body: { destination: 'x', timestamp: TS, messages: [{ type: 1, destinationDeviceId: 1, content: 'AAAA' }] }
 });
-check(17, 'PUT /v1/messages to an unregistered destination → 404', send404.status === 404, `status ${send404.status}`);
+check('PUT /v1/messages to an unregistered destination → 404', send404.status === 404, `status ${send404.status}`);
 
 /* ---------- 6. B receives and acks ---------- */
 const q0 = await call('GET', '/v1/queue?timeout=0', { user: A_NUMBER, pass: A_PASS });
-check(18, 'A\'s own queue is empty → 204', q0.status === 204, `status ${q0.status}`);
+check('A\'s own queue is empty → 204', q0.status === 204, `status ${q0.status}`);
 const got = await call('GET', '/v1/queue?timeout=2', { user: B_NUMBER, pass: B_PASS });
 const envelope = got.json ? pbParse(Buffer.from(got.json.body || '', 'base64')) : {};
-check(19, 'GET /v1/queue as B → 200 with one envelope for /api/v1/message',
+check('GET /v1/queue as B → 200 with one envelope for /api/v1/message',
   got.status === 200 && got.json?.verb === 'PUT' && got.json?.path === '/api/v1/message', `status ${got.status}, id ${got.json?.id}`);
-check(20, 'the envelope decodes: type 3, source A, destination B, client timestamp kept',
+check('the envelope decodes: type 3, source A, destination B, client timestamp kept',
   envelope[1] === 3 && Buffer.from(envelope[11]).toString() === ACI_A && Buffer.from(envelope[13]).toString() === ACI_B && envelope[5] === TS,
   `type ${envelope[1]}, source ${String(Buffer.from(envelope[11] || [])).slice(0, 8)}…`);
-check(21, 'the envelope content is the same ciphertext that was sent',
+check('the envelope content is the same ciphertext that was sent',
   Buffer.from(envelope[8]).equals(CIPHER), `${Buffer.from(envelope[8] || []).length} bytes`);
 const delivered = dbRows('SELECT delivered_at FROM bridge_envelopes')[0].delivered_at;
-check(22, 'serving it set delivered_at', !!delivered, `delivered_at ${delivered}`);
+check('serving it set delivered_at', !!delivered, `delivered_at ${delivered}`);
 
 const ack = await call('POST', '/v1/queue/ack', { user: B_NUMBER, pass: B_PASS, body: { id: got.json?.id } });
 const acked = dbRows('SELECT acked_at FROM bridge_envelopes')[0].acked_at;
-check(23, 'POST /v1/queue/ack → 200 and acked_at set', ack.status === 200 && !!acked, `status ${ack.status}, acked_at ${acked}`);
+check('POST /v1/queue/ack → 200 and acked_at set', ack.status === 200 && !!acked, `status ${ack.status}, acked_at ${acked}`);
 const q1 = await call('GET', '/v1/queue?timeout=0', { user: B_NUMBER, pass: B_PASS });
-check(24, 'after the ack B\'s queue is empty → 204', q1.status === 204, `status ${q1.status}`);
+check('after the ack B\'s queue is empty → 204', q1.status === 204, `status ${q1.status}`);
 const ackOther = await call('POST', '/v1/queue/ack', { user: A_NUMBER, pass: A_PASS, body: { id: got.json?.id } });
 const stillAcked = dbRows('SELECT acked_at FROM bridge_envelopes')[0].acked_at;
-check(25, 'another account cannot ack someone else\'s envelope', ackOther.status === 200 && stillAcked === acked, `acked_at unchanged ${stillAcked}`);
+check('another account cannot ack someone else\'s envelope', ackOther.status === 200 && stillAcked === acked, `acked_at unchanged ${stillAcked}`);
 
 /* ---------- 7. the answers that are deliberately empty ---------- */
 const prof = await call('GET', `/v1/profile/${ACI_B}`, { user: A_NUMBER, pass: A_PASS });
-check(26, 'GET /v1/profile/{serviceId} → 404', prof.status === 404, `status ${prof.status}`);
+check('GET /v1/profile/{serviceId} → 404', prof.status === 404, `status ${prof.status}`);
 const stAuth = await call('GET', '/v1/storage/auth', { user: A_NUMBER, pass: A_PASS });
-check(27, 'GET /v1/storage/auth → 200 with the account\'s username and password',
+check('GET /v1/storage/auth → 200 with the account\'s username and password',
   stAuth.status === 200 && stAuth.json?.username === ACI_A && stAuth.json?.password === A_PASS, `status ${stAuth.status}`);
 const manifest = await call('GET', '/v1/storage/manifest', { user: A_NUMBER, pass: A_PASS });
-check(28, 'GET /v1/storage/manifest → 404', manifest.status === 404, `status ${manifest.status}`);
+check('GET /v1/storage/manifest → 404', manifest.status === 404, `status ${manifest.status}`);
 const ping = await fetch(base + '/ping');
-check(29, 'GET /ping → 200', ping.status === 200, `status ${ping.status}`);
+check('GET /ping → 200', ping.status === 200, `status ${ping.status}`);
 const ka = await call('GET', '/v1/keepalive', { user: A_NUMBER, pass: A_PASS });
-check(30, 'GET /v1/keepalive → 200', ka.status === 200, `status ${ka.status}`);
+check('GET /v1/keepalive → 200', ka.status === 200, `status ${ka.status}`);
 
 /* ---------- 8. reply, the other direction (type 1, no new session) ---------- */
 const CIPHER2 = Buffer.from('reply ' + Date.now(), 'utf8');
@@ -318,12 +317,41 @@ const reply = await call('PUT', `/v1/messages/${ACI_A}?story=false`, {
   body: { destination: ACI_A, timestamp: Date.now(), online: false, urgent: true, messages: [{ type: 1, destinationDeviceId: 1, destinationRegistrationId: 11111, content: CIPHER2.toString('base64') }] }
 });
 const got2 = await call('GET', '/v1/queue?timeout=2', { user: A_NUMBER, pass: A_PASS });
-check(31, 'the reply B → A arrives on A\'s queue as type 1',
+check('the reply B → A arrives on A\'s queue as type 1',
   reply.status === 200 && got2.status === 200 && pbParse(Buffer.from(got2.json.body, 'base64'))[1] === 1, `status ${got2.status}`);
 const ack2 = await call('POST', '/v1/queue/ack', { user: A_NUMBER, pass: A_PASS, body: { id: got2.json?.id } });
-check(32, 'A acks the reply; both envelope rows now acked',
+check('A acks the reply; both envelope rows now acked',
   ack2.status === 200 && dbRows('SELECT count(*) AS c FROM bridge_envelopes WHERE acked_at IS NOT NULL')[0].c === 2,
   `acked ${dbRows('SELECT count(*) AS c FROM bridge_envelopes WHERE acked_at IS NOT NULL')[0].c} of 2`);
+
+/* ---------- 9. a brand-new account, through a registration session ---------- */
+const C_NUMBER = '+201005620000';
+const C_PASS = 'pw-c-' + randB64(9).replace(/[^A-Za-z0-9]/g, '');
+const s1 = await call('POST', '/v1/verification/session', { body: { number: C_NUMBER, pushToken: null, pushTokenType: null, mcc: '602', mnc: '01' } });
+check('POST /v1/verification/session -> 200: id, verified false, no captcha or push challenge',
+  s1.status === 200 && !!s1.json?.id && s1.json?.verified === false && Array.isArray(s1.json?.requestedInformation) && s1.json.requestedInformation.length === 0,
+  `id ${String(s1.json?.id).slice(0, 8)}..., requestedInformation []`);
+const SID = s1.json?.id;
+const s2 = await call('GET', `/v1/verification/session/${SID}`, {});
+check('GET /v1/verification/session/{id} -> 200, same id, still unverified', s2.status === 200 && s2.json?.id === SID && s2.json?.verified === false, `status ${s2.status}`);
+const s404 = await call('GET', '/v1/verification/session/00000000-0000-4000-8000-000000000000', {});
+check('GET an unknown session -> 404', s404.status === 404, `status ${s404.status}`);
+const early = await call('PUT', `/v1/verification/session/${SID}/code`, { body: { verificationCode: '123456' } });
+check('PUT a code before one was requested -> 409 with the metadata', early.status === 409 && early.json?.id === SID, `status ${early.status}`);
+const rc = await call('POST', `/v1/verification/session/${SID}/code`, { body: { transport: 'sms', client: 'android' } });
+check('POST .../code (ask for one) -> 200 with the metadata', rc.status === 200 && rc.json?.id === SID && rc.json?.verified === false, `status ${rc.status}`);
+const bad = await call('PUT', `/v1/verification/session/${SID}/code`, { body: { verificationCode: '12' } });
+check('PUT a malformed code -> 400', bad.status === 400, `status ${bad.status}`);
+const okCode = await call('PUT', `/v1/verification/session/${SID}/code`, { body: { verificationCode: '123456' } });
+check('PUT the code -> 200 with verified true', okCode.status === 200 && okCode.json?.verified === true, `status ${okCode.status}, verified ${okCode.json?.verified}`);
+const regC = await call('POST', '/v1/registration', {
+  user: C_NUMBER, pass: C_PASS,
+  body: Object.assign(regBody(b64NoPad(33), 55555, 66666), { sessionId: SID })
+});
+const accCount = dbRows('SELECT count(*) AS c FROM bridge_accounts')[0].c;
+check('POST /v1/registration with that session -> 200, a third account', regC.status === 200 && !!regC.json?.uuid && accCount === 3, `status ${regC.status}, accounts ${accCount}`);
+const whoC = await call('GET', '/v1/accounts/whoami', { user: C_NUMBER, pass: C_PASS });
+check('whoami for the account registered from a session -> 200', whoC.status === 200 && whoC.json?.uuid === regC.json?.uuid, `status ${whoC.status}`);
 
 /* ---------- summary ---------- */
 console.log('');

@@ -24,6 +24,11 @@ served before this branch).
 
 | Verb | Path | Answer |
 |---|---|---|
+| POST | `/v1/verification/session` | starts a registration session; returns the client's `SessionMetadata` with `requestedInformation: []` (no captcha, no push challenge) |
+| GET | `/v1/verification/session/{id}` | the same metadata, `404` if the session is unknown |
+| POST | `/v1/verification/session/{id}/code` | "send the code" — marks the session as awaiting a code, `200` + metadata (`409` if already verified) |
+| PUT | `/v1/verification/session/{id}/code` | submits the code — `200` + `verified:true`; malformed code `400`, no code requested `409` |
+| PATCH | `/v1/verification/session/{id}` | a captcha or push-challenge token; we never ask for one, so it answers `200` + metadata |
 | POST | `/v1/registration` | creates or re-registers an account; returns `uuid`, `pni`, `number`, `storageCapable:false` |
 | GET | `/v1/accounts/whoami` | `uuid`, `pni`, `number` |
 | PUT | `/v1/accounts/attributes` | 200, empty |
@@ -73,9 +78,10 @@ deploy token in the vault.
 
 ## What this branch does not do yet
 
-* **Registration sessions** (§3.2, B6): `POST /v1/registration` accepts the client's `sessionId`
-  without checking it. The four `/v1/verification/session` endpoints are not implemented, so the
-  code the user types is whatever the app is told out of band.
+* **The verification code is not really checked.** The four session endpoints (§3.2) are in and
+  answer in the client's own shapes, but no SMS is sent: `PUT .../code` accepts any 4-8 digit code
+  once a code has been requested. `POST /v1/registration` still accepts the client's `sessionId`
+  without requiring the session to exist or be verified — wiring that 401 is the last piece of B6.
 * **The client side**: `WorkerChatConnection`, `WorkerMessageApiV2` and the `KeysApiV2` setter
   bodies (B4, B5) are app work, not worker work; `BuildConfig.SIGNAL_URL` still has to point at this
   origin.
