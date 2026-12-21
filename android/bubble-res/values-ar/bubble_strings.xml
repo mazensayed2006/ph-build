@@ -1738,7 +1738,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="reminder_header_service_outage_text">يواجه سيجنال بعض المشاكل التقنيّة حاليًا. نعمل بجد لإعادة الخدمة بأسرع وقتٍ ممكن.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="remote_backup_support_url" translatable="false">https://support.signal.org/hc/articles/9708267671322</string>
+    <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="safety_number_change_dialog__accept">قبول</string>
     <!-- app/src/main/res/values-ar/strings.xml -->

@@ -3294,7 +3294,7 @@
     <string name="reminder_header_service_outage_text">Signal is experiencing technical difficulties. We are working hard to restore service as quickly as possible.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="remote_backup_support_url" translatable="false">https://support.signal.org/hc/articles/9708267671322</string>
+    <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="safety_number_change_dialog__accept">Accept</string>

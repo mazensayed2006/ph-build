@@ -32,4 +32,6 @@
 <color name="top_toast_background_color">@color/core_white</color>
 <color name="transparent_white_30">#4Dffffff</color>
 <color name="transparent_white_36">#5cffffff</color>
+    <!-- their text secondary, aliased to the surface variant colour we already carry -->
+    <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
 </resources>
