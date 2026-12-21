@@ -370,8 +370,6 @@ import org.thoughtcrime.securesms.stickers.StickerUrl
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementRepository
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementScreen
 import org.thoughtcrime.securesms.stickers.preview.StickerFavoriteRepository
-import org.thoughtcrime.securesms.stickers.preview.StickerPackPreviewActivityV2
-import org.thoughtcrime.securesms.stickers.preview.StickerPreviewBottomSheet
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
 import org.thoughtcrime.securesms.util.BubbleUtil
 import org.thoughtcrime.securesms.util.CachedInflater
@@ -697,9 +695,7 @@ class ConversationFragment :
       onToggleFavorite = { sticker -> setStickerFavorite(sticker, favorited = !sticker.isFavorite) },
       onMoveFavoriteToTop = ::moveFavoriteStickerToTop,
       onViewPack = { sticker ->
-        sticker.packKey?.let { packKey ->
-          startActivity(StickerPackPreviewActivityV2.createIntent(StickerPackId(sticker.packId), StickerPackKey(packKey)))
-        }
+        // The sticker pack preview screen was removed on purpose: stickers are not part of this app.
       },
       onShowingChanged = ::onStickerConfirmationShowingChanged
     )
@@ -845,7 +841,7 @@ class ConversationFragment :
       }
 
       is MediaKeyboardAction.ViewStickerPackClicked -> {
-        startActivity(StickerPackPreviewActivityV2.createIntent(StickerPackId(action.packId), StickerPackKey(action.packKey)))
+        // The sticker pack preview screen was removed on purpose: stickers are not part of this app.
       }
 
       // Sending a pack means sending its link, so it goes through the same forward sheet as a
@@ -3676,7 +3672,7 @@ class ConversationFragment :
     val record: MmsMessageRecord = conversationMessage.messageRecord as? MmsMessageRecord ?: return
     val stickerLocator = record.slideDeck.stickerSlide?.asAttachment()?.stickerLocator ?: return
 
-    startActivity(StickerPackPreviewActivityV2.createIntent(StickerPackId(stickerLocator.packId), StickerPackKey(stickerLocator.packKey)))
+    // The sticker pack preview screen was removed on purpose: stickers are not part of this app.
   }
 
   private fun showPaymentTombstoneLearnMoreDialog() {
@@ -4214,12 +4210,7 @@ class ConversationFragment :
       context ?: return
       val stickerLocator = stickerSlide.asAttachment().stickerLocator ?: return
 
-      StickerPreviewBottomSheet.show(
-        fragmentManager = childFragmentManager,
-        stickerLocator = stickerLocator,
-        stickerUri = stickerSlide.uri,
-        contentType = stickerSlide.contentType
-      )
+      // The sticker preview sheet was removed on purpose: stickers are not part of this app.
     }
 
     override fun onViewOnceMessageClicked(messageRecord: MmsMessageRecord) {
