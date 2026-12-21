@@ -16,9 +16,5 @@ fun <T> List<T>.next(current: T): T {
   return if (i < 0) first() else this[(i + 1) % size]
 }
 
-/** OURS: the enum successor their toolbar walks through its targets with. */
-fun <T : Enum<T>> T.next(): T {
-  val all = declaringJavaClass.enumConstants ?: return this
-  val i = all.indexOf(this)
-  return all[(i + 1) % all.size]
-}
+/* The enum successor that used to sit here is gone: `core-util-jvm-port` carries their own
+   `EnumUtils.kt` with `T.next()`, and two of them in one package make every call site ambiguous. */
