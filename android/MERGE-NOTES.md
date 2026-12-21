@@ -71,3 +71,28 @@ pull the whole store layer in.
 and `org/signal/core/models/recipients/RecipientId.kt`. The core-util port produces the same three
 files: keep the compiled copies unless the ported version differs, and if it differs take theirs
 and say so.
+
+## Wave 1 and wave 2 parked in main (20:2x, all additions only)
+
+`core-util-port` + `providers-port` (97 files), `emoji-port` + `emoji-res` (+ sprites now in
+`emoji-assets`, kept out of the packaged assets), `network-port` + `core-network-port` (74 files),
+`signal-service-port` (368 files), `util-port` (175 files), `database-port` (313 files).
+None is in a `srcDirs` path. `store-port-next` still holds only the nine leaf files.
+
+## Decisions taken for the wiring commits
+
+- Toolchain: JDK 21, `jvmTarget 21`, `-Xjvm-default=all`, and Signal's maven repository in
+  `settings.gradle`. libsignal-client 0.109.2 exists only there and refuses a JVM under 21.
+- Wire: `protoLibrary = true` with their `org.signal.wire.Factory` schema handler, plus
+  `WebSocketResources.proto` from the network port added to `protowire` and the wire task.
+- Pins: okhttp 5.3.2, okhttp-coroutines, jackson-module-kotlin 2.12.0, rxjava 3.1.12, rxkotlin
+  3.0.1, libphonenumber 9.0.43, jsr305 3.0.2.
+- Brand policy, applied across every port: internal resource keys stay theirs (no renames beyond
+  the three the database port already declared), and every string a person can read is our own
+  wording. No screen, dialog or notification names their app or advertises their product.
+- `BuildConfig.CANONICAL_VERSION_CODE` gets added when the database layer is wired.
+- Duplicates to delete at wiring: `store-port/.../database/{AttachmentTable, MessageTable,
+  ReactionTable, ThreadTable}.kt` and `store-port-next/.../database/model/Mention.java` once the
+  database and model layers are compiled.
+- `store-port`'s Kotlin needs core/util's extensions, so `../store-port` joins `kotlin.srcDirs` in
+  the same commit that wires core/util and the database, never before.
