@@ -1201,3 +1201,19 @@ html[data-theme="dark"]{
 .searchnav .snav-arrow svg{width:24px;height:24px}
 .searchnav .snav-arrow.off{opacity:.25}
 .searchnav .spacer{flex:1 1 auto}
+/* their reaction pill (reactions_pill.xml + reaction_pill_background.xml, commit c05596c):
+   26dp tall, 7dp of padding at each side, a 17dp emoji, a 4dp spacer and a 12sp count, fully
+   rounded with a 1dp rim in the background colour; the pill for a reaction the reader sent
+   swaps its fill for signal_colorSurfaceVariant_32_no_alpha (reaction_pill_background_selected.xml) */
+.msg .reacts{display:flex;flex-wrap:wrap;gap:2px;justify-content:flex-end;margin-top:3px}
+.msg.them .reacts{justify-content:flex-start}
+.msg .rx{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:0;
+  padding:0 7px;border-radius:999px;border:1px solid var(--sg-surface);background:var(--sg-surfaceVariant);
+  font-family:inherit;font-size:12px;font-weight:500;line-height:1;color:var(--sg-onSurfaceVariant);
+  cursor:pointer;box-shadow:none}
+.msg .rx .e{font-size:17px;line-height:17px;display:block}
+.msg .rx .n{font-size:12px;font-weight:500;line-height:1;margin-inline-start:4px;color:var(--sg-onSurfaceVariant)}
+.msg .rx.mine{background:#B8BCC5}
+.msg .rx.more{cursor:default}
+html[data-theme="dark"] .msg .rx{border-color:var(--sg-surface)}
+html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}

@@ -2422,16 +2422,34 @@ const TICK_SVG = {
   }
   el.appendChild(t);
   if(!m.deletedAt && (m.reactions || []).length){
+    /* their pill row (ReactionsConversationView.setReactions/buildSortedReactionsList):
+       strongest first, never more than three, and the third carries the rest as "+N";
+       the count is only drawn when a pill stands for more than one person */
     const rb = document.createElement('div');
     rb.className = 'reacts';
-    m.reactions.forEach(r => {
+    const list = m.reactions.slice().sort((a, b) => (b.n || 0) - (a.n || 0));
+    let shown = list, extra = 0;
+    if(list.length > 3){ shown = list.slice(0, 2); extra = list.slice(2).reduce((n, r) => n + (r.n || 1), 0); }
+    const pill = (cls, html) => {
       const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'rx' + (r.mine ? ' mine' : '');
-      b.textContent = r.e + (r.n > 1 ? ' ' + r.n : '');
+      b.type = 'button'; b.className = 'rx' + cls; b.innerHTML = html;
+      return b;
+    };
+    shown.forEach(r => {
+      const b = pill(r.mine ? ' mine' : '',
+        '<span class="e">' + r.e + '</span>' + (r.n > 1 ? '<span class="n">' + r.n + '</span>' : ''));
       b.addEventListener('click', ev => { ev.stopPropagation(); react(m, r.e); });
       rb.appendChild(b);
     });
+    if(extra){
+      /* their third pill is the remainder as "+N". it is a plain badge here, not a button:
+         our reactions carry only a count, no list of who reacted, so there is nowhere for it
+         to lead and a control that leads nowhere is worse than a number. */
+      const more = document.createElement('span');
+      more.className = 'rx more';
+      more.innerHTML = '<span class="n">+' + extra + '</span>';
+      rb.appendChild(more);
+    }
     el.appendChild(rb);
   }
 }
