@@ -39,7 +39,7 @@ chat sets their theme.
 
 ## What is not here, and whose it is
 
-Sixteen files of their app module are referenced and deliberately left out.
+Seventy-one files of their app module are referenced and deliberately left out.
 Every one of them is another owner's or one of the user's exemptions:
 
 - `MainActivity.kt`, `PassphraseRequiredActivity.java`: the user's exemption
@@ -47,14 +47,17 @@ Every one of them is another owner's or one of the user's exemptions:
 - `components/ConversationItemThumbnail.kt`, `components/ThumbnailView.java`:
   the thumbnail group. The six `conversation_item_*thumbnail*.xml` layouts are
   here because the multimedia layouts inflate them.
-- `mediaoverview/MediaOverviewActivity.java`, `mediapreview/MediaIntentFactory.kt`,
-  `mediapreview/MediaPreviewCache.kt`: the media viewer group.
-- `mediasend/v2/stories/ChooseGroupStoryBottomSheet.kt`,
-  `mediasend/v2/stories/ChooseStoryTypeBottomSheet.kt`,
-  `mediasend/v2/stories/StoriesMultiselectForwardActivity.kt`: stories.
-- `components/settings/` (the DSL adapters, `AppSettingsActivity`, the Signal
-  login and two-factor verify activities): the settings tree and the account
-  screen.
+- `mediaviewer/MediaViewerActivity.kt`, `mediaoverview/MediaOverviewActivity.java`,
+  `mediapreview/MediaIntentFactory.kt`, `mediapreview/MediaPreviewCache.kt`: the
+  media viewer group.
+- the four `mediasend/v2/stories/` files and the twelve `stories/` files:
+  stories.
+- the nineteen `payments/` files and the twenty `components/settings/` files
+  (the DSL adapters, `AppSettingsActivity`, the subscription and donation
+  screens, the Signal login and two-factor verify activities): payments and the
+  settings tree.
+- `components/settings/conversation/ConversationSettingsNavigator.kt` and
+  `MuteUntilTimePickerBottomSheet.kt`: the peer profile group.
 
 Beyond their app module: their store layer (`attachments/`, `database/`,
 `recipients/`) is the store port's, and their `core:*`, `lib:*` and `feature:*`
