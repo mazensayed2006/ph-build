@@ -177,7 +177,6 @@
     <string name="TransferControlView__download_progress_s_s">%1$s/%2$s</string>
     <string name="TransferControlView__download">Download</string>
     <string name="TransferControlView__upload">Upload</string>
-    <string name="NetworkFailure__retry">Retry</string>
     <string name="ThumbnailView_Play_video_description">Play video</string>
     <string name="AssistantScreenSecurityTurnOffDialog__title">Turn off screen security?</string>
     <string name="AssistantScreenSecurityTurnOffDialog__body">If turned off, this may allow AI assistants such as Google Gemini to scan your content and use it for features that may not be private.</string>
