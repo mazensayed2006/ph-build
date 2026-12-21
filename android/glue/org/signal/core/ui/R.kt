@@ -71,6 +71,8 @@ object R {
         val signal_m3_toolbar_height = com.devicehealth.app.R.dimen.signal_m3_toolbar_height
     }
     object drawable {
+        val symbol_chat_24 = com.devicehealth.app.R.drawable.symbol_chat_24
+        val ic_chat_message_24 = com.devicehealth.app.R.drawable.ic_chat_message_24
         val app_icon_tutorial_apps_homescreen = com.devicehealth.app.R.drawable.app_icon_tutorial_apps_homescreen
         val app_icon_tutorial_notification = com.devicehealth.app.R.drawable.app_icon_tutorial_notification
         val change_number = com.devicehealth.app.R.drawable.change_number
