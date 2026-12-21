@@ -81,7 +81,6 @@ import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.settings.app.usernamelinks.main.UsernameQrScannerActivity
 import org.thoughtcrime.securesms.phonenumbers.PhoneNumberVisualTransformation
 import org.thoughtcrime.securesms.registration.ui.countrycode.Country
-import org.thoughtcrime.securesms.registration.ui.countrycode.CountryCodeSelectScreen
 import org.thoughtcrime.securesms.registration.ui.countrycode.CountryCodeState
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.signal.core.ui.R as CoreUiR
@@ -156,7 +155,7 @@ class FindByActivity : PassphraseRequiredActivity() {
                   }
                 },
                 onSelectCountryClick = {
-                  navController.navigate("select-country-prefix")
+                  // The country picker was removed on purpose with the registration screens.
                 },
                 onQrCodeScanClicked = {
                   qrScanLauncher.launch(Unit)
@@ -165,22 +164,7 @@ class FindByActivity : PassphraseRequiredActivity() {
             }
           }
 
-          composable("select-country-prefix") {
-            CountryCodeSelectScreen(
-              state = CountryCodeState(
-                query = state.query,
-                filteredList = state.filteredCountries,
-                countryList = state.supportedCountries
-              ),
-              title = stringResource(R.string.FindByActivity__select_country_code),
-              onSearch = { search -> viewModel.filterCountries(search) },
-              onDismissed = { navController.popBackStack() },
-              onClick = { country ->
-                viewModel.onCountrySelected(country)
-                navController.popBackStack()
-              }
-            )
-          }
+          // The country picker route was removed on purpose with the registration screens.
 
           dialog("invalid-entry") {
             val title = if (state.mode == FindByMode.USERNAME) {

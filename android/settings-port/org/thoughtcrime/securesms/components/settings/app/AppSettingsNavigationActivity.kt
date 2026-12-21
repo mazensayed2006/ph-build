@@ -45,7 +45,6 @@ import org.thoughtcrime.securesms.devicetransfer.olddevice.OldDeviceTransferActi
 import org.thoughtcrime.securesms.linkdevice.registerLinkDeviceRoutes
 import org.thoughtcrime.securesms.logsubmit.SubmitDebugLogActivity
 import org.thoughtcrime.securesms.main.EmptyDetailScreen
-import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.editprofile.registerEditProfileScreens
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.DynamicTheme
@@ -125,7 +124,6 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
 
   private fun tryLaunchActivity(route: AppSettingsRoute): Boolean {
     val intent = when (route) {
-      AppSettingsRoute.Payments -> Intent(this, PaymentsActivity::class.java)
       AppSettingsRoute.AppearanceRoute.Wallpaper -> ChatWallpaperActivity.Contract().createIntent(this, null)
       AppSettingsRoute.PrivacyRoute.BlockedUsers -> Intent(this, BlockedUsersActivity::class.java)
       AppSettingsRoute.AccountRoute.OldDeviceTransfer -> Intent(this, OldDeviceTransferActivity::class.java)

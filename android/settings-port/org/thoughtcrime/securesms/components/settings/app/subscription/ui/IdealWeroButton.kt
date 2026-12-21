@@ -27,10 +27,10 @@ fun IdealWeroButton(
     enabled = enabled,
     modifier = modifier,
     colors = ButtonColors(
-      containerColor = colorResource(org.signal.core.ui.R.color.signal_light_colorPrimaryContainer),
-      contentColor = colorResource(org.signal.core.ui.R.color.signal_light_colorOnPrimaryContainer),
-      disabledContainerColor = colorResource(org.signal.core.ui.R.color.signal_light_colorPrimaryContainer),
-      disabledContentColor = colorResource(org.signal.core.ui.R.color.signal_light_colorOnPrimaryContainer)
+      containerColor = colorResource(org.signal.core.ui.R.color.signal_colorPrimaryContainer),
+      contentColor = colorResource(org.signal.core.ui.R.color.signal_colorOnPrimaryContainer),
+      disabledContainerColor = colorResource(org.signal.core.ui.R.color.signal_colorPrimaryContainer),
+      disabledContentColor = colorResource(org.signal.core.ui.R.color.signal_colorOnPrimaryContainer)
     )
   ) {
     Image(

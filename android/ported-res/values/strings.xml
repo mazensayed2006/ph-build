@@ -2053,4 +2053,61 @@
     <string name="SignalConnectionsBottomSheet__accepting_a_message_request">Accepting a message request</string>
     <string name="SignalConnectionsBottomSheet__having_them_in_your_system_contacts">Having them in your phone contacts</string>
     <string name="SignalConnectionsBottomSheet__your_connections_can_see_your_name">Your connections can see your name and photo.</string>
+  <string name="AboutSheet__about">About</string>
+  <string name="AboutSheet__add_group_member_label">Add a member label</string>
+  <plurals name="AboutSheet__d_groups_in">
+  <item quantity="one">%1$d group in common</item>
+  <item quantity="other">%1$d groups in common</item>
+  </plurals>
+  <string name="AboutSheet__no_direct_message">No direct messages with %1$s</string>
+  <string name="AboutSheet__pending_message_request">Pending message request</string>
+  <string name="AboutSheet__profile_names_are_not_verified">Profile names are not verified</string>
+  <string name="AboutSheet__s_is_in_your_system_contacts">%1$s is in your phone contacts</string>
+  <string name="AboutSheet__signal_connection">Connection</string>
+  <string name="AboutSheet__user_set_display_name_and_profile_name">%1$s (%2$s)</string>
+  <string name="AboutSheet__verified">Verified</string>
+  <string name="AboutSheet__you">You</string>
+  <string name="AboutSheet__you_have_no_groups_in_common">No groups in common</string>
+  <string name="AccountSettingsFragment__to_add_this_method_confirm_its_you">To add this method, confirm it\'s you</string>
+  <string name="AccountSettingsFragment__to_delete_your_account_confirm_its_you">To delete your account, confirm it\'s you</string>
+  <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">To remove this method, confirm it\'s you</string>
+  <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">To view your Account Login, confirm it\'s you</string>
+  <string name="AccountSettingsFragment__unlock_to_add_two_factor_method">Unlock to add two-factor method</string>
+  <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Unlock to confirm it\'s you</string>
+  <string name="AccountSettingsFragment__unlock_to_remove_two_factor_method">Unlock to remove two-factor method</string>
+  <string name="AccountSettingsFragment__unlock_to_view_signal_login">Unlock to view Account Login</string>
+  <string name="AccountSettingsRepository__passkey">Passkey</string>
+  <string name="AdvancedPrivacySettingsFragment__sealed_sender_link">https://signal.org/blog/sealed-sender</string>
+  <string name="FindByActivity__enter_username_description">Enter a username followed by a dot and its set of numbers.</string>
+  <string name="FindByActivity__find_by_phone_number">Find by phone number</string>
+  <string name="FindByActivity__find_by_username">Find by username</string>
+  <string name="FindByActivity__invalid_phone_number">Invalid phone number</string>
+  <string name="FindByActivity__invalid_username">Invalid username</string>
+  <string name="FindByActivity__invite">Invite</string>
+  <string name="FindByActivity__invite_to_signal">Invite to this app</string>
+  <string name="FindByActivity__network_error_dialog">Encountered a network error. Try again later.</string>
+  <string name="FindByActivity__phone_number">Phone number</string>
+  <string name="FindByActivity__qr_scan_button">Scan QR code</string>
+  <string name="FindByActivity__s_is_not_a_signal_user">%1$s is not on this app. Please check the username and try again.</string>
+  <string name="FindByActivity__s_is_not_a_signal_user_would">%1$s is not on this app. Would you like to invite this number?</string>
+  <string name="FindByActivity__s_is_not_a_valid_phone_number">%1$s is not valid phone number. Try again with a valid phone number</string>
+  <string name="FindByActivity__s_is_not_a_valid_username">%1$s is not a valid username. Make sure you\'ve entered the complete username followed by its set of digits.</string>
+  <string name="FindByActivity__select_country_code">Select country code</string>
+  <string name="FindByActivity__username">Username</string>
+  <string name="FindByActivity__username_not_found">Username not found</string>
+  <string name="HiddenContactsScreen__search">Search</string>
+  <string name="NewConversationActivity__audio_call">Voice call</string>
+  <string name="NewConversationActivity__block">Block</string>
+  <string name="NewConversationActivity__delete">Delete</string>
+  <string name="NewConversationActivity__message">Message</string>
+  <string name="NewConversationActivity__video_call">Video call</string>
+  <plurals name="RecipientLookup_error__not_signal_users">
+  <item quantity="one">%1$s is not on this app</item>
+  <item quantity="other">%1$s are not on this app</item>
+  </plurals>
+  <string name="TotpRepository__authenticator">Authenticator</string>
+  <string name="preferences__incognito_keyboard_learn_more">https://support.signal.org/hc/articles/360055276112</string>
+  <string name="verify_display_fragment__link">https://support.signal.org/hc/articles/10223569377562</string>
+  <string name="support_center_url" translatable="false">https://support.signal.org/</string>
+  <string name="install_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/dl/</string>
 </resources>

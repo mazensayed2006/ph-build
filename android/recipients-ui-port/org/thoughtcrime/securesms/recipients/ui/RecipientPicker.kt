@@ -330,25 +330,7 @@ private suspend fun showItemContextMenu(
     )
     add(messageItem)
 
-    if (!recipient.isSelf && !recipient.isGroup && recipient.isRegistered) {
-      val voiceCallItem = ActionItem(
-        iconRes = if (contactDelete) CoreUiR.drawable.symbol_phone_24 else R.drawable.ic_phone_right_24,
-        title = context.getString(R.string.NewConversationActivity__audio_call),
-        tintRes = CoreUiR.color.signal_colorOnSurface,
-        action = { callbacks.onVoiceCall(recipient) }
-      )
-      add(voiceCallItem)
-    }
-
-    if (!recipient.isSelf && !recipient.isMmsGroup && recipient.isRegistered) {
-      val videoCallItem = ActionItem(
-        iconRes = if (contactDelete) CoreUiR.drawable.symbol_video_24 else R.drawable.ic_video_call_24,
-        title = context.getString(R.string.NewConversationActivity__video_call),
-        tintRes = CoreUiR.color.signal_colorOnSurface,
-        action = { callbacks.onVideoCall(recipient) }
-      )
-      add(videoCallItem)
-    }
+    // The voice and video call items were removed on purpose: this app has never placed a call.
 
     if (!recipient.isSelf && !recipient.isGroup) {
       val removeItem = ActionItem(
@@ -362,7 +344,7 @@ private suspend fun showItemContextMenu(
 
     if (!recipient.isSelf) {
       val blockItem = ActionItem(
-        iconRes = if (contactDelete) CoreUiR.drawable.symbol_block_24 else R.drawable.ic_block_tinted_24,
+        iconRes = CoreUiR.drawable.symbol_block_24,
         title = context.getString(R.string.NewConversationActivity__block),
         tintRes = CoreUiR.color.signal_colorError,
         action = { callbacks.onBlock(recipient) }
