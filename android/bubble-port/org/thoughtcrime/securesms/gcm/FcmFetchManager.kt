@@ -14,7 +14,7 @@ import org.signal.core.util.PendingIntentFlags.mutable
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
 import org.signal.remoteconfig.RemoteConfig
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.MessageFetchJob

@@ -19,7 +19,7 @@ import org.signal.core.util.getParcelableCompat
 import org.signal.core.util.money.FiatMoney
 import org.signal.donations.InAppPaymentType
 import org.signal.emoji.EmojiEventListener
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.InputAwareLayout
 import org.thoughtcrime.securesms.components.KeyboardAwareLinearLayout

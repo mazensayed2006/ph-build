@@ -26,7 +26,7 @@ import org.signal.core.ui.biometrics.BiometricDeviceLockContract
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.core.ui.viewModel
 import org.signal.core.util.logging.Log
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity

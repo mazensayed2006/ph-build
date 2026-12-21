@@ -13,7 +13,7 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.signal.core.util.logging.Log
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.dependencies.AppDependencies

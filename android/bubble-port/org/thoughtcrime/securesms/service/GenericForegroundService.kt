@@ -17,7 +17,7 @@ import org.signal.core.util.PendingIntentFlags.mutable
 import org.signal.core.util.UnableToStartException
 import org.signal.core.util.logging.Log
 import org.signal.network.util.Preconditions
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds

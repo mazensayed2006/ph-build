@@ -35,7 +35,7 @@ import org.signal.donations.InAppPaymentType
 import org.signal.uicomponents.recentmediarail.RecentMediaRailEvents
 import org.thoughtcrime.securesms.AvatarPreviewActivity
 import org.thoughtcrime.securesms.BlockUnblockDialog
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PushContactSelectionActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.badges.view.ViewBadgeBottomSheetDialogFragment

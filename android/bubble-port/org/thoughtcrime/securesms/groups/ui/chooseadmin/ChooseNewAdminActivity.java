@@ -15,7 +15,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import java.util.stream.Collectors;
 
-import org.thoughtcrime.securesms.MainActivity;
+import com.devicehealth.app.MainActivity;
 import org.thoughtcrime.securesms.PassphraseRequiredActivity;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.groups.BadGroupIdException;

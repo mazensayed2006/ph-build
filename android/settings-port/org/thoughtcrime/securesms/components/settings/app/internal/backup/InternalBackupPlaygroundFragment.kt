@@ -72,7 +72,7 @@ import org.signal.core.util.Base64
 import org.signal.core.util.Hex
 import org.signal.core.util.Util
 import org.signal.core.util.getLength
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.backup.isIdle
 import org.thoughtcrime.securesms.backup.toBackupCreationProgress
 import org.thoughtcrime.securesms.backup.v2.ArchiveRestoreProgress

@@ -576,7 +576,7 @@ class AppRegistrationNetworkController(
     val pendingIntent = android.app.PendingIntent.getActivity(
       context,
       0,
-      org.thoughtcrime.securesms.MainActivity.clearTop(context),
+      com.devicehealth.app.MainActivity.clearTop(context),
       org.signal.core.util.PendingIntentFlags.mutable()
     )
     val notificationData = org.signal.devicetransfer.DeviceToDeviceTransferService.TransferNotificationData(

@@ -14,7 +14,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 
 import org.signal.core.util.PendingIntentFlags;
-import org.thoughtcrime.securesms.MainActivity;
+import com.devicehealth.app.MainActivity;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.components.webrtc.v2.CallIntent;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;

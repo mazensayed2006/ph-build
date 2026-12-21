@@ -20,7 +20,7 @@ import org.signal.core.util.ServiceUtil
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
 import org.signal.emoji.EmojiStrings
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatarDrawable

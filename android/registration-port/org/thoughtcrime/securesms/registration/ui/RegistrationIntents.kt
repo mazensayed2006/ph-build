@@ -9,7 +9,7 @@ import android.content.Context
 import android.content.Intent
 import org.signal.registration.RegistrationActivity
 import org.signal.registration.RegistrationRoute
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 
 /**
  * Builds intents for launching the registration flow.

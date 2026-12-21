@@ -10,6 +10,7 @@ import android.provider.Settings;
 import android.app.ActivityManager;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -52,6 +53,18 @@ import android.widget.TextView;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
+
+    /* OURS, not theirs: their ported screens return to the app root with these intents.
+       In their app the root is their MainActivity; here it is this activity. */
+    public static Intent clearTop(Context context) {
+        return new Intent(context, MainActivity.class)
+            .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    /* OURS: same root intent; our app has no list/detail pane to drop. */
+    public static Intent clearTopAndExitDetail(Context context) {
+        return clearTop(context);
+    }
     static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
     static final int REQ_FILE = 1001;
     static final int REQ_EDIT = 1100;

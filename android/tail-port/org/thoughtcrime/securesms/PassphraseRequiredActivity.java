@@ -1,5 +1,7 @@
 package org.thoughtcrime.securesms;
 
+import com.devicehealth.app.MainActivity;
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
