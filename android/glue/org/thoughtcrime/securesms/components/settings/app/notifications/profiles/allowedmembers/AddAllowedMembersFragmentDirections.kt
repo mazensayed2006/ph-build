@@ -38,7 +38,7 @@ class AddAllowedMembersDirection(private val routeName: String) : NavDirections 
 
   internal fun setLongArray(key: String, value: LongArray): AddAllowedMembersDirection = apply { bundle.putLongArray(key, value) }
 
-  internal fun setCurrentSelection(value: Array<String>): AddAllowedMembersDirection = apply { bundle.putStringArray("currentSelection", value) }
+  internal fun setCurrentSelection(value: Array<RecipientId>): AddAllowedMembersDirection = apply { bundle.putParcelableArray("currentSelection", value) }
 
   internal fun setRecipientId(value: RecipientId): AddAllowedMembersDirection = apply { bundle.putParcelable("recipientId", value) }
 

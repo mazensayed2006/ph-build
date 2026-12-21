@@ -2109,14 +2109,10 @@
   <string name="preferences__incognito_keyboard_learn_more">https://support.signal.org/hc/articles/360055276112</string>
   <string name="verify_display_fragment__link">https://support.signal.org/hc/articles/10223569377562</string>
   <string name="support_center_url" translatable="false">https://support.signal.org/</string>
+  <string name="Invite__lets_switch_to_signal">Let\'s switch to this app: %1$s</string>
   <string name="install_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/dl/</string>
   <string name="SignalLoginViewDetailsScreen__no_password_manager_available">You don\'t have a password manager set up.</string>
   <string name="RecipientBottomSheet_add_to_a_group">Add to a group</string>
   <string name="RecipientBottomSheet_add_to_another_group">Add to another group</string>
   <string name="RecipientBottomSheet_unable_to_open_contacts">Can\'t find an app able to open contacts.</string>
-  <string name="donation_decline_code_error_url" translatable="false">https://support.signal.org/hc/articles/4408365318426#errors</string>
-  <string name="donate_url" translatable="false">https://signal.org/donate</string>
-  <string name="recovery_key_phishing_support_url" translatable="false">https://support.signal.org/hc/articles/9932566320410</string>
-  <string name="backup_support_url" translatable="false">https://support.signal.org/hc/articles/360007059752</string>
-  <string name="terms_and_privacy_policy_url" translatable="false">https://signal.org/legal</string>
 </resources>

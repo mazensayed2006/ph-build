@@ -31,7 +31,7 @@ class ConversationSettingsFragmentArgs private constructor(private val bundle: B
 
   class Builder(
     private val recipientId: RecipientId?,
-    private val groupId: GroupId.V2?,
+    private val groupId: GroupId?,
     private val callMessageIds: LongArray?,
     private val kind: ConversationSettingsKind
   ) {

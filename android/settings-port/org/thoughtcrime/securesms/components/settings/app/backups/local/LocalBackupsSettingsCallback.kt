@@ -147,7 +147,7 @@ class DefaultLocalBackupsSettingsCallback(
   }
 
   override fun onLearnMoreClick() {
-    CommunicationActions.openBrowserLink(activity, activity.getString(R.string.backup_support_url))
+    // No backup support article of ours exists, so the learn-more link is not opened.
   }
 
   override fun onTurnOffAndDeleteConfirmed() {

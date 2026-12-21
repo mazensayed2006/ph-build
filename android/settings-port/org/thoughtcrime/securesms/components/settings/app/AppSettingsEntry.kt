@@ -56,10 +56,10 @@ fun AppSettingsEntry(
     )
   }
 
-  val donateUrl = stringResource(R.string.donate_url)
   CollectActions(viewModel.actions) { action ->
     when (action) {
-      AppSettingsAction.OpenDonateUrl -> CommunicationActions.openBrowserLink(context, donateUrl)
+      // Donations were removed on purpose with the payment screens, so the link is not opened.
+      AppSettingsAction.OpenDonateUrl -> Unit
     }
   }
 

@@ -42,7 +42,6 @@ fun SettingsSignalLoginDetailsEntry(parentEventEmitter: (AppSettingsNavigationEv
   val context = LocalContext.current
   val activity = requireNotNull(LocalActivity.current)
   val scope = rememberCoroutineScope()
-  val supportUrl = stringResource(R.string.recovery_key_phishing_support_url)
   val viewModel: SettingsSignalLoginDetailsViewModel = viewModel {
     SettingsSignalLoginDetailsViewModel(
       parentEventEmitter = parentEventEmitter,
@@ -83,7 +82,8 @@ fun SettingsSignalLoginDetailsEntry(parentEventEmitter: (AppSettingsNavigationEv
         )
       }
       SignalLoginViewDetailsAction.LaunchSaveAsPdf -> savePdfLauncher.launch(SignalLoginPdfRenderer.suggestedFileName(context))
-      SignalLoginViewDetailsAction.OpenDoNotShareLearnMoreArticle -> CommunicationActions.openBrowserLink(context, supportUrl)
+      // No support article of ours exists, so the learn-more link is not opened.
+      SignalLoginViewDetailsAction.OpenDoNotShareLearnMoreArticle -> Unit
       is SignalLoginViewDetailsAction.CopyTextToClipboard -> Util.copyToClipboardSensitive(context, action.text)
       SignalLoginViewDetailsAction.NavigateBack,
       SignalLoginViewDetailsAction.ShowNoPasswordManagerAvailable -> error("Handled by the view model, never sent as an action: $action")

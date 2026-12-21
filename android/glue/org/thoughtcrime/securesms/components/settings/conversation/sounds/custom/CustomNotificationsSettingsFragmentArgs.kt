@@ -12,7 +12,7 @@ import org.signal.core.models.recipients.RecipientId
 
 class CustomNotificationsSettingsFragmentArgs private constructor(private val bundle: Bundle) {
 
-  val recipientId: RecipientId? get() = bundle.getParcelable("recipientId") as? RecipientId
+  val recipientId: RecipientId get() = bundle.getParcelable("recipientId") as RecipientId
 
   companion object {
     @JvmStatic

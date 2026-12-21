@@ -43,7 +43,7 @@ class NotificationProfileDetailsDirection(private val routeName: String) : NavDi
 
   internal fun setProfileId(value: Long): NotificationProfileDetailsDirection = apply { bundle.putLong("profileId", value) }
 
-  internal fun setCurrentSelection(value: Array<String>): NotificationProfileDetailsDirection = apply { bundle.putStringArray("currentSelection", value) }
+  internal fun setCurrentSelection(value: Array<RecipientId>): NotificationProfileDetailsDirection = apply { bundle.putParcelableArray("currentSelection", value) }
 
   internal fun setRecipientId(value: RecipientId): NotificationProfileDetailsDirection = apply { bundle.putParcelable("recipientId", value) }
 

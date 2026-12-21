@@ -13,7 +13,8 @@ import org.signal.core.models.recipients.RecipientId
 class SelectRecipientsFragmentArgs private constructor(private val bundle: Bundle) {
 
   val profileId: Long get() = bundle.getLong("profileId")
-  val currentSelection: Array<String>? get() = bundle.getStringArray("currentSelection")
+  val currentSelection: Array<RecipientId>?
+    get() = bundle.getParcelableArray("currentSelection")?.map { it as RecipientId }?.toTypedArray()
 
   companion object {
     @JvmStatic

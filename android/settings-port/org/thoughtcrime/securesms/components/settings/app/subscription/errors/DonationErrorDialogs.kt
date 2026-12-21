@@ -105,7 +105,7 @@ object DonationErrorDialogs {
       return DonationErrorParams.ErrorAction(
         label = R.string.DeclineCode__learn_more,
         action = {
-          CommunicationActions.openBrowserLink(context, context.getString(R.string.donation_decline_code_error_url))
+          // No decline-code article of ours exists, so the link is not opened.
         }
       )
     }
