@@ -14,4 +14,5 @@
 <dimen name="signal_m3_large_button_height">44sp</dimen>
 <dimen name="transfer_item_spacing">24dp</dimen>
 <dimen name="transfer_top_padding">64dp</dimen>
+    <dimen name="reaction_scrubber_width">320dp</dimen>
 </resources>
