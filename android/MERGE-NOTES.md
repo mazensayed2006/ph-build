@@ -278,3 +278,22 @@ He read what the ported tree talks to and decided to build the bridge. The order
 
 Before any bridge code: write down the shape of the Worker API and the Turso schema. Everything after
 depends on that mapping being right, so it is the first deliverable and it is worth doing properly.
+
+## The bridge, settled (his answers)
+
+Four decisions, in his terms, and they are decisions rather than plans:
+
+1. **No new crypto, and none of theirs rewritten.** Our server speaks their client's API shape. Their client-side crypto is left exactly as it is; the server stores and serves key material and ciphertext and nothing more. The rule behind it is the old one: never write your own crypto, and never take apart a working one.
+2. **History is expendable.** The 1,791 messages are not migrated and there is no dual read. The native app starts with an empty local store and pulls from our server. That removes the store-mapping job - the piece that was going to be the expensive one - and leaves the message-model mapping as a one-way job.
+3. **The web app stays untouched, and it is the disguise.** The native build is an addition, not a replacement. Nothing in the web path changes because of the bridge.
+4. **Size and upstream drift are not priorities.** It has to work, on this version, for as long as it lasts. Do not spend effort chasing their future releases.
+
+The shape, in one line: their client, our server, no history, web untouched.
+
+### What that makes the first real step
+
+The order above still holds - package first, then one message, then the three pieces - but the middle step is now small enough to be a single piece of work:
+
+1. Write the Worker API shape and the Turso schema down before any bridge code: one `messages` table keyed by conversation, carrying sender, ciphertext, timestamp and whatever envelope fields their client already sends, plus the key-material rows their client expects to fetch.
+2. Send exactly one message from a ported native screen to that endpoint, and read it back from the endpoint. No history, no dual read, no store mapping - the empty local store is correct by design, not a gap.
+3. Only when that one message round-trips: the full bridge, in the three pieces already listed.
