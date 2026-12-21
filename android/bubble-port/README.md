@@ -39,15 +39,26 @@ chat sets their theme.
 
 ## What is not here, and whose it is
 
-- `MainActivity`, `PassphraseRequiredActivity`: the user's exemption (the app's
-  own entry point and lock screen stay ours).
-- `mediaviewer/`, `mediaoverview/`, `mediapreview/`: the media viewer group.
+Sixteen files of their app module are referenced and deliberately left out.
+Every one of them is another owner's or one of the user's exemptions:
+
+- `MainActivity.kt`, `PassphraseRequiredActivity.java`: the user's exemption
+  (the app's own entry point and lock screen stay ours).
 - `components/ConversationItemThumbnail.kt`, `components/ThumbnailView.java`:
   the thumbnail group. The six `conversation_item_*thumbnail*.xml` layouts are
   here because the multimedia layouts inflate them.
-- `components/settings/`, `stories/`, `payments/`: excluded by the user.
-- Their store layer (`attachments/`, `database/`, `recipients/`): the store port.
-- Their `core:*`, `lib:*` and `feature:*` modules: taken as modules, not files.
+- `mediaoverview/MediaOverviewActivity.java`, `mediapreview/MediaIntentFactory.kt`,
+  `mediapreview/MediaPreviewCache.kt`: the media viewer group.
+- `mediasend/v2/stories/ChooseGroupStoryBottomSheet.kt`,
+  `mediasend/v2/stories/ChooseStoryTypeBottomSheet.kt`,
+  `mediasend/v2/stories/StoriesMultiselectForwardActivity.kt`: stories.
+- `components/settings/` (the DSL adapters, `AppSettingsActivity`, the Signal
+  login and two-factor verify activities): the settings tree and the account
+  screen.
+
+Beyond their app module: their store layer (`attachments/`, `database/`,
+`recipients/`) is the store port's, and their `core:*`, `lib:*` and `feature:*`
+modules are taken as modules rather than as files.
 
 ## What the merge needs
 
