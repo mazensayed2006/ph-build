@@ -17,8 +17,8 @@ import org.thoughtcrime.securesms.components.AvatarImageView
 import org.thoughtcrime.securesms.components.DeliveryStatusView
 import org.thoughtcrime.securesms.components.ExpirationTimerView
 import org.thoughtcrime.securesms.components.emoji.EmojiTextView
-import org.thoughtcrime.securesms.databinding.V2ConversationItemTextOnlyIncomingBinding
-import org.thoughtcrime.securesms.databinding.V2ConversationItemTextOnlyOutgoingBinding
+import com.devicehealth.app.databinding.V2ConversationItemTextOnlyIncomingBinding
+import com.devicehealth.app.databinding.V2ConversationItemTextOnlyOutgoingBinding
 import org.thoughtcrime.securesms.reactions.ReactionsConversationView
 
 /**

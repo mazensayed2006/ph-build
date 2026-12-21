@@ -3,7 +3,7 @@ package org.thoughtcrime.securesms.components.settings.app.subscription.donate
 import com.google.android.material.button.MaterialButton
 import org.signal.donations.InAppPaymentType
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.databinding.DonationPillToggleBinding
+import com.devicehealth.app.databinding.DonationPillToggleBinding
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingFactory
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingViewHolder
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingAdapter

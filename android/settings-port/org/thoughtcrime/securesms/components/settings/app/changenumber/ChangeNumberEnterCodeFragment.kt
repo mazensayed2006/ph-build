@@ -24,7 +24,7 @@ import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.ViewBinderDelegate
 import org.thoughtcrime.securesms.components.settings.app.changenumber.ChangeNumberUtil.changeNumberSuccess
 import org.thoughtcrime.securesms.components.settings.insetForSafeAreaWithKeyboard
-import org.thoughtcrime.securesms.databinding.FragmentChangeNumberEnterCodeBinding
+import com.devicehealth.app.databinding.FragmentChangeNumberEnterCodeBinding
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.registration.data.RegistrationRepository
 import org.thoughtcrime.securesms.registration.data.network.RegistrationResult

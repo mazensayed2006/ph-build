@@ -17,7 +17,7 @@ import org.signal.core.ui.FixedRoundedCornerBottomSheetDialogFragment
 import org.signal.core.util.concurrent.LifecycleDisposable
 import org.signal.core.util.logging.Log
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.databinding.PromptBatterySaverBottomSheetBinding
+import com.devicehealth.app.databinding.PromptBatterySaverBottomSheetBinding
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.DeviceSpecificNotificationConfig
 import org.thoughtcrime.securesms.util.LocalMetrics

@@ -243,7 +243,7 @@ Their code, 12 gaps:
 | `org.thoughtcrime.securesms.BuildConfig` | `bubble-port`'s `Badges.kt` | glue file, on `wire/stack` only, and missing `BADGE_STATIC_ROOT`'s value |
 | `org.signal.core.ui.R` | 3 files | glue file, on `wire/stack` only, missing the two names above |
 | `org.thoughtcrime.securesms.database.model.databaseprotos.{BadgeList, GiftBadge, InAppPaymentData}` | `Badges`, `GiftBadgeModel`, `Gifts`, `BadgeDisplay112`, `GiftFlowRepository`, `ViewReceivedGiftViewModel` | generated from their database protos; arrive with the wire/database build |
-| `org.thoughtcrime.securesms.databinding.SubscriptionPreferenceBinding` | `gifts/flow/GiftRowItem.kt` | view binding generated from layout `subscription_flow_badge_preview_preference.xml`, which the res stage carries |
+| `com.devicehealth.app.databinding.SubscriptionPreferenceBinding` | `gifts/flow/GiftRowItem.kt` | view binding generated from layout `subscription_flow_badge_preview_preference.xml`, which the res stage carries |
 
 Libraries the 35 files import: `io.reactivex.rxjava3` (11), `com.bumptech.glide` (11),
 `kotlinx-coroutines` (3), `kotlinx-parcelize` (1), `kotlinx-serialization` (1), `okhttp3` (1),

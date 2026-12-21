@@ -19,7 +19,7 @@ import org.signal.core.util.getParcelableCompat
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.ViewBinderDelegate
 import org.thoughtcrime.securesms.components.settings.insetForSafeAreaWithKeyboard
-import org.thoughtcrime.securesms.databinding.FragmentChangeNumberEnterPhoneNumberBinding
+import com.devicehealth.app.databinding.FragmentChangeNumberEnterPhoneNumberBinding
 import org.thoughtcrime.securesms.registration.ui.countrycode.Country
 import org.thoughtcrime.securesms.registration.util.ChangeNumberInputController
 import org.thoughtcrime.securesms.util.Dialogs

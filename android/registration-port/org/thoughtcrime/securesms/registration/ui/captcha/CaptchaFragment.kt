@@ -15,7 +15,7 @@ import org.signal.core.ui.logging.LoggingFragment
 import org.thoughtcrime.securesms.BuildConfig
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.ViewBinderDelegate
-import org.thoughtcrime.securesms.databinding.FragmentRegistrationCaptchaBinding
+import com.devicehealth.app.databinding.FragmentRegistrationCaptchaBinding
 import org.thoughtcrime.securesms.registration.fragments.RegistrationConstants
 import org.thoughtcrime.securesms.util.SystemWindowInsetsSetter
 

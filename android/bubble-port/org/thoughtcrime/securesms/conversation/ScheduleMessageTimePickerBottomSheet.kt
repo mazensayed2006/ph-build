@@ -20,7 +20,7 @@ import org.signal.core.util.toLocalDateTime
 import org.signal.core.util.toMillis
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.ViewBinderDelegate
-import org.thoughtcrime.securesms.databinding.ScheduleMessageTimePickerBottomSheetBinding
+import com.devicehealth.app.databinding.ScheduleMessageTimePickerBottomSheetBinding
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.formatHours
 import org.thoughtcrime.securesms.util.fragments.findListener

@@ -287,8 +287,8 @@ import org.thoughtcrime.securesms.database.model.Quote
 import org.thoughtcrime.securesms.database.model.StickerPackId
 import org.thoughtcrime.securesms.database.model.StickerPackKey
 import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList
-import org.thoughtcrime.securesms.databinding.V2ConversationBackgroundBinding
-import org.thoughtcrime.securesms.databinding.V2ConversationFragmentBinding
+import com.devicehealth.app.databinding.V2ConversationBackgroundBinding
+import com.devicehealth.app.databinding.V2ConversationFragmentBinding
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.events.GroupCallPeekEvent
 import org.thoughtcrime.securesms.giph.mp4.GiphyMp4SaveResult

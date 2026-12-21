@@ -21,7 +21,7 @@ import org.signal.core.util.DeviceProperties
 import org.signal.core.util.concurrent.LifecycleDisposable
 import org.signal.core.util.logging.Log
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.databinding.PromptLogsBottomSheetBinding
+import com.devicehealth.app.databinding.PromptLogsBottomSheetBinding
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.SlowNotificationHeuristics

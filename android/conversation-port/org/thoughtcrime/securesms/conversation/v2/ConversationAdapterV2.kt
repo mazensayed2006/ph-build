@@ -49,10 +49,10 @@ import org.thoughtcrime.securesms.conversation.v2.items.V2Payload
 import org.thoughtcrime.securesms.conversation.v2.items.bridge
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.MessageRecord
-import org.thoughtcrime.securesms.databinding.V2ConversationItemMediaIncomingBinding
-import org.thoughtcrime.securesms.databinding.V2ConversationItemMediaOutgoingBinding
-import org.thoughtcrime.securesms.databinding.V2ConversationItemTextOnlyIncomingBinding
-import org.thoughtcrime.securesms.databinding.V2ConversationItemTextOnlyOutgoingBinding
+import com.devicehealth.app.databinding.V2ConversationItemMediaIncomingBinding
+import com.devicehealth.app.databinding.V2ConversationItemMediaOutgoingBinding
+import com.devicehealth.app.databinding.V2ConversationItemTextOnlyIncomingBinding
+import com.devicehealth.app.databinding.V2ConversationItemTextOnlyOutgoingBinding
 import org.thoughtcrime.securesms.jobs.AvatarGroupsV2DownloadJob
 import org.thoughtcrime.securesms.jobs.RetrieveProfileAvatarJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
