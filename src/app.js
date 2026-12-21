@@ -10592,7 +10592,41 @@ async function openManage(){
     $('#mngErr').classList.remove('hidden');
   }
 }
-$('#manageBtn').addEventListener('click', openManage);
+/* the pencil on his profile edits the two things he named — the display name that shows in the
+   chat and the username — and nothing else. the password block below stays where it is. */
+async function openPeerSheet(){
+  const sh = $('#peerSheet'); if(!sh) return;
+  const err = $('#peerEditErr'); if(err) err.classList.add('hidden');
+  if(!mngPeer){ try { const r = await api('/api/manage/peer'); mngPeer = r.peer; } catch(e){} }
+  const nm = $('#peerEditName'), un = $('#peerEditUser');
+  if(nm) nm.value = (mngPeer && mngPeer.displayName) || '';
+  if(un) un.value = (mngPeer && mngPeer.username) || '';
+  sh.classList.remove('hidden');
+}
+$('#profEdit') && $('#profEdit').addEventListener('click', openPeerSheet);
+$('#peerSheetClose') && $('#peerSheetClose').addEventListener('click', () => $('#peerSheet').classList.add('hidden'));
+$('#peerEditSave') && $('#peerEditSave').addEventListener('click', async () => {
+  const err = $('#peerEditErr'); if(err) err.classList.add('hidden');
+  const nm = ($('#peerEditName') && $('#peerEditName').value.trim()) || '';
+  const un = (($('#peerEditUser') && $('#peerEditUser').value.trim()) || '').toLowerCase();
+  const body = {};
+  if(nm && (!mngPeer || nm !== (mngPeer.displayName || ''))) body.displayName = nm;
+  if(un && (!mngPeer || un !== (mngPeer.username || ''))) body.newUsername = un;
+  if(!Object.keys(body).length){ toast(L('مفيش تغيير','Nothing changed')); return; }
+  const btn = $('#peerEditSave'); btn.disabled = true;
+  try {
+    const r = await api('/api/manage/peer', {method:'POST', json:true, body: body});
+    mngPeer = r.peer;
+    const p = $('#profName'); if(p) p.textContent = mngPeer.displayName || mngPeer.username || '—';
+    const u = $('#profUser'); if(u) u.textContent = mngPeer.username ? '@' + mngPeer.username : '—';
+    if(state.peer){ state.peer.displayName = mngPeer.displayName; state.peer.username = mngPeer.username; }
+    const cp = $('#chatPeer'); if(cp) cp.textContent = mngPeer.displayName || '';
+    $('#peerSheet').classList.add('hidden');
+    toast(L('تم الحفظ','Saved'));
+  } catch(e){
+    if(err){ err.textContent = e.message || L('تعذّر الحفظ','Could not save'); err.classList.remove('hidden'); }
+  } finally { btn.disabled = false; }
+});
 /* routed through the same back stack as the system back gesture (see window.phBack) */
 $('#profMsg').addEventListener('click', () => { closeViewer(); show('chat'); });
 $('#profMute').addEventListener('click', () => {

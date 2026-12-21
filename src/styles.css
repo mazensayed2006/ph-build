@@ -1459,3 +1459,11 @@ html[data-theme="light"] .schedbar{background:#fff}
 .ftuxbody{margin:12px 24px 0;text-align:center;font-size:14px;line-height:1.4;color:var(--wa-sub,#8A8A8A)}
 .ftuxok{display:block;margin:24px auto 24px;background:var(--wa-acc,#2C6BED);color:var(--wa-acc-txt,#fff);
   border:0;border-radius:20px;padding:10px 26px;font:inherit;font-size:15px;font-weight:600}
+
+/* the password block on his profile keeps the card padding it had on the manage page, so the
+   «كلمة مرور الحساب» label is not clipped by the card edge */
+.pwblock{margin:0 14px 12px}
+.pwcard{padding:14px 16px;margin:0 0 10px;display:flex;flex-direction:column;gap:14px}
+/* the pencil that replaced the settings row, over the avatar */
+.profhead{position:relative}
+.profedit{position:absolute;top:14px;left:14px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--muted)}

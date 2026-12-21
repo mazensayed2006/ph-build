@@ -411,6 +411,9 @@
     </header>
     <main class="wrap profwrap">
       <div class="profhead">
+        <button class="profedit" id="profEdit" aria-label="تعديل">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>
+        </button>
         <div class="profav" id="profAv">م</div>
         <b class="profname" id="profName">—</b>
         <small class="profseen" id="profSeen">—</small>
@@ -432,8 +435,8 @@
           <svg class="profcopy" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M6 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg>
         </button>
       </div>
-      <div id="profPwBlock" class="hidden">
-      <div class="card profcard">
+      <div id="profPwBlock" class="pwblock hidden">
+      <div class="card pwcard">
         <label class="field"><span>كلمة مرور الحساب</span>
           <div class="pwwrap">
             <input id="mngCurPass" type="password" readonly autocomplete="off" spellcheck="false" dir="ltr">
@@ -443,7 +446,7 @@
         </label>
         <div class="hint" id="mngPwHint"></div>
       </div>
-      <div class="card profcard">
+      <div class="card pwcard">
         <label class="field"><span>كلمة مرور جديدة</span>
           <div class="pwwrap">
             <input id="mngPass" type="password" autocomplete="new-password" dir="ltr">
@@ -483,6 +486,18 @@
 
   <!-- ============ SHEET ============ -->
   <input type="date" id="jumpDate" class="jumpdate" aria-hidden="true" tabindex="-1">
+  <!-- the pencil on his profile: the two fields he named, nothing else -->
+  <div class="sheet hidden" id="peerSheet">
+    <div class="sheet-in">
+      <div class="sheet-head"><b>تعديل بيانات الطرف التاني</b><button class="iconbtn" id="peerSheetClose">✕</button></div>
+      <div class="card mgcard" style="margin:12px 0 0">
+        <label class="field"><span>الاسم الظاهر</span><input id="peerEditName" type="text" autocomplete="off"></label>
+        <label class="field"><span>اسم المستخدم</span><input id="peerEditUser" type="text" autocomplete="off" spellcheck="false" dir="ltr"></label>
+      </div>
+      <div class="errline hidden" id="peerEditErr"></div>
+      <button class="btn primary" id="peerEditSave">حفظ</button>
+    </div>
+  </div>
   <div class="sheet hidden" id="sheet">
     <div class="sheet-in">
       <div class="sheet-head"><b>الإعدادات</b><button class="iconbtn" id="sheetClose">✕</button></div>
@@ -499,7 +514,6 @@
         <button class="srow" id="storeBtn"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="slabel">المساحة والتخزين</span><span class="svalue" id="storeVal">—</span><span class="chev">›</span></button>
         <button class="srow" id="jumpRow"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8.5 14.5h3"/></svg></span><span class="slabel">القفز لتاريخ</span><span class="chev">›</span></button>
         <button class="srow" id="dispBtn"><span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c1-1.6 5-1.6 6 0M15 10h4M15 13h3"/></svg></span><span class="slabel">تغيير الاسم الظاهر</span><span class="chev">›</span></button>
-        <button class="srow hidden" id="manageBtn"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.2"/><path d="M3.5 19c0-3.1 2.7-4.8 6-4.8 1.1 0 2.1.2 2.9.6"/><circle cx="17.5" cy="16.5" r="2.4"/><path d="M17.5 12.9v1.2M17.5 18.9v1.2M21.1 16.5h-1.2M15.1 16.5h-1.2"/></svg></span><span class="slabel">إدارة حساب الطرف الآخر</span><span class="chev">›</span></button>
         <button class="srow" id="userBtn"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 12v1.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.6 7.2"/></svg></span><span class="slabel">تغيير اسم المستخدم</span><span class="chev">›</span></button>
         <button class="srow" id="passBtn"><span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/></svg></span><span class="slabel">تغيير كلمة المرور</span><span class="chev">›</span></button>
         <button class="srow danger hidden" id="clearAllBtn"><span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/></svg></span><span class="slabel">مسح كل الشاتات</span><span class="chev">›</span></button>
