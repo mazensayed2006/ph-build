@@ -4594,7 +4594,7 @@ function attSendMedia(item){
   if(kind === 'image' && br && typeof br.stageMedia === 'function'){
     let u = '';
     try { u = br.stageMedia(item.id, item.mime) || ''; } catch(e){ u = ''; }
-    if(u){ try { closeAttach(); } catch(e){} try { edOpen(u, null, 'image'); } catch(e){} return; }
+    if(u){ try { closeAttach(); } catch(e){} try { window.__phQueueOpening = 1; edOpen(u, null, 'image'); edQueue = [{url: u, id: item.id, mime: item.mime, kind: 'image', edit: null}]; edIdx = 0; edQueuePaint(); } catch(e){} finally { window.__phQueueOpening = 0; } return; }
   }
   if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
   const sp = document.createElement('span'); sp.className = 'amspin'; sp.textContent = '…'; tile.appendChild(sp);
@@ -5139,6 +5139,7 @@ function edOpen(url, key, kind){
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const hd = $('#edHd'); if(hd) hd.classList.remove('on');
   $('#editor').classList.remove('hidden');
+  try { if(!window.__phQueueOpening){ edQueue = []; edIdx = 0; edQueuePaint(); } } catch(e){}
   try { edSetTool(null); } catch(e){}
   phEdPush();
   edBuildFilterBar();
@@ -5157,6 +5158,116 @@ function edOpen(url, key, kind){
   };
   img.onerror = () => { toast(L('تعذّر فتح الصورة','Could not open the image')); edClose(); };
   img.src = url;
+}
+/* ---------- the editor carries every picked item, one page each ----------
+   Signal's media send flow opens the editor on the whole selection and pages between the items
+   (feature/media-send/.../screens/edit/MediaEditScreen.kt:246-260, one pager page per
+   SelectedMedia, each with its own EditorState; the dots under it are the pager's indicator). edits
+   are kept per item, and nothing is uploaded until send. */
+let edQueue = [];       /* [{url, id, mime, kind, edit}] */
+let edIdx = 0;
+function edSnapEdit(){
+  return {strokes: (ed.strokes || []).map(st => ({...st, points: st.points.slice()})), items: (ed.items || []).slice(),
+          rot: ed.rot || 0, crop: ed.crop || 0, filter: ed.filter || 'none'};
+}
+function edApplyEdit(st){
+  ed.strokes = (st && st.strokes) ? st.strokes : [];
+  ed.items = (st && st.items) ? st.items : [];
+  ed.rot = (st && st.rot) || 0; ed.crop = (st && st.crop) || 0; ed.filter = (st && st.filter) || 'none';
+}
+function edQueuePaint(){
+  const box = $('#edDots');
+  if(!box) return;
+  if(edQueue.length < 2){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  box.innerHTML = '';
+  edQueue.forEach((_, i) => {
+    const d = document.createElement('i');
+    if(i === edIdx) d.className = 'on';
+    box.appendChild(d);
+  });
+}
+function edQueueGo(i){
+  if(i < 0 || i >= edQueue.length || i === edIdx) return;
+  edQueue[edIdx].edit = edSnapEdit();
+  edIdx = i;
+  const it = edQueue[i];
+  window.__phQueueOpening = 1;
+  try { edOpen(it.url, null, 'image'); } finally { window.__phQueueOpening = 0; }
+  edApplyEdit(it.edit);
+  try { edBuildBase(); edRender(); } catch(e){}
+  edQueuePaint();
+}
+/* a hook so the queue can be exercised without the phone bridge (browser checks only) */
+window.__phQueueUrls = function(urls){
+  edQueue = (urls || []).map(u => ({url: u, kind: 'image', edit: null}));
+  edIdx = 0;
+  window.__phQueueOpening = 1;
+  try { edOpen(edQueue[0].url, null, 'image'); } finally { window.__phQueueOpening = 0; }
+  edQueuePaint();
+  return edQueue.length;
+};
+function edOpenQueue(list){
+  const br = window.PhoneHealthBridge;
+  const items = [];
+  (list || []).forEach(it => {
+    if(galKind(it.mime) !== 'image') return;                 /* videos keep their own trim screen */
+    let u = '';
+    try { u = (br && typeof br.stageMedia === 'function') ? (br.stageMedia(it.id, it.mime) || '') : ''; } catch(e){ u = ''; }
+    if(u) items.push({url: u, id: it.id, mime: it.mime, kind: 'image', edit: null});
+  });
+  if(!items.length) return false;
+  edQueue = items; edIdx = 0;
+  edOpen(items[0].url, null, 'image');
+  edQueuePaint();
+  return true;
+}
+/* a swipe across the picture turns the page, unless a tool is armed - then the swipe is a stroke */
+function edQueueSwipe(){
+  const wrap = $('#edWrap');
+  if(!wrap) return;
+  let x0 = null, y0 = null, moved = false;
+  wrap.addEventListener('pointerdown', e => { if(ed.tool) return; x0 = e.clientX; y0 = e.clientY; moved = false; }, {passive: true});
+  wrap.addEventListener('pointermove', e => {
+    if(x0 === null || ed.tool) return;
+    if(Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) moved = true;
+  }, {passive: true});
+  wrap.addEventListener('pointerup', e => {
+    if(x0 === null || ed.tool){ x0 = null; return; }
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    x0 = null;
+    if(!moved || Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
+    edQueueGo(dx < 0 ? edIdx + 1 : edIdx - 1);
+  });
+}
+try { edQueueSwipe(); } catch(e){}
+/* the editor's send: everything in the queue goes out now, each item with its own edits, the caption
+   on the first one. this is the button that had no handler at all - the editor could not send. */
+async function edSendAll(){
+  const cap = (($('#edCaption') && $('#edCaption').value) || '').trim();
+  if(edQueue.length){
+    edQueue[edIdx].edit = edSnapEdit();
+    const list = edQueue.slice();
+    const at = edIdx;
+    edClose();
+    for(let i = 0; i < list.length; i++){
+      const it = list[i];
+      if(i !== at){
+        window.__phQueueOpening = 1;
+        try { edOpen(it.url, null, 'image'); } finally { window.__phQueueOpening = 0; }
+        edApplyEdit(it.edit);
+        try { edBuildBase(); edRender(); } catch(e){}
+        await new Promise(r => setTimeout(r, 60));
+      }
+      const blob = await edBlob();
+      await edSendBlob(blob, i === 0 ? cap : '');
+    }
+    edClose();
+    return;
+  }
+  const blob = await edBlob();
+  edClose();
+  await edSendBlob(blob, cap);
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
@@ -5494,6 +5605,7 @@ $('#edHd') && $('#edHd').addEventListener('click', () => {
   ed.hd = !ed.hd;
   const hdb = $('#edHd'); if(hdb) hdb.classList.toggle('on', ed.hd);
 });
+$('#edSend') && $('#edSend').addEventListener('click', () => { edSendAll().catch(() => toast(L('تعذّر الإرسال','Could not send'))); });
 $('#edSave').addEventListener('click', async () => {
   try {
     const blob = await edBlob();
@@ -6489,7 +6601,15 @@ $('#galNext') && $('#galNext').addEventListener('click', () => {
   galSel = [];
   closeGallery();
   galSelMode = false;
-  if(!br || typeof br.uploadMedia !== 'function' || !list.length) return;
+  if(!list.length) return;
+  /* the selection goes into the editor, one page per picture, and nothing is uploaded here:
+     Signal's confirm hands SelectedMedia to the send flow (MediaSendFlowActivityContract.kt:161,169)
+     and the upload happens on send. */
+  window.__phQueueOpening = 1;
+  try { if(edOpenQueue(list)) return; } catch(e){}
+  finally { window.__phQueueOpening = 0; }
+  /* nothing could be staged (no bridge): fall back to the old upload path */
+  if(!br || typeof br.uploadMedia !== 'function') return;
   list.forEach((item, i) => setTimeout(() => {
     try {
       galPending = {kind: galKind(item.mime), mime: item.mime, name: item.name};
@@ -6625,7 +6745,10 @@ async function upChunked(blob, type, onProg){
   const parts = Math.max(1, Math.ceil(size / chunk));
   let sent = 0;
   const t0 = Date.now();
-  for(let i = 0; i < parts; i++){
+  /* pieces go up two at a time instead of one after another: the wait was the sum of the round
+     trips, not the bytes. each piece still retries on its own, and a failure fails the upload so
+     the caller can retry it with the file intact. */
+  const put = async i => {
     const slice = blob.slice(i * chunk, Math.min(size, (i + 1) * chunk));
     let tries = 0;
     for(;;){
@@ -6645,7 +6768,17 @@ async function upChunked(blob, type, onProg){
     }
     sent += slice.size;
     if(onProg) onProg(sent, size, (Date.now() - t0) / 1000);
-  }
+  };
+  const CONC = 2;
+  let next = 0, failed = null;
+  const worker = async () => {
+    while(next < parts && !failed){
+      const i = next++;
+      try { await put(i); } catch(e){ failed = e; }
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(CONC, parts)}, worker));
+  if(failed) throw failed;
   return await api('/api/up/done', {method: 'POST', json: true, body: {id: init.id, parts: parts, type: type}});
 }
 

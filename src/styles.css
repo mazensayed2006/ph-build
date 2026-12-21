@@ -1025,3 +1025,9 @@ html[data-acc="blue"] .msg.me .tick.two,html[data-acc="blue"] .msg.me .tick.read
   border-radius:10px;background:#F8D7DA;color:#8B1E2B;font:600 13px/1.4 inherit;text-align:center}
 .keywarn.hidden{display:none}
 html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
+
+/* the pager dots under the picture: one per picked item, the current one filled
+   (MediaEditScreen.kt keeps one pager page per selected item) */
+.eddots{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;height:16px;margin-bottom:4px}
+.eddots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35);display:block}
+.eddots i.on{background:#fff}
