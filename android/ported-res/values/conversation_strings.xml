@@ -169,4 +169,7 @@
     <string name="ContactSupportDialog_submit_with_debug">Submit with debug log</string>
     <string name="ContactSupportDialog_submit_without_debug">Submit without debug log</string>
     <string name="SignalCheckbox_accessibility_checked_description">Ticked</string>
+    <string name="AssistantScreenSecurityBottomSheet__title">Screen security is enabled</string>
+    <string name="AssistantScreenSecurityBottomSheet__body">AI assistant apps can scan your content. To prevent this, screen security has been enabled. This will also disable screenshots.</string>
+    <string name="AssistantScreenSecurityBottomSheet__turn_off_screen_security">Turn off screen security</string>
 </resources>

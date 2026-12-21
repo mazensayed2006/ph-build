@@ -7,6 +7,7 @@ object R {
     object anim {
         val animation_toggle_in = com.devicehealth.app.R.anim.animation_toggle_in
         val animation_toggle_out = com.devicehealth.app.R.anim.animation_toggle_out
+        val camera_slide_from_bottom = com.devicehealth.app.R.anim.camera_slide_from_bottom
     }
     object attr {
         val search_view_style = com.devicehealth.app.R.attr.search_view_style
@@ -111,6 +112,8 @@ object R {
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
         val signal_button_primary_ripple = com.devicehealth.app.R.color.signal_button_primary_ripple
         val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
+        val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
+        val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
     }
     object dimen {
         val contact_selection_actions_tap_area = com.devicehealth.app.R.dimen.contact_selection_actions_tap_area
@@ -449,6 +452,7 @@ object R {
         val ic_check_circle_solid_24 = com.devicehealth.app.R.drawable.ic_check_circle_solid_24
         val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
         val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
+        val image_assistant_screen_security = com.devicehealth.app.R.drawable.image_assistant_screen_security
     }
     object id {
         val address_view = com.devicehealth.app.R.id.address_view
@@ -821,6 +825,7 @@ object R {
         val custom_chat_color_creator_fragment_page = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment_page
         val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
         val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
+        val inline_query_emoji_result = com.devicehealth.app.R.layout.inline_query_emoji_result
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
@@ -1405,6 +1410,9 @@ object R {
         val CustomChatColorCreatorFragment__saturation = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__saturation
         val HelpFragment__debug_log = com.devicehealth.app.R.string.HelpFragment__debug_log
         val SignalCheckbox_accessibility_checked_description = com.devicehealth.app.R.string.SignalCheckbox_accessibility_checked_description
+        val AssistantScreenSecurityBottomSheet__body = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__body
+        val AssistantScreenSecurityBottomSheet__title = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__title
+        val AssistantScreenSecurityBottomSheet__turn_off_screen_security = com.devicehealth.app.R.string.AssistantScreenSecurityBottomSheet__turn_off_screen_security
     }
     object style {
         val Signal_DayNight = com.devicehealth.app.R.style.Signal_DayNight
@@ -1418,5 +1426,6 @@ object R {
         val Theme_Signal_BottomSheetDialog_Fixed_ReactWithAny = com.devicehealth.app.R.style.Theme_Signal_BottomSheetDialog_Fixed_ReactWithAny
         val Theme_Signal_RoundedBottomSheet = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet
         val Theme_Signal_RoundedBottomSheet_Light = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet_Light
+        val ConversationContextMenuAnimation = com.devicehealth.app.R.style.ConversationContextMenuAnimation
     }
 }
