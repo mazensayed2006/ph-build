@@ -1316,7 +1316,10 @@ async function api(req, env, url){
       body = String(b.body || '').slice(0, 12000);
       if(!body) return j({error: 'رسالة فارغة'}, 400);
     } else if(kind === 'image' || kind === 'video'){
-      if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
+      /* Signal's order: the message row exists first, carrying a pointer to the attachment, and the
+         file catches up (the outbound message is inserted, then the upload runs and the row is
+         updated). so a media message may arrive with no key yet and be filled in by /api/attach. */
+      if(!b.mediaKey && !b.pending) return j({error: 'ملف مفقود'}, 400);
       body = String(b.body || '').slice(0, 4000) || null;
       /* a clip that could not be cut on the phone still says which part to play, and whether it
          is silent; the bounds are checked here so a bad range never reaches the player */
@@ -1372,6 +1375,22 @@ async function api(req, env, url){
     await attachPolls(env, me.id, [msg]);
     const pushResults = await pushToUser(env, peer.id);
     return j({message: msg, push: pushResults});
+  }
+
+  /* the file has landed: fill the key into the row that is already in the conversation */
+  if(p === '/api/attach' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id, 10) || 0;
+    const key = String(b.mediaKey || '');
+    if(!id || !/^m\/[A-Za-z0-9._-]{4,80}$/.test(key)) return j({error: 'bad attach'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, kind FROM messages WHERE id = ? LIMIT 1').bind(id).first();
+    if(!row || Number(row.from_user) !== Number(me.id)) return j({error: 'forbidden'}, 403);
+    if(row.kind !== 'image' && row.kind !== 'video' && row.kind !== 'file') return j({error: 'not media'}, 400);
+    await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ? WHERE id = ?')
+      .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, id).run();
+    try { await reindexMessage(env, id); } catch(e){}
+    return j({ok: true, id: id, mediaKey: key});
   }
 
   if(p === '/api/vote' && m === 'POST'){

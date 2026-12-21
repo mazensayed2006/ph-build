@@ -1031,3 +1031,8 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 .eddots{flex:none;display:flex;align-items:center;justify-content:center;gap:6px;height:16px;margin-bottom:4px}
 .eddots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35);display:block}
 .eddots i.on{background:#fff}
+
+/* a media bubble whose file is still going up: the transfer state on the bubble itself */
+.mpend{display:flex;align-items:center;gap:8px;color:var(--wa-sub);font-size:14px;padding:6px 2px}
+.mpend .pring{width:16px;height:16px;border-radius:50%;display:block;
+  background:conic-gradient(#00A884 30%, rgba(255,255,255,.28) 0)}

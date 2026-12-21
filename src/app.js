@@ -2306,7 +2306,13 @@ function fillMsg(el, m){
   if(m.kind === 'text'){
     const s = document.createElement('span'); linkifyInto(s, m.body || ''); s.setAttribute('dir', 'auto'); el.appendChild(s);
   } else if(m.kind === 'image'){
-    if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
+    if(!m.mediaKey){
+      /* the row is here, the file is still going up: Signal draws the transfer on the bubble itself
+         (TransferControls.kt, the progress ring on the message) */
+      const w = document.createElement('div'); w.className = 'mpend';
+      w.innerHTML = '<span class="pring spin"></span>' + L('بيتبعت…','Sending…');
+      el.appendChild(w);
+    } else if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
       el.appendChild(mediaPlaceholder(m, L('صورة', 'Photo')));
     } else {
       const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
@@ -2315,7 +2321,11 @@ function fillMsg(el, m){
       el.appendChild(img);
     }
   } else if(m.kind === 'video'){
-    if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
+    if(!m.mediaKey){
+      const w = document.createElement('div'); w.className = 'mpend';
+      w.innerHTML = '<span class="pring spin"></span>' + L('بيتبعت…','Sending…');
+      el.appendChild(w);
+    } else if(!autoMediaOn() && !forcedLoad.has(m.id) && !mediaBlobs.has(m.mediaKey)){
       el.appendChild(mediaPlaceholder(m, L('فيديو', 'Video')));
       el.appendChild(document.createTextNode(''));
     } else {
@@ -5243,6 +5253,33 @@ function edQueueSwipe(){
 try { edQueueSwipe(); } catch(e){}
 /* the editor's send: everything in the queue goes out now, each item with its own edits, the caption
    on the first one. this is the button that had no handler at all - the editor could not send. */
+/* Signal's send order, ported: the message row goes out first with a pointer to the attachment and
+   the bubble shows its own transfer state, then the file is rendered, sealed and uploaded, and the
+   row is filled in with the key (POST /api/attach). if the upload fails the row stays, the bubble
+   says "Send failed" with a retry, and retrying re-uploads the same file into the same message -
+   nothing is lost and nothing is duplicated. */
+async function sendMediaRowFirst(blobOrNull, cap, kind){
+  const pb = pendingBubble(null, cap);
+  let id = 0;
+  try {
+    const r = await api('/api/send', {method: 'POST', json: true, body: {kind: kind || 'image', body: cap || null, pending: true}});
+    id = (r && r.message && r.message.id) || 0;
+  } catch(e){ id = 0; }
+  if(!id){ if(pb){ pendingSet(pb, 'failed'); } return; }
+  const push = async () => {
+    try {
+      pendingSet(pb, 'processing');
+      const blob = blobOrNull ? blobOrNull : await edBlob();
+      const up = await uploadBlob(blob, 'photo.jpg');
+      await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'image/jpeg', mediaSize: up.size || 0}});
+      pendingDone(pb);
+      try { await loadThread(); } catch(e){}
+    } catch(e){
+      pendingFail(pb, push);       /* the row is safe; the retry only re-sends the file */
+    }
+  };
+  await push();
+}
 async function edSendAll(){
   const cap = (($('#edCaption') && $('#edCaption').value) || '').trim();
   if(edQueue.length){
@@ -5259,15 +5296,13 @@ async function edSendAll(){
         try { edBuildBase(); edRender(); } catch(e){}
         await new Promise(r => setTimeout(r, 60));
       }
-      const blob = await edBlob();
-      await edSendBlob(blob, i === 0 ? cap : '');
+      await sendMediaRowFirst(null, i === 0 ? cap : '', 'image');
     }
     edClose();
     return;
   }
-  const blob = await edBlob();
   edClose();
-  await edSendBlob(blob, cap);
+  await sendMediaRowFirst(null, cap, 'image');
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
