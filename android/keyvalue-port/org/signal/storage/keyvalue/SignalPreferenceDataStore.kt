@@ -29,7 +29,8 @@ class SignalPreferenceDataStore(private val store: KeyValueStore) : PreferenceDa
     store.beginWrite().putFloat(key, value).apply()
   }
 
-  override fun putBoolean(key: String, value: Boolean) {
+  /* Not an override: the preference library this build carries has no boolean setter, so this is a plain helper. */
+  fun putBoolean(key: String, value: Boolean) {
     store.beginWrite().putBoolean(key, value).apply()
   }
 
