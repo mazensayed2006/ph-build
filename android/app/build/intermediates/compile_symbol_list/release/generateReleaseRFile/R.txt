@@ -392,12 +392,14 @@ int drawable symbol_x_circle_fill_24 0x0
 int id coordinator 0x0
 int id exo_content_frame 0x0
 int id header_container 0x0
+int id image_view 0x0
 int id message 0x0
 int id permission_details 0x0
 int id permission_header_container 0x0
 int id permission_title 0x0
 int id play_overlay 0x0
 int id progress_bar 0x0
+int id subsampling_image_view 0x0
 int id video_editor_hud 0x0
 int id video_player 0x0
 int id video_view 0x0
@@ -409,6 +411,7 @@ int layout permission_allow_dialog 0x0
 int layout permissions_rationale_dialog 0x0
 int layout video_editor_hud 0x0
 int layout video_player 0x0
+int layout zooming_image_view 0x0
 int mipmap ic_fg 0x0
 int mipmap ic_launcher 0x0
 int plurals MediaEditScreen__document 0x0

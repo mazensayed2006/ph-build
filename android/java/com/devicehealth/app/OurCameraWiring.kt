@@ -18,6 +18,7 @@ import android.app.Application
 import android.content.ContentResolver
 import android.net.Uri
 import org.signal.camera.CameraDependencies
+import org.signal.core.util.CoreUtilDependencies
 import org.signal.core.ui.CoreUiDependencies
 import org.signal.glide.SignalGlideDependencies
 import org.signal.glide.common.io.InputStreamFactory
@@ -42,6 +43,26 @@ object OurCameraWiring {
       override fun provideIsIncognitoKeyboardEnabled(): Boolean = false
       override fun provideIsScreenSecurityEnabled(): Boolean = false
     })
+
+    /* the same shape once more, from their core:util: their Util (which their bitmap helpers use)
+       asks for a build description and a client-deprecation check. We are not deprecated and never
+       manage our own updates, so those two answers are constants of ours. */
+    CoreUtilDependencies.init(
+      app,
+      object : CoreUtilDependencies.Provider {
+        override fun provideIsClientDeprecated(): Boolean = false
+        override fun provideTimeUntilRemoteDeprecation(currentTime: Long): Long = Long.MAX_VALUE
+      },
+      CoreUtilDependencies.BuildInfo(
+        canonicalVersionCode = try {
+          app.packageManager.getPackageInfo(app.packageName, 0).versionCode
+        } catch (e: Exception) {
+          0
+        },
+        buildTimestamp = 0L,
+        managesAppUpdates = false
+      )
+    )
 
     SignalGlideDependencies.init(app, object : SignalGlideDependencies.Provider {
       override fun getUriInputStreamFactory(uri: Uri, thumbnailTimeUs: Long, contentType: String?): InputStreamFactory {

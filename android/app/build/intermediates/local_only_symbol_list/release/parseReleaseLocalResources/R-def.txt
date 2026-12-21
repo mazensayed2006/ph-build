@@ -394,12 +394,14 @@ drawable symbol_x_circle_fill_24
 id coordinator
 id exo_content_frame
 id header_container
+id image_view
 id message
 id permission_details
 id permission_header_container
 id permission_title
 id play_overlay
 id progress_bar
+id subsampling_image_view
 id video_editor_hud
 id video_player
 id video_view
@@ -411,6 +413,7 @@ layout permission_allow_dialog
 layout permissions_rationale_dialog
 layout video_editor_hud
 layout video_player
+layout zooming_image_view
 mipmap ic_fg
 mipmap ic_launcher
 plurals MediaEditScreen__document
