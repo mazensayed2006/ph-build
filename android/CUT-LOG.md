@@ -199,3 +199,22 @@ Surfaces removed, each with a one-line note:
 Kept on purpose: `CallNotificationBuilder`. It is not a surface - it is the call service's notification
 plumbing, named by `SignalCallManager` and `ActiveCallManager`, and a call notification cannot appear
 because no call is ever placed. Cutting it would mean editing the call service, not removing a door.
+
+## Sixth cut: groups, phone contacts, stickers
+
+None of these are in this app. Two people, one conversation: no groups to create or manage, no phone
+contact list to sync or delete from, and no sticker packs to preview.
+
+- group management screens: everything under `groups/ui/` (17 files) - create group, add details,
+  group member and permission screens. The group *model* (`groups-port/groups/**`, `GroupId`,
+  `GroupManager`, `LiveGroup`) stays, because the conversation code names it.
+- phone contacts: `contacts/management/**` (5 files) - the delete-contact activity, view model and its
+  dialogs. The paged contact search the forward flow uses stays.
+- sticker preview: `StickerPackPreviewActivityV2`, `StickerPreviewBottomSheet`,
+  `StickerPackPreviewAction`, `StickerPackPreviewViewModelV2`, `StickerPackPreviewEvent`. The sticker
+  models the emoji path names (`StickerPack`, `StickerLocator`, `StickerUrl`, the search repository)
+  stay.
+
+Edits in kept files, each one line: `NewConversationActivity` no longer opens the create-group screen,
+and `ConversationFragment` no longer opens a sticker pack preview from three places (the media
+keyboard action, a sticker message tap, and a sticker pack link).
