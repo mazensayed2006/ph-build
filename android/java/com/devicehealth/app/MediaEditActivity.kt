@@ -62,6 +62,9 @@ class MediaEditActivity : ComponentActivity() {
     /* The same bound our editor host uses (OurEditorModelBuilder.MAX_EDIT_DIMENSION), which is their
        own high-quality level for a photo. */
     private const val MAX_EDIT_DIMENSION = 4096
+
+    /* Their maxAttachmentCount, which their flow hands the picker as maxSelection. */
+    private const val MAX_SELECTION = 10
   }
 
   private lateinit var model: EditorModel
@@ -77,13 +80,16 @@ class MediaEditActivity : ComponentActivity() {
      picker. This is that answer. PickVisualMedia is the picker's own contract (Photos/Collections),
      and it hands back a grant this activity can read; GetContent stays as the fallback for a phone
      with no photo picker at all. */
+  /* Their flow's limit is their own maxAttachmentCount (10), and the picker stays open while he
+     selects, counting as he goes - that is the photo picker's own multi-select, so this is its
+     multiple contract with their number, not a number of ours. */
   private val pickMedia = registerForActivityResult(
-    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
-  ) { uri -> if (uri != null) addMedia(uri) else reportAdd(null, "picker returned nothing") }
+    androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(MAX_SELECTION)
+  ) { uris -> if (uris != null && uris.isNotEmpty()) addMedia(uris) else reportAdd(null, "picker returned nothing") }
 
   private val pickMediaLegacy = registerForActivityResult(
     androidx.activity.result.contract.ActivityResultContracts.GetContent()
-  ) { uri -> if (uri != null) addMedia(uri) else reportAdd(null, "legacy picker returned nothing") }
+  ) { uri -> if (uri != null) addMedia(listOf(uri)) else reportAdd(null, "legacy picker returned nothing") }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -229,25 +235,34 @@ class MediaEditActivity : ComponentActivity() {
    * A picture chosen from the gallery, added to the selection the way their own flow adds one: a Media
    * of its own and an editor model behind it, with the screen moving focus to it.
    */
-  private fun addMedia(uri: Uri) {
-    val current = state ?: return
+  /** Their order: the picks land in the selection in the order they were chosen, and the last one
+   *  becomes the focused page, which is the page their pager settles on. */
+  private fun addMedia(uris: List<Uri>) {
+    var added = 0
+    for (u in uris) { if (addOne(u)) added++ }
+    reportAdd(state?.selectedMedia?.size ?: 0, if (added == 0) "nothing copied" else null)
+  }
+
+  private fun addOne(uri: Uri): Boolean {
+    val current = state ?: return false
     try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (ignored: Exception) {}
-    val local = copyToCache(uri)
-    if (local == null) { reportAdd(null, "copy failed"); return }
+    val local = copyToCache(uri) ?: return false
     val localUri = Uri.fromFile(local)
-    try {
+    return try {
       val built = OurEditorModelBuilder.forImage(localUri, Color.BLACK)
       models[localUri] = built.model
       val added = readMedia(localUri)
+      val live = state ?: current
 
-      state = current.copy(
-        selectedMedia = current.selectedMedia + added,
+      state = live.copy(
+        selectedMedia = live.selectedMedia + added,
         focusedMedia = added,
-        editorStateMap = current.editorStateMap + (localUri to EditorState.Image(built.model))
+        editorStateMap = live.editorStateMap + (localUri to EditorState.Image(built.model))
       )
-      reportAdd(state?.selectedMedia?.size ?: 0, null)
+      true
     } catch (e: Exception) {
       reportAdd(null, e.toString())
+      false
     }
   }
 
