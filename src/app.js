@@ -1995,13 +1995,12 @@ function afterUnlock(){
     return;
   }
   openChat();
-  /* a thread built from nothing opens at the newest message, by his word: after a swipe-away the
-     chat comes up at the bottom, never at the top. a back press is the exception - he pressed back
-     from the chat itself, so the place he pressed it from is the place he is handed. what he had
-     typed is still his either way, so the draft goes back in the box */
-  let byBack = false;
-  try { byBack = localStorage.getItem(PH_LEFT_KEY) === 'back'; localStorage.removeItem(PH_LEFT_KEY); } catch(e){}
-  if(byBack && cov) phRestoreScroll(cov.scroll, cov.y);
+  /* every start hands back the place written on the phone, whatever ended the app: a background
+     kill, a swipe out of recents, a back press. the bottom of the thread is only for a start that
+     has nothing stored - never a place to fall back to when the record is there. what he had typed
+     goes back in the box with it. */
+  try { localStorage.removeItem(PH_LEFT_KEY); } catch(e){}
+  if(cov) phRestoreScroll(cov.scroll, cov.y);
 
   try { phDraftRestore(); } catch(e){}
   try { edRestoreAfterReturn(); } catch(e){}
