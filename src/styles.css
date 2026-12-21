@@ -887,9 +887,19 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 #editor.cropmode .ed-bottom{display:none}
 /* the crop screen keeps two bands under the media: the rotation ruler and the button row. the media
    box gives up that space, so nothing is drawn over the picture (their layout: media, ruler, row). */
-#editor.cropmode .edcanvas{margin-bottom:calc(160px + env(safe-area-inset-bottom, 0px))}
+#editor.cropmode .edcanvas{margin-bottom:calc(224px + env(safe-area-inset-bottom, 0px))}
 .cropscale{bottom:104px}
 .croprow{bottom:32px}
+/* their rotation dial: a 56dp pill, ticks every 12dp (minor 12dp, major 24dp every fifth), the degree
+   readout at the start with 16dp before and 24dp after, a hairline divider, then the tick field
+   (RotationDial.kt:61-70,72-90,132-170,190-215). */
+.rotdial{position:fixed;left:16px;right:16px;height:56px;border-radius:28px;background:rgba(255,255,255,.12);
+  display:none;align-items:center;overflow:hidden;touch-action:none;z-index:71;color:#fff}
+#cropUi:not(.hidden) .rotdial{display:flex}
+.rotdial .deg{font-size:15px;padding:0 24px 0 16px;position:relative;z-index:1;flex:none}
+.rotdial .sep{width:1px;align-self:stretch;margin:22px 0;background:currentColor;opacity:.35;flex:none}
+.rotdial canvas{flex:1;height:56px;display:block}
+#editor.cropmode .edcanvas{margin-bottom:calc(224px + env(safe-area-inset-bottom, 0px))}
 
 /* the quality button: Signal's two drawables, one shown at a time (MediaEditorToolbar.kt:117-131) */
 .qiq{display:inline-flex;align-items:center;justify-content:center}

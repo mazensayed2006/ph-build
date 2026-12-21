@@ -5160,13 +5160,6 @@ function edBuildBase(){
   const w0 = Math.round(nw * k), h0 = Math.round(nh * k);
   const rotW = (rot === 90 || rot === 270) ? h0 : w0;
   const rotH = (rot === 90 || rot === 270) ? w0 : h0;
-  let cw = rotW, ch = rotH, cx = 0, cy = 0;
-  if(ed.crop){
-    const target = ed.crop;                 /* width / height */
-    let w = rotW, h = Math.round(rotW / target);
-    if(h > rotH){ h = rotH; w = Math.round(rotH * target); }
-    cw = w; ch = h; cx = Math.round((rotW - w) / 2); cy = Math.round((rotH - h) / 2);
-  }
   /* turn the picture first, at its own proportions, then take the crop out of that:
      the canvas is never stretched to a shape the picture does not have */
   const full = document.createElement('canvas');
@@ -5179,11 +5172,32 @@ function edBuildBase(){
   fg.rotate(rot * Math.PI / 180);
   fg.drawImage(img, -w0 / 2, -h0 / 2, w0, h0);
   fg.restore();
-  if(cw === rotW && ch === rotH){ ed.base = full; return; }
+  /* the dial's fine angle, on top of the 90s: the canvas grows to the turned picture's own bounds,
+     the way their model does it (EditorModel.java rotate), so nothing is clipped off at 10 degrees */
+  let src = full, sw = rotW, sh = rotH;
+  const fine = edFine || 0;
+  if(fine % 360 !== 0){
+    const a = fine * Math.PI / 180, ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a));
+    const fw = Math.max(1, Math.round(rotW * ca + rotH * sa));
+    const fh = Math.max(1, Math.round(rotW * sa + rotH * ca));
+    const fc = document.createElement('canvas');
+    fc.width = fw; fc.height = fh;
+    const fx = fc.getContext('2d');
+    fx.translate(fw / 2, fh / 2); fx.rotate(a); fx.drawImage(full, -rotW / 2, -rotH / 2);
+    src = fc; sw = fw; sh = fh;
+  }
+  let cw = sw, ch = sh, cx = 0, cy = 0;
+  if(ed.crop){
+    const target = ed.crop;                 /* width / height */
+    let w = sw, h = Math.round(sw / target);
+    if(h > sh){ h = sh; w = Math.round(sh * target); }
+    cw = w; ch = h; cx = Math.round((sw - w) / 2); cy = Math.round((sh - h) / 2);
+  }
+  if(cw === sw && ch === sh){ ed.base = src; return; }
   const c = document.createElement('canvas');
   c.width = cw; c.height = ch;
   const g = c.getContext('2d');
-  g.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
+  g.drawImage(src, cx, cy, cw, ch, 0, 0, cw, ch);
   ed.base = c;
 }
 /* Signal draws a stroke as a cubic Bezier through the sampled points, with control points solved
@@ -5231,6 +5245,7 @@ let pxCache = null, pxScratch = null;
 function edRender(){
   const cv = $('#edCanvas');
   if(!cv || !ed.base) return;
+  try { edHuePaint(); } catch(e){}
   cv.width = ed.base.width;
   cv.height = ed.base.height;
   const g = cv.getContext('2d');
@@ -5952,6 +5967,7 @@ function edPillPaint(){
   p.classList.toggle('hidden', ed.tool !== 'pixelate');
 }
 function edSetTool(sel){
+  try { if(ed && ed.tool && ed.hues) ed.color = edHueToColor(ed.tool === 'text' ? 'text' : ed.tool, ed.hues[ed.tool] || 0); } catch(e){}
   /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
      armed tool exactly as the button's own handler set it, instead of silently clearing it */
   if(!sel) ed.tool = null;
@@ -6014,17 +6030,40 @@ $('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'ma
 $('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixelate'; edSetTool('#edPixel'); });
 $('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
-$('#edHue') && $('#edHue').addEventListener('input', e => {
+/* one colour bar per mode, each with its own state: the draw bar reads drawColorBarState
+   (DrawModeColorBar.kt:30) and the text bar reads textColorBarState (TextModeColorBar.kt:31), so a
+   colour picked for the marker is still the marker's when the marker comes back, and picking a text
+   colour never repaints the pen. */
+function edHueMode(){
   const i = ed.sel;
-  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
-    ed.items[i].color = 'hsl(' + e.target.value + ',85%,60%)';
-    ed.textColor = ed.items[i].color;
-    edRender();
+  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text') return 'text';
+  return ED_WIDTHS[ed.tool] ? ed.tool : 'pen';
+}
+function edHueToColor(m, v){
+  return m === 'text' ? 'hsl(' + v + ',85%,60%)' : 'hsl(' + v + ',85%,55%)';
+}
+function edHuePaint(){
+  const h = $('#edHue'); if(!h) return;
+  const m = edHueMode();
+  h.value = String(ed.hues[m] || 0);
+  h.setAttribute('aria-label', m === 'text' ? 'لون النص' : 'لون القلم');
+}
+$('#edHue') && $('#edHue').addEventListener('input', e => {
+  const v = e.target.value, m = edHueMode();
+  ed.hues[m] = v;
+  const col = edHueToColor(m, v);
+  if(m === 'text'){
+    const i = ed.sel;
+    if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
+      ed.items[i].color = col;
+      ed.textColor = col;
+      edRender();
+    }
     return;
   }
   /* the slider sets the colour of the armed tool, it does not arm one: Signal's colour bar is part
      of the draw state (ImageEditorHudV2.kt:124-138 onColorChanged) */
-  ed.color = 'hsl(' + e.target.value + ',85%,55%)';
+  ed.color = col;
 });
 /* text is an element, not a stamp: it is added, it stays selected so it can be moved or scaled, and
    tapping it twice opens its words again - their enterTextMode / beginTextEditing /
@@ -6073,6 +6112,8 @@ $('#edEmoji').addEventListener('click', () => {
 /* one icon for rotate and crop, like the reference: it opens a small row */
 /* ---------- crop screen ---------- */
 const edCrop = {on: false, rect: {x: .06, y: .06, w: .88, h: .88}, lock: 0, undo: [], redo: [], drag: null};
+let edFine = 0;
+if(!ed.hues) ed.hues = {pen: 0, marker: 0, pixelate: 0, text: 0};   /* the rotation dial's angle, on top of ed.rot's 90s */
 function edCropSnap(){
   try {
     const c = document.createElement('canvas');
@@ -6128,6 +6169,12 @@ function edCropPlace(){
     ruler.style.width = 'auto';
     ruler.style.top = (r.bottom + 12) + 'px';
   }
+  const dialEl = $('#rotDial');
+  if(dialEl){
+    dialEl.style.top = (r.bottom + 12 + 22 + 8) + 'px';
+    dialEl.style.bottom = 'auto';
+    try { edDialPaint(); } catch(e){}
+  }
   const row = ui.querySelector('.croprow');
   if(row){
     row.style.position = 'fixed';
@@ -6141,6 +6188,90 @@ function edCropPlace(){
   const top = ui.querySelector('.croptop');
   if(top){ top.style.display = 'none'; }   /* their crop screen has no undo/redo band above the media */
 }
+/* their rotation dial (feature/media-send/.../edit/image/RotationDial.kt): a 56dp pill, ticks every
+   12dp, a 12dp minor and a 24dp major mark every fifth, the degree readout at the start, the drag
+   mapping -dragAmount / spaceBetweenIndicators, a dial reading that rounds to 0 snapping the whole
+   rotation to the nearest 90, and the angle handing over to the 90s past ±45. */
+const ED_DIAL_SPACE = 12;
+function edDialValue(deg){
+  const alpha = ((deg % 360) + 360) % 360;
+  if(alpha % 90 === 0) return 0;
+  const beta = Math.floor(alpha / 90);
+  const off = alpha - beta * 90;
+  return off > 45 ? off - 90 : off;
+}
+function edDialPaint(){
+  const t = $('#rotDeg'); if(t) t.textContent = String(Math.round(edDialValue(edFine)));
+  const cv = $('#rotTicks'); if(!cv) return;
+  const w = cv.clientWidth || 200, h = 56, dpr = window.devicePixelRatio || 1;
+  if(cv.width !== Math.round(w * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const dial = edDialValue(edFine);
+  const approx = Math.round(dial);
+  const off = ED_DIAL_SPACE * (dial - approx);
+  const cx = w / 2, cy = h / 2;
+  for(let i = -Math.ceil(w / ED_DIAL_SPACE); i <= Math.ceil(w / ED_DIAL_SPACE); i++){
+    const deg = approx + i;
+    const x = Math.round(cx + i * ED_DIAL_SPACE - off);
+    if(x < 0 || x > w) continue;
+    const major = (((deg % 5) + 5) % 5) === 0;
+    const hh = major ? 24 : 12;
+    g.globalAlpha = major ? 0.9 : 0.4;
+    g.fillRect(x, Math.round(cy - hh / 2), 1, hh);
+  }
+  g.globalAlpha = 1;
+}
+function edDialSet(deg, inGesture){
+  let total = deg;
+  if(inGesture){
+    const d = edDialValue(total);
+    if(Math.round(d) === 0) total = total - d;
+  }
+  while(total > 45){ total -= 90; ed.rot = (ed.rot + 90) % 360; }
+  while(total < -45){ total += 90; ed.rot = ((ed.rot - 90) % 360 + 360) % 360; }
+  edFine = total;
+  edBuildBase(); edRender(); edDialPaint();
+}
+(function(){
+  const d = $('#rotDial'); if(!d) return;
+  let live = null, lastX = 0, deg = 0;
+  d.addEventListener('pointerdown', ev => {
+    if(!edCrop.on) return;
+    ev.preventDefault();
+    live = ev.pointerId; lastX = ev.clientX; deg = edFine;
+    try { d.setPointerCapture(ev.pointerId); } catch(e){}
+  });
+  d.addEventListener('pointermove', ev => {
+    if(live === null || ev.pointerId !== live) return;
+    ev.preventDefault();
+    const dx = ev.clientX - lastX; lastX = ev.clientX;
+    deg += -dx / ED_DIAL_SPACE;
+    edDialSet(deg, true);
+    deg = edFine;
+  });
+  const end = () => { if(live === null) return; live = null; edDialSet(deg, false); };
+  d.addEventListener('pointerup', end);
+  d.addEventListener('pointercancel', end);
+  /* the same gesture on the touch path, for a browser that never sends pointer events */
+  d.addEventListener('touchstart', ev => {
+    if(!edCrop.on || !ev.touches.length) return;
+    ev.preventDefault();
+    live = 'touch'; lastX = ev.touches[0].clientX; deg = edFine;
+  }, {passive: false});
+  d.addEventListener('touchmove', ev => {
+    if(live !== 'touch' || !ev.touches.length) return;
+    ev.preventDefault();
+    const x = ev.touches[0].clientX;
+    deg += -(x - lastX) / ED_DIAL_SPACE; lastX = x;
+    edDialSet(deg, true); deg = edFine;
+  }, {passive: false});
+  const tend = () => { if(live !== 'touch') return; live = null; edDialSet(deg, false); };
+  d.addEventListener('touchend', tend);
+  d.addEventListener('touchcancel', tend);
+})();
+window.__phDialDbg = () => ({fine: edFine, rot: ed.rot, text: ($('#rotDeg') || {}).textContent});
 window.addEventListener('resize', () => { if(edCrop.on) edCropPlace(); });
 function edCropOpen(){
   edCrop.on = true;
@@ -6170,6 +6301,7 @@ $('#cropCheck') && $('#cropCheck').addEventListener('click', () => {
       ed.base.width * edCrop.rect.w, ed.base.height * edCrop.rect.h,
       0, 0, c.width, c.height);
     edCropPush(); ed.base = c; edRender();
+    edFine = 0; try { edDialPaint(); } catch(e){}
   } catch(e){}
   edCropClose();
 });
@@ -6198,11 +6330,12 @@ $('#cropAspect') && $('#cropAspect').addEventListener('click', () => {
   const b = $('#cropAspect');
   if(edCrop.lock){ edCrop.lock = 0; if(b) b.classList.remove('on'); }
   else { edCrop.lock = edCrop.rect.w / edCrop.rect.h; if(b) b.classList.add('on'); }
+  if(b) b.setAttribute('aria-label', edCrop.lock ? 'نسبة الأبعاد مقفولة' : 'نسبة الأبعاد غير مقفولة');
   const r = $('#cropAspect svg'); if(r) r.style.opacity = edCrop.lock ? .55 : 1;
 });
 $('#cropClear') && $('#cropClear').addEventListener('click', () => {
   edCropPush();
-  try { edCrop.undo = []; ed.strokes = []; ed.items = []; ed.rot = 0; ed.crop = 0; ed.filter = 'none'; edBuildBase(); edRender(); edCropPaint(); } catch(e){}
+  try { edCrop.undo = []; ed.strokes = []; ed.items = []; ed.rot = 0; edFine = 0; ed.crop = 0; ed.filter = 'none'; edBuildBase(); edRender(); edCropPaint(); edDialPaint(); } catch(e){}
 });
 $('#cropUndo') && $('#cropUndo').addEventListener('click', () => {
   const s = edCrop.undo.pop(); if(!s) return;
@@ -6228,6 +6361,19 @@ $('#cropRedo') && $('#cropRedo').addEventListener('click', () => {
     if(h.includes('r')) nx1 = Math.max(px, x0 + .08);
     if(h.includes('t')) ny0 = Math.min(py, y1 - .08);
     if(h.includes('b')) ny1 = Math.max(py, y0 + .08);
+    if(edCrop.lock){
+      const r0 = edCrop.lock;
+      if(h.length === 2){
+        const w = nx1 - nx0, hh = w / r0;
+        if(h.includes('t')) ny0 = ny1 - hh; else ny1 = ny0 + hh;
+      } else if(h === 'l' || h === 'r'){
+        const w = nx1 - nx0, hh = w / r0, cy0 = (y0 + y1) / 2;
+        ny0 = cy0 - hh / 2; ny1 = cy0 + hh / 2;
+      } else {
+        const hh = ny1 - ny0, w = hh * r0, cx0 = (x0 + x1) / 2;
+        nx0 = cx0 - w / 2; nx1 = cx0 + w / 2;
+      }
+    }
     nx0 = Math.max(0, nx0); ny0 = Math.max(0, ny0); nx1 = Math.min(1, nx1); ny1 = Math.min(1, ny1);
     edCrop.rect = {x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0};
     edCropPaint();
