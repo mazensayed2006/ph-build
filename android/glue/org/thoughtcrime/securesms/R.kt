@@ -71,7 +71,9 @@ object R {
         val reactions_pill_selected_text_color = com.devicehealth.app.R.color.reactions_pill_selected_text_color
         val release_notes_bubble = com.devicehealth.app.R.color.release_notes_bubble
         val release_notes_bubble_text = com.devicehealth.app.R.color.release_notes_bubble_text
+        val signal_accent_green = com.devicehealth.app.R.color.signal_accent_green
         val signal_accent_primary = com.devicehealth.app.R.color.signal_accent_primary
+        val signal_alert_primary = com.devicehealth.app.R.color.signal_alert_primary
         val signal_background_primary = com.devicehealth.app.R.color.signal_background_primary
         val signal_background_secondary = com.devicehealth.app.R.color.signal_background_secondary
         val signal_colorBackground = com.devicehealth.app.R.color.signal_colorBackground
@@ -164,7 +166,9 @@ object R {
         val ic_notification = com.devicehealth.app.R.drawable.ic_notification
         val ic_notification_unlocked = com.devicehealth.app.R.drawable.ic_notification_unlocked
         val ic_signal_backup = com.devicehealth.app.R.drawable.ic_signal_backup
+        val ic_signal_logo_large = com.devicehealth.app.R.drawable.ic_signal_logo_large
         val ic_signal_refresh = com.devicehealth.app.R.drawable.ic_signal_refresh
+        val ic_troubleshoot_notification = com.devicehealth.app.R.drawable.ic_troubleshoot_notification
         val ic_video = com.devicehealth.app.R.drawable.ic_video
         val ic_width_slider_bg = com.devicehealth.app.R.drawable.ic_width_slider_bg
         val image_signal_backups_key = com.devicehealth.app.R.drawable.image_signal_backups_key
@@ -193,8 +197,10 @@ object R {
         val sticky_date_header_background = com.devicehealth.app.R.drawable.sticky_date_header_background
         val symbol_album_tilt_24 = com.devicehealth.app.R.drawable.symbol_album_tilt_24
         val symbol_arrow_circle_down_24 = com.devicehealth.app.R.drawable.symbol_arrow_circle_down_24
+        val symbol_check_white_24 = com.devicehealth.app.R.drawable.symbol_check_white_24
         val symbol_emoji_24 = com.devicehealth.app.R.drawable.symbol_emoji_24
         val symbol_error_circle_compact_16 = com.devicehealth.app.R.drawable.symbol_error_circle_compact_16
+        val symbol_error_triangle_fill_24 = com.devicehealth.app.R.drawable.symbol_error_triangle_fill_24
         val symbol_file_24 = com.devicehealth.app.R.drawable.symbol_file_24
         val symbol_gif_24 = com.devicehealth.app.R.drawable.symbol_gif_24
         val symbol_info_24 = com.devicehealth.app.R.drawable.symbol_info_24
@@ -209,6 +215,7 @@ object R {
         val symbol_phone_down_fill_24 = com.devicehealth.app.R.drawable.symbol_phone_down_fill_24
         val symbol_poll_24 = com.devicehealth.app.R.drawable.symbol_poll_24
         val symbol_speaker_fill_24 = com.devicehealth.app.R.drawable.symbol_speaker_fill_24
+        val symbol_star_outline_24 = com.devicehealth.app.R.drawable.symbol_star_outline_24
         val symbol_sticker_24 = com.devicehealth.app.R.drawable.symbol_sticker_24
         val symbol_view_once_24 = com.devicehealth.app.R.drawable.symbol_view_once_24
         val symbol_view_once_dash_24 = com.devicehealth.app.R.drawable.symbol_view_once_dash_24
@@ -249,10 +256,12 @@ object R {
         val contact_add_to_group_button = com.devicehealth.app.R.id.contact_add_to_group_button
         val contact_avatar = com.devicehealth.app.R.id.contact_avatar
         val contact_disclosure = com.devicehealth.app.R.id.contact_disclosure
+        val contact_filter_edit_text = com.devicehealth.app.R.id.contact_filter_edit_text
         val contact_footer = com.devicehealth.app.R.id.contact_footer
         val contact_name = com.devicehealth.app.R.id.contact_name
         val contact_photo = com.devicehealth.app.R.id.contact_photo
         val contact_photo_container = com.devicehealth.app.R.id.contact_photo_container
+        val container = com.devicehealth.app.R.id.container
         val content = com.devicehealth.app.R.id.content
         val control_group = com.devicehealth.app.R.id.control_group
         val control_toggle = com.devicehealth.app.R.id.control_toggle
@@ -421,6 +430,7 @@ object R {
         val no_pending_from_others = com.devicehealth.app.R.id.no_pending_from_others
         val no_pending_from_you = com.devicehealth.app.R.id.no_pending_from_you
         val no_requesting = com.devicehealth.app.R.id.no_requesting
+        val ok_button = com.devicehealth.app.R.id.ok_button
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
         val pending_and_requesting_pager = com.devicehealth.app.R.id.pending_and_requesting_pager
         val pending_and_requesting_tabs = com.devicehealth.app.R.id.pending_and_requesting_tabs
@@ -554,6 +564,7 @@ object R {
         val recycler_view_fast_scroller = com.devicehealth.app.R.layout.recycler_view_fast_scroller
         val revealable_message_view = com.devicehealth.app.R.layout.revealable_message_view
         val safety_number_change_dialog = com.devicehealth.app.R.layout.safety_number_change_dialog
+        val share_contact_selection_item = com.devicehealth.app.R.layout.share_contact_selection_item
         val share_interstitial_activity = com.devicehealth.app.R.layout.share_interstitial_activity
         val shared_contact_view = com.devicehealth.app.R.layout.shared_contact_view
         val show_admin_bottom_sheet = com.devicehealth.app.R.layout.show_admin_bottom_sheet
@@ -649,8 +660,16 @@ object R {
         val BackupStorageUpsell__upgrade = com.devicehealth.app.R.string.BackupStorageUpsell__upgrade
         val BackupUtil_never = com.devicehealth.app.R.string.BackupUtil_never
         val BackupUtil_unknown = com.devicehealth.app.R.string.BackupUtil_unknown
+        val BackupsPreferenceFragment__learn_more = com.devicehealth.app.R.string.BackupsPreferenceFragment__learn_more
+        val BackupsPreferenceFragment__set_backup_time = com.devicehealth.app.R.string.BackupsPreferenceFragment__set_backup_time
+        val BackupsPreferenceFragment__turn_on = com.devicehealth.app.R.string.BackupsPreferenceFragment__turn_on
+        val BackupsPreferenceFragment_signal_requires_external_storage_permission_in_order_to_create_backups = com.devicehealth.app.R.string.BackupsPreferenceFragment_signal_requires_external_storage_permission_in_order_to_create_backups
         val BadDecryptLearnMoreDialog_couldnt_be_delivered_group = com.devicehealth.app.R.string.BadDecryptLearnMoreDialog_couldnt_be_delivered_group
         val BadDecryptLearnMoreDialog_couldnt_be_delivered_individual = com.devicehealth.app.R.string.BadDecryptLearnMoreDialog_couldnt_be_delivered_individual
+        val BlockUnblockDialog_block_and_leave_s = com.devicehealth.app.R.string.BlockUnblockDialog_block_and_leave_s
+        val BlockUnblockDialog_block_s = com.devicehealth.app.R.string.BlockUnblockDialog_block_s
+        val BlockUnblockDialog_group_members_wont_be_able_to_add_you = com.devicehealth.app.R.string.BlockUnblockDialog_group_members_wont_be_able_to_add_you
+        val BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates = com.devicehealth.app.R.string.BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates
         val CallNotificationBuilder__incoming_signal_group_call = com.devicehealth.app.R.string.CallNotificationBuilder__incoming_signal_group_call
         val CallNotificationBuilder__incoming_signal_video_call = com.devicehealth.app.R.string.CallNotificationBuilder__incoming_signal_video_call
         val CallNotificationBuilder__incoming_signal_voice_call = com.devicehealth.app.R.string.CallNotificationBuilder__incoming_signal_voice_call
@@ -718,6 +737,7 @@ object R {
         val ConversationItem_to_s = com.devicehealth.app.R.string.ConversationItem_to_s
         val ConversationItem_unable_to_open_media = com.devicehealth.app.R.string.ConversationItem_unable_to_open_media
         val ConversationItem_you_deleted_this_message = com.devicehealth.app.R.string.ConversationItem_you_deleted_this_message
+        val CountryCodeFragment__your_country = com.devicehealth.app.R.string.CountryCodeFragment__your_country
         val DeviceProvisioningActivity_continue = com.devicehealth.app.R.string.DeviceProvisioningActivity_continue
         val DocumentView_unnamed_file = com.devicehealth.app.R.string.DocumentView_unnamed_file
         val EnableCallNotificationSettingsDialog__call_notifications_enabled = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__call_notifications_enabled
@@ -727,6 +747,7 @@ object R {
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications
+        val ExpiredBuildReminder_update_now = com.devicehealth.app.R.string.ExpiredBuildReminder_update_now
         val GrantFullScreenIntentPermission_megaphone_body = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_body
         val GrantFullScreenIntentPermission_megaphone_not_now = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_not_now
         val GrantFullScreenIntentPermission_megaphone_title = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_title
@@ -761,8 +782,11 @@ object R {
         val GroupManagement_access_level_only_admins = com.devicehealth.app.R.string.GroupManagement_access_level_only_admins
         val GroupManagement_invite_multiple_users = com.devicehealth.app.R.string.GroupManagement_invite_multiple_users
         val GroupManagement_invite_single_user = com.devicehealth.app.R.string.GroupManagement_invite_single_user
+        val GroupMemberLabel__error_no_edit_permission = com.devicehealth.app.R.string.GroupMemberLabel__error_no_edit_permission
+        val GroupRecipientListItem_admin = com.devicehealth.app.R.string.GroupRecipientListItem_admin
         val GroupUtil_group_name_is_now = com.devicehealth.app.R.string.GroupUtil_group_name_is_now
         val GroupsV1MigrationLearnMore_you_will_need_to_accept_an_invite_to_join_this_group_again = com.devicehealth.app.R.string.GroupsV1MigrationLearnMore_you_will_need_to_accept_an_invite_to_join_this_group_again
+        val HelpFragment__debug_log = com.devicehealth.app.R.string.HelpFragment__debug_log
         val HelpFragment__support_info = com.devicehealth.app.R.string.HelpFragment__support_info
         val HelpSettingsFragment__debug_log = com.devicehealth.app.R.string.HelpSettingsFragment__debug_log
         val IdentityUtil_untrusted_dialog_many = com.devicehealth.app.R.string.IdentityUtil_untrusted_dialog_many
@@ -912,6 +936,7 @@ object R {
         val SetUpYourUsername__dismiss = com.devicehealth.app.R.string.SetUpYourUsername__dismiss
         val SetUpYourUsername__introducing_phone_number_privacy = com.devicehealth.app.R.string.SetUpYourUsername__introducing_phone_number_privacy
         val SetUpYourUsername__learn_more = com.devicehealth.app.R.string.SetUpYourUsername__learn_more
+        val SharedContactDetailsScreen__join_me_on_signal = com.devicehealth.app.R.string.SharedContactDetailsScreen__join_me_on_signal
         val SharedContactView_add_to_contacts = com.devicehealth.app.R.string.SharedContactView_add_to_contacts
         val SharedContactView_invite_to_signal = com.devicehealth.app.R.string.SharedContactView_invite_to_signal
         val SharedContactView_message_button = com.devicehealth.app.R.string.SharedContactView_message_button
@@ -988,6 +1013,7 @@ object R {
         val conversation_activity__sim_n = com.devicehealth.app.R.string.conversation_activity__sim_n
         val conversation_item_sent__pending_approval_description = com.devicehealth.app.R.string.conversation_item_sent__pending_approval_description
         val conversation_item_sent__send_failed_indicator_description = com.devicehealth.app.R.string.conversation_item_sent__send_failed_indicator_description
+        val conversation_selection__menu_unstar = com.devicehealth.app.R.string.conversation_selection__menu_unstar
         val inactive_primary_support = com.devicehealth.app.R.string.inactive_primary_support
         val note_to_self = com.devicehealth.app.R.string.note_to_self
         val preferences_couldnt_connect_to_the_proxy = com.devicehealth.app.R.string.preferences_couldnt_connect_to_the_proxy
