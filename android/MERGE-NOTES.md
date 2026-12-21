@@ -330,3 +330,11 @@ There is no chat list and no "pick a person" screen. The single conversation is 
 - `glue/org/thoughtcrime/securesms/BuildConfig.kt`: `DEFAULT_CURRENCIES = "USD,EUR,GBP"` (added with the settings branch).
 - `glue/org/signal/core/ui/R.kt` and `glue/org/thoughtcrime/securesms/appsettings/R.kt`: keys added with the settings branch.
 - Regenerating the R forwarders or BuildConfig must keep these; a generator that rewrites them wholesale loses the settings screens' compile.
+
+## Two traps that cost us hours tonight, and the rules that follow
+
+1. **A path that looks right and resolves to nothing.** The reference checkout was on a sparse checkout: it materialised a handful of directories and nothing else, so `find` and `grep` answered "not there" about files that exist. And `stories-res` held its files one level too deep (`stories-res/res/layout` while the build declares `../stories-res`), so every story layout and colour was silently ignored. Both look exactly like a missing file and neither is one.
+   - Rule: before reporting that something does not exist, check that the place you are looking is actually materialised (`git sparse-checkout list`, and `ls` the directory the build declares, not the one you expect).
+   - Rule: a new res directory is not real until something from it appears in a build.
+2. **A feature is not one directory.** `ConversationActivity` lives in `conversation-port` and `ConversationFragment` - six thousand lines of it - lives in `bubble-port`. Someone searching the first concluded the screen had never been ported. The mapping so far: conversation-port = activity, adapters, repository; bubble-port = fragment, view model, items, keyboard, components; settings-port = settings screens; recipients-ui-port = pickers and sheets; database-port and store-port = tables and stores.
+   - Rule: before declaring a type missing, search by file name across the whole tree, not by path.
