@@ -55,3 +55,36 @@ Copying these into ui-port/org/signal/mediasend/ and building gave a short, conc
 5. Their media-send resources are already in our res (4 layouts, 2 drawables, values/strings as
    mediasend_strings.xml, 103 strings) and they link fine: the failed attempt got past resource
    linking and died in Kotlin compile, which proves the resources are complete for these files.
+
+## State as of the pause (live build 2.9.87 / 107)
+Already in the build, done for these files and harmless without them:
+- kotlin-parcelize plugin and com.fasterxml.jackson.core:jackson-databind:2.12.0 are in
+  android/app/build.gradle (their pin), so their Media/MediaFolder/TransformProperties compile.
+- Their models are in the tree: ui-port/org/signal/core/models/media/{Media,MediaFolder,TransformProperties}.kt
+  and editor-port/org/signal/core/models/UriSerializer.kt.
+- Their media-send resources are in our res: 4 layouts, 2 drawables, values/strings.xml as
+  mediasend_strings.xml (103 strings). Resource linking passes with them.
+
+Still to do, in this order:
+1. ui-port/org/signal/mediasend/: their select/, gallery/, shared/, MediaSendRepository, MediaRecipientId,
+   MediaSendMetrics, SnackbarEvent - copied with the one-line R import swap (their module R -> ours).
+2. The seam, ours, in org.signal.mediasend: a minimal MediaSendDependencies (only mediaSendRepository) and
+   the minimal MediaSendFlowState/MediaSendFlowEvent that their view model and screen actually use. Named
+   as ours in the header; their files untouched.
+3. Ours: a MediaStore implementation of their MediaSendRepository. It is wider than the four methods the
+   picker uses - validateAndFilterMedia, getDocumentInfo, deleteBlobs, sentMediaQuality,
+   hasDismissedSaveToStorageWarning, markSaveToStorageWarningDismissed, saveImageToStorage, send,
+   getMaxVideoDurationUs, getMaxVideoRecordDurationSeconds, getVideoTranscodingTiers,
+   isVideoTranscodeAvailable, getStorySendRequirements, checkUntrustedIdentities and the recipient-exists
+   flow are all on it. The picker path needs the first four; the rest are ours to answer honestly
+   (accept-all validation, null document info, no-op delete, standard quality) and the send path is our
+   existing one.
+4. Ours: the host that composes their MediaSelectScreen with their MediaSelectViewModel, hands it the
+   repository, and returns the picked paths to MainActivity - replacing our MediaPickerActivity's own grid.
+
+## Lesson from the camera, to apply here
+Their screens ask the host app for things through lateinit objects and default constructor arguments.
+Answer every one of them in our own file, and check the default values their composables carry: the camera
+crash and the magenta photo were both a default of theirs that our host left in place
+(captureMode = ImageAndVideoSimultaneous binds VideoCapture, which turns a still into a YUV video snapshot).
+Before wiring any of their screens, read the defaults on the composable and decide each one explicitly.
