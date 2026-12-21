@@ -114,8 +114,6 @@ object R {
         val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
         val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
         val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
-        val reactions_overlay_any_emoji_background = com.devicehealth.app.R.color.reactions_overlay_any_emoji_background
-        val reactions_overlay_any_emoji_foreground = com.devicehealth.app.R.color.reactions_overlay_any_emoji_foreground
     }
     object dimen {
         val contact_selection_actions_tap_area = com.devicehealth.app.R.dimen.contact_selection_actions_tap_area
@@ -455,7 +453,6 @@ object R {
         val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
         val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
         val image_assistant_screen_security = com.devicehealth.app.R.drawable.image_assistant_screen_security
-        val ic_any_emoji_32 = com.devicehealth.app.R.drawable.ic_any_emoji_32
     }
     object id {
         val address_view = com.devicehealth.app.R.id.address_view
@@ -829,7 +826,6 @@ object R {
         val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
         val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
         val inline_query_emoji_result = com.devicehealth.app.R.layout.inline_query_emoji_result
-        val conversation_typing_view = com.devicehealth.app.R.layout.conversation_typing_view
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
@@ -1431,6 +1427,5 @@ object R {
         val Theme_Signal_RoundedBottomSheet = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet
         val Theme_Signal_RoundedBottomSheet_Light = com.devicehealth.app.R.style.Theme_Signal_RoundedBottomSheet_Light
         val ConversationContextMenuAnimation = com.devicehealth.app.R.style.ConversationContextMenuAnimation
-        val Signal_Text_BodyMedium = com.devicehealth.app.R.style.Signal_Text_BodyMedium
     }
 }

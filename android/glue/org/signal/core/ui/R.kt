@@ -73,8 +73,6 @@ object R {
         val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
         val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
         val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
-        val reactions_overlay_any_emoji_background = com.devicehealth.app.R.color.reactions_overlay_any_emoji_background
-        val reactions_overlay_any_emoji_foreground = com.devicehealth.app.R.color.reactions_overlay_any_emoji_foreground
     }
     object dimen {
         val gutter = com.devicehealth.app.R.dimen.gutter
@@ -407,7 +405,6 @@ object R {
         val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
         val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
         val image_assistant_screen_security = com.devicehealth.app.R.drawable.image_assistant_screen_security
-        val ic_any_emoji_32 = com.devicehealth.app.R.drawable.ic_any_emoji_32
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1805,7 +1802,6 @@ object R {
         val Signal_DayNight_Dialog_FullScreen = com.devicehealth.app.R.style.Signal_DayNight_Dialog_FullScreen
         val Widget_Signal_FixedRoundedCorners_Messages = com.devicehealth.app.R.style.Widget_Signal_FixedRoundedCorners_Messages
         val ConversationContextMenuAnimation = com.devicehealth.app.R.style.ConversationContextMenuAnimation
-        val Signal_Text_BodyMedium = com.devicehealth.app.R.style.Signal_Text_BodyMedium
     }
     object anim {
         val conversation_scroll_date_header_slide_to_top = com.devicehealth.app.R.anim.conversation_scroll_date_header_slide_to_top
@@ -1961,7 +1957,6 @@ object R {
         val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
         val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
         val inline_query_emoji_result = com.devicehealth.app.R.layout.inline_query_emoji_result
-        val conversation_typing_view = com.devicehealth.app.R.layout.conversation_typing_view
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back
