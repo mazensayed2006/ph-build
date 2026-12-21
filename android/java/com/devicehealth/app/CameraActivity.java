@@ -78,6 +78,26 @@ public class CameraActivity extends Activity {
 
     private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
+    /* their lock geometry (feature/camera/.../hud/CaptureButton.kt:82-104): the lock is found by
+       proximity to the lock button, not by a distance from the shutter. a drag has to carry 8dp
+       toward the lock before it counts as heading there, it snaps when it comes within 20dp past
+       the lock's own edge, and it only lets go 12dp further out - the hysteresis that stops a thumb
+       on the boundary from chattering. a tick on the snap, a long press when the lock takes. */
+    private static final float LOCK_SNAP_MARGIN_DP = 20f;
+    private static final float LOCK_SNAP_RELEASE_DP = 12f;
+    private static final float LOCK_DRAG_SLOP_DP = 8f;
+    private float lockDownX = 0f, lockDownY = 0f;
+    private boolean lockSnapped = false;
+
+    private boolean lockReach(float rawX, float rawY, float marginDp) {
+        if (lockChip == null || lockChip.getVisibility() != View.VISIBLE) return false;
+        int[] loc = new int[2];
+        lockChip.getLocationOnScreen(loc);
+        float m = marginDp * getResources().getDisplayMetrics().density;
+        return rawX >= loc[0] - m && rawX <= loc[0] + lockChip.getWidth() + m
+                && rawY >= loc[1] - m && rawY <= loc[1] + lockChip.getHeight() + m;
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -199,18 +219,35 @@ public class CameraActivity extends Activity {
         shot.setOnTouchListener(new View.OnTouchListener() {
             public boolean onTouch(View v, android.view.MotionEvent ev) {
                 int a = ev.getActionMasked();
-                if (a == android.view.MotionEvent.ACTION_DOWN && shot != null && !recording) {
-                    shot.setState(CaptureButtonView.PRESSED);
+                if (a == android.view.MotionEvent.ACTION_DOWN) {
+                    lockDownX = ev.getRawX(); lockDownY = ev.getRawY();
+                    lockSnapped = false;
+                    if (shot != null && !recording) shot.setState(CaptureButtonView.PRESSED);
                 }
-                if (a == android.view.MotionEvent.ACTION_MOVE && recording && held && !locked
-                        && ev.getY() < -dp(70)) {
-                    locked = true;
-                    if (lockChip != null) lockChip.setVisibility(View.VISIBLE);
-                    if (shot != null) shot.setState(CaptureButtonView.LOCKED);
+                if (a == android.view.MotionEvent.ACTION_MOVE && recording && held) {
+                    float dx = ev.getRawX() - lockDownX, dy = ev.getRawY() - lockDownY;
+                    /* how far the finger has carried toward the lock. below their slop the drag is
+                       still the zoom's, so a wandering thumb does not take the lock */
+                    boolean heading = Math.abs(dx) + Math.abs(dy) > LOCK_DRAG_SLOP_DP * getResources().getDisplayMetrics().density;
+                    if (!locked && heading && lockReach(ev.getRawX(), ev.getRawY(), LOCK_SNAP_MARGIN_DP)) {
+                        locked = true;
+                        lockSnapped = true;
+                        if (lockChip != null) lockChip.setVisibility(View.VISIBLE);
+                        if (shot != null) shot.setState(CaptureButtonView.LOCKED);
+                        /* their LockSnapHaptic, then their LockHaptic */
+                        try { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); } catch (Exception e) {}
+                        try { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); } catch (Exception e2) {}
+                    } else if (locked && !lockReach(ev.getRawX(), ev.getRawY(), LOCK_SNAP_MARGIN_DP + LOCK_SNAP_RELEASE_DP)) {
+                        /* further out than the release margin: the lock lets go, the clip runs on held */
+                        locked = false;
+                        if (lockChip != null) lockChip.setVisibility(View.GONE);
+                        if (shot != null) shot.setState(CaptureButtonView.HELD);
+                    }
                 }
                 if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) {
                     if (recording && held && !locked) stopVideo();
                     held = false;
+                    lockSnapped = false;
                     if (shot != null && !recording) shot.setState(CaptureButtonView.IDLE);
                 }
                 return false;
