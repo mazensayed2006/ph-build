@@ -4006,7 +4006,9 @@ async function decBytes(buf){
 /* a displayable address for a media key: decrypts once, then reuses the blob */
 async function mediaSrc(key){
   if(!key) return '';
-  if(window.__phDemoMedia) return window.__phDemoMedia(key);
+  /* the demo's stand-in is an array in one place and a function in another: only call it when it
+     really is a function, or a video's bubble never gets its address and the send dies silently */
+  if(typeof window.__phDemoMedia === 'function') return window.__phDemoMedia(key);
   if(!EK) return mediaUrl(key);
   if(mediaBlobs.has(key)) return mediaBlobs.get(key);
   try {
@@ -5190,11 +5192,20 @@ function edVideoApplyTrim(it){
 function phOpenQueue(items, caption){
   if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
   try { closeAttach(); } catch(e){}
-  window.__phQueueOpening = 1;
-  try { edOpen(items[0].url, null, 'image', items[0].spare || ''); } catch(e){ window.__phQueueOpening = 0; return false; }
-  window.__phQueueOpening = 0;
+  /* the selection goes in first, then the page opens on its first item, and the page opens as what
+     that item is. this used to open with a hardcoded 'image' and an empty url for anything that was
+     not a picture, so a picked clip was handed to the picture loader, the loader had nothing to
+     decode, and the editor closed with 'could not open the image - every source was tried'. theirs
+     carries the whole selection into the flow and opens each item as its own kind
+     (MediaSendFlowActivityContract.kt:43,161,169; one pager page per item in MediaEditScreen.kt). */
+  const prevQueue = edQueue, prevIdx = edIdx;
   edQueue = items.slice();
   edIdx = 0;
+  const first = edQueue[0];
+  window.__phQueueOpening = 1;
+  try { edOpen(first.url || '', null, first.kind === 'video' ? 'video' : 'image', first.spare || ''); }
+  catch(e){ window.__phQueueOpening = 0; edQueue = prevQueue; edIdx = prevIdx; return false; }
+  window.__phQueueOpening = 0;
   try { edQueuePaint(); } catch(e){}
   const c = $('#edCaption');
   if(c && caption){ c.value = caption; }
