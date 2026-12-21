@@ -1080,3 +1080,16 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 /* their toolbar is a row of 48dp icon buttons with no gap between them: the boxes themselves make
    the rhythm, so ours carries no gap either (MediaEditorToolbar.kt:49-62) */
 #editor .edtop{gap:0}
+/* their placement map, from MediaEditScreen.kt:560-590 and :377:
+   undo/redo top-left (top 12dp, start 16dp), clear-all top-right (top 12dp, end 16dp),
+   brush width on the left edge vertically centred, the pill row at the bottom.
+   nothing in the tool row that they do not put there. */
+#editor .edtop-left{position:absolute;top:12px;left:16px;display:flex;flex-direction:column;gap:0;z-index:6}
+#editor .edtop-right{position:absolute;top:12px;right:16px;z-index:6}
+#editor .edwidthwrap{position:absolute;left:0;top:50%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;width:48px;height:174px;z-index:6}
+#editor .edwidthwrap #edWidth{transform:rotate(-90deg);transform-origin:center;width:174px;height:48px}
+
+/* the three toolbar states, each showing only its own buttons (ImageEditorToolbar.kt:60-71) */
+#editor.statenone #edPen2,#editor.statenone #edText2,#editor.statenone #edPixel,#editor.statenone #edText{display:none}
+#editor.statedraw #edCrop,#editor.statedraw #edQuality,#editor.statedraw #edSave,#editor.statedraw #edAdd,#editor.statedraw #edText{display:none}
+#editor .edtop-left .edrb,#editor .edtop-left .edrb svg{width:48px;height:48px}

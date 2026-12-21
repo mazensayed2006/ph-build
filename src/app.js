@@ -5380,6 +5380,7 @@ function edOpen(url, key, kind, spareUrl){
   const tb = $('#edTrimBtn'); if(tb) tb.classList.toggle('hidden', kind !== 'video');
   try { if(!window.__phQueueOpening){ edQueue = []; edIdx = 0; edQueuePaint(); } } catch(e){}
   try { edSetTool(null); } catch(e){}
+  try { edStatePaint(); } catch(e){}
   phEdPush();
   edBuildFilterBar();
   edBuildEmojiBar();
@@ -5958,6 +5959,22 @@ function edSetTool(sel){
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
   try { edPillPaint(); } catch(e){}
+  try { edStatePaint(); } catch(e){}
+}
+/* their toolbar has three states and each shows only its own buttons
+   (ImageEditorToolbar.kt:60-71: crop -> crop toolbar, drawing -> draw toolbar, otherwise the
+   none-state toolbar). ours had every button in one row at all times, which is why his screenshot
+   did not look like theirs. */
+function edStatePaint(){
+  const box = $('#editor');
+  if(!box) return;
+  const state = box.classList.contains('cropmode') ? 'crop' : (ed.tool ? 'draw' : 'none');
+  box.classList.remove('statenone', 'statedraw', 'statecrop');
+  box.classList.add('state' + state);
+  /* X and check belong to an edit session, not to the idle screen */
+  const x = $('#edDrawX'), ck = $('#edCheck');
+  if(x) x.classList.toggle('hidden', state === 'none');
+  if(ck) ck.classList.toggle('hidden', state === 'none');
 }
 $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
