@@ -38,9 +38,6 @@ import org.signal.core.util.logging.Log
 import org.signal.emoji.Emojifier
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.stories.settings.custom.PrivateStorySettingsFragment
-import org.thoughtcrime.securesms.stories.settings.my.MyStorySettingsFragment
-import org.thoughtcrime.securesms.stories.settings.privacy.ChooseInitialMyStoryMembershipBottomSheetDialogFragment
 import org.thoughtcrime.securesms.util.adapter.mapping.compose.MappingEntryProvider
 import org.thoughtcrime.securesms.util.adapter.mapping.compose.MappingLazyColumn
 import org.thoughtcrime.securesms.util.adapter.mapping.compose.MappingLazyListController
@@ -228,12 +225,7 @@ private class DefaultClickCallbacks(
   }
 
   override fun onStoryClicked(view: View, story: ContactSearchData.Story, isSelected: Boolean) {
-    Log.d(TAG, "onStoryClicked()")
-    if (story.recipient.isMyStory && !SignalStore.story.userHasBeenNotifiedAboutStories) {
-      fragmentManager?.let { ChooseInitialMyStoryMembershipBottomSheetDialogFragment.show(it) }
-    } else {
-      toggle(view, story, isSelected)
-    }
+    // Stories are off in this app; their membership screens were removed on purpose.
   }
 
   override fun onKnownRecipientClicked(view: View, knownRecipient: ContactSearchData.KnownRecipient, isSelected: Boolean) {
@@ -274,33 +266,15 @@ private class DefaultStoryContextMenuCallbacks(
 ) : ContactSearchAdapter.StoryContextMenuCallbacks {
 
   override fun onOpenStorySettings(story: ContactSearchData.Story) {
-    val fm = fragmentManager ?: return
-    if (story.recipient.isMyStory) {
-      MyStorySettingsFragment.createAsDialog().show(fm, null)
-    } else {
-      PrivateStorySettingsFragment.createAsDialog(story.recipient.requireDistributionListId()).show(fm, null)
-    }
+    // Their story settings screens were removed with the stories cut.
   }
 
   override fun onRemoveGroupStory(story: ContactSearchData.Story, isSelected: Boolean) {
-    fragmentManager ?: return
-    MaterialAlertDialogBuilder(context)
-      .setTitle(R.string.ContactSearchMediator__remove_group_story)
-      .setMessage(R.string.ContactSearchMediator__this_will_remove)
-      .setPositiveButton(R.string.ContactSearchMediator__remove) { _, _ -> viewModel.removeGroupStory(story) }
-      .setNegativeButton(android.R.string.cancel) { _, _ -> }
-      .show()
+    // Group stories were removed with the stories cut; nothing to remove from.
   }
 
   override fun onDeletePrivateStory(story: ContactSearchData.Story, isSelected: Boolean) {
-    fragmentManager ?: return
-    val ctx = context
-    MaterialAlertDialogBuilder(ctx)
-      .setTitle(R.string.ContactSearchMediator__delete_story)
-      .setMessage(ctx.getString(R.string.ContactSearchMediator__delete_the_custom, story.recipient.getDisplayName(ctx)))
-      .setPositiveButton(SpanUtil.color(ContextCompat.getColor(ctx, CoreUiR.color.signal_colorError), ctx.getString(R.string.ContactSearchMediator__delete))) { _, _ -> viewModel.deletePrivateStory(story) }
-      .setNegativeButton(android.R.string.cancel) { _, _ -> }
-      .show()
+    // Private stories were removed with the stories cut; there is no story to delete.
   }
 }
 

@@ -353,32 +353,8 @@ object ContactSearchModels {
     fun getRecipient(model: StoryModel): Recipient = model.story.recipient
 
     fun bindNumberField(model: StoryModel) {
-      number.visible = true
-
-      val count = if (model.story.recipient.isGroup) {
-        model.story.recipient.participantIds.size
-      } else {
-        model.story.count
-      }
-
-      if (model.story.recipient.isMyStory && !model.hasBeenNotified) {
-        number.setText(R.string.ContactSearchItems__tap_to_choose_your_viewers)
-        number.setSingleLine(false)
-      } else {
-        number.setSingleLine(true)
-        number.text = when {
-          model.story.recipient.isGroup -> context.resources.getQuantityString(R.plurals.ContactSearchItems__group_story_d_viewers, count, count)
-          model.story.recipient.isMyStory -> {
-            if (model.story.privacyMode == DistributionListPrivacyMode.ALL_EXCEPT) {
-              context.resources.getQuantityString(R.plurals.ContactSearchItems__my_story_s_dot_d_excluded, count, presentPrivacyMode(DistributionListPrivacyMode.ALL), count)
-            } else {
-              context.resources.getQuantityString(R.plurals.ContactSearchItems__my_story_s_dot_d_viewers, count, presentPrivacyMode(model.story.privacyMode), count)
-            }
-          }
-
-          else -> context.resources.getQuantityString(R.plurals.ContactSearchItems__custom_story_d_viewers, count, count)
-        }
-      }
+      // Stories are off in this app, so there is no viewer count to describe.
+      number.visible = false
     }
 
     fun bindCheckbox(model: StoryModel) {
@@ -398,59 +374,27 @@ object ContactSearchModels {
     }
 
     fun bindLongPress(model: StoryModel) {
-      if (storyContextMenuCallbacks == null) {
-        return
-      }
-
-      itemView.setOnLongClickListener {
-        val actions: List<ActionItem> = when {
-          model.story.recipient.isMyStory -> getMyStoryContextMenuActions(model, storyContextMenuCallbacks)
-          model.story.recipient.isGroup -> getGroupStoryContextMenuActions(model, storyContextMenuCallbacks)
-          model.story.recipient.isDistributionList -> getPrivateStoryContextMenuActions(model, storyContextMenuCallbacks)
-          else -> error("Unsupported story target. Not a group or distribution list.")
-        }
-
-        SignalContextMenu.Builder(itemView, itemView.rootView as ViewGroup)
-          .offsetX(context.resources.getDimensionPixelSize(R.dimen.dsl_settings_gutter))
-          .show(actions)
-
-        true
-      }
+      // The story context menus went with the stories cut; a long press does nothing.
     }
 
     private fun getMyStoryContextMenuActions(model: StoryModel, callbacks: ContactSearchAdapter.StoryContextMenuCallbacks): List<ActionItem> {
-      return listOf(
-        ActionItem(CoreUiR.drawable.symbol_settings_android_24, context.getString(R.string.ContactSearchItems__story_settings)) {
-          callbacks.onOpenStorySettings(model.story)
-        }
-      )
+      // Stories are off in this app; their settings entry was removed on purpose.
+      return emptyList()
     }
 
     private fun getGroupStoryContextMenuActions(model: StoryModel, callbacks: ContactSearchAdapter.StoryContextMenuCallbacks): List<ActionItem> {
-      return listOf(
-        ActionItem(CoreUiR.drawable.symbol_minus_circle_24, context.getString(R.string.ContactSearchItems__remove_story)) {
-          callbacks.onRemoveGroupStory(model.story, model.isSelected)
-        }
-      )
+      // Group stories are off in this app; the remove entry was removed on purpose.
+      return emptyList()
     }
 
     private fun getPrivateStoryContextMenuActions(model: StoryModel, callbacks: ContactSearchAdapter.StoryContextMenuCallbacks): List<ActionItem> {
-      return listOf(
-        ActionItem(CoreUiR.drawable.symbol_settings_android_24, context.getString(R.string.ContactSearchItems__story_settings)) {
-          callbacks.onOpenStorySettings(model.story)
-        },
-        ActionItem(CoreUiR.drawable.symbol_trash_24, context.getString(R.string.ContactSearchItems__delete_story), CoreUiR.color.signal_colorError) {
-          callbacks.onDeletePrivateStory(model.story, model.isSelected)
-        }
-      )
+      // Private stories are off in this app; the delete entry was removed on purpose.
+      return emptyList()
     }
 
     private fun presentPrivacyMode(privacyMode: DistributionListPrivacyMode): String {
-      return when (privacyMode) {
-        DistributionListPrivacyMode.ONLY_WITH -> context.getString(R.string.ContactSearchItems__only_share_with)
-        DistributionListPrivacyMode.ALL_EXCEPT -> context.getString(R.string.ChooseInitialMyStoryMembershipFragment__all_except)
-        DistributionListPrivacyMode.ALL -> context.getString(R.string.ChooseInitialMyStoryMembershipFragment__all_signal_connections)
-      }
+      // Stories are off in this app, so no privacy mode is ever shown.
+      return ""
     }
 
     private object MyStoryFallbackAvatarProvider : AvatarImageView.FallbackAvatarProvider {
@@ -552,10 +496,11 @@ object ContactSearchModels {
       checkbox.visible = displayCheckBox
       checkbox.isSelected = false
       val nameText = when (model.data.mode) {
-        ContactSearchConfiguration.NewRowMode.NEW_CALL -> R.string.contact_selection_list__new_call
+        // Calls and groups are off in this app: their rows fall through to the plain name row.
+        ContactSearchConfiguration.NewRowMode.NEW_CALL -> -1
         ContactSearchConfiguration.NewRowMode.NEW_CONVERSATION -> -1
         ContactSearchConfiguration.NewRowMode.BLOCK -> R.string.contact_selection_list__unknown_contact_block
-        ContactSearchConfiguration.NewRowMode.ADD_TO_GROUP -> R.string.contact_selection_list__unknown_contact_add_to_group
+        ContactSearchConfiguration.NewRowMode.ADD_TO_GROUP -> -1
       }
 
       if (nameText > 0) {
@@ -876,9 +821,15 @@ object ContactSearchModels {
     private val headerActionView: MaterialButton = itemView.findViewById(R.id.section_header_action)
 
     override fun bind(model: HeaderModel) {
+      // Stories are off in this app: their section keeps its key and carries no label, so it is
+      // handled before the resource lookup rather than mapped to a resource that does not exist.
+      if (model.header.sectionKey == ContactSearchConfiguration.SectionKey.STORIES) {
+        headerTextView.text = ""
+        return
+      }
+
       headerTextView.setText(
         when (model.header.sectionKey) {
-          ContactSearchConfiguration.SectionKey.STORIES -> R.string.ContactsCursorLoader_my_stories
           ContactSearchConfiguration.SectionKey.RECENTS -> R.string.ContactsCursorLoader_recent_chats
           ContactSearchConfiguration.SectionKey.INDIVIDUALS -> R.string.ContactsCursorLoader_contacts
           ContactSearchConfiguration.SectionKey.GROUPS -> R.string.ContactsCursorLoader_groups
