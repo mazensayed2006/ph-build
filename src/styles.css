@@ -732,7 +732,15 @@ html[dir="rtl"] .upring{inset-inline-start:12px}
 .safenum{padding:10px 18px 6px;font-size:15.5px;line-height:1.85;letter-spacing:1.5px;color:var(--txt);direction:ltr;text-align:center;word-spacing:6px}
 
 /* ---------- recording a voice note: Signal's bar, at the top of the chat ---------- */
-.recpanel{position:absolute;inset:0 0 auto 0;z-index:16;background:var(--wa-head);padding:4px 8px 10px;display:flex;flex-direction:column;gap:6px}
+/* the recorder is not a floating bar: theirs lives inside the input panel, in the row the composer
+   occupies (conversation_input_panel.xml, recorder_view), so the panel keeps the composer's place at
+   the bottom and the message list is pushed exactly as it is by the composer - it neither scrolls
+   under it nor jumps. the row under it is the same background, and the composer is out of the flow
+   while the recorder is up. */
+.recpanel{position:relative;inset:auto;z-index:6;flex:none;background:var(--wa-head);
+  padding:4px 8px calc(10px + max(env(safe-area-inset-bottom,0px), var(--sab,0px)));
+  display:flex;flex-direction:column;gap:6px}
+.recpanel:not(.hidden) + .composer{display:none}
 .recpanel .recrow{display:flex;align-items:center;gap:6px;height:48px}
 .recpanel .spacer{flex:1}
 .recbtn{color:var(--wa-icon);width:42px;height:42px}
