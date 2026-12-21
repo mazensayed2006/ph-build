@@ -8,4 +8,9 @@
         <item quantity="other">Another attempt to process your contacts will be made within %1$d days.</item>
     </plurals>
 
+    <plurals name="ContactSearchItems__group_d_members">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+
 </resources>
