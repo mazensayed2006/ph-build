@@ -1743,17 +1743,6 @@ public class MainActivity extends Activity {
         /* a small copy of a picture that is still only on this phone: the editor opens with it
            at once, instead of waiting for an upload, a download and a decrypt */
         private String thumbOfPath(String path, int max) {
-            /* a shot our camera just wrote goes to the page as the file itself, over the loopback
-               server, the way a clip already does. this used to decode the JPEG, scale it and
-               re-encode it at 82 - a second lossy encode, and with it a second chance to lose the
-               colour space. one encode now, the one their capture produced. */
-            try {
-                java.io.File f = new java.io.File(path);
-                java.io.File base = new java.io.File(MainActivity.this.getCacheDir(), "camera");
-                if (f.exists() && f.getCanonicalPath().startsWith(base.getCanonicalPath() + java.io.File.separator)) {
-                    return localVideoUrl(path);
-                }
-            } catch (Throwable t) { }
             try {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
@@ -1768,6 +1757,20 @@ public class MainActivity extends Activity {
                 int bw = b.getWidth(), bh = b.getHeight();
                 float sc = Math.min(1f, (float) max / Math.max(bw, bh));
                 if (sc < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (bw * sc)), Math.max(1, (int) (bh * sc)), true);
+                /* colour. a camera JPEG is usually Display P3, and decodeFile keeps that colour space,
+                   so the numbers in b are P3 numbers. a JPEG carries no profile when we write it, and
+                   the page reads it as sRGB: P3 numbers read as sRGB are the washed-out picture he
+                   saw. drawing into a fresh sRGB bitmap makes Canvas do the conversion first. */
+                try {
+                    android.graphics.ColorSpace cs = b.getColorSpace();
+                    if (cs != null && !cs.isSrgb()) {
+                        android.graphics.Bitmap conv = android.graphics.Bitmap.createBitmap(
+                                b.getWidth(), b.getHeight(), android.graphics.Bitmap.Config.ARGB_8888);
+                        conv.setColorSpace(android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB));
+                        new android.graphics.Canvas(conv).drawBitmap(b, 0f, 0f, new android.graphics.Paint());
+                        b = conv;
+                    }
+                } catch (Throwable t) { }
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos);
                 return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
