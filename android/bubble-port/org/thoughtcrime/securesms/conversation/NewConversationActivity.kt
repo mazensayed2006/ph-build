@@ -125,15 +125,6 @@ private fun NewConversationScreen(
     }
   )
 
-  val deleteContactLauncher: ActivityResultLauncher<RecipientId> = rememberLauncherForActivityResult(
-    contract = DeleteContactActivity.Contract(),
-    onResult = { contactName ->
-      if (contactName != null) {
-        viewModel.onRecipientDeleted(contactName)
-      }
-    }
-  )
-
   val coroutineScope = rememberCoroutineScope()
   val callbacks = remember {
     object : NewConversationUiCallbacks {
@@ -153,11 +144,7 @@ private fun NewConversationScreen(
       }
 
       override fun onDelete(recipient: Recipient) {
-        coroutineScope.launch {
-          if (viewModel.checkCanOpenDeleteScreen(recipient)) {
-            deleteContactLauncher.launch(recipient.id)
-          }
-        }
+        // Deleting a phone contact was removed on purpose: this app has no phone contact list.
       }
 
       override fun onBlock(recipient: Recipient) = viewModel.showBlockConfirmation(recipient)
