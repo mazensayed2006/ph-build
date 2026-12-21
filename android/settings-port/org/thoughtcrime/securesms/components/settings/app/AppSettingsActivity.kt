@@ -19,7 +19,6 @@ import org.thoughtcrime.securesms.components.NavGraphHostActivity
 import org.thoughtcrime.securesms.components.settings.app.backups.local.usesOnDeviceBackupsScreen
 import org.thoughtcrime.securesms.components.settings.app.subscription.GooglePayComponent
 import org.thoughtcrime.securesms.components.settings.app.subscription.GooglePayRepository
-import org.thoughtcrime.securesms.help.HelpFragment
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 
@@ -171,7 +170,6 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
     @JvmStatic
     fun help(context: Context, startCategoryIndex: Int = 0): Intent {
       return getIntentForStartLocation(context, AppSettingsRoute.HelpRoute.Help(startCategoryIndex = startCategoryIndex))
-        .putExtra(HelpFragment.START_CATEGORY_INDEX, startCategoryIndex)
     }
 
     @JvmStatic

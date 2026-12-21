@@ -29,7 +29,6 @@ import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlert
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlertBottomSheet
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.help.HelpFragment
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher
 import org.thoughtcrime.securesms.util.CommunicationActions
@@ -168,7 +167,7 @@ private class EntryCallbacks(
 
   override fun onContactSupport() {
     activity.finish()
-    activity.startActivity(AppSettingsActivity.help(activity, HelpFragment.REMOTE_BACKUPS_INDEX))
+    activity.startActivity(AppSettingsActivity.help(activity))
   }
 
   override fun onLearnMoreAboutBackupFailure() {
