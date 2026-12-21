@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.devicehealth.app"
-    android:versionCode="102"
-    android:versionName="2.9.82" >
+    android:versionCode="103"
+    android:versionName="2.9.83" >
 
     <uses-sdk
         android:minSdkVersion="26"
@@ -19,6 +19,16 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!--
+         theirs: feature/camera/src/main/AndroidManifest.xml declares VIBRATE, and their
+         CameraScreenViewModel.vibrate() calls it on every capture
+    -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- theirs: feature/camera declares the camera feature as not required -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission
