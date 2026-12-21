@@ -8,6 +8,9 @@ object R {
         val animation_toggle_in = com.devicehealth.app.R.anim.animation_toggle_in
         val animation_toggle_out = com.devicehealth.app.R.anim.animation_toggle_out
     }
+    object array {
+        val MediaOverviewActivity_Sort_by = com.devicehealth.app.R.array.MediaOverviewActivity_Sort_by
+    }
     object attr {
         val search_view_style = com.devicehealth.app.R.attr.search_view_style
     }
@@ -157,10 +160,12 @@ object R {
         val ic_add_a_profile_megaphone_image = com.devicehealth.app.R.drawable.ic_add_a_profile_megaphone_image
         val ic_call_secure_white_24dp = com.devicehealth.app.R.drawable.ic_call_secure_white_24dp
         val ic_censorship_megaphone_64 = com.devicehealth.app.R.drawable.ic_censorship_megaphone_64
+        val ic_check_circle_solid_24 = com.devicehealth.app.R.drawable.ic_check_circle_solid_24
         val ic_color_preview = com.devicehealth.app.R.drawable.ic_color_preview
         val ic_emoji = com.devicehealth.app.R.drawable.ic_emoji
         val ic_gift_thumbnail = com.devicehealth.app.R.drawable.ic_gift_thumbnail
         val ic_improve_backup_reliability_megaphone = com.devicehealth.app.R.drawable.ic_improve_backup_reliability_megaphone
+        val ic_keyboard_24 = com.devicehealth.app.R.drawable.ic_keyboard_24
         val ic_notification = com.devicehealth.app.R.drawable.ic_notification
         val ic_notification_unlocked = com.devicehealth.app.R.drawable.ic_notification_unlocked
         val ic_signal_backup = com.devicehealth.app.R.drawable.ic_signal_backup
@@ -231,6 +236,7 @@ object R {
         val attachment_location = com.devicehealth.app.R.id.attachment_location
         val attachment_thumbnail = com.devicehealth.app.R.id.attachment_thumbnail
         val audio_view_stub = com.devicehealth.app.R.id.audio_view_stub
+        val avatar = com.devicehealth.app.R.id.avatar
         val background_holder = com.devicehealth.app.R.id.background_holder
         val bad_decrypt_dialog_body = com.devicehealth.app.R.id.bad_decrypt_dialog_body
         val badge = com.devicehealth.app.R.id.badge
@@ -253,6 +259,7 @@ object R {
         val contact_name = com.devicehealth.app.R.id.contact_name
         val contact_photo = com.devicehealth.app.R.id.contact_photo
         val contact_photo_container = com.devicehealth.app.R.id.contact_photo_container
+        val container = com.devicehealth.app.R.id.container
         val content = com.devicehealth.app.R.id.content
         val control_group = com.devicehealth.app.R.id.control_group
         val control_toggle = com.devicehealth.app.R.id.control_toggle
@@ -493,8 +500,10 @@ object R {
         val submit = com.devicehealth.app.R.id.submit
         val text = com.devicehealth.app.R.id.text
         val thumbnail_media_archive = com.devicehealth.app.R.id.thumbnail_media_archive
+        val title = com.devicehealth.app.R.id.title
         val toggle_container = com.devicehealth.app.R.id.toggle_container
         val toolbar = com.devicehealth.app.R.id.toolbar
+        val toolbar_layout = com.devicehealth.app.R.id.toolbar_layout
         val upload = com.devicehealth.app.R.id.upload
         val view_once_close_button = com.devicehealth.app.R.id.view_once_close_button
         val view_once_duration = com.devicehealth.app.R.id.view_once_duration
@@ -567,6 +576,10 @@ object R {
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
+    }
+    object navigation {
+        val chat_wallpaper = com.devicehealth.app.R.navigation.chat_wallpaper
+        val create_profile = com.devicehealth.app.R.navigation.create_profile
     }
     object plurals {
         val AttachmentSaver__this_media_will_be_saved = com.devicehealth.app.R.plurals.AttachmentSaver__this_media_will_be_saved
@@ -679,6 +692,7 @@ object R {
         val CommunicationActions_start_voice_call = com.devicehealth.app.R.string.CommunicationActions_start_voice_call
         val CommunicationActions_this_call_link_is_no_longer_valid = com.devicehealth.app.R.string.CommunicationActions_this_call_link_is_no_longer_valid
         val CommunicationActions_this_is_not_a_valid_call_link = com.devicehealth.app.R.string.CommunicationActions_this_is_not_a_valid_call_link
+        val ContactSelectionListFragment_error_retrieving_contacts_check_your_network_connection = com.devicehealth.app.R.string.ContactSelectionListFragment_error_retrieving_contacts_check_your_network_connection
         val ConversationActivity__to_call_signal_needs_access_to_your_microphone = com.devicehealth.app.R.string.ConversationActivity__to_call_signal_needs_access_to_your_microphone
         val ConversationActivity__to_start_call = com.devicehealth.app.R.string.ConversationActivity__to_start_call
         val ConversationActivity_allow_access_microphone = com.devicehealth.app.R.string.ConversationActivity_allow_access_microphone
@@ -727,12 +741,21 @@ object R {
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications
         val EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications = com.devicehealth.app.R.string.EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications
+        val GiphyActivity_error_while_retrieving_full_resolution_gif = com.devicehealth.app.R.string.GiphyActivity_error_while_retrieving_full_resolution_gif
         val GrantFullScreenIntentPermission_megaphone_body = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_body
         val GrantFullScreenIntentPermission_megaphone_not_now = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_not_now
         val GrantFullScreenIntentPermission_megaphone_title = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_title
         val GrantFullScreenIntentPermission_megaphone_turn_on = com.devicehealth.app.R.string.GrantFullScreenIntentPermission_megaphone_turn_on
         val GroupCallSafetyNumberChangeNotification__someone_has_joined_this_call_with_a_safety_number_that_has_changed = com.devicehealth.app.R.string.GroupCallSafetyNumberChangeNotification__someone_has_joined_this_call_with_a_safety_number_that_has_changed
         val GroupDescriptionDialog__group_description = com.devicehealth.app.R.string.GroupDescriptionDialog__group_description
+        val GroupErrors__failed_to_update_the_group = com.devicehealth.app.R.string.GroupErrors__failed_to_update_the_group
+        val GroupErrors__failed_to_update_the_group_due_to_a_network_error_please_retry_later = com.devicehealth.app.R.string.GroupErrors__failed_to_update_the_group_due_to_a_network_error_please_retry_later
+        val GroupErrors__failed_to_update_the_group_please_retry_later = com.devicehealth.app.R.string.GroupErrors__failed_to_update_the_group_please_retry_later
+        val GroupErrors__not_announcement_capable = com.devicehealth.app.R.string.GroupErrors__not_announcement_capable
+        val GroupErrors__not_capable = com.devicehealth.app.R.string.GroupErrors__not_capable
+        val GroupErrors__the_group_was_terminated = com.devicehealth.app.R.string.GroupErrors__the_group_was_terminated
+        val GroupErrors__you_dont_have_the_rights_to_do_this = com.devicehealth.app.R.string.GroupErrors__you_dont_have_the_rights_to_do_this
+        val GroupErrors__youre_not_a_member_of_the_group = com.devicehealth.app.R.string.GroupErrors__youre_not_a_member_of_the_group
         val GroupInviteLinkEnableAndShareBottomSheetDialogFragment_encountered_a_network_error = com.devicehealth.app.R.string.GroupInviteLinkEnableAndShareBottomSheetDialogFragment_encountered_a_network_error
         val GroupInviteLinkEnableAndShareBottomSheetDialogFragment_unable_to_enable_group_link_please_try_again_later = com.devicehealth.app.R.string.GroupInviteLinkEnableAndShareBottomSheetDialogFragment_unable_to_enable_group_link_please_try_again_later
         val GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_are_not_currently_a_member_of_the_group = com.devicehealth.app.R.string.GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_are_not_currently_a_member_of_the_group
@@ -936,6 +959,7 @@ object R {
         val Slide_sticker = com.devicehealth.app.R.string.Slide_sticker
         val Slide_video = com.devicehealth.app.R.string.Slide_video
         val StarredMessages__s_chevron_s = com.devicehealth.app.R.string.StarredMessages__s_chevron_s
+        val StickerManagement_share_sheet_title = com.devicehealth.app.R.string.StickerManagement_share_sheet_title
         val SubmitDebugLogActivity_close = com.devicehealth.app.R.string.SubmitDebugLogActivity_close
         val SubmitDebugLogActivity_copy_this_url_and_add_it_to_your_issue = com.devicehealth.app.R.string.SubmitDebugLogActivity_copy_this_url_and_add_it_to_your_issue
         val SubmitDebugLogActivity_failed_to_save = com.devicehealth.app.R.string.SubmitDebugLogActivity_failed_to_save
