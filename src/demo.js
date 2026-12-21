@@ -28,6 +28,10 @@
     {id: 99, mine: false, kind: 'file', body: 'فاتورة_النت.pdf', mediaKey: 'demo-file', mediaType: 'application/pdf', mediaSize: 284000, createdAt: now - 60000},
     {id: 1000, mine: true, kind: 'text', body: 'وصلت الرسالة؟', createdAt: now - 40000},
     {id: 1001, mine: true, kind: 'text', body: 'بعتلك الصورة', createdAt: now - 30000, deliveredAt: now - 29000},
+    {id: 2001, mine: false, kind: 'text', body: 'النهاردة الجو حلو والدنيا هادية، هننزل نتمشى بعد الضهر ونرجع بدري قبل ما الدنيا تزحم.', createdAt: now - 25000},
+    {id: 2002, mine: true, kind: 'text', body: 'The build finished early today, so we can review the whole thing before the meeting starts and still ship it on time.', createdAt: now - 20000},
+    {id: 2003, mine: false, kind: 'text', body: 'الاجتماع اتأجل، خلينا نعمل review للكود الأول وبعدين نبعت الـ build الجديد للناس.', createdAt: now - 15000},
+    {id: 2004, mine: true, kind: 'text', body: 'We should test the update first, وبعد كده نقرر إذا هننزله النهاردة ولا نستنى لبكرة الصبح.', createdAt: now - 10000},
     {id: 1002, mine: true, kind: 'text', body: 'تمام، شوفتها', createdAt: now - 20000, deliveredAt: now - 19000, readAt: now - 18000}
   ];
 
