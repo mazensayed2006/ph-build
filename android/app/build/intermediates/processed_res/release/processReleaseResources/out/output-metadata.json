@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 84,
-      "versionName": "2.9.64",
+      "versionCode": 85,
+      "versionName": "2.9.65",
       "outputFile": "resources-release.ap_"
     }
   ],

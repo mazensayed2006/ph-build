@@ -52,10 +52,9 @@ public class CameraActivity extends Activity {
     private boolean recording = false;
     private String videoPath = "";
     private int videoTry = 2;          /* 2 = 1080p, 1 = 720p, 0 = 480p */
-    /* the camera opens with the flash ready: auto fires the LED in a dark room and stays out of
-       the way in daylight. it opened set to OFF, and on his phone the flash never lit at all
-       (his report: "the camera does not open with flash"). */
-    private String flashMode = Camera.Parameters.FLASH_MODE_AUTO;
+    /* two states only, his call: on and off. no auto. the camera opens with the flash ON - his
+       report was that it did not open with the flash at all. */
+    private String flashMode = Camera.Parameters.FLASH_MODE_ON;
 
     private ImageView flashBtn;
     private TextView timerBtn;          /* shutter delay: off -> 3s -> 10s, like Signal's timer */
@@ -367,7 +366,6 @@ public class CameraActivity extends Activity {
             if (sup.contains(want)) return want;
             if (!Camera.Parameters.FLASH_MODE_OFF.equals(want) && sup.contains(Camera.Parameters.FLASH_MODE_TORCH))
                 return Camera.Parameters.FLASH_MODE_TORCH;
-            if (sup.contains(Camera.Parameters.FLASH_MODE_AUTO)) return Camera.Parameters.FLASH_MODE_AUTO;
             return Camera.Parameters.FLASH_MODE_OFF;
         } catch (Exception e) { return Camera.Parameters.FLASH_MODE_OFF; }
     }
@@ -381,10 +379,9 @@ public class CameraActivity extends Activity {
                 flashMode = Camera.Parameters.FLASH_MODE_TORCH.equals(flashMode)
                         ? Camera.Parameters.FLASH_MODE_OFF : Camera.Parameters.FLASH_MODE_TORCH;
             } else {
-                /* photo: off -> auto (fires only when the room is dark) -> on */
-                if (Camera.Parameters.FLASH_MODE_OFF.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_AUTO;
-                else if (Camera.Parameters.FLASH_MODE_AUTO.equals(flashMode)) flashMode = Camera.Parameters.FLASH_MODE_ON;
-                else flashMode = Camera.Parameters.FLASH_MODE_OFF;
+                /* photo: on <-> off, nothing in between */
+                flashMode = Camera.Parameters.FLASH_MODE_OFF.equals(flashMode)
+                        ? Camera.Parameters.FLASH_MODE_ON : Camera.Parameters.FLASH_MODE_OFF;
             }
             flashMode = supportedFlash(p, flashMode);
             p.setFlashMode(flashMode);
