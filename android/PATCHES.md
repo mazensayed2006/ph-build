@@ -305,35 +305,26 @@ phoneHealth.bridgePassword=<the password from the vault entry phone-health-bridg
 
 `NativeConversationActivity.seededAccount()` reads it with `getString(R.string.bridge_password)`.
 
-## Patch 6 — the account store binding (blocked on `AccountValues`)
+## Patch 6 — the account store binding (applied on this branch)
 
-`SignalStore.kt` builds `AccountValues(store, context)` and exposes `SignalStore.account`, but
-`AccountValues` is not in `keyvalue-port` or `store-port` yet, so `SignalStore` itself does not compile.
-Once it lands, this is the whole binding — `SignalStore.account()` already exposes the getters
-`DynamicCredentialsProvider` reads:
+`AccountValues` is in the tree after all: `bubble-port/org/thoughtcrime/securesms/keyvalue/AccountValues.kt`,
+byte identical to 8.40.2. `bridge/store` moves it to `keyvalue-port`, same package, so no import changes.
+Its API is exactly what the seed needs, so the binding is a real file on this branch instead of a patch:
 
-```diff
---- /dev/null
-+++ b/android/keyvalue-port/org/thoughtcrime/securesms/keyvalue/SignalStoreAccountSeedTarget.kt
-+package org.thoughtcrime.securesms.keyvalue
-+
-+import org.signal.core.models.ServiceId
-+import org.thoughtcrime.securesms.bridge.AccountSeedTarget
-+
-+class SignalStoreAccountSeedTarget : AccountSeedTarget {
-+  override fun isRegistered(): Boolean = SignalStore.account().isRegistered
-+  override fun setAci(aci: String) = SignalStore.account().setAci(ServiceId.ACI.parseOrThrow(aci))
-+  override fun setPni(pni: String) = SignalStore.account().setPni(ServiceId.PNI.parseOrThrow(pni))
-+  override fun setE164(e164: String) = SignalStore.account().setE164(e164)
-+  override fun setServicePassword(password: String) = SignalStore.account().setServicePassword(password)
-+  override fun setDeviceId(deviceId: Int) = SignalStore.account().setDeviceId(deviceId)
-+  override fun setRegistered(registered: Boolean) = SignalStore.account().setRegistered(registered)
-+}
-```
+`android/glue/org/thoughtcrime/securesms/bridge/SignalStoreAccountSeedTarget.kt`
 
-Adjust the setter names to whatever `AccountValues` actually lands with. `BridgeAccountSeeder.seed` is
-idempotent: it refuses when the store already has an account, so a later real registration is never
-overwritten.
+| `AccountSeedTarget` | `AccountValues` |
+|---|---|
+| `isRegistered()` | `SignalStore.account().isRegistered` |
+| `setAci(aci)` | `setAci(ServiceId.ACI.parseOrThrow(aci))` |
+| `setPni(pni)` | `setPni(ServiceId.PNI.parseOrThrow(pni))` |
+| `setE164(e164)` | `setE164(e164)` |
+| `setServicePassword(password)` | `setServicePassword(password)` |
+| `setDeviceId(deviceId)` | `account().deviceId = deviceId` (a `var`, not a setter) |
+| `setRegistered(registered)` | `setRegistered(registered)` |
+
+`BridgeAccountSeeder.seed` refuses when `isRegistered` is already true, so a real registration is never
+overwritten by the seed.
 
 ## Patch 7 — the manifest
 
@@ -368,50 +359,36 @@ overwritten.
 `MainActivity` keeps its `singleTask` launch and loses only the launcher icon, so the WebView app is
 still reachable and nothing about the disguise changes.
 
-## Patch 8 — wiring the activity (blocked on the recipient table)
+## Patch 8 — wiring the activity (the other half is `bridge/store`)
 
-`NativeConversationActivity` opens a conversation through two hooks, so it compiles and runs before the
-store is complete. Set them once in `ApplicationContext.onCreate`:
+The recipient half is branch `bridge/store`: it adds `BridgeChatTargets.kt` (a narrow seed interface plus
+`BridgeChatSeeder`) and `SignalStoreChatTargets.kt` (its binding to `SignalDatabase`), and its
+`PATCHES-STORE.md` patch 2 wires `NativeConversationActivity.setTargetProvider`. Apply that patch as
+written. The only thing to reconcile is a name: their `BridgeChatTarget` and this branch's
+`NativeConversationActivity.ChatTarget` are the same pair, and their patch maps one to the other.
 
-```diff
---- a/android/bubble-port/org/thoughtcrime/securesms/ApplicationContext.java
-+++ b/android/bubble-port/org/thoughtcrime/securesms/ApplicationContext.java
-@@
-+    NativeConversationActivity.setSeedTarget(new SignalStoreAccountSeedTarget());
-+    NativeConversationActivity.setTargetProvider(context -> BridgeChatTargets.resolve(context));
+The hooks then read:
+
+```java
+NativeConversationActivity.setSeedTarget(new SignalStoreAccountSeedTarget());
+NativeConversationActivity.setTargetProvider(context -> { … BridgeChatSeeder.seed(…) … });
+// registrationStarter stays null until the registration entry point exists (see below)
 ```
 
-`BridgeChatTargets.resolve` is the missing half: it reads the one peer out of the ported store —
-
-```kotlin
-object BridgeChatTargets {
-  fun resolve(context: Context): NativeConversationActivity.ChatTarget? {
-    val e164 = BuildConfig.BRIDGE_PEER_E164            // the one peer's number, another BuildConfig constant
-    val recipientId = SignalDatabase.recipients().getByE164(e164).orNull() ?: return null
-    val threadId = SignalDatabase.threads().getOrCreateThreadIdFor(recipientId)
-    return NativeConversationActivity.ChatTarget(recipientId.serialize(), threadId)
-  }
-}
-```
-
-That cannot be written yet: `store-port` has `ThreadTable`, `MessageTable`, `AttachmentTable` and
-`ReactionTable`, but no `SignalDatabase` and no `RecipientTable`, and there is no `Recipient` class in
-`recipients-port`. With `targetProvider` unset the activity says exactly that on screen instead of
-showing an empty conversation, which is the honest state of the port today.
+Their patch 3 adds `BRIDGE_PEER_E164`, `BRIDGE_RECIPIENT_ID` and `BRIDGE_THREAD_ID` to `BuildConfig`. The
+peer number for testing is `+201000000001`; the real one is Mazen's decision and is not in this repo.
 
 ## What still has to land, in order
 
-0. **The registration entry point** — see the section below: either the `org.signal:registration`
-   dependency or a headless registration on `RegistrationRepository`.
-1. **`AccountValues`** — the account half of `SignalStore`. Until then `SignalStore` does not compile,
-   and nothing that reads `SignalStore.account()` works: the credentials provider, the seeder binding,
-   and the self-recipient row.
-2. **The recipient store** — `SignalDatabase`, `RecipientTable` and a `Recipient` class, so the single
-   peer can exist in the store. Design §5 step 4 calls for that row inserted through the ported store.
-3. **The recipient row itself** — one `recipient` row for `BRIDGE_PEER_E164` and its `thread`.
-
-With 1–3, this branch plus patches 5–8 is the whole entry point: launch → seed → whoami → the one
-conversation.
+1. **Merge `bridge/store`** — it carries `RegistrationLockReminders` (the class that actually kept
+   `SignalStore` from compiling), the `AccountValues` move, and the recipient seed this branch's
+   `targetProvider` expects.
+2. **The registration entry point** — the ported package has the data layer, but its screen is a Gradle
+   module that is neither published nor ported (next section).
+3. **A build.** Nothing on this branch has been compiled: there is no JDK, Android SDK or Gradle on this
+   machine. What was checked is what a compiler checks first: every class named by the new files exists
+   at the package path it imports, and every method called on the ported classes exists with that name
+   and shape.
 
 ## Registration: the Worker is ready, the app's screen is not in the tree
 
@@ -426,56 +403,22 @@ conversation.
 | `PUT /v1/verification/session/{id}/code {"verificationCode":"123456"}` | `200` with `verified:true` |
 | the same `PUT` with a wrong code on a fresh session | `409` |
 
-So nothing is missing on the server side of registration.
-
 **What is missing is the app's registration screen.** `android/registration-port` is in `srcDirs`
-(`android/app/build.gradle:41-42`), but what it contains is the data layer — `RegistrationRepository`,
-`QuickRegistrationRepository`, `RegistrationData`, the `v2/` controllers — plus `ui/RegistrationIntents`,
+(`android/app/build.gradle:41-42`), but it holds the data layer (`RegistrationRepository`,
+`QuickRegistrationRepository`, `RegistrationData`, the `v2/` controllers) plus `ui/RegistrationIntents`,
 `ui/RegistrationViewModel` and `ui/RegistrationState`. Its entry point,
-`org.signal.registration.RegistrationActivity`, comes from the `org.signal:registration` library, and
-that library is **not** in `app/build.gradle` (no `org.signal:registration` dependency) and not in the
-tree (`android/registration-port/org/signal/registration/…` is 404). `RegistrationIntents.kt` therefore
-references a class the build cannot resolve, which is one of the things that keeps this tree from
-compiling.
+`org.signal.registration.RegistrationActivity`, is not a published artifact: `org/signal/registration` is
+404 on Maven Central, 404 on `build-artifacts.signal.org`, and upstream it is the Gradle module
+`feature/registration` (`namespace = "org.signal.registration"`, 305 files in `src/main`, 197 Kotlin,
+~1.15 MB, Compose throughout). Porting that module is a branch of its own.
 
-`NativeConversationActivity.registrationStarter` is left null for that reason. Two ways to give it a
-destination, in order of cost:
+So `NativeConversationActivity.registrationStarter` stays null. Two ways to give it a destination:
 
-1. **Add the dependency.** If `org.signal:registration` is published for 8.40.2, one `implementation`
-   line plus a manifest entry for the library activity makes `RegistrationIntents` work as written, and
-   `registrationStarter = { context -> context.startActivity(RegistrationIntents.newIntentForNewRegistration(context)) }`
-   is the whole wiring. Check that first: it is one line against a whole screen.
-2. **Write a headless registration.** `RegistrationRepository` already drives session → code →
-   register, so a small `BridgeRegistration` object can call it with a number and a code the user types,
-   with no UI. This also has to write the resulting account into the store, which is the same
-   `AccountValues` gap as patch 6.
+1. **Port `feature/registration`** — the real screen, at the cost of a module-sized port.
+2. **Headless registration on the ported `RegistrationRepository`** — number + code, no Compose. This is
+   the cheap path and it becomes possible now that `AccountValues` is in the tree; it needs the
+   repository's flow checked against the Worker's four endpoints first.
 
 Until one of those lands, the seeded account is the fallback that lets the transport, the queue and the
 prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof cannot
 use it.
-
-## The registration flow is already in the build
-
-`android/registration-port/PORT-NOTES.md` says the package is parked, but
-`android/app/build.gradle:41-42` lists `../registration-port` in both `java.srcDirs` and
-`kotlin.srcDirs`. So the ported registration UI — 52 files, 8,023 lines, with the `R` imports already
-rewritten — **is compiled today**. What is missing is on the Worker, not in the app.
-
-That makes the mandatory re-registration above a Worker task, not an app task:
-
-| Endpoint | Today |
-|---|---|
-| `POST /v1/verification/session` | not implemented (`bridge/README.md`, "What this branch does not do yet") |
-| `GET /v1/verification/session/{id}` | not implemented |
-| `POST /v1/verification/session/{id}/code` | not implemented |
-| `PUT /v1/verification/session/{id}/code` | not implemented |
-| `POST /v1/registration` | implemented and working |
-
-The client calls the session endpoints first, so registration against the Worker fails at step 1 today.
-Once those four answer as `BRIDGE-DESIGN.md` §3.2 describes, the app registers itself, uploads its own
-identity keys and prekeys, and the seeded account and its vault password are retired.
-
-`NativeConversationActivity.registrationStarter` is the app-side hook for that moment: when there is no
-registered account it hands control to the ported flow instead of showing the notice. Wire it in
-`ApplicationContext.onCreate` beside the other two hooks, with whichever entry point the registration
-package exposes (`RegistrationIntents` is the place to look), and delete the seeded-account path.
