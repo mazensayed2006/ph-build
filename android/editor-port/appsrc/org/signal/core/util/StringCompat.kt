@@ -5,11 +5,8 @@ package org.signal.core.util
  * check on CharSequence, used by their media summary pill.
  */
 
-@OptIn(kotlin.contracts.ExperimentalContracts::class)
-fun CharSequence?.isNotNullOrBlank(): Boolean {
-  kotlin.contracts.contract { returns(true) implies (this@isNotNullOrBlank != null) }
-  return this != null && isNotBlank()
-}
+// isNotNullOrBlank() lives in core-util-jvm-port's StringExtensions.kt; this lifted copy was
+// removed so the two same-package declarations stop making every call site ambiguous.
 
 /** OURS: their core:util `next` - the following value in a list, wrapping. */
 fun <T> List<T>.next(current: T): T {
