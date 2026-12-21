@@ -445,3 +445,18 @@ when the store has no registered account (`registrationStarter` still overrides 
 Until that entry point exists, the seeded account is the fallback that lets the transport, the queue and
 the prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof
 cannot use it.
+
+## Re-checked after the sparse-checkout fix
+
+The reference checkout behind this port was sparse, and the tree has since grown from 2,753 to 4,528
+Kotlin files. Every "not in the tree" claim this branch relies on was re-checked against the current
+`wire/stack`, and none of them changed:
+
+| Class | Checked | Result |
+|---|---|---|
+| `org.signal.registration.RegistrationActivity` / `RegistrationRoute` | `registration-port/org/signal/registration/` on the current `wire/stack` | still absent — that directory holds only `screens/remotebackuprestore`, so the headless `BridgeRegistration` path stands |
+| `org.signal.network.websocket.WebSocketRequestMessage` / `WebSocketResponseMessage` | `core-network-port/…/network/websocket/` and `signal-service-port/…/internal/websocket/` | still absent (the first has only `WebSocketRequestExt.kt` and `WebsocketResponse.java`) — `WorkerChatConnection` still builds those messages from the shapes `WebSocketRequestExt.kt` and `SignalWebSocket.kt` use: named `verb/path/headers/body/id`, `newBuilder()`, and `id`/`status` on the response |
+| `org.signal.core.util.Base64` | `core-util-port/…/core/util/` and `core-util-jvm-port/…/core/util/` | not at either path; `WorkerChatConnection` calls `Base64.encodeWithPadding` and `Base64.decode`, the same object `PreKeyEntity` uses for `encodeWithoutPadding`/`decode`. If the port lands it under another package, that is a one-line import change |
+
+Two of the three are the only unverified assumptions left in the adapter, and both are named above so the
+first build reports them as errors rather than as behaviour.
