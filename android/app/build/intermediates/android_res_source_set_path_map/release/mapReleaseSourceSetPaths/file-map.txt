@@ -1,8 +1,0 @@
-com.devicehealth.app-pngs-0 /downloads/phone-health/android/app/build/generated/res/pngs/release
-com.devicehealth.app-updated_navigation_xml-1 /downloads/phone-health/android/app/build/generated/updated_navigation_xml/release
-com.devicehealth.app-packageReleaseResources-2 /downloads/phone-health/android/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
-com.devicehealth.app-packageReleaseResources-3 /downloads/phone-health/android/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
-com.devicehealth.app-release-4 /downloads/phone-health/android/app/build/intermediates/merged_res/release/mergeReleaseResources
-com.devicehealth.app-release-5 /downloads/phone-health/android/app/src/release/res
-com.devicehealth.app-android-6 /downloads/phone-health/android/res
-gradleHome-0 /home/sandbox/.gradle
