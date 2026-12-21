@@ -5955,6 +5955,19 @@ $('#docInput').addEventListener('change', async e => {
 });
 /* the camera is drawn by the app itself when the bridge exists: the WebView's media stack on some
    phones refuses to open it at all */
+/* a picture that came back from their editor, natively. it is finished: no queue, no second
+   editor, straight onto the send path with the caption the editor gave it. */
+window.__phPhotoEdited = async function(path, cap){
+  phIntentDoneSoon();
+  if(!path) return;
+  try {
+    const u = phUrlOfPath(path, 'image/jpeg');
+    if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
+    const r = await fetch(u);
+    const blob = await r.blob();
+    await sendMediaRowFirst(blob, cap || '', 'image');
+  } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
+};
 window.__phCamShot = function(path){
   phIntentDoneSoon();
   if(!path) return;

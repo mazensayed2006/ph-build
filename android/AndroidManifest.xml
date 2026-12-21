@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="107"
-    android:versionName="2.9.87">
+    android:versionCode="108"
+    android:versionName="2.9.88">
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
@@ -49,6 +49,12 @@
             </intent-filter>
         </activity>
         <activity android:name=".MediaPickerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
+        <activity android:name=".EditorActivity"
             android:exported="false"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"

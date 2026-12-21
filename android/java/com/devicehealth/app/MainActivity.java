@@ -54,6 +54,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
     static final int REQ_FILE = 1001;
+    static final int REQ_EDIT = 1100;
     static final int REQ_MIC = 1002;
     static final int REQ_NOTIF = 1003;
     static final int REQ_LOC = 1004;
@@ -465,10 +466,28 @@ public class MainActivity extends Activity {
                         String mime = data.getStringExtra("mime");
                         String name = data.getStringExtra("name");
                         web.evaluateJavascript("window.__phPickMedia && window.__phPickMedia(" + mid + "," + JSONObject.quote(mime == null ? "" : mime) + "," + JSONObject.quote(name == null ? "" : name) + ");", null);
+                    } else if (path != null && path.length() > 0 && !"video".equals(kind) && !"note".equals(kind)) {
+                        /* a photo from their camera goes straight into their editor */
+                        try {
+                            Intent ed = new Intent(MainActivity.this, EditorActivity.class);
+                            ed.putExtra(EditorActivity.EXTRA_PATH, path);
+                            startActivityForResult(ed, REQ_EDIT);
+                        } catch (Exception e) {
+                            web.evaluateJavascript("window.__phCamShot && window.__phCamShot(" + JSONObject.quote(path) + ");", null);
+                        }
                     } else if (path != null && path.length() > 0) {
                         String fn = "video".equals(kind) || "note".equals(kind) ? "window.__phCamVideo" : "window.__phCamShot";
                         web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(path) + ");", null);
                     }
+                } catch (Exception e) {}
+            }
+            return;
+        }
+        if (req == REQ_EDIT) {
+            if (res == RESULT_OK && data != null && data.getStringExtra("path") != null) {
+                String p = data.getStringExtra("path");
+                try {
+                    web.evaluateJavascript("window.__phPhotoEdited && window.__phPhotoEdited(" + JSONObject.quote(p) + ");", null);
                 } catch (Exception e) {}
             }
             return;

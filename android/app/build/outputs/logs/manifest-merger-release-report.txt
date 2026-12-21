@@ -1,9 +1,9 @@
 -- Merging decision tree log ---
 manifest
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
-INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
-INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
-INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:2:1-91:12
+INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-91:12
+INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-91:12
+INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-91:12
 MERGED from [com.github.bumptech.glide:glide:5.0.9] /home/sandbox/.gradle/caches/9.6.0/transforms/374f306e6cc1c2d60faf0e057780626b/transformed/glide-5.0.9/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.camera:camera-camera2-pipe:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/cd362080ed27a37306102aba00493328/transformed/camera-camera2-pipe-1.6.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.camera:camera-compose:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3002d8bfbe3a21bb2b51f02345790c16/transformed/camera-compose-1.6.1/AndroidManifest.xml:2:1-7:12
@@ -244,8 +244,8 @@ ADDED from /downloads/phone-health/android/AndroidManifest.xml:31:5-73
 	android:name
 		ADDED from /downloads/phone-health/android/AndroidManifest.xml:31:22-71
 application
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:33:5-84:19
-INJECTED from /downloads/phone-health/android/AndroidManifest.xml:33:5-84:19
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:33:5-90:19
+INJECTED from /downloads/phone-health/android/AndroidManifest.xml:33:5-90:19
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:23:5-34:19
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:23:5-34:19
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:23:5-34:19
@@ -322,86 +322,98 @@ ADDED from /downloads/phone-health/android/AndroidManifest.xml:51:9-55:46
 		ADDED from /downloads/phone-health/android/AndroidManifest.xml:55:13-44
 	android:name
 		ADDED from /downloads/phone-health/android/AndroidManifest.xml:51:19-54
-activity#com.devicehealth.app.CameraActivity
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:56:9-60:46
+activity#com.devicehealth.app.EditorActivity
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:57:9-61:46
 	android:screenOrientation
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:58:13-49
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:59:13-49
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:57:13-37
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:58:13-37
 	android:configChanges
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:59:13-94
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:60:13-94
 	android:theme
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:60:13-44
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:61:13-44
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:56:19-49
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:57:19-49
+activity#com.devicehealth.app.CameraActivity
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:62:9-66:46
+	android:screenOrientation
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:64:13-49
+	android:exported
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:63:13-37
+	android:configChanges
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:65:13-94
+	android:theme
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:66:13-44
+	android:name
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:62:19-49
 activity#com.devicehealth.app.VideoEditActivity
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:62:9-65:40
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:68:9-71:40
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:65:13-37
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:71:13-37
 	android:configChanges
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:64:13-74
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:70:13-74
 	android:theme
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:63:13-77
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:69:13-77
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:62:19-52
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:68:19-52
 service#com.devicehealth.app.WatchService
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:66:9-72:19
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:72:9-78:19
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:67:13-37
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:73:13-37
 	android:stopWithTask
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:68:13-41
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:74:13-41
 	android:foregroundServiceType
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:69:13-55
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:75:13-55
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:66:18-46
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:72:18-46
 property#android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:70:13-71:143
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:76:13-77:143
 	android:value
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:71:17-141
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:77:17-141
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:70:23-82
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:76:23-82
 receiver#com.devicehealth.app.BootReceiver
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:73:9-81:20
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:9-87:20
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:73:48-71
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:48-71
 	android:directBootAware
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:73:72-103
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:72-103
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:73:19-47
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:19-47
 intent-filter#action:name:android.intent.action.BOOT_COMPLETED+action:name:android.intent.action.LOCKED_BOOT_COMPLETED+action:name:android.intent.action.MY_PACKAGE_REPLACED+action:name:android.intent.action.QUICKBOOT_POWERON+action:name:com.htc.intent.action.QUICKBOOT_POWERON
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:74:13-80:29
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:80:13-86:29
 action#android.intent.action.BOOT_COMPLETED
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:75:17-78
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:81:17-78
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:75:25-76
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:81:25-76
 action#android.intent.action.LOCKED_BOOT_COMPLETED
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:76:17-85
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:82:17-85
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:76:25-83
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:82:25-83
 action#android.intent.action.MY_PACKAGE_REPLACED
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:77:17-83
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:83:17-83
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:77:25-81
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:83:25-81
 action#android.intent.action.QUICKBOOT_POWERON
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:78:17-81
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:84:17-81
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:78:25-79
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:84:25-79
 action#com.htc.intent.action.QUICKBOOT_POWERON
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:17-81
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:85:17-81
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:79:25-79
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:85:25-79
 receiver#com.devicehealth.app.WatchdogReceiver
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:82:9-78
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:88:9-78
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:82:52-76
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:88:52-76
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:82:19-51
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:88:19-51
 receiver#com.devicehealth.app.DrainReceiver
-ADDED from /downloads/phone-health/android/AndroidManifest.xml:83:9-75
+ADDED from /downloads/phone-health/android/AndroidManifest.xml:89:9-75
 	android:exported
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:83:49-73
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:89:49-73
 	android:name
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:83:19-48
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:89:19-48
 uses-sdk
 INJECTED from /downloads/phone-health/android/AndroidManifest.xml reason: use-sdk injection requested
 INJECTED from /downloads/phone-health/android/AndroidManifest.xml

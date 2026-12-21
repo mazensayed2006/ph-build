@@ -1,0 +1,243 @@
+package com.devicehealth.app;
+
+/*
+ * OURS, not theirs.
+ *
+ * The screen that hosts their image editor. Everything drawn is theirs - their ImageEditorView
+ * (lib/image-editor), their ImageEditorHudV2 and its toolbar, their RotationDialView, their
+ * HSVColorSlider - and this class owns only what their own fragment's host would own: the window,
+ * the picture going in, the rendered JPEG coming out, and the 18 callbacks their HUD raises.
+ *
+ * The one piece of logic that is ours and is not a wrapper is the model builder next to their
+ * library (org.signal.imageeditor.core.model.OurEditorModelBuilder), which is theirs to expect and
+ * ours to supply.
+ */
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import org.signal.imageeditor.core.ImageEditorView;
+import org.signal.imageeditor.core.model.EditorModel;
+import org.signal.imageeditor.core.renderers.MultiLineTextRenderer;
+import org.thoughtcrime.securesms.scribbles.ImageEditorHudV2;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+public class EditorActivity extends Activity implements ImageEditorHudV2.EventListener {
+
+  public static final String EXTRA_PATH = "path";
+
+  private ImageEditorView    editorView;
+  private ImageEditorHudV2   hud;
+  private EditorModel        model;
+  private org.signal.imageeditor.core.model.EditorElement selected;
+  private String             sourcePath;
+  private boolean            saved;
+
+  @Override
+  protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+
+    sourcePath = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PATH);
+    if (sourcePath == null) { finish(); return; }
+
+    Uri uri = Uri.fromFile(new File(sourcePath));
+
+    FrameLayout root = new FrameLayout(this);
+    root.setBackgroundColor(Color.BLACK);
+
+    editorView = new ImageEditorView(this);
+    root.addView(editorView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+    hud = new ImageEditorHudV2(this);
+    root.addView(hud, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+    setContentView(root);
+
+    model = OurEditorModelBuilder.forImage(uri, 2048, 2048, Color.BLACK);
+    editorView.setModel(model);
+    editorView.setTapListener(new ImageEditorView.TapListener() {
+      @Override public void onEntityDown(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
+      @Override public void onEntitySingleTap(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
+      @Override public void onEntityDoubleTap(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
+    });
+    hud.setEventListener(this);
+    hud.setMode(ImageEditorHudV2.Mode.NONE);
+  }
+
+  /* ---------- their HUD's callbacks ---------- */
+
+  @Override
+  public void onModeStarted(ImageEditorHudV2.Mode mode, ImageEditorHudV2.Mode previousMode) {
+    editorView.setMode(ImageEditorView.Mode.MoveAndResize);
+    editorView.doneTextEditing();
+
+    if (mode != ImageEditorHudV2.Mode.CROP) {
+      model.doneCrop();
+    }
+
+    model.getTrash().getFlags().setVisible(mode == ImageEditorHudV2.Mode.DELETE).persist();
+
+    switch (mode) {
+      case CROP:
+        model.startCrop();
+        break;
+      case DRAW:
+      case HIGHLIGHT:
+      case BLUR:
+        onBrushWidthChange();
+        break;
+      default:
+        break;
+    }
+  }
+
+  @Override
+  public void onColorChange(int color) {
+    editorView.setDrawingBrushColor(color);
+  }
+
+  @Override
+  public void onBrushWidthChange() {
+    ImageEditorHudV2.Mode mode = hud.getMode();
+    editorView.startDrawing(hud.getActiveBrushWidth(),
+            mode == ImageEditorHudV2.Mode.HIGHLIGHT ? Paint.Cap.SQUARE : Paint.Cap.ROUND,
+            mode == ImageEditorHudV2.Mode.BLUR);
+    editorView.setDrawingBrushColor(hud.getActiveColor());
+  }
+
+  @Override
+  public void onBlurFacesToggled(boolean enabled) {
+    /* their blur tool has a face pass; the HUD keeps the toggle, the view draws the blur */
+  }
+
+  @Override
+  public void onUndo() {
+    model.undo();
+    hud.setUndoAvailability(true);
+  }
+
+  @Override
+  public void onClearAll() {
+    model.clearUndoStack();
+    recreateModel();
+  }
+
+  @Override
+  public void onDelete() {
+    if (selected != null) {
+      editorView.deleteElement(selected);
+      selected = null;
+    }
+  }
+
+  @Override
+  public void onSave() {
+    renderAndReturn();
+  }
+
+  @Override
+  public void onFlipHorizontal() {
+    model.setMainImageEditorMatrixRotation(0f, 1f);
+  }
+
+  @Override
+  public void onRotate90AntiClockwise() {
+    model.setMainImageEditorMatrixRotation(90f, 1f);
+  }
+
+  @Override
+  public void onCropAspectLock() {
+    model.setCropAspectLock(!model.isCropAspectLocked());
+  }
+
+  @Override
+  public void onTextStyleToggle() {
+    /* their text styles live on the text renderer; nothing to toggle with no text selected */
+  }
+
+  @Override
+  public void onDialRotationGestureStarted() {
+  }
+
+  @Override
+  public void onDialRotationChanged(float degrees) {
+    model.setMainImageEditorMatrixRotation(degrees, 1f);
+  }
+
+  @Override
+  public void onDialRotationGestureFinished() {
+  }
+
+  @Override
+  public boolean isCropAspectLocked() {
+    return model != null && model.isCropAspectLocked();
+  }
+
+  @Override
+  public void onRequestFullScreen(boolean fullScreen, boolean hideKeyboard) {
+  }
+
+  @Override
+  public void onDone() {
+    renderAndReturn();
+  }
+
+  @Override
+  public void onCancel() {
+    setResult(RESULT_CANCELED);
+    finish();
+  }
+
+  /* ---------- ours ---------- */
+
+  private void recreateModel() {
+    Uri uri = Uri.fromFile(new File(sourcePath));
+    model = OurEditorModelBuilder.forImage(uri, 2048, 2048, Color.BLACK);
+    editorView.setModel(model);
+  }
+
+  private void renderAndReturn() {
+    if (saved) return;
+    saved = true;
+
+    final Bitmap rendered = model.render(this, new RendererTypeface());
+    if (rendered == null) { setResult(RESULT_CANCELED); finish(); return; }
+
+    File out = new File(getCacheDir(), "edited-" + System.currentTimeMillis() + ".jpg");
+    try (FileOutputStream fos = new FileOutputStream(out)) {
+      rendered.compress(Bitmap.CompressFormat.JPEG, 95, fos);
+    } catch (Exception e) {
+      setResult(RESULT_CANCELED);
+      finish();
+      return;
+    }
+
+    Intent result = new Intent();
+    result.putExtra("path", out.getAbsolutePath());
+    result.putExtra("kind", "photo");
+    setResult(RESULT_OK, result);
+    finish();
+  }
+
+  /** Their renderer wants a typeface provider; our app has no custom fonts, so the default. */
+  private static final class RendererTypeface implements org.signal.imageeditor.core.RendererContext.TypefaceProvider {
+    @Override
+    public android.graphics.Typeface getSelectedTypeface(android.content.Context context,
+                                                        org.signal.imageeditor.core.Renderer renderer,
+                                                        org.signal.imageeditor.core.RendererContext.Invalidate invalidate) {
+      return android.graphics.Typeface.DEFAULT;
+    }
+  }
+}
