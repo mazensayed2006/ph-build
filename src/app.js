@@ -8148,36 +8148,20 @@ function mvFmt(ms){
 }
 const MV_PLAY = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg>';
 const MV_PAUSE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/></svg>';
-function mvOpen(m){
-  const box = $('#mvView'); if(!box || !m || !m.mediaKey) return;
-  mvMsg = m;
-  const v = $('#mvVideo');
-  const name = $('#mvName');
-  if(name) name.textContent = m.mine ? L('أنت','You') : ((state.peer && state.peer.name) || L('الطرف التاني','The other person'));
-  const d = $('#mvDate'); if(d) d.textContent = m.createdAt ? fmtViewerDate(m.createdAt) : '';
-  const cap = $('#mvCaption');
-  if(cap){
-    const has = !!(m.body && String(m.body).trim());
-    cap.textContent = has ? m.body : '';
-    cap.classList.toggle('hidden', !has);
-  }
-  box.classList.remove('hidden');
-  box.classList.remove('mv-nochrome');
-  mvSkipInit();
-  mvRailBuild(m);
-  try { v.removeAttribute('controls'); } catch(e){}
-  if(m.kind === 'image'){
-    mvShowImage(m);
-    return;
-  }
-  mvShowVideo();
-  mvPaint();
-  mediaSrc(m.mediaKey).then(u => {
-    if(!u) return;
-    v.src = u;
-    try { v.play().catch(() => {}); } catch(e){}
-  });
-}
+/* ---------- their pager ----------
+   MediaViewerScreen.kt:183-277: a horizontal pager over the thread's media, pageSpacing 24.dp,
+   beyondViewportPageCount 1, keyed by the attachment, laid out left to right because the item list
+   is already in display order, and each page is MediaViewerPage - a video page or an image page by
+   the item's own kind. the pager settles on one page per swipe, the page on screen is the active
+   one (their settledPage), and the rail follows it. */
+let mvItems = [];       /* the pages, in the rail's order: oldest first, left to right */
+let mvIndex = 0;        /* the page on screen */
+let mvPages = [];
+const MV_PAGE_GAP = 24; /* their pageSpacing (MediaViewerScreen.kt:247) */
+
+function mvPagerEl(){ return document.getElementById('mvPager'); }
+function mvPageStep(){ const p = mvPagerEl(); return p ? (p.clientWidth + MV_PAGE_GAP) : 0; }
+
 /* ---------- their photo page ----------
    MediaViewerImagePage.kt is a ZoomingImageView: pinch to zoom, pan when zoomed, and a double tap
    that goes to their middle level over 300ms. their numbers: the view never goes below 1, a large
@@ -8186,8 +8170,12 @@ function mvOpen(m){
    which is what MediaTapped does on their screen. */
 let mvZoom = { scale: 1, x: 0, y: 0 };
 const MV_ZOOM_MIN = 1, MV_ZOOM_MID = 2, MV_ZOOM_MAX = 5, MV_ZOOM_MS = 300;
+function mvImageActive(){
+  const page = mvPages[mvIndex];
+  return (page && page.querySelector('img')) || document.getElementById('mvImage');
+}
 function mvImagePaint(animate){
-  const im = document.getElementById('mvImage');
+  const im = mvImageActive();
   if(!im) return;
   im.style.transition = animate ? 'transform ' + MV_ZOOM_MS + 'ms ease-out' : 'none';
   im.style.transform = 'translate(' + mvZoom.x + 'px,' + mvZoom.y + 'px) scale(' + mvZoom.scale + ')';
@@ -8195,9 +8183,21 @@ function mvImagePaint(animate){
 function mvImageReset(){
   mvZoom = { scale: 1, x: 0, y: 0 };
   mvImagePaint(false);
+  mvSwipeLock(false);
+}
+/* their picture never shows a gap: with the origin at the top left, a scale of s leaves the
+   picture covering the page only while the offset stays between -(size*(s-1)) and 0 */
+function mvImageClamp(){
+  const im = mvImageActive();
+  if(!im) return;
+  const r = im.getBoundingClientRect();
+  const w = r.width, h = r.height;
+  const mx = w * (mvZoom.scale - 1), my = h * (mvZoom.scale - 1);
+  mvZoom.x = Math.max(-mx, Math.min(0, mvZoom.x));
+  mvZoom.y = Math.max(-my, Math.min(0, mvZoom.y));
 }
 function mvImageZoomAt(cx, cy, next){
-  const im = document.getElementById('mvImage');
+  const im = mvImageActive();
   if(!im) return;
   const s = Math.max(MV_ZOOM_MIN, Math.min(MV_ZOOM_MAX, next));
   const k = s / mvZoom.scale;
@@ -8206,12 +8206,19 @@ function mvImageZoomAt(cx, cy, next){
   mvZoom.scale = s;
   if(s <= MV_ZOOM_MIN){ mvZoom.x = 0; mvZoom.y = 0; }
   mvImagePaint(false);
+  /* a zoomed still takes the finger: their pager cannot start a swipe while the current media is
+     zoomed in (MediaViewerScreen.kt:254), so the pan belongs to the picture */
+  mvSwipeLock(s > MV_ZOOM_MIN + 0.01);
 }
-function mvImageWire(){
-  const im = document.getElementById('mvImage');
+function mvSwipeLock(on){
+  const p = mvPagerEl();
+  if(p) p.classList.toggle('no-swipe', !!on);
+}
+function mvImageWire(el){
+  const im = el || document.getElementById('mvImage');
   if(!im || im.dataset.wired) return;
   im.dataset.wired = '1';
-  let start = null, pinch = null, moved = false, lastTap = 0;
+  let start = null, pinch = null, pan = null, moved = false, lastTap = 0;
   im.addEventListener('pointerdown', e => {
     moved = false;
     if(e.pointerType === 'touch' || e.pointerType === 'mouse'){
@@ -8222,6 +8229,10 @@ function mvImageWire(){
     if(e.touches.length === 2){
       const [a, b] = e.touches;
       pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: mvZoom.scale };
+      pan = null;
+    } else if(e.touches.length === 1 && mvZoom.scale > MV_ZOOM_MIN + 0.01){
+      /* zoomed in: one finger moves the picture, which is their pan (ZoomingImageView.java:84-86) */
+      pan = {x: e.touches[0].clientX, y: e.touches[0].clientY, ox: mvZoom.x, oy: mvZoom.y};
     }
   }, {passive: true});
   im.addEventListener('touchmove', e => {
@@ -8230,9 +8241,15 @@ function mvImageWire(){
       const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
       mvImageZoomAt(window.innerWidth / 2, window.innerHeight / 2, pinch.s * (d / pinch.d));
       moved = true;
+    } else if(e.touches.length === 1 && pan){
+      mvZoom.x = pan.ox + (e.touches[0].clientX - pan.x);
+      mvZoom.y = pan.oy + (e.touches[0].clientY - pan.y);
+      mvImageClamp();
+      mvImagePaint(false);
+      moved = true;
     }
   }, {passive: true});
-  im.addEventListener('touchend', () => { pinch = null; });
+  im.addEventListener('touchend', () => { pinch = null; pan = null; });
   im.addEventListener('click', e => {
     if(moved) return;
     const now = Date.now();
@@ -8246,7 +8263,9 @@ function mvImageWire(){
         mvZoom.x = (r.width / 2 + r.left) - next * (r.width / 2 + r.left);
         mvZoom.y = (r.height / 2 + r.top) - next * (r.height / 2 + r.top);
       }
+      mvImageClamp();
       mvImagePaint(true);
+      mvSwipeLock(next > MV_ZOOM_MIN + 0.01);
       return;
     }
     lastTap = now;
@@ -8258,33 +8277,115 @@ function mvToggleChrome(){
   if(!box) return;
   box.classList.toggle('mv-nochrome');
 }
-function mvShowImage(m){
-  const im = document.getElementById('mvImage');
-  const v = document.getElementById('mvVideo');
-  const bp = document.getElementById('mvBigPlay');
-  const seek = document.getElementById('mvSeekRow');
-  const tr = document.getElementById('mvTransport');
-  if(v){ try { v.pause(); } catch(e){} v.classList.add('hidden'); }
-  if(bp) bp.classList.add('hidden');
-  /* their seek row and transport belong to a clip: the control mode is not VIDEO for a still */
-  if(seek) seek.classList.add('hidden');
-  if(tr) tr.classList.add('hidden');
-  if(im){
-    im.classList.remove('hidden');
-    mvImageReset();
-    mvImageWire();
-    mediaSrc(m.mediaKey).then(u => { if(u) im.src = u; });
+
+function mvPagerBuild(){
+  const pager = mvPagerEl();
+  if(!pager) return;
+  mvItems = mvRailItems();
+  mvPages = [];
+  pager.innerHTML = '';
+  pager.scrollLeft = 0;
+  mvItems.forEach(it => {
+    const page = document.createElement('div');
+    page.className = 'mv-page';
+    page.dataset.id = String(it.id);
+    page.dataset.kind = it.kind || '';
+    const im = document.createElement('img');
+    im.alt = '';
+    if(it.kind === 'video'){
+      /* a clip shows its own frame until it is the page on screen - the same shape as their video
+         page, which does not play until it is settled */
+      videoPoster(it, 1000).then(u => { if(u && !im.src) im.src = u; });
+      const play = document.createElement('span');
+      play.className = 'mv-page-play';
+      play.innerHTML = MV_PLAY;
+      page.appendChild(play);
+    } else {
+      mediaSrc(it.mediaKey).then(u => { if(u && !im.src) im.src = u; });
+    }
+    page.appendChild(im);
+    pager.appendChild(page);
+    mvPages.push(page);
+  });
+}
+
+function mvPagerJump(i, animated){
+  const pager = mvPagerEl();
+  if(!pager) return;
+  const left = Math.max(0, i * mvPageStep());
+  if(animated){
+    try { pager.scrollTo({left: left, behavior: 'smooth'}); } catch(e){ pager.scrollLeft = left; }
+  } else {
+    pager.scrollLeft = left;
   }
 }
-function mvShowVideo(){
-  const im = document.getElementById('mvImage');
+
+/* the page on screen: their settledPage. the top bar, the caption, the transport and the rail all
+   read from it, and the video only exists inside it */
+function mvActivate(i){
+  if(!mvItems.length) return;
+  i = Math.max(0, Math.min(mvItems.length - 1, i));
+  mvIndex = i;
+  const m = mvItems[i];
+  mvMsg = m;
+  const page = mvPages[i];
+  const name = document.getElementById('mvName');
+  if(name) name.textContent = m.mine ? L('أنت','You') : ((state.peer && state.peer.name) || L('الطرف التاني','The other person'));
+  const d = document.getElementById('mvDate'); if(d) d.textContent = m.createdAt ? fmtViewerDate(m.createdAt) : '';
+  const cap = document.getElementById('mvCaption');
+  if(cap){
+    const has = !!(m.body && String(m.body).trim());
+    cap.textContent = has ? m.body : '';
+    cap.classList.toggle('hidden', !has);
+  }
   const v = document.getElementById('mvVideo');
+  const holder = document.getElementById('mvVideoHolder');
   const seek = document.getElementById('mvSeekRow');
   const tr = document.getElementById('mvTransport');
-  if(im){ im.classList.add('hidden'); im.removeAttribute('src'); }
-  if(v) v.classList.remove('hidden');
-  if(seek) seek.classList.remove('hidden');
-  if(tr) tr.classList.remove('hidden');
+  const bp = document.getElementById('mvBigPlay');
+  if(m.kind === 'video'){
+    if(page && v && v.parentElement !== page) page.appendChild(v);
+    if(seek) seek.classList.remove('hidden');
+    if(tr) tr.classList.remove('hidden');
+    try { v.removeAttribute('controls'); } catch(e){}
+    mediaSrc(m.mediaKey).then(u => {
+      if(!u || mvMsg !== m) return;
+      if(v.getAttribute('src') === u) return;
+      v.src = u;
+      try { v.play().catch(() => {}); } catch(e){}
+    });
+    mvPaint();
+  } else {
+    if(v){
+      try { v.pause(); } catch(e){}
+      try { v.removeAttribute('src'); v.load(); } catch(e){}
+      if(holder && v.parentElement !== holder) holder.appendChild(v);
+    }
+    /* their seek row and transport belong to a clip: the control mode is not VIDEO for a still */
+    if(seek) seek.classList.add('hidden');
+    if(tr) tr.classList.add('hidden');
+    if(bp) bp.classList.add('hidden');
+    const im = page && page.querySelector('img');
+    if(im){ mvZoom = {scale: 1, x: 0, y: 0}; mvImagePaint(false); mvSwipeLock(false); mvImageWire(im); }
+  }
+  try { mvRailSelect(m); } catch(e){}
+}
+
+function mvOpen(m){
+  const box = $('#mvView'); if(!box || !m || !m.mediaKey) return;
+  box.classList.remove('hidden');
+  box.classList.remove('mv-nochrome');
+  mvSkipInit();
+  mvPagerBuild();
+  mvRailBuild(m);
+  const idx = Math.max(0, mvItems.findIndex(it => it.id === m.id));
+  mvIndex = idx;
+  /* the pager has no width until the viewer is on screen: the page is placed after layout */
+  requestAnimationFrame(() => {
+    mvPagerJump(idx, false);
+    mvActivate(idx);
+    requestAnimationFrame(() => { mvPagerJump(idx, false); });
+  });
 }
 
 function mvPaint(){
@@ -8372,6 +8473,7 @@ function mvRailBuild(m){
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = 'mv-rail-item' + (it.id === (m && m.id) ? ' on' : '');
+    cell.dataset.id = String(it.id);
     const inner = document.createElement('span'); inner.className = 'mv-rail-inner';
     const im = document.createElement('img'); im.alt = '';
     if(it.kind === 'video'){ videoPoster(it, 1000).then(u => { if(u) im.src = u; }); }
@@ -8382,7 +8484,16 @@ function mvRailBuild(m){
       const cap = document.createElement('span'); cap.className = 'mv-rail-cap'; cap.innerHTML = MV_CAPTION_GLYPH; inner.appendChild(cap);
     }
     cell.appendChild(inner);
-    cell.addEventListener('click', () => { try { mvOpen(it); } catch(e){} });
+    /* a tile is a jump request: the pager turns to that page and the page on screen takes over */
+    cell.addEventListener('click', () => {
+      try {
+        const i = mvItems.findIndex(x => x.id === it.id);
+        if(i < 0) return;
+        mvSwipeLock(false);
+        mvPagerJump(i, true);
+        mvActivate(i);
+      } catch(e){}
+    });
     track.appendChild(cell);
     if(it.id === (m && m.id)) selectedEl = cell;
   });
@@ -8396,12 +8507,33 @@ function mvRailBuild(m){
     rail.scrollLeft = Math.max(0, rail.scrollLeft + delta);
   }
 }
+/* the rail follows the page that settles: their PageSettled moves the selection, and the strip
+   slides so the selected tile is centred again */
+function mvRailSelect(m){
+  const rail = document.getElementById('mvRail');
+  if(!rail || !m) return;
+  let sel = null;
+  rail.querySelectorAll('.mv-rail-item').forEach(c => {
+    const on = c.dataset.id === String(m.id);
+    c.classList.toggle('on', on);
+    if(on) sel = c;
+  });
+  if(!sel) return;
+  const rr = rail.getBoundingClientRect();
+  const er = sel.getBoundingClientRect();
+  const delta = (er.left - rr.left) - (rail.clientWidth - er.width) / 2;
+  rail.scrollLeft = Math.max(0, rail.scrollLeft + delta);
+}
 
 function mvClose(){
   const box = $('#mvView'); if(!box) return;
   box.classList.add('hidden');
   box.classList.remove('mv-nochrome');
   try { mvImageReset(); } catch(e){}
+  try { mvSwipeLock(false); } catch(e){}
+  const pager = mvPagerEl();
+  if(pager){ pager.scrollLeft = 0; pager.innerHTML = ''; }
+  mvItems = []; mvPages = []; mvIndex = 0;
   const v = $('#mvVideo');
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
   mvMsg = null;
@@ -8424,6 +8556,20 @@ function mvClose(){
     if(dur) { try { v.currentTime = dur * (Number(sk.value) / 1000); } catch(e){} }
   });
   ['timeupdate','play','pause','loadedmetadata','ended'].forEach(ev => v.addEventListener(ev, mvPaint));
+  /* their settledPage: when the pager stops moving, the page nearest the edge is the page on screen */
+  const pager = document.getElementById('mvPager');
+  if(pager){
+    let t = null;
+    pager.addEventListener('scroll', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const step = mvPageStep();
+        if(!step || !mvItems.length) return;
+        const i = Math.max(0, Math.min(mvItems.length - 1, Math.round(pager.scrollLeft / step)));
+        if(i !== mvIndex) mvActivate(i);
+      }, 90);
+    }, {passive: true});
+  }
 })();
 
 /* a clip that has already been sent or received opens in the same player we ported from theirs,
