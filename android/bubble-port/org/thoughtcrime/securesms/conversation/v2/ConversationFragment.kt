@@ -213,7 +213,6 @@ import org.thoughtcrime.securesms.contacts.SystemContactUris
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey.RecipientSearchKey
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.contactshare.ContactUtil
-import org.thoughtcrime.securesms.contactshare.SharedContactDetailsActivityV2
 import org.thoughtcrime.securesms.contactshare.SharedContactSource
 import org.thoughtcrime.securesms.contactshare.resolveOrCreateSignalRecipient
 import org.thoughtcrime.securesms.conversation.AttachmentKeyboardButton
@@ -356,7 +355,6 @@ import org.thoughtcrime.securesms.stickers.StickerLocator
 import org.thoughtcrime.securesms.stickers.StickerPackInstallEvent
 import org.thoughtcrime.securesms.stickers.StickerUrl
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementRepository
-import org.thoughtcrime.securesms.stickers.manage.StickerManagementScreen
 import org.thoughtcrime.securesms.stickers.preview.StickerFavoriteRepository
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
 import org.thoughtcrime.securesms.util.BubbleUtil
@@ -817,7 +815,7 @@ class ConversationFragment :
       }
 
       MediaKeyboardAction.StickerManagementClicked -> {
-        StickerManagementScreen.show(this)
+        // The sticker management screen was removed on purpose: stickers are not part of this app.
         container.hideInput()
       }
 
@@ -1427,7 +1425,7 @@ class ConversationFragment :
   }
 
   override fun onStickerManagementClicked() {
-    StickerManagementScreen.show(this)
+    // The sticker management screen was removed on purpose: stickers are not part of this app.
     container.hideInput()
   }
 
@@ -4210,10 +4208,8 @@ class ConversationFragment :
     }
 
     override fun onSharedContactDetailsClicked(contact: Contact, avatarTransitionView: View) {
-      val activity = activity ?: return
-      ViewCompat.setTransitionName(avatarTransitionView, "avatar")
-      val bundle = ActivityOptionsCompat.makeSceneTransitionAnimation(activity, avatarTransitionView, "avatar").toBundle()
-      activity.startActivity(SharedContactDetailsActivityV2.getIntent(activity, contact), bundle)
+      // The shared contact details screen was removed on purpose: sharing a contact is not part of
+      // this app.
     }
 
     override fun onAddToContactsClicked(contact: Contact) {

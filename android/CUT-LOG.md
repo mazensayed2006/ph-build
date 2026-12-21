@@ -251,3 +251,31 @@ it needs the media layer underneath it - one glide module (ours is a version beh
 fonts package (`TypefaceCache`, `TextToScript`) and the generated `databaseprotos`
 (`BodyRangeList`, `StoryTextPost`) which our tree does not build. Porting the screen without them
 adds errors instead of removing them.
+
+## Eighth cut: sticker management and the sticker pack preview
+
+Stickers are not part of this app, so the two screens behind the keyboard's sticker tab are gone.
+The package stays: `mms/StickerSlide`, the migrations, the editor and `StickerPackRecord` all still
+call into it, and `StickerPreviewPopup` and `StickerPreviewDataFactory` are not screens.
+
+- `stickers/manage/StickerManagementScreen.kt` - the management screen itself (Compose). Cut.
+- `stickers/manage/StickerManagementViewModel.kt`, `StickerPackListItems.kt` - its view model and
+  list items. Cut.
+- `stickers/preview/StickerPackPreviewAdapter.java`, `StickerPackPreviewRepository.java`,
+  `StickerPackPreviewViewModel.java` - the pack preview list. Cut.
+- `stickers/preview/StickerPreviewEvent.kt`, `StickerPreviewViewModel.kt` - the single-sticker
+  preview state. Cut.
+- `ConversationFragment` - edited, not cut: the `StickerManagementClicked` branch and
+  `onStickerManagementClicked()` are emptied with a one-line note each. The `ViewStickerPackClicked`
+  and `SendStickerPackClicked` branches were already emptied in the seventh cut.
+- Kept on purpose: `StickerManagementRepository` (the keyboard's remove-pack action still uninstalls
+  through it) and `StickerFavoriteRepository` (favouriting from the sticker keyboard).
+
+## Ninth cut: the shared contact details screen
+
+Sharing a contact is not part of this app; the `ContactShare` contracts were cut earlier.
+
+- `contactshare/SharedContactDetailsActivityV2.kt` - the screen. Cut.
+- `ConversationFragment` - edited, not cut: `onSharedContactDetailsClicked` is emptied with a
+  one-line note, and the import goes. The contact card in a received message still renders, and
+  "message this contact" / "add to contacts" stay.
