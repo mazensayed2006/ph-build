@@ -6266,11 +6266,19 @@ async function sendMediaRowFirst(blobOrNull, cap, kind){
 async function sendVideoRowFirst(it, cap){
   const pb = pendingBubble((it && it.poster) || '', cap);
   let id = 0;
+  /* TEMPORARY: the same stage marks the photo path keeps, on the same clock. a clip never goes
+     through the JS upload, so without these its send left no reading at all - the cut is the
+     native trimVideo, the upload is the native uploadPathTagged, and the only thing the page did
+     was wait. every mark is absolute; the deltas are subtractions between them. */
+  let vStage = 'send';
+  phMark('videoSend');
   try {
+    phMark('sendStart');
     const r = await api('/api/send', {method: 'POST', json: true, body: {kind: 'video', body: cap || null, pending: true}});
+    phMark('rowCreated');
     id = (r && r.message && r.message.id) || 0;
   } catch(e){ id = 0; }
-  if(!id){ if(pb) pendingSet(pb, 'failed'); return; }
+  if(!id){ if(pb) pendingSet(pb, 'failed'); phVideoRecord(it, 'no-row', vStage); return; }
   const push = async () => {
     try {
       pendingSet(pb, 'processing');
@@ -6280,6 +6288,8 @@ async function sendVideoRowFirst(it, cap){
       const cut = it.trim && (it.trim.trimStart != null || it.trim.muted);
       let finalPath = path;
       if(cut && br && typeof br.trimVideo === 'function'){
+        vStage = 'trim';
+        phMark('trimStart');
         finalPath = await new Promise((resolve, reject) => {
           const t0 = Date.now();
           window.__phTrimDone = p2 => { try { resolve(p2); } catch(e){ reject(e); } };
@@ -6289,20 +6299,62 @@ async function sendVideoRowFirst(it, cap){
           catch(e){ reject(e); }
           setTimeout(() => { if(Date.now() - t0 > 180000) reject(new Error('trim timeout')); }, 180000);
         });
+        phMark('trimDone');
+      } else {
+        phMark('trimSkip');
       }
+      vStage = 'upload';
+      phMark('upStart');
       const up = await new Promise((resolve, reject) => {
         const tag = 'v' + Date.now().toString(36);
         multiWaiters[tag] = resolve;
         try { br.uploadPathTagged(finalPath, 'video/mp4', tag); } catch(e){ delete multiWaiters[tag]; reject(e); }
         setTimeout(() => { if(multiWaiters[tag]){ delete multiWaiters[tag]; reject(new Error('timeout')); } }, 300000);
       });
+      phMark('upDone');
       if(!up || !up.key) throw new Error('upload');
+      vStage = 'attach';
+      phMark('attachStart');
       await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'video/mp4', mediaSize: up.size || 0, durationMs: it.dur || 0}});
+      phMark('attachResp');
       pendingDone(pb);
+      vStage = 'thread';
+      phMark('threadStart');
       try { await loadThread(); } catch(e){}
-    } catch(e){ pendingFail(pb, push); }
+      phMark('threadDone');
+      phVideoRecord(it, 'ok', vStage, up);
+    } catch(e){ pendingFail(pb, push); phVideoRecord(it, 'fail:' + vStage, vStage, null, String((e && e.message) || e)); }
   };
   await push();
+}
+/* TEMPORARY: the clip's reading, in the same shape as the photo's, so the two can be read side by
+   side on the server. absolute marks, deltas computed here, and the stage that was running when it
+   failed. */
+function phVideoRecord(it, outcome, stage, up, why){
+  try {
+    const m = phMarks;
+    const d = (a, b) => (a && b) ? Math.round(b - a) : null;
+    const marks = {};
+    Object.keys(m).forEach(k => { marks[k] = Math.round(m[k]); });
+    const rec = {
+      rid: 'video', size: (up && up.size) || (it && it.mediaSize) || 0, outcome: outcome, stage: stage, why: why || '',
+      durMs: (it && it.dur) || 0, trimmed: !!(it && it.trim && (it.trim.trimStart != null || it.trim.muted)),
+      tapAbs: Math.round(m.tap || 0), sendAbs: Math.round(m.sendStart || 0), rowAbs: Math.round(m.rowCreated || 0),
+      trimAbs: Math.round(m.trimStart || 0), trimDoneAbs: Math.round(m.trimDone || 0),
+      upAbs: Math.round(m.upStart || 0), upDoneAbs: Math.round(m.upDone || 0),
+      attachAbs: Math.round(m.attachStart || 0), attachDoneAbs: Math.round(m.attachResp || 0),
+      threadAbs: Math.round(m.threadStart || 0), threadDoneAbs: Math.round(m.threadDone || 0),
+      tapToRow: d(m.tap, m.rowCreated), rowToTrim: d(m.rowCreated, m.trimStart),
+      trimMs: d(m.trimStart, m.trimDone), rowToUp: d(m.rowCreated, m.upStart),
+      upMs: d(m.upStart, m.upDone), upToAttach: d(m.upDone, m.attachStart),
+      attachMs: d(m.attachStart, m.attachResp), attachToThread: d(m.attachResp, m.threadStart),
+      threadMs: d(m.threadStart, m.threadDone),
+      tapToDone: d(m.tap, m.threadDone || m.attachResp || m.upDone),
+      marks: marks
+    };
+    fetch('/api/diag/client', {method:'POST', headers:{'Authorization':'Bearer '+state.token,'content-type':'application/json'},
+      body: JSON.stringify(rec)});
+  } catch(e){}
 }
 /* a timing mark the page can record if it is there, and nothing at all if it is not */
 function phMark(name){ try { if(typeof window.__phMark === 'function') window.__phMark(name); } catch(e){} }
