@@ -1682,8 +1682,10 @@ syncInputDir();
   sync();
 })();
 $('#chatBack').addEventListener('click', () => { setChatNative(false); show('home'); });
+/* the title and the picture open the person's profile, never the way out: the old handler here
+   closed the chat as well, so a tap on the name left the conversation and opened the profile over
+   the health screen at the same time. their toolbar title opens the conversation's own settings. */
 $('#profBack').addEventListener('click', () => { try { window.phBack(); } catch(e){} });
-$('#chatTitleWrap').addEventListener('click', () => { setChatNative(false); show('home'); });
 $('#chatMenu').addEventListener('click', () => {
   const n = state.me ? (state.me.displayName || '') + (state.me.username ? ' · ' + state.me.username : '') : '';
   $('#sheetUser').textContent = n || '—';
