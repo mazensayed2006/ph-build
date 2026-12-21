@@ -748,6 +748,36 @@ let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = fal
 let phCover = null;   /* what was on screen when the cover went up */
 let phRestoring = false;   /* true only while a screen is being put back after the cover */
 let phAfterPin = null;   /* the same record, held until the PIN is accepted */
+/* the cover's record has to outlive the page: his phone can throw the web layer away while he is
+   away, and a record that only lived in memory went with it - the unlock then had nothing to hand
+   back and opened the thread instead of the screen he left. it is written here, on the phone. */
+const PH_COVER_KEY = 'ph_cover';
+function phCoverStore(c){
+  try { localStorage.setItem(PH_COVER_KEY, JSON.stringify(Object.assign({at: Date.now()}, c))); } catch(e){}
+}
+function phCoverLoad(){
+  try {
+    const o = JSON.parse(localStorage.getItem(PH_COVER_KEY) || 'null');
+    if(!o || !o.screen) return null;
+    if(Date.now() - (o.at || 0) > 30 * 60 * 1000) return null;   /* a leave, not a new day */
+    return o;
+  } catch(e){ return null; }
+}
+function phCoverClear(){ try { localStorage.removeItem(PH_COVER_KEY); } catch(e){} }
+/* TEMPORARY DIAG (comes out with the rest of the instrumentation): what the cover recorded, what
+   the unlock asked for and what came back, kept on the phone and sent up so the record survives a
+   page that is thrown away between the leave and the return */
+const phBootAt = Date.now();
+function phDiagRing(){ try { return JSON.parse(localStorage.getItem('ph_diag') || '[]'); } catch(e){ return []; } }
+function phDiag(kind, data){
+  const rec = Object.assign({kind: kind, t: Date.now() - phBootAt, boot: phBootAt,
+                             build: (typeof PH_BUILD !== 'undefined' ? PH_BUILD : '')}, data || {});
+  try { const a = phDiagRing(); a.push(rec); while(a.length > 80) a.shift(); localStorage.setItem('ph_diag', JSON.stringify(a)); } catch(e){}
+  try {
+    if(state && state.token) fetch('/api/diag/client', {method:'POST', headers:{'Authorization':'Bearer '+state.token,'content-type':'application/json'},
+      body: JSON.stringify({rid: 'cover', size: 0, outcome: kind, client: rec})});
+  } catch(e){}
+}
 function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
 /* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
    can never be what he finds when he comes back */
@@ -774,7 +804,7 @@ window.__phPause = function(){
   try {
     /* our own trip to the camera or the picker: the system pauses us on the way out, and that is
        not him leaving the app. nothing closes, nothing moves. */
-    if(phIntentActive()) return;
+    if(phIntentActive()){ phDiag('cover-skip', {why: 'intent'}); return; }
     const s = state.screen;
     const hadSheet = !!document.querySelector('.sheet:not(.hidden)');
     /* the health page is a cover, not a reset: what he was doing stays exactly as it is underneath
@@ -782,6 +812,8 @@ window.__phPause = function(){
        thread, the search he ran. only the screen on top changes, and the way back puts it back.
        nothing is closed here any more, which is what used to wipe the edit and the draft. */
     phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0, y: (window.scrollY || 0)};
+    phCoverStore(phCover);
+    phDiag('cover', {screen: s, y: phCover.y, listTop: phCover.scroll, sheet: hadSheet, hasPin: !!state.hasPin});
     setChatNative(false);
     show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
@@ -850,15 +882,17 @@ window.__phResume = function(){
   if(phReturning()){ phReturnAt = 0; return; }
   /* a chat PIN: the cover stays and the lock sits on the way in, never on the state behind it.
      what he was doing is remembered and handed back the moment the PIN is accepted. */
-  if(state.hasPin){
-    phAfterPin = phCover || phAfterPin; phCover = null;
+  if(state.hasPin || phPinOnPhone()){
+    phAfterPin = phCover || phAfterPin || phCoverLoad(); phCover = null;
+    phDiag('resume-gate', {screen: phAfterPin && phAfterPin.screen, y: phAfterPin && phAfterPin.y});
     phClearGrace();
     try { setChatNative(false); show('home'); } catch(e){}
     return;
   }
   /* back to where he was, with everything as it was left: the health page was only a cover */
-  const cov = phCover; phCover = null;
-  if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin){
+  const cov = phCover || phCoverLoad(); phCover = null;
+  phDiag('resume', {screen: cov && cov.screen, y: cov && cov.y});
+  if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin && !phPinOnPhone()){
     phClearGrace();
     try { setChatNative(cov.screen === 'chat'); } catch(e){}
     phRestoring = true;
@@ -1199,7 +1233,7 @@ async function openHidden(){
     if(e && e.status === 401){ show('auth'); return; }
     if(!cached) { openChat(); return; }
   }
-  if(state.hasPin){ showPin(); return; }
+  if(state.hasPin || phPinOnPhone()){ showPin(); return; }
   openChat();
 }
 
@@ -1241,6 +1275,10 @@ function buildPad(){
 }
 /* the PIN is also checked on the phone itself, so a lost connection can never keep him out */
 const PIN_LOCAL = 'ph_pin_local';
+/* the lock belongs to this phone: the PIN's own record here is the one thing a page that was thrown
+   away cannot lose, so it counts as the lock being set even before (or without) the server saying
+   so. without this, a recreated web layer came back unlocked and dropped him in the thread. */
+function phPinOnPhone(){ try { return !!localStorage.getItem(PIN_LOCAL); } catch(e){ return false; } }
 function pinHex(buf){ return Array.prototype.map.call(new Uint8Array(buf), b => ('0' + b.toString(16)).slice(-2)).join(''); }
 async function pinBits(pin, salt){
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
@@ -1792,8 +1830,13 @@ function phRestoreScroll(top, y){
   put(); setTimeout(put, 120); setTimeout(put, 400);
 }
 function afterUnlock(){
-  const cov = phAfterPin; phAfterPin = null;
+  /* the record may have been lost with the page (his phone can throw the web layer away while he
+     is gone), so the unlock takes it from memory, from the cover, or from the phone's own copy */
+  const fromMem = phAfterPin || phCover;
+  const cov = fromMem || phCoverLoad();
+  phAfterPin = null; phCover = null;
   const hadList = !!($('#msgList') && $('#msgList').children.length);
+  phDiag('unlock', {screen: cov && cov.screen, y: cov && cov.y, fromStore: !fromMem, hadList: hadList});
   /* the lock sits on the way in, never on the state behind it: what he was on is handed back
      exactly, on every screen and not only the chat - the profile, the scan and the manage screen
      were dropped on the floor here and the unlock landed him in the thread instead */
@@ -1805,6 +1848,8 @@ function afterUnlock(){
     phRestoring = false;
     phRestoreScroll(cov.scroll, cov.y);
     try { edRestoreAfterReturn(); } catch(e){}
+    phCoverClear();
+    phDiagRestored('screen', cov);
   };
   if(cov && cov.screen === 'chat' && hadList){
     phRestoring = true;
@@ -1813,6 +1858,8 @@ function afterUnlock(){
     try { syncInputDir(); } catch(e){}
     phRestoreScroll(cov.scroll, cov.y);
     try { edRestoreAfterReturn(); } catch(e){}
+    phCoverClear();
+    phDiagRestored('chat', cov);
     return;
   }
   if(cov && cov.screen && cov.screen !== 'home' && cov.screen !== 'chat' && cov.screen !== 'pin' && cov.screen !== 'auth'){
@@ -1823,6 +1870,16 @@ function afterUnlock(){
   /* the thread had to be built again, but what he was editing is remembered: it goes back on top
      of it, with its page, its edits and its trim */
   try { edRestoreAfterReturn(); } catch(e){}
+  phCoverClear();
+  phDiagRestored('openChat', cov);
+}
+/* what the screen actually shows a moment after the restore, once the delayed writes have landed */
+function phDiagRestored(branch, cov){
+  phDiag('restored', {branch: branch, asked: cov && cov.y, screen: state.screen});
+  setTimeout(() => {
+    phDiag('after', {branch: branch, asked: cov && cov.y, got: window.scrollY, screen: state.screen,
+                     listTop: (($('#msgList') || {}).scrollTop) || 0});
+  }, 700);
 }
 function openChat(){
   try { tofuPaint(); } catch(e){}
@@ -3272,7 +3329,7 @@ $('#keyAccept') && $('#keyAccept').addEventListener('click', () => { $('#keyShee
    sends it to the other phone sealed to that phone's identity key; the server only ever holds a
    box it cannot open. the words are kept on the phone inside the same sealed blob as the keys. */
 let REC_WORDS = '', REC_REVEALED = false;
-function pinIsSet(){ return !!state.hasPin; }
+function pinIsSet(){ return !!(state.hasPin || phPinOnPhone()); }
 /* asks for the chat PIN and checks it with the server before anything behind it is shown */
 function pinAsk(label){
   return new Promise((resolve, reject) => {
@@ -8193,6 +8250,17 @@ function upPill(show, text, pct, sent, total){
 /* the upload path, reachable for the build check (no picture needs to be picked to test it) */
 try { window.__phUpload = uploadBlob; } catch(e){}
 try { window.__phState = state; } catch(e){}
+/* the lock is his, and it belongs to this phone: the PIN's own record on the phone is the one
+   thing that cannot be lost with the page. it used to be read only when the PIN was typed, so a
+   web layer that was thrown away and reloaded came back with the chat unlocked - and the screen he
+   had left was gone with it. the record now decides at boot too. */
+try { if(localStorage.getItem(PIN_LOCAL)) state.hasPin = true; } catch(e){}
+/* TEMPORARY DIAG: the boot record, with the tail of the previous one, so a page that was thrown
+   away can be told from a page that was kept */
+try {
+  phDiag('boot', {screen: state.screen, hasPin: !!state.hasPin, stored: phCoverLoad(),
+                  prev: phDiagRing().slice(-8).map(r => (r.kind + ':' + (r.screen || '') + ':' + (r.y == null ? '' : r.y) + ':' + (r.branch || '')))});
+} catch(e){}
 try { window.__phGo = show; } catch(e){}   /* TEMPORARY: reach any screen for the build checks */
 /* TEMPORARY: one clock for the whole send. the editor's send tap marks 'tap' through this, the
    upload marks its own stages, and the message POST marks 'post', so every gap is a subtraction
