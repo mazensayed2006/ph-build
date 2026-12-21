@@ -60,7 +60,6 @@ import org.signal.ringrtc.CallManager;
 import org.signal.storage.database.DatabaseSecretProvider;
 import org.signal.storage.database.SqlCipherLibraryLoader;
 import org.signal.storage.keyvalue.PlainTextKeyValueStore;
-import org.thoughtcrime.securesms.apkupdate.ApkUpdateRefreshListener;
 import org.thoughtcrime.securesms.avatar.AvatarPickerStorage;
 import org.thoughtcrime.securesms.backup.v2.BackupRepository;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
@@ -558,7 +557,7 @@ public class ApplicationContext extends Application implements AppForegroundObse
     ArchiveCredentialRefreshListener.schedule(this);
 
     if (BuildConfig.MANAGES_APP_UPDATES) {
-      ApkUpdateRefreshListener.schedule(this);
+      /* The self-updater was removed on purpose: this app is distributed from its own download page. */
     }
   }
 

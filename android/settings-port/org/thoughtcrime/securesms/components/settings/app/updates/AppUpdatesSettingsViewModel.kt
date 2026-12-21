@@ -16,7 +16,6 @@ import org.signal.appsettings.updates.AppUpdatesSettingsState
 import org.signal.core.ui.compose.EventDrivenViewModel
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.dependencies.AppDependencies
-import org.thoughtcrime.securesms.jobs.ApkUpdateJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -44,7 +43,7 @@ class AppUpdatesSettingsViewModel(
         refresh()
       }
 
-      AppUpdatesSettingsEvent.CheckForUpdatesClicked -> AppDependencies.jobManager.add(ApkUpdateJob())
+      // The self-updater was removed on purpose: this app is distributed from its own download page.
     }
   }
 
