@@ -5457,12 +5457,11 @@ function edWait(){
   ed.tool = null; ed.mediaKind = null;
   try { const eb0 = $('#editor'); if(eb0) eb0.classList.remove('draw'); } catch(e){}
   try { edSetTool(null); } catch(e){}
-  ['#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.caption = '';
   /* every image opens neutral: the next one in a batch starts with nothing armed either */
   ed.tool = null;
   document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
-  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const e = $('#editor'); if(e) e.classList.remove('hidden');
   const l = $('#edLoading'); if(l) l.classList.remove('hidden');
@@ -5487,7 +5486,6 @@ function edOpen(url, key, kind, spareUrl){
   ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
   ed.caption = '';
   const cap = $('#edCaption'); if(cap) cap.value = '';
-  const hd = $('#edHd'); if(hd) hd.classList.remove('on');
   const edBox = $('#editor');
   edBox.classList.remove('hidden');
   edBox.classList.toggle('vidpage', kind === 'video');
@@ -5844,7 +5842,7 @@ function edBack(){
   if(ed.tool){
     ed.tool = null;
     document.querySelectorAll('#editor .edtop .edrb').forEach(b => b.classList.remove('on'));
-    ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+    ['#edPenBar','#edFilterBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
     return true;
   }
   return false;
@@ -5856,7 +5854,7 @@ function edClose(){
   ed.open = false;
   const e = $('#editor'); if(e) e.classList.add('hidden');
   if(phEdHist){ phEdHist = false; try { history.back(); } catch(x){} }
-  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   ed.img = null; ed.base = null;
 }
 /* the filter bar is gone: Signal's editor toolbar is crop/rotate, pen, draw, text, sticker and blur
@@ -6204,7 +6202,7 @@ function edHistPaint(){
   if(u) u.classList.toggle('dim', !edHist.undo.length);
   if(r) r.classList.toggle('dim', !edHist.redo.length);
 }
-const ED_TOOL_OF = {'#edPen': 'pen', '#edPen2': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
+const ED_TOOL_OF = {'#edPen': 'pen', '#edPen2': 'pen', '#edPixel': 'pixelate'};
 function edPillPaint(){
   const p = $('#edBlurPill');
   if(!p) return;
@@ -6264,7 +6262,6 @@ $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
   const edb = $('#editor'); if(edb) edb.classList.add('draw');
   edSetTool('#edPen');
-  const cb0 = $('#edCropBar'); if(cb0) cb0.classList.add('hidden');
 });
 /* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
 $('#edUndo') && $('#edUndo').addEventListener('click', () => { edUndo(); });
@@ -6293,7 +6290,6 @@ $('#edWidth') && $('#edWidth').addEventListener('input', () => {
 $('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; edSetTool('#edPen2'); });
-$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'marker'; edSetTool('#edMarker'); });
 $('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixelate'; edSetTool('#edPixel'); });
 /* their colour bar's one toggle (DrawModeColorBar.kt:38-58, TextModeColorBar.kt:74): with a text
    element selected it cycles the text style, otherwise it switches the brush and the highlighter.
@@ -6389,16 +6385,6 @@ $('#edText').addEventListener('click', () => {
   });
 });
 /* their text bar carries its own colour (TextModeColorBar.kt:31) and a style toggle (:74) */
-$('#edTextBg') && $('#edTextBg').addEventListener('click', () => {
-  ed.textBg = !ed.textBg;
-  $('#edTextBg').classList.toggle('on', !!ed.textBg);
-  const i = ed.sel;
-  if(i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text'){
-    edPushHistory();
-    ed.items[i].bg = !!ed.textBg;
-    edRender();
-  }
-});
 /* their emoji button opens the message entry with the emoji keyboard already up
    (AddAMessageRow.kt:117-125, AddMessageClick(startWithEmojiKeyboard = true)). our field sits on this
    same row, so the tap puts the caret in it and raises the keyboard, which is where the emoji are. */
@@ -6575,7 +6561,7 @@ function edCropOpen(){
   requestAnimationFrame(() => { try { edCropPlace(); } catch(e){} });
   setTimeout(() => { try { edCropPlace(); } catch(e){} }, 120);
   const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
-  ['#edPenBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
+  ['#edPenBar','#edFilterBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const eb = $('#editor'); if(eb) eb.classList.remove('draw');
   edCropPaint();
 }
@@ -6684,19 +6670,6 @@ $('#cropRedo') && $('#cropRedo').addEventListener('click', () => {
   fr.addEventListener('pointercancel', stop);
 })();
 window.__phCropDbg = () => ({on: edCrop.on, rect: edCrop.rect, undo: edCrop.undo.length, redo: edCrop.redo.length});
-$('#edCropBar').addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('button');
-  if(!b) return;
-  if(b.id === 'edRotateBtn'){ ed.rot = (ed.rot + 90) % 360; edBuildBase(); edRender(); return; }
-  if(b.dataset.crop === undefined) return;
-  ed.crop = Number(b.dataset.crop) || 0;
-  $('#edCropBar').querySelectorAll('[data-crop]').forEach(x => x.classList.toggle('on', x === b));
-  edBuildBase(); edRender();
-});
-$('#edHd') && $('#edHd').addEventListener('click', () => {
-  ed.hd = !ed.hd;
-  const hdb = $('#edHd'); if(hdb) hdb.classList.toggle('on', ed.hd);
-});
 $('#edSend') && $('#edSend').addEventListener('click', () => { edSendAll().catch(() => toast(L('تعذّر الإرسال','Could not send'))); });
 $('#edSave').addEventListener('click', async () => {
   try {
