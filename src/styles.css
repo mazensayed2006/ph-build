@@ -1172,7 +1172,11 @@ html[data-theme="dark"]{
 .cbtn{height:44px;color:var(--sg-onSurfaceVariant)}
 .cbtn.cam{width:24px;height:44px;margin-inline-end:16px}
 .cbtn.mic{width:24px;height:44px;margin-inline-end:12px}
-.ctog{width:40px;height:40px;margin:0 14px 2px 0;align-self:flex-end}
+/* their toggle is tied to the compose bubble, not to the panel: it is constrained to the bubble's
+   bottom with a 2dp margin (conversation_input_panel.xml, button_toggle), so its bottom sits 2dp
+   above the bubble's bottom, not 2dp above the panel's. our row is the bubble's own margin (8px)
+   plus their 2dp, which puts the circle's centre on the bubble's centre. */
+.ctog{width:40px;height:40px;margin:0 14px 10px 0;align-self:flex-end}
 .plusbtn{width:40px;height:40px;background:var(--sg-primary);color:#fff}
 .plusbtn svg{width:22px;height:22px}
 /* their scroll-to-bottom control: 20dp chevron, the count above it in their unread badge colours
