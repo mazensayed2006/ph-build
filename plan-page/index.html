@@ -178,7 +178,7 @@
       "num": "٠",
       "name": "تصفير البورت",
       "status": "work",
-      "html": "<div class=\"kpi\"><span class=\"k\">العدد</span><span class=\"v\"><span class=\"n\">٤١٩١</span> <em>←</em> <span class=\"n\">٣١٩٢</span></span></div><ul><li>خمس مجموعات اتدمجت<span class=\"groups\">network · events · backup · contacts-db · mediasend</span></li><li>الفاضل: settings <span class=\"nw\">(٧٢٧ ← ١١٣)</span> وconversation <span class=\"nw\">(١٠٢٣ ← ٨٥)</span>.</li><li>أكبر ملف فاضل: <span class=\"ltr\">ConversationFragment</span> <span class=\"nw\">(٦٠٢٠ سطر)</span>.</li><li>ووكيل الدمج بيدمج واحد واحد.</li></ul>"
+      "html": "<div class=\"kpi\"><span class=\"k\">العدد</span><span class=\"v\"><span class=\"n\">٤١٩١</span> <em>←</em> <span class=\"n\">٢٢٤٦</span></span></div><ul><li>اتدمج: network وevents وbackup وcontacts-db وmediasend، وفروع الكوبري <span class=\"ltr\">(store + app-adapter)</span>، والريسورس، وقطع المكالمات كامل.</li><li>الفاضل: settings <span class=\"nw\">(٩٠)</span> وconversation <span class=\"nw\">(٥)</span> بيتدمجوا.</li><li>وبعدها مرحلة جافا (الكوتلن بيسبقها فبتخفي أخطاءها).</li></ul>"
     },
     {
       "num": "١",
@@ -208,7 +208,7 @@
       "num": "٥",
       "name": "رسالة واحدة من التطبيق",
       "status": "work",
-      "html": "<p>شغال دلوقتي: الاتصال بالسيرفر، والـAPI، وتوجيه <span class=\"tag\">SIGNAL_URL</span> على سيرفرنا.</p><p>ناحية التطبيق اتكتبت (الاتصال + الـAPI)، ونقطة دخول للشات اتكتبت.</p><p class=\"dim\">والباقي: ستور الحساب والمستلم.</p>"
+      "html": "<p>شغال دلوقتي: الاتصال بالسيرفر، والـAPI، وتوجيه <span class=\"tag\">SIGNAL_URL</span> على سيرفرنا.</p><p>ناحية التطبيق اتكتبت (الاتصال + الـAPI)، ونقطة دخول الشات وشاشة التسجيل اتكتبوا.</p><p>والتسجيل بقى headless على كودهم: <span class=\"ltr\">registerAccountLocally</span> بيكتب المفاتيح.</p><p class=\"dim\">والباقي: دمج الفرعين، ثم أول بناء كامل، ثم اختبار رسالة.</p>"
     },
     {
       "num": "٦",
@@ -227,6 +227,12 @@
     "items": []
   },
   "updates": [
+    {
+      "text": "قطع المكالمات خلص (٣٨٠ خطأ)"
+    },
+    {
+      "text": "العدد ٤١٩١ ← ٢٢٤٦"
+    },
     {
       "text": "السيرفر بقى بيخدم التسجيل كامل"
     },
