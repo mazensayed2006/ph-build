@@ -664,6 +664,40 @@
     </div>
   </div>
 
+  <!-- their media viewer, transferred: a 64dp top bar with back, the sender and date, forward,
+       share and the overflow, the media filling the screen, and under it their seek row and
+       transport (feature/media-viewer/.../MediaViewerScreen.kt:136-172,
+       components/MediaViewerTopBar.kt:48-108, components/MediaViewerBottomBar.kt:81-130) -->
+  <div class="mv hidden" id="mvView">
+    <div class="mv-stage">
+      <video id="mvVideo" playsinline preload="metadata"></video>
+      <button class="mv-bigplay" id="mvBigPlay" aria-label="تشغيل"><svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg></button>
+    </div>
+    <div class="mv-top" id="mvTop">
+      <button class="mv-ib" id="mvBack" aria-label="رجوع إلى الوراء"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M11.38 5.38 4.76 12l6.62 6.62a.88.88 0 1 1-1.24 1.24l-7.25-7.24a.88.88 0 0 1 0-1.24l7.25-7.24a.88.88 0 1 1 1.24 1.24Z"/></svg></button>
+      <div class="mv-title" id="mvTitle">
+        <div class="mv-name" id="mvName">أنت</div>
+        <div class="mv-sub"><span id="mvDate"></span><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M9.38 5.38 15.99 12l-6.61 6.62a.88.88 0 1 0 1.24 1.24l7.24-7.24a.88.88 0 0 0 0-1.24L10.62 4.14a.88.88 0 1 0-1.24 1.24Z"/></svg></div>
+      </div>
+      <button class="mv-ib" id="mvFwd" aria-label="إعادة توجيه"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M13.24 4.14a.88.88 0 0 1 1.24 0l7.24 7.24a.88.88 0 0 1 0 1.24l-7.24 7.24a.88.88 0 1 1-1.24-1.24L19.85 12l-6.61-6.62a.88.88 0 0 1 0-1.24Z"/></svg></button>
+      <button class="mv-ib" id="mvShare" aria-label="مشاركة"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2.75c0.23 0 0.45 0.09 0.62 0.26l3.5 3.5a0.88 0.88 0 1 1-1.24 1.24L12.88 5.8v9.7a0.88 0.88 0 1 1-1.76 0V5.8L9.12 7.75a0.88 0.88 0 1 1-1.24-1.24l3.5-3.5A0.88 0.88 0 0 1 12 2.75Z"/><path d="M4.75 12.75c0-0.48 0.4-0.87 0.88-0.87s0.87 0.4 0.87 0.87v5.38c0 0.62 0.5 1.12 1.13 1.12h8.75c0.62 0 1.12-0.5 1.12-1.12v-5.38c0-0.48 0.4-0.87 0.88-0.87s0.87 0.4 0.87 0.87v5.38A2.88 2.88 0 0 1 16.38 21H7.63a2.88 2.88 0 0 1-2.88-2.87v-5.38Z"/></svg></button>
+      <button class="mv-ib" id="mvMore" aria-label="خيارات أكثر"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 4.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5ZM12 10.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5ZM12 16a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z"/></svg></button>
+    </div>
+    <div class="mv-bottom" id="mvBottom">
+      <div class="mv-caption hidden" id="mvCaption"></div>
+      <div class="mv-seek" id="mvSeekRow">
+        <span class="mv-time" id="mvPos">0:00</span>
+        <input class="mv-slider" id="mvSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="موضع التشغيل">
+        <span class="mv-time" id="mvLeft">−0:00</span>
+      </div>
+      <div class="mv-transport" id="mvTransport">
+        <button class="mv-ib" id="mvRew" aria-label="إرجاع للوراء"></button>
+        <button class="mv-ib mv-playpause" id="mvPlay" aria-label="تشغيل"></button>
+        <button class="mv-ib" id="mvFfwd" aria-label="تقديم سريع"></button>
+      </div>
+    </div>
+  </div>
+
   <div class="editor hidden" id="editor">
     <button class="edrb edback" id="edClose" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M18.619,6.619A0.875,0.875 0,0 0,17.38 5.38L12,10.763 6.619,5.38A0.875,0.875 0,1 0,5.38 6.62L10.763,12 5.38,17.381a0.875,0.875 0,1 0,1.24 1.239L12,13.237l5.381,5.382a0.875,0.875 0,1 0,1.238 -1.238L13.237,12l5.382,-5.381Z"/></svg></button>
     <div class="edtop-left" id="edTopLeft">

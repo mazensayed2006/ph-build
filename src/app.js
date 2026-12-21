@@ -7910,6 +7910,90 @@ function vpTrimWatch(){
 function vpOpen(url, meta){ vpShell(meta); vpSetSrc(url); }
 window.__phVpOpen = function(url, meta){ try { vpOpen(url, meta); } catch(e){} setTimeout(() => { try { vpMetaPaint(); } catch(e){} }, 1500); };   /* the test hook */
 window.__phTrimDbg = function(){ const v = $('#vpVideo'); let err = ''; try { vpTrimStill(v); } catch(e){ err = e.message; } return {rs: v ? v.readyState : -1, vw: v ? v.videoWidth : -1, still: !!vpTrim.still, thumbs: vpTrim.thumbs.filter(Boolean).length, dur: vpTrim.dur, err: err}; };
+/* ---------- their media viewer ----------
+   the screen that opens when a video message is tapped in a conversation, transferred from
+   feature/media-viewer: the top bar is 64dp with back, the sender and the date, forward, share and
+   the overflow (MediaViewerTopBar.kt:48-108); the media fills the screen and a tap on it plays or
+   pauses; under it the seek row sits 24dp in from each side with 12dp above it, the slider is 32dp
+   tall with an 8dp track and a 4dp thumb, and the transport row is 24dp between buttons, showing
+   the two 15-second skips only when the clip is longer than 30s (MediaViewerBottomBar.kt:81-130,
+   :216-290, :316-323). the chrome sits on the surface at 87% (MediaViewerScreen.kt:72,136-172). */
+let mvMsg = null;
+function mvFmt(ms){
+  const t = Math.max(0, Math.floor((ms || 0) / 1000));
+  return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+}
+const MV_PLAY = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg>';
+const MV_PAUSE = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/></svg>';
+function mvOpen(m){
+  const box = $('#mvView'); if(!box || !m || !m.mediaKey) return;
+  mvMsg = m;
+  const v = $('#mvVideo');
+  const name = $('#mvName');
+  if(name) name.textContent = m.mine ? L('أنت','You') : ((state.peer && state.peer.name) || L('الطرف التاني','The other person'));
+  const d = $('#mvDate'); if(d) d.textContent = m.createdAt ? fmtViewerDate(m.createdAt) : '';
+  const cap = $('#mvCaption');
+  if(cap){
+    const has = !!(m.body && String(m.body).trim());
+    cap.textContent = has ? m.body : '';
+    cap.classList.toggle('hidden', !has);
+  }
+  box.classList.remove('hidden');
+  mvPaint();
+  mediaSrc(m.mediaKey).then(u => {
+    if(!u) return;
+    v.src = u;
+    try { v.play().catch(() => {}); } catch(e){}
+  });
+  try { v.removeAttribute('controls'); } catch(e){}
+}
+function mvPaint(){
+  const v = $('#mvVideo'); if(!v) return;
+  const dur = (v.duration && isFinite(v.duration)) ? v.duration * 1000 : (mvMsg && mvMsg.durationMs) || 0;
+  const pos = (v.currentTime || 0) * 1000;
+  const playing = !v.paused && !v.ended;
+  const bp = $('#mvBigPlay'); if(bp) bp.classList.toggle('hidden', playing);
+  const pl = $('#mvPlay'); if(pl) pl.innerHTML = playing ? MV_PAUSE : MV_PLAY;
+  if(pl) pl.setAttribute('aria-label', playing ? L('توقُّف مؤقَّت','Pause') : L('تشغيل','Play'));
+  const posEl = $('#mvPos'); if(posEl) posEl.textContent = mvFmt(pos);
+  const leftEl = $('#mvLeft'); if(leftEl) leftEl.textContent = '\u2212' + mvFmt(Math.max(0, dur - pos));
+  const sk = $('#mvSeek');
+  if(sk && document.activeElement !== sk) sk.value = String(dur > 0 ? Math.round(pos / dur * 1000) : 0);
+  /* their two 15-second skips are Lottie artwork (R.raw.lottie_15s_skip_back / _forward,
+     MediaViewerBottomBar.kt:241-300) and this page has no Lottie runtime, so they are left out
+     rather than drawn as something else or shown empty. everything else in the row is theirs. */
+  const showSkip = false;
+  const rw = $('#mvRew'), ff = $('#mvFfwd');
+  if(rw) rw.style.display = showSkip ? '' : 'none';
+  if(ff) ff.style.display = showSkip ? '' : 'none';
+}
+function mvClose(){
+  const box = $('#mvView'); if(!box) return;
+  box.classList.add('hidden');
+  const v = $('#mvVideo');
+  if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
+  mvMsg = null;
+}
+(function(){
+  const box = $('#mvView');
+  if(!box || box.dataset.wired) return;
+  box.dataset.wired = '1';
+  const v = $('#mvVideo');
+  const back = $('#mvBack'); if(back) back.addEventListener('click', mvClose);
+  const stage = box.querySelector('.mv-stage');
+  if(stage) stage.addEventListener('click', () => { try { if(v.paused) v.play().catch(() => {}); else v.pause(); } catch(e){} });
+  const bp = $('#mvBigPlay'); if(bp) bp.addEventListener('click', e => { e.stopPropagation(); try { v.play().catch(() => {}); } catch(err){} });
+  const pl = $('#mvPlay'); if(pl) pl.addEventListener('click', () => { try { if(v.paused) v.play().catch(() => {}); else v.pause(); } catch(e){} });
+  const rw = $('#mvRew'); if(rw) rw.addEventListener('click', () => { try { v.currentTime = Math.max(0, v.currentTime - 15); } catch(e){} });
+  const ff = $('#mvFfwd'); if(ff) ff.addEventListener('click', () => { try { v.currentTime = Math.min(v.duration || 0, v.currentTime + 15); } catch(e){} });
+  const sk = $('#mvSeek');
+  if(sk) sk.addEventListener('input', () => {
+    const dur = (v.duration && isFinite(v.duration)) ? v.duration : 0;
+    if(dur) { try { v.currentTime = dur * (Number(sk.value) / 1000); } catch(e){} }
+  });
+  ['timeupdate','play','pause','loadedmetadata','ended'].forEach(ev => v.addEventListener(ev, mvPaint));
+})();
+
 /* a clip that has already been sent or received opens in the same player we ported from theirs,
    in the shape of a viewer: their play control, their mute, their close. the tools that only make
    sense on a clip on its way out - the quality choice, add media, the caption and send row, the
@@ -7917,6 +8001,7 @@ window.__phTrimDbg = function(){ const v = $('#vpVideo'); let err = ''; try { vp
 let vpView = false;
 function vpOpenView(m){
   if(!m || !m.mediaKey) return;
+  try { mvOpen(m); return; } catch(e){}
   vpView = true;
   vpViewPaint();
   mediaSrc(m.mediaKey).then(u => {

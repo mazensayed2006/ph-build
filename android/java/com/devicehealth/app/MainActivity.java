@@ -1746,6 +1746,131 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String localThumb(String path, int max) { return thumbOfPath(path, max); }
 
+        /* ---------- their thumbnail, taken by their code ----------
+           MediaUtil.getVideoThumbnail takes a frame two ways: ThumbnailUtils.createVideoThumbnail for
+           a file (app/.../util/MediaUtil.java:513-516) and MediaMetadataRetriever.getFrameAtTime for a
+           stream (:546-555). both run here, in the shell, and the frame goes to the page as a JPEG data
+           URL. a received clip is fetched with the session this phone already holds and opened first,
+           because the bytes on the server are sealed. off the UI thread: a fetch is not a thing to do
+           while the page waits. */
+        private final java.util.LinkedHashMap<String, String> stillCache =
+            new java.util.LinkedHashMap<String, String>(40, 0.75f, true) {
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 40; }
+            };
+
+        @JavascriptInterface
+        public void videoStill(final String src, final int atMs, final int max, final String tag) {
+            new Thread(new Runnable() {
+                public void run() {
+                    String out = "";
+                    try { out = videoStillNow(src, atMs, max); } catch (Throwable t) { out = ""; }
+                    final String payload = out == null ? "" : out;
+                    final String tg = tag == null ? "" : tag;
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            try {
+                                if (web != null) web.evaluateJavascript(
+                                    "window.__phStill && window.__phStill(" + JSONObject.quote(tg) + ","
+                                    + JSONObject.quote(payload) + ");", null);
+                            } catch (Throwable t) {}
+                        }
+                    });
+                }
+            }).start();
+        }
+
+        private String videoStillNow(String src, int atMs, int max) {
+            if (src == null || src.length() == 0) return "";
+            int side = Math.max(160, Math.min(1440, max <= 0 ? 720 : max));
+            String key = src + "|" + atMs + "|" + side;
+            synchronized (stillCache) {
+                String hit = stillCache.get(key);
+                if (hit != null) return hit;
+            }
+            java.io.File f = stillFile(src);
+            if (f == null || !f.exists() || f.length() == 0) return "";
+            android.graphics.Bitmap bm = null;
+            if (!isRemoteSrc(src)) {
+                try {
+                    bm = android.media.ThumbnailUtils.createVideoThumbnail(f.getAbsolutePath(),
+                            android.provider.MediaStore.Video.Thumbnails.MINI_KIND);
+                } catch (Throwable t) { bm = null; }
+            }
+            if (bm == null) {
+                android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+                try {
+                    r.setDataSource(f.getAbsolutePath());
+                    bm = r.getFrameAtTime(Math.max(0, atMs) * 1000L,
+                            android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    if (bm == null) bm = r.getFrameAtTime(0);
+                } catch (Throwable t) { bm = null; }
+                finally { try { r.release(); } catch (Throwable t) {} }
+            }
+            if (bm == null) return "";
+            int w = bm.getWidth(), h = bm.getHeight();
+            if (w <= 0 || h <= 0) return "";
+            float k = Math.min(1f, side / (float) Math.max(w, h));
+            android.graphics.Bitmap out = bm;
+            if (k < 1f) out = android.graphics.Bitmap.createScaledBitmap(bm, Math.round(w * k), Math.round(h * k), true);
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bos);
+            String url = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+            synchronized (stillCache) { stillCache.put(key, url); }
+            return url;
+        }
+
+        private boolean isRemoteSrc(String src) {
+            return src.startsWith("http") || src.startsWith("/api/");
+        }
+
+        /* a file the retriever can open: the path itself, or the media pulled down and opened into
+           the cache when it arrived sealed */
+        private java.io.File stillFile(String src) {
+            try {
+                if (!isRemoteSrc(src)) {
+                    return new java.io.File(src.startsWith("file://") ? src.substring(7) : src);
+                }
+                String base = getSharedPreferences("ph", MODE_PRIVATE).getString("base", BASE);
+                if (base == null || base.length() == 0) base = BASE;
+                String url = src.startsWith("http") ? src : base + src;
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                String token = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+                if (token != null && token.length() > 0) c.setRequestProperty("Authorization", "Bearer " + token);
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                in.close();
+                byte[] data = bos.toByteArray();
+                byte[] plain = ekOpen(data);
+                if (plain != null) data = plain;
+                java.io.File f = new java.io.File(getCacheDir(), "still" + Integer.toHexString(url.hashCode()) + ".mp4");
+                java.io.FileOutputStream os = new java.io.FileOutputStream(f);
+                os.write(data);
+                os.close();
+                return f;
+            } catch (Throwable t) { return null; }
+        }
+
+        /* the inverse of ekSeal: 'E1' + 12-byte iv + ciphertext, opened with the key on this phone */
+        private byte[] ekOpen(byte[] data) {
+            try {
+                if (data == null || data.length < 15) return null;
+                if ((data[0] & 0xFF) != 0x45 || (data[1] & 0xFF) != 0x31) return null;
+                String rawB64 = ekLoad();
+                if (rawB64 == null || rawB64.length() == 0) return null;
+                byte[] raw = android.util.Base64.decode(rawB64, android.util.Base64.NO_WRAP);
+                javax.crypto.spec.SecretKeySpec sk = new javax.crypto.spec.SecretKeySpec(raw, "AES");
+                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.DECRYPT_MODE, sk,
+                       new javax.crypto.spec.GCMParameterSpec(128, java.util.Arrays.copyOfRange(data, 2, 14)));
+                return c.doFinal(java.util.Arrays.copyOfRange(data, 14, data.length));
+            } catch (Throwable t) { return null; }
+        }
+
         /* the same small copy for a picture picked from the phone's gallery */
         @JavascriptInterface
         /* the thumbnail of anything in the media store, video included. it used to query the IMAGES
