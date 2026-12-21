@@ -69,6 +69,7 @@ object R {
         val signal_inverse_transparent_10 = com.devicehealth.app.R.color.signal_inverse_transparent_10
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
         val signal_text_secondary = com.devicehealth.app.R.color.signal_text_secondary
+        val signal_button_primary_ripple = com.devicehealth.app.R.color.signal_button_primary_ripple
     }
     object dimen {
         val gutter = com.devicehealth.app.R.dimen.gutter
@@ -388,6 +389,10 @@ object R {
         val top_toast_popup_background = com.devicehealth.app.R.drawable.top_toast_popup_background
         val touch_highlight_background = com.devicehealth.app.R.drawable.touch_highlight_background
         val wallpaper_bubble_background_12 = com.devicehealth.app.R.drawable.wallpaper_bubble_background_12
+        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.drawable.signal_context_menu_item_background_bottom
+        val signal_context_menu_item_background_middle = com.devicehealth.app.R.drawable.signal_context_menu_item_background_middle
+        val signal_context_menu_item_background_only = com.devicehealth.app.R.drawable.signal_context_menu_item_background_only
+        val signal_context_menu_item_background_top = com.devicehealth.app.R.drawable.signal_context_menu_item_background_top
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1889,6 +1894,8 @@ object R {
         val v2_conversation_item_text_only_outgoing = com.devicehealth.app.R.layout.v2_conversation_item_text_only_outgoing
         val v2_media_image_editor_hud = com.devicehealth.app.R.layout.v2_media_image_editor_hud
         val voice_note_player_view = com.devicehealth.app.R.layout.voice_note_player_view
+        val signal_context_menu = com.devicehealth.app.R.layout.signal_context_menu
+        val signal_context_menu_item = com.devicehealth.app.R.layout.signal_context_menu_item
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back

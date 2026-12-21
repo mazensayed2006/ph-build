@@ -109,6 +109,7 @@ object R {
         val release_notes_toolbar_transparent = com.devicehealth.app.R.color.release_notes_toolbar_transparent
         val signal_inverse_transparent_10 = com.devicehealth.app.R.color.signal_inverse_transparent_10
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
+        val signal_button_primary_ripple = com.devicehealth.app.R.color.signal_button_primary_ripple
     }
     object dimen {
         val contact_selection_actions_tap_area = com.devicehealth.app.R.dimen.contact_selection_actions_tap_area
@@ -435,6 +436,10 @@ object R {
         val top_toast_popup_background = com.devicehealth.app.R.drawable.top_toast_popup_background
         val touch_highlight_background = com.devicehealth.app.R.drawable.touch_highlight_background
         val wallpaper_bubble_background_12 = com.devicehealth.app.R.drawable.wallpaper_bubble_background_12
+        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.drawable.signal_context_menu_item_background_bottom
+        val signal_context_menu_item_background_middle = com.devicehealth.app.R.drawable.signal_context_menu_item_background_middle
+        val signal_context_menu_item_background_only = com.devicehealth.app.R.drawable.signal_context_menu_item_background_only
+        val signal_context_menu_item_background_top = com.devicehealth.app.R.drawable.signal_context_menu_item_background_top
     }
     object id {
         val address_view = com.devicehealth.app.R.id.address_view
@@ -783,6 +788,8 @@ object R {
         val v2_media_image_editor_hud = com.devicehealth.app.R.layout.v2_media_image_editor_hud
         val v2_quote_view = com.devicehealth.app.R.layout.v2_quote_view
         val view_once_message_activity = com.devicehealth.app.R.layout.view_once_message_activity
+        val signal_context_menu = com.devicehealth.app.R.layout.signal_context_menu
+        val signal_context_menu_item = com.devicehealth.app.R.layout.signal_context_menu_item
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
