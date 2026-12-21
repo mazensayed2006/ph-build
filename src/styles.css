@@ -1387,8 +1387,9 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 .mv-rail-item{position:relative;width:44px;height:44px;flex:0 0 44px;padding:0;border:2.5px solid transparent;
   border-radius:6px;background:transparent;cursor:pointer}
 .mv-rail-item.on{border-color:rgba(199,205,209,.9)}
+/* the tile's picture fills it and the border sits on the tile, which is the shape he approved:
+   the inset step their BORDER_GAP makes is not in it */
 .mv-rail-inner{position:absolute;inset:0;border-radius:6px;overflow:hidden;display:block}
-.mv-rail-item.on .mv-rail-inner{inset:4.5px;border-radius:1.5px}
 .mv-rail-inner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .mv-rail-scrim{position:absolute;inset:0;background:rgba(0,0,0,.24)}
 .mv-rail-item.on .mv-rail-scrim{background:rgba(0,0,0,.12)}
