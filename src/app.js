@@ -2081,6 +2081,19 @@ function syncInputDir(){
 }
 syncInputDir();
 
+/* ---------- the + / send swap, decided the way their composer decides it ----------
+   ConversationFragment.kt:2942-2983 (updateToggleButtonState) reads two facts and only two:
+   composeText.text.isNullOrBlank() and whether a slide is queued. Blank with nothing queued ->
+   the round slot on the right is the + (attachButton) and the camera and mic stay inside the bar
+   (quickAttachmentToggle.show()). Anything else -> the round slot is send (sendButton), the camera
+   and mic go (quickAttachment.hide(true)), and the small + inside the bar takes their place
+   (inlineAttachmentContainer.show()). Their panel runs it on every text change, from the
+   ComposeText watcher.
+   The two swaps animate as theirs do: the round slot 0.6<->1 with a fade over 150ms
+   (res/anim/animation_toggle_in.xml and _out.xml, FastOutSlowInInterpolator), the bar's icons
+   0.5<->1 with a fade over 150ms (HidingLinearLayout.show/hide). Both live in styles.css.
+   The queued-slide term has no counterpart here: our composer never holds a slide, so the text
+   alone decides, and a blank box (spaces only) counts as blank, as isNullOrBlank() does. */
 (() => { const ti = $('#textInput'), c = $('#composer');
   if(!ti || !c) return;
   const sync = () => {
@@ -2088,9 +2101,20 @@ syncInputDir();
     syncInputDir();
     autoGrow(ti);
   };
+  /* the one way in for the page: every path that fills or clears the box goes through here */
+  window.setComposeText = (v) => { ti.value = v == null ? '' : String(v); sync(); };
+  /* the field stays the source of truth even for a path that writes it directly: their watcher
+     fires on every change, so ours does too, whatever wrote it */
   ti.addEventListener('input', () => { sync(); pingTyping(); });
   ti.addEventListener('change', sync);
-  /* any code path that clears or fills the box can call this, so the mic/send swap never sticks */
+  try {
+    const d = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    Object.defineProperty(ti, 'value', {
+      configurable: true,
+      get(){ return d.get.call(this); },
+      set(v){ d.set.call(this, v); try { sync(); } catch(e){} }
+    });
+  } catch(e){}
   window.syncComposer = sync;
   /* the textarea starts as one line and grows with the text, then scrolls inside itself */
   window.autoGrow = function(el){
@@ -5169,9 +5193,8 @@ function sendText(){
   const inp = $('#textInput');
   const v = inp.value.trim();
   if(!v) return;
-  inp.value = '';
+  window.setComposeText('');
   try { phDraftSave(); } catch(e){}
-  try { if(window.syncComposer) window.syncComposer(); else { syncInputDir(); window.autoGrow(inp); } } catch(e){}
   send('text', {body: v});
   /* sending must not take the keyboard away: the box stays focused and ready for the next line */
   const keep = () => { try { inp.focus({preventScroll: true}); } catch(e){ try { inp.focus(); } catch(e2){} } };
@@ -5423,14 +5446,14 @@ function schedAdd(at, body){
   if(at < Date.now()){ /* their warning before sending immediately */
     if(!window.confirm(L('الوقت اللي اخترته عدّى. الرسالة هتتبعت على طول.','Selected time is in the past. This will send the message immediately.'))) return;
     send('text', {body: text});
-    if(inp){ inp.value = ''; try { phDraftSave(); syncInputDir(); window.autoGrow(inp); } catch(e){} }
+    if(inp){ window.setComposeText(''); try { phDraftSave(); } catch(e){} }
     return;
   }
   const list = schedAll();
   list.push({cid: 's' + Date.now() + Math.floor(Math.random() * 1000), at: at, body: text, createdAt: Date.now()});
   list.sort((a, b) => a.at - b.at);
   schedSave(list);
-  if(inp){ inp.value = ''; try { phDraftSave(); syncInputDir(); window.autoGrow(inp); } catch(e){} }
+  if(inp){ window.setComposeText(''); try { phDraftSave(); } catch(e){} }
   schedPaint();
   schedBarPaint();
   schedArm();
@@ -5501,7 +5524,7 @@ function schedItemMenu(it, ev){
   add('<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M5.54 3.06c-0.83-0.4-1.79 0.2-1.79 1.13V8.9c0 0.58 0.4 1.08 0.96 1.21L12.59 12l-7.88 1.88C4.15 14 3.75 14.5 3.75 15.09v4.72c0 0.92 0.96 1.53 1.79 1.13l16.5-7.81c0.95-0.45 0.95-1.8 0-2.26L5.53 3.06Z"/></svg>', L('ابعت دلوقتي','Send now'), () => schedSendNow(it.cid));
   add(SCHED_CAL_ICON, L('غيّر الوقت','Reschedule'), () => {
     const inp = document.getElementById('textInput');
-    if(inp){ inp.value = it.body; try { syncInputDir(); } catch(e){} }
+    if(inp){ window.setComposeText(it.body); }
     schedRemove(it.cid);
     schedSheetOpen();
   });
