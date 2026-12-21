@@ -401,6 +401,8 @@ showing an empty conversation, which is the honest state of the port today.
 
 ## What still has to land, in order
 
+0. **The registration entry point** — see the section below: either the `org.signal:registration`
+   dependency or a headless registration on `RegistrationRepository`.
 1. **`AccountValues`** — the account half of `SignalStore`. Until then `SignalStore` does not compile,
    and nothing that reads `SignalStore.account()` works: the credentials provider, the seeder binding,
    and the self-recipient row.
@@ -410,6 +412,47 @@ showing an empty conversation, which is the honest state of the port today.
 
 With 1–3, this branch plus patches 5–8 is the whole entry point: launch → seed → whoami → the one
 conversation.
+
+## Registration: the Worker is ready, the app's screen is not in the tree
+
+**The Worker's §3.2 flow is live and correct.** Exercised against
+`https://phone-health-bridge.studentmailmail28.workers.dev` with the seeded number:
+
+| Call | Answer |
+|---|---|
+| `POST /v1/verification/session {"number":"+201005613464"}` | `200` + `{id, nextSms:0, nextCall:0, nextVerificationAttempt:0, allowedToRequestCode:true, requestedInformation:[], verified:false}` |
+| `GET /v1/verification/session/{id}` | `200`, same metadata |
+| `POST /v1/verification/session/{id}/code {"transport":"sms","client":"android"}` | `200`, same metadata |
+| `PUT /v1/verification/session/{id}/code {"verificationCode":"123456"}` | `200` with `verified:true` |
+| the same `PUT` with a wrong code on a fresh session | `409` |
+
+So nothing is missing on the server side of registration.
+
+**What is missing is the app's registration screen.** `android/registration-port` is in `srcDirs`
+(`android/app/build.gradle:41-42`), but what it contains is the data layer — `RegistrationRepository`,
+`QuickRegistrationRepository`, `RegistrationData`, the `v2/` controllers — plus `ui/RegistrationIntents`,
+`ui/RegistrationViewModel` and `ui/RegistrationState`. Its entry point,
+`org.signal.registration.RegistrationActivity`, comes from the `org.signal:registration` library, and
+that library is **not** in `app/build.gradle` (no `org.signal:registration` dependency) and not in the
+tree (`android/registration-port/org/signal/registration/…` is 404). `RegistrationIntents.kt` therefore
+references a class the build cannot resolve, which is one of the things that keeps this tree from
+compiling.
+
+`NativeConversationActivity.registrationStarter` is left null for that reason. Two ways to give it a
+destination, in order of cost:
+
+1. **Add the dependency.** If `org.signal:registration` is published for 8.40.2, one `implementation`
+   line plus a manifest entry for the library activity makes `RegistrationIntents` work as written, and
+   `registrationStarter = { context -> context.startActivity(RegistrationIntents.newIntentForNewRegistration(context)) }`
+   is the whole wiring. Check that first: it is one line against a whole screen.
+2. **Write a headless registration.** `RegistrationRepository` already drives session → code →
+   register, so a small `BridgeRegistration` object can call it with a number and a code the user types,
+   with no UI. This also has to write the resulting account into the store, which is the same
+   `AccountValues` gap as patch 6.
+
+Until one of those lands, the seeded account is the fallback that lets the transport, the queue and the
+prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof cannot
+use it.
 
 ## The registration flow is already in the build
 
