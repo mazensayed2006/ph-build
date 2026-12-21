@@ -88,6 +88,20 @@ public class CameraActivity extends Activity {
            three modes; the recording duration rides top-centre and is only there while a clip runs.
            (StandardCameraHud.kt: TOP_CONTROL_SIZE 48 :102, TOP_CONTROL_MARGIN 16 :105, close
            TopStart :298-309, flash TopEnd :324-341, duration TopCenter :349-355) */
+        /* their viewport maths (CameraXFragment.kt:641-657): the preview is a 9:16 box centred in
+           the window and the hud lives inside it, so the hud's top edge is the gap the centring
+           leaves plus the 16dp control margin, and its bottom edge is the capture margin (128dp on
+           a 19.5:9 screen, less the 24dp the 124dp button is bigger than its 76dp ring) less that
+           same gap. on a 390x844 window that puts the hud's top 91dp down and its bottom 104dp up
+           from the screen edges, and the shutter row 144dp up once its own 40dp is added. */
+        int wpx = getResources().getDisplayMetrics().widthPixels;
+        int hpx = getResources().getDisplayMetrics().heightPixels;
+        float viewportH = wpx / (9f / 16f);
+        int gapPx = Math.max(0, (int) ((hpx - viewportH) / 2f));
+        int hudBottomPx = Math.max(0, dp(104) - gapPx);
+        int rowBottomPx = gapPx + hudBottomPx + dp(40);
+        int topPx = gapPx + dp(16);
+
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(0xFF000000);
 
@@ -100,7 +114,7 @@ public class CameraActivity extends Activity {
         });
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(dp(48), dp(48));
         clp.gravity = Gravity.TOP | Gravity.START;
-        clp.topMargin = dp(16);
+        clp.topMargin = topPx;
         clp.leftMargin = dp(16);
         frame.addView(closeBtn, clp);
 
@@ -113,7 +127,7 @@ public class CameraActivity extends Activity {
         });
         FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(dp(48), dp(48));
         flp.gravity = Gravity.TOP | Gravity.END;
-        flp.topMargin = dp(16);
+        flp.topMargin = topPx;
         flp.rightMargin = dp(16);
         frame.addView(flashBtn, flp);
 
@@ -139,7 +153,7 @@ public class CameraActivity extends Activity {
         timer.setVisibility(View.GONE);
         FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
-        tlp.topMargin = dp(16);
+        tlp.topMargin = topPx;
         frame.addView(timer, tlp);
 
         /* the bottom row, their split: the gallery thumbnail at the start, the shutter in the
@@ -150,7 +164,7 @@ public class CameraActivity extends Activity {
         FrameLayout row = new FrameLayout(this);
         FrameLayout.LayoutParams rp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(124));
         rp.gravity = Gravity.BOTTOM;
-        rp.bottomMargin = dp(40);
+        rp.bottomMargin = rowBottomPx;
         row.setPadding(dp(40), 0, dp(40), 0);
         frame.addView(row, rp);
 
@@ -224,7 +238,7 @@ public class CameraActivity extends Activity {
         lockChip.setBackground(circle(0x99000000));
         FrameLayout.LayoutParams lcp = new FrameLayout.LayoutParams(dp(34), dp(34));
         lcp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        lcp.bottomMargin = dp(200);
+        lcp.bottomMargin = rowBottomPx + dp(124) + dp(40);
         frame.addView(lockChip, lcp);
 
         /* the mode bar, 44dp tall at the bottom-start, its 2dp inset above the 20dp the controls
@@ -287,7 +301,7 @@ public class CameraActivity extends Activity {
         zoomChip.setVisibility(View.GONE);
         FrameLayout.LayoutParams zlp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         zlp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-        zlp.bottomMargin = dp(180);
+        zlp.bottomMargin = rowBottomPx + dp(124) + dp(16);
         frame.addView(zoomChip, zlp);
 
         scaleDet = new android.view.ScaleGestureDetector(this, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
