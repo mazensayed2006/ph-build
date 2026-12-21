@@ -1,8 +1,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
 <style name="BackupPassphrase">
-        <item name="android:fontFamily">monospace</item>
         <item name="android:typeface">monospace</item>
-        <item name="android:textSize">15sp</item>
         <item name="android:clickable">false</item>
         <item name="android:focusable">false</item>
     </style>
@@ -10,7 +8,6 @@
         <item name="android:padding">2dp</item>
         <item name="android:background">@null</item>
         <item name="android:maxLines">5</item>
-        <item name="android:textColor">@color/signal_text_primary</item>
         <item name="android:textColorHint">@color/signal_colorOnSurfaceVariant</item>
         <item name="android:capitalize">sentences</item>
         <item name="android:autoText">true</item>
@@ -20,17 +17,11 @@
         <item name="android:contentDescription">@string/conversation_activity__compose_description</item>
     </style>
 <style name="ShapeAppearanceOverlay.Signal.Circle" parent="">
-        <item name="cornerFamily">rounded</item>
         <item name="cornerSize">50%</item>
     </style>
 <style name="ShapeAppearanceOverlay.Signal.EditMessageMediaThumbnail" parent="">
     </style>
 <style name="Signal.ThemeOverlay.TextInputLayout" parent="ThemeOverlay.Material3">
-        <item name="colorSurfaceVariant">@color/signal_colorSurfaceVariant</item>
-        <item name="colorOnSurfaceVariant">@color/signal_colorOnSurfaceVariant</item>
-        <item name="colorPrimary">@color/signal_colorPrimary</item>
-        <item name="colorOnPrimary">@color/signal_colorOnPrimary</item>
-        <item name="colorOnSurface">@color/signal_colorOnSurface</item>
         <item name="colorError">@color/signal_colorError</item>
     </style>
 <style name="Signal.Widget.Button.Base.Secondary" parent="Widget.Material3.Button.TextButton">
@@ -59,8 +50,6 @@
     </style>
 <style name="Signal.Widget.ImageView.ActionButton" parent="ThemeOverlay.Material3">
         <item name="tint">@color/signal_colorOnSecondaryContainer</item>
-        <item name="android:layout_width">56dp</item>
-        <item name="android:layout_height">56dp</item>
         <item name="android:layout_marginStart">@dimen/conversation_settings_button_strip_spacing_half</item>
         <item name="android:layout_marginEnd">@dimen/conversation_settings_button_strip_spacing_half</item>
         <item name="android:scaleType">centerInside</item>
@@ -73,6 +62,5 @@
         <item name="android:shadowColor">@color/transparent_black_60</item>
         <item name="android:shadowDx">0</item>
         <item name="android:shadowDy">0</item>
-        <item name="android:shadowRadius">2</item>
     </style>
 </resources>

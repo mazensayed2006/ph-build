@@ -16,10 +16,6 @@
          v2_media_image_editor_hud line 403). Their own ThemeOverlay.Signal.MaterialSwitch stays
          where they put it, on the switch itself. -->
     <style name="Theme.PhoneHealth.TheirViews" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:statusBarColor">@android:color/black</item>
-        <item name="android:navigationBarColor">@android:color/black</item>
-        <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
 </resources>

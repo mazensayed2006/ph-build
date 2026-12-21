@@ -15,5 +15,4 @@
     <string name="TextAvatarCreationFragment__preview">Preview</string>
     <string name="TextAvatarCreationFragment__text">Text</string>
     <string name="VectorAvatarCreationFragment__select_a_color">Select a color</string>
-    <string name="delete">Delete</string>
 </resources>

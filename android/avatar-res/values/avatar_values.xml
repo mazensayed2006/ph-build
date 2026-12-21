@@ -5,6 +5,5 @@
          values/colors.xml, inlined so this package does not redefine two generic
          colour names that other ported branches also carry -->
     <color name="signal_inverse_transparent_25">#40000000</color>
-    <color name="signal_text_toolbar_subtitle">#e6ffffff</color>
     <dimen name="avatar_picker_image_width">100dp</dimen>
 </resources>
