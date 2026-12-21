@@ -412,13 +412,29 @@ peer number for testing is `+201000000001`; the real one is Mazen's decision and
 `feature/registration` (`namespace = "org.signal.registration"`, 305 files in `src/main`, 197 Kotlin,
 ~1.15 MB, Compose throughout). Porting that module is a branch of its own.
 
-So `NativeConversationActivity.registrationStarter` stays null. Two ways to give it a destination:
+## Headless registration is implemented on this branch
 
-1. **Port `feature/registration`** — the real screen, at the cost of a module-sized port.
-2. **Headless registration on the ported `RegistrationRepository`** — number + code, no Compose. This is
-   the cheap path and it becomes possible now that `AccountValues` is in the tree; it needs the
-   repository's flow checked against the Worker's four endpoints first.
+`android/glue/org/thoughtcrime/securesms/bridge/BridgeRegistration.kt` drives the whole flow with no
+screen, on the ported data layer:
 
-Until one of those lands, the seeded account is the fallback that lets the transport, the queue and the
-prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof cannot
-use it.
+| Step | Call |
+|---|---|
+| 1 | `RegistrationRepository.createSession(context, e164, password, mcc, mnc)` → `POST /v1/verification/session` |
+| 2 | `RegistrationRepository.requestSmsCode(…, E164VerificationMode.SMS_WITHOUT_LISTENER)` → `POST …/{id}/code` |
+| 3 | `RegistrationRepository.submitVerificationCode(context, sessionId, registrationData)` → `PUT …/{id}/code` |
+| 4 | `RegistrationRepository.registerAccount(context, sessionId, registrationData)` → `POST /v1/registration` |
+| 5 | `LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(…)` then `RegistrationRepository.registerAccountLocally(context, metadata)` → the store write |
+
+Step 5 is what makes this the real fix rather than a workaround: `registerAccountLocally` stores the
+build's own identity keys and prekeys, the self recipient row, the e164, the service password and
+`registered = true` — the exact state `DynamicCredentialsProvider` reads. After one run of
+`BridgeRegistration.start` + `submitCode`, the seeded account row, its vault password and the
+`local.properties` entry are all dead and should be removed.
+
+Calling it needs an entry point, which is the one piece left: a small screen (or a debug trigger) that
+asks for the number and the code and calls the two functions. `NativeConversationActivity.registrationStarter`
+is where it plugs in — when there is no registered account, hand off to that screen instead of the notice.
+
+Until that entry point exists, the seeded account is the fallback that lets the transport, the queue and
+the prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof
+cannot use it.
