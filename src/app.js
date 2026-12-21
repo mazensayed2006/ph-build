@@ -5271,9 +5271,30 @@ window.__phCamShot = function(path){
   if(u){ phOpenQueue([{url: u, spare: phAltUrlOfPath(path), id: 0, path: path, mime: 'image/jpeg', kind: 'image', edit: null}], ''); }
   else toast(L('تعذّر فتح الصورة','Could not open the picture'));
 };
+/* their clip screen, natively: the bridge hands the clip over and gets the range back, the same
+   shape the camera returns (path, trimStart, trimEnd, muted). a build whose bridge has no such call
+   keeps the web page, so an old install still has a working video path. */
+window.__phVideoEdited = function(raw){
+  phIntentDoneSoon();
+  let o = null;
+  try { o = JSON.parse(raw); } catch(e){ o = null; }
+  if(!o || !o.path) return;
+  const it = {url: '', spare: '', id: 0, path: o.path, mime: 'video/mp4', kind: 'video', edit: null,
+              dur: o.trimEnd || 0,
+              trim: {trimStart: o.trimStart || 0, trimEnd: o.trimEnd || 0, muted: o.muted ? 1 : 0}};
+  try { sendVideoRowFirst(it, ''); } catch(e){ toast(L('تعذّر الإرسال','Could not send')); }
+};
+window.__phVideoEditFail = function(){ toast(L('تعذّر فتح الفيديو','Could not open the video')); };
+function phNativeVideo(path){
+  const br = window.PhoneHealthBridge;
+  if(!br || typeof br.openVideoEditor !== 'function') return false;
+  try { phIntentStart(); br.openVideoEditor(path); return true; } catch(e){ return false; }
+}
 window.__phCamVideo = function(path){
   phIntentDoneSoon();
   if(!path) return;
+  /* their clip screen when this build has it; the web page below is the fallback */
+  if(phNativeVideo(path)) return;
   vpLocalPath = path;
   /* nothing is uploaded here. the clip opens on the trim screen and leaves when he taps send
      there, which is the same order the pictures follow and the order he asked for: it used to go
@@ -7350,6 +7371,8 @@ window.__phPickedNative = function(raw, caption){
                 mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
   });
   if(!items.length){ toast(L('تعذّر فتح الصور','Could not open the pictures')); return; }
+  /* one clip on its own goes to their native screen when the bridge has it */
+  if(!edAddPending && items.length === 1 && items[0].kind === 'video' && phNativeVideo(items[0].path)) return;
   /* the plus inside the pager adds to the selection instead of replacing it. this is their
      addMedia (MediaSendFlowViewModel.kt:423-470): the selection is the list, each item keeps its
      own editor state, an item already in the list keeps the instance we hold so its edits stay,
