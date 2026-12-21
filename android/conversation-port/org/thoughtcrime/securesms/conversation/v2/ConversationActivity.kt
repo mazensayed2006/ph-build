@@ -16,7 +16,7 @@ import org.signal.core.util.ConfigurationUtil
 import org.signal.core.util.Debouncer
 import org.signal.core.util.logging.Log
 import org.signal.core.util.logging.Log.tag
-import org.thoughtcrime.securesms.MainActivity
+import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.settings.app.subscription.GooglePayComponent
@@ -30,7 +30,6 @@ import org.thoughtcrime.securesms.jobs.ConversationShortcutUpdateJob
 import org.thoughtcrime.securesms.main.MainDetailRoute
 import org.thoughtcrime.securesms.main.MainNavigationEventSink
 import org.thoughtcrime.securesms.main.MainNavigationEvents
-import org.thoughtcrime.securesms.messagedetails.MessageDetailsFragment
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import java.util.concurrent.TimeUnit
 
@@ -183,8 +182,8 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
       }
 
       is MainDetailRoute.Chats.MessageDetails -> {
-        MessageDetailsFragment.create(location.messageId, location.recipientId)
-          .show(supportFragmentManager, MESSAGE_DETAILS_FRAGMENT_TAG)
+        // message details was removed on purpose; this app shows one chat and no details sheet
+        Unit
       }
     }
   }
