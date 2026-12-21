@@ -745,6 +745,7 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) setTi
    on pause we hide the hidden screen immediately (so Recents never shows it), but if the activity
    never actually stops within the grace window we restore the screen the user was on. */
 let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = false;
+let phCover = null;   /* what was on screen when the cover went up */
 function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
 /* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
    can never be what he finds when he comes back */
@@ -774,11 +775,11 @@ window.__phPause = function(){
     if(phIntentActive()) return;
     const s = state.screen;
     const hadSheet = !!document.querySelector('.sheet:not(.hidden)');
-    phCloseSheets();
-    /* the editor, the camera, the viewer and the video screen are overlays, not screens: left open
-       they would be the first thing he sees on the way back, which is the opposite of the disguise.
-       they close here, so the way back lands on the chat. */
-    try { phCloseAllOverlays(); } catch(e){}
+    /* the health page is a cover, not a reset: what he was doing stays exactly as it is underneath
+       it - the draft in the composer, the picture open in the editor, the sheet, the scroll of the
+       thread, the search he ran. only the screen on top changes, and the way back puts it back.
+       nothing is closed here any more, which is what used to wipe the edit and the draft. */
+    phCover = {screen: s, sheet: hadSheet};
     setChatNative(false);
     show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
@@ -804,6 +805,14 @@ window.__phResume = function(){
   /* a result has just landed (shutter, picker, editor): this resume is the way back into the
      chat, not a leave, so nothing is closed and nothing is reset */
   if(phReturning()){ phReturnAt = 0; return; }
+  /* back to where he was, with everything as it was left: the health page was only a cover */
+  const cov = phCover; phCover = null;
+  if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin){
+    phClearGrace();
+    try { setChatNative(cov.screen === 'chat'); } catch(e){}
+    try { show(cov.screen); } catch(e){}
+    return;
+  }
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
      chat, never the editor, the camera, the viewer or the video screen. the health screen is the
      only screen this app restores to, which is the whole point of the disguise. */
