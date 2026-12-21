@@ -362,8 +362,8 @@ object NotificationFactory {
 
     // The stories screens were removed on purpose: every notification opens its conversation.
     val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-        .build()
-    }.makeUniqueToPreventMerging()
+      .build()
+      .makeUniqueToPreventMerging()
 
     val builder: NotificationBuilder = NotificationBuilder.create(context)
 
@@ -433,8 +433,8 @@ object NotificationFactory {
 
     // The stories screens were removed on purpose: every notification opens its conversation.
     val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-        .build()
-    }.makeUniqueToPreventMerging()
+      .build()
+      .makeUniqueToPreventMerging()
 
     val builder: NotificationBuilder = NotificationBuilder.create(context)
 
