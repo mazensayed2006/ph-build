@@ -74,6 +74,8 @@ dependencies {
     /* their loader, at their pinned version now that the toolchain reaches compileSdk 37: theirs
        is 5.0.9 through lib:glide, and 5.0.9 refuses to build below API 37 */
     implementation 'com.github.bumptech.glide:glide:5.0.9'
+    /* their pin (libs.versions.toml:203): their editor HUD uses a Lottie animation view */
+    implementation 'com.airbnb.android:lottie:6.7.1'
     /* their version (libs.versions.toml:185): their TransformProperties is annotated with
        jackson's @JsonProperty */
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.12.0'

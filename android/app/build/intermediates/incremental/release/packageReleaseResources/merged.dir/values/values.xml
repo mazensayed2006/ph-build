@@ -1,0 +1,638 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <attr format="reference" name="fixedRoundedCornerBottomSheetStyle"/>
+    <attr format="reference" name="fullScreenDialogStyle"/>
+    <attr format="reference" name="permissionsRationaleDialogTheme"/>
+    <attr format="string" name="theme_type"/>
+    <color name="CameraHud_control_background">#CC333333</color>
+    <color name="CameraHud_control_foreground">#FFFFFFFF</color>
+    <color name="CameraHud_control_red_background">#FFD92F20</color>
+    <color name="accent">#FF3482FF</color>
+    <color name="bg">#FFF7F7F7</color>
+    <color name="black">@color/core_black</color>
+    <color name="blue_500">#2196F3</color>
+    <color name="core_black">#000000</color>
+    <color name="core_green">#4caf50</color>
+    <color name="core_grey_02">#f6f6f6</color>
+    <color name="core_grey_05">#e9e9e9</color>
+    <color name="core_grey_10">#e2e2e2</color>
+    <color name="core_grey_15">#d4d4d4</color>
+    <color name="core_grey_20">#c6c6c6</color>
+    <color name="core_grey_25">#b9b9b9</color>
+    <color name="core_grey_45">#848484</color>
+    <color name="core_grey_50">#777777</color>
+    <color name="core_grey_55">#6a6a6a</color>
+    <color name="core_grey_60">#5e5e5e</color>
+    <color name="core_grey_65">#525252</color>
+    <color name="core_grey_70">#474747</color>
+    <color name="core_grey_75">#3b3b3b</color>
+    <color name="core_grey_80">#303030</color>
+    <color name="core_grey_85">#262626</color>
+    <color name="core_grey_90">#1b1b1b</color>
+    <color name="core_grey_95">#121212</color>
+    <color name="core_red">#f44336</color>
+    <color name="core_red_50">#80f44336</color>
+    <color name="core_red_highlight">#ef5350</color>
+    <color name="core_red_highlight_50">#80ef5350</color>
+    <color name="core_red_shade">#e51d0e</color>
+    <color name="core_ultramarine">#2c6bed</color>
+    <color name="core_ultramarine_33">#552c6bed</color>
+    <color name="core_ultramarine_50">#802c6bed</color>
+    <color name="core_ultramarine_dark">#1851b4</color>
+    <color name="core_ultramarine_icon">#3a76f0</color>
+    <color name="core_ultramarine_light">#6191f3</color>
+    <color name="core_white">#ffffff</color>
+    <color name="core_yellow">#ffd624</color>
+    <color name="crop_area_renderer_edge_color">#ffffffff</color>
+    <color name="crop_area_renderer_outer_color">#7f000000</color>
+    <color name="crop_circle_guide_color">#66FFFFFF</color>
+    <color name="cyan_500">#00BCD4</color>
+    <color name="green_500">#4CAF50</color>
+    <color name="ic_bg">#FF02D07A</color>
+    <color name="pink_500">#E91E63</color>
+    <color name="red_500">#F44336</color>
+    <color name="reminder_background">#faf0dc</color>
+    <color name="signal_accent_primary">@color/core_ultramarine</color>
+    <color name="signal_bottom_sheet_navigation_bar">@color/signal_colorSurface1</color>
+    <color name="signal_colorBackground">@color/signal_light_colorBackground</color>
+    <color name="signal_colorBackground_0">#00FBFCFF</color>
+    <color name="signal_colorError">@color/signal_light_colorError</color>
+    <color name="signal_colorErrorContainer">@color/signal_light_colorErrorContainer</color>
+    <color name="signal_colorErrorContainerInverse">@color/signal_dark_colorErrorContainer</color>
+    <color name="signal_colorErrorInverse">@color/signal_dark_colorError</color>
+    <color name="signal_colorNeutral">@color/signal_light_colorNeutral</color>
+    <color name="signal_colorNeutralInverse">@color/signal_light_colorNeutralInverse</color>
+    <color name="signal_colorNeutralVariant">@color/signal_light_colorNeutralVariant</color>
+    <color name="signal_colorNeutralVariantInverse">@color/signal_light_colorNeutralVariantInverse</color>
+    <color name="signal_colorOnBackground">@color/signal_light_colorOnBackground</color>
+    <color name="signal_colorOnBackground_60">#991B1D1D</color>
+    <color name="signal_colorOnCustom">@color/signal_light_colorOnCustom</color>
+    <color name="signal_colorOnCustomVariant">@color/signal_light_colorOnCustomVariant</color>
+    <color name="signal_colorOnPrimary">@color/signal_light_colorOnPrimary</color>
+    <color name="signal_colorOnPrimaryContainer">@color/signal_light_colorOnPrimaryContainer</color>
+    <color name="signal_colorOnSecondary">@color/signal_light_colorOnSecondary</color>
+    <color name="signal_colorOnSecondaryContainer">@color/signal_light_colorOnSecondaryContainer</color>
+    <color name="signal_colorOnSurface">@color/signal_light_colorOnSurface</color>
+    <color name="signal_colorOnSurfaceInverse">@color/signal_dark_colorOnSurface</color>
+    <color name="signal_colorOnSurfaceVariant">@color/signal_light_colorOnSurfaceVariant</color>
+    <color name="signal_colorOnSurfaceVariant1">@color/signal_light_colorOnSurfaceVariant1</color>
+    <color name="signal_colorOnSurfaceVariant_60">#99545863</color>
+    <color name="signal_colorOnSurface_12">#1F1B1B1D</color>
+    <color name="signal_colorOnSurface_50">#801B1B1D</color>
+    <color name="signal_colorOnSurface_8">#141B1B1D</color>
+    <color name="signal_colorOutline">@color/signal_light_colorOutline</color>
+    <color name="signal_colorOutline_38">#61808389</color>
+    <color name="signal_colorPrimary">@color/signal_light_colorPrimary</color>
+    <color name="signal_colorPrimaryContainer">@color/signal_light_colorPrimaryContainer</color>
+    <color name="signal_colorSecondary">@color/signal_light_colorSecondary</color>
+    <color name="signal_colorSecondaryContainer">@color/signal_light_colorSecondaryContainer</color>
+    <color name="signal_colorSecondaryContainer_12">#1FDCE5F9</color>
+    <color name="signal_colorSurface">@color/signal_light_colorSurface</color>
+    <color name="signal_colorSurface1">@color/signal_light_colorSurface1</color>
+    <color name="signal_colorSurface2">@color/signal_light_colorSurface2</color>
+    <color name="signal_colorSurface3">@color/signal_light_colorSurface3</color>
+    <color name="signal_colorSurface4">@color/signal_light_colorSurface4</color>
+    <color name="signal_colorSurface5">@color/signal_light_colorSurface5</color>
+    <color name="signal_colorSurfaceVariant">@color/signal_light_colorSurfaceVariant</color>
+    <color name="signal_colorSurfaceVariantFill">@color/signal_light_colorSurfaceVariantFill</color>
+    <color name="signal_colorSurfaceVariant_16_no_alpha">#D5D8DE</color>
+    <color name="signal_colorSurfaceVariant_32_no_alpha">#B8BCC5</color>
+    <color name="signal_colorSurfaceVariant_38">#61E7EBF3</color>
+    <color name="signal_colorSurfaceVariant_64">#A3E7EBF3</color>
+    <color name="signal_colorSurface_60">#99FBFCFF</color>
+    <color name="signal_colorTransparent1">@color/signal_light_colorTransparent1</color>
+    <color name="signal_colorTransparent2">@color/signal_light_colorTransparent2</color>
+    <color name="signal_colorTransparent3">@color/signal_light_colorTransparent3</color>
+    <color name="signal_colorTransparent4">@color/signal_light_colorTransparent4</color>
+    <color name="signal_colorTransparent5">@color/signal_light_colorTransparent5</color>
+    <color name="signal_colorTransparentInverse1">@color/signal_light_colorTransparentInverse1</color>
+    <color name="signal_colorTransparentInverse2">@color/signal_light_colorTransparentInverse2</color>
+    <color name="signal_colorTransparentInverse3">@color/signal_light_colorTransparentInverse3</color>
+    <color name="signal_colorTransparentInverse4">@color/signal_light_colorTransparentInverse4</color>
+    <color name="signal_colorTransparentInverse5">@color/signal_light_colorTransparentInverse5</color>
+    <color name="signal_dark_colorBackground">#1B1C1F</color>
+    <color name="signal_dark_colorBackground_92">#EB1B1C1F</color>
+    <color name="signal_dark_colorError">#FFB4A9</color>
+    <color name="signal_dark_colorErrorContainer">#930006</color>
+    <color name="signal_dark_colorNeutral">#121212</color>
+    <color name="signal_dark_colorNeutralInverse">#E0FFFFFF</color>
+    <color name="signal_dark_colorNeutralVariant">#5C5C5C</color>
+    <color name="signal_dark_colorNeutralVariantInverse">#A3FFFFFF</color>
+    <color name="signal_dark_colorOnBackground">#E2E1E5</color>
+    <color name="signal_dark_colorOnCustom">#FFFFFF</color>
+    <color name="signal_dark_colorOnCustomVariant">#B3FFFFFF</color>
+    <color name="signal_dark_colorOnPrimary">#1E2438</color>
+    <color name="signal_dark_colorOnPrimaryContainer">#DBE1FC</color>
+    <color name="signal_dark_colorOnSecondary">#2A3042</color>
+    <color name="signal_dark_colorOnSecondaryContainer">#DCE1F9</color>
+    <color name="signal_dark_colorOnSurface">#E2E1E5</color>
+    <color name="signal_dark_colorOnSurfaceVariant">#BEBFC5</color>
+    <color name="signal_dark_colorOnSurfaceVariant1">#4D5059</color>
+    <color name="signal_dark_colorOutline">#5C5E65</color>
+    <color name="signal_dark_colorPrimary">#B6C5FA</color>
+    <color name="signal_dark_colorPrimaryContainer">#464B5C</color>
+    <color name="signal_dark_colorSecondary">#C1C6DD</color>
+    <color name="signal_dark_colorSecondaryContainer">#414659</color>
+    <color name="signal_dark_colorSurface">#1B1C1F</color>
+    <color name="signal_dark_colorSurface1">#23242A</color>
+    <color name="signal_dark_colorSurface2">#272A31</color>
+    <color name="signal_dark_colorSurface3">#2C2F37</color>
+    <color name="signal_dark_colorSurface4">#2E3039</color>
+    <color name="signal_dark_colorSurface5">#31343E</color>
+    <color name="signal_dark_colorSurface5_80">#CC31343E</color>
+    <color name="signal_dark_colorSurfaceVariant">#303133</color>
+    <color name="signal_dark_colorSurfaceVariantFill">#33FFFFFF</color>
+    <color name="signal_dark_colorSurfaceVariant_92">#EB303133</color>
+    <color name="signal_dark_colorSurface_87">#DE1B1C1F</color>
+    <color name="signal_dark_colorTransparent1">#0AFFFFFF</color>
+    <color name="signal_dark_colorTransparent2">#1FFFFFFF</color>
+    <color name="signal_dark_colorTransparent3">#29FFFFFF</color>
+    <color name="signal_dark_colorTransparent4">#7AFFFFFF</color>
+    <color name="signal_dark_colorTransparent5">#B8FFFFFF</color>
+    <color name="signal_dark_colorTransparentInverse1">#0A000000</color>
+    <color name="signal_dark_colorTransparentInverse2">#14000000</color>
+    <color name="signal_dark_colorTransparentInverse3">#29000000</color>
+    <color name="signal_dark_colorTransparentInverse4">#B8000000</color>
+    <color name="signal_dark_colorTransparentInverse5">#F5000000</color>
+    <color name="signal_dark_neutralFill">#33FFFFFF</color>
+    <color name="signal_dark_neutralSurface">#14FFFFFF</color>
+    <color name="signal_icon_tint_primary">@color/signal_colorOnSurface</color>
+    <color name="signal_inverse_primary">@color/core_black</color>
+    <color name="signal_light_colorBackground">#FBFCFF</color>
+    <color name="signal_light_colorError">#BA1B1B</color>
+    <color name="signal_light_colorErrorContainer">#FFDAD4</color>
+    <color name="signal_light_colorNeutral">#FFFFFF</color>
+    <color name="signal_light_colorNeutralInverse">#121212</color>
+    <color name="signal_light_colorNeutralVariant">#B8FFFFFF</color>
+    <color name="signal_light_colorNeutralVariantInverse">#5C5C5C</color>
+    <color name="signal_light_colorOnBackground">#1B1D1D</color>
+    <color name="signal_light_colorOnCustom">#FFFFFF</color>
+    <color name="signal_light_colorOnCustomVariant">#B3FFFFFF</color>
+    <color name="signal_light_colorOnPrimary">#FFFFFF</color>
+    <color name="signal_light_colorOnPrimaryContainer">#051845</color>
+    <color name="signal_light_colorOnSecondary">#FFFFFF</color>
+    <color name="signal_light_colorOnSecondaryContainer">#151D2C</color>
+    <color name="signal_light_colorOnSurface">#1B1B1D</color>
+    <color name="signal_light_colorOnSurfaceVariant">#545863</color>
+    <color name="signal_light_colorOnSurfaceVariant1">#BBBFC8</color>
+    <color name="signal_light_colorOutline">#808389</color>
+    <color name="signal_light_colorPrimary">#2C58C3</color>
+    <color name="signal_light_colorPrimaryContainer">#D2DFFB</color>
+    <color name="signal_light_colorSecondary">#586071</color>
+    <color name="signal_light_colorSecondaryContainer">#DCE5F9</color>
+    <color name="signal_light_colorSurface">#FBFCFF</color>
+    <color name="signal_light_colorSurface1">#F1F3F8</color>
+    <color name="signal_light_colorSurface2">#EDF0F6</color>
+    <color name="signal_light_colorSurface3">#E8ECF4</color>
+    <color name="signal_light_colorSurface4">#E6EAF3</color>
+    <color name="signal_light_colorSurface5">#E3E7F1</color>
+    <color name="signal_light_colorSurfaceVariant">#E7EBF3</color>
+    <color name="signal_light_colorSurfaceVariantFill">#CCFFFFFF</color>
+    <color name="signal_light_colorTransparent1">#14FFFFFF</color>
+    <color name="signal_light_colorTransparent2">#29FFFFFF</color>
+    <color name="signal_light_colorTransparent3">#8FFFFFFF</color>
+    <color name="signal_light_colorTransparent4">#B8FFFFFF</color>
+    <color name="signal_light_colorTransparent5">#F5FFFFFF</color>
+    <color name="signal_light_colorTransparentInverse1">#0A000000</color>
+    <color name="signal_light_colorTransparentInverse2">#14000000</color>
+    <color name="signal_light_colorTransparentInverse3">#66000000</color>
+    <color name="signal_light_colorTransparentInverse4">#B8000000</color>
+    <color name="signal_light_colorTransparentInverse5">#E0000000</color>
+    <color name="signal_light_neutralFill">#1A000000</color>
+    <color name="signal_light_neutralSurface">#99FFFFFF</color>
+    <color name="signal_neutralFill">@color/signal_dark_neutralFill</color>
+    <color name="signal_neutralSurface">@color/signal_light_neutralSurface</color>
+    <color name="tooltip_default_color">@color/signal_colorSecondaryContainer</color>
+    <color name="transparent_black_40">#66000000</color>
+    <color name="transparent_black_60">#99000000</color>
+    <color name="white">@color/core_white</color>
+    <color name="yellow_500">#FFEB3B</color>
+    <dimen name="bottom_sheet_corner_size">18dp</dimen>
+    <dimen name="camera_capture_button_size">124dp</dimen>
+    <dimen name="camera_capture_image_button_size">76dp</dimen>
+    <dimen name="crop_area_renderer_edge_size">32dp</dimen>
+    <dimen name="crop_area_renderer_edge_thickness">2dp</dimen>
+    <dimen name="gutter">16dp</dimen>
+    <dimen name="image_editor_hud_tool_filled_circle_diameter">40dp</dimen>
+    <dimen name="image_editor_hud_tool_filled_circle_padding">6dp</dimen>
+    <dimen name="image_editor_hud_tool_invisible_circle_diameter">40dp</dimen>
+    <dimen name="image_editor_hud_tool_invisible_circle_padding">6dp</dimen>
+    <dimen name="oval_guide_stroke_width">1dp</dimen>
+    <dimen name="tooltip_popup_margin">8dp</dimen>
+    <item name="coordinator" type="id"/>
+    <plurals name="MediaEditScreen__document">
+        <item quantity="one">%1$d Document</item>
+        <item quantity="other">%1$d Documents</item>
+    </plurals>
+    <plurals name="MediaEditScreen__gif">
+        <item quantity="one">%1$d GIF</item>
+        <item quantity="other">%1$d GIFs</item>
+    </plurals>
+    <plurals name="MediaEditScreen__item">
+        <item quantity="one">%1$d Item</item>
+        <item quantity="other">%1$d Items</item>
+    </plurals>
+    <plurals name="MediaEditScreen__photo">
+        <item quantity="one">%1$d Photo</item>
+        <item quantity="other">%1$d Photos</item>
+    </plurals>
+    <plurals name="MediaEditScreen__video">
+        <item quantity="one">%1$d Video</item>
+        <item quantity="other">%1$d Videos</item>
+    </plurals>
+    <plurals name="MediaReviewFragment__items_set_to_high_quality">
+    <item quantity="one">%1$d item set to high quality</item>
+    <item quantity="other">%1$d items set to high quality</item>
+  </plurals>
+    <plurals name="MediaReviewFragment__items_set_to_standard_quality">
+    <item quantity="one">%d item set to standard quality</item>
+    <item quantity="other">%d items set to standard quality</item>
+  </plurals>
+    <plurals name="expiration_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="expiration_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="expiration_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="expiration_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="expiration_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <string name="AddAMessageRow__add_a_message">Add a message</string>
+    <string name="AddAMessageRow__add_a_reply">Add a reply</string>
+    <string name="AddAMessageRow__message">Message</string>
+    <string name="AddAMessageRow__next">Next</string>
+    <string name="AddAMessageRow__open_emoji_keyboard">Open emoji keyboard</string>
+    <string name="AddAMessageRow__schedule_send">Schedule send</string>
+    <string name="AddAMessageRow__send">Send</string>
+    <string name="AddAMessageRow__toggle_view_once">Toggle view once</string>
+    <string name="AddAMessageRow__view_once_media">View once media</string>
+    <string name="Banners__not_now">Not now</string>
+    <string name="BlurFacesBar__blur_faces">Blur faces</string>
+    <string name="CameraFragment__video_recording_is_not_supported_on_your_device">Video recording is not supported on your device</string>
+    <string name="CameraXFragment_allow_access">Allow access</string>
+    <string name="CameraXFragment_allow_access_camera">Allow access to your camera</string>
+    <string name="CameraXFragment_allow_access_camera_microphone">Allow access to your camera and microphone</string>
+    <string name="CameraXFragment_allow_access_microphone">Allow access to your microphone</string>
+    <string name="CameraXFragment_multi_capture">Multi-capture</string>
+    <string name="CameraXFragment_paused">Paused</string>
+    <string name="CameraXFragment_photo_capture_failed">Failed to capture photo. Please try again.</string>
+    <string name="CameraXFragment_photo_processing_failed">Failed to process photo. Please try again.</string>
+    <string name="CameraXFragment_signal_needs_camera_access_capture_photos">Signal needs camera access to capture photos</string>
+    <string name="CameraXFragment_signal_needs_camera_access_scan_qr_code">Signal needs camera access to scan QR codes</string>
+    <string name="CameraXFragment_signal_needs_microphone_access_video">Signal needs microphone access to capture video</string>
+    <string name="CameraXFragment_signal_needs_the_recording_permissions_to_capture_video">Signal needs microphone permissions to record videos, but they have been denied. Please continue to app settings, select \"Permissions\", and enable \"Microphone\" and \"Camera\".</string>
+    <string name="CameraXFragment_to_capture_photos">To capture photos in Signal:</string>
+    <string name="CameraXFragment_to_capture_photos_and_video_allow_camera">To capture photos and video, allow Signal access to the camera.</string>
+    <string name="CameraXFragment_to_capture_photos_and_video_allow_camera_microphone">To capture photos and video, allow Signal access to the camera and microphone.</string>
+    <string name="CameraXFragment_to_capture_photos_videos">To capture photos and videos in Signal:</string>
+    <string name="CameraXFragment_to_capture_videos">To capture videos with sound:</string>
+    <string name="CameraXFragment_to_capture_videos_with_sound">To capture videos with sound, allow Signal access to your microphone.</string>
+    <string name="CameraXFragment_to_scan_qr_code_allow_camera">To scan a QR code, allow Signal access to the camera.</string>
+    <string name="CameraXFragment_to_scan_qr_codes">To scan QR codes:</string>
+    <string name="Chips__remove_s">Remove %1$s</string>
+    <string name="CloseButton__content_description">Close</string>
+    <string name="CustomExpireTimerSelectorView__days">days</string>
+    <string name="CustomExpireTimerSelectorView__hours">hours</string>
+    <string name="CustomExpireTimerSelectorView__minutes">minutes</string>
+    <string name="CustomExpireTimerSelectorView__seconds">seconds</string>
+    <string name="CustomExpireTimerSelectorView__weeks">weeks</string>
+    <string name="DefaultTopAppBar__navigate_up_content_description">Navigate up</string>
+    <string name="Dialogs__switch_to_clock">Switch to clock</string>
+    <string name="Dialogs__switch_to_text_input">Switch to text input</string>
+    <string name="DocumentPage__unnamed_file">Unnamed file</string>
+    <string name="DrawAnywhereToBlurPill__draw_anywhere_to_blur">Draw anywhere to blur</string>
+    <string name="DrawModeColorBar__brush">Brush</string>
+    <string name="DrawModeColorBar__highlighter">Highlighter</string>
+    <string name="ExpireTimerSettingsFragment__set">Set</string>
+    <string name="ImageEditorClearAllButton__clear_all">Clear all</string>
+    <string name="ImageEditorHud__add_a_sticker">Add a sticker</string>
+    <string name="ImageEditorHud__blur">Blur</string>
+    <string name="ImageEditorHud__cancel">Cancel</string>
+    <string name="ImageEditorHud__clear_all">Clear all</string>
+    <string name="ImageEditorHud__done_editing">Done editing</string>
+    <string name="ImageEditorHud__draw">Draw</string>
+    <string name="ImageEditorHud__toggle_between_marker_and_highlighter">Toggle between marker and highlighter</string>
+    <string name="ImageEditorHud__toggle_between_text_styles">Toggle between text styles</string>
+    <string name="ImageEditorHud__undo">Undo</string>
+    <string name="ImageEditorHud__write_text">Write text</string>
+    <string name="ImageEditorHud_blur_faces">Blur faces</string>
+    <string name="ImageEditorHud_draw_anywhere_to_blur">Draw anywhere to blur</string>
+    <string name="ImageEditorHud_draw_to_blur_additional_faces_or_areas">Draw to blur additional faces or areas</string>
+    <string name="ImageEditorHud_new_blur_faces_or_draw_anywhere_to_blur">New: Blur faces or draw anywhere to blur</string>
+    <string name="ImageEditorToolbar__aspect_ratio_locked">Aspect ratio locked</string>
+    <string name="ImageEditorToolbar__aspect_ratio_unlocked">Aspect ratio unlocked</string>
+    <string name="ImageEditorUndoRedoButtons__redo_edit">Redo edit</string>
+    <string name="ImageEditorUndoRedoButtons__undo_edit">Undo edit</string>
+    <string name="LearnMoreTextView_learn_more">Learn more</string>
+    <string name="LinkDeviceFragment__continue">Continue</string>
+    <string name="LinkDeviceFragment__tap_continue_and_enter_phone">Tap continue and enter your phone\'s lock to confirm. Do not enter your Signal PIN.</string>
+    <string name="LinkedDeviceScannedDialog__device_link_dialog_continue">Continue</string>
+    <string name="LinkedDeviceScannedDialog__device_link_dialog_title">Link device?</string>
+    <string name="LinkedDeviceScannedDialog__it_looks_like_youre_trying">It looks like you\'re trying to link a Signal device. Tap continue and then tap \"Link a New Device\" and scan the QR code again.</string>
+    <string name="ListDetailPane__accessibility_move_pane_divider">Move divider</string>
+    <string name="ListDetailPane__accessibility_pane_divider">Resize panes</string>
+    <string name="MediaCaptureScreen__photo">Photo</string>
+    <string name="MediaCaptureScreen__text">Text</string>
+    <string name="MediaCaptureScreen__video">Video</string>
+    <string name="MediaEditScreen__d_of_d">%1$d of %2$d</string>
+    <string name="MediaReviewFragment__photo_set_to_high_quality">Photo set to high quality</string>
+    <string name="MediaReviewFragment__photo_set_to_standard_quality">Photo set to standard quality</string>
+    <string name="MediaReviewFragment__video_set_to_high_quality">Video set to high quality</string>
+    <string name="MediaReviewFragment__video_set_to_standard_quality">Video set to standard quality</string>
+    <string name="MediaSelectScreen__allow_access">Allow Access</string>
+    <string name="MediaSelectScreen__allow_access_to_storage">Allow access to storage</string>
+    <string name="MediaSelectScreen__gallery">Gallery</string>
+    <string name="MediaSelectScreen__go_to_camera">Go to camera</string>
+    <string name="MediaSelectScreen__go_to_settings">Go to Settings</string>
+    <string name="MediaSelectScreen__manage">Manage</string>
+    <string name="MediaSelectScreen__next">Next</string>
+    <string name="MediaSelectScreen__no_photos_or_videos_found">No photos or videos found. Signal only has access to photos and videos you selected.</string>
+    <string name="MediaSelectScreen__select_more_photos">Select more photos</string>
+    <string name="MediaSelectScreen__signal_has_limited_access">Signal has limited access to photos or videos</string>
+    <string name="MediaSelectScreen__signal_needs_access_to_show_your_photos_and_videos">Signal needs access to show your photos and videos.</string>
+    <string name="MediaSelectScreen__signal_needs_permission_to_show_your_photos_and_videos">Signal needs permission to show your photos and videos</string>
+    <string name="MediaSelectScreen__to_show_photos_and_videos">To show photos and videos:</string>
+    <string name="MediaSendDialogs__add_to_story">Add to story</string>
+    <string name="MediaSendDialogs__add_to_the_group_story">Add to the group story \"%1$s\"</string>
+    <string name="MediaSendDialogs__discard">Discard</string>
+    <string name="MediaSendDialogs__discard_changes">Discard changes?</string>
+    <string name="MediaSendDialogs__discard_media">Discard media?</string>
+    <string name="MediaSendDialogs__dont_show_again">Don\'t show again</string>
+    <string name="MediaSendDialogs__save">Save</string>
+    <string name="MediaSendDialogs__save_to_phone">Save to phone?</string>
+    <string name="MediaSendDialogs__saving_media">Saving attachment to storage…</string>
+    <string name="MediaSendDialogs__this_media_will_be_saved">This media will be saved to your phone\'s storage. Other apps may be able to access it depending on your phone\'s permissions.</string>
+    <string name="MediaSendDialogs__you_will_lose_any_media">You will lose any media you captured and changes you made.</string>
+    <string name="MediaSendDialogs__youll_lose_any_changes">You\'ll lose any changes you\'ve made to this photo.</string>
+    <string name="MediaSendViewModel__error_recording_video">Error recording video</string>
+    <string name="MediaSendViewModel__error_saving_media">Error while saving attachment to storage!</string>
+    <string name="MediaSendViewModel__error_taking_photo">Error taking photo</string>
+    <string name="MediaSendViewModel__media_saved">Media saved</string>
+    <string name="MediaSendViewModel__one_or_more_items_were_invalid">One or more items were invalid</string>
+    <string name="MediaSendViewModel__one_or_more_items_were_too_large">One or more items were too large</string>
+    <string name="MediaSendViewModel__photo_set_to_view_once">Photo set to view once</string>
+    <string name="MediaSendViewModel__signal_needs_the_storage_permission">Signal needs the Storage permission in order to save to external storage, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Storage\".</string>
+    <string name="MediaSendViewModel__too_many_items_selected">Too many items selected</string>
+    <string name="MediaSendViewModel__unable_to_save_without_storage_permission">Unable to save to external storage without permissions</string>
+    <string name="MediaSendViewModel__video_set_to_view_once">Video set to view once</string>
+    <string name="MediaSendViewModel__video_trimmed_to_fit">Your video was trimmed to fit within the size limit</string>
+    <string name="MediaSendViewModel__video_will_be_sent_without_audio">Video will be sent without audio</string>
+    <string name="PermissionDeniedBottomSheet__1_tap_settings_below">1. Tap "Settings" below</string>
+    <string name="PermissionDeniedBottomSheet__2_allow_permission">2. %s Allow the permission</string>
+    <string name="PermissionDeniedBottomSheet__2_tap_permissions">2. Tap "Permissions"</string>
+    <string name="PermissionDeniedBottomSheet__3_allow_permission">3. %1$s Allow the "Photos and videos" permission</string>
+    <string name="PermissionDeniedBottomSheet__settings">Settings</string>
+    <string name="Permissions_continue">Continue</string>
+    <string name="Permissions_not_now">Not now</string>
+    <string name="Permissions_permission_required">Permission required</string>
+    <string name="QualitySelectorBottomSheetDialog__faster_less_data">Faster, less data</string>
+    <string name="QualitySelectorBottomSheetDialog__high">High</string>
+    <string name="QualitySelectorBottomSheetDialog__media_quality">Media quality</string>
+    <string name="QualitySelectorBottomSheetDialog__slower_more_data">Slower, more data</string>
+    <string name="QualitySelectorBottomSheetDialog__standard">Standard</string>
+    <string name="ReRegistrationScannedDialog__the_device_you_are_transferring_to_is_out_of_date">The device you\'re transferring to is out of date. Update Signal on that device and try again.</string>
+    <string name="ReRegistrationScannedDialog__transfer_failed_title">Can\'t transfer account</string>
+    <string name="ScheduleSendMenu__pick_date_and_time">Pick Date &amp; Time</string>
+    <string name="SpanUtil__read_more">Read more</string>
+    <string name="StickerFavorites__add_to_favorites">Add to Favorites</string>
+    <string name="StickerFavorites__remove">Remove</string>
+    <string name="StickerFavorites__remove_from_favorites">Remove from Favorites</string>
+    <string name="StickerFavorites__remove_from_favorites_question">Remove from Favorites?</string>
+    <string name="StickerFavorites__you_cant_send_it_or_add_it_to_favorites_again">You won\'t be able to send or add this sticker to Favorites again unless you have a link or sticker message.</string>
+    <string name="StorageUtil__s_s">%1$s/%2$s</string>
+    <string name="TextModeColorBar__toggle_between_text_styles">Toggle between text styles</string>
+    <string name="TextStoryBar__add_link">Add link</string>
+    <string name="UsernameScannedDialog__username_dialog_body">Start a chat with \"%1$s\"</string>
+    <string name="UsernameScannedDialog__username_dialog_go_to_chat_button">Go to chat</string>
+    <string name="UsernameScannedDialog__username_dialog_title">Found %1$s</string>
+    <string name="VideoEditorHud_play_video_description">Play video</string>
+    <string name="app_name">Device Health</string>
+    <string name="camera_error_capture">Couldn\'t take the photo</string>
+    <string name="camera_error_processing">Couldn\'t save the photo</string>
+    <string name="expiration_combined">%1$s %2$s</string>
+    <string name="expiration_days_abbreviated">%dd</string>
+    <string name="expiration_hours_abbreviated">%dh</string>
+    <string name="expiration_minutes_abbreviated">%dm</string>
+    <string name="expiration_off">Off</string>
+    <string name="expiration_seconds_abbreviated">%ds</string>
+    <string name="expiration_weeks_abbreviated">%dw</string>
+    <string name="preferences__none">None</string>
+    <string name="preferences_off">Off</string>
+    <string name="preferences_on">On</string>
+    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ShapeAppearanceOverlay.Signal.BottomSheet.Rounded" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopRight">@dimen/bottom_sheet_corner_size</item>
+        <item name="cornerSizeTopLeft">@dimen/bottom_sheet_corner_size</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+    <style name="Signal.Text.Body" parent="Base.TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingExtra">2sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing" tools:ignore="NewApi">0.01</item>
+    </style>
+    <style name="Signal.Text.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.BodySmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">3sp</item>
+    </style>
+    <style name="Signal.Text.Caption" parent="Base.TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineSpacingExtra">2sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing" tools:ignore="NewApi">0.03</item>
+    </style>
+    <style name="Signal.Text.Caption.MessageSent">
+        <item name="android:textColor">@color/signal_colorOnSurfaceVariant</item>
+        <item name="android:shadowRadius">0</item>
+    </style>
+    <style name="Signal.Text.Giant" parent="@style/TextAppearance.AppCompat.Display1">
+        <item name="android:textSize">48sp</item>
+        <item name="android:textColor">@color/signal_colorOnSurface</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Signal.Text.Headline" parent="Base.TextAppearance.AppCompat.Headline">
+        <item name="android:textSize">28sp</item>
+        <item name="android:lineSpacingExtra">3sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing" tools:ignore="NewApi">0</item>
+    </style>
+    <style name="Signal.Text.Headline.Medium">
+        <item name="android:lineSpacingExtra">5sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Signal.Text.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:lineSpacingExtra">8sp</item>
+    </style>
+    <style name="Signal.Text.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+    </style>
+    <style name="Signal.Text.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">3sp</item>
+    </style>
+    <style name="Signal.Text.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:lineSpacingExtra">4sp</item>
+    </style>
+    <style name="Signal.Text.MaterialCaption" parent="Signal.Text.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:lineSpacingExtra">4sp</item>
+    </style>
+    <style name="Signal.Text.MessageRequest.Description" parent="Base.TextAppearance.AppCompat.Subhead">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/signal_colorOnSurfaceVariant</item>
+    </style>
+    <style name="Signal.Text.MessageRequest.Subtitle" parent="Base.TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/signal_colorOnSurfaceVariant</item>
+    </style>
+    <style name="Signal.Text.MessageRequest.Title" parent="Base.TextAppearance.AppCompat.Title">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/signal_colorOnSurface</item>
+    </style>
+    <style name="Signal.Text.Preview" parent="Base.TextAppearance.AppCompat.Body2">
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingExtra">3sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing" tools:ignore="NewApi">0.01</item>
+    </style>
+    <style name="Signal.Text.Preview.Secondary">
+        <item name="android:textColor">@color/signal_colorOnSurfaceVariant</item>
+    </style>
+    <style name="Signal.Text.Title" parent="Base.TextAppearance.AppCompat.Title">
+    </style>
+    <style name="Signal.Text.Title.Large">
+        <item name="android:textSize">22sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <style name="Signal.Text.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
+    <style name="Signal.Text.Zero" parent="">
+        <item name="android:textSize">0sp</item>
+    </style>
+    <style name="TextAppearance.Signal.Body1" parent="@style/TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="TextAppearance.Signal.Body1.Bold">
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="TextAppearance.Signal.Body2" parent="@style/TextAppearance.AppCompat.Body2">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="fontFamily">sans-serif</item>
+    </style>
+    <style name="TextAppearance.Signal.Body2.Bold">
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="TextAppearance.Signal.Caption" parent="@style/TextAppearance.AppCompat.Caption">
+    </style>
+    <style name="TextAppearance.Signal.Mono" parent="@style/TextAppearance.AppCompat.Caption">
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">monospace</item>
+    </style>
+    <style name="TextAppearance.Signal.Subtitle" parent="TextAppearance.Signal.Caption">
+        <item name="android:textSize">13sp</item>
+    </style>
+    <style name="TextAppearance.Signal.Subtitle.Bold">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Signal.Subtitle2" parent="@style/TextAppearance.MaterialComponents.Subtitle2">
+    </style>
+    <style name="TextAppearance.Signal.Title.InfoCard" parent="">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="TextAppearance.Signal.Title1" parent="@style/TextAppearance.AppCompat.Title">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">28sp</item>
+        <item name="android:color">@color/signal_colorOnSurface</item>
+    </style>
+    <style name="TextAppearance.Signal.Title2" parent="@style/TextAppearance.AppCompat.Title"/>
+    <style name="TextAppearance.Signal.Title2.Bold">
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="TextAppearance.Signal.Title2.MaterialDialog">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+    </style>
+    <style name="ThemeOverlay.Signal.MaterialSwitch" parent="ThemeOverlay.Material3">
+        <item name="colorPrimary">@color/signal_colorPrimary</item>
+        <item name="colorPrimaryContainer">@color/signal_colorPrimaryContainer</item>
+        <item name="colorSecondary">@color/signal_colorSecondary</item>
+        <item name="colorSecondaryContainer">@color/signal_colorSecondaryContainer</item>
+        <item name="colorSurface">@color/signal_colorSurface</item>
+        <item name="colorSurfaceVariant">@color/signal_colorSurfaceVariant</item>
+        <item name="colorOnPrimary">@color/signal_colorOnPrimary</item>
+        <item name="colorOnPrimaryContainer">@color/signal_colorOnPrimaryContainer</item>
+        <item name="colorOnSecondary">@color/signal_colorOnSecondary</item>
+        <item name="colorOnSecondaryContainer">@color/signal_colorOnSecondaryContainer</item>
+        <item name="colorOnSurface">@color/signal_colorOnSurface</item>
+        <item name="colorOnSurfaceVariant">@color/signal_colorOnSurfaceVariant</item>
+        <item name="colorOnBackground">@color/signal_colorOnBackground</item>
+        <item name="colorOutline">@color/signal_colorOutline</item>
+    </style>
+    <style name="Widget.CoreUi.FixedRoundedCorners" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+        <item name="bottomSheetStyle">@style/Widget.CoreUi.FixedRoundedCorners.BottomSheet</item>
+        <item name="android:windowEnterAnimation">@anim/slide_from_bottom</item>
+        <item name="android:windowExitAnimation">@anim/slide_to_bottom</item>
+        
+        <item name="android:navigationBarColor" tools:targetApi="lollipop">@color/signal_bottom_sheet_navigation_bar</item>
+    </style>
+    <style name="Widget.CoreUi.FixedRoundedCorners.BottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Signal.BottomSheet.Rounded</item>
+        <item name="backgroundTint">@color/signal_colorSurface1</item>
+        <item name="android:elevation" tools:ignore="NewApi">0dp</item>
+    </style>
+    <style name="Widget.Signal.CompoundButton.MaterialSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Signal.MaterialSwitch</item>
+    </style>
+    <declare-styleable name="ImageEditorView">
+        <attr format="color" name="imageEditorView_blackoutColor"/>
+    </declare-styleable>
+    <declare-styleable name="VideoPlayer">
+        <attr format="dimension" name="playerLayoutId"/>
+    </declare-styleable>
+</resources>

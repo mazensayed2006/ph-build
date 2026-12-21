@@ -1486,12 +1486,12 @@ library {
 }
 library {
   maven_library {
-    groupId: "com.fasterxml.jackson.core"
-    artifactId: "jackson-databind"
-    version: "2.12.0"
+    groupId: "com.airbnb.android"
+    artifactId: "lottie"
+    version: "6.7.1"
   }
   digests {
-    sha256: "u\324p\355\240\335U\236C\362\255\b \237\240\236\315&\2103I+\251?\244oo6\a\254\272\267"
+    sha256: "D#\3134s \030\360\357rb\375\366\304\256\vZ\256\240\354\005\365\\>\357~\220\313\020\017\035\251"
   }
   repo_index {
     value: 1
@@ -1499,12 +1499,9 @@ library {
 }
 library {
   maven_library {
-    groupId: "com.fasterxml.jackson.core"
-    artifactId: "jackson-annotations"
-    version: "2.12.0"
-  }
-  digests {
-    sha256: "\302\217\276b\347\276\036)\337u\225?\250\250\207\377\207]D\202)\037\277\335\261\256\305\311\021\221\354\332"
+    groupId: "com.squareup.okio"
+    artifactId: "okio"
+    version: "3.17.0"
   }
   repo_index {
     value: 1
@@ -1512,22 +1509,12 @@ library {
 }
 library {
   maven_library {
-    groupId: "com.fasterxml.jackson"
-    artifactId: "jackson-bom"
-    version: "2.12.0"
-  }
-  repo_index {
-    value: 1
-  }
-}
-library {
-  maven_library {
-    groupId: "com.fasterxml.jackson.core"
-    artifactId: "jackson-core"
-    version: "2.12.0"
+    groupId: "com.squareup.okio"
+    artifactId: "okio-jvm"
+    version: "3.17.0"
   }
   digests {
-    sha256: "\212\312\265\357nO3+\2733\033?\315$\327\026Y\207p\321:G\347!Z\245\356b]\037\331\311"
+    sha256: ";\023\334\303\341W0G\302\325\a\374O\177\313\v\260\313\315\2359]\242\035 \340\224\006\342\315js"
   }
   repo_index {
     value: 1
@@ -1591,6 +1578,55 @@ library {
     sha256: "\214\377\207\016\306\3731\333H\245/Jy#5\264\277\215\340~\003\2757\2021\201Rd3\314\325\313"
   }
   repo_index {
+  }
+}
+library {
+  maven_library {
+    groupId: "com.fasterxml.jackson.core"
+    artifactId: "jackson-databind"
+    version: "2.12.0"
+  }
+  digests {
+    sha256: "u\324p\355\240\335U\236C\362\255\b \237\240\236\315&\2103I+\251?\244oo6\a\254\272\267"
+  }
+  repo_index {
+    value: 1
+  }
+}
+library {
+  maven_library {
+    groupId: "com.fasterxml.jackson.core"
+    artifactId: "jackson-annotations"
+    version: "2.12.0"
+  }
+  digests {
+    sha256: "\302\217\276b\347\276\036)\337u\225?\250\250\207\377\207]D\202)\037\277\335\261\256\305\311\021\221\354\332"
+  }
+  repo_index {
+    value: 1
+  }
+}
+library {
+  maven_library {
+    groupId: "com.fasterxml.jackson"
+    artifactId: "jackson-bom"
+    version: "2.12.0"
+  }
+  repo_index {
+    value: 1
+  }
+}
+library {
+  maven_library {
+    groupId: "com.fasterxml.jackson.core"
+    artifactId: "jackson-core"
+    version: "2.12.0"
+  }
+  digests {
+    sha256: "\212\312\265\357nO3+\2733\033?\315$\327\026Y\207p\321:G\347!Z\245\356b]\037\331\311"
+  }
+  repo_index {
+    value: 1
   }
 }
 library {
@@ -1673,42 +1709,6 @@ library {
     sha256: "\037\000Wt\372\320\215\262\365\260\320\214X\3251mh\'\302\273\326\'\230\"\016+\024\346\323C\241}"
   }
   repo_index {
-  }
-}
-library {
-  maven_library {
-    groupId: "com.airbnb.android"
-    artifactId: "lottie"
-    version: "6.6.0"
-  }
-  digests {
-    sha256: "\371!M@aM\374\307\301\224D\367\r\345\371\367!\276d\034\331\036hE\204\201\316A\201<a\032"
-  }
-  repo_index {
-    value: 1
-  }
-}
-library {
-  maven_library {
-    groupId: "com.squareup.okio"
-    artifactId: "okio"
-    version: "3.17.0"
-  }
-  repo_index {
-    value: 1
-  }
-}
-library {
-  maven_library {
-    groupId: "com.squareup.okio"
-    artifactId: "okio-jvm"
-    version: "3.17.0"
-  }
-  digests {
-    sha256: ";\023\334\303\341W0G\302\325\a\374O\177\313\v\260\313\315\2359]\242\035 \340\224\006\342\315js"
-  }
-  repo_index {
-    value: 1
   }
 }
 library {
@@ -3731,7 +3731,6 @@ library_dependencies {
   library_index: 131
   library_dep_index: 132
   library_dep_index: 134
-  library_dep_index: 133
 }
 library_dependencies {
   library_index: 132
@@ -3739,62 +3738,76 @@ library_dependencies {
 }
 library_dependencies {
   library_index: 133
-  library_dep_index: 132
-  library_dep_index: 134
-  library_dep_index: 131
+  library_dep_index: 0
 }
 library_dependencies {
   library_index: 134
-  library_dep_index: 133
-}
-library_dependencies {
-  library_index: 135
   library_dep_index: 10
   library_dep_index: 5
-  library_dep_index: 136
+  library_dep_index: 135
   library_dep_index: 14
   library_dep_index: 12
   library_dep_index: 11
+  library_dep_index: 136
   library_dep_index: 137
-  library_dep_index: 138
   library_dep_index: 108
   library_dep_index: 109
   library_dep_index: 9
   library_dep_index: 44
   library_dep_index: 73
   library_dep_index: 46
-  library_dep_index: 139
+  library_dep_index: 138
   library_dep_index: 63
   library_dep_index: 0
-  library_dep_index: 136
+  library_dep_index: 135
 }
 library_dependencies {
-  library_index: 136
+  library_index: 135
   library_dep_index: 5
   library_dep_index: 14
   library_dep_index: 12
   library_dep_index: 129
   library_dep_index: 128
-  library_dep_index: 135
+  library_dep_index: 134
 }
 library_dependencies {
-  library_index: 137
+  library_index: 136
   library_dep_index: 5
 }
 library_dependencies {
-  library_index: 138
+  library_index: 137
   library_dep_index: 5
   library_dep_index: 12
   library_dep_index: 125
 }
 library_dependencies {
-  library_index: 139
+  library_index: 138
   library_dep_index: 5
 }
 library_dependencies {
+  library_index: 139
+  library_dep_index: 140
+  library_dep_index: 142
+  library_dep_index: 141
+}
+library_dependencies {
   library_index: 140
+  library_dep_index: 141
+}
+library_dependencies {
+  library_index: 141
+  library_dep_index: 140
+  library_dep_index: 142
+  library_dep_index: 139
+}
+library_dependencies {
+  library_index: 142
+  library_dep_index: 141
+}
+library_dependencies {
+  library_index: 143
   library_dep_index: 10
-  library_dep_index: 135
+  library_dep_index: 134
   library_dep_index: 40
   library_dep_index: 73
   library_dep_index: 5
@@ -3802,72 +3815,59 @@ library_dependencies {
   library_dep_index: 9
 }
 library_dependencies {
-  library_index: 141
+  library_index: 144
   library_dep_index: 5
   library_dep_index: 17
-  library_dep_index: 142
   library_dep_index: 145
+  library_dep_index: 148
   library_dep_index: 157
   library_dep_index: 150
-  library_dep_index: 146
+  library_dep_index: 149
   library_dep_index: 154
 }
 library_dependencies {
-  library_index: 142
+  library_index: 145
   library_dep_index: 5
   library_dep_index: 130
-  library_dep_index: 143
+  library_dep_index: 146
   library_dep_index: 153
 }
 library_dependencies {
-  library_index: 143
+  library_index: 146
   library_dep_index: 5
-  library_dep_index: 144
+  library_dep_index: 147
   library_dep_index: 25
   library_dep_index: 13
-  library_dep_index: 145
-  library_dep_index: 146
+  library_dep_index: 148
+  library_dep_index: 149
   library_dep_index: 150
   library_dep_index: 154
-  library_dep_index: 141
+  library_dep_index: 144
   library_dep_index: 155
-  library_dep_index: 142
+  library_dep_index: 145
   library_dep_index: 151
   library_dep_index: 152
   library_dep_index: 153
   library_dep_index: 157
 }
 library_dependencies {
-  library_index: 144
+  library_index: 147
   library_dep_index: 0
   library_dep_index: 2
 }
 library_dependencies {
-  library_index: 145
-  library_dep_index: 5
-  library_dep_index: 143
-}
-library_dependencies {
-  library_index: 146
-  library_dep_index: 5
-  library_dep_index: 17
-  library_dep_index: 142
-  library_dep_index: 24
-  library_dep_index: 143
-  library_dep_index: 147
-  library_dep_index: 0
-}
-library_dependencies {
-  library_index: 147
-  library_dep_index: 148
-  library_dep_index: 135
-}
-library_dependencies {
   library_index: 148
-  library_dep_index: 149
+  library_dep_index: 5
+  library_dep_index: 146
 }
 library_dependencies {
   library_index: 149
+  library_dep_index: 5
+  library_dep_index: 17
+  library_dep_index: 145
+  library_dep_index: 24
+  library_dep_index: 146
+  library_dep_index: 131
   library_dep_index: 0
 }
 library_dependencies {
@@ -3876,9 +3876,9 @@ library_dependencies {
   library_dep_index: 14
   library_dep_index: 12
   library_dep_index: 130
-  library_dep_index: 143
+  library_dep_index: 146
+  library_dep_index: 148
   library_dep_index: 145
-  library_dep_index: 142
   library_dep_index: 151
   library_dep_index: 152
   library_dep_index: 153
@@ -3887,31 +3887,31 @@ library_dependencies {
 library_dependencies {
   library_index: 151
   library_dep_index: 5
-  library_dep_index: 143
+  library_dep_index: 146
 }
 library_dependencies {
   library_index: 152
   library_dep_index: 5
   library_dep_index: 151
-  library_dep_index: 143
-  library_dep_index: 145
+  library_dep_index: 146
+  library_dep_index: 148
 }
 library_dependencies {
   library_index: 153
   library_dep_index: 5
-  library_dep_index: 143
+  library_dep_index: 146
 }
 library_dependencies {
   library_index: 154
-  library_dep_index: 145
+  library_dep_index: 148
   library_dep_index: 5
-  library_dep_index: 143
+  library_dep_index: 146
 }
 library_dependencies {
   library_index: 155
   library_dep_index: 5
   library_dep_index: 156
-  library_dep_index: 143
+  library_dep_index: 146
 }
 library_dependencies {
   library_index: 156
@@ -3923,7 +3923,7 @@ library_dependencies {
 }
 library_dependencies {
   library_index: 157
-  library_dep_index: 146
+  library_dep_index: 149
   library_dep_index: 5
   library_dep_index: 17
   library_dep_index: 150
@@ -4209,7 +4209,7 @@ library_dependencies {
   library_dep_index: 17
   library_dep_index: 19
   library_dep_index: 12
-  library_dep_index: 145
+  library_dep_index: 148
   library_dep_index: 154
   library_dep_index: 171
   library_dep_index: 25
@@ -4227,7 +4227,7 @@ library_dependencies {
   library_index: 185
   library_dep_index: 5
   library_dep_index: 13
-  library_dep_index: 135
+  library_dep_index: 134
   library_dep_index: 38
   library_dep_index: 169
   library_dep_index: 183
@@ -4305,7 +4305,7 @@ library_dependencies {
 }
 library_dependencies {
   library_index: 198
-  library_dep_index: 135
+  library_dep_index: 134
   library_dep_index: 5
   library_dep_index: 130
 }
@@ -4318,22 +4318,22 @@ library_dependencies {
 }
 library_dependencies {
   library_index: 201
-  library_dep_index: 144
+  library_dep_index: 147
   library_dep_index: 29
   library_dep_index: 10
   library_dep_index: 5
-  library_dep_index: 135
+  library_dep_index: 134
   library_dep_index: 202
   library_dep_index: 200
   library_dep_index: 203
   library_dep_index: 12
-  library_dep_index: 138
+  library_dep_index: 137
   library_dep_index: 205
   library_dep_index: 13
   library_dep_index: 9
   library_dep_index: 44
   library_dep_index: 156
-  library_dep_index: 139
+  library_dep_index: 138
   library_dep_index: 210
   library_dep_index: 129
   library_dep_index: 211
@@ -4344,7 +4344,7 @@ library_dependencies {
 }
 library_dependencies {
   library_index: 203
-  library_dep_index: 135
+  library_dep_index: 134
   library_dep_index: 12
   library_dep_index: 204
 }
@@ -4466,12 +4466,13 @@ module_dependencies {
   dependency_index: 0
   dependency_index: 3
   dependency_index: 131
-  dependency_index: 135
+  dependency_index: 139
+  dependency_index: 134
   dependency_index: 12
-  dependency_index: 140
-  dependency_index: 141
   dependency_index: 143
+  dependency_index: 144
   dependency_index: 146
+  dependency_index: 149
   dependency_index: 150
   dependency_index: 155
   dependency_index: 158
@@ -4500,7 +4501,7 @@ module_dependencies {
   dependency_index: 186
   dependency_index: 69
   dependency_index: 187
-  dependency_index: 148
+  dependency_index: 132
   dependency_index: 195
   dependency_index: 197
   dependency_index: 198

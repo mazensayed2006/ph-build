@@ -5,18 +5,13 @@ INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
 INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
 INJECTED from /downloads/phone-health/android/AndroidManifest.xml:2:1-85:12
 MERGED from [com.github.bumptech.glide:glide:5.0.9] /home/sandbox/.gradle/caches/9.6.0/transforms/374f306e6cc1c2d60faf0e057780626b/transformed/glide-5.0.9/AndroidManifest.xml:2:1-7:12
-MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:17:1-29:12
 MERGED from [androidx.camera:camera-camera2-pipe:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/cd362080ed27a37306102aba00493328/transformed/camera-camera2-pipe-1.6.1/AndroidManifest.xml:2:1-7:12
-MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.camera:camera-compose:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3002d8bfbe3a21bb2b51f02345790c16/transformed/camera-compose-1.6.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.camera:camera-lifecycle:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/0e22ce598747749bf26e6656b011badc/transformed/camera-lifecycle-1.6.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:17:1-36:12
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:17:1-36:12
-MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:2:1-7:12
-MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:2:1-11:12
-MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:17:1-24:12
-MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:2:1-7:12
-MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:2:1-11:12
+MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:2:1-7:12
 MERGED from [androidx.media3:media3-transformer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9d09f3201af4664335b0918ec2772408/transformed/media3-transformer-1.9.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.media3:media3-muxer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/505243c78fc7653420352015c0018f65/transformed/media3-muxer-1.9.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.media3:media3-inspector:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/dcd518562a08b2aad3a61369bd223a16/transformed/media3-inspector-1.9.0/AndroidManifest.xml:17:1-22:12
@@ -29,7 +24,12 @@ MERGED from [androidx.media3:media3-decoder:1.9.0] /home/sandbox/.gradle/caches/
 MERGED from [androidx.media3:media3-database:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/85b77e271ab2690e4d143ee8de9f02a5/transformed/media3-database-1.9.0/AndroidManifest.xml:17:1-22:12
 MERGED from [androidx.media3:media3-common:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9ed35b6f3475b9506f2d4e5955ae53af/transformed/media3-common-1.9.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.media3:media3-effect:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9c2ec247526a715bf2e03703fdfc1ddf/transformed/media3-effect-1.9.0/AndroidManifest.xml:17:1-22:12
-MERGED from [com.airbnb.android:lottie:6.6.0] /home/sandbox/.gradle/caches/9.6.0/transforms/633aba0f3ff495185e4e931972b6de84/transformed/lottie-6.6.0/AndroidManifest.xml:2:1-9:12
+MERGED from [com.airbnb.android:lottie:6.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d77292985de8cc51959441dda49e48e4/transformed/lottie-6.7.1/AndroidManifest.xml:2:1-9:12
+MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:17:1-29:12
+MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:2:1-11:12
+MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:17:1-24:12
+MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:2:1-7:12
+MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:2:1-11:12
 MERGED from [androidx.appcompat:appcompat:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/81e934079464da23c0267fc14c54d3fa/transformed/appcompat-1.7.1/AndroidManifest.xml:2:1-7:12
 MERGED from [com.google.accompanist:accompanist-permissions:0.28.0] /home/sandbox/.gradle/caches/9.6.0/transforms/de9dbf631d644b671244c9e0f236ba36/transformed/accompanist-permissions-0.28.0/AndroidManifest.xml:17:1-24:12
 MERGED from [androidx.fragment:fragment-ktx:1.8.9] /home/sandbox/.gradle/caches/9.6.0/transforms/8e237af688b195e33385a84ed8d35562/transformed/fragment-ktx-1.8.9/AndroidManifest.xml:2:1-7:12
@@ -250,12 +250,12 @@ MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:23:5-34:19
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:23:5-34:19
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:23:5-34:19
+MERGED from [com.airbnb.android:lottie:6.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d77292985de8cc51959441dda49e48e4/transformed/lottie-6.7.1/AndroidManifest.xml:7:5-20
+MERGED from [com.airbnb.android:lottie:6.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d77292985de8cc51959441dda49e48e4/transformed/lottie-6.7.1/AndroidManifest.xml:7:5-20
 MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:22:5-20
 MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:22:5-20
 MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:9:5-20
 MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:9:5-20
-MERGED from [com.airbnb.android:lottie:6.6.0] /home/sandbox/.gradle/caches/9.6.0/transforms/633aba0f3ff495185e4e931972b6de84/transformed/lottie-6.6.0/AndroidManifest.xml:7:5-20
-MERGED from [com.airbnb.android:lottie:6.6.0] /home/sandbox/.gradle/caches/9.6.0/transforms/633aba0f3ff495185e4e931972b6de84/transformed/lottie-6.6.0/AndroidManifest.xml:7:5-20
 MERGED from [androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:22:5-29:19
 MERGED from [androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:23:5-33:19
@@ -408,30 +408,20 @@ INJECTED from /downloads/phone-health/android/AndroidManifest.xml
 INJECTED from /downloads/phone-health/android/AndroidManifest.xml
 MERGED from [com.github.bumptech.glide:glide:5.0.9] /home/sandbox/.gradle/caches/9.6.0/transforms/374f306e6cc1c2d60faf0e057780626b/transformed/glide-5.0.9/AndroidManifest.xml:5:5-44
 MERGED from [com.github.bumptech.glide:glide:5.0.9] /home/sandbox/.gradle/caches/9.6.0/transforms/374f306e6cc1c2d60faf0e057780626b/transformed/glide-5.0.9/AndroidManifest.xml:5:5-44
-MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:20:5-22:41
-MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:20:5-22:41
 MERGED from [androidx.camera:camera-camera2-pipe:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/cd362080ed27a37306102aba00493328/transformed/camera-camera2-pipe-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-camera2-pipe:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/cd362080ed27a37306102aba00493328/transformed/camera-camera2-pipe-1.6.1/AndroidManifest.xml:5:5-44
-MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:5:5-44
-MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-compose:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3002d8bfbe3a21bb2b51f02345790c16/transformed/camera-compose-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-compose:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3002d8bfbe3a21bb2b51f02345790c16/transformed/camera-compose-1.6.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-lifecycle:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/0e22ce598747749bf26e6656b011badc/transformed/camera-lifecycle-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-lifecycle:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/0e22ce598747749bf26e6656b011badc/transformed/camera-lifecycle-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:21:5-44
 MERGED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:21:5-44
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:21:5-44
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:21:5-44
-MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:5:5-44
-MERGED from [androidx.camera:camera-view:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/4e68b20e7b41c5c3a47aa5cf2e5d9791/transformed/camera-view-1.6.1/AndroidManifest.xml:5:5-44
-MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:7:5-9:41
-MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:7:5-9:41
-MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:20:5-44
-MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:20:5-44
-MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:5:5-44
-MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:5:5-44
-MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:5:5-7:41
-MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:5:5-7:41
+MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.camera:camera-video:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/679be54170a4310eda5bf06593c68876/transformed/camera-video-1.6.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.media3:media3-transformer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9d09f3201af4664335b0918ec2772408/transformed/media3-transformer-1.9.0/AndroidManifest.xml:20:5-44
 MERGED from [androidx.media3:media3-transformer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9d09f3201af4664335b0918ec2772408/transformed/media3-transformer-1.9.0/AndroidManifest.xml:20:5-44
 MERGED from [androidx.media3:media3-muxer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/505243c78fc7653420352015c0018f65/transformed/media3-muxer-1.9.0/AndroidManifest.xml:20:5-44
@@ -456,8 +446,18 @@ MERGED from [androidx.media3:media3-common:1.9.0] /home/sandbox/.gradle/caches/9
 MERGED from [androidx.media3:media3-common:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9ed35b6f3475b9506f2d4e5955ae53af/transformed/media3-common-1.9.0/AndroidManifest.xml:20:5-44
 MERGED from [androidx.media3:media3-effect:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9c2ec247526a715bf2e03703fdfc1ddf/transformed/media3-effect-1.9.0/AndroidManifest.xml:20:5-44
 MERGED from [androidx.media3:media3-effect:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9c2ec247526a715bf2e03703fdfc1ddf/transformed/media3-effect-1.9.0/AndroidManifest.xml:20:5-44
-MERGED from [com.airbnb.android:lottie:6.6.0] /home/sandbox/.gradle/caches/9.6.0/transforms/633aba0f3ff495185e4e931972b6de84/transformed/lottie-6.6.0/AndroidManifest.xml:5:5-44
-MERGED from [com.airbnb.android:lottie:6.6.0] /home/sandbox/.gradle/caches/9.6.0/transforms/633aba0f3ff495185e4e931972b6de84/transformed/lottie-6.6.0/AndroidManifest.xml:5:5-44
+MERGED from [com.airbnb.android:lottie:6.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d77292985de8cc51959441dda49e48e4/transformed/lottie-6.7.1/AndroidManifest.xml:5:5-44
+MERGED from [com.airbnb.android:lottie:6.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d77292985de8cc51959441dda49e48e4/transformed/lottie-6.7.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:20:5-22:41
+MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:7:5-9:41
+MERGED from [com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3f950c7c1ed4523d6ee7856402fe5106/transformed/subsampling-scale-image-view-androidx-3.10.0/AndroidManifest.xml:7:5-9:41
+MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:20:5-44
+MERGED from [com.google.android.material:material:1.12.0] /home/sandbox/.gradle/caches/9.6.0/transforms/f4e74e0fec34ab48833f3206c707a7d6/transformed/material-1.12.0/AndroidManifest.xml:20:5-44
+MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.appcompat:appcompat-resources:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/3f1c4a95823a501ca2637329a9049a59/transformed/appcompat-resources-1.7.1/AndroidManifest.xml:5:5-44
+MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:5:5-7:41
+MERGED from [androidx.constraintlayout:constraintlayout:2.0.1] /home/sandbox/.gradle/caches/9.6.0/transforms/d70fa95d3832a9a713226aa9ec69700d/transformed/constraintlayout-2.0.1/AndroidManifest.xml:5:5-7:41
 MERGED from [androidx.appcompat:appcompat:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/81e934079464da23c0267fc14c54d3fa/transformed/appcompat-1.7.1/AndroidManifest.xml:5:5-44
 MERGED from [androidx.appcompat:appcompat:1.7.1] /home/sandbox/.gradle/caches/9.6.0/transforms/81e934079464da23c0267fc14c54d3fa/transformed/appcompat-1.7.1/AndroidManifest.xml:5:5-44
 MERGED from [com.google.accompanist:accompanist-permissions:0.28.0] /home/sandbox/.gradle/caches/9.6.0/transforms/de9dbf631d644b671244c9e0f236ba36/transformed/accompanist-permissions-0.28.0/AndroidManifest.xml:20:5-22:41
@@ -664,10 +664,6 @@ MERGED from [io.reactivex.rxjava3:rxandroid:3.0.2] /home/sandbox/.gradle/caches/
 		INJECTED from /downloads/phone-health/android/AndroidManifest.xml
 	android:minSdkVersion
 		INJECTED from /downloads/phone-health/android/AndroidManifest.xml
-uses-permission#android.permission.USE_FINGERPRINT
-ADDED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:5-74
-	android:name
-		ADDED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:22-71
 service#androidx.camera.core.impl.MetadataHolderService
 ADDED from [androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:24:9-33:19
 MERGED from [androidx.camera:camera-core:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/1b28280084efe839171dc43600c566d9/transformed/camera-core-1.6.1/AndroidManifest.xml:29:9-33:78
@@ -694,6 +690,10 @@ MERGED from [androidx.media3:media3-common:1.9.0] /home/sandbox/.gradle/caches/9
 MERGED from [androidx.media3:media3-common:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/9ed35b6f3475b9506f2d4e5955ae53af/transformed/media3-common-1.9.0/AndroidManifest.xml:22:5-79
 	android:name
 		ADDED from [androidx.media3:media3-exoplayer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/486c242f94e1e646ef41d3a580215d88/transformed/media3-exoplayer-1.9.0/AndroidManifest.xml:22:22-76
+uses-permission#android.permission.USE_FINGERPRINT
+ADDED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:5-74
+	android:name
+		ADDED from [androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:22-71
 uses-library#androidx.window.extensions
 ADDED from [androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
 	android:required
