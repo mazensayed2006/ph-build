@@ -1412,10 +1412,34 @@ public class MainActivity extends Activity {
         /* the same thumbnails as above, made off the JS thread: the page shows the screen at once and
            fills it when the picture is ready, instead of freezing while a 12MP photo is decoded */
         private String videoThumbOfPath(String path, int max) {
+            String ck = cacheKey(path, max);
+            String hit = thumbCacheGet(ck);
+            if (hit != null) return hit;
             android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
             try {
                 r.setDataSource(path);
-                android.graphics.Bitmap b = r.getFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                android.graphics.Bitmap b = null;
+                long dur = 0;
+                try {
+                    String d = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION);
+                    dur = d == null ? 0 : Long.parseLong(d.trim());
+                } catch (Throwable t) { dur = 0; }
+                /* a small step in, never frame zero: the opening frame of a clip is often black, and
+                   that black square is what he would see in the strip. Signal's video decoder does
+                   the same - it asks the retriever for a frame at a time, not for the first byte. */
+                long first = dur > 0 ? Math.min(1000L, Math.max(120L, dur / 4)) : 1000L;
+                b = r.getFrameAtTime(first * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (b == null || isBlack(b)) {
+                    long second = dur > 0 ? Math.min(dur - 1, first + 1500L) : 2500L;
+                    if (second > first) {
+                        android.graphics.Bitmap b2 = r.getFrameAtTime(second * 1000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                        if (b2 != null && !isBlack(b2)) b = b2;
+                    }
+                }
+                if (b == null || isBlack(b)) {
+                    android.graphics.Bitmap b3 = r.getFrameAtTime(0);
+                    if (b3 != null && (b == null || !isBlack(b3))) b = b3;
+                }
                 if (b == null) return "";
                 try {
                     String rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
@@ -1432,9 +1456,33 @@ public class MainActivity extends Activity {
                 if (sc < 1f) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, (int) (w * sc)), Math.max(1, (int) (h * sc)), true);
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, bos);
-                return "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+                String out = "data:image/jpeg;base64," + android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP);
+                thumbCachePut(ck, out);
+                return out;
             } catch (Throwable t) { return ""; }
             finally { try { r.release(); } catch (Throwable t) {} }
+        }
+
+        /* thumbnails are kept by uri + size + last modified, so scrolling the strip does not decode
+           the same frame again and an edited or re-recorded clip is decoded afresh */
+        private final java.util.LinkedHashMap<String, String> thumbCache =
+                new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+                    protected boolean removeEldestEntry(java.util.Map.Entry<String, String> e) { return size() > 64; }
+                };
+
+        private String cacheKey(String path, int max) {
+            long mod = 0;
+            try { mod = new java.io.File(path).lastModified(); } catch (Throwable t) {}
+            return path + "|" + max + "|" + mod;
+        }
+
+        private String thumbCacheGet(String k) {
+            synchronized (thumbCache) { return thumbCache.get(k); }
+        }
+
+        private void thumbCachePut(String k, String v) {
+            if (k == null || v == null || v.length() == 0) return;
+            synchronized (thumbCache) { thumbCache.put(k, v); }
         }
 
         private void jsCall(final String js) {
@@ -1625,16 +1673,119 @@ public class MainActivity extends Activity {
 
         /* the same small copy for a picture picked from the phone's gallery */
         @JavascriptInterface
+        /* the thumbnail of anything in the media store, video included. it used to query the IMAGES
+           table only, so every video id came back empty and the attachment strip drew a grey tile
+           for it (his report). a video now gets a real frame, and if that frame is black the
+           retriever is asked for a later one. */
         public String mediaThumb(String id, int max) {
             try {
                 long lid = Long.parseLong(String.valueOf(id).trim());
-                android.net.Uri u = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
-                android.database.Cursor c = getContentResolver().query(u, new String[]{"_data"}, "_id = ?",
-                        new String[]{String.valueOf(lid)}, null);
-                String path = null;
-                if (c != null) { if (c.moveToFirst()) path = c.getString(0); c.close(); }
-                if (path == null || path.length() == 0) return "";
-                return thumbOfPath(path, max);
+                android.net.Uri files = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), lid);
+                String idKey = "id:" + lid + "|" + max + "|" + modifiedOf(files);
+                String cached = thumbCacheGet(idKey);
+                if (cached != null) return cached;
+                android.graphics.Bitmap bm = null;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    try { bm = getContentResolver().loadThumbnail(files, new android.util.Size(Math.max(120, max), Math.max(120, max)), null); }
+                    catch (Throwable t) { bm = null; }
+                }
+                if (bm == null) {
+                    String path = pathOf(files);
+                    if (path == null) path = pathOf(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, lid));
+                    if (path == null) path = pathOf(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, lid));
+                    if (path == null) return "";
+                    boolean isVideo = path.toLowerCase().matches(".*\\.(mp4|mov|m4v|3gp|mkv|webm)$");
+                    if (isVideo) {
+                        try { bm = android.media.ThumbnailUtils.createVideoThumbnail(path, android.provider.MediaStore.Video.Thumbnails.MINI_KIND); }
+                        catch (Throwable t) { bm = null; }
+                        if (bm == null || isBlack(bm)) {
+                            android.graphics.Bitmap later = frameOfVideo(path, 1000000L);
+                            if (later != null) bm = later;
+                        }
+                        if (bm == null || isBlack(bm)) {
+                            android.graphics.Bitmap later = frameOfVideo(path, 2500000L);
+                            if (later != null && !isBlack(later)) bm = later;
+                        }
+                    } else {
+                        bm = thumbOfPathBitmap(path, max);
+                    }
+                }
+                if (bm == null) return "";
+                String out = jpegData(bm, max);
+                thumbCachePut(idKey, out);
+                return out;
+            } catch (Throwable t) { return ""; }
+        }
+
+        private long modifiedOf(android.net.Uri uri) {
+            android.database.Cursor c = null;
+            try {
+                c = getContentResolver().query(uri, new String[]{"date_modified"}, null, null, null);
+                if (c != null && c.moveToFirst()) return c.getLong(0);
+            } catch (Throwable t) {
+            } finally { try { if (c != null) c.close(); } catch (Throwable t) {} }
+            return 0;
+        }
+
+        private String pathOf(android.net.Uri uri) {
+            android.database.Cursor c = null;
+            try {
+                c = getContentResolver().query(uri, new String[]{"_data"}, null, null, null);
+                if (c != null && c.moveToFirst()) {
+                    String p = c.getString(0);
+                    if (p != null && p.length() > 0) return p;
+                }
+            } catch (Throwable t) {
+            } finally { try { if (c != null) c.close(); } catch (Throwable t) {} }
+            return null;
+        }
+
+        /* a frame from the clip itself: the first one, then a second in if the first is black */
+        private android.graphics.Bitmap frameOfVideo(String path, long atUs) {
+            android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+            try {
+                r.setDataSource(path);
+                android.graphics.Bitmap b = r.getFrameAtTime(atUs, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (b == null) b = r.getFrameAtTime(0);
+                return b;
+            } catch (Throwable t) { return null; }
+            finally { try { r.release(); } catch (Throwable t) {} }
+        }
+
+        private boolean isBlack(android.graphics.Bitmap b) {
+            try {
+                int w = b.getWidth(), h = b.getHeight();
+                long sum = 0; int n = 0;
+                for (int y = 0; y < h; y += Math.max(1, h / 8)) {
+                    for (int x = 0; x < w; x += Math.max(1, w / 8)) {
+                        int c = b.getPixel(x, y);
+                        sum += ((c >> 16) & 0xff) + ((c >> 8) & 0xff) + (c & 0xff);
+                        n++;
+                    }
+                }
+                return n == 0 || sum / (n * 3) < 12;
+            } catch (Throwable t) { return false; }
+        }
+
+        private android.graphics.Bitmap thumbOfPathBitmap(String path, int max) {
+            try {
+                android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+                o.inSampleSize = 4;
+                return android.graphics.BitmapFactory.decodeFile(path, o);
+            } catch (Throwable t) { return null; }
+        }
+
+        private String jpegData(android.graphics.Bitmap bm, int max) {
+            try {
+                int w = bm.getWidth(), h = bm.getHeight();
+                int side = Math.min(w, h);
+                if (side > max && max > 0) {
+                    android.graphics.Bitmap cut = android.graphics.Bitmap.createBitmap(bm, (w - side) / 2, (h - side) / 2, side, side);
+                    bm = android.graphics.Bitmap.createScaledBitmap(cut, max, max, true);
+                }
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                bm.compress(android.graphics.Bitmap.CompressFormat.JPEG, 72, bo);
+                return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
             } catch (Throwable t) { return ""; }
         }
 

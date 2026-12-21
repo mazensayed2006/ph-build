@@ -4612,6 +4612,38 @@ function attSendMedia(item){
   try { br.uploadMedia(item.id, item.mime, item.name, kind); }
   catch(e){ sp.remove(); galPending = null; toast(L('تعذّر الرفع','Upload failed')); }
 }
+/* one frame out of a video, drawn in the page: the phone hands over its own copy, a hidden <video>
+   is seeked a second in, and the frame is taken from it. used only when the media store gives no
+   thumbnail, so a video tile is never an empty image. */
+function videoFrameThumb(item){
+  return new Promise(resolve => {
+    const br = window.PhoneHealthBridge;
+    let url = '';
+    try { url = (br && typeof br.stageMedia === 'function') ? (br.stageMedia(item.id, item.mime) || '') : ''; } catch(e){ url = ''; }
+    if(!url){ resolve(''); return; }
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    let done = false;
+    const finish = out => { if(done) return; done = true; try { v.removeAttribute('src'); v.load(); } catch(e){} resolve(out); };
+    v.addEventListener('loadeddata', () => {
+      try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch(e){}
+    }, {once: true});
+    v.addEventListener('seeked', () => {
+      try {
+        const c = document.createElement('canvas');
+        const side = Math.min(v.videoWidth || 240, v.videoHeight || 240);
+        c.width = 240; c.height = 240;
+        const g = c.getContext('2d');
+        g.drawImage(v, ((v.videoWidth || side) - side) / 2, ((v.videoHeight || side) - side) / 2, side, side, 0, 0, 240, 240);
+        finish(c.toDataURL('image/jpeg', 0.7));
+      } catch(e){ finish(''); }
+    }, {once: true});
+    v.addEventListener('error', () => finish(''), {once: true});
+    setTimeout(() => finish(''), 4000);
+    v.src = url;
+    try { v.load(); } catch(e){}
+  });
+}
 function attLoadMedia(){
   const strip = $('#attMedia'), panel = $('#attachPanel');
   if(!strip || !panel) return;
@@ -4652,9 +4684,19 @@ function attLoadMedia(){
       let src = '';
       try { src = (br && typeof br.mediaThumb === 'function') ? (br.mediaThumb(item.id, 420) || '') : (item.thumb || ''); }
       catch(e){ src = item.thumb || ''; }
-      if(src && !t.querySelector('img')){
-        const im = document.createElement('img'); im.src = src; im.alt = '';
+      const put = (u) => {
+        if(!u || !t.isConnected || t.querySelector('img')) return;
+        const im = document.createElement('img'); im.src = u; im.alt = '';
         t.insertBefore(im, t.firstChild);
+      };
+      if(src){ put(src); return; }
+      /* no thumbnail came back. for a video that is the common case on phones whose media store
+         will not hand one out, and an empty <img> is what drew the grey broken tile. so the frame
+         is pulled out of the clip itself: the phone's own copy is served to the page, one frame is
+         drawn off it, and the play badge stays on top. Signal's media keyboard shows a real frame
+         with its play badge, never an empty box. */
+      if(galKind(item.mime) === 'video'){
+        videoFrameThumb(item).then(put).catch(() => {});
       }
     }, 16 * i);
   });
@@ -6618,7 +6660,12 @@ function galLoad(){
     if(cell && !cell.querySelector('img')){
       let src = '';
       try { src = br.mediaThumb(item.id) || ''; } catch(e){ src = ''; }
-      if(src){ const im = document.createElement('img'); im.src = src; im.alt = ''; cell.insertBefore(im, cell.firstChild); }
+      const put = u => {
+        if(!u || !cell.isConnected || cell.querySelector('img')) return;
+        const im = document.createElement('img'); im.src = u; im.alt = ''; cell.insertBefore(im, cell.firstChild);
+      };
+      if(src) put(src);
+      else if(galKind(item.mime) === 'video'){ videoFrameThumb(item).then(put).catch(() => {}); }
     }
     setTimeout(step, 16);
   };
