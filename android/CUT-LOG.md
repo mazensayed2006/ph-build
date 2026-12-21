@@ -130,3 +130,43 @@ purpose, so a gap is never read as a bug:
   `onDonateClicked` and `onViewGiftBadgeClicked` now do nothing (their own `EditMessageHistoryDialog`
   already implements both callbacks as `= Unit`, so this is their idiom); four imports dropped
 - `ConversationSettingsFragment.kt` - `ShowBadgeSheet` and `OpenDonate` branches emptied; two imports dropped
+
+## Third cut: registration screens, change-number, device transfer
+
+This app has no phone number and no registration: people sign in with a username and a password on our
+own server, and the app boots into the chat. Every screen in those flows was a door to a room we do
+not have.
+
+Screens removed (8):
+- `registration/ui/captcha/CaptchaFragment.kt` - the registration captcha screen
+- `registration/ui/countrycode/CountryCodeSelectScreen.kt` - the country picker for a phone number
+- `registration/ui/shared/RegistrationScreen.kt` - the shared registration scaffold
+- `registration/olddevice/preparedevice/PrepareDeviceScreen.kt` - device transfer, sending side
+- `registration/olddevice/transferaccount/TransferScreen.kt` - device transfer, receiving side
+- `registration/olddevice/QuickTransferOldDeviceActivity.kt` - the quick-transfer activity
+- `registration/fragments/ContactSupportBottomSheetFragment.kt` - support sheet shown inside registration
+- `registration/fragments/RegistrationViewDelegate.kt` - the view delegate those screens shared
+
+Change-number flow removed (18 files): everything under
+`components/settings/app/changenumber/` - the activity, lock screen, verify/enter-code fragments, the
+captcha and country-code wrappers, the repository and the view model. It exists to change a phone
+number this app never has.
+
+Also removed: `migrations/FixChangeNumberErrorMigrationJob.kt` and its two version registrations plus
+its job-factory entry. It repairs a desync caused by a server bug during a change-number the app can
+no longer perform, and it skips at runtime on an unregistered account.
+
+Edits made inside kept files, each one line of intent:
+- `MediaSendV3Activity.kt` - the `GoToQuickTransfer` command no longer opens the transfer screen
+- `PassphraseRequiredActivity.java` - the change-number lock state can no longer be reached, and its intent is null
+- `AppSettingsNavigationActivity.kt` - the change-number routes are no longer registered
+- `AccountSettingsFragment.kt`, `AccountSettingsViewModel.kt`, `AppSettingsActivity.kt` - the change-number
+  destinations are unhandled
+- `AccountSettingsScreen.kt` - the change-phone-number row is gone from the account screen
+- `JobManagerFactories.java`, `ApplicationMigrations.java` - the repair job is unregistered
+
+Kept, because kept code names them: the registration logic layer - `data/**`, `data/network/**`, the
+three `v2` controllers, `NetworkController`, `RegistrationRoute`, `StorageController`, `RestoreDecision`,
+`RegistrationDependencies`, `ReceiptCredentialResult`, `PreExistingRegistrationData`, `StoredProfileData`,
+the proto types, `ui/RegistrationIntents`, `ui/RegistrationState`, `ui/countrycode/{Country,CountryUtils,
+CountryCodeState,CountryCodeViewModel}`, `ui/restore/**`, `sms/**`, `util/**`, `viewmodel/**`.
