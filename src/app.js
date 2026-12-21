@@ -5908,7 +5908,10 @@ async function sendVideoRowFirst(it, cap){
   };
   await push();
 }
+/* a timing mark the page can record if it is there, and nothing at all if it is not */
+function phMark(name){ try { if(typeof window.__phMark === 'function') window.__phMark(name); } catch(e){} }
 async function edSendAll(){
+  phMark('editorSend');
   const cap = (($('#edCaption') && $('#edCaption').value) || '').trim();
   if(edQueue.length){
     if(edQueue[edIdx].kind === 'video') edVideoCommit(edQueue[edIdx]);
@@ -6850,7 +6853,10 @@ function edCropAcceptable(rect){
   fr.addEventListener('pointercancel', stop);
 })();
 window.__phCropDbg = () => ({on: edCrop.on, rect: edCrop.rect, undo: edCrop.undo.length, redo: edCrop.redo.length});
-$('#edSend') && $('#edSend').addEventListener('click', () => { edSendAll().catch(() => toast(L('تعذّر الإرسال','Could not send'))); });
+$('#edSend') && $('#edSend').addEventListener('click', () => {
+  phMark('editorSend');   /* the moment he taps send, before anything else happens */
+  edSendAll().catch(() => toast(L('تعذّر الإرسال','Could not send')));
+});
 $('#edSave').addEventListener('click', async () => {
   try {
     const blob = await edBlob();
