@@ -32,7 +32,7 @@ android {
                see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
                into the java one, so both are listed in both */
             java.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next']
-            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next']
+            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port-next']
             res.srcDirs = ['../res']
             assets.srcDirs = ['../assets']
         }
