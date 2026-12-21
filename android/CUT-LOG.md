@@ -308,3 +308,18 @@ Sharing a contact is not part of this app; the `ContactShare` contracts were cut
 - `ConversationFragment` - edited, not cut: `onSharedContactDetailsClicked` is emptied with a
   one-line note, and the import goes. The contact card in a received message still renders, and
   "message this contact" / "add to contacts" stay.
+
+## apkupdate (self-updater)
+
+The app is distributed from its own download page, so it has no self-update channel of its own.
+
+- `bubble-port/.../apkupdate/` (5 files: ApkUpdateDownloadManagerReceiver, ApkUpdateInstaller, ApkUpdateNotifications, ApkUpdatePackageInstallerReceiver, ApkUpdateRefreshListener) — removed.
+- `jobs-port/.../jobs/ApkUpdateJob.kt` — removed, and its factory line in `JobManagerFactories`.
+- `ApplicationContext.java` — the `ApkUpdateRefreshListener.schedule(this)` call and its import removed.
+- `settings-port/.../updates/AppUpdatesSettingsViewModel.kt` — the check-for-updates action now a note instead of a job.
+
+## stories: the text story renderer
+
+- `bubble-port/.../stories/StoryTextPostView.kt` — removed; text stories are not part of this app.
+- `StoryTextPostModel.kt` — the bitmap `Decoder` removed with it; the model itself stays because the quote view reads its text.
+- `glide/SignalGlideComponents.java` — the two model registrations removed.
