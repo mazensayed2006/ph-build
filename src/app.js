@@ -5497,7 +5497,6 @@ function edOpen(url, key, kind, spareUrl){
     else edVideoUnmount();
   } catch(e){}
   const pb = $('#edPlayBadge'); if(pb) pb.classList.toggle('hidden', kind !== 'video');
-  const tb = $('#edTrimBtn'); if(tb) tb.classList.toggle('hidden', kind !== 'video');
   try { if(!window.__phQueueOpening){ edQueue = []; edIdx = 0; edQueuePaint(); } } catch(e){}
   try { edSetTool(null); } catch(e){}
   try { edStatePaint(); } catch(e){}
@@ -6121,15 +6120,6 @@ function edTrashDrop(i){
 $('#edClose').addEventListener('click', edClose);
 /* the video page's trim control: the trim screen opens on this item, and its commit stores the cut
    on the queue item instead of sending, so the pager stays the one place a selection is reviewed */
-$('#edTrimBtn') && $('#edTrimBtn').addEventListener('click', () => {
-  /* the handles are already on the page; this brings the playhead to the cut's start so he can
-     watch from where the clip will begin */
-  const v = $('#vpVideo');
-  if(!v){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
-  try { v.currentTime = (vpTrim.start || 0) / 1000; } catch(e){}
-  try { v.pause(); } catch(e){}
-  try { vpPlayPaint(); } catch(e){}
-});
 $('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
   const v = $('#vpVideo');
   if(!v){ return; }
