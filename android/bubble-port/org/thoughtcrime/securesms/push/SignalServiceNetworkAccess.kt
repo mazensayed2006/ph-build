@@ -295,6 +295,12 @@ class SignalServiceNetworkAccess(context: Context) {
   }
 
   fun getConfiguration(e164: String?): SignalServiceConfiguration {
+    /* This build always uses the uncensored hosts. A censored configuration sends a country's users at google.com/service,
+       and this app has to look like nothing in particular on an Egyptian SIM. The country table below stays as it is. */
+    return uncensoredConfiguration
+  }
+
+  private fun theirCountryRouting(e164: String?): SignalServiceConfiguration {
     if (e164 == null || SignalStore.proxy.isProxyEnabled) {
       return uncensoredConfiguration
     }
