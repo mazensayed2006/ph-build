@@ -4279,6 +4279,12 @@ function mediaPath(key){ return '/api/media/' + encodeURIComponent(key); }
    One record per media key, so the same file fetched again replaces its copy instead of adding one. */
 const MDB_NAME = 'ph-media-db', MDB_STORE = 'm';
 let mdbPromise = null;
+/* ask the system to keep this store: without it, a phone short of space may evict it */
+try {
+  if(navigator.storage && navigator.storage.persist && !localStorage.getItem('ph_mp')){
+    navigator.storage.persist().then(ok => { try { localStorage.setItem('ph_mp', ok ? '1' : '0'); } catch(e){} }).catch(() => {});
+  }
+} catch(e){}
 function mdbOpen(){
   if(mdbPromise) return mdbPromise;
   mdbPromise = new Promise((res, rej) => {
