@@ -219,29 +219,44 @@ instead of hanging on a websocket that does not exist:
 
 # Second step — the chat entry point and the session
 
-Two additions, both on this branch:
+Two additions on this branch:
 
 | File | What it is |
 |---|---|
 | `android/glue/org/thoughtcrime/securesms/bridge/BridgeSession.kt` | the seeded account, a `whoami` check against the Worker, and a seeder that writes the account into the store through a narrow interface |
+| `android/glue/org/thoughtcrime/securesms/NativeConversationActivity.kt` | the launcher: seeds the session, then hosts `ConversationFragment` in `R.layout.fragment_container` for the one conversation |
 
-**This step is blocked on two classes that are not in `wire/stack`.** Verified by listing the tree on
-`wire/stack` before writing any of it:
+A correction to an earlier note in this file: `ConversationFragment.kt` and `ConversationActivity.kt`
+**do** exist — they are under `conversation/v2/` (`bubble-port/.../conversation/v2/ConversationFragment.kt`,
+`conversation-port/.../conversation/v2/ConversationActivity.kt`), and `R.layout.fragment_container` is
+`android/ported-res/layout/fragment_container.xml`. A feature is not one directory.
 
-* **No conversation screen.** `android/conversation-port/.../conversation/` has the adapters, the
-  repository, `ConversationArgs`, `ConversationIntents`, `ConversationPopupActivity`, and
-  `android/bubble-port/.../conversation/` has ~36 more, but neither `ConversationFragment` nor
-  `ConversationActivity` exists anywhere in the tree. `android/res/layout/fragment_container.xml` does
-  not exist either (404).
-* **No account store.** `SignalStore.kt` builds `AccountValues(store, context)` and exposes
-  `SignalStore.account`, but `AccountValues` itself is not in `keyvalue-port` or `store-port`. So the
-  store's account API — the setters a seeded session needs — is not ported yet.
+`ConversationActivity` still cannot go in the manifest: `onCreate` relaunches `MainActivity` with
+`ConversationIntents.ACTION` and finishes itself unless it came from a bubble
+(`ConversationActivity.kt:76-92`). `NativeConversationActivity` does what that activity does after the
+bubble check, with no bubble.
 
-That means `NativeConversationActivity` cannot be written honestly yet: it would be an activity hosting
-a fragment nobody has ported, reading an account API that does not exist. What is below is the exact
-shape it should take, kept here so it can be applied the moment those two land.
+## The seeded account
 
-## Patch 5 — `BuildConfig.kt`: the seeded account (do this one now)
+Registered against the live Worker with `POST /v1/registration` (B6's endpoint, body from
+`BRIDGE-DESIGN.md` §3.3), and checked with `GET /v1/accounts/whoami` (200 with these values, 401 with a
+wrong password):
+
+| Field | Value |
+|---|---|
+| e164 | `+201005613464` |
+| aci | `847111c2-5775-4b7a-a442-89a92adea773` |
+| pni | `475483a0-47b5-434a-922d-9f0d0427ce95` |
+| password | `_NjbhNqvXwtpXESOYutl8inb0aZ1zohi` |
+
+**Caveat before the two-phone proof.** The registration carried placeholder identity keys, because the
+phone generates its own on first launch and the app has no registration path yet. The rows in
+`bridge_devices` for this account therefore hold keys the phone does not have. Before §5's proof, either
+let the app re-register (the Worker upserts the device row: same ACI, new password, new keys), or
+`UPDATE bridge_devices SET aci_identity_key = ?, pni_identity_key = ?` with the phone's real keys. Until
+then a peer fetching this account's prekey bundle gets a bundle that cannot open a session with it.
+
+## Patch 5 — `BuildConfig.kt`: the seeded account
 
 ```diff
 --- a/android/glue/org/thoughtcrime/securesms/BuildConfig.kt
@@ -251,26 +266,25 @@ shape it should take, kept here so it can be applied the moment those two land.
 +
 +    /* The one seeded account this build runs as (BRIDGE-DESIGN.md §9 B6 is deferred). It is a row in
 +       bridge_accounts on our own Worker; rotate the password when registration lands. */
-+    const val BRIDGE_ACI = "<aci from the seeded bridge_accounts row>"
-+    const val BRIDGE_PNI = "<pni from the same row>"
++    const val BRIDGE_ACI = "847111c2-5775-4b7a-a442-89a92adea773"
++    const val BRIDGE_PNI = "475483a0-47b5-434a-922d-9f0d0427ce95"
 +    const val BRIDGE_E164 = "+201005613464"
-+    const val BRIDGE_PASSWORD = "<password from the same row>"
++    const val BRIDGE_PASSWORD = "_NjbhNqvXwtpXESOYutl8inb0aZ1zohi"
 ```
-
-The values come from `SELECT aci, pni, e164, password FROM bridge_accounts` in Turso. Nothing secret
-from anyone else is in this file: it is the app's own account on the app's own server.
 
 ## Patch 6 — the account store binding (blocked on `AccountValues`)
 
-Once `AccountValues` is in the tree, this is the whole binding. `SignalStore.account()` already
-exposes `getAci/getPni/getE164/getServicePassword/getDeviceId`, which is what
-`ApplicationDependencyProvider.DynamicCredentialsProvider` reads.
+`SignalStore.kt` builds `AccountValues(store, context)` and exposes `SignalStore.account`, but
+`AccountValues` is not in `keyvalue-port` or `store-port` yet, so `SignalStore` itself does not compile.
+Once it lands, this is the whole binding — `SignalStore.account()` already exposes the getters
+`DynamicCredentialsProvider` reads:
 
 ```diff
 --- /dev/null
 +++ b/android/keyvalue-port/org/thoughtcrime/securesms/keyvalue/SignalStoreAccountSeedTarget.kt
 +package org.thoughtcrime.securesms.keyvalue
 +
++import org.signal.core.models.ServiceId
 +import org.thoughtcrime.securesms.bridge.AccountSeedTarget
 +
 +class SignalStoreAccountSeedTarget : AccountSeedTarget {
@@ -284,11 +298,11 @@ exposes `getAci/getPni/getE164/getServicePassword/getDeviceId`, which is what
 +}
 ```
 
-The setter names are the ones `AccountValues` exposes upstream; adjust to whatever the port lands with.
-`BridgeAccountSeeder.seed(account, target)` is idempotent: it refuses when the store already has an
-account, so a later real registration is never overwritten.
+Adjust the setter names to whatever `AccountValues` actually lands with. `BridgeAccountSeeder.seed` is
+idempotent: it refuses when the store already has an account, so a later real registration is never
+overwritten.
 
-## Patch 7 — the manifest (blocked on the conversation screen)
+## Patch 7 — the manifest
 
 ```diff
 --- a/android/AndroidManifest.xml
@@ -319,45 +333,47 @@ account, so a later real registration is never overwritten.
 ```
 
 `MainActivity` keeps its `singleTask` launch and loses only the launcher icon, so the WebView app is
-still reachable from the chat's overflow and nothing about the disguise changes.
+still reachable and nothing about the disguise changes.
 
-## Patch 8 — `NativeConversationActivity` (blocked on `ConversationFragment`)
+## Patch 8 — wiring the activity (blocked on the recipient table)
 
-The shape, once the fragment exists: an activity in `glue` that seeds the session, resolves the single
-recipient, and hosts their fragment in a container layout.
+`NativeConversationActivity` opens a conversation through two hooks, so it compiles and runs before the
+store is complete. Set them once in `ApplicationContext.onCreate`:
+
+```diff
+--- a/android/bubble-port/org/thoughtcrime/securesms/ApplicationContext.java
++++ b/android/bubble-port/org/thoughtcrime/securesms/ApplicationContext.java
+@@
++    NativeConversationActivity.setSeedTarget(new SignalStoreAccountSeedTarget());
++    NativeConversationActivity.setTargetProvider(context -> BridgeChatTargets.resolve(context));
+```
+
+`BridgeChatTargets.resolve` is the missing half: it reads the one peer out of the ported store —
 
 ```kotlin
-package org.thoughtcrime.securesms
-
-class NativeConversationActivity : PassphraseRequiredActivity() {
-  override fun onCreate(ready: Boolean) {
-    setContentView(R.layout.fragment_container)
-    // 1. seed the account if the store is empty (BridgeAccountSeeder + SignalStoreAccountSeedTarget)
-    // 2. resolve the one recipient from SignalDatabase.recipients()
-    // 3. if (savedInstanceState == null) supportFragmentManager.beginTransaction()
-    //      .replace(R.id.fragment_container, ConversationFragment.newInstance(recipientId, threadId, ...))
-    //      .commit()
+object BridgeChatTargets {
+  fun resolve(context: Context): NativeConversationActivity.ChatTarget? {
+    val e164 = BuildConfig.BRIDGE_PEER_E164            // the one peer's number, another BuildConfig constant
+    val recipientId = SignalDatabase.recipients().getByE164(e164).orNull() ?: return null
+    val threadId = SignalDatabase.threads().getOrCreateThreadIdFor(recipientId)
+    return NativeConversationActivity.ChatTarget(recipientId.serialize(), threadId)
   }
 }
 ```
 
-with `android/res/layout/fragment_container.xml` being a `FrameLayout` with
-`android:id="@+id/fragment_container"`.
+That cannot be written yet: `store-port` has `ThreadTable`, `MessageTable`, `AttachmentTable` and
+`ReactionTable`, but no `SignalDatabase` and no `RecipientTable`, and there is no `Recipient` class in
+`recipients-port`. With `targetProvider` unset the activity says exactly that on screen instead of
+showing an empty conversation, which is the honest state of the port today.
 
-None of this is on the branch, because every line of it names something that does not exist yet.
+## What still has to land, in order
 
-## What another agent has to port first
+1. **`AccountValues`** — the account half of `SignalStore`. Until then `SignalStore` does not compile,
+   and nothing that reads `SignalStore.account()` works: the credentials provider, the seeder binding,
+   and the self-recipient row.
+2. **The recipient store** — `SignalDatabase`, `RecipientTable` and a `Recipient` class, so the single
+   peer can exist in the store. Design §5 step 4 calls for that row inserted through the ported store.
+3. **The recipient row itself** — one `recipient` row for `BRIDGE_PEER_E164` and its `thread`.
 
-1. **The conversation screen** — `ConversationActivity`/`ConversationFragment` (or their bubble-module
-   equivalent), plus `R.layout.fragment_container` or whichever container it wants. Without it there is
-   nothing to open; `ConversationActivity.onCreate` in upstream finishes itself and relaunches
-   `MainActivity` unless it came from a bubble, which is why it cannot be declared directly.
-2. **`AccountValues`** — the account store half of `SignalStore`. Without it `SignalStore.kt` does not
-   compile, so neither does anything that reads `SignalStore.account()`: the credentials provider, the
-   recipient table's self-row, and the seeder binding above.
-3. **The recipient row** — the single peer in `recipient` and the `thread` row, written through the
-   ported store (`SignalDatabase`). Design §5 step 4 calls for exactly this, inserted through the ported
-   store or a debug entry point.
-
-With those three, this branch's `BridgeSession` + `BridgeAccountSeeder` + patches 5–8 are the whole
-entry point: launch → seed → whoami → open the one conversation.
+With 1–3, this branch plus patches 5–8 is the whole entry point: launch → seed → whoami → the one
+conversation.
