@@ -182,8 +182,6 @@ import org.thoughtcrime.securesms.backup.v2.ui.subscription.BackupUpgradeAvailab
 import org.thoughtcrime.securesms.backup.v2.ui.warning.guardAgainstRecoveryKeyPaste
 import org.thoughtcrime.securesms.badges.gifts.OpenableGift
 import org.thoughtcrime.securesms.badges.gifts.OpenableGiftItemDecoration
-import org.thoughtcrime.securesms.badges.gifts.viewgift.received.ViewReceivedGiftBottomSheet
-import org.thoughtcrime.securesms.badges.gifts.viewgift.sent.ViewSentGiftBottomSheet
 import org.thoughtcrime.securesms.billing.upgrade.UpgradeToStartMediaBackupSheet
 import org.thoughtcrime.securesms.calls.YouAreAlreadyInACallSnackbar
 import org.thoughtcrime.securesms.components.AnimatingToggle
@@ -204,8 +202,6 @@ import org.thoughtcrime.securesms.components.mention.MentionAnnotation
 import org.thoughtcrime.securesms.components.menu.ActionItem
 import org.thoughtcrime.securesms.components.menu.SignalBottomActionBar
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.DonateToSignalFragment
 import org.thoughtcrime.securesms.components.snackbars.makeSnackbar
 import org.thoughtcrime.securesms.components.spoiler.SpoilerAnnotation
 import org.thoughtcrime.securesms.components.voice.VoiceNoteDraft
@@ -4599,8 +4595,6 @@ class ConversationFragment :
 
     override fun onCallToAction(action: String) {
       when (action) {
-        "gift_badge" -> startActivity(CheckoutFlowActivity.createIntent(requireContext(), InAppPaymentType.ONE_TIME_GIFT))
-        "donate" -> startActivity(CheckoutFlowActivity.createIntent(requireContext(), InAppPaymentType.ONE_TIME_DONATION))
         "username_edit" -> startActivity(EditProfileActivity.getIntentForUsernameEdit(requireContext()))
         "calls_tab" -> startActivity(MainActivity.clearTop(requireContext()))
         "chat_folder" -> startActivity(AppSettingsActivity.chatFolders(requireContext()))
@@ -4615,11 +4609,7 @@ class ConversationFragment :
     }
 
     override fun onDonateClicked() {
-      requireActivity()
-        .supportFragmentManager
-        .beginTransaction()
-        .add(DonateToSignalFragment.Dialog.create(InAppPaymentType.ONE_TIME_DONATION), "one_time_nav")
-        .commitNow()
+      // The donation checkout was removed on purpose with the payment screens; nothing to open.
     }
 
     override fun onBlockJoinRequest(recipient: Recipient) {
@@ -4678,15 +4668,7 @@ class ConversationFragment :
     }
 
     override fun onViewGiftBadgeClicked(messageRecord: MessageRecord) {
-      if (!messageRecord.hasGiftBadge()) {
-        return
-      }
-
-      if (messageRecord.isOutgoing) {
-        ViewSentGiftBottomSheet.show(childFragmentManager, (messageRecord as MmsMessageRecord))
-      } else {
-        ViewReceivedGiftBottomSheet.show(childFragmentManager, (messageRecord as MmsMessageRecord))
-      }
+      // The gift sheets were removed on purpose with the payment screens; nothing to open.
     }
 
     override fun onGiftBadgeRevealed(messageRecord: MessageRecord) {

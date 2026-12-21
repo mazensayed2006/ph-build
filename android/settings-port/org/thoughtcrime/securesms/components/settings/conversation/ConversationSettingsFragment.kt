@@ -38,10 +38,8 @@ import org.thoughtcrime.securesms.BlockUnblockDialog
 import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PushContactSelectionActivity
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.badges.view.ViewBadgeBottomSheetDialogFragment
 import org.thoughtcrime.securesms.calls.YouAreAlreadyInACallSnackbar
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
 import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsEvent
 import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsScreen
 import org.thoughtcrime.securesms.components.settings.conversation.group.GroupSettingsViewModel
@@ -335,7 +333,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         )
       }
       is ConversationSettingsAction.ShowBadgeSheet -> {
-        ViewBadgeBottomSheetDialogFragment.show(parentFragmentManager, action.recipientId, action.badge)
+        // The badge sheet was removed on purpose with the payment screens; the action is unhandled.
       }
       is ConversationSettingsAction.ShowAboutSheet -> {
         AboutSheet.create(action.recipient).show(parentFragmentManager, null)
@@ -450,7 +448,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         startActivity(AppSettingsActivity.help(requireContext()))
       }
       ConversationSettingsAction.OpenDonate -> {
-        startActivity(CheckoutFlowActivity.createIntent(requireContext(), InAppPaymentType.ONE_TIME_DONATION))
+        // The donation checkout was removed on purpose with the payment screens; the action is unhandled.
       }
       is ConversationSettingsAction.AddToAGroup -> {
         startActivity(AddToGroupsActivity.createIntent(requireContext(), action.recipientId, action.groupMembership))

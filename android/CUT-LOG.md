@@ -101,3 +101,32 @@ Not edited. Each is a place where the cut forces an edit inside a kept file.
     - bubble-port/org/thoughtcrime/securesms/conversation/v2/ConversationFragment.kt
 - `ViewSentGiftBottomSheet` (removed: `bubble-port/org/thoughtcrime/securesms/badges/gifts/viewgift/sent/ViewSentGiftBottomSheet.kt`)
     - bubble-port/org/thoughtcrime/securesms/conversation/v2/ConversationFragment.kt
+
+## Second cut: launchers whose only job was a removed screen
+
+A launcher, delegate, navigation registrar or view model whose only job was a screen that no longer
+exists is part of that screen. Removed in this commit:
+
+- `settings-port/.../subscription/DonationsNavigation.kt` - navigated only to the donation screens
+- `settings-port/.../internal/InternalSettingsNavigation.kt` - registered only the internal-debug screens
+- `settings-port/.../internal/issues/InternalIssuesEntry.kt` - entry that opened the removed issues screen
+- `settings-port/.../internal/remoteconfig/InternalRemoteConfigEntry.kt` - entry that opened the removed remote-config screen
+- `settings-port/.../subscription/receipts/detail/DonationReceiptDetail{State,ViewModel}.kt` - state and model for the removed receipt detail screen
+- `settings-port/.../subscription/receipts/list/DonationReceiptList{State,ViewModel}.kt` - state and model for the removed receipt list screen
+- `badges-port/.../badges/view/ViewBadgeSheet.kt` - opened the removed badge sheet
+
+Held back, because cutting them forces an edit in a file we keep: `InAppPaymentCheckoutDelegate`
+(referenced by `MessageBackupsFlowFragment` and `UpgradeToPaidTierBottomSheet`) and
+`InAppPaymentsBottomSheetDelegate` (referenced by `AppSettingsNavigationActivity` and
+`AppSettingsFragment`). Reported to main, not edited.
+
+## Edits made inside kept files
+
+The cut made eight references inside kept files dangling. Each was a branch that opened a removed
+screen, and each branch was emptied with a one-line comment saying the screen was removed on
+purpose, so a gap is never read as a bug:
+
+- `ConversationFragment.kt` - the `gift_badge` and `donate` call-to-action branches removed;
+  `onDonateClicked` and `onViewGiftBadgeClicked` now do nothing (their own `EditMessageHistoryDialog`
+  already implements both callbacks as `= Unit`, so this is their idiom); four imports dropped
+- `ConversationSettingsFragment.kt` - `ShowBadgeSheet` and `OpenDonate` branches emptied; two imports dropped
