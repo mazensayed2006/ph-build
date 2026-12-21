@@ -35,7 +35,6 @@ import org.thoughtcrime.securesms.contactshare.screens.details.SharedContactDeta
 import org.thoughtcrime.securesms.contactshare.screens.details.SharedContactDetailsViewModel
 import org.thoughtcrime.securesms.conversation.v2.AddToContactsContract
 import org.thoughtcrime.securesms.database.SignalDatabase
-import org.thoughtcrime.securesms.groups.ui.addtogroup.AddToGroupsActivity
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.util.CommunicationActions
 import org.signal.core.util.R as CoreUtilsR
@@ -136,16 +135,7 @@ class SharedContactDetailsFragment : ComposeFragment() {
   }
 
   private fun addToGroup(recipientId: RecipientId) {
-    lifecycleScope.launch {
-      val existingGroups = withContext(SignalDispatchers.IO) {
-        SignalDatabase.groups.getPushGroupsContainingMember(recipientId).map { it.recipientId }
-      }
-
-      launchIntent(
-        intent = AddToGroupsActivity.createIntent(requireContext(), recipientId, existingGroups),
-        missingAppMessage = null
-      )
-    }
+    // Adding to a group was removed on purpose with the group screens: this app has no groups.
   }
 
   private fun addToPhoneContacts() {
