@@ -391,7 +391,7 @@ internal fun RemoteBackupsSettingsContent(
     RemoteBackupsSettingsState.Dialog.BACKUP_FREQUENCY -> {
       Dialogs.SimpleAlertDialog(
         title = stringResource(R.string.RemoteBackupsSettingsFragment__backup_frequency),
-        body = stringResource(R.string.RemoteBackupsSettingsFragment__backup_frequency_dialog_body),
+        body = stringResource(R.string.RemoteBackupsSettingsFragment__backup_frequency_dialog_body_single),
         confirm = stringResource(android.R.string.ok),
         onConfirm = contentCallbacks::onDialogDismissed
       )

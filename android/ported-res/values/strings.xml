@@ -2111,4 +2111,5 @@
   <string name="RecipientBottomSheet_add_to_a_group">Add to a group</string>
   <string name="RecipientBottomSheet_add_to_another_group">Add to another group</string>
   <string name="RecipientBottomSheet_unable_to_open_contacts">Can\'t find an app able to open contacts.</string>
+  <string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body_single">Your media and messages are backed up daily.</string>
 </resources>
