@@ -1,0 +1,52 @@
+name: apk
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" || sdkmanager "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+
+      - name: signing material
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.ci"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/.ci/phonehealth.jks"
+          printf '%s' "$KS_PASS" > "$GITHUB_WORKSPACE/.ci/ks.pass"
+          echo "sdk.dir=$ANDROID_HOME" > "$GITHUB_WORKSPACE/android/local.properties"
+          # the build file names the paths of the machine it was written on
+          sed -i "s#/downloads/phone-health/.secrets/phonehealth.jks#$GITHUB_WORKSPACE/.ci/phonehealth.jks#" android/app/build.gradle
+          sed -i "s#/downloads/phone-health/.secrets/ks.pass2#$GITHUB_WORKSPACE/.ci/ks.pass#" android/app/build.gradle
+          grep -n "storeFile\|storePassword" android/app/build.gradle | head -4
+
+      - name: assemble
+        working-directory: android
+        run: |
+          gradle :app:assembleRelease --no-daemon --console=plain -q
+          ls -l app/build/outputs/apk/release/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-health-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 7
