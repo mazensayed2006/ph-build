@@ -8,4 +8,5 @@
     <color name="release_notes_toolbar_transparent">#00EAEDF8</color>
     <color name="signal_inverse_transparent_10">#18000000</color>
     <color name="signal_inverse_transparent_60">#99000000</color>
+    <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
 </resources>

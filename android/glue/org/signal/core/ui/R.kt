@@ -68,6 +68,7 @@ object R {
         val release_notes_toolbar_transparent = com.devicehealth.app.R.color.release_notes_toolbar_transparent
         val signal_inverse_transparent_10 = com.devicehealth.app.R.color.signal_inverse_transparent_10
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
+        val signal_text_secondary = com.devicehealth.app.R.color.signal_text_secondary
     }
     object dimen {
         val gutter = com.devicehealth.app.R.dimen.gutter
