@@ -393,9 +393,15 @@ public class MainActivity extends Activity {
                 try { mime = getContentResolver().getType(u); } catch (Exception e) {}
                 boolean vid = mime != null && mime.startsWith("video");
                 String p = copyToCache(u, vid ? ".mp4" : ".jpg");
-                if (p != null && web != null) {
-                    String fn = vid ? "window.__phCamVideo" : "window.__phCamShot";
-                    try { web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(p) + ");", null); } catch (Exception e) {}
+                if (p != null) {
+                    /* a picture from the gallery takes the same road as a picture from their camera:
+                       the same editor, the same HUD, the same result. It used to go to the page's
+                       own picture screen instead, which is why the two editors did not match. */
+                    if (!vid) {
+                        openEditor(p);
+                    } else if (web != null) {
+                        try { web.evaluateJavascript("window.__phCamVideo && window.__phCamVideo(" + JSONObject.quote(p) + ");", null); } catch (Exception e) {}
+                    }
                 }
             }
             return;
@@ -473,14 +479,7 @@ public class MainActivity extends Activity {
                            started, which is how a shot ended up as a plain picture with no tools
                            and no way to tell that the editor never opened. If it cannot open now,
                            that is said out loud instead. */
-                        try {
-                            Intent ed = new Intent(MainActivity.this, EditorActivity.class);
-                            ed.putExtra(EditorActivity.EXTRA_PATH, path);
-                            startActivityForResult(ed, REQ_EDIT);
-                        } catch (Exception e) {
-                            android.widget.Toast.makeText(MainActivity.this,
-                                "editor could not open: " + e, android.widget.Toast.LENGTH_LONG).show();
-                        }
+                        openEditor(path);
                     } else if (path != null && path.length() > 0) {
                         String fn = "video".equals(kind) || "note".equals(kind) ? "window.__phCamVideo" : "window.__phCamShot";
                         web.evaluateJavascript(fn + " && " + fn + "(" + JSONObject.quote(path) + ");", null);
@@ -531,6 +530,19 @@ public class MainActivity extends Activity {
 
     /* the phone's stock gallery (vivo Gallery, MIUI Gallery ...): ACTION_PICK on MediaStore, with an
        app chooser when more than one gallery answers, so Google Photos never wins by default */
+    /** One road into their editor, for every picture, whatever picked it. */
+    private void openEditor(String path) {
+        if (path == null || path.length() == 0) return;
+        try {
+            Intent ed = new Intent(MainActivity.this, EditorActivity.class);
+            ed.putExtra(EditorActivity.EXTRA_PATH, path);
+            startActivityForResult(ed, REQ_EDIT);
+        } catch (Exception e) {
+            android.widget.Toast.makeText(MainActivity.this,
+                "editor could not open: " + e, android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void pickFromGallery() { pickFromGallery("image"); }
 
     /* "image" or "video": ACTION_PICK straight into the stock gallery's own collection */

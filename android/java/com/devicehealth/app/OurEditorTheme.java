@@ -15,9 +15,7 @@ package com.devicehealth.app;
 
 import android.content.Context;
 import android.graphics.PorterDuff;
-import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -25,22 +23,6 @@ import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 
 final class OurEditorTheme {
-
-  /* their toolbar and crop controls, by the ids in their v2_media_image_editor_hud.xml */
-  private static final int[] ICON_IDS = {
-      R.id.image_editor_hud_undo,
-      R.id.image_editor_hud_clear_all,
-      R.id.image_editor_hud_draw_button,
-      R.id.image_editor_hud_text_button,
-      R.id.image_editor_hud_sticker_button,
-      R.id.image_editor_hud_blur_button,
-      R.id.image_editor_hud_done_button,
-      R.id.image_editor_hud_cancel_button,
-      R.id.image_editor_hud_flip_button,
-      R.id.image_editor_hud_rotate_button,
-      R.id.image_editor_hud_aspect_lock_button,
-      R.id.image_editor_hud_text_style_button
-  };
 
   private static final int[] ACCENT_IDS = {
       R.id.image_editor_hud_draw_width_bar,
@@ -71,38 +53,28 @@ final class OurEditorTheme {
 
   static void apply(Context context, View hud) {
     int accentColor = accent != 0 ? accent : ContextCompat.getColor(context, R.color.accent);
-    int iconColor   = ContextCompat.getColor(context, R.color.editor_icon);
 
-    for (int id : ICON_IDS) {
-      View v = hud.findViewById(id);
-      if (v instanceof ImageView) {
-        ImageView iv = (ImageView) v;
-        Drawable d = iv.getDrawable();
-        if (d != null) {
-          d = d.mutate();
-          d.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
-          iv.setImageDrawable(d);
-        }
-        iv.setColorFilter(iconColor, PorterDuff.Mode.SRC_IN);
-      } else if (v instanceof TextView) {
-        ((TextView) v).setTextColor(iconColor);
-      }
-    }
-
+    /* Their icons are their own drawables and are legible on the dark bar as they ship - a colour
+       filter over them is what emptied the two bottom buttons (their glyph and their circle are one
+       drawable, so a SRC_IN tint flattens both). They stay exactly as their layout draws them; only
+       the live controls take our accent. */
     for (int id : TEXT_IDS) {
       View v = hud.findViewById(id);
-      if (v instanceof TextView) ((TextView) v).setTextColor(iconColor);
+      if (v instanceof TextView) ((TextView) v).setTextColor(ContextCompat.getColor(context, R.color.editor_icon));
     }
 
     for (int id : ACCENT_IDS) {
       View v = hud.findViewById(id);
       if (v instanceof SeekBar) {
         SeekBar sb = (SeekBar) v;
-        sb.getProgressDrawable().setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+        if (sb.getProgressDrawable() != null) {
+          sb.getProgressDrawable().setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
+        }
         if (sb.getThumb() != null) sb.getThumb().setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
-      } else if (v instanceof ProgressBar) {
+      } else if (v instanceof ProgressBar && ((ProgressBar) v).getProgressDrawable() != null) {
         ((ProgressBar) v).getProgressDrawable().setColorFilter(accentColor, PorterDuff.Mode.SRC_IN);
       }
     }
   }
+
 }

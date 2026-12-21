@@ -108,10 +108,10 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
       @Override public void onEntityDoubleTap(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
     });
     hud.setEventListener(this);
-    /* Their HUD hides every tool in Mode.NONE (ImageEditorHudV2.presentModeNone:345-351 hides the
-       whole tool set), so an editor that starts in NONE is a picture with nothing to press. Their
-       editor is entered with the draw tool live. */
-    hud.setMode(ImageEditorHudV2.Mode.DRAW);
+    /* No setMode here on purpose: their HUD starts with its tool row laid out as their layout draws
+       it, and every setMode call presents that mode instead - Mode.NONE hides the whole tool set
+       (presentModeNone :345-351, allModeTools :81), and DRAW hides the row and shows the colour and
+       width bars. Their editor is entered in that untouched starting state. */
     updateHudDialRotation();
   }
 
