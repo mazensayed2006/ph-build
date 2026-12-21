@@ -7,4 +7,5 @@
     <dimen name="conversation_reaction_touch_deadzone_size">40dp</dimen>
     <dimen name="reaction_scrubber_anim_start_translation_y">25dp</dimen>
     <dimen name="reaction_scrubber_width">320dp</dimen>
+    <dimen name="chat_colors_preview_bubble_max_width">240dp</dimen>
 </resources>

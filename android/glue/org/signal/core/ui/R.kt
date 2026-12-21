@@ -84,6 +84,7 @@ object R {
         val conversation_reaction_touch_deadzone_size = com.devicehealth.app.R.dimen.conversation_reaction_touch_deadzone_size
         val reaction_scrubber_anim_start_translation_y = com.devicehealth.app.R.dimen.reaction_scrubber_anim_start_translation_y
         val reaction_scrubber_width = com.devicehealth.app.R.dimen.reaction_scrubber_width
+        val chat_colors_preview_bubble_max_width = com.devicehealth.app.R.dimen.chat_colors_preview_bubble_max_width
     }
     object drawable {
         val ic_document_large = com.devicehealth.app.R.drawable.ic_document_large
@@ -393,6 +394,8 @@ object R {
         val signal_context_menu_item_background_middle = com.devicehealth.app.R.drawable.signal_context_menu_item_background_middle
         val signal_context_menu_item_background_only = com.devicehealth.app.R.drawable.signal_context_menu_item_background_only
         val signal_context_menu_item_background_top = com.devicehealth.app.R.drawable.signal_context_menu_item_background_top
+        val chat_wallpaper_preview_bubble_10 = com.devicehealth.app.R.drawable.chat_wallpaper_preview_bubble_10
+        val incognito_pill_background = com.devicehealth.app.R.drawable.incognito_pill_background
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1754,6 +1757,13 @@ object R {
         val conversation_selection__menu_resend_message = com.devicehealth.app.R.string.conversation_selection__menu_resend_message
         val conversation_selection__menu_unpin_message = com.devicehealth.app.R.string.conversation_selection__menu_unpin_message
         val conversation_selection__menu_view_sticker_pack = com.devicehealth.app.R.string.conversation_selection__menu_view_sticker_pack
+        val ChatColorSelectionFragment__heres_a_preview_of_the_chat_color = com.devicehealth.app.R.string.ChatColorSelectionFragment__heres_a_preview_of_the_chat_color
+        val ChatColorSelectionFragment__the_color_is_visible_to_only_you = com.devicehealth.app.R.string.ChatColorSelectionFragment__the_color_is_visible_to_only_you
+        val ConversationActivity_cancel_request = com.devicehealth.app.R.string.ConversationActivity_cancel_request
+        val ConversationActivity_you_cant_send_messages_because_group_ended = com.devicehealth.app.R.string.ConversationActivity_you_cant_send_messages_because_group_ended
+        val ConversationActivity_you_cant_send_messages_to_this_group = com.devicehealth.app.R.string.ConversationActivity_you_cant_send_messages_to_this_group
+        val ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin = com.devicehealth.app.R.string.ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin
+        val DisabledInputView__incognito_mode = com.devicehealth.app.R.string.DisabledInputView__incognito_mode
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body
@@ -1896,6 +1906,14 @@ object R {
         val voice_note_player_view = com.devicehealth.app.R.layout.voice_note_player_view
         val signal_context_menu = com.devicehealth.app.R.layout.signal_context_menu
         val signal_context_menu_item = com.devicehealth.app.R.layout.signal_context_menu_item
+        val chat_colors_preview_view = com.devicehealth.app.R.layout.chat_colors_preview_view
+        val conversation_activity_logged_out_stub = com.devicehealth.app.R.layout.conversation_activity_logged_out_stub
+        val conversation_activity_sms_export_stub = com.devicehealth.app.R.layout.conversation_activity_sms_export_stub
+        val conversation_cannot_send_announcement_group = com.devicehealth.app.R.layout.conversation_cannot_send_announcement_group
+        val conversation_group_terminated = com.devicehealth.app.R.layout.conversation_group_terminated
+        val conversation_incognito_mode = com.devicehealth.app.R.layout.conversation_incognito_mode
+        val conversation_no_longer_a_member = com.devicehealth.app.R.layout.conversation_no_longer_a_member
+        val conversation_requesting_bottom_banner = com.devicehealth.app.R.layout.conversation_requesting_bottom_banner
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back
