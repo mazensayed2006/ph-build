@@ -53,6 +53,9 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
+        /* their two dependency objects, answered by us (see OurCameraWiring.kt) */
+        OurCameraWiring.install(getApplication());
+
         vm = new ViewModelProvider(this).get(CameraScreenViewModel.class);
         dir = new File(getCacheDir(), "camera");
         dir.mkdirs();
