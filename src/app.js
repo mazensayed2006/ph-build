@@ -800,12 +800,52 @@ document.addEventListener('visibilitychange', () => {
      calls pause): nothing of ours stays on top of the chat */
   if(document.hidden){ try { phCloseAllOverlays(); } catch(e){} }
 });
+/* a deploy has to reach this phone on the next open, not the next launch. the page and the script
+   are asked for over the network now, but a WebView that is resumed rather than reopened asks for
+   nothing: it keeps the document it was left on, so his phone kept running yesterday's script while
+   the server already had the new one and every reading was of the old code. on every return the
+   served build is read once and, if it is not the one running, the caches go and the page reloads.
+   never under him: with the editor, the camera or the attach sheet open, or while a clip records,
+   the reload waits for the next return. */
+let phBuildChecked = 0;
+function phBusyNow(){
+  try{
+    if(typeof ed !== 'undefined' && ed && ed.open) return true;
+    const cam = document.querySelector('#camView');
+    if(cam && !cam.classList.contains('hidden')) return true;
+    const att = document.querySelector('#attachPanel');
+    if(att && !att.classList.contains('hidden')) return true;
+    if(typeof recording !== 'undefined' && recording) return true;
+    if(typeof busy !== 'undefined' && busy) return true;
+  }catch(e){}
+  return false;
+}
+async function phCheckBuild(force){
+  const now = Date.now();
+  if(!force && now - phBuildChecked < 60000) return;
+  phBuildChecked = now;
+  try{
+    const r = await fetch('/api/ping', {cache: 'no-store'});
+    if(!r.ok) return;
+    const j = await r.json();
+    const b = String((j && j.b) || '');
+    if(!b) return;
+    if(typeof PH_BUILD === 'undefined' || b === String(PH_BUILD)) return;
+    if(phBusyNow()) return;
+    try { if(window.caches && caches.keys){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch(e){}
+    location.reload();
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ try { phCheckBuild(false); } catch(e){} } });
+
 window.__phResume = function(){
   /* coming back from the camera or the picker: the result is on its way into the editor */
   if(phIntentActive()) return;
   /* the plus is waiting on a pick: the set and the picture being edited are not torn down, whatever
      the intent mark did while the gallery was in front */
   if(edAddPending) return;
+  /* a new build on the server is picked up here, on the way back in */
+  try { phCheckBuild(false); } catch(e){}
   /* a result has just landed (shutter, picker, editor): this resume is the way back into the
      chat, not a leave, so nothing is closed and nothing is reset */
   if(phReturning()){ phReturnAt = 0; return; }

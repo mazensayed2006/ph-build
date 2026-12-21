@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 const S = 'src';
 const b64 = f => fs.readFileSync(`${S}/${f}`).toString('base64');
+const b64Text = t => Buffer.from(String(t), 'utf8').toString('base64');
 
 /* the stylesheet is inlined into the HTML: a separate /styles.css request was the one thing
    that could fail on a device (cached wrong MIME + nosniff, proxy, service worker) and leave
@@ -46,7 +47,9 @@ const assets = {
   /* BIP39's own English list (2048 words), the standard source for a twelve-word code */
   '/wordlist.js': ['application/javascript; charset=utf-8', b64('wordlist.js'), 'no-cache'],
   '/styles.css': ['text/css; charset=utf-8', b64('styles.css'), 'no-cache'],
-  '/sw.js': ['application/javascript; charset=utf-8', b64('sw.js'), 'no-cache'],
+  /* the build id is stamped into the service worker too: its cache name changes with every deploy,
+     so the phone installs the new worker instead of keeping the old shell for a whole launch */
+  '/sw.js': ['application/javascript; charset=utf-8', b64Text(fs.readFileSync(`${S}/sw.js`, 'utf8').replace('__PH_BUILD__', BUILD)), 'no-cache'],
   '/doodle.svg': ['image/svg+xml; charset=utf-8', b64('doodle.svg'), 'public, max-age=604800'],
   '/manifest.webmanifest': ['application/manifest+json; charset=utf-8', b64('manifest.json'), 'public, max-age=600'],
   '/icon-192.png': ['image/png', b64('icons/icon-192.png'), 'public, max-age=604800'],

@@ -1,4 +1,4 @@
-const CACHE = 'ph-v42';
+const CACHE = 'ph-__PH_BUILD__';
 const MEDIA = 'ph-media-v1';
 const SHELL = ['/', '/app.js', '/styles.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png',
   '/ed-pen.png', '/ed-text.png', '/ed-sticker.png', '/ed-crop.png', '/ed-hd.png', '/ed-save.png', '/ed-close.png'];
@@ -40,6 +40,25 @@ self.addEventListener('fetch', e => {
         return res;
       } catch(err){
         return (await cache.match('/')) || Response.error();
+      }
+    })());
+    return;
+  }
+  /* script and style are asked for over the network first, and only fall back to the phone's copy
+     when the network is gone. served cache-first they came back one launch late, so a deploy was
+     live on the server while his phone was still running yesterday's script and reporting its bugs:
+     a fix could not be measured and a bundle could not be trusted. pictures and fonts keep the
+     cache-first path below, where being a launch behind costs nothing. */
+  const CODE = ['/app.js', '/styles.css', '/ratchet.js', '/wordlist.js', '/vendor-qrcode.js', '/vendor-jsqr.js', '/demo.js'];
+  if(CODE.indexOf(url.pathname) >= 0){
+    e.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const res = await fetch(e.request, {cache: 'no-cache'});
+        if(res && res.ok){ try { cache.put(e.request, res.clone()); } catch(err){} }
+        return res;
+      } catch(err){
+        return (await cache.match(e.request)) || Response.error();
       }
     })());
     return;
