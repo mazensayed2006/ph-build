@@ -12,6 +12,9 @@ package com.devicehealth.app
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.ColorSpace
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -85,7 +88,7 @@ object OurCameraHost {
                       val file = File(dir, "shot-" + System.currentTimeMillis() + ".jpg")
                       withContext(Dispatchers.IO) {
                         dir.mkdirs()
-                        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+                        FileOutputStream(file).use { sRGB(bitmap).compress(Bitmap.CompressFormat.JPEG, 92, it) }
                       }
                       sink.photoSaved(file)
                     }
@@ -127,5 +130,21 @@ object OurCameraHost {
         }
       }
     }
+  }
+
+  /**
+   * OURS. Their Bitmap carries whatever colour space the camera's JPEG had - on most phones today
+   * that is Display P3, because BitmapFactory applies the ICC profile it finds. Writing those P3
+   * numbers into a JPEG that does not say so is what turns a photo's colours: the reader takes the
+   * numbers as sRGB. Drawing into a fresh sRGB bitmap makes Canvas do the conversion, so the file
+   * says what its numbers mean.
+   */
+  private fun sRGB(bitmap: Bitmap): Bitmap {
+    val space = bitmap.colorSpace
+    if (space == null || space.isSrgb) return bitmap
+    val converted = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+    converted.setColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+    Canvas(converted).drawBitmap(bitmap, 0f, 0f, Paint())
+    return converted
   }
 }

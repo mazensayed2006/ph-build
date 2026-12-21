@@ -1743,6 +1743,17 @@ public class MainActivity extends Activity {
         /* a small copy of a picture that is still only on this phone: the editor opens with it
            at once, instead of waiting for an upload, a download and a decrypt */
         private String thumbOfPath(String path, int max) {
+            /* a shot our camera just wrote goes to the page as the file itself, over the loopback
+               server, the way a clip already does. this used to decode the JPEG, scale it and
+               re-encode it at 82 - a second lossy encode, and with it a second chance to lose the
+               colour space. one encode now, the one their capture produced. */
+            try {
+                java.io.File f = new java.io.File(path);
+                java.io.File base = new java.io.File(MainActivity.this.getCacheDir(), "camera");
+                if (f.exists() && f.getCanonicalPath().startsWith(base.getCanonicalPath() + java.io.File.separator)) {
+                    return localVideoUrl(path);
+                }
+            } catch (Throwable t) { }
             try {
                 android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
                 o.inJustDecodeBounds = true;
