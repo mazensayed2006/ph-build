@@ -1036,3 +1036,9 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 .mpend{display:flex;align-items:center;gap:8px;color:var(--wa-sub);font-size:14px;padding:6px 2px}
 .mpend .pring{width:16px;height:16px;border-radius:50%;display:block;
   background:conic-gradient(#00A884 30%, rgba(255,255,255,.28) 0)}
+
+/* a video page in the editor pager: the frame with a play control over it, and the trim control in
+   the tool row. the drawing tools belong to a picture and are hidden here. */
+.edplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.edplay.hidden{display:none}
+#editor.vidpage #edPen,#editor.vidpage #edMarker,#editor.vidpage #edPixel,#editor.vidpage #edText,#editor.vidpage #edCrop,#editor.vidpage #edSave{display:none}

@@ -4920,13 +4920,6 @@ window.__phCamVideo = function(path){
    and the order are the same for both. */
 function phOpenQueue(items, caption){
   if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
-  if(items[0] && items[0].kind === 'video'){
-    const vp = items[0].path || '';
-    if(!vp){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return false; }
-    try { closeAttach(); } catch(e){}
-    try { window.__phCamVideo(vp); } catch(e){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return false; }
-    return true;
-  }
   try { closeAttach(); } catch(e){}
   window.__phQueueOpening = 1;
   try { edOpen(items[0].url, null, 'image', items[0].spare || ''); } catch(e){ window.__phQueueOpening = 0; return false; }
@@ -5262,11 +5255,16 @@ function edOpen(url, key, kind, spareUrl){
   ed.open = true;
   ed.mediaKey = key || null;
   ed.kind = kind || 'image';
+  ed.videoPath = (kind === 'video') ? (edQueue[edIdx] && edQueue[edIdx].path) || null : null;
   ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
   ed.caption = '';
   const cap = $('#edCaption'); if(cap) cap.value = '';
   const hd = $('#edHd'); if(hd) hd.classList.remove('on');
-  $('#editor').classList.remove('hidden');
+  const edBox = $('#editor');
+  edBox.classList.remove('hidden');
+  edBox.classList.toggle('vidpage', kind === 'video');
+  const pb = $('#edPlayBadge'); if(pb) pb.classList.toggle('hidden', kind !== 'video');
+  const tb = $('#edTrimBtn'); if(tb) tb.classList.toggle('hidden', kind !== 'video');
   try { if(!window.__phQueueOpening){ edQueue = []; edIdx = 0; edQueuePaint(); } } catch(e){}
   try { edSetTool(null); } catch(e){}
   phEdPush();
@@ -5286,6 +5284,27 @@ function edOpen(url, key, kind, spareUrl){
   };
   /* a picture that will not load gets one more try from the other source before the editor gives
      up, so a single refused path cannot close the editor on him */
+  if(kind === 'video'){
+    const it = edQueue[edIdx] || {};
+    if(!url && it.poster) url = it.poster;
+    if(!url){
+      /* the frame the phone draws for this clip, the same call the strip's tiles use */
+      const br = window.PhoneHealthBridge;
+      window.__phVidThumb = function(pth, dataUrl){
+        if(!dataUrl){ toast(L('تعذّر فتح الفيديو','Could not open the video')); edClose(); return; }
+        const at = edIdx;
+        if(edQueue[at]) edQueue[at].poster = dataUrl;
+        if(!ed.open || ed.kind !== 'video') return;
+        /* the poster arriving must not reset the queue: this is the same page, redrawn with its
+           frame. without the guard edOpen treated it as a fresh open and emptied the selection. */
+        window.__phQueueOpening = 1;
+        try { edOpen(dataUrl, key, 'video', spareUrl); } finally { window.__phQueueOpening = 0; }
+        edIdx = at;
+        try { edQueuePaint(); } catch(e){}
+      };
+      try { if(br && typeof br.videoThumbAsync === 'function' && it.path){ br.videoThumbAsync(it.path, 900); return; } } catch(e){}
+    }
+  }
   let triedSpare = false;
   img.onerror = () => {
     if(!triedSpare && ed.spare && ed.spare !== url){
@@ -5304,7 +5323,8 @@ function edOpen(url, key, kind, spareUrl){
    (feature/media-send/.../screens/edit/MediaEditScreen.kt:246-260, one pager page per
    SelectedMedia, each with its own EditorState; the dots under it are the pager's indicator). edits
    are kept per item, and nothing is uploaded until send. */
-let edQueue = [];       /* [{url, id, mime, kind, edit}] */
+let edQueue = [];       /* [{url, id, mime, kind, edit, path, poster, trim}] */
+let vpQueueItem = null; /* the item the trim screen was opened for, when it came from the pager */
 let edIdx = 0;
 function edSnapEdit(){
   return {strokes: (ed.strokes || []).map(st => ({...st, points: st.points.slice()})), items: (ed.items || []).slice(),
@@ -5333,11 +5353,20 @@ function edQueueGo(i){
   edIdx = i;
   const it = edQueue[i];
   window.__phQueueOpening = 1;
-  try { edOpen(it.url, null, 'image', it.spare || ''); } finally { window.__phQueueOpening = 0; }
+  try { edOpen(it.url, null, it.kind === 'video' ? 'video' : 'image', it.spare || ''); } finally { window.__phQueueOpening = 0; }
   edApplyEdit(it.edit);
   try { edBuildBase(); edRender(); } catch(e){}
   edQueuePaint();
 }
+/* a hook so a mixed queue can be exercised without the phone bridge (browser checks only) */
+window.__phQueueMixed = function(items){
+  edQueue = (items || []).map(it => Object.assign({edit: null}, it));
+  edIdx = 0;
+  window.__phQueueOpening = 1;
+  try { edOpen(edQueue[0].url, null, edQueue[0].kind === 'video' ? 'video' : 'image', edQueue[0].spare || ''); } finally { window.__phQueueOpening = 0; }
+  edQueuePaint();
+  return edQueue.length;
+};
 /* a hook so the queue can be exercised without the phone bridge (browser checks only) */
 window.__phQueueUrls = function(urls){
   edQueue = (urls || []).map(u => ({url: u, kind: 'image', edit: null}));
@@ -5393,6 +5422,49 @@ async function sendMediaRowFirst(blobOrNull, cap, kind){
   };
   await push();
 }
+/* a clip out of the same pager: the row and its bubble go out first with the transfer state, then
+   the file is cut (only if he trimmed it) and uploaded, then the row is filled in. same order as a
+   picture, which is what one queue means. */
+async function sendVideoRowFirst(it, cap){
+  const pb = pendingBubble((it && it.poster) || '', cap);
+  let id = 0;
+  try {
+    const r = await api('/api/send', {method: 'POST', json: true, body: {kind: 'video', body: cap || null, pending: true}});
+    id = (r && r.message && r.message.id) || 0;
+  } catch(e){ id = 0; }
+  if(!id){ if(pb) pendingSet(pb, 'failed'); return; }
+  const push = async () => {
+    try {
+      pendingSet(pb, 'processing');
+      const path = it.path || '';
+      if(!path) throw new Error('no path');
+      const br = window.PhoneHealthBridge;
+      const cut = it.trim && (it.trim.trimStart != null || it.trim.muted);
+      let finalPath = path;
+      if(cut && br && typeof br.trimVideo === 'function'){
+        finalPath = await new Promise((resolve, reject) => {
+          const t0 = Date.now();
+          window.__phTrimDone = p2 => { try { resolve(p2); } catch(e){ reject(e); } };
+          window.__phTrimFail = w => reject(new Error(w || 'trim'));
+          try { br.trimVideo(path, Math.round(it.trim.trimStart || 0), Math.round(it.trim.trimEnd || (it.dur || 0)), !!it.trim.muted, state.quality === 'high'); }
+          catch(e){ reject(e); }
+          setTimeout(() => { if(Date.now() - t0 > 180000) reject(new Error('trim timeout')); }, 180000);
+        });
+      }
+      const up = await new Promise((resolve, reject) => {
+        const tag = 'v' + Date.now().toString(36);
+        multiWaiters[tag] = resolve;
+        try { br.uploadPathTagged(finalPath, 'video/mp4', tag); } catch(e){ delete multiWaiters[tag]; reject(e); }
+        setTimeout(() => { if(multiWaiters[tag]){ delete multiWaiters[tag]; reject(new Error('timeout')); } }, 300000);
+      });
+      if(!up || !up.key) throw new Error('upload');
+      await api('/api/attach', {method: 'POST', json: true, body: {id: id, mediaKey: up.key, mediaType: up.type || 'video/mp4', mediaSize: up.size || 0, durationMs: it.dur || 0}});
+      pendingDone(pb);
+      try { await loadThread(); } catch(e){}
+    } catch(e){ pendingFail(pb, push); }
+  };
+  await push();
+}
 async function edSendAll(){
   const cap = (($('#edCaption') && $('#edCaption').value) || '').trim();
   if(edQueue.length){
@@ -5402,6 +5474,11 @@ async function edSendAll(){
     edClose();
     for(let i = 0; i < list.length; i++){
       const it = list[i];
+      const kind = it.kind === 'video' ? 'video' : 'image';
+      if(kind === 'video'){
+        await sendVideoRowFirst(it, i === 0 ? cap : '');
+        continue;
+      }
       if(i !== at){
         window.__phQueueOpening = 1;
         try { edOpen(it.url, null, 'image', it.spare || ''); } finally { window.__phQueueOpening = 0; }
@@ -5421,7 +5498,7 @@ async function edSendAll(){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
-window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, strokes: ed.strokes.length, items: ed.items.length, penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
 window.__phEdBack = function(){ return edBack(); };
 /* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
    and the editor stays; with nothing armed, back leaves the editor */
@@ -5547,6 +5624,20 @@ function edBuildEmojiBar(){
   cv.addEventListener('lostpointercapture', endStroke);
 })();
 $('#edClose').addEventListener('click', edClose);
+/* the video page's trim control: the trim screen opens on this item, and its commit stores the cut
+   on the queue item instead of sending, so the pager stays the one place a selection is reviewed */
+$('#edTrimBtn') && $('#edTrimBtn').addEventListener('click', () => {
+  const it = edQueue[edIdx];
+  if(!it || !it.path){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
+  vpQueueItem = it;
+  try { window.__phCamVideo(it.path); } catch(e){ vpQueueItem = null; toast(L('تعذّر فتح الفيديو','Could not open the video')); }
+});
+$('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
+  const it = edQueue[edIdx];
+  if(!it || !it.path){ return; }
+  vpQueueItem = it;
+  try { window.__phCamVideo(it.path); } catch(e){ vpQueueItem = null; }
+});
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;
   if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
@@ -6493,6 +6584,16 @@ function vpMetaPaint(){
 function vpSend(){
   const cap = (($('#vpCap') && $('#vpCap').value) || '').trim();
   const edit = vpEditPayload();
+  if(vpQueueItem){
+    /* opened from the pager: the cut belongs to that item, and the send stays in the pager */
+    vpQueueItem.trim = edit;
+    vpQueueItem.dur = edit.trimEnd || vpTrim.dur || vpQueueItem.dur || 0;
+    if(vpTrim && vpTrim.still) vpQueueItem.poster = vpTrim.still;
+    vpQueueItem = null;
+    vpHide();
+    try { edOpen(edQueue[edIdx].poster || edQueue[edIdx].url, null, 'video', edQueue[edIdx].spare || ''); } catch(e){}
+    return;
+  }
   const br = window.PhoneHealthBridge;
   const p = vpPending;
   const wantsCut = (edit.trimStart != null && edit.trimEnd != null) || !!edit.muted;

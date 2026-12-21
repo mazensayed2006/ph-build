@@ -238,6 +238,8 @@
     stageMedia: function(){ return ''; },
     localVideoUrl: function(){ return ''; },
     mediaPath: function(id){ return '/demo/clip-' + id + '.mp4'; },
+    videoThumbAsync: function(path, size){ setTimeout(function(){ if(window.__phVidThumb) window.__phVidThumb(path, swatch('VIDEO', size || 480, size || 480)); }, 30); },
+    trimVideo: function(path, a, b, mute){ setTimeout(function(){ if(window.__phTrimDone) window.__phTrimDone(path); }, 30); },
     uploadMedia: function(){}, uploadPath: function(){}, uploadPathTagged: function(){},
     appVersion: function(){ return 'demo'; }
   };
