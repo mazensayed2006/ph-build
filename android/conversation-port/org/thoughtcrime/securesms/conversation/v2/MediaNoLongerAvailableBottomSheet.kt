@@ -7,7 +7,6 @@ package org.thoughtcrime.securesms.conversation.v2
 
 import android.os.Bundle
 import android.view.View
-import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
@@ -30,8 +29,6 @@ import org.signal.core.ui.compose.DayNightPreviews
 import org.signal.core.ui.compose.Previews
 import org.signal.core.ui.compose.horizontalGutters
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
-import org.thoughtcrime.securesms.components.settings.app.subscription.MessageBackupsCheckoutLauncher.createBackupsCheckoutLauncher
 
 /**
  * Bottom sheet displayed when the user taps media that is not available for download,
@@ -39,19 +36,12 @@ import org.thoughtcrime.securesms.components.settings.app.subscription.MessageBa
  */
 class MediaNoLongerAvailableBottomSheet : ComposeBottomSheetDialogFragment() {
 
-  private lateinit var checkoutLauncher: ActivityResultLauncher<MessageBackupTier?>
-
-  override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-    checkoutLauncher = createBackupsCheckoutLauncher {
-      dismissAllowingStateLoss()
-    }
-  }
-
   @Composable
   override fun SheetContent() {
     MediaNoLongerAvailableBottomSheetContent(
       onContinueClick = {
-        checkoutLauncher.launch(MessageBackupTier.PAID)
+        // the paid backup tier was removed on purpose: there is nothing to buy, so this just closes
+        dismissAllowingStateLoss()
       },
       onNotNowClick = { dismissAllowingStateLoss() }
     )

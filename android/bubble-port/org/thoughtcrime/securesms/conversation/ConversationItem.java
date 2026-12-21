@@ -110,7 +110,6 @@ import org.thoughtcrime.securesms.conversation.clicklisteners.ResendClickListene
 import org.thoughtcrime.securesms.conversation.colors.Colorizer;
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectCollection;
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectPart;
-import org.thoughtcrime.securesms.conversation.ui.payment.PaymentMessageView;
 import org.thoughtcrime.securesms.conversation.v2.items.InteractiveConversationElement;
 import org.thoughtcrime.securesms.conversation.v2.items.SenderNameWithLabelView;
 import org.thoughtcrime.securesms.conversation.v2.items.V2ConversationItemUtils;
@@ -255,7 +254,7 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
   private                Stub<MaterialButton>                    linkPreviewActionStub;
   private                Stub<Button>                            callToActionStub;
   private                Stub<GiftMessageView>                   giftViewStub;
-  private                Stub<PaymentMessageView>                paymentViewStub;
+  private                Stub<View>                                paymentViewStub; // payment screens are cut; the stub stays as a plain view
   private                Stub<ComposeView>                       pollView;
   private @Nullable      EventListener                           eventListener;
   private @Nullable      GestureDetector                         gestureDetector;
@@ -1641,9 +1640,8 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
 
       MmsMessageRecord mediaMmsMessageRecord = (MmsMessageRecord) messageRecord;
 
-      paymentViewStub.setVisibility(View.VISIBLE);
-      paymentViewStub.get().setOnTombstoneClickListener(paymentTombstoneClickListener);
-      paymentViewStub.get().bindPayment(conversationRecipient.get(), Objects.requireNonNull(mediaMmsMessageRecord.getPayment()), colorizer);
+      // the payment screen was removed on purpose; a payment message has nothing to show
+      paymentViewStub.setVisibility(View.GONE);
 
       footer.setVisibility(VISIBLE);
     } else if (messageRecord.isPaymentTombstone()) {
@@ -1659,11 +1657,8 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
 
       MmsMessageRecord mediaMmsMessageRecord = (MmsMessageRecord) messageRecord;
 
-      paymentViewStub.setVisibility(View.VISIBLE);
-      paymentViewStub.get().setOnTombstoneClickListener(paymentTombstoneClickListener);
-      MessageExtras messageExtras = mediaMmsMessageRecord.getMessageExtras();
-
-      paymentViewStub.get().bindPaymentTombstone(mediaMmsMessageRecord.isOutgoing(), conversationRecipient.get(), messageExtras == null ? null : messageExtras.paymentTombstone, colorizer);
+      // the payment screen was removed on purpose; a payment tombstone has nothing to show
+      paymentViewStub.setVisibility(View.GONE);
 
       footer.setVisibility(VISIBLE);
     } else {

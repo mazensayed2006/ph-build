@@ -257,3 +257,54 @@ Their new registration is a Compose module (`org.signal.registration.*`) whose s
 - `RegistrationIntents` - kept, and every factory now returns `NativeRegistrationActivity.intent(context)` instead of the module's activity. The four screens that call it (`UnregisteredNotifier`, `PassphraseRequiredActivity`, `Dialogs`, `AccountSettingsEntry`) are untouched.
 - `PassphraseRequiredActivity` - its three registration routes now return our activity's intent.
 - Kept: `org.signal.registration.proto.RegistrationProvisionMessage`, which is generated from `protowire/registration` and is used by the old registration package.
+## Seventh cut: forwarding to another conversation
+
+This app has one chat. There is nobody to forward to, so the forward sheet — its activity, its
+bottom sheet, its fragment, its full-screen dialog, its screen, its bottom bar and its view model
+(11 files under `conversation/mutiselect/forward`) — is gone. Kept, because it is the data layer and
+nothing else names it any more: `MultiselectForwardRepository.kt` and `MultiselectForwardState.kt`.
+
+Edits in kept files, each one line of intent:
+- `ConversationFragment` - the `MultiselectForwardBottomSheet.Callback` supertype and its two
+  callbacks, the sticker-pack send branch and `handleForwardMessageParts` are emptied with a note.
+- `ShareActivity` - the `MultiselectForwardFragment.Callback` supertype, its six callbacks and the
+  `ensureFragment` body are emptied with a note. Sharing into the app still resolves its data; it
+  no longer shows a recipient list.
+
+## Deferred, not cut: the media overview
+
+`MediaOverviewActivity` is not in the app, and `ConversationFragment.handleViewMedia` no longer opens
+it. This one is a **gap, not a silent cut**: the media overview is wanted, and it is deferred because
+it needs the media layer underneath it - one glide module (ours is a version behind theirs:
+`GlideStreamConfig` is missing `MIN_MARK_LIMIT`/`MAX_MARK_LIMIT`), `lib/apng`, `lib/blurhash`, the
+fonts package (`TypefaceCache`, `TextToScript`) and the generated `databaseprotos`
+(`BodyRangeList`, `StoryTextPost`) which our tree does not build. Porting the screen without them
+adds errors instead of removing them.
+
+## Eighth cut: sticker management and the sticker pack preview
+
+Stickers are not part of this app, so the two screens behind the keyboard's sticker tab are gone.
+The package stays: `mms/StickerSlide`, the migrations, the editor and `StickerPackRecord` all still
+call into it, and `StickerPreviewPopup` and `StickerPreviewDataFactory` are not screens.
+
+- `stickers/manage/StickerManagementScreen.kt` - the management screen itself (Compose). Cut.
+- `stickers/manage/StickerManagementViewModel.kt`, `StickerPackListItems.kt` - its view model and
+  list items. Cut.
+- `stickers/preview/StickerPackPreviewAdapter.java`, `StickerPackPreviewRepository.java`,
+  `StickerPackPreviewViewModel.java` - the pack preview list. Cut.
+- `stickers/preview/StickerPreviewEvent.kt`, `StickerPreviewViewModel.kt` - the single-sticker
+  preview state. Cut.
+- `ConversationFragment` - edited, not cut: the `StickerManagementClicked` branch and
+  `onStickerManagementClicked()` are emptied with a one-line note each. The `ViewStickerPackClicked`
+  and `SendStickerPackClicked` branches were already emptied in the seventh cut.
+- Kept on purpose: `StickerManagementRepository` (the keyboard's remove-pack action still uninstalls
+  through it) and `StickerFavoriteRepository` (favouriting from the sticker keyboard).
+
+## Ninth cut: the shared contact details screen
+
+Sharing a contact is not part of this app; the `ContactShare` contracts were cut earlier.
+
+- `contactshare/SharedContactDetailsActivityV2.kt` - the screen. Cut.
+- `ConversationFragment` - edited, not cut: `onSharedContactDetailsClicked` is emptied with a
+  one-line note, and the import goes. The contact card in a received message still renders, and
+  "message this contact" / "add to contacts" stay.

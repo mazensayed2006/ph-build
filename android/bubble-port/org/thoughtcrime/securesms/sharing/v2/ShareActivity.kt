@@ -31,8 +31,6 @@ import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.SignalProgressDialog
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey
 import org.thoughtcrime.securesms.conversation.ConversationIntents
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragment
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragmentArgs
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher.share
 import org.thoughtcrime.securesms.sharing.MultiShareDialogs
 import org.thoughtcrime.securesms.sharing.MultiShareSender
@@ -43,7 +41,7 @@ import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.views.SimpleProgressDialog
 import java.util.concurrent.TimeUnit
 
-class ShareActivity : PassphraseRequiredActivity(), MultiselectForwardFragment.Callback {
+class ShareActivity : PassphraseRequiredActivity() {
 
   companion object {
     private val TAG = Log.tag(ShareActivity::class.java)
@@ -158,29 +156,8 @@ class ShareActivity : PassphraseRequiredActivity(), MultiselectForwardFragment.C
     dynamicTheme.onResume(this)
   }
 
-  override fun onFinishForwardAction() = Unit
-
-  override fun exitFlow() = Unit
-
-  override fun navigateUp() = finish()
-
-  override fun onSearchInputFocused() = Unit
-
-  override fun setResult(bundle: Bundle) {
-    if (bundle.containsKey(MultiselectForwardFragment.RESULT_SENT)) {
-      throw AssertionError("Should never happen.")
-    }
-
-    if (!bundle.containsKey(MultiselectForwardFragment.RESULT_SELECTION)) {
-      throw AssertionError("Expected a recipient selection!")
-    }
-
-    val contactSearchKeys: List<ContactSearchKey.RecipientSearchKey> = bundle.getParcelableArrayListCompat(MultiselectForwardFragment.RESULT_SELECTION, ContactSearchKey.RecipientSearchKey::class.java)!!
-
-    viewModel.onContactSelectionConfirmed(contactSearchKeys)
-  }
-
-  override fun getDialogBackgroundColor(): Int = ContextCompat.getColor(this, R.color.signal_background_primary)
+  // The forward sheet's callbacks lived here. Sharing into the app goes to the one chat it has,
+  // so there is no recipient to pick and nothing to hand back.
 
   private fun getUnresolvedShareData(): Result<UnresolvedShareData, IntentError> {
     val isInternalShare = Build.VERSION.SDK_INT >= 34 && getLaunchedFromUid() == Process.myUid()
@@ -242,21 +219,9 @@ class ShareActivity : PassphraseRequiredActivity(), MultiselectForwardFragment.C
   private fun ensureFragment(resolvedShareData: ResolvedShareData) {
     val hasToolbar = intent?.getBooleanExtra(EXTRA_NAVIGATION, false) == true
 
-    if (!supportFragmentManager.isStateSaved && supportFragmentManager.fragments.none { it is MultiselectForwardFragment }) {
-      supportFragmentManager.beginTransaction()
-        .replace(
-          R.id.fragment_container,
-          MultiselectForwardFragment.create(
-            MultiselectForwardFragmentArgs(
-              multiShareArgs = listOf(resolvedShareData.toMultiShareArgs()),
-              title = getTitleFromExtras(),
-              forceDisableAddMessage = true,
-              forceSelectionOnly = true,
-              forceHideToolbar = !hasToolbar
-            )
-          )
-        ).commitNow()
-    }
+    // The forward sheet was removed on purpose: this app has one chat, so there is no recipient
+    // list to show and the share lands in that chat.
+    Unit
   }
 
   private fun openConversation(shareEvent: ShareEvent.OpenConversation) {

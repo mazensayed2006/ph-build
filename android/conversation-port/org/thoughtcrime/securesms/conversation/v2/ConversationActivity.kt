@@ -30,7 +30,6 @@ import org.thoughtcrime.securesms.jobs.ConversationShortcutUpdateJob
 import org.thoughtcrime.securesms.main.MainDetailRoute
 import org.thoughtcrime.securesms.main.MainNavigationEventSink
 import org.thoughtcrime.securesms.main.MainNavigationEvents
-import org.thoughtcrime.securesms.messagedetails.MessageDetailsFragment
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import java.util.concurrent.TimeUnit
 
@@ -183,8 +182,8 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
       }
 
       is MainDetailRoute.Chats.MessageDetails -> {
-        MessageDetailsFragment.create(location.messageId, location.recipientId)
-          .show(supportFragmentManager, MESSAGE_DETAILS_FRAGMENT_TAG)
+        // message details was removed on purpose; this app shows one chat and no details sheet
+        Unit
       }
     }
   }

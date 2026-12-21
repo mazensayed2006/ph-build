@@ -6,6 +6,8 @@ package org.signal.core.util
  * copies were removed: two declarations of the same extension made every call site ambiguous.
  */
 
+// isNotNullOrBlank() lives in core-util-jvm-port's StringExtensions.kt; this lifted copy was
+// removed so the two same-package declarations stop making every call site ambiguous.
 /** OURS: their core:util `next` - the following value in a list, wrapping. */
 fun <T> List<T>.next(current: T): T {
   if (isEmpty()) throw NoSuchElementException("empty list")

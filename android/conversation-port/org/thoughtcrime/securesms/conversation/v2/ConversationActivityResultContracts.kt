@@ -11,24 +11,18 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.core.content.IntentCompat
 import androidx.fragment.app.Fragment
 import org.signal.core.models.media.Media
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.ui.permissions.Permissions
 import org.signal.core.util.logging.Log
-import org.signal.remoteconfig.RemoteConfig
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.location.SignalPlace
 import org.thoughtcrime.securesms.contactshare.Contact
-import org.thoughtcrime.securesms.contactshare.ContactShareActivity
 import org.thoughtcrime.securesms.contactshare.SharedContactSource
-import org.thoughtcrime.securesms.conversation.MessageSendType
 import org.thoughtcrime.securesms.conversation.colors.ChatColors
-import org.thoughtcrime.securesms.giph.ui.GiphyActivity
 import org.thoughtcrime.securesms.maps.PlacePickerActivity
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher
@@ -47,40 +41,20 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     private val TAG = Log.tag(ConversationActivityResultContracts::class.java)
   }
 
-  private val contactShareLauncher = fragment.registerForActivityResult(ContactShareEditor) { contacts -> callbacks.onSendContacts(contacts) }
-  private val selectContactLauncher = fragment.registerForActivityResult(SelectContact) { contacts -> callbacks.onSendContacts(contacts) }
-  private val systemSelectContactLauncher = fragment.registerForActivityResult(SystemSelectContact) { source -> callbacks.onContactSelect(source) }
   private val mediaSelectionLauncher = fragment.registerForActivityResult(MediaSelection) { result -> callbacks.onMediaSend(result) }
-  private val gifSearchLauncher = fragment.registerForActivityResult(GifSearch) { result -> callbacks.onMediaSend(result) }
   private val mediaGalleryLauncher = fragment.registerForActivityResult(MediaGallery) { result -> callbacks.onMediaSend(result) }
   private val selectLocationLauncher = fragment.registerForActivityResult(SelectLocation) { result -> callbacks.onLocationSelected(result?.place, result?.uri) }
   private val selectFileLauncher = fragment.registerForActivityResult(SelectFile) { result -> callbacks.onFileSelected(result) }
   private val cameraLauncher = fragment.registerForActivityResult(MediaCapture) { result -> callbacks.onMediaSend(result) }
 
-  fun launchVCardShareEditor(uri: Uri, recipientId: RecipientId) {
-    contactShareLauncher.launch(SharedContactSource.VCard(uri) to recipientId)
-  }
+  // contact sharing was removed on purpose: there is no contact picker in this app
+  fun launchVCardShareEditor(uri: Uri, recipientId: RecipientId) = Unit
 
-  fun launchContactShareEditor(source: SharedContactSource, recipientId: RecipientId) {
-    contactShareLauncher.launch(source to recipientId)
-  }
+  // contact sharing was removed on purpose: there is no contact picker in this app
+  fun launchContactShareEditor(source: SharedContactSource, recipientId: RecipientId) = Unit
 
-  fun launchSelectContact(recipientId: RecipientId) {
-    if (RemoteConfig.contactSharingV2) {
-      // No permission gate on purpose. The new picker shows Signal connections without contacts
-      // permission and prompts for it inline, so asking in front of it would block a screen that
-      // works without it.
-      selectContactLauncher.launch(recipientId)
-    } else {
-      Permissions
-        .with(fragment)
-        .request(Manifest.permission.READ_CONTACTS)
-        .ifNecessary()
-        .withPermanentDenialDialog(fragment.getString(R.string.AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information))
-        .onAllGranted { systemSelectContactLauncher.launch(Unit) }
-        .execute()
-    }
-  }
+  // contact sharing was removed on purpose: there is no contact picker in this app
+  fun launchSelectContact(recipientId: RecipientId) = Unit
 
   fun launchGallery(recipientId: RecipientId, text: CharSequence?, isReply: Boolean) {
     mediaGalleryLauncher.launch(MediaSelectionInput(emptyList(), recipientId, text, isReply))
@@ -95,9 +69,8 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     mediaSelectionLauncher.launch(MediaSelectionInput(mediaList, recipientId, text))
   }
 
-  fun launchGifSearch(recipientId: RecipientId, text: CharSequence?) {
-    gifSearchLauncher.launch(GifSearchInput(recipientId, text))
-  }
+  // the GIF picker was removed on purpose: there is no GIF search in this app
+  fun launchGifSearch(recipientId: RecipientId, text: CharSequence?) = Unit
 
   fun launchSelectLocation(chatColors: ChatColors) {
     if (Permissions.hasAny(fragment.requireContext(), Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) {
@@ -165,67 +138,9 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
     }
   }
 
-  /**
-   * Always the new editor, whichever picker fed it. While [RemoteConfig.contactSharingV2] is off it
-   * leaves the Signal identity off new cards, so the old picker cannot share an ACI.
-   */
-  private object ContactShareEditor : ActivityResultContract<Pair<SharedContactSource, RecipientId>, List<Contact>>() {
-    override fun createIntent(context: Context, input: Pair<SharedContactSource, RecipientId>): Intent {
-      val (source, recipientId) = input
-      return ContactShareActivity.createShareIntent(context, source, recipientId)
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): List<Contact> {
-      return if (resultCode == Activity.RESULT_OK) {
-        intent?.let { IntentCompat.getParcelableArrayListExtra(intent, ContactShareActivity.KEY_CONTACTS, Contact::class.java) } ?: emptyList()
-      } else {
-        emptyList()
-      }
-    }
-  }
-
-  /** The system contact picker, still used while [RemoteConfig.contactSharingV2] is off. */
-  private object SystemSelectContact : ActivityResultContract<Unit, SharedContactSource?>() {
-    override fun createIntent(context: Context, input: Unit): Intent {
-      return Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI)
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): SharedContactSource? {
-      return if (resultCode == Activity.RESULT_OK) {
-        intent?.data?.let { SharedContactSource.AddressBook(it) }
-      } else {
-        null
-      }
-    }
-  }
-
-  private object SelectContact : ActivityResultContract<RecipientId, List<Contact>>() {
-    override fun createIntent(context: Context, input: RecipientId): Intent {
-      return ContactShareActivity.createSelectContactIntent(context, input)
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): List<Contact> {
-      return ContactShareEditor.parseResult(resultCode, intent)
-    }
-  }
-
-  private object GifSearch : ActivityResultContract<GifSearchInput, MediaSendActivityResult?>() {
-    override fun createIntent(context: Context, input: GifSearchInput): Intent {
-      return Intent(context, GiphyActivity::class.java).apply {
-        putExtra(GiphyActivity.EXTRA_RECIPIENT_ID, input.recipientId)
-        putExtra(GiphyActivity.EXTRA_TRANSPORT, MessageSendType.SignalMessageSendType)
-        putExtra(GiphyActivity.EXTRA_TEXT, input.text)
-      }
-    }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): MediaSendActivityResult? {
-      return if (resultCode == Activity.RESULT_OK) {
-        intent?.let { MediaSendActivityResult.fromData(intent) }
-      } else {
-        null
-      }
-    }
-  }
+  // The contact share and GIF search contracts lived here. Both screens are gone from this app,
+  // so the contracts that launched them are gone with them; the public methods above stay as
+  // no-ops so their call sites keep their shape.
 
   private object SelectLocation : ActivityResultContract<ChatColors, SelectLocationOutput?>() {
     override fun createIntent(context: Context, input: ChatColors): Intent {
@@ -270,7 +185,6 @@ class ConversationActivityResultContracts(private val fragment: Fragment, privat
 
   private data class MediaSelectionInput(val media: List<Media>, val recipientId: RecipientId, val text: CharSequence?, val isReply: Boolean = false)
 
-  private data class GifSearchInput(val recipientId: RecipientId, val text: CharSequence?)
 
   private data class SelectLocationOutput(val place: SignalPlace, val uri: Uri)
 

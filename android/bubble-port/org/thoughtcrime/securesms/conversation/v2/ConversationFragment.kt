@@ -213,12 +213,10 @@ import org.thoughtcrime.securesms.contacts.SystemContactUris
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey.RecipientSearchKey
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.contactshare.ContactUtil
-import org.thoughtcrime.securesms.contactshare.SharedContactDetailsActivityV2
 import org.thoughtcrime.securesms.contactshare.SharedContactSource
 import org.thoughtcrime.securesms.contactshare.resolveOrCreateSignalRecipient
 import org.thoughtcrime.securesms.conversation.AttachmentKeyboardButton
 import org.thoughtcrime.securesms.conversation.BadDecryptLearnMoreDialog
-import org.thoughtcrime.securesms.conversation.ConversationAdapter
 import org.thoughtcrime.securesms.conversation.ConversationArgs
 import org.thoughtcrime.securesms.conversation.ConversationBottomSheetCallback
 import org.thoughtcrime.securesms.conversation.ConversationData
@@ -255,9 +253,6 @@ import org.thoughtcrime.securesms.conversation.drafts.DraftViewModel
 import org.thoughtcrime.securesms.conversation.mutiselect.ConversationItemAnimator
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectItemDecoration
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectPart
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardBottomSheet
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragment
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragmentArgs
 import org.thoughtcrime.securesms.conversation.quotes.MessageQuotesBottomSheet
 import org.thoughtcrime.securesms.conversation.ui.edit.EditMessageHistoryDialog
 import org.thoughtcrime.securesms.conversation.ui.error.EnableCallNotificationSettingsDialog
@@ -299,11 +294,6 @@ import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelActivity
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
 import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
-import org.thoughtcrime.securesms.groups.ui.LeaveGroupDialog
-import org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity
-import org.thoughtcrime.securesms.groups.ui.invitesandrequests.invite.GroupLinkInviteFriendsBottomSheetDialogFragment
-import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupDescriptionDialog
-import org.thoughtcrime.securesms.groups.ui.migration.GroupsV1MigrationSuggestionsDialog
 import org.thoughtcrime.securesms.groups.v2.GroupAddMembersResult
 import org.thoughtcrime.securesms.groups.v2.GroupBlockJoinRequestResult
 import org.thoughtcrime.securesms.jobs.AttachmentBackfill
@@ -321,7 +311,6 @@ import org.thoughtcrime.securesms.main.MainNavigationEvents
 import org.thoughtcrime.securesms.main.MainNavigationViewModel
 import org.thoughtcrime.securesms.main.MainSnackbarHostKey
 import org.thoughtcrime.securesms.mediakeyboard.SignalMediaKeyboardRepository
-import org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity
 import org.thoughtcrime.securesms.mediapreview.MediaIntentFactory
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import org.thoughtcrime.securesms.mediaviewer.MediaViewerActivity
@@ -340,7 +329,6 @@ import org.thoughtcrime.securesms.mms.StickerSlide
 import org.thoughtcrime.securesms.mms.VideoSlide
 import org.thoughtcrime.securesms.nicknames.NicknameActivity
 import org.thoughtcrime.securesms.notifications.v2.ConversationId
-import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.polls.Poll
 import org.thoughtcrime.securesms.polls.PollOption
 import org.thoughtcrime.securesms.polls.PollRecord
@@ -367,7 +355,6 @@ import org.thoughtcrime.securesms.stickers.StickerLocator
 import org.thoughtcrime.securesms.stickers.StickerPackInstallEvent
 import org.thoughtcrime.securesms.stickers.StickerUrl
 import org.thoughtcrime.securesms.stickers.manage.StickerManagementRepository
-import org.thoughtcrime.securesms.stickers.manage.StickerManagementScreen
 import org.thoughtcrime.securesms.stickers.preview.StickerFavoriteRepository
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
 import org.thoughtcrime.securesms.util.BubbleUtil
@@ -437,7 +424,6 @@ class ConversationFragment :
   ConversationBottomSheetCallback,
   SafetyNumberBottomSheet.Callbacks,
   EnableCallNotificationSettingsDialog.Callback,
-  MultiselectForwardBottomSheet.Callback,
   DoubleTapEditEducationSheet.Callback,
   FragmentBackPressedInfoProvider {
 
@@ -829,7 +815,7 @@ class ConversationFragment :
       }
 
       MediaKeyboardAction.StickerManagementClicked -> {
-        StickerManagementScreen.show(this)
+        // The sticker management screen was removed on purpose: stickers are not part of this app.
         container.hideInput()
       }
 
@@ -847,17 +833,7 @@ class ConversationFragment :
       // message. A child of this fragment, as with sticker search.
       is MediaKeyboardAction.SendStickerPackClicked -> {
         container.onHostWindowShown()
-        MultiselectForwardFragment.showBottomSheet(
-          supportFragmentManager = childFragmentManager,
-          multiselectForwardFragmentArgs = MultiselectForwardFragmentArgs(
-            multiShareArgs = listOf(
-              MultiShareArgs.Builder()
-                .withDraftText(StickerUrl.createShareLink(action.packId, action.packKey))
-                .build()
-            ),
-            title = R.string.StickerManagement_share_sheet_title
-          )
-        )
+        // the forward sheet was removed on purpose: this app has one chat to send into
       }
 
       // The keyboard has already confirmed this with the user.
@@ -1282,7 +1258,7 @@ class ConversationFragment :
     if (args.isFirstTimeInSelfCreatedGroup) {
       conversationGroupViewModel.checkJustSelfInGroup().subscribeBy(
         onSuccess = {
-          GroupLinkInviteFriendsBottomSheetDialogFragment.show(childFragmentManager, it)
+          // the invite-friends screen was removed on purpose: groups are not in this app
         }
       ).addTo(disposables)
     }
@@ -1374,7 +1350,7 @@ class ConversationFragment :
 
   //region Fragment callbacks and listeners
 
-  override fun getConversationAdapterListener(): ConversationAdapter.ItemClickListener {
+  override fun getConversationAdapterListener(): ConversationAdapterV2.ItemClickListener {
     return adapter.clickListener
   }
 
@@ -1449,7 +1425,7 @@ class ConversationFragment :
   }
 
   override fun onStickerManagementClicked() {
-    StickerManagementScreen.show(this)
+    // The sticker management screen was removed on purpose: stickers are not part of this app.
     container.hideInput()
   }
 
@@ -1505,11 +1481,7 @@ class ConversationFragment :
     adapter.notifyDataSetChanged()
   }
 
-  override fun onFinishForwardAction() {
-    finishActionMode()
-  }
-
-  override fun onDismissForwardSheet() = Unit
+  // forwarding to another conversation was removed on purpose: this app has one chat
 
   override fun getFragmentBackPressedInfo(): Flow<FragmentBackPressedInfo> {
     return viewModel.backPressedState.map {
@@ -1819,9 +1791,7 @@ class ConversationFragment :
           context = requireContext(),
           groupJoinClickListener = conversationBannerListener::reviewJoinRequestsAction,
           onSuggestionAddMembers = {
-            conversationGroupViewModel.groupRecordSnapshot?.let { groupRecord ->
-              GroupsV1MigrationSuggestionsDialog.show(childFragmentManager, groupRecord.id.requireV2(), groupRecord.gv1MigrationSuggestions)
-            }
+            // the group migration suggestions sheet was removed on purpose
           },
           onSuggestionNoThanks = conversationGroupViewModel::onSuggestedMembersBannerDismissed,
           bubbleClickListener = conversationBannerListener::changeBubbleSettingAction
@@ -3626,9 +3596,7 @@ class ConversationFragment :
   private fun handleForwardMessageParts(messageParts: Set<MultiselectPart>) {
     inputPanel.clearQuote()
 
-    MultiselectForwardFragmentArgs.create(requireContext(), messageParts) { args ->
-      MultiselectForwardFragment.showBottomSheet(childFragmentManager, args)
-    }
+    // the forward sheet was removed on purpose: this app has one chat to send into
   }
 
   private fun handleSaveAttachment(record: MmsMessageRecord) {
@@ -3663,7 +3631,7 @@ class ConversationFragment :
       return
     }
     if (record.isPaymentNotification) {
-      startActivity(PaymentsActivity.navigateToPaymentDetails(requireContext(), payment.uuid))
+      // the payment details screen was removed on purpose
     }
   }
 
@@ -4144,7 +4112,7 @@ class ConversationFragment :
 
   // region Conversation Callbacks
 
-  private inner class ConversationItemClickListener : ConversationAdapter.ItemClickListener {
+  private inner class ConversationItemClickListener : ConversationAdapterV2.ItemClickListener {
     override fun onQuoteClicked(messageRecord: MmsMessageRecord) {
       val quote: Quote? = messageRecord.quote
       if (quote == null) {
@@ -4240,10 +4208,8 @@ class ConversationFragment :
     }
 
     override fun onSharedContactDetailsClicked(contact: Contact, avatarTransitionView: View) {
-      val activity = activity ?: return
-      ViewCompat.setTransitionName(avatarTransitionView, "avatar")
-      val bundle = ActivityOptionsCompat.makeSceneTransitionAnimation(activity, avatarTransitionView, "avatar").toBundle()
-      activity.startActivity(SharedContactDetailsActivityV2.getIntent(activity, contact), bundle)
+      // The shared contact details screen was removed on purpose: sharing a contact is not part of
+      // this app.
     }
 
     override fun onAddToContactsClicked(contact: Contact) {
@@ -4414,7 +4380,7 @@ class ConversationFragment :
     }
 
     override fun onGroupMigrationLearnMoreClicked(membershipChange: GroupMigrationMembershipChange) {
-      // The groups-v1 migration sheet was removed on purpose with the group screens.
+      // the group migration sheet was removed on purpose
     }
 
     override fun onChatSessionRefreshLearnMoreClicked() {
@@ -4487,7 +4453,7 @@ class ConversationFragment :
           .setPositiveButton(android.R.string.ok) { d, _ -> d.dismiss() }
           .show()
       } else {
-        GroupLinkInviteFriendsBottomSheetDialogFragment.show(requireActivity().supportFragmentManager, groupId)
+        // the invite-friends screen was removed on purpose: groups are not in this app
       }
     }
 
@@ -4509,7 +4475,7 @@ class ConversationFragment :
 
     override fun onViewGroupDescriptionChange(groupId: GroupId?, description: String, isMessageRequestAccepted: Boolean) {
       if (groupId != null) {
-        GroupDescriptionDialog.show(childFragmentManager, groupId, description, isMessageRequestAccepted)
+        // the group description dialog was removed on purpose
       }
     }
 
@@ -4584,7 +4550,7 @@ class ConversationFragment :
     }
 
     override fun onActivatePaymentsClicked() {
-      startActivity(Intent(requireContext(), PaymentsActivity::class.java))
+      // payments were removed on purpose
     }
 
     override fun onSendPaymentClicked(recipientId: RecipientId) {
@@ -4857,7 +4823,7 @@ class ConversationFragment :
     }
 
     override fun onShowGroupDescriptionClicked(groupName: String, description: String, shouldLinkifyWebLinks: Boolean) {
-      GroupDescriptionDialog.show(childFragmentManager, groupName, description, shouldLinkifyWebLinks)
+      // the group description dialog was removed on purpose
     }
 
     override fun onJoinCallLink(callLinkRootKey: CallLinkRootKey) {
@@ -5010,7 +4976,8 @@ class ConversationFragment :
     }
 
     override fun handleViewMedia() {
-      startActivity(MediaOverviewActivity.forThread(requireContext(), args.threadId))
+      // The media overview is deferred on purpose: it needs the media layer ported first
+      // (a single glide module and the generated database protos). Nothing opens here yet.
     }
 
     override fun handleAddShortcut() {
@@ -5067,10 +5034,7 @@ class ConversationFragment :
         return
       }
 
-      LeaveGroupDialog.handleLeavePushGroup(
-        requireActivity(),
-        recipient.requireGroupId().requirePush()
-      ) { requireActivity().finish() }
+      // the leave-group dialog was removed on purpose: groups are not in this app
     }
 
     override fun handleInviteLink() {
@@ -5353,17 +5317,12 @@ class ConversationFragment :
     }
 
     override fun reviewJoinRequestsAction() {
-      viewModel.recipientSnapshot?.let { recipient ->
-        val intent = ManagePendingAndRequestingMembersActivity.newIntent(requireContext(), recipient.requireGroupId().requireV2())
-        startActivity(intent)
-      }
+      // the join-request review screen was removed on purpose: groups are not in this app
     }
 
     override fun gv1SuggestionsAction(actionId: Int) {
       if (actionId == R.id.reminder_action_gv1_suggestion_add_members) {
-        conversationGroupViewModel.groupRecordSnapshot?.let { groupRecord ->
-          GroupsV1MigrationSuggestionsDialog.show(childFragmentManager, groupRecord.id.requireV2(), groupRecord.gv1MigrationSuggestions)
-        }
+        // the group migration suggestions sheet was removed on purpose
       } else if (actionId == R.id.reminder_action_gv1_suggestion_no_thanks) {
         conversationGroupViewModel.onSuggestedMembersBannerDismissed()
       }
