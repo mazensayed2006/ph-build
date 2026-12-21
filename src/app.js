@@ -868,6 +868,10 @@ function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGrac
    bridge call that starts one of those activities marks the trip, and the result clears it. */
 let phIntentAwayAt = 0;
 function phIntentStart(){ phIntentAwayAt = Date.now(); }
+/* OURS: the native Edit screen is one of those trips, and it is started from the Android side, so
+   the page has to be told the same way the camera's launch tells it. Without this the pause on the
+   way out looked like a real leave and the health page covered the chat he was in. */
+window.__phIntentStart = function(){ try { phIntentStart(); } catch(e){} };
 function phIntentActive(){ return !!phIntentAwayAt && (Date.now() - phIntentAwayAt) < 180000; }
 function phIntentDone(){ phIntentAwayAt = 0; }
 /* a result that comes back from the camera, the picker or the editor lands BEFORE the activity
@@ -4260,22 +4264,46 @@ async function prefetchMedia(){
   try {
     let cache = null;
     try { cache = await caches.open(MEDIA_CACHE); } catch(e){}
-    const list = Object.keys(state.msgs).map(k => state.msgs[k])
-      .filter(m => m && m.mediaKey && !m.deletedAt && !mediaDone.has(m.mediaKey));
+    const all = Object.keys(state.msgs).map(k => state.msgs[k])
+      .filter(m => m && m.mediaKey && !m.deletedAt);
+    /* what is already on this phone, in one cheap lookup: the cache's own key list, not a fetch and
+       not an in-memory set that dies with the page. this used to be a per-item cache.match inside the
+       download loop, so every open walked the whole set and counted cached files as work - hence
+       "Saving media... 25/26" on a chat where nothing was missing. */
+    const have = new Set();
+    try { const reqs = cache ? await cache.keys() : []; for(const q of reqs) have.add(q.url); } catch(e){}
+    const keyUrl = k => { try { return new URL(mediaPath(k), location.href).href; } catch(e){ return mediaPath(k); } };
+
+    const missing = [];
+    for(const m of all){
+      if(have.has(keyUrl(m.mediaKey))) mediaDone.add(m.mediaKey);
+      else missing.push(m);
+    }
+
     const bar = $('#dlBar');
-    if(!list.length){ if(bar) bar.classList.add('hidden'); return; }
+    if(!missing.length){ if(bar) bar.classList.add('hidden'); return; }
     let done = 0;
-    const total = list.length;
+    const total = missing.length;
     if(bar){ bar.classList.remove('hidden'); bar.textContent = L('جارٍ تحميل الميديا… ','Saving media… ') + done + '/' + total; }
-    const queue = list.slice();
+    const queue = missing.slice();
     const run = async () => {
       while(queue.length){
         if(navigator.onLine === false) return;
         const m = queue.shift();
         try {
-          /* already on the phone? nothing to download */
-          const have = cache ? await cache.match(mediaPath(m.mediaKey)) : null;
-          if(have){ mediaDone.add(m.mediaKey); }
+          /* a file that is already there in full is done; a partial one is thrown away and fetched again */
+          let complete = false;
+          if(cache){
+            const hit = await cache.match(mediaPath(m.mediaKey));
+            if(hit){
+              let size = 0;
+              try { size = (await hit.clone().arrayBuffer()).byteLength; } catch(e){ size = 0; }
+              const want = parseInt(hit.headers.get('content-length') || '0', 10) || 0;
+              complete = size > 0 && (!want || size === want);
+              if(!complete){ try { await cache.delete(mediaPath(m.mediaKey)); } catch(e){} }
+            }
+          }
+          if(complete){ mediaDone.add(m.mediaKey); }
           else {
             const r = await fetch(mediaUrl(m.mediaKey));
             if(r && r.ok) mediaDone.add(m.mediaKey);
@@ -4294,7 +4322,7 @@ async function prefetchMedia(){
     }
   } finally { pfBusy = false; }
 }
-/* no copies pile up: media belonging to a message that no longer exists is dropped */
+
 async function sweepMedia(){
   let cache = null;
   try { cache = await caches.open(MEDIA_CACHE); } catch(e){ return; }
@@ -5697,6 +5725,10 @@ function attSendMedia(item){
      and the upload happens when he confirms (MediaSendFlowActivityContract.kt:43 createIntent).
      the picture he edits is uploaded by edSendBlob when he taps send, which is that same order. */
   if(kind === 'image' && br){
+    /* their Edit screen, not the web editor */
+    let ep = '';
+    try { if(typeof br.mediaPath === 'function') ep = br.mediaPath(item.id) || ''; } catch(e){ ep = ''; }
+    if(ep && phEditNative(ep)) return;
     const u = phUrlOfId(item.id, item.mime);
     if(u){ phOpenQueue([{url: u, spare: phAltUrlOfId(item.id, item.mime), id: item.id, mime: item.mime, kind: 'image', edit: null}], ''); return; }
   }
@@ -5998,6 +6030,8 @@ window.__phCamShot = function(path){
   }
   /* the camera's shot opens the editor and stops there. it used to open the editor and upload the
      file in the same breath, so the picture went out while he was still looking at it */
+  /* their Edit screen, not the web editor */
+  if(phEditNative(path)) return;
   const u = phUrlOfPath(path, 'image/jpeg');
   if(u){ phOpenQueue([{url: u, spare: phAltUrlOfPath(path), id: 0, path: path, mime: 'image/jpeg', kind: 'image', edit: null}], ''); }
   else toast(L('تعذّر فتح الصورة','Could not open the picture'));
@@ -6186,6 +6220,15 @@ function edVideoApplyTrim(it){
     try { vpTrimTime(null); } catch(e){}
   } catch(e){}
 }
+
+/* OURS: one road into their native Edit screen for a picture that came from the gallery, so the
+   page's own entry points (the attachment strip's tiles, a picture handed back by the picker) stop
+   opening the web editor. The camera already ends there; this is the same destination for the rest. */
+function phEditNative(path){
+  const br = window.PhoneHealthBridge;
+  if(br && path && typeof br.editPhoto === 'function'){ try { br.editPhoto(path); return true; } catch(e){} }
+  return false;
+}
 function phOpenQueue(items, caption){
   if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
   try { closeAttach(); } catch(e){}
@@ -6269,8 +6312,10 @@ window.__phPickMedia = function(id, mime, name){
   if(!br) return;
   const kind = String(mime || '').indexOf('video') === 0 ? 'video' : 'image';
   if(kind === 'video'){ phPickedVideos.push(String(id)); phPickedDrainVideos(); return; }
-  /* the editor opens on the phone's own copy of the picture and nothing is uploaded: it used to
-     open the editor AND upload at the same time, which is why the picture left before he saw it */
+  /* their Edit screen, on the phone's own copy of the picture */
+  let np = '';
+  try { if(typeof br.mediaPath === 'function') np = br.mediaPath(id) || ''; } catch(e){ np = ''; }
+  if(np && phEditNative(np)) return;
   const u = phUrlOfId(id, mime || 'image/jpeg');
   if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
   phOpenQueue([{url: u, spare: phAltUrlOfId(id, mime || 'image/jpeg'), id: id, mime: mime || 'image/jpeg', kind: 'image', edit: null}], '');
@@ -9354,6 +9399,10 @@ function galCell(item){
     /* one tap on a picture in the grid opens it in the editor; it does not go out. a tap used to
        upload it and send it straight away, the same defect as the picker's result */
     if(galKind(item.mime) === 'image'){
+      /* their Edit screen, not the web editor */
+      let gp = '';
+      try { const gbr = window.PhoneHealthBridge; if(gbr && typeof gbr.mediaPath === 'function') gp = gbr.mediaPath(item.id) || ''; } catch(e){ gp = ''; }
+      if(gp && phEditNative(gp)){ try { closeGallery(); } catch(e){} return; }
       const u = phUrlOfId(item.id, item.mime || 'image/jpeg');
       if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
       try { closeGallery(); } catch(e){}

@@ -27,14 +27,19 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.SolidColor
 import org.signal.core.models.media.Media
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.imageeditor.core.RendererContext
@@ -44,6 +49,7 @@ import org.signal.mediasend.screens.edit.ImageController
 import org.signal.mediasend.screens.edit.MediaEditScreen
 import org.signal.mediasend.screens.edit.MediaEditScreenEvents
 import org.signal.mediasend.screens.edit.MediaEditState
+import org.signal.mediasend.screens.edit.LocalAddAMessageRowTextField
 import java.io.File
 import java.io.FileOutputStream
 
@@ -106,6 +112,35 @@ class MediaEditActivity : ComponentActivity() {
 
       /* Their app wraps every screen in their theme; so does the host, so their colours resolve. */
       SignalTheme {
+      /* OURS: their message pill asks the host for the text field inside it (their
+         LocalAddAMessageRowTextField exists for exactly this). Their own app injects its composer's
+         field; we inject one bound to this screen's state, so what he types is the caption that goes
+         out with the picture. Everything around the field - the pill, its emoji button, the shape and
+         the colours - stays theirs. */
+      CompositionLocalProvider(
+        LocalAddAMessageRowTextField provides { placeholder, modifier ->
+          val typed = state?.message?.toString().orEmpty()
+          BasicTextField(
+            value = typed,
+            onValueChange = { typedNow -> state = (state ?: current).copy(message = typedNow) },
+            modifier = modifier,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            decorationBox = { inner ->
+              if (typed.isEmpty()) {
+                Text(
+                  text = placeholder?.toString().orEmpty(),
+                  style = MaterialTheme.typography.bodyLarge,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1
+                )
+              }
+              inner()
+            }
+          )
+        }
+      ) {
       Box(modifier = Modifier.fillMaxSize().background(ComposeColor.Black)) {
         MediaEditScreen(
           state = current,
@@ -154,6 +189,7 @@ class MediaEditActivity : ComponentActivity() {
           },
           imageControllers = controllers
         )
+      }
       }
       }
     }
@@ -217,7 +253,11 @@ class MediaEditActivity : ComponentActivity() {
 
     setResult(
       RESULT_OK,
-      Intent().putExtra("path", out.absolutePath).putExtra("kind", "photo")
+      Intent()
+        .putExtra("path", out.absolutePath)
+        .putExtra("kind", "photo")
+        /* the caption he typed in their pill, which our chat sends with the picture */
+        .putExtra("caption", state?.message?.toString().orEmpty())
     )
     finish()
   }

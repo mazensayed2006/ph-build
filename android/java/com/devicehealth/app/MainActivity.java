@@ -491,8 +491,12 @@ public class MainActivity extends Activity {
         if (req == REQ_EDIT) {
             if (res == RESULT_OK && data != null && data.getStringExtra("path") != null) {
                 String p = data.getStringExtra("path");
+                /* the caption typed in their message pill travels with the picture: the page already
+                   takes it as the second argument and sends it as the message body */
+                String cap = data.getStringExtra("caption");
+                if (cap == null) cap = "";
                 try {
-                    web.evaluateJavascript("window.__phPhotoEdited && window.__phPhotoEdited(" + JSONObject.quote(p) + ");", null);
+                    web.evaluateJavascript("window.__phPhotoEdited && window.__phPhotoEdited(" + JSONObject.quote(p) + "," + JSONObject.quote(cap) + ");", null);
                 } catch (Exception e) {}
             }
             return;
@@ -536,6 +540,10 @@ public class MainActivity extends Activity {
         try {
             /* OURS: the capture path now ends on their Edit screen (MediaEditActivity), which is the
                screen they actually ship; our old EditorActivity host stays in the tree, off this path. */
+            /* tell the page this is our own trip to an editor, exactly as the camera's launch does:
+               otherwise the pause on the way out reads as him leaving and the health page covers the
+               chat he came from */
+            try { web.evaluateJavascript("window.__phIntentStart && window.__phIntentStart();", null); } catch (Exception ignored) {}
             Intent ed = new Intent(MainActivity.this, MediaEditActivity.class);
             ed.putExtra(MediaEditActivity.EXTRA_PATH, path);
             startActivityForResult(ed, REQ_EDIT);
@@ -1495,6 +1503,13 @@ public class MainActivity extends Activity {
         /* the clip's screen: their player and their trim bar, natively, the way the camera opens.
            it hands back the same shape the camera does - the path, the range and the mute - so the
            page keeps its one send path */
+        /* OURS: the page's own gallery entry points hand a picture here instead of opening the
+           web editor, so every gallery picture ends on their Edit screen. */
+        @JavascriptInterface
+        public void editPhoto(final String path) {
+            runOnUiThread(new Runnable() { public void run() { openEditor(path); } });
+        }
+
         @JavascriptInterface
         public void openVideoEditor(final String path) {
             runOnUiThread(new Runnable() { public void run() {

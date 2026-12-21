@@ -50,9 +50,6 @@ private val NextButtonSize = 40.dp
  */
 private val InputBarHeight = 44.dp
 
-/* OURS: see the guard around the message pill in AddAMessageRow below. */
-private const val SHOW_MESSAGE_PILL = false
-
 /**
  * Because we need to be able to support stuff like mentions, styled text, and custom emoji, we need to allow
  * the users of this feature to inject their own text-field.
@@ -91,10 +88,6 @@ fun AddAMessageRow(
     verticalAlignment = Alignment.CenterVertically,
     modifier = modifier
   ) {
-    /* OURS: our chat owns the caption, the emoji keyboard and view-once, so their pill has no
-       way to report anything here. Their row is asked for its Next button alone; the pill comes back
-       the moment the chat side can carry a caption. */
-    if (SHOW_MESSAGE_PILL) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
       modifier = Modifier
@@ -153,7 +146,6 @@ fun AddAMessageRow(
       }
     }
 
-    }
     Box {
       val scheduleSendMenuController = remember { DropdownMenus.MenuController() }
 
