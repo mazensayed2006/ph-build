@@ -312,132 +312,6 @@ function paintProfTab(){
   pump();
 }
 
-/* ---------- the full media screen ----------
-   theirs is mediaoverview/v2/MediaOverviewActivity: back and title, the five tabs with the
-   underline on the active one, the sort control with its direction arrow and the layout toggle,
-   and the items grouped under day headings. it is the screen "مشاهدة الكل" lands on, and it reads
-   the same index the profile tabs already keep on the phone. */
-let mediaTab = 'media';
-let mediaNewestFirst = true;
-let mediaGrid = true;
-function mediaDayLabel(at){
-  const d = new Date(at || 0), now = new Date();
-  const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(now) - day(d)) / 86400000);
-  if(diff <= 0) return L('اليوم','Today');
-  if(diff === 1) return L('إمبارح','Yesterday');
-  try { return d.toLocaleDateString(LOCALE, {day: 'numeric', month: 'long', year: 'numeric'}); } catch(e){ return d.toDateString(); }
-}
-function mediaAudio(){
-  /* a clip's sound is not a voice note, so only audio/* is in the audio tab */
-  return (profItems.media || []).filter(it => String(it.mediaType || '').startsWith('audio/'));
-}
-function mediaAll(){
-  /* audio already lives inside media, so the all tab is media + files + links, each item once */
-  const seen = {}, all = [];
-  ['media', 'files', 'links'].forEach(k => (profItems[k] || []).forEach(it => {
-    const key = k + '|' + (it.id || 0) + '|' + (it.url || it.mediaKey || '');
-    if(seen[key]) return;
-    seen[key] = 1;
-    all.push(Object.assign({kind: k}, it));
-  }));
-  return all;
-}
-function mediaList(){
-  if(mediaTab === 'audio') return mediaAudio();
-  if(mediaTab === 'all') return mediaAll();
-  return profItems[mediaTab] || [];
-}
-function openMediaScreen(tab){
-  /* it opens the way theirs does: the tab he came from, newest first, in the grid */
-  if(tab){ mediaTab = tab; mediaNewestFirst = true; mediaGrid = true; }
-  show('media');
-  paintMediaScreen();
-}
-function paintMediaScreen(){
-  const box = $('#mediaBody'); if(!box) return;
-  document.querySelectorAll('#mediaTabs .mtab').forEach(b => b.classList.toggle('on', b.dataset.tab === mediaTab));
-  const st = $('#mediaSortTxt'); if(st) st.textContent = mediaNewestFirst ? L('الأحدث','Newest') : L('الأقدم','Oldest');
-  const sb = $('#mediaSort'); if(sb) sb.classList.toggle('up', !mediaNewestFirst);
-  const lb = $('#mediaLayout'); if(lb) lb.classList.toggle('list', !mediaGrid);
-  box.innerHTML = '';
-  const list = mediaList().slice().sort((a, b) => mediaNewestFirst ? (b.at || 0) - (a.at || 0) : (a.at || 0) - (b.at || 0));
-  const empty = $('#mediaEmpty'); if(empty) empty.classList.toggle('hidden', list.length > 0);
-  if(!list.length) return;
-  /* one block per day, in the order the sort asks for */
-  const groups = [];
-  list.forEach(it => {
-    const k = mediaDayLabel(it.at || 0);
-    if(!groups.length || groups[groups.length - 1].k !== k) groups.push({k: k, items: []});
-    groups[groups.length - 1].items.push(it);
-  });
-  groups.forEach(gr => {
-    const head = document.createElement('div'); head.className = 'mday'; head.textContent = gr.k;
-    box.appendChild(head);
-    if(mediaGrid){
-      const grid = document.createElement('div'); grid.className = 'mgrid';
-      gr.items.forEach(it => {
-        const cell = document.createElement('button'); cell.className = 'mcell';
-        const isVid = String(it.mediaType || '').startsWith('video/');
-        const isImg = String(it.mediaType || '').startsWith('image/');
-        const isAud = String(it.mediaType || '').startsWith('audio/');
-        if(isImg || isVid){
-          const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
-          img.src = '/api/media/' + encodeURIComponent(it.mediaKey || '') + '?t=' + encodeURIComponent(state.token || '');
-          cell.appendChild(img);
-          if(isVid){ const pl = document.createElement('span'); pl.className = 'mplay'; pl.textContent = '▶'; cell.appendChild(pl); }
-        } else {
-          const ic = document.createElement('span'); ic.textContent = isAud ? '♪' : '📄'; cell.appendChild(ic);
-        }
-        cell.addEventListener('click', () => { try { mediaOpen(it); } catch(e){} });
-        grid.appendChild(cell);
-      });
-      box.appendChild(grid);
-    } else {
-      const rows = document.createElement('div'); rows.className = 'mlist';
-      gr.items.forEach(it => {
-        const row = document.createElement('button'); row.className = 'mrow';
-        const th = document.createElement('span'); th.className = 'mthumb';
-        const t = String(it.mediaType || '');
-        if(t.startsWith('image/') || t.startsWith('video/')){
-          const img = document.createElement('img'); img.loading = 'lazy'; img.alt = '';
-          img.src = '/api/media/' + encodeURIComponent(it.mediaKey || '') + '?t=' + encodeURIComponent(state.token || '');
-          th.appendChild(img);
-        } else { th.textContent = t.startsWith('audio/') ? '♪' : '📄'; }
-        const nm = document.createElement('span'); nm.className = 'mname';
-        nm.textContent = it.url ? it.url : (it.body || mediaName({mediaType: t, createdAt: it.at}));
-        const meta = document.createElement('span'); meta.className = 'mmeta';
-        try { meta.textContent = new Date(it.at || 0).toLocaleTimeString(LOCALE, {hour: '2-digit', minute: '2-digit', hour12: true}); } catch(e){}
-        row.appendChild(th); row.appendChild(nm); row.appendChild(meta);
-        row.addEventListener('click', () => { try { mediaOpen(it); } catch(e){} });
-        rows.appendChild(row);
-      });
-      box.appendChild(rows);
-    }
-  });
-}
-/* a tap opens the thing itself: a picture or a clip in the viewer, a file or a link outside, a
-   voice note plays where it is */
-function mediaOpen(it){
-  if(it && it.url){ openExternal(it.url); return; }
-  if(it && String(it.mediaType || '').startsWith('audio/')){ mediaPlay(it); return; }
-  try { openViewer(it); } catch(e){}
-}
-function mediaPlay(it){
-  try {
-    const a = new Audio('/api/media/' + encodeURIComponent(it.mediaKey || '') + '?t=' + encodeURIComponent(state.token || ''));
-    a.play().catch(() => toast(L('تعذّر تشغيل التسجيل','Could not play the recording')));
-  } catch(e){}
-}
-$('#mediaBack').addEventListener('click', () => { try { show('profile'); } catch(e){} });
-$('#mediaTabs').addEventListener('click', e => {
-  const b = e.target.closest('.mtab'); if(!b) return;
-  mediaTab = b.dataset.tab;
-  paintMediaScreen();
-});
-$('#mediaSort').addEventListener('click', () => { mediaNewestFirst = !mediaNewestFirst; paintMediaScreen(); });
-$('#mediaLayout').addEventListener('click', () => { mediaGrid = !mediaGrid; paintMediaScreen(); });
-
 /* saving is explicit: nothing reaches the gallery or Downloads until the user taps حفظ */
 function mediaName(m){
   const t = String((m && m.mediaType) || '');
@@ -1187,7 +1061,7 @@ try {
   document.querySelectorAll('.sheet').forEach(el => sheetObs.observe(el, {attributes: true, attributeFilter: ['class']}));
 } catch(e){}
 
-const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile', media:'#scrMedia' };
+const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile' };
 /* a real back stack: Profile -> the chat it came from -> the health screen -> out of the app */
 const navStack = [];
 let navSilent = false;
@@ -9476,10 +9350,6 @@ $('#viewerSave').addEventListener('click', () => { if(viewerMsg) saveMediaItem(v
 })();
 $('#viewer').addEventListener('click', e => { if(e.target.id === 'viewer') closeViewer(); });
 $('#profSafetyRow') && $('#profSafetyRow').addEventListener('click', () => { try { safetyOpen(); } catch(e){} });
-/* their "See all" under the shared media strip opens the full media screen on the tab he is on */
-$('#profSeeAll') && $('#profSeeAll').addEventListener('click', () => {
-  try { openMediaScreen(profTab === 'media' ? 'media' : (profTab || 'media')); } catch(e){}
-});
 const profOpenFromHeader = () => { try { openProfile(); } catch(e){} };
 const ctw = $('#chatTitleWrap'); if(ctw) ctw.addEventListener('click', profOpenFromHeader);
 const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', profOpenFromHeader);
