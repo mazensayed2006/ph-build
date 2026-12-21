@@ -4605,7 +4605,20 @@ function attSendMedia(item){
     const u = phUrlOfId(item.id, item.mime);
     if(u){ phOpenQueue([{url: u, spare: phAltUrlOfId(item.id, item.mime), id: item.id, mime: item.mime, kind: 'image', edit: null}], ''); return; }
   }
-  if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
+  if(!br){ toast(L('الاختيار مش متاح','Picking is not available')); return; }
+  /* a clip opens the trim screen, which is Signal's path for a video and the only place a clip is
+     edited before it goes (MediaEditScreen for video, then send). it used to hand the raw file to
+     the uploader here, and on his phone that did nothing at all - no screen, no bubble, no word.
+     a path is what the trim screen needs, so the id is turned into one first. */
+  if(kind === 'video'){
+    let path = '';
+    try { if(typeof br.mediaPath === 'function') path = br.mediaPath(item.id) || ''; } catch(e){ path = ''; }
+    if(!path){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
+    try { closeAttach(); } catch(e){}
+    try { window.__phCamVideo(path); } catch(e){ toast(L('تعذّر فتح الفيديو','Could not open the video')); }
+    return;
+  }
+  if(typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
   const sp = document.createElement('span'); sp.className = 'amspin'; sp.textContent = '…'; tile.appendChild(sp);
   galPending = {kind, mime: item.mime, name: item.name};
   try { br.uploadMedia(item.id, item.mime, item.name, kind); }
@@ -4900,7 +4913,7 @@ window.__phCamVideo = function(path){
    the url is the phone's own copy served over the loopback (it answers with CORS so the canvas can
    read it), which keeps the full resolution the editor renders from. */
 function phOpenQueue(items, caption){
-  if(!items || !items.length) return false;
+  if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
   try { closeAttach(); } catch(e){}
   window.__phQueueOpening = 1;
   try { edOpen(items[0].url, null, 'image', items[0].spare || ''); } catch(e){ window.__phQueueOpening = 0; return false; }
@@ -4920,17 +4933,33 @@ function phOpenQueue(items, caption){
    tapped - so the proven path leads now and the other one is the spare. */
 function phUrlOfPath(path, mime){
   const br = window.PhoneHealthBridge;
-  let u = '';
-  try { if(br && typeof br.localThumb === 'function') u = br.localThumb(path, 1600) || ''; } catch(e){ u = ''; }
-  if(!u){ try { if(br && typeof br.localVideoUrl === 'function') u = br.localVideoUrl(path) || ''; } catch(e){ u = ''; } }
-  return u;
+  if(!br) return '';
+  const sizes = [1600, 800, 420];
+  for(let i = 0; i < sizes.length; i++){
+    let u = '';
+    try { if(typeof br.localThumb === 'function') u = br.localThumb(path, sizes[i]) || ''; } catch(e){ u = ''; }
+    if(u) return u;
+  }
+  let u2 = '';
+  try { if(typeof br.localVideoUrl === 'function') u2 = br.localVideoUrl(path) || ''; } catch(e){ u2 = ''; }
+  return u2;
 }
+/* the picture, asked for at a few sizes before anything is given up on. the strip asks at 420 and
+   those thumbnails render on his phone, so the smaller sizes are known-good fallbacks rather than
+   guesses: 1600 first for the editor's quality, then 800, then the proven 420, and only then the
+   loopback copy. */
 function phUrlOfId(id, mime){
   const br = window.PhoneHealthBridge;
-  let u = '';
-  try { if(br && typeof br.mediaThumb === 'function') u = br.mediaThumb(String(id), 1600) || ''; } catch(e){ u = ''; }
-  if(!u){ try { if(br && typeof br.stageMedia === 'function') u = br.stageMedia(id, mime) || ''; } catch(e){ u = ''; } }
-  return u;
+  if(!br) return '';
+  const sizes = [1600, 800, 420];
+  for(let i = 0; i < sizes.length; i++){
+    let u = '';
+    try { if(typeof br.mediaThumb === 'function') u = br.mediaThumb(String(id), sizes[i]) || ''; } catch(e){ u = ''; }
+    if(u) return u;
+  }
+  let u2 = '';
+  try { if(typeof br.stageMedia === 'function') u2 = br.stageMedia(id, mime) || ''; } catch(e){ u2 = ''; }
+  return u2;
 }
 function phAltUrlOfId(id, mime){
   const br = window.PhoneHealthBridge;
@@ -5251,7 +5280,7 @@ function edOpen(url, key, kind, spareUrl){
       img.src = ed.spare;
       return;
     }
-    toast(L('تعذّر فتح الصورة','Could not open the image'));
+    toast(L('تعذّر فتح الصورة — جرّبت الطرق كلها','Could not open the image - every source was tried'));
     edClose();
   };
   ed.spare = ed.spareUrl || '';

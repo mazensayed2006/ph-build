@@ -1358,6 +1358,25 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return ""; }
         }
 
+        /* the real file behind a media-store id, for the flows that work on a path (the trim screen).
+           when the row has no usable path the file is copied into the cache and that copy is handed
+           back, so a video picked from the strip always has somewhere to open from. */
+        @JavascriptInterface
+        public String mediaPath(final long id) {
+            try {
+                Uri files = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id);
+                String p = pathOf(files);
+                if (p != null) {
+                    java.io.File f = new java.io.File(p);
+                    if (f.exists() && f.canRead() && f.length() > 0) return p;
+                }
+                String mime = null;
+                try { mime = getContentResolver().getType(files); } catch (Throwable t) {}
+                String cp = copyToCache(files, mime != null && mime.startsWith("video") ? ".mp4" : ".jpg");
+                return cp == null ? "" : cp;
+            } catch (Throwable t) { return ""; }
+        }
+
         @JavascriptInterface
         public String localVideoUrl(String path) {
             try {
