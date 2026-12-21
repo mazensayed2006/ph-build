@@ -1574,6 +1574,25 @@ function syncJumpBtn(){
   if(!b || !l) return;
   const away = (l.scrollHeight - l.scrollTop - l.clientHeight) > 140;
   b.classList.toggle('hidden', !away);
+  /* their control carries the number of messages still below it
+     (ConversationScrollToView.setUnreadCount, ConversationScrollButtonState.unreadCount) */
+  const cnt = b.querySelector('.jcount');
+  if(cnt){
+    let n = 0;
+    if(away){
+      const box = l.getBoundingClientRect();
+      l.querySelectorAll('.msg.them').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if(r.top >= box.bottom - 4) n++;
+      });
+    }
+    cnt.textContent = n > 999 ? '999+' : String(n);
+    cnt.classList.toggle('hidden', n === 0);
+  }
+  /* and their 2dp divider above the input panel appears once the list is off the bottom
+     (v2_conversation_fragment.xml compose_divider) */
+  const dv = $('#composeDivider');
+  if(dv) dv.classList.toggle('on', (l.scrollHeight - l.scrollTop - l.clientHeight) > 2);
 }
 (() => {
   const b = $('#jumpBtn'), l = $('#msgList');
