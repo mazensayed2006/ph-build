@@ -534,6 +534,14 @@ public class MainActivity extends Activity {
     private void openEditor(String path) {
         if (path == null || path.length() == 0) return;
         try {
+            /* OURS: the capture path now ends on their Edit screen (MediaEditActivity), which is the
+               screen they actually ship; our old EditorActivity host stays in the tree, off this path. */
+            Intent ed = new Intent(MainActivity.this, MediaEditActivity.class);
+            ed.putExtra(MediaEditActivity.EXTRA_PATH, path);
+            startActivityForResult(ed, REQ_EDIT);
+        } catch (android.content.ActivityNotFoundException notFound) {
+            /* OURS: never leave him with nothing. If their screen cannot be launched, the old editor
+               still opens, so a picture always has somewhere to go. */
             Intent ed = new Intent(MainActivity.this, EditorActivity.class);
             ed.putExtra(EditorActivity.EXTRA_PATH, path);
             startActivityForResult(ed, REQ_EDIT);
