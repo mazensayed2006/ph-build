@@ -64,10 +64,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
-    kotlinOptions {
-        jvmTarget = '21'
-        freeCompilerArgs += ['-Xjvm-default=all']
-    }
 
     packaging {
         resources {
@@ -81,6 +77,16 @@ android {
     }
 
     lint { abortOnError false; checkReleaseBuilds false }
+}
+
+/* AGP 9 has Kotlin built in: the compiler options live on the project's kotlin extension, not on
+   android{}. their interfaces are compiled with default methods and no compatibility bridges
+   (-Xjvm-default=all in their build, -jvm-default=no-compatibility in this Kotlin). */
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        freeCompilerArgs.add('-jvm-default=no-compatibility')
+    }
 }
 
 dependencies {
