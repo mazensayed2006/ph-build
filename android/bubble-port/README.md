@@ -66,7 +66,9 @@ modules are taken as modules rather than as files.
 ## What the merge needs
 
 - `app/build.gradle`: `../bubble-port` in `java.srcDirs` and `kotlin.srcDirs`,
-  `../bubble-res` in `res.srcDirs`.
+  `../bubble-res` in `res.srcDirs`. Wire `bubble-res` together with `avatar-res`:
+  38 of the drawables the bubble layouts name live in `avatar-res` now, because
+  this port dropped every resource another res directory already carried.
 - Their store layer compiling on main, and their modules included.
 - Third-party dependencies their code names: kotlinx-coroutines,
   kotlinx-collections-immutable, kotlinx-serialization and parcelize, arrow-core,
