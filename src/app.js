@@ -2424,7 +2424,9 @@ const TICK_SVG = {
     /* their sending ring, turning like theirs does (DeliveryStatusView.startRotation) */
     const k = document.createElement('span');
     k.className = 'tick pend';
-    k.innerHTML = '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span>';
+    /* the ring is the blue theme's (their glyph); the green theme keeps exactly what it showed
+       before this change - the plain circle character - so nothing of the green indicator moved. */
+    k.innerHTML = '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span><span class="tk-b pendchar">\u25CB</span>';
     k.setAttribute('role','img');
     k.setAttribute('aria-label', L('بيتبعت','Sending'));
     t.appendChild(k);
