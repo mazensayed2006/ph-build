@@ -2442,6 +2442,34 @@
     <integer name="mtrl_view_visible">0</integer>
     <integer name="show_password_duration">200</integer>
     <integer name="status_bar_notification_info_maxnum">999</integer>
+    <plurals name="MediaEditScreen__document">
+        <item quantity="one">%1$d Document</item>
+        <item quantity="other">%1$d Documents</item>
+    </plurals>
+    <plurals name="MediaEditScreen__gif">
+        <item quantity="one">%1$d GIF</item>
+        <item quantity="other">%1$d GIFs</item>
+    </plurals>
+    <plurals name="MediaEditScreen__item">
+        <item quantity="one">%1$d Item</item>
+        <item quantity="other">%1$d Items</item>
+    </plurals>
+    <plurals name="MediaEditScreen__photo">
+        <item quantity="one">%1$d Photo</item>
+        <item quantity="other">%1$d Photos</item>
+    </plurals>
+    <plurals name="MediaEditScreen__video">
+        <item quantity="one">%1$d Video</item>
+        <item quantity="other">%1$d Videos</item>
+    </plurals>
+    <plurals name="MediaReviewFragment__items_set_to_high_quality">
+    <item quantity="one">%1$d item set to high quality</item>
+    <item quantity="other">%1$d items set to high quality</item>
+  </plurals>
+    <plurals name="MediaReviewFragment__items_set_to_standard_quality">
+    <item quantity="one">%d item set to standard quality</item>
+    <item quantity="other">%d items set to standard quality</item>
+  </plurals>
     <plurals name="exo_controls_fastforward_by_amount_description">
     <item quantity="one">Fast forward <ns1:g example="1" id="fastforward_amount">%d</ns1:g> second</item>
     <item quantity="other">Fast forward <ns1:g example="30" id="fastforward_amount">%d</ns1:g> seconds</item>
@@ -2474,7 +2502,38 @@
     <item quantity="one"><ns1:g id="count">%d</ns1:g> new notification</item>
     <item quantity="other"><ns1:g id="count">%d</ns1:g> new notifications</item>
   </plurals>
+    <string name="AddAMessageRow__add_a_message">Add a message</string>
+    <string name="AddAMessageRow__add_a_reply">Add a reply</string>
+    <string name="AddAMessageRow__message">Message</string>
+    <string name="AddAMessageRow__next">Next</string>
+    <string name="AddAMessageRow__open_emoji_keyboard">Open emoji keyboard</string>
+    <string name="AddAMessageRow__schedule_send">Schedule send</string>
+    <string name="AddAMessageRow__send">Send</string>
+    <string name="AddAMessageRow__toggle_view_once">Toggle view once</string>
+    <string name="AddAMessageRow__view_once_media">View once media</string>
     <string name="Banners__not_now">Not now</string>
+    <string name="BlurFacesBar__blur_faces">Blur faces</string>
+    <string name="CameraFragment__video_recording_is_not_supported_on_your_device">Video recording is not supported on your device</string>
+    <string name="CameraXFragment_allow_access">Allow access</string>
+    <string name="CameraXFragment_allow_access_camera">Allow access to your camera</string>
+    <string name="CameraXFragment_allow_access_camera_microphone">Allow access to your camera and microphone</string>
+    <string name="CameraXFragment_allow_access_microphone">Allow access to your microphone</string>
+    <string name="CameraXFragment_multi_capture">Multi-capture</string>
+    <string name="CameraXFragment_paused">Paused</string>
+    <string name="CameraXFragment_photo_capture_failed">Failed to capture photo. Please try again.</string>
+    <string name="CameraXFragment_photo_processing_failed">Failed to process photo. Please try again.</string>
+    <string name="CameraXFragment_signal_needs_camera_access_capture_photos">Signal needs camera access to capture photos</string>
+    <string name="CameraXFragment_signal_needs_camera_access_scan_qr_code">Signal needs camera access to scan QR codes</string>
+    <string name="CameraXFragment_signal_needs_microphone_access_video">Signal needs microphone access to capture video</string>
+    <string name="CameraXFragment_signal_needs_the_recording_permissions_to_capture_video">Signal needs microphone permissions to record videos, but they have been denied. Please continue to app settings, select \"Permissions\", and enable \"Microphone\" and \"Camera\".</string>
+    <string name="CameraXFragment_to_capture_photos">To capture photos in Signal:</string>
+    <string name="CameraXFragment_to_capture_photos_and_video_allow_camera">To capture photos and video, allow Signal access to the camera.</string>
+    <string name="CameraXFragment_to_capture_photos_and_video_allow_camera_microphone">To capture photos and video, allow Signal access to the camera and microphone.</string>
+    <string name="CameraXFragment_to_capture_photos_videos">To capture photos and videos in Signal:</string>
+    <string name="CameraXFragment_to_capture_videos">To capture videos with sound:</string>
+    <string name="CameraXFragment_to_capture_videos_with_sound">To capture videos with sound, allow Signal access to your microphone.</string>
+    <string name="CameraXFragment_to_scan_qr_code_allow_camera">To scan a QR code, allow Signal access to the camera.</string>
+    <string name="CameraXFragment_to_scan_qr_codes">To scan QR codes:</string>
     <string name="Chips__remove_s">Remove %1$s</string>
     <string name="CloseButton__content_description">Close</string>
     <string name="CustomExpireTimerSelectorView__days">days</string>
@@ -2485,12 +2544,70 @@
     <string name="DefaultTopAppBar__navigate_up_content_description">Navigate up</string>
     <string name="Dialogs__switch_to_clock">Switch to clock</string>
     <string name="Dialogs__switch_to_text_input">Switch to text input</string>
+    <string name="DocumentPage__unnamed_file">Unnamed file</string>
+    <string name="DrawAnywhereToBlurPill__draw_anywhere_to_blur">Draw anywhere to blur</string>
+    <string name="DrawModeColorBar__brush">Brush</string>
+    <string name="DrawModeColorBar__highlighter">Highlighter</string>
     <string name="ExpireTimerSettingsFragment__set">Set</string>
+    <string name="ImageEditorClearAllButton__clear_all">Clear all</string>
+    <string name="ImageEditorToolbar__aspect_ratio_locked">Aspect ratio locked</string>
+    <string name="ImageEditorToolbar__aspect_ratio_unlocked">Aspect ratio unlocked</string>
+    <string name="ImageEditorUndoRedoButtons__redo_edit">Redo edit</string>
+    <string name="ImageEditorUndoRedoButtons__undo_edit">Undo edit</string>
     <string name="LearnMoreTextView_learn_more">Learn more</string>
     <string name="LinkDeviceFragment__continue">Continue</string>
     <string name="LinkDeviceFragment__tap_continue_and_enter_phone">Tap continue and enter your phone\'s lock to confirm. Do not enter your Signal PIN.</string>
+    <string name="LinkedDeviceScannedDialog__device_link_dialog_continue">Continue</string>
+    <string name="LinkedDeviceScannedDialog__device_link_dialog_title">Link device?</string>
+    <string name="LinkedDeviceScannedDialog__it_looks_like_youre_trying">It looks like you\'re trying to link a Signal device. Tap continue and then tap \"Link a New Device\" and scan the QR code again.</string>
     <string name="ListDetailPane__accessibility_move_pane_divider">Move divider</string>
     <string name="ListDetailPane__accessibility_pane_divider">Resize panes</string>
+    <string name="MediaCaptureScreen__photo">Photo</string>
+    <string name="MediaCaptureScreen__text">Text</string>
+    <string name="MediaCaptureScreen__video">Video</string>
+    <string name="MediaEditScreen__d_of_d">%1$d of %2$d</string>
+    <string name="MediaReviewFragment__photo_set_to_high_quality">Photo set to high quality</string>
+    <string name="MediaReviewFragment__photo_set_to_standard_quality">Photo set to standard quality</string>
+    <string name="MediaReviewFragment__video_set_to_high_quality">Video set to high quality</string>
+    <string name="MediaReviewFragment__video_set_to_standard_quality">Video set to standard quality</string>
+    <string name="MediaSelectScreen__allow_access">Allow Access</string>
+    <string name="MediaSelectScreen__allow_access_to_storage">Allow access to storage</string>
+    <string name="MediaSelectScreen__gallery">Gallery</string>
+    <string name="MediaSelectScreen__go_to_camera">Go to camera</string>
+    <string name="MediaSelectScreen__go_to_settings">Go to Settings</string>
+    <string name="MediaSelectScreen__manage">Manage</string>
+    <string name="MediaSelectScreen__next">Next</string>
+    <string name="MediaSelectScreen__no_photos_or_videos_found">No photos or videos found. Signal only has access to photos and videos you selected.</string>
+    <string name="MediaSelectScreen__select_more_photos">Select more photos</string>
+    <string name="MediaSelectScreen__signal_has_limited_access">Signal has limited access to photos or videos</string>
+    <string name="MediaSelectScreen__signal_needs_access_to_show_your_photos_and_videos">Signal needs access to show your photos and videos.</string>
+    <string name="MediaSelectScreen__signal_needs_permission_to_show_your_photos_and_videos">Signal needs permission to show your photos and videos</string>
+    <string name="MediaSelectScreen__to_show_photos_and_videos">To show photos and videos:</string>
+    <string name="MediaSendDialogs__add_to_story">Add to story</string>
+    <string name="MediaSendDialogs__add_to_the_group_story">Add to the group story \"%1$s\"</string>
+    <string name="MediaSendDialogs__discard">Discard</string>
+    <string name="MediaSendDialogs__discard_changes">Discard changes?</string>
+    <string name="MediaSendDialogs__discard_media">Discard media?</string>
+    <string name="MediaSendDialogs__dont_show_again">Don\'t show again</string>
+    <string name="MediaSendDialogs__save">Save</string>
+    <string name="MediaSendDialogs__save_to_phone">Save to phone?</string>
+    <string name="MediaSendDialogs__saving_media">Saving attachment to storage…</string>
+    <string name="MediaSendDialogs__this_media_will_be_saved">This media will be saved to your phone\'s storage. Other apps may be able to access it depending on your phone\'s permissions.</string>
+    <string name="MediaSendDialogs__you_will_lose_any_media">You will lose any media you captured and changes you made.</string>
+    <string name="MediaSendDialogs__youll_lose_any_changes">You\'ll lose any changes you\'ve made to this photo.</string>
+    <string name="MediaSendViewModel__error_recording_video">Error recording video</string>
+    <string name="MediaSendViewModel__error_saving_media">Error while saving attachment to storage!</string>
+    <string name="MediaSendViewModel__error_taking_photo">Error taking photo</string>
+    <string name="MediaSendViewModel__media_saved">Media saved</string>
+    <string name="MediaSendViewModel__one_or_more_items_were_invalid">One or more items were invalid</string>
+    <string name="MediaSendViewModel__one_or_more_items_were_too_large">One or more items were too large</string>
+    <string name="MediaSendViewModel__photo_set_to_view_once">Photo set to view once</string>
+    <string name="MediaSendViewModel__signal_needs_the_storage_permission">Signal needs the Storage permission in order to save to external storage, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Storage\".</string>
+    <string name="MediaSendViewModel__too_many_items_selected">Too many items selected</string>
+    <string name="MediaSendViewModel__unable_to_save_without_storage_permission">Unable to save to external storage without permissions</string>
+    <string name="MediaSendViewModel__video_set_to_view_once">Video set to view once</string>
+    <string name="MediaSendViewModel__video_trimmed_to_fit">Your video was trimmed to fit within the size limit</string>
+    <string name="MediaSendViewModel__video_will_be_sent_without_audio">Video will be sent without audio</string>
     <string name="PermissionDeniedBottomSheet__1_tap_settings_below">1. Tap "Settings" below</string>
     <string name="PermissionDeniedBottomSheet__2_allow_permission">2. %s Allow the permission</string>
     <string name="PermissionDeniedBottomSheet__2_tap_permissions">2. Tap "Permissions"</string>
@@ -2499,6 +2616,14 @@
     <string name="Permissions_continue">Continue</string>
     <string name="Permissions_not_now">Not now</string>
     <string name="Permissions_permission_required">Permission required</string>
+    <string name="QualitySelectorBottomSheetDialog__faster_less_data">Faster, less data</string>
+    <string name="QualitySelectorBottomSheetDialog__high">High</string>
+    <string name="QualitySelectorBottomSheetDialog__media_quality">Media quality</string>
+    <string name="QualitySelectorBottomSheetDialog__slower_more_data">Slower, more data</string>
+    <string name="QualitySelectorBottomSheetDialog__standard">Standard</string>
+    <string name="ReRegistrationScannedDialog__the_device_you_are_transferring_to_is_out_of_date">The device you\'re transferring to is out of date. Update Signal on that device and try again.</string>
+    <string name="ReRegistrationScannedDialog__transfer_failed_title">Can\'t transfer account</string>
+    <string name="ScheduleSendMenu__pick_date_and_time">Pick Date &amp; Time</string>
     <string name="SpanUtil__read_more">Read more</string>
     <string name="StickerFavorites__add_to_favorites">Add to Favorites</string>
     <string name="StickerFavorites__remove">Remove</string>
@@ -2506,6 +2631,12 @@
     <string name="StickerFavorites__remove_from_favorites_question">Remove from Favorites?</string>
     <string name="StickerFavorites__you_cant_send_it_or_add_it_to_favorites_again">You won\'t be able to send or add this sticker to Favorites again unless you have a link or sticker message.</string>
     <string name="StorageUtil__s_s">%1$s/%2$s</string>
+    <string name="TextModeColorBar__toggle_between_text_styles">Toggle between text styles</string>
+    <string name="TextStoryBar__add_link">Add link</string>
+    <string name="UsernameScannedDialog__username_dialog_body">Start a chat with \"%1$s\"</string>
+    <string name="UsernameScannedDialog__username_dialog_go_to_chat_button">Go to chat</string>
+    <string name="UsernameScannedDialog__username_dialog_title">Found %1$s</string>
+    <string name="VideoEditorHud_play_video_description">Play video</string>
     <string name="abc_action_bar_home_description">Navigate home</string>
     <string name="abc_action_bar_up_description">Navigate up</string>
     <string name="abc_action_menu_overflow_description">More options</string>

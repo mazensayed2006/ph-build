@@ -8,6 +8,10 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_stories_24.xml"
     },
     {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/anim_slide_to_bottom.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/anim/slide_to_bottom.xml"
+    },
+    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_share_android_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_share_android_24.xml"
     },
@@ -48,20 +52,20 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_flip_24.xml"
     },
     {
-        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/mipmap-xxxhdpi_ic_launcher.png.flat",
-        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-xxxhdpi/ic_launcher.png"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_maximize_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_maximize_24.xml"
     },
     {
-        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_face_excited_24.xml.flat",
-        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_face_excited_24.xml"
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-xxxhdpi/ic_launcher.png"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_color_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_color_24.xml"
+    },
+    {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_face_excited_24.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_face_excited_24.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_data_24.xml.flat",
@@ -72,20 +76,28 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/ic_emoji_emoticon_20.xml"
     },
     {
+        "merged": "com.devicehealth.app-release-3:/layout_mediasend_video_player.xml.flat",
+        "source": "com.devicehealth.app-android-5:/layout/mediasend_video_player.xml"
+    },
+    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_cam_icon_speaker_slash.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/cam_icon_speaker_slash.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-3:/layout_mediasend_video_fragment.xml.flat",
+        "source": "com.devicehealth.app-android-5:/layout/mediasend_video_fragment.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_image_signal_logo_wordmark_light.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/image_signal_logo_wordmark_light.xml"
     },
     {
-        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_play_24.xml.flat",
-        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_play_24.xml"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_help_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_help_24.xml"
+    },
+    {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_play_24.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_play_24.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_appearance_24.xml.flat",
@@ -98,6 +110,10 @@
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_add_to_story_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/add_to_story_24.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-3:/drawable_permission_gallery.xml.flat",
+        "source": "com.devicehealth.app-android-5:/drawable/permission_gallery.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_x_circle_24.xml.flat",
@@ -248,6 +264,10 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-mdpi/ic_launcher.png"
     },
     {
+        "merged": "com.devicehealth.app-release-3:/drawable_symbol_album_tilt_24.xml.flat",
+        "source": "com.devicehealth.app-android-5:/drawable/symbol_album_tilt_24.xml"
+    },
+    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/mipmap-xhdpi_ic_fg.png.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-xhdpi/ic_fg.png"
     },
@@ -260,24 +280,24 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_forward_24.xml"
     },
     {
-        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_speaker_slash_24.xml.flat",
-        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_speaker_slash_24.xml"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_arrow_end_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_arrow_end_24.xml"
+    },
+    {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_speaker_slash_24.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_speaker_slash_24.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_ic_chat_message_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/ic_chat_message_24.xml"
     },
     {
-        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_lock_24.xml.flat",
-        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_lock_24.xml"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_lock_fill_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_lock_fill_24.xml"
+    },
+    {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_lock_24.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_lock_24.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_check_24.xml.flat",
@@ -380,6 +400,10 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_check_circle_24.xml"
     },
     {
+        "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/anim_slide_from_bottom.xml.flat",
+        "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/anim/slide_from_bottom.xml"
+    },
+    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/mipmap-hdpi_ic_launcher.png.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-hdpi/ic_launcher.png"
     },
@@ -470,6 +494,10 @@
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_tada_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_tada_24.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-3:/layout_mediasend_exoplayer_content.xml.flat",
+        "source": "com.devicehealth.app-android-5:/layout/mediasend_exoplayer_content.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_pause_24.xml.flat",
@@ -568,10 +596,6 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_favorite_off_24.xml"
     },
     {
-        "merged": "com.devicehealth.app-release-3:/anim_slide_from_bottom.xml.flat",
-        "source": "com.devicehealth.app-android-5:/anim/slide_from_bottom.xml"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_clock_hour_hand_1.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/clock_hour_hand_1.xml"
     },
@@ -640,10 +664,6 @@
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/mipmap-hdpi/ic_fg.png"
     },
     {
-        "merged": "com.devicehealth.app-release-3:/anim_slide_to_bottom.xml.flat",
-        "source": "com.devicehealth.app-android-5:/anim/slide_to_bottom.xml"
-    },
-    {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/layout_permissions_rationale_dialog.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/layout/permissions_rationale_dialog.xml"
     },
@@ -658,6 +678,10 @@
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_symbol_more_vertical_24.xml.flat",
         "source": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-android-5:/drawable/symbol_more_vertical_24.xml"
+    },
+    {
+        "merged": "com.devicehealth.app-release-3:/layout_video_editor_hud.xml.flat",
+        "source": "com.devicehealth.app-android-5:/layout/video_editor_hud.xml"
     },
     {
         "merged": "/home/sandbox/.gradle/daemon/9.6.0/com.devicehealth.app-release-3:/drawable_clock_face_2.xml.flat",
