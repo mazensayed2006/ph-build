@@ -757,6 +757,10 @@ window.__phPause = function(){
     const s = state.screen;
     const hadSheet = !!document.querySelector('.sheet:not(.hidden)');
     phCloseSheets();
+    /* the editor, the camera, the viewer and the video screen are overlays, not screens: left open
+       they would be the first thing he sees on the way back, which is the opposite of the disguise.
+       they close here, so the way back lands on the chat. */
+    try { phCloseAllOverlays(); } catch(e){}
     setChatNative(false);
     show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
@@ -771,21 +775,18 @@ window.__phPause = function(){
   } catch(e){}
 };
 window.__phStopped = function(){ phClearGrace(); };
+document.addEventListener('visibilitychange', () => {
+  /* the same rule when the page itself sees the app go away (a browser, or a shell that never
+     calls pause): nothing of ours stays on top of the chat */
+  if(document.hidden){ try { phCloseAllOverlays(); } catch(e){} }
+});
 window.__phResume = function(){
-  const s = phGraceScreen, away = Date.now() - phGraceAt, hadSheet = phGraceSheet;
+  /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
+     chat, never the editor, the camera, the viewer or the video screen. the health screen is the
+     only screen this app restores to, which is the whole point of the disguise. */
   phClearGrace();
-  if(!s) return;
-  /* the chat never comes back on its own: anything longer than a blink, or anything that had a
-     sheet open over it, leaves him on the health screen and the chat asks for the PIN again */
-  if(away > 1500 || hadSheet){
-    try { setChatNative(false); show('home'); } catch(e){}
-    return;
-  }
-  try {
-    if(s === 'chat') openChat();
-    else if(s === 'pin') showPin();
-    else show('auth');
-  } catch(e){}
+  try { phCloseAllOverlays(); } catch(e){}
+  try { setChatNative(false); show('home'); } catch(e){}
 };
 
 /* ---------- look: HyperOS / Funtouch skins + light/dark ---------- */
@@ -834,10 +835,11 @@ try { if(window.matchMedia){ matchMedia('(prefers-color-scheme: dark)').addEvent
 
 
 /* ---------- navigation ---------- */
-window.phBack = function(){
-  try {
-    /* an open overlay swallows the back press first */
-    const overlays = [
+/* every overlay that can sit on top of a screen, and how each one closes. one list, used by back
+   (one at a time) and by the pause path (all of them): leaving the app while the editor, the camera,
+   the viewer or the video screen is open must not bring that screen back, so the pause closes them
+   rather than leaving them under the chat. */
+const PH_OVERLAYS = [
       ['searchBar', () => closeSearch()],
       ['vidPrev', () => vpClose()],
       ['editor', () => { if(!edBack()) edClose(); }],
@@ -853,11 +855,22 @@ window.phBack = function(){
       ['storeSheet', () => $('#storeSheet').classList.add('hidden')],
       ['wallSheet', () => $('#wallSheet').classList.add('hidden')],
       ['rxSheet', () => closeReactions()],
-    ['sheet', () => $('#sheet').classList.add('hidden')]
-    ];
-    for(const [id, close] of overlays){
-      const el = document.getElementById(id);
-      if(el && !el.classList.contains('hidden')){ try { close(); } catch(e){} return 'handled'; }
+      ['sheet', () => $('#sheet').classList.add('hidden')]
+];
+function phOverlayOpen(id){ const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); }
+/* closes every open overlay, not just the top one: the pause path wants the app back on the chat
+   with nothing of ours over it */
+function phCloseAllOverlays(){
+  for(const [id, close] of PH_OVERLAYS){
+    if(phOverlayOpen(id)){ try { close(); } catch(e){} }
+  }
+  try { if(selMode) selExit(); } catch(e){}
+}
+window.phBack = function(){
+  try {
+    /* an open overlay swallows the back press first */
+    for(const [id, close] of PH_OVERLAYS){
+      if(phOverlayOpen(id)){ try { close(); } catch(e){} return 'handled'; }
     }
     if(selMode){ selExit(); return 'handled'; }
     const cur = state.screen;
