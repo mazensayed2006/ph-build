@@ -5338,11 +5338,31 @@ function edCropPaint(){
   fr.style.width = (edCrop.rect.w * r.width) + 'px';
   fr.style.height = (edCrop.rect.h * r.height) + 'px';
 }
+/* the crop overlay covers the MEDIA area, not the screen. Signal measures the chrome around the
+   media and fits the picture into what is left, then hands that rect to the editor as its content
+   viewport (MediaEditChromeInsets.kt:120-140 measures each bar, :96-100 mirrors and adds the gutter;
+   MediaSendMetrics.kt:26 MediaProjectionGutter = 16.dp; ImageEditorState.kt:245-258 subtracts the
+   insets from the visible viewport with a 100px floor, MIN_CONTENT_VIEW_PORT at :32). ours was
+   position:fixed inset:0, so the frame and the buttons sat on top of the picture. */
+function edCropPlace(){
+  const ui = $('#cropUi'), wrap = $('#edWrap');
+  if(!ui || !wrap) return;
+  const r = wrap.getBoundingClientRect();
+  ui.style.position = 'fixed';
+  ui.style.left = r.left + 'px';
+  ui.style.top = r.top + 'px';
+  ui.style.width = r.width + 'px';
+  ui.style.height = r.height + 'px';
+  ui.style.right = 'auto';
+  ui.style.bottom = 'auto';
+}
+window.addEventListener('resize', () => { if(edCrop.on) edCropPlace(); });
 function edCropOpen(){
   edCrop.on = true;
   edCrop.undo = []; edCrop.redo = [];
   edCrop.rect = {x: .06, y: .06, w: .88, h: .88};
   const ui = $('#cropUi'); if(ui) ui.classList.remove('hidden');
+  edCropPlace();
   const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
   ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const eb = $('#editor'); if(eb) eb.classList.remove('draw');
