@@ -90,6 +90,10 @@ kotlin {
 }
 
 dependencies {
+    /* their navigation: findNavController and the nav graph helpers come from these */
+    implementation 'androidx.navigation:navigation-fragment-ktx:2.9.8'
+    implementation 'androidx.navigation:navigation-ui-ktx:2.9.8'
+    implementation 'androidx.navigation:navigation-compose:2.9.8'
 
     /* ---- their runtime libraries, at their pins (libs.versions.toml) ---- */
     /* libsignal is published only on Signal's own maven, and 0.109.2 is the version their code
