@@ -76,9 +76,6 @@ import org.thoughtcrime.securesms.search.SearchRepository
 import org.thoughtcrime.securesms.stories.GroupStoryEducationSheet
 import org.thoughtcrime.securesms.stories.Stories
 import org.thoughtcrime.securesms.stories.Stories.getHeaderAction
-import org.thoughtcrime.securesms.stories.settings.create.CreateStoryFlowDialogFragment
-import org.thoughtcrime.securesms.stories.settings.create.CreateStoryWithViewersFragment
-import org.thoughtcrime.securesms.stories.settings.privacy.ChooseInitialMyStoryMembershipBottomSheetDialogFragment
 import org.thoughtcrime.securesms.util.fragments.findListener
 import org.thoughtcrime.securesms.util.fragments.requireListener
 import org.thoughtcrime.securesms.util.views.SimpleProgressDialog
@@ -103,8 +100,7 @@ class MultiselectForwardFragment :
   SafetyNumberBottomSheet.Callbacks,
   ChooseStoryTypeBottomSheet.Callback,
   GroupStoryEducationSheet.Callback,
-  WrapperDialogFragment.WrapperDialogFragmentCallback,
-  ChooseInitialMyStoryMembershipBottomSheetDialogFragment.Callback {
+  WrapperDialogFragment.WrapperDialogFragmentCallback {
 
   private val viewModel: MultiselectForwardViewModel by viewModel {
     MultiselectForwardViewModel(args)
@@ -259,12 +255,6 @@ class MultiselectForwardFragment :
       }
 
       viewModel.setSendEnabled(it.stage == MultiselectForwardState.Stage.Selection)
-    }
-
-    setFragmentResultListener(CreateStoryWithViewersFragment.REQUEST_KEY) { _, bundle ->
-      val recipientId: RecipientId = bundle.getParcelableCompat(CreateStoryWithViewersFragment.STORY_RECIPIENT, RecipientId::class.java)!!
-      contactSearchViewModel.setKeysSelected(setOf(ContactSearchKey.RecipientSearchKey(recipientId, true)))
-      contactSearchViewModel.setQuery(null)
     }
 
     setFragmentResultListener(ChooseGroupStoryBottomSheet.GROUP_STORY) { _, bundle ->
@@ -548,7 +538,7 @@ class MultiselectForwardFragment :
   }
 
   override fun onNewStoryClicked() {
-    CreateStoryFlowDialogFragment().show(parentFragmentManager, CreateStoryWithViewersFragment.REQUEST_KEY)
+    // Creating a story was removed on purpose with the stories screens; nothing to open.
   }
 
   override fun onGroupStoryEducationSheetNext() {
@@ -556,11 +546,6 @@ class MultiselectForwardFragment :
   }
 
   override fun onWrapperDialogFragmentDismissed() {
-    contactSearchViewModel.refresh()
-  }
-
-  override fun onMyStoryConfigured(recipientId: RecipientId) {
-    contactSearchViewModel.setKeysSelected(setOf(ContactSearchKey.RecipientSearchKey(recipientId, true)))
     contactSearchViewModel.refresh()
   }
 

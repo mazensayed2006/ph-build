@@ -27,7 +27,6 @@ import org.thoughtcrime.securesms.preferences.widgets.NotificationPrivacyPrefere
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.service.KeyCachingService
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
-import org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity
 
 /**
  * Encapsulate all the notifications for a given conversation (thread) and the top
@@ -120,20 +119,7 @@ data class NotificationConversation(
   }
 
   fun getPendingIntent(context: Context): PendingIntent? {
-    if (thread.groupStoryId != null) {
-      val storyIntent = StoryViewerActivity.createIntent(
-        context,
-        StoryViewerArgs(
-          recipientId = recipient.id,
-          storyId = thread.groupStoryId,
-          isInHiddenStoryMode = recipient.shouldHideStory,
-          isFromNotification = true,
-          groupReplyStartPosition = mostRecentNotification.getStartingPosition(context)
-        )
-      ).makeUniqueToPreventMerging()
-
-      return getStoryPendingIntent(context, storyIntent)
-    }
+    // The story viewer was removed on purpose: a group story notification opens its conversation.
 
     val intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
       .withStartingPosition(mostRecentNotification.getStartingPosition(context))

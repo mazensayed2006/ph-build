@@ -373,7 +373,6 @@ import org.thoughtcrime.securesms.stickers.preview.StickerFavoriteRepository
 import org.thoughtcrime.securesms.stickers.preview.StickerPackPreviewActivityV2
 import org.thoughtcrime.securesms.stickers.preview.StickerPreviewBottomSheet
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
-import org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity
 import org.thoughtcrime.securesms.util.BubbleUtil
 import org.thoughtcrime.securesms.util.CachedInflater
 import org.thoughtcrime.securesms.util.CommunicationActions
@@ -2066,14 +2065,7 @@ class ConversationFragment :
       binding.conversationTitleView.conversationTitleView.setStoryRingFromState(it)
     }
 
-    binding.conversationTitleView.conversationTitleView.setOnStoryRingClickListener {
-      val recipient: Recipient = viewModel.recipientSnapshot ?: return@setOnStoryRingClickListener
-      val args = StoryViewerArgs.Builder(recipient.id, recipient.shouldHideStory)
-        .isFromQuote(true)
-        .build()
-
-      startActivity(StoryViewerActivity.createIntent(requireContext(), args))
-    }
+    // The story viewer was removed on purpose: the story ring no longer opens anything.
   }
 
   private fun presentInputReadyState(inputReadyState: InputReadyState) {
@@ -4201,20 +4193,8 @@ class ConversationFragment :
         return
       }
 
-      val parentStoryId = messageRecord.parentStoryId
-      if (parentStoryId != null) {
-        startActivity(
-          StoryViewerActivity.createIntent(
-            requireContext(),
-            StoryViewerArgs.Builder(quote.author, Recipient.resolved(quote.author).shouldHideStory)
-              .withStoryId(parentStoryId.asMessageId().id)
-              .isFromQuote(true)
-              .build()
-          )
-        )
-
-        return
-      }
+      // A quoted story used to open the story viewer, which was removed on purpose; the quote
+      // falls through to the ordinary quote handling below.
 
       val groupRecipientId = quote.groupRecipientId
       if (groupRecipientId != null) {

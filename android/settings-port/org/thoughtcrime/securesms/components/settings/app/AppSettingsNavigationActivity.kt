@@ -32,7 +32,6 @@ import org.thoughtcrime.securesms.components.settings.app.changenumber.registerC
 import org.thoughtcrime.securesms.components.settings.app.chats.folders.registerChatFoldersRoutes
 import org.thoughtcrime.securesms.components.settings.app.chats.registerChatsRoutes
 import org.thoughtcrime.securesms.components.settings.app.help.registerHelpRoutes
-import org.thoughtcrime.securesms.components.settings.app.internal.registerInternalRoutes
 import org.thoughtcrime.securesms.components.settings.app.invite.registerInviteRoutes
 import org.thoughtcrime.securesms.components.settings.app.labs.registerLabsRoutes
 import org.thoughtcrime.securesms.components.settings.app.notifications.registerNotificationsRoutes
@@ -49,7 +48,6 @@ import org.thoughtcrime.securesms.logsubmit.SubmitDebugLogActivity
 import org.thoughtcrime.securesms.main.EmptyDetailScreen
 import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.editprofile.registerEditProfileScreens
-import org.thoughtcrime.securesms.stories.settings.registerStoriesRoutes
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.DynamicTheme
 import org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity
@@ -112,10 +110,10 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
               registerAvatarPickerScreens(router::onEvent, onResult = { router.resultBus.sendResult<AvatarPickerResult>(result = it) })
               registerBadgeScreens(router::onEvent)
               registerUsernameLinkScreens(router::onEvent)
-              registerInternalRoutes(router::onEvent)
               registerLinkDeviceRoutes(router::onEvent)
               registerChangeNumberRoutes()
-              registerStoriesRoutes()
+              // The internal-debug and stories settings screens were removed on purpose, so their
+              // routes are no longer registered.
             }
           )
         }

@@ -33,7 +33,6 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.stories.my.MyStoriesActivity
 import org.thoughtcrime.securesms.util.BubbleUtil
 import org.thoughtcrime.securesms.util.ConversationUtil
 import kotlin.time.Duration
@@ -361,10 +360,8 @@ object NotificationFactory {
       return
     }
 
-    val intent: Intent = if (recipient.isDistributionList || thread.groupStoryId != null) {
-      Intent(context, MyStoriesActivity::class.java)
-    } else {
-      ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
+    // The stories screens were removed on purpose: every notification opens its conversation.
+    val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
         .build()
     }.makeUniqueToPreventMerging()
 
@@ -386,7 +383,10 @@ object NotificationFactory {
   }
 
   fun notifyStoryDeliveryFailed(context: Context, recipient: Recipient, thread: ConversationId) {
-    val intent = Intent(context, MyStoriesActivity::class.java).makeUniqueToPreventMerging()
+    // The stories screens were removed on purpose: this opens the conversation instead.
+    val intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
+      .build()
+      .makeUniqueToPreventMerging()
 
     val contentTitle = if (SignalStore.settings.messageNotificationsPrivacy.isDisplayContact) {
       if (recipient.isGroup) {
@@ -431,10 +431,8 @@ object NotificationFactory {
       return
     }
 
-    val intent: Intent = if (recipient.isDistributionList || thread.groupStoryId != null) {
-      Intent(context, MyStoriesActivity::class.java)
-    } else {
-      ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
+    // The stories screens were removed on purpose: every notification opens its conversation.
+    val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
         .build()
     }.makeUniqueToPreventMerging()
 

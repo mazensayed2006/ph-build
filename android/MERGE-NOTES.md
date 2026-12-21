@@ -201,3 +201,21 @@ them as they always did; the one `clearTopAndOpenTab` call site passes no route,
 no tab to open. The `is MainActivity` check in `HostInsets` and the `getClass() == MainActivity.class`
 check in `PassphraseRequiredActivity` point at our real class, so both still answer the question
 they were written to ask.
+
+## The stories trim
+
+`stories-port` keeps the layer their shared code names and nothing else: `Stories`, `StoryViewerArgs`,
+`StoryDialogs`, `GroupStoryEducationSheet`, the archive repository/state/view model/duration, and the
+media-send story bottom sheets. The viewer, the story settings tree, the my-stories screen, the
+landing pages, the archive activity and screen, the story text/slate/link-preview views and the story
+context menu are gone: 134 of the 150 files.
+
+Seven references inside files we keep pointed at the removed screens. Each was a branch that opened a
+story surface, and each branch is emptied with a one-line comment: the story ring and a quoted story in
+`ConversationFragment`, the story notification intents in `NotificationConversation` and
+`NotificationFactory` (they open the conversation), the story-or-avatar dialog in
+`ConversationSettingsFragment` (it opens the profile photo), the add-to-group-story action there, the
+new-story action and the story-creation result listener in `MultiselectForwardFragment`, and the story
+routes registration in `AppSettingsNavigationActivity`. The types their own signatures name -
+`Stories.MediaTransform.SendRequirements`, `StoryViewerArgs`, `StoryArchiveDuration` - are kept,
+because those are in signatures rather than in screens.

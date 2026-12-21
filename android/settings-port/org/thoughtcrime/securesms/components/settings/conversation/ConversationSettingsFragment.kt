@@ -76,8 +76,6 @@ import org.thoughtcrime.securesms.recipients.ui.bottomsheet.RecipientBottomSheet
 import org.thoughtcrime.securesms.starred.StarredMessagesActivity
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
 import org.thoughtcrime.securesms.stories.dialogs.StoryDialogs
-import org.thoughtcrime.securesms.stories.viewer.AddToGroupStoryDelegate
-import org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity
 import org.thoughtcrime.securesms.util.CommunicationActions
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 import org.thoughtcrime.securesms.verify.VerifyIdentityActivity
@@ -121,7 +119,6 @@ class ConversationSettingsFragment : ComposeFragment() {
   /** The avatar view owns the shared element transition out of this screen. */
   private var avatarView: View? = null
 
-  private lateinit var addToGroupStoryDelegate: AddToGroupStoryDelegate
   private lateinit var nicknameLauncher: ActivityResultLauncher<NicknameActivity.Args>
   private lateinit var chatWallpaperLauncher: ActivityResultLauncher<RecipientId?>
 
@@ -145,8 +142,6 @@ class ConversationSettingsFragment : ComposeFragment() {
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     super.onViewCreated(view, savedInstanceState)
-
-    addToGroupStoryDelegate = AddToGroupStoryDelegate(this)
 
     parentFragmentManager.setFragmentResultListener(MemberLabelEducationSheet.RESULT_EDIT_MEMBER_LABEL, viewLifecycleOwner) { _, bundle ->
       val groupId = bundle.requireParcelableCompat(MemberLabelEducationSheet.KEY_GROUP_ID, GroupId.V2::class.java)
@@ -315,22 +310,10 @@ class ConversationSettingsFragment : ComposeFragment() {
         startActivity(intent, transitionBundle)
       }
       is ConversationSettingsAction.ShowStoryOrAvatarDialog -> {
+        // The story viewer was removed on purpose, so this opens the profile photo directly.
         val viewAvatarIntent = AvatarPreviewActivity.intentFromRecipientId(requireContext(), action.recipientId)
         val transitionBundle = avatarView?.let { AvatarPreviewActivity.createTransitionBundle(requireActivity(), it) }
-        val viewStoryIntent = StoryViewerActivity.createIntent(
-          requireContext(),
-          StoryViewerArgs(
-            recipientId = action.recipientId,
-            isInHiddenStoryMode = action.isInHiddenStoryMode,
-            isFromQuote = true
-          )
-        )
-
-        StoryDialogs.displayStoryOrProfileImage(
-          context = requireContext(),
-          onViewStory = { startActivity(viewStoryIntent) },
-          onViewAvatar = { startActivity(viewAvatarIntent, transitionBundle) }
-        )
+        startActivity(viewAvatarIntent, transitionBundle)
       }
       is ConversationSettingsAction.ShowBadgeSheet -> {
         // The badge sheet was removed on purpose with the payment screens; the action is unhandled.
@@ -365,7 +348,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         }
       }
       is ConversationSettingsAction.AddToGroupStory -> {
-        addToGroupStoryDelegate.addToStory(action.recipientId)
+        // Adding to a group story was removed on purpose with the stories screens.
       }
       is ConversationSettingsAction.StartVideoCall -> {
         CommunicationActions.startVideoCall(requireActivity(), action.recipient) {
