@@ -247,16 +247,30 @@ wrong password):
 | e164 | `+201005613464` |
 | aci | `847111c2-5775-4b7a-a442-89a92adea773` |
 | pni | `475483a0-47b5-434a-922d-9f0d0427ce95` |
-| password | `_NjbhNqvXwtpXESOYutl8inb0aZ1zohi` |
+| password | **not in this repository.** It is in the vault as `phone-health-bridge/test-account-password`, and it reaches the build through `local.properties` (patch 5). |
 
-**Caveat before the two-phone proof.** The registration carried placeholder identity keys, because the
-phone generates its own on first launch and the app has no registration path yet. The rows in
-`bridge_devices` for this account therefore hold keys the phone does not have. Before §5's proof, either
-let the app re-register (the Worker upserts the device row: same ACI, new password, new keys), or
-`UPDATE bridge_devices SET aci_identity_key = ?, pni_identity_key = ?` with the phone's real keys. Until
-then a peer fetching this account's prekey bundle gets a bundle that cannot open a session with it.
+The account was registered twice: the first password was written into this file by mistake, so the
+account was re-registered with a fresh one (same ACI, `reregistration: true`, the old password now
+answers 401). The password that works is only in the vault.
 
-## Patch 5 — `BuildConfig.kt`: the seeded account
+## Mandatory before §5: the app re-registers with its own keys
+
+The seeding registration carried placeholder identity keys, because the phone generates its own on first
+launch and the app has no registration path yet. The `bridge_devices` row for this account therefore
+holds keys the phone does not have, and a peer fetching this account's prekey bundle gets a bundle it
+cannot open a session with.
+
+**The fix is the app re-registering, not a hand-written `UPDATE`.** B6 has to land: the app posts its own
+`aciIdentityKey`, `pniIdentityKey`, signed prekeys and last-resort PQ prekeys to `POST /v1/registration`,
+the Worker upserts the same `bridge_devices` row (same ACI, new password, real keys), and the password
+that registration uses replaces the seeded one — at which point `local.properties` and the vault entry
+above are dead and should be removed. Until that happens, the seeded account is good for proving the
+queue and the transport, and not for proving a two-phone message.
+
+## Patch 5 — the seeded account, without the password in the tree
+
+`BuildConfig.kt` gets the three non-secret identifiers. The password comes from `local.properties`,
+which is not committed, and is injected as a generated string resource so no source file ever holds it.
 
 ```diff
 --- a/android/glue/org/thoughtcrime/securesms/BuildConfig.kt
@@ -264,13 +278,32 @@ then a peer fetching this account's prekey bundle gets a bundle that cannot open
 @@
      const val BRIDGE_URL = "https://phone-health-bridge.studentmailmail28.workers.dev"
 +
-+    /* The one seeded account this build runs as (BRIDGE-DESIGN.md §9 B6 is deferred). It is a row in
-+       bridge_accounts on our own Worker; rotate the password when registration lands. */
++    /* The one seeded account this build runs as (BRIDGE-DESIGN.md §9 B6 is deferred). Identifiers
++       only: the password comes from local.properties as R.string.bridge_password, never from here. */
 +    const val BRIDGE_ACI = "847111c2-5775-4b7a-a442-89a92adea773"
 +    const val BRIDGE_PNI = "475483a0-47b5-434a-922d-9f0d0427ce95"
 +    const val BRIDGE_E164 = "+201005613464"
-+    const val BRIDGE_PASSWORD = "_NjbhNqvXwtpXESOYutl8inb0aZ1zohi"
 ```
+
+```diff
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@
+     defaultConfig {
++        // The bridge test account's password. local.properties is not committed; without the property
++        // the resource is empty and BridgeSession.verify() reports 401 on first launch instead of the
++        // build holding a secret.
++        resValue "string", "bridge_password", (project.findProperty("phoneHealth.bridgePassword") ?: "")
+     }
+```
+
+`android/local.properties` (git-ignored, never committed):
+
+```
+phoneHealth.bridgePassword=<the password from the vault entry phone-health-bridge/test-account-password>
+```
+
+`NativeConversationActivity.seededAccount()` reads it with `getString(R.string.bridge_password)`.
 
 ## Patch 6 — the account store binding (blocked on `AccountValues`)
 
