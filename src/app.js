@@ -962,12 +962,17 @@ function edRememberForReturn(){
     if(!it) return;
     if(it.kind === 'video'){ try { edVideoCommit(it); } catch(e){} }
     else { try { it.edit = edSnapEdit(); } catch(e){} }
-    edResumeState = {idx: edIdx};
+    /* the caption and the tool he had armed belong to the session too: reopening the page clears
+       both (edOpen empties #edCaption and starts neutral, which is how their editor opens), so they
+       are carried across and put back rather than lost with the leave */
+    edResumeState = {idx: edIdx, tool: (ed && ed.tool) || null,
+                     caption: (($('#edCaption') || {}).value) || ''};
   }catch(e){}
 }
 function edRestoreAfterReturn(){
   if(!edResumeState || !edQueue.length) return false;
   const at = Math.max(0, Math.min(edResumeState.idx, edQueue.length - 1));
+  const st = edResumeState;
   edResumeState = null;
   edIdx = at;
   const it = edQueue[at];
@@ -975,6 +980,8 @@ function edRestoreAfterReturn(){
   try { edOpen(it.url || '', null, it.kind === 'video' ? 'video' : 'image', it.spare || ''); }
   finally { window.__phQueueOpening = 0; }
   try { if(it.kind !== 'video'){ edApplyEdit(it.edit); edBuildBase(); edRender(); } } catch(e){}
+  try { const c = $('#edCaption'); if(c && st.caption) c.value = st.caption; } catch(e){}
+  try { if(st.tool) edArmTool(st.tool); } catch(e){}
   try { edQueuePaint(); } catch(e){}
   return true;
 }
@@ -983,7 +990,12 @@ function phCloseAllOverlays(){
   /* before anything is closed: what he was editing is remembered, so the return can put it back */
   try { edRememberForReturn(); } catch(e){}
   for(const [id, close] of PH_OVERLAYS){
-    if(phOverlayOpen(id)){ try { close(); } catch(e){} }
+    if(!phOverlayOpen(id)) continue;
+    /* the cover has to take the editor all the way off the screen: the back press only disarms the
+       armed tool and returns, which left the picture sitting on top of the health page, and the
+       tool he had armed was gone with it. the tool is carried across with the rest of the session */
+    if(id === 'editor'){ try { edBack(); edClose(); } catch(e){} continue; }
+    try { close(); } catch(e){}
   }
   try { if(selMode) selExit(); } catch(e){}
 }
@@ -1785,15 +1797,35 @@ function phRestoreScroll(top, y){
 function afterUnlock(){
   const cov = phAfterPin; phAfterPin = null;
   const hadList = !!($('#msgList') && $('#msgList').children.length);
+  /* the lock sits on the way in, never on the state behind it: what he was on is handed back
+     exactly, on every screen and not only the chat - the profile, the scan and the manage screen
+     were dropped on the floor here and the unlock landed him in the thread instead */
+  const back = (screen) => {
+    phClearGrace();
+    try { setChatNative(screen === 'chat'); } catch(e){}
+    phRestoring = true;
+    try { show(screen); } catch(e){}
+    phRestoring = false;
+    phRestoreScroll(cov.scroll, cov.y);
+    try { edRestoreAfterReturn(); } catch(e){}
+  };
   if(cov && cov.screen === 'chat' && hadList){
     phRestoring = true;
     try { setChatNative(true); show('chat'); } catch(e){ try { openChat(); } catch(e2){} }
     phRestoring = false;
     try { syncInputDir(); } catch(e){}
     phRestoreScroll(cov.scroll, cov.y);
+    try { edRestoreAfterReturn(); } catch(e){}
+    return;
+  }
+  if(cov && cov.screen && cov.screen !== 'home' && cov.screen !== 'chat' && cov.screen !== 'pin' && cov.screen !== 'auth'){
+    back(cov.screen);
     return;
   }
   openChat();
+  /* the thread had to be built again, but what he was editing is remembered: it goes back on top
+     of it, with its page, its edits and its trim */
+  try { edRestoreAfterReturn(); } catch(e){}
 }
 function openChat(){
   try { tofuPaint(); } catch(e){}
@@ -8212,6 +8244,7 @@ function upPill(show, text, pct, sent, total){
 /* the upload path, reachable for the build check (no picture needs to be picked to test it) */
 try { window.__phUpload = uploadBlob; } catch(e){}
 try { window.__phState = state; } catch(e){}
+try { window.__phGo = show; } catch(e){}   /* TEMPORARY: reach any screen for the build checks */
 /* TEMPORARY: one clock for the whole send. the editor's send tap marks 'tap' through this, the
    upload marks its own stages, and the message POST marks 'post', so every gap is a subtraction
    between marks of the same clock and nothing can be mistaken for a duration. */
