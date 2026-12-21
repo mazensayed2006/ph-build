@@ -8,7 +8,7 @@ plugins {
        wires them, so their generated protobuf classes come from their own definitions */
     id 'com.squareup.wire' version '6.4.5'
     /* their screens navigate with the actions their navigation graphs generate */
-    id 'androidx.navigation.safeargs.kotlin' version '2.9.8'
+    id 'androidx.navigation.safeargs' version '2.9.8'
 }
 
 def vp = new Properties()
