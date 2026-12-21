@@ -1217,3 +1217,13 @@ html[data-theme="dark"]{
 .msg .rx.more{cursor:default}
 html[data-theme="dark"] .msg .rx{border-color:var(--sg-surface)}
 html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}
+
+/* their trash target (lib/image-editor .../core/renderers/TrashRenderer.kt:38-70): a circle centred
+   under the media, 16dp above its bottom, 41dp across when it appears and 54dp once the element is
+   over it, #99000000 fill, a 1.5dp white outline and a 24dp white trash glyph. */
+.edtrash{position:fixed;transform:translateX(-50%);width:41px;height:41px;border-radius:50%;
+  background:rgba(0,0,0,.6);border:1.5px solid #fff;display:grid;place-items:center;z-index:9;
+  transition:width .2s cubic-bezier(.4,0,.2,1),height .2s cubic-bezier(.4,0,.2,1),margin .2s cubic-bezier(.4,0,.2,1);
+  pointer-events:none}
+.edtrash.hot{width:54px;height:54px;margin-bottom:-6.5px}
+.edtrash.hidden{display:none}

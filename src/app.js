@@ -5870,7 +5870,19 @@ function edBuildEmojiBar(){
     const r = cv.getBoundingClientRect();
     return {x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))};
   };
-  const endStroke = () => { cur = null; pid = null; ed.drag = null; edRenderSoon(); };
+  const endStroke = () => {
+    /* a drag that ends on the trash deletes the element, as theirs does */
+    if(ed.drag){
+      const idx = ed.items.indexOf(ed.drag);
+      const onTrash = idx >= 0 && edTrashHit({x: ed.drag.x, y: ed.drag.y});
+      ed.drag = null; cur = null; pid = null;
+      try { edTrashShow(false); } catch(e){}
+      if(onTrash){ try { edTrashDrop(idx); return; } catch(e){} }
+      edRenderSoon();
+      return;
+    }
+    cur = null; pid = null; edRenderSoon();
+  };
   const addPoint = p => {
     if(!cur) return;
     const w = Math.max(2, cur.width * (cv.width || 1));
@@ -5879,7 +5891,43 @@ function edBuildEmojiBar(){
     if(dx * dx + dy * dy < w * w) return;      /* Signal's addPointFiltered */
     cur.points.push(p);
   };
-  /* one gesture, two meanings, decided on pointerdown the way their touch handler decides it: with
+  
+/* their TrashRenderer, as behaviour: the target appears when an element is picked up, grows when the
+   element is over it, and the drop deletes the element (ImageController deletes the selected element
+   when the drag ends on the trash). */
+function edTrashEl(){ return $('#edTrash'); }
+function edTrashShow(on){
+  const t = edTrashEl(); if(!t) return;
+  t.classList.toggle('hidden', !on);
+  if(!on){ t.classList.remove('hot'); return; }
+  /* their target sits under the media, 16dp above its bottom edge (TrashRenderer.kt:66-68) */
+  const cv = $('#edCanvas');
+  if(cv){
+    const c = cv.getBoundingClientRect();
+    t.style.left = Math.round(c.left + c.width / 2) + 'px';
+    t.style.bottom = Math.round((window.innerHeight - c.bottom) + 16) + 'px';
+    t.style.top = 'auto';
+  }
+}
+function edTrashHit(p){
+  const t = edTrashEl(), cv = $('#edCanvas');
+  if(!t || !cv || t.classList.contains('hidden')) return false;
+  const r = t.getBoundingClientRect(), c = cv.getBoundingClientRect();
+  const cx = (r.left + r.width / 2 - c.left) / c.width;
+  const cy = (r.top + r.height / 2 - c.top) / c.height;
+  const rad = (r.width / 2) / c.width;
+  return Math.hypot(p.x - cx, p.y - cy) <= rad;
+}
+function edTrashDrop(i){
+  const it = ed.items[i];
+  if(!it) return;
+  edPushHistory();
+  ed.items.splice(i, 1);
+  if(ed.sel === i) ed.sel = null;
+  edTrashShow(false);
+  edRender();
+}
+/* one gesture, two meanings, decided on pointerdown the way their touch handler decides it: with
      no tool armed the session is a page turn and never a stroke; with a tool armed it is a stroke
      and never a page turn (ImageEditorTouchHandler.onDown only begins a session for a drawing
      tool). the swipe used to be listened for on the wrapper, which never saw it once the canvas
@@ -5911,6 +5959,7 @@ function edBuildEmojiBar(){
           ed.sel = i;
           ed.drag = it; pid = ev.pointerId;
           try { cv.setPointerCapture(pid); } catch(e){}
+          try { edTrashShow(true); } catch(e){}
           const now = Date.now();
           if(ed.lastTap && ed.lastTap.idx === i && now - ed.lastTap.t < 400 && it.type === 'text'){ ed.lastTap = null; edEditText(i); }
           else ed.lastTap = {idx: i, t: now};
@@ -5956,6 +6005,7 @@ function edBuildEmojiBar(){
         ed.sel = i;
         ed.drag = it; pid = ev.pointerId;
         try { cv.setPointerCapture(pid); } catch(e){}
+        try { edTrashShow(true); } catch(e){}
         /* a second tap on the same element opens its words again, which is their double-tap
            (ImageController.beginTextEditing at ImageController.kt:530) */
         const now = Date.now();
@@ -5996,7 +6046,12 @@ function edBuildEmojiBar(){
       return;
     }
     if(pid === null || ev.pointerId !== pid) return;
-    if(ed.drag){ const p = pos(ev); ed.drag.x = p.x; ed.drag.y = p.y; edRenderSoon(); return; }
+    if(ed.drag){
+      const p = pos(ev);
+      ed.drag.x = p.x; ed.drag.y = p.y;
+      try { const t = edTrashEl(); if(t) t.classList.toggle('hot', edTrashHit(p)); } catch(e){}
+      edRenderSoon(); return;
+    }
     if(!cur) return;
     ev.preventDefault();
     let evs = null;
@@ -6145,6 +6200,18 @@ function edPillPaint(){
   if(!p) return;
   p.classList.toggle('hidden', ed.tool !== 'pixelate');
 }
+function edArmTool(name){
+  ed.tool = name || null;
+  try { if(ed.tool && ed.hues) ed.color = edHueToColor(ed.tool, ed.hues[ed.tool] || 0); } catch(e){}
+  try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
+  const b = $('#edPen2');
+  if(b && (name === 'pen' || name === 'marker')) b.classList.add('on');
+  try { const edb = $('#editor'); if(edb) edb.classList.toggle('draw', !!name); } catch(e){}
+  try { edPillPaint(); } catch(e){}
+  try { edStatePaint(); } catch(e){}
+  try { edHuePaint(); } catch(e){}
+  try { edStylePaint(); } catch(e){}
+}
 function edSetTool(sel){
   /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
      armed tool exactly as the button's own handler set it, instead of silently clearing it */
@@ -6224,14 +6291,15 @@ $('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixe
    the glyph follows the mode - TextSquare for text, the pen and highlighter icons for drawing. */
 const ED_GLYPH = {
   text: 'M8.94 16.9l0.87-2.4h4.38l0.87 2.4c0.13 0.36 0.47 0.6 0.85 0.6 0.64 0 1.08-0.63 0.86-1.22l-3.25-8.96c-0.17-0.5-0.64-0.82-1.17-0.82h-0.7c-0.53 0-1 0.33-1.17 0.82l-3.25 8.96c-0.22 0.6 0.22 1.22 0.86 1.22 0.38 0 0.72-0.24 0.85-0.6ZM12 8.47l1.6 4.4h-3.2l1.6-4.4Z',
-  pen: 'M1.13 12C1.13 6 5.99 1.12 12 1.12 18 1.13 22.88 6 22.88 12c0 6-4.87 10.88-10.88 10.88C6 22.88 1.12 18 1.12 12ZM12 2.87c-5.04 0-9.13 4.09-9.13 9.13 0 2.73 1.2 5.18 3.1 6.85l1.2-3.4c0.07-0.22 0.17-0.52 0.38-0.76 0.17-0.2 0.4-0.36 0.64-0.45 0.1-0.05 0.22-0.07 0.32-0.09l1.51-4.41c0.23-0.66 0.4-1.18 0.57-1.56 0.16-0.36 0.36-0.73 0.7-0.91 0.44-0.24 0.98-0.24 1.42 0 0.34 0.18 0.54 0.55 0.7 0.9 0.17 0.39 0.34 0.91 0.57 1.57l1.5 4.41c0.11 0.02 0.22 0.04 0.33 0.09 0.25 0.1 0.47 0.25 0.64 0.45 0.2 0.24 0.31 0.54 0.39 0.76l1.19 3.4c1.9-1.67 3.1-4.12 3.1-6.85 0-5.04-4.09-9.13-9.13-9.13Zm0 18.25c1.65 0 3.2-0.44 4.54-1.2l-1.41-4.05H8.87l-1.41 4.05c1.33 0.76 2.89 1.2 4.54 1.2Z'
+  pen: 'M1.13 12C1.13 6 5.99 1.12 12 1.12 18 1.13 22.88 6 22.88 12c0 6-4.87 10.88-10.88 10.88C6 22.88 1.12 18 1.12 12ZM12 2.87c-5.04 0-9.13 4.09-9.13 9.13 0 2.73 1.2 5.18 3.1 6.85l1.2-3.4c0.07-0.22 0.17-0.52 0.38-0.76 0.17-0.2 0.4-0.36 0.64-0.45 0.1-0.05 0.22-0.07 0.32-0.09l1.51-4.41c0.23-0.66 0.4-1.18 0.57-1.56 0.16-0.36 0.36-0.73 0.7-0.91 0.44-0.24 0.98-0.24 1.42 0 0.34 0.18 0.54 0.55 0.7 0.9 0.17 0.39 0.34 0.91 0.57 1.57l1.5 4.41c0.11 0.02 0.22 0.04 0.33 0.09 0.25 0.1 0.47 0.25 0.64 0.45 0.2 0.24 0.31 0.54 0.39 0.76l1.19 3.4c1.9-1.67 3.1-4.12 3.1-6.85 0-5.04-4.09-9.13-9.13-9.13Zm0 18.25c1.65 0 3.2-0.44 4.54-1.2l-1.41-4.05H8.87l-1.41 4.05c1.33 0.76 2.89 1.2 4.54 1.2Z',
+  highlighter: 'M1.13 12C1.13 6 5.99 1.12 12 1.12 18 1.13 22.88 6 22.88 12c0 6-4.87 10.88-10.88 10.88C6 22.88 1.12 18 1.12 12ZM12 2.87c-5.04 0-9.13 4.09-9.13 9.13 0 2.82 1.29 5.34 3.3 7.02l1.24-3.57C7.5 15.23 7.6 14.93 7.8 14.7c0.17-0.2 0.4-0.36 0.64-0.45 0.14-0.06 0.28-0.08 0.4-0.1L8.08 9.5c-0.08-0.46 0.21-0.9 0.67-1l6.13-1.36C15.47 7 16 7.5 15.92 8.1l-0.8 6.04c0.14 0.01 0.3 0.04 0.44 0.1 0.25 0.1 0.47 0.25 0.64 0.45 0.2 0.24 0.31 0.54 0.39 0.76l1.24 3.57c2.01-1.68 3.3-4.2 3.3-7.02 0-5.04-4.09-9.13-9.13-9.13Zm0 18.25c1.57 0 3.04-0.4 4.33-1.09l-1.45-4.15H9.12l-1.45 4.15c1.29 0.7 2.76 1.1 4.33 1.1Z'
 };
 function edStylePaint(){
   const b = $('#edAa'); if(!b) return;
   const i = ed.sel;
   const textMode = i !== null && i !== undefined && ed.items[i] && ed.items[i].type === 'text';
   const svg = b.querySelector('svg path');
-  if(svg) svg.setAttribute('d', textMode ? ED_GLYPH.text : ED_GLYPH.pen);
+  if(svg) svg.setAttribute('d', textMode ? ED_GLYPH.text : (ed.tool === 'marker' ? ED_GLYPH.highlighter : ED_GLYPH.pen));
   b.setAttribute('aria-label', textMode ? 'تبديل شكل النص' : 'التبديل بين القلم والماركر');
   b.classList.toggle('on', textMode || ed.tool === 'marker');
 }
@@ -6243,13 +6311,8 @@ $('#edAa') && $('#edAa').addEventListener('click', () => {
     edRender(); edStylePaint();
     return;
   }
-  ed.tool = (ed.tool === 'marker') ? 'pen' : 'marker';
-  ed.color = edHueToColor(ed.tool, ed.hues[ed.tool] || 0);
-  edSetTool(null);
-  ed.tool = (ed.tool === null) ? (ed.tool = ed.tool) : ed.tool;
-  edSetTool(ed.tool === 'marker' ? '#edMarker' : '#edPen2');
-  ed.tool = (ed.tool === 'marker') ? 'marker' : 'pen';
-  try { edStylePaint(); } catch(e){}
+  /* their toggle swaps the armed paint mode: brush <-> highlighter (DrawModeColorBar.kt:38-58) */
+  edArmTool(ed.tool === 'marker' ? 'pen' : 'marker');
 });
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 /* one colour bar per mode, each with its own state: the draw bar reads drawColorBarState
