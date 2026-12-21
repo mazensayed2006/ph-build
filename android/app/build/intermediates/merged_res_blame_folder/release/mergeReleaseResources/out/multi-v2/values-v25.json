@@ -4,7 +4,7 @@
             "outputFile": "com.devicehealth.app-mergeReleaseResources-1:/values-v25/values-v25.xml",
             "map": [
                 {
-                    "source": "/home/sandbox/.gradle/caches/9.6.0/transforms/f58b3d2aa8002de0299905689d456e4d/transformed/appcompat-1.7.1/res/values-v25/values-v25.xml",
+                    "source": "/home/sandbox/.gradle/caches/9.6.0/transforms/81e934079464da23c0267fc14c54d3fa/transformed/appcompat-1.7.1/res/values-v25/values-v25.xml",
                     "from": {
                         "startLines": "2,3,4,6",
                         "startColumns": "4,4,4,4",

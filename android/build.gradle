@@ -9,4 +9,5 @@ plugins {
     /* their camera hud is Compose: the compose compiler ships with Kotlin 2.x as its own plugin,
        at their pinned Kotlin version */
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20' apply false
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.20' apply false
 }

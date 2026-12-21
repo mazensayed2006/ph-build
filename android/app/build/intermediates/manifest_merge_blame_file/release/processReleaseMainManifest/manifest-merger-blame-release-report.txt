@@ -82,28 +82,28 @@
 35-->/downloads/phone-health/android/AndroidManifest.xml:25:22-71
 36    <!-- suppress DeprecatedClassUsageInspection -->
 37    <uses-permission android:name="android.permission.USE_FINGERPRINT" />
-37-->[androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/e4c4ed0e94a378dba53b70a3b0aef068/transformed/biometric-1.1.0/AndroidManifest.xml:27:5-74
-37-->[androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/e4c4ed0e94a378dba53b70a3b0aef068/transformed/biometric-1.1.0/AndroidManifest.xml:27:22-71
+37-->[androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:5-74
+37-->[androidx.biometric:biometric:1.1.0] /home/sandbox/.gradle/caches/9.6.0/transforms/3833732b4c18e854c1b257ea0844c9fd/transformed/biometric-1.1.0/AndroidManifest.xml:27:22-71
 38    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-38-->[androidx.media3:media3-exoplayer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8ced741fd161a75057a680985191c638/transformed/media3-exoplayer-1.9.0/AndroidManifest.xml:22:5-79
-38-->[androidx.media3:media3-exoplayer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8ced741fd161a75057a680985191c638/transformed/media3-exoplayer-1.9.0/AndroidManifest.xml:22:22-76
+38-->[androidx.media3:media3-exoplayer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/486c242f94e1e646ef41d3a580215d88/transformed/media3-exoplayer-1.9.0/AndroidManifest.xml:22:5-79
+38-->[androidx.media3:media3-exoplayer:1.9.0] /home/sandbox/.gradle/caches/9.6.0/transforms/486c242f94e1e646ef41d3a580215d88/transformed/media3-exoplayer-1.9.0/AndroidManifest.xml:22:22-76
 39
 40    <permission
-40-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:22:5-24:47
+40-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:22:5-24:47
 41        android:name="com.devicehealth.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
-41-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:23:9-81
+41-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:23:9-81
 42        android:protectionLevel="signature" />
-42-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:24:9-44
+42-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:24:9-44
 43
 44    <uses-permission android:name="com.devicehealth.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" /> <!-- minSdk and targetSdk live in app/build.gradle: AGP 9 refuses them in the manifest -->
-44-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:26:5-97
-44-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:26:22-94
+44-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:26:5-97
+44-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:26:22-94
 45    <application
 45-->/downloads/phone-health/android/AndroidManifest.xml:27:5-78:19
 46        android:allowBackup="false"
 46-->/downloads/phone-health/android/AndroidManifest.xml:32:9-36
 47        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
-47-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ac7f406589759cfb7f214eacc5f57541/transformed/core-1.18.0/AndroidManifest.xml:28:18-86
+47-->[androidx.core:core:1.18.0] /home/sandbox/.gradle/caches/9.6.0/transforms/73cdf9a3559ef6229b3d585a28f80c21/transformed/core-1.18.0/AndroidManifest.xml:28:18-86
 48        android:extractNativeLibs="false"
 48-->INJECTED
 49        android:hardwareAccelerated="true"
@@ -236,97 +236,97 @@
 113-->/downloads/phone-health/android/AndroidManifest.xml:77:49-73
 114
 115        <service
-115-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:24:9-33:19
+115-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:24:9-33:19
 116            android:name="androidx.camera.core.impl.MetadataHolderService"
-116-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:25:13-75
+116-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:25:13-75
 117            android:enabled="false"
-117-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:26:13-36
+117-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:26:13-36
 118            android:exported="false" >
-118-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:27:13-37
+118-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:27:13-37
 119            <meta-data
-119-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:30:13-32:89
+119-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:30:13-32:89
 120                android:name="androidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER"
-120-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:31:17-103
+120-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:31:17-103
 121                android:value="androidx.camera.camera2.Camera2Config$DefaultProvider" />
-121-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/f45c6c6ea5f5f3c4b1dd39e2e768d201/transformed/camera-camera2-1.6.1/AndroidManifest.xml:32:17-86
+121-->[androidx.camera:camera-camera2:1.6.1] /home/sandbox/.gradle/caches/9.6.0/transforms/baf40c3c0796110a20cce8774662e7b3/transformed/camera-camera2-1.6.1/AndroidManifest.xml:32:17-86
 122        </service>
 123
 124        <uses-library
-124-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
+124-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:23:9-25:40
 125            android:name="androidx.window.extensions"
-125-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
+125-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:24:13-54
 126            android:required="false" />
-126-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
+126-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:25:13-37
 127        <uses-library
-127-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
+127-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:26:9-28:40
 128            android:name="androidx.window.sidecar"
-128-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
+128-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:27:13-51
 129            android:required="false" />
-129-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8399586bfaea90d819d9d7db82eac595/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
+129-->[androidx.window:window:1.5.0] /home/sandbox/.gradle/caches/9.6.0/transforms/8cce8713d1528578be5f197f6c183613/transformed/window-1.5.0/AndroidManifest.xml:28:13-37
 130
 131        <provider
-131-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:24:9-32:20
+131-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:24:9-32:20
 132            android:name="androidx.startup.InitializationProvider"
-132-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:25:13-67
+132-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:25:13-67
 133            android:authorities="com.devicehealth.app.androidx-startup"
-133-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:26:13-68
+133-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:26:13-68
 134            android:exported="false" >
-134-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:27:13-37
+134-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:27:13-37
 135            <meta-data
-135-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:29:13-31:52
+135-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:29:13-31:52
 136                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-136-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:30:17-75
+136-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:30:17-75
 137                android:value="androidx.startup" />
-137-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/32b50b28ba86e345a00370d5c2359dc1/transformed/emoji2-1.4.0/AndroidManifest.xml:31:17-49
+137-->[androidx.emoji2:emoji2:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/ecd59d7ceec690d71ff5a0dd9ae2c9af/transformed/emoji2-1.4.0/AndroidManifest.xml:31:17-49
 138            <meta-data
-138-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/30fb58401c3e49b93afc5b5065a95994/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:29:13-31:52
+138-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/0b72fb942be259129d1c2f61bd9cdb6f/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:29:13-31:52
 139                android:name="androidx.lifecycle.ProcessLifecycleInitializer"
-139-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/30fb58401c3e49b93afc5b5065a95994/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:30:17-78
+139-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/0b72fb942be259129d1c2f61bd9cdb6f/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:30:17-78
 140                android:value="androidx.startup" />
-140-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/30fb58401c3e49b93afc5b5065a95994/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:31:17-49
+140-->[androidx.lifecycle:lifecycle-process:2.10.0] /home/sandbox/.gradle/caches/9.6.0/transforms/0b72fb942be259129d1c2f61bd9cdb6f/transformed/lifecycle-process-2.10.0/AndroidManifest.xml:31:17-49
 141            <meta-data
-141-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
+141-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:29:13-31:52
 142                android:name="androidx.profileinstaller.ProfileInstallerInitializer"
-142-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
+142-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:30:17-85
 143                android:value="androidx.startup" />
-143-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
+143-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:31:17-49
 144        </provider>
 145
 146        <receiver
-146-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
+146-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:34:9-52:20
 147            android:name="androidx.profileinstaller.ProfileInstallReceiver"
-147-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
+147-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:35:13-76
 148            android:directBootAware="false"
-148-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
+148-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:36:13-44
 149            android:enabled="true"
-149-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
+149-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:37:13-35
 150            android:exported="true"
-150-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
+150-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:38:13-36
 151            android:permission="android.permission.DUMP" >
-151-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
+151-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:39:13-57
 152            <intent-filter>
-152-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
+152-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:40:13-42:29
 153                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE" />
-153-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
-153-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
+153-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:17-91
+153-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:41:25-88
 154            </intent-filter>
 155            <intent-filter>
-155-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
+155-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:43:13-45:29
 156                <action android:name="androidx.profileinstaller.action.SKIP_FILE" />
-156-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
-156-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
+156-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:17-85
+156-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:44:25-82
 157            </intent-filter>
 158            <intent-filter>
-158-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
+158-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:46:13-48:29
 159                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE" />
-159-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
-159-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
+159-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:17-88
+159-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:47:25-85
 160            </intent-filter>
 161            <intent-filter>
-161-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
+161-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:49:13-51:29
 162                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION" />
-162-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
-162-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/2435d2f7604ab98e1f5ffc08b5cee6e9/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
+162-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:17-95
+162-->[androidx.profileinstaller:profileinstaller:1.4.0] /home/sandbox/.gradle/caches/9.6.0/transforms/aa845df557194c46c0a65f047b317d73/transformed/profileinstaller-1.4.0/AndroidManifest.xml:50:25-92
 163            </intent-filter>
 164        </receiver>
 165    </application>
