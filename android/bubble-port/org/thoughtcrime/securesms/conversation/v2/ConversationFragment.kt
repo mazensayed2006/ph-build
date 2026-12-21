@@ -299,12 +299,6 @@ import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelActivity
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
 import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
-import org.thoughtcrime.securesms.groups.ui.LeaveGroupDialog
-import org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity
-import org.thoughtcrime.securesms.groups.ui.invitesandrequests.invite.GroupLinkInviteFriendsBottomSheetDialogFragment
-import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupDescriptionDialog
-import org.thoughtcrime.securesms.groups.ui.migration.GroupsV1MigrationInfoBottomSheetDialogFragment
-import org.thoughtcrime.securesms.groups.ui.migration.GroupsV1MigrationSuggestionsDialog
 import org.thoughtcrime.securesms.groups.v2.GroupAddMembersResult
 import org.thoughtcrime.securesms.groups.v2.GroupBlockJoinRequestResult
 import org.thoughtcrime.securesms.jobs.AttachmentBackfill
@@ -341,7 +335,6 @@ import org.thoughtcrime.securesms.mms.StickerSlide
 import org.thoughtcrime.securesms.mms.VideoSlide
 import org.thoughtcrime.securesms.nicknames.NicknameActivity
 import org.thoughtcrime.securesms.notifications.v2.ConversationId
-import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.polls.Poll
 import org.thoughtcrime.securesms.polls.PollOption
 import org.thoughtcrime.securesms.polls.PollRecord
@@ -1283,7 +1276,7 @@ class ConversationFragment :
     if (args.isFirstTimeInSelfCreatedGroup) {
       conversationGroupViewModel.checkJustSelfInGroup().subscribeBy(
         onSuccess = {
-          GroupLinkInviteFriendsBottomSheetDialogFragment.show(childFragmentManager, it)
+          // the invite-friends screen was removed on purpose: groups are not in this app
         }
       ).addTo(disposables)
     }
@@ -1820,9 +1813,7 @@ class ConversationFragment :
           context = requireContext(),
           groupJoinClickListener = conversationBannerListener::reviewJoinRequestsAction,
           onSuggestionAddMembers = {
-            conversationGroupViewModel.groupRecordSnapshot?.let { groupRecord ->
-              GroupsV1MigrationSuggestionsDialog.show(childFragmentManager, groupRecord.id.requireV2(), groupRecord.gv1MigrationSuggestions)
-            }
+            // the group migration suggestions sheet was removed on purpose
           },
           onSuggestionNoThanks = conversationGroupViewModel::onSuggestedMembersBannerDismissed,
           bubbleClickListener = conversationBannerListener::changeBubbleSettingAction
@@ -3664,7 +3655,7 @@ class ConversationFragment :
       return
     }
     if (record.isPaymentNotification) {
-      startActivity(PaymentsActivity.navigateToPaymentDetails(requireContext(), payment.uuid))
+      // the payment details screen was removed on purpose
     }
   }
 
@@ -4415,7 +4406,7 @@ class ConversationFragment :
     }
 
     override fun onGroupMigrationLearnMoreClicked(membershipChange: GroupMigrationMembershipChange) {
-      GroupsV1MigrationInfoBottomSheetDialogFragment.show(parentFragmentManager, membershipChange)
+      // the group migration sheet was removed on purpose
     }
 
     override fun onChatSessionRefreshLearnMoreClicked() {
@@ -4488,7 +4479,7 @@ class ConversationFragment :
           .setPositiveButton(android.R.string.ok) { d, _ -> d.dismiss() }
           .show()
       } else {
-        GroupLinkInviteFriendsBottomSheetDialogFragment.show(requireActivity().supportFragmentManager, groupId)
+        // the invite-friends screen was removed on purpose: groups are not in this app
       }
     }
 
@@ -4510,7 +4501,7 @@ class ConversationFragment :
 
     override fun onViewGroupDescriptionChange(groupId: GroupId?, description: String, isMessageRequestAccepted: Boolean) {
       if (groupId != null) {
-        GroupDescriptionDialog.show(childFragmentManager, groupId, description, isMessageRequestAccepted)
+        // the group description dialog was removed on purpose
       }
     }
 
@@ -4585,7 +4576,7 @@ class ConversationFragment :
     }
 
     override fun onActivatePaymentsClicked() {
-      startActivity(Intent(requireContext(), PaymentsActivity::class.java))
+      // payments were removed on purpose
     }
 
     override fun onSendPaymentClicked(recipientId: RecipientId) {
@@ -4858,7 +4849,7 @@ class ConversationFragment :
     }
 
     override fun onShowGroupDescriptionClicked(groupName: String, description: String, shouldLinkifyWebLinks: Boolean) {
-      GroupDescriptionDialog.show(childFragmentManager, groupName, description, shouldLinkifyWebLinks)
+      // the group description dialog was removed on purpose
     }
 
     override fun onJoinCallLink(callLinkRootKey: CallLinkRootKey) {
@@ -5068,10 +5059,7 @@ class ConversationFragment :
         return
       }
 
-      LeaveGroupDialog.handleLeavePushGroup(
-        requireActivity(),
-        recipient.requireGroupId().requirePush()
-      ) { requireActivity().finish() }
+      // the leave-group dialog was removed on purpose: groups are not in this app
     }
 
     override fun handleInviteLink() {
@@ -5354,17 +5342,12 @@ class ConversationFragment :
     }
 
     override fun reviewJoinRequestsAction() {
-      viewModel.recipientSnapshot?.let { recipient ->
-        val intent = ManagePendingAndRequestingMembersActivity.newIntent(requireContext(), recipient.requireGroupId().requireV2())
-        startActivity(intent)
-      }
+      // the join-request review screen was removed on purpose: groups are not in this app
     }
 
     override fun gv1SuggestionsAction(actionId: Int) {
       if (actionId == R.id.reminder_action_gv1_suggestion_add_members) {
-        conversationGroupViewModel.groupRecordSnapshot?.let { groupRecord ->
-          GroupsV1MigrationSuggestionsDialog.show(childFragmentManager, groupRecord.id.requireV2(), groupRecord.gv1MigrationSuggestions)
-        }
+        // the group migration suggestions sheet was removed on purpose
       } else if (actionId == R.id.reminder_action_gv1_suggestion_no_thanks) {
         conversationGroupViewModel.onSuggestedMembersBannerDismissed()
       }

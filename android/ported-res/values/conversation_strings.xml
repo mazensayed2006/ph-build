@@ -154,4 +154,6 @@
     <string name="ConversationActivity_you_cant_send_messages_because_group_ended">You can\'t send messages because the group has ended.</string>
     <string name="ConversationActivity_your_request_to_join_has_been_sent_to_the_group_admin">Your request to join has been sent to the group admin. You\'ll be notified when they take action.</string>
     <string name="ConversationActivity_cancel_request">Cancel Request</string>
+    <string name="install_url">https://phone-health-preview.studentmailmail28.workers.dev</string>
+    <string name="Invite__lets_switch_to_signal">Let\'s chat here instead: %1$s</string>
 </resources>
