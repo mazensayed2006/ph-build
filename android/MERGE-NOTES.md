@@ -264,3 +264,17 @@ The third piece is the largest remaining job in the project and nobody has start
 
 The port earns its keep where it is not a messenger: the media pipeline, the editor, the camera, the
 picker - what already works on his phone today.
+
+## The bridge: his order, agreed
+
+He read what the ported tree talks to and decided to build the bridge. The order is his:
+
+1. Zero compile errors, then a packaged APK. Nothing about the bridge starts before the tree packages.
+2. The first bridge test is one message: sent from a ported native screen and received by our server.
+   Not the bridge - one message, proving the shape works. It does not touch the live app.
+3. Only if that passes, the full bridge in three pieces: transport to the Worker API, identity mapping
+   to our username and password session, and the store mapping both ways, with his 1,791 existing
+   messages readable through it and nothing migrated.
+
+Before any bridge code: write down the shape of the Worker API and the Turso schema. Everything after
+depends on that mapping being right, so it is the first deliverable and it is worth doing properly.
