@@ -7970,6 +7970,7 @@ function mvOpen(m){
   }
   box.classList.remove('hidden');
   mvSkipInit();
+  mvRailBuild(m);
   mvPaint();
   mediaSrc(m.mediaKey).then(u => {
     if(!u) return;
@@ -8024,6 +8025,59 @@ function mvSkipPlay(key){
   const a = mvSkip[key];
   if(!a) return;
   try { a.goToAndPlay(0, true); } catch(e){}
+}
+
+/* ---------- their album rail ----------
+   the strip of the thread's other media under the seek row: 44dp squares, 8dp apart, 6dp corners,
+   a 2.5dp border on the one being shown, a scrim over every tile (0.24 away, 0.12 on the current
+   one), their caption glyph on a tile whose message carries words, and the list centred on the
+   current item (AlbumRail.kt:58-66,108-195). */
+function mvRailItems(){
+  const out = [];
+  Object.keys(state.msgs || {}).forEach(k => {
+    const m = state.msgs[k];
+    if(!m || !m.mediaKey || m.deletedAt) return;
+    if(m.kind !== 'image' && m.kind !== 'video') return;
+    out.push(m);
+  });
+  out.sort((a, b) => (a.id || 0) - (b.id || 0));
+  return out;
+}
+const MV_CAPTION_GLYPH = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M2.13 7c0-0.48 0.39-0.88 0.87-0.88h18c0.48 0 0.88 0.4 0.88 0.88S21.48 7.88 21 7.88H3c-0.48 0-0.88-0.4-0.88-0.88Z"/><path d="M2.13 12c0-0.48 0.39-0.88 0.87-0.88h18c0.48 0 0.88 0.4 0.88 0.88s-0.4 0.88-0.88 0.88H3c-0.48 0-0.88-0.4-0.88-0.88Z"/><path d="M3 16.13c-0.48 0-0.88 0.39-0.88 0.87s0.4 0.88 0.88 0.88h12c0.48 0 0.88-0.4 0.88-0.88s-0.4-0.88-0.88-0.88H3Z"/></svg>';
+function mvRailBuild(m){
+  const rail = document.getElementById('mvRail');
+  if(!rail) return;
+  const items = mvRailItems();
+  if(items.length <= 1){ rail.classList.add('hidden'); rail.innerHTML = ''; return; }
+  rail.classList.remove('hidden');
+  rail.innerHTML = '';
+  const track = document.createElement('div');
+  track.className = 'mv-rail-track';
+  let selectedEl = null;
+  items.forEach(it => {
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'mv-rail-item' + (it.id === (m && m.id) ? ' on' : '');
+    const inner = document.createElement('span'); inner.className = 'mv-rail-inner';
+    const im = document.createElement('img'); im.alt = '';
+    if(it.kind === 'video'){ videoPoster(it, 1000).then(u => { if(u) im.src = u; }); }
+    else { mediaSrc(it.mediaKey).then(u => { if(u) im.src = u; }); }
+    inner.appendChild(im);
+    const scrim = document.createElement('span'); scrim.className = 'mv-rail-scrim'; inner.appendChild(scrim);
+    if(it.body && String(it.body).trim()){
+      const cap = document.createElement('span'); cap.className = 'mv-rail-cap'; cap.innerHTML = MV_CAPTION_GLYPH; inner.appendChild(cap);
+    }
+    cell.appendChild(inner);
+    cell.addEventListener('click', () => { try { mvOpen(it); } catch(e){} });
+    track.appendChild(cell);
+    if(it.id === (m && m.id)) selectedEl = cell;
+  });
+  rail.appendChild(track);
+  /* their rail is centred on the item being shown */
+  if(selectedEl){
+    const left = selectedEl.offsetLeft - (rail.clientWidth - selectedEl.offsetWidth) / 2;
+    rail.scrollLeft = Math.max(0, left);
+  }
 }
 
 function mvClose(){

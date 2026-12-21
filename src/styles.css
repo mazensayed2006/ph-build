@@ -1374,3 +1374,22 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
    (MediaViewerBottomBar.kt:241-300,321) */
 .mv-skip{display:block;width:32px;height:32px}
 .mv-skip svg{width:32px;height:32px;display:block}
+
+/* their album rail, with their numbers: 44dp tiles 8dp apart on a 6dp radius, 8dp under the seek
+   row, a 2.5dp border on the current tile with a 2dp gap so its picture steps in by 4.5dp, the
+   scrim at 0.24 away and 0.12 on it, their caption glyph at the top-start 2dp in, and the row
+   padded by half its width minus a tile so the current one sits centred (AlbumRail.kt:58-66,
+   99-195; MediaViewerBottomBar.kt:114) */
+.mv-rail{display:flex;overflow-x:auto;overflow-y:hidden;padding:8px 0 0;scrollbar-width:none}
+.mv-rail.hidden{display:none}
+.mv-rail::-webkit-scrollbar{display:none}
+.mv-rail-track{display:flex;gap:8px;padding:0 calc((100% - 44px) / 2);box-sizing:border-box;min-width:100%}
+.mv-rail-item{position:relative;width:44px;height:44px;flex:0 0 44px;padding:0;border:2.5px solid transparent;
+  border-radius:6px;background:transparent;cursor:pointer}
+.mv-rail-item.on{border-color:rgba(199,205,209,.9)}
+.mv-rail-inner{position:absolute;inset:0;border-radius:6px;overflow:hidden;display:block}
+.mv-rail-item.on .mv-rail-inner{inset:4.5px;border-radius:1.5px}
+.mv-rail-inner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mv-rail-scrim{position:absolute;inset:0;background:rgba(0,0,0,.24)}
+.mv-rail-item.on .mv-rail-scrim{background:rgba(0,0,0,.12)}
+.mv-rail-cap{position:absolute;top:0;left:2px;color:#fff;line-height:0}
