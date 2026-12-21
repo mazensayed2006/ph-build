@@ -323,3 +323,20 @@ The app is distributed from its own download page, so it has no self-update chan
 - `bubble-port/.../stories/StoryTextPostView.kt` — removed; text stories are not part of this app.
 - `StoryTextPostModel.kt` — the bitmap `Decoder` removed with it; the model itself stays because the quote view reads its text.
 - `glide/SignalGlideComponents.java` — the two model registrations removed.
+
+## donations and in-app payments
+
+This app takes no payments, and a "donate to their project" screen is not ours to show.
+
+- `donations-port/org/signal/donations/` — the whole package removed (payment sources, Stripe, PayPal, Google Pay, IDEAL, SEPA, permits).
+- Kept as types only, moved to `glue/org/signal/donations/`: `InAppPaymentType`, `PaymentSourceType`, `StripeDeclineCode`, `StripeFailureCode`. Backup and subscription state name them; nothing charges anything.
+- `settings-port/.../settings/app/subscription/` (38 files) — removed, with the donation routes in `AppSettingsActivity` and `EditProfileActivity` noted where they were.
+- Eleven `InAppPayment*` jobs, `InAppPaymentTable`, `InAppPaymentSubscriberRecord`, `badges/gifts/flow/GooglePayButton.kt` — removed.
+- `util/Environment.kt` — the Stripe and Google Pay configuration block removed.
+- `glue/org/signal/donations/permits/DonationPermitsRepository.kt` — an empty seam so the dependency graph resolves.
+
+## change number
+
+- `settings-port/.../settings/app/changenumber/ChangeNumberRepository.kt` — removed.
+- `SyncMessageProcessor` — the `PniChangeNumber` apply call replaced by a note; the sync-message bookkeeping around it stays.
+- The settings route was already noted empty; the intent helper stays unused.
