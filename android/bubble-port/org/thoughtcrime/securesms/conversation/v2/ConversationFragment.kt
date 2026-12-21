@@ -2618,31 +2618,7 @@ class ConversationFragment :
   }
 
   private fun handleVideoCall() {
-    val recipient = viewModel.recipientSnapshot ?: return
-    if (!recipient.isGroup) {
-      CommunicationActions.startVideoCall(this, recipient) {
-        YouAreAlreadyInACallSnackbar.show(requireView())
-      }
-      return
-    }
-
-    val hasActiveGroupCall: Single<Boolean> = groupCallViewModel.state.map { it.ongoingCall }.firstOrError()
-    val isNonAdminInAnnouncementGroup: Boolean = conversationGroupViewModel.isNonAdminInAnnouncementGroup()
-    val cannotCreateGroupCall = hasActiveGroupCall.map { active ->
-      recipient to (recipient.isPushV2Group && !active && isNonAdminInAnnouncementGroup)
-    }
-
-    disposables += cannotCreateGroupCall
-      .observeOn(AndroidSchedulers.mainThread())
-      .subscribe { (recipient, notAllowed) ->
-        if (notAllowed) {
-          ConversationDialogs.displayCannotStartGroupCallDueToPermissionsDialog(requireContext())
-        } else {
-          CommunicationActions.startVideoCall(this, recipient) {
-            YouAreAlreadyInACallSnackbar.show(requireView())
-          }
-        }
-      }
+    // Calls were removed on purpose: this app is text and media, so the call button does nothing.
   }
 
   private fun handleBlockJoinRequest(recipient: Recipient) {
@@ -4511,11 +4487,7 @@ class ConversationFragment :
     }
 
     override fun onJoinGroupCallClicked() {
-      val activity = activity ?: return
-      val recipient = viewModel.recipientSnapshot ?: return
-      CommunicationActions.startVideoCall(activity, recipient) {
-        YouAreAlreadyInACallSnackbar.show(requireView())
-      }
+      // Calls were removed on purpose: there is no group call to join.
     }
 
     override fun onInviteFriendsToGroupClicked(groupId: GroupId.V2) {
@@ -4899,9 +4871,7 @@ class ConversationFragment :
     }
 
     override fun onJoinCallLink(callLinkRootKey: CallLinkRootKey) {
-      CommunicationActions.startVideoCall(this@ConversationFragment, callLinkRootKey) {
-        YouAreAlreadyInACallSnackbar.show(requireView())
-      }
+      // Calls were removed on purpose: a call link opens nothing.
     }
 
     override fun onViewStickerPackLink(packId: String, packKey: String) {

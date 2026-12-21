@@ -768,21 +768,10 @@ object ContactSearchModels {
 
     private fun bindCallButtons(model: T) {
       val recipient = getRecipient(model)
-      if (displayOptions.displayCallButtons && (recipient.isPushGroup || recipient.isRegistered)) {
-        startVideo.visible = true
-        startAudio.visible = !recipient.isPushGroup
-
-        startVideo.setOnClickListener {
-          onCallButtonClickCallbacks.onVideoCallButtonClicked(recipient)
-        }
-
-        startAudio.setOnClickListener {
-          onCallButtonClickCallbacks.onAudioCallButtonClicked(recipient)
-        }
-      } else {
-        startVideo.visible = false
-        startAudio.visible = false
-      }
+      // The call buttons were removed on purpose: this app has no calls, so they never show - not on
+      // a contact row, not in the forward flow, not when adding to a group.
+      startVideo.visible = false
+      startAudio.visible = false
     }
 
     abstract fun isSelected(model: T): Boolean

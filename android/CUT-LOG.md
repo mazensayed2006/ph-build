@@ -178,3 +178,24 @@ last story surface in media send. Its host, `MediaSendV3Activity`, lost the `Cal
 the three properties it forced (`textStoryDestinations`, `isAddToGroupStoryFlow`, `textStoryDraftText`);
 its editor slot now passes an empty composable, because the slot is a required parameter of the media
 send screen.
+
+## Fifth cut: calls
+
+This app is text and media between two people and has never placed a call. The call layer stays as
+types because kept code names it in signatures (48 distinct webrtc/calls imports; `service.webrtc.*`,
+`webrtc.audio`, `webrtc.locks`, `service.webrtc.links`, `CallLogRow`, `CallIntent`, `EglBaseWrapper`,
+`CommunicationActions`). What goes is every surface a person could reach.
+
+Surfaces removed, each with a one-line note:
+- `ConversationFragment`: the call button handler, the join-group-call action and the call-link join action
+- `NewConversationActivity`: the video-call action on a contact row
+- the two call buttons on contact search rows, removed in the shared model (`ContactSearchModels`) so
+  they disappear from all three flows that use it rather than being hidden at each call site
+- the Calls and Stories tabs: `MainListRoute` is now Chats and Archive only, `MainNavigationViewModel`
+  has one back stack, no calls back stack, no active-call observation and no call-link push, and the
+  navigation bar destinations are whatever `ALL_DESTINATIONS` says with no per-tab filtering left
+  behind. No empty slot and no dead index: the enum entries are gone, so nothing enumerates them.
+
+Kept on purpose: `CallNotificationBuilder`. It is not a surface - it is the call service's notification
+plumbing, named by `SignalCallManager` and `ActiveCallManager`, and a call notification cannot appear
+because no call is ever placed. Cutting it would mean editing the call service, not removing a door.

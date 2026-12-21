@@ -60,8 +60,6 @@ class MainNavigationViewModel(
     private val TAG = Log.tag(MainNavigationViewModel::class)
     private const val NAV_PREFETCH_TIMEOUT_MS = 250L
     private const val CHATS_BACK_STACK_KEY = "chats_back_stack_v2"
-    private const val CALLS_BACK_STACK_KEY = "calls_back_stack_v2"
-    private const val STORIES_BACK_STACK_KEY = "stories_back_stack_v2"
   }
 
   class Factory(
@@ -84,9 +82,7 @@ class MainNavigationViewModel(
     savedStateHandle = savedStateHandle,
     scope = viewModelScope,
     stackKeys = mapOf(
-      MainListRoute.Chats to CHATS_BACK_STACK_KEY,
-      MainListRoute.Calls to CALLS_BACK_STACK_KEY,
-      MainListRoute.Stories to STORIES_BACK_STACK_KEY
+      MainListRoute.Chats to CHATS_BACK_STACK_KEY
     ),
     initialRoot = initialListLocation.tab
   )
@@ -102,11 +98,6 @@ class MainNavigationViewModel(
 
   val observableActiveRecipientId: Observable<Optional<out RecipientId>> =
     navigator.snapshotsOf(MainListRoute.Chats) { activeRecipientId }
-      .combine(isFullScreenPane) { id, expanded -> if (expanded) Optional.ofNullable(null) else Optional.ofNullable(id) }
-      .asObservable()
-
-  val observableActiveCallId: Observable<Optional<out CallLogRow.Id>> =
-    navigator.snapshotsOf(MainListRoute.Calls) { activeCallId }
       .combine(isFullScreenPane) { id, expanded -> if (expanded) Optional.ofNullable(null) else Optional.ofNullable(id) }
       .asObservable()
 
@@ -233,8 +224,8 @@ class MainNavigationViewModel(
     when (route) {
       is MainDetailRoute.Chats -> pushChatsDetailLocation(route)
       is MainDetailRoute.Conversation -> goToConversation(route)
-      is MainDetailRoute.Calls, is MainDetailRoute.CallLinkDetails -> pushCallsDetailLocation(route)
-      is MainDetailRoute.Stories -> navigator.processEvent(ListDetailEvents.Push(route, MainListRoute.Stories))
+      // Calls, call links and stories were removed on purpose: nothing navigates to them.
+      is MainDetailRoute.Calls, is MainDetailRoute.CallLinkDetails, is MainDetailRoute.Stories -> Unit
     }
   }
 
@@ -292,15 +283,6 @@ class MainNavigationViewModel(
     navigator.processEvent(ListDetailEvents.Push(location, MainListRoute.Chats))
   }
 
-  private fun pushCallsDetailLocation(location: MainDetailRoute) {
-    val callsBackStack = navigator[MainListRoute.Calls]
-    if (location is MainDetailRoute.Calls && callsBackStack.activeCallId != location.controllerKey) {
-      callsBackStack.exitDetail()
-    }
-
-    navigator.processEvent(ListDetailEvents.Push(location, MainListRoute.Calls))
-  }
-
   private fun requestNextMegaphone() {
     megaphoneRepository.getNextMegaphone { next ->
       internalMegaphone.update { next ?: Megaphone.NONE }
@@ -321,9 +303,7 @@ class MainNavigationViewModel(
     internalMainNavigationBarState.update {
       it.copy(
         compact = SignalStore.settings.useCompactNavigationBar,
-        destinations = MainNavigationBarState.ALL_DESTINATIONS.filter { destination ->
-          destination != MainListRoute.Stories || Stories.isFeatureEnabled()
-        }
+        destinations = MainNavigationBarState.ALL_DESTINATIONS
       )
     }
   }

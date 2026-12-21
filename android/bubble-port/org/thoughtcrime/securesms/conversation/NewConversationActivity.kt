@@ -147,7 +147,7 @@ private fun NewConversationScreen(
       override fun onRecipientSelected(selection: RecipientSelection) = viewModel.openConversation(selection)
       override fun onMessage(id: RecipientId) = viewModel.openConversation(RecipientSelection.WithId(id))
       override fun onVoiceCall(recipient: Recipient) = CommunicationActions.startVoiceCall(context, recipient, viewModel::showUserAlreadyInACall)
-      override fun onVideoCall(recipient: Recipient) = CommunicationActions.startVideoCall(context, recipient, viewModel::showUserAlreadyInACall)
+      override fun onVideoCall(recipient: Recipient) = Unit // Calls were removed on purpose.
 
       override fun onRemove(recipient: Recipient) = viewModel.showRemoveConfirmation(recipient)
       override fun onRemoveConfirmed(recipient: Recipient) {

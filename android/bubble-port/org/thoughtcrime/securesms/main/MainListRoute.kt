@@ -12,7 +12,8 @@ import org.signal.core.ui.compose.split.ListNavKey
 import com.devicehealth.app.R
 
 /**
- * Main activity tabs (chat, stories, calls) that the user can select between. This is basically tied to something we can show in the 'list'
+ * Main activity tabs that the user can select between. Calls and stories were removed on purpose:
+ * this app has one conversation, no calls and no stories. This is basically tied to something we can show in the 'list'
  * panel of the main activity.
  */
 @Serializable
@@ -29,14 +30,7 @@ enum class MainListRoute(
     label = R.string.ConversationListTabs__chats,
     icon = R.raw.chats_28
   ),
-  Calls(
-    label = R.string.ConversationListTabs__calls,
-    icon = R.raw.calls_28
-  ),
-  Stories(
-    label = R.string.ConversationListTabs__stories,
-    icon = R.raw.stories_28
-  );
+  ;
 
   val isChatsTab: Boolean
     get() = this == Chats || this == Archive
