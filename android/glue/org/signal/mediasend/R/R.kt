@@ -1,6 +1,6 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the
    names their ported code asks of org.signal.mediasend.R are forwarded to our own R.
-   Generated from the call sites, not written by hand. */
+   Generated from the call sites and filtered to the names our own res actually has. */
 package org.signal.mediasend
 
 object R {
@@ -15,9 +15,6 @@ object R {
         val play_overlay = com.devicehealth.app.R.id.play_overlay
         val video_editor_hud = com.devicehealth.app.R.id.video_editor_hud
         val video_player = com.devicehealth.app.R.id.video_player
-    }
-    object integer {
-        val config_shortAnimTime = com.devicehealth.app.R.integer.config_shortAnimTime
     }
     object layout {
         val mediasend_video_fragment = com.devicehealth.app.R.layout.mediasend_video_fragment
@@ -41,7 +38,6 @@ object R {
         val AddAMessageRow__toggle_view_once = com.devicehealth.app.R.string.AddAMessageRow__toggle_view_once
         val AddAMessageRow__view_once_media = com.devicehealth.app.R.string.AddAMessageRow__view_once_media
         val BlurFacesBar__blur_faces = com.devicehealth.app.R.string.BlurFacesBar__blur_faces
-        val ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission = com.devicehealth.app.R.string.ChatWallpaperPreviewActivity__viewing_your_gallery_requires_the_storage_permission
         val DocumentPage__unnamed_file = com.devicehealth.app.R.string.DocumentPage__unnamed_file
         val DrawAnywhereToBlurPill__draw_anywhere_to_blur = com.devicehealth.app.R.string.DrawAnywhereToBlurPill__draw_anywhere_to_blur
         val DrawModeColorBar__brush = com.devicehealth.app.R.string.DrawModeColorBar__brush
@@ -86,6 +82,5 @@ object R {
         val QualitySelectorBottomSheetDialog__standard = com.devicehealth.app.R.string.QualitySelectorBottomSheetDialog__standard
         val ScheduleSendMenu__pick_date_and_time = com.devicehealth.app.R.string.ScheduleSendMenu__pick_date_and_time
         val TextModeColorBar__toggle_between_text_styles = com.devicehealth.app.R.string.TextModeColorBar__toggle_between_text_styles
-        val cancel = com.devicehealth.app.R.string.cancel
     }
 }
