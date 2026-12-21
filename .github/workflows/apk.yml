@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       # the runner already ships an Android SDK; the setup action tries to install a "tools"
       # package that no longer exists, so the SDK is used in place

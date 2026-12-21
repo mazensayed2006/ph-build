@@ -2,7 +2,11 @@ pluginManagement {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
-    repositories { google(); mavenCentral() }
+    repositories {
+        google(); mavenCentral()
+        /* libsignal-client and libsignal-android 0.109.2 are published here only */
+        maven { url 'https://build-artifacts.signal.org/libraries/maven/' }
+    }
 }
 rootProject.name = "phone-health"
 include ":app"

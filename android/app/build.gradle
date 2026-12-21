@@ -23,6 +23,9 @@ android {
         targetSdk 34
         versionCode vp.VERSION_CODE as int
         versionName vp.VERSION_NAME
+        /* their RemoteMegaphoneTable reads it */
+        buildConfigField 'int', 'CANONICAL_VERSION_CODE', "${vp.VERSION_CODE}"
+
     }
 
     sourceSets {
@@ -31,10 +34,10 @@ android {
             /* their Kotlin and their Java sit in the same tree, and the Kotlin compiler has to
                see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
                into the java one, so both are listed in both */
-            java.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next']
-            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port-next']
-            res.srcDirs = ['../res']
-            assets.srcDirs = ['../assets']
+            java.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next', '../core-util-port', '../providers-port', '../util-port', '../database-port', '../network-port', '../core-network-port', '../signal-service-port', '../emoji-port', '../attachments-port', '../audio-port', '../database-model-port', '../mms-port', '../avatar-port', '../dependencies-port']
+            kotlin.srcDirs = ['../java', '../editor-port', '../camera-port', '../ui-port', '../video-port', '../viewer-port', '../store-port', '../store-port-next', '../core-util-port', '../providers-port', '../util-port', '../database-port', '../network-port', '../core-network-port', '../signal-service-port', '../emoji-port', '../attachments-port', '../audio-port', '../database-model-port', '../mms-port', '../avatar-port', '../dependencies-port']
+            res.srcDirs = ['../res', '../emoji-res', '../avatar-res']
+            assets.srcDirs = ['../assets', '../emoji-assets']
         }
     }
 
@@ -56,8 +59,14 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_11
-        targetCompatibility JavaVersion.VERSION_11
+        /* their layer needs 21: libsignal-client 0.109.2 refuses a JVM under 21, and their Kotlin
+           interfaces are compiled with -Xjvm-default=all, which changes their ABI */
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    kotlinOptions {
+        jvmTarget = '21'
+        freeCompilerArgs += ['-Xjvm-default=all']
     }
 
     packaging {
@@ -68,6 +77,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     lint { abortOnError false; checkReleaseBuilds false }
@@ -163,5 +173,7 @@ wire {
         srcDir('../protowire/storage')
         srcDir('../protowire/emoji')
         srcDir('../protowire/registration')
+        srcDir('../protowire/network')
+        srcDir('../protowire/core-util-jvm')
     }
 }
