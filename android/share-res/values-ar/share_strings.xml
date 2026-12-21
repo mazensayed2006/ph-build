@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Their Arabic for the save path and the share activity, copied from
+  ~ Signal-Android c05596c app/src/main/res/values-ar/strings.xml, entries verbatim.
+  ~ The three share strings their bubble port already carries in Arabic are not repeated here.
+-->
+<resources>
+
+<string name="save">حفظ</string>
+<string name="AttachmentSaver__save_to_phone">هل ترغبُ بالحفظ في الهاتف؟</string>
+<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">يحتاج سيجنال إلى إذن الوصول إلى مساحة التخزين من أجل استخدام الذاكرة الخارجية، ولكن تمَّ إيقاف الإذن بشكلٍ دائم. يُرجى زيارة إعدادات التطبيق، وتحديد \"الأذونات\"، ثم تفعيل \"مساحة التخزين\".</string>
+<string name="AttachmentSaver__unable_to_write_to_external_storage_without_permission">لا يمكن الحفظ إلى الذاكرة الخارجية بدون أذونات.</string>
+<string name="AttachmentSaver__media_no_longer_available">لم يعد ملف الوسائط هذا متوفِّرًا.</string>
+<string name="SaveAttachment_unable_to_write_to_sd_card_exclamation">تعذَّرت الإضافة إلى الذاكرة!</string>
+<string name="ConversationFragment_dont_show_again">لا تُظهِر هذا مُجدَّدًا.</string>
+<string name="MediaPreviewActivity_cant_find_an_app_able_to_share_this_media">لم يعثر على تطبيق قادر على مشاركة هذا الملف.</string>
+<string name="MediaPreviewActivity_media_no_longer_available">ملف الوسائط لم يعد مُتاحًا.</string>
+<string name="MediaPreviewActivity_unable_to_play_media">تعذَّر تشغيل الوسائط.</string>
+<string name="MediaPreviewActivity_error_finding_message">خطأ في البحث عن الرسالة.</string>
+<string name="MediaPreviewFragment_edit_media_error">خطأ في ملف الوسائط</string>
+<string name="MediaPreviewFragment_media_delete_error">خطأ في حذف الرسالة. قد تكون الرسالة لا زالت موجودة.</string>
+<plurals name="AttachmentSaver__this_media_will_be_saved">
+        <item quantity="zero">سَيتمُّ حفظ هذه الوسائط في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليها حسب أذونات هاتفك.</item>
+        <item quantity="one">سَيتمُّ حفظ ملف الوسائط هذا في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليه حسب أذونات هاتفك.</item>
+        <item quantity="two">سَيتمُّ حفظ ملفي الوسائط في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليهما حسب أذونات هاتفك.</item>
+        <item quantity="few">سَيتمُّ حفظ هذه الوسائط في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليها حسب أذونات هاتفك.</item>
+        <item quantity="many">سَيتمُّ حفظ هذه الوسائط في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليها حسب أذونات هاتفك.</item>
+        <item quantity="other">سَيتمُّ حفظ هذه الوسائط في مساحة التخزين على هاتفك. قد تتمكّن تطبيقات أخرى من الوصول إليها حسب أذونات هاتفك.</item>
+    </plurals>
+<plurals name="ConversationFragment_saving_n_attachments_to_sd_card">
+        <item quantity="zero">جارٍ حفظ ملف مُرفَق في ذاكرة التخزين…</item>
+        <item quantity="one">جارٍ حفظ ملف مُرفَق واحد في ذاكرة التخزين…</item>
+        <item quantity="two">جارٍ حفظ %1$d ملفين مُرفَقين في ذاكرة التخزين…</item>
+        <item quantity="few">جارٍ حفظ %1$d ملفاتٍ مُرفَقة في ذاكرة التخزين…</item>
+        <item quantity="many">جارٍ حفظ %1$d ملفًا مُرفَقًا في ذاكرة التخزين…</item>
+        <item quantity="other">جارٍ حفظ %1$d ملفٍ مُرفَقٍ في ذاكرة التخزين…</item>
+    </plurals>
+<plurals name="SaveAttachment_saved_success">
+        <item quantity="zero">تمَّ حفظ الوسائط</item>
+        <item quantity="one">تمَّ حفظ الوسائط</item>
+        <item quantity="two">تمَّ حفظ الوسائط</item>
+        <item quantity="few">تمَّ حفظ الوسائط</item>
+        <item quantity="many">تمَّ حفظ الوسائط</item>
+        <item quantity="other">تمَّ حفظ الوسائط</item>
+    </plurals>
+<plurals name="SaveAttachment_saved_success_n_failures">
+        <item quantity="zero">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظها)</item>
+        <item quantity="one">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظه)</item>
+        <item quantity="two">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظهما)</item>
+        <item quantity="few">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظها)</item>
+        <item quantity="many">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظها)</item>
+        <item quantity="other">تمَّ حفظ الوسائط (%1$s من %2$s فشل حفظها)</item>
+    </plurals>
+<plurals name="SaveAttachment_error_while_saving_attachments_to_sd_card">
+        <item quantity="zero">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+        <item quantity="one">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+        <item quantity="two">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+        <item quantity="few">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+        <item quantity="many">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+        <item quantity="other">حدث خطأ أثناء حفظ الملفات المُرفَقة في مساحة التخزين!</item>
+    </plurals>
+
+<string name="AndroidManifest__media_preview">معاينة الوسائط</string>
+
+</resources>
