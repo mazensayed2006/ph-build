@@ -8,7 +8,6 @@ import io.reactivex.rxjava3.subjects.Subject
 import org.signal.core.models.badges.Badge
 import org.signal.core.util.logging.Log
 import org.signal.donations.PaymentSourceType
-import org.signal.donations.StripeApi
 import org.signal.network.util.JsonUtil
 import org.signal.storage.keyvalue.KeyValueStore
 import org.signal.storage.keyvalue.SignalStoreValues
@@ -163,7 +162,7 @@ class InAppPaymentValues internal constructor(store: KeyValueStore) : SignalStor
       CurrencyUtil.getCurrencyByCurrencyCode(currencyCode)
     }
 
-    return if (currency != null && StripeApi.Validation.supportedCurrencyCodes.contains(currency.currencyCode.uppercase(Locale.ROOT))) {
+    return if (currency != null && SUPPORTED_CURRENCIES.contains(currency.currencyCode.uppercase(Locale.ROOT))) {
       currency
     } else {
       Currency.getInstance("USD")
@@ -549,3 +548,6 @@ class InAppPaymentValues internal constructor(store: KeyValueStore) : SignalStor
     remove(USER_MANUALLY_CANCELLED_DONATION)
   }
 }
+
+/** The currencies the store can bill in. Ours: the payment client that used to answer this is gone. */
+private val SUPPORTED_CURRENCIES: Set<String> = setOf("USD", "EUR", "GBP", "CAD", "AUD", "JPY", "SEK", "CHF")

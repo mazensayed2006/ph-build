@@ -1,8 +1,6 @@
 package org.thoughtcrime.securesms.util
 
 import com.google.android.gms.wallet.WalletConstants
-import org.signal.donations.GooglePayApi
-import org.signal.donations.StripeApi
 import com.devicehealth.app.BuildConfig
 
 object Environment {
@@ -44,20 +42,7 @@ object Environment {
     fun isNewFormatSupportedForLocalBackup(): Boolean = true
   }
 
-  object Donations {
-    @JvmStatic
-    @get:JvmName("getGooglePayConfiguration")
-    val GOOGLE_PAY_CONFIGURATION = GooglePayApi.Configuration(
-      walletEnvironment = if (IS_STAGING) WalletConstants.ENVIRONMENT_TEST else WalletConstants.ENVIRONMENT_PRODUCTION
-    )
-
-    @JvmStatic
-    @get:JvmName("getStripeConfiguration")
-    val STRIPE_CONFIGURATION = StripeApi.Configuration(
-      baseUrl = BuildConfig.STRIPE_BASE_URL,
-      publishableKey = BuildConfig.STRIPE_PUBLISHABLE_KEY
-    )
-  }
+  /* The payment configuration block went with the donation flow: this app takes no payments. */
 
   object Calling {
     @JvmStatic
