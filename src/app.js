@@ -237,11 +237,14 @@ function profTile(m, grid){
     d.className = 'ptile';
     const t = String(m.mediaType || '');
     if(/^video\//.test(t)){
-      const v = document.createElement('video');
-      v.muted = true; v.playsInline = true; v.preload = 'metadata';
-      mediaSrc(m.mediaKey).then(u => { v.src = u; }).catch(() => {});
-      d.appendChild(v);
-      const bd = document.createElement('span'); bd.className = 'pbadge'; bd.textContent = '▶'; d.appendChild(bd);
+      /* a clip in the profile grid is a still with their play glyph, the same as everywhere else:
+         no video element, and the glyph is theirs, not a character */
+      const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy';
+      d.appendChild(im);
+      videoPoster(m).then(u => { if(u) im.src = u; });
+      const bd = document.createElement('span'); bd.className = 'pbadge';
+      bd.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg>';
+      d.appendChild(bd);
     } else if(/^audio\//.test(t)){
       d.classList.add('paud');
       const ic = document.createElement('span'); ic.className = 'paudic'; ic.innerHTML = MIC_SVG; d.appendChild(ic);
@@ -365,24 +368,18 @@ function viewerFill(i){
   if(!it || !it.mediaKey) return;
   viewerLoaded.add(i);
   if(/^video\//.test(String(it.mediaType || ''))){
-    const el = document.createElement('video');
-    el.controls = true; el.playsInline = true;
-    if(i === viewerIdx) el.autoplay = true;
-    /* a clip whose cut never happened on the phone still plays only the part that was chosen,
-       and stays silent when it was sent muted */
-    if(it.muted) { el.muted = true; el.setAttribute('muted', ''); }
-    const t0 = (it.trimStart != null) ? it.trimStart / 1000 : 0;
-    const t1 = (it.trimEnd != null) ? it.trimEnd / 1000 : 0;
-    mediaSrc(it.mediaKey).then(u => { el.src = u; if(t0 > 0){ try { el.currentTime = t0; } catch(e){} } });
-    if(t1 > t0){
-      el.addEventListener('timeupdate', () => {
-        if(el.currentTime >= t1){ try { el.pause(); } catch(e){} }
-      });
-      el.addEventListener('play', () => {
-        if(el.currentTime < t0 - 0.05 || el.currentTime >= t1 - 0.03){ try { el.currentTime = t0; } catch(e){} }
-      });
-    }
-    slide.appendChild(el);
+    /* a clip here is the same still and the same glyph as in the bubble, and the tap opens their
+       player - the browser's own control bar does not appear on this screen either */
+    const thumb = document.createElement('div'); thumb.className = 'vthumb vfull';
+    const img = document.createElement('img'); img.alt = '';
+    thumb.appendChild(img);
+    const badge = document.createElement('button');
+    badge.type = 'button'; badge.className = 'vbadge'; badge.setAttribute('aria-label', L('تشغيل','Play'));
+    badge.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg>';
+    thumb.appendChild(badge);
+    videoPoster(it).then(u => { if(u) img.src = u; });
+    thumb.addEventListener('click', () => { try { vpOpenView(it); } catch(e){} });
+    slide.appendChild(thumb);
   } else {
     const el = document.createElement('img');
     el.alt = '';
@@ -2585,6 +2582,44 @@ function mediaPlaceholder(m, label){
   });
   return b;
 }
+/* their bubble shows a still of the clip, not a player: MediaUtil.getVideoThumbnail takes a frame
+   with the platform's own decoder (app/.../util/MediaUtil.java:496-555) and the bubble draws it with
+   their play glyph on top. here the frame is taken the same way - the browser's own decoder, off
+   screen, one seek, one canvas - and what goes in the bubble is an image. */
+const vidPosters = new Map();
+function videoPoster(m){
+  const key = m && m.mediaKey;
+  if(!key) return Promise.resolve('');
+  if(vidPosters.has(key)) return vidPosters.get(key);
+  const p = new Promise(resolve => {
+    let done = false;
+    const finish = url => { if(done) return; done = true; resolve(url || ''); };
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
+    const to = setTimeout(() => finish(''), 8000);
+    v.addEventListener('loadeddata', () => {
+      try { v.currentTime = Math.min(0.1, (v.duration || 1) * 0.05); } catch(e){ finish(''); }
+    });
+    v.addEventListener('seeked', () => {
+      try {
+        const w = v.videoWidth, h = v.videoHeight;
+        if(!w || !h){ clearTimeout(to); finish(''); return; }
+        const max = 720, k = Math.min(1, max / Math.max(w, h));
+        const cv = document.createElement('canvas');
+        cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+        cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+        clearTimeout(to);
+        finish(cv.toDataURL('image/jpeg', 0.82));
+      } catch(e){ clearTimeout(to); finish(''); }
+    });
+    v.addEventListener('error', () => { clearTimeout(to); finish(''); });
+    mediaSrc(key).then(u => { if(u) v.src = u; else { clearTimeout(to); finish(''); } })
+      .catch(() => { clearTimeout(to); finish(''); });
+  }).then(url => { if(url) vidPosters.set(key, Promise.resolve(url)); else vidPosters.delete(key); return url; });
+  vidPosters.set(key, p);
+  return p;
+}
+
 function fillMsg(el, m){
   el.innerHTML = '';
   el.classList.remove('deleted');
@@ -2622,17 +2657,18 @@ function fillMsg(el, m){
       el.appendChild(mediaPlaceholder(m, L('فيديو', 'Video')));
       el.appendChild(document.createTextNode(''));
     } else {
-    const v = document.createElement('video'); v.controls = true; v.preload = 'metadata'; v.playsInline = true;
-    mediaSrc(m.mediaKey).then(u => { v.src = u; });
-    /* the bubble takes the shape of the clip itself, so a portrait recording is never boxed like a wide one */
-    v.addEventListener('loadedmetadata', () => {
-      if(v.videoWidth && v.videoHeight){
-        v.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
-        v.style.maxHeight = '58vh';
-        v.style.objectFit = 'contain';
-      }
-    });
-    el.appendChild(v);
+    /* the bubble is a still with their play glyph on it - no video element, so there is no player
+       and no chrome to strip. the tap opens the clip in the player we ported from theirs. */
+    const thumb = document.createElement('div'); thumb.className = 'vthumb';
+    const img = document.createElement('img'); img.alt = ''; img.decoding = 'async';
+    thumb.appendChild(img);
+    const badge = document.createElement('button');
+    badge.type = 'button'; badge.className = 'vbadge'; badge.setAttribute('aria-label', L('تشغيل','Play'));
+    badge.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg>';
+    thumb.appendChild(badge);
+    videoPoster(m).then(url => { if(url) img.src = url; else { img.style.width = '200px'; img.style.height = '140px'; img.style.background = '#111'; } });
+    thumb.addEventListener('click', () => { try { vpOpenView(m); } catch(e){} });
+    el.appendChild(thumb);
     }
   }
   if((m.kind === 'image' || m.kind === 'video') && m.body){
@@ -7842,7 +7878,8 @@ function vpTrimReady(v){
   vpTrim.dur = Math.round(dur);
   vpTrim.start = 0;
   vpTrim.end = vpTrim.dur;
-  const wrap = $('#vpTrim'); if(wrap) wrap.classList.remove('hidden');
+  /* a clip that is only being watched has no trim bar: the bar belongs to a clip being cut for sending */
+  const wrap = $('#vpTrim'); if(wrap){ if(vpView) wrap.classList.add('hidden'); else wrap.classList.remove('hidden'); }
   vpTrimBind();
   vpTrimStill(v);
   vpTrimDraw();
@@ -7873,7 +7910,39 @@ function vpTrimWatch(){
 function vpOpen(url, meta){ vpShell(meta); vpSetSrc(url); }
 window.__phVpOpen = function(url, meta){ try { vpOpen(url, meta); } catch(e){} setTimeout(() => { try { vpMetaPaint(); } catch(e){} }, 1500); };   /* the test hook */
 window.__phTrimDbg = function(){ const v = $('#vpVideo'); let err = ''; try { vpTrimStill(v); } catch(e){ err = e.message; } return {rs: v ? v.readyState : -1, vw: v ? v.videoWidth : -1, still: !!vpTrim.still, thumbs: vpTrim.thumbs.filter(Boolean).length, dur: vpTrim.dur, err: err}; };
+/* a clip that has already been sent or received opens in the same player we ported from theirs,
+   in the shape of a viewer: their play control, their mute, their close. the tools that only make
+   sense on a clip on its way out - the quality choice, add media, the caption and send row, the
+   trim bar, save - are not there, because on a clip that is not being sent they do nothing. */
+let vpView = false;
+function vpOpenView(m){
+  if(!m || !m.mediaKey) return;
+  vpView = true;
+  vpViewPaint();
+  mediaSrc(m.mediaKey).then(u => {
+    try { vpOpen(u, {view: true}); vpViewPaint(); } catch(e){}
+    /* it plays as it opens, the way a clip does when he taps it in their app */
+    const v = $('#vpVideo');
+    if(v){
+      const go = () => { try { v.play().catch(() => {}); } catch(e){} };
+      if(v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, {once: true});
+    }
+  });
+}
+function vpViewPaint(){
+  const box = $('#vidPrev'); if(!box) return;
+  const on = !!vpView;
+  box.classList.toggle('vp-view', on);
+  const c = $('#vpViewClose'); if(c) c.classList.toggle('hidden', !on);
+  const q = $('#vpQuality'); if(q) q.classList.toggle('hidden', on);
+  const a = $('#vpAdd'); if(a) a.classList.toggle('hidden', on);
+  const comp = box.querySelector('.vp-composer'); if(comp) comp.classList.toggle('hidden', on);
+  const park = box.querySelector('.vp-park'); if(park) park.classList.toggle('hidden', on);
+  const trim = $('#vpTrim'); if(trim && on) trim.classList.add('hidden');
+}
 function vpClose(){
+  vpView = false;
+  try { vpViewPaint(); } catch(e){}
   if(trimJob){
     trimJob = null;
     try { const b = window.PhoneHealthBridge; if(b && typeof b.trimCancel === 'function') b.trimCancel(); } catch(e){}

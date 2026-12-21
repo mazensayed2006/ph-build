@@ -638,6 +638,7 @@
 
   <!-- ============ VIDEO PREVIEW: watched, captioned, then sent by hand ============ -->
   <div class="vidprev hidden" id="vidPrev">
+    <button class="vp-close hidden" id="vpViewClose" aria-label="إغلاق"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M18.619,6.619A0.875,0.875 0,0 0,17.38 5.38L12,10.763 6.619,5.38A0.875,0.875 0,1 0,5.38 6.62L10.763,12 5.38,17.381a0.875,0.875 0,1 0,1.24 1.239L12,13.237l5.381,5.382a0.875,0.875 0,1 0,1.238 -1.238L13.237,12l5.382,-5.381Z"/></svg></button>
     <div class="vp-emoji hidden" id="vpEmojiBar"></div>
     <div class="vp-stage"><video id="vpVideo" playsinline preload="metadata"></video><button id="vpPlay" class="vp-play" aria-label="play"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M20.93 13.51c1.15-0.68 1.15-2.34 0-3.02L7.76 2.72C6.6 2.03 5.12 2.88 5.12 4.23v15.54c0 1.35 1.48 2.2 2.64 1.51l13.17-7.77Z"/></svg><svg id="vpPauseIco" viewBox="0 0 24 24" width="26" height="26" fill="#fff" style="display:none"><path d="M7 5h3.2v14H7zM13.8 5H17v14h-3.2z"/></svg></button>
       <div class="vp-err hidden" id="vpErr"><span>تعذّر تشغيل الفيديو</span><button type="button" id="vpRetry">إعادة المحاولة</button></div>
