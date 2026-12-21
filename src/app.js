@@ -3740,7 +3740,20 @@ function clearSearchHits(){
   document.querySelectorAll('#msgList .msg.hit').forEach(el => el.classList.remove('hit'));
   searchHits = [];
   searchIdx = -1;
-  const c = $('#searchCount'); if(c) c.textContent = '0/0';
+  try { syncSearchNav(); } catch(e){}
+}
+
+/* their search bottom bar: "3 of 7" or "no results", and each arrow dimmed to 0.25 when it has
+   nowhere to go (ConversationSearchBottomBar.setData + setViewEnabled) */
+function syncSearchNav(){
+  const pos = $('#searchPos'), up = $('#searchUp'), down = $('#searchDown');
+  if(!pos) return;
+  const n = searchHits.length;
+  if(!n){ pos.textContent = L('لا نتايج','No results'); }
+  else { pos.textContent = (searchIdx + 1) + L(' من ',' of ') + n; }
+  const setOn = (el, on) => { if(!el) return; el.disabled = !on; el.classList.toggle('off', !on); };
+  setOn(up, n > 0 && searchIdx > 0);
+  setOn(down, n > 0 && searchIdx < n - 1);
 }
 function searchJump(i){
   searchHits = searchHits.filter(id => $('#msgList').querySelector('[data-id="' + id + '"]'));
@@ -3759,8 +3772,7 @@ function searchJump(i){
       if(er.top < lr.top + 8) $('#msgList').scrollTop -= (lr.top + 8 - er.top);
     } catch(e){}
   }
-  const c = $('#searchCount');
-  if(c) c.textContent = (i + 1) + '/' + searchHits.length;
+  try { syncSearchNav(); } catch(e){}
 }
 /* Arabic letters are typed in many shapes: أ إ آ ا and ة ه and ى ي should find each other */
 function arNorm(v){
@@ -3783,14 +3795,19 @@ function runSearch(q){
     if(!list.querySelector('[data-id="' + m.id + '"]')) return;
     if(arNorm(searchTextOf(m)).indexOf(term) >= 0) searchHits.push(m.id);
   });
-  const c = $('#searchCount');
-  if(!searchHits.length){ if(c) c.textContent = L('لا نتايج','none'); return; }
+  if(!searchHits.length){ try { syncSearchNav(); } catch(e){} return; }
   searchJump(searchHits.length - 1);   /* newest match first, like WhatsApp */
 }
 function openSearch(){
   const bar = $('#searchBar');
   if(!bar) return;
   bar.classList.remove('hidden');
+  /* their search bar takes the input panel's place at the bottom of the screen
+     (v2_conversation_fragment.xml: conversation_search_bottom_bar shares the bottom panel barrier) */
+  const nav = $('#searchNav'), cmp = $('#composer');
+  if(nav) nav.classList.remove('hidden');
+  if(cmp) cmp.classList.add('hidden');
+  try { syncSearchNav(); } catch(e){}
   const i = $('#searchInput');
   i.value = '';
   setTimeout(() => { try { i.focus(); } catch(e){} }, 60);
@@ -3799,13 +3816,23 @@ function openSearch(){
 function closeSearch(){
   const bar = $('#searchBar');
   if(bar) bar.classList.add('hidden');
+  const nav = $('#searchNav'), cmp = $('#composer');
+  if(nav) nav.classList.add('hidden');
+  if(cmp) cmp.classList.remove('hidden');
   clearSearchHits();
   try { $('#textInput').blur(); } catch(e){}
 }
 $('#chatSearchBtn').addEventListener('click', openSearch);
 $('#searchClose').addEventListener('click', closeSearch);
-$('#searchNext').addEventListener('click', () => searchJump(searchIdx + 1));
-$('#searchPrev').addEventListener('click', () => searchJump(searchIdx - 1));
+$('#searchUp').addEventListener('click', () => searchJump(searchIdx - 1));
+$('#searchDown').addEventListener('click', () => searchJump(searchIdx + 1));
+$('#searchJumpDate').addEventListener('click', () => {
+  const inp = $('#jumpDate');
+  if(!inp) return;
+  inp.value = '';
+  try { if(inp.showPicker){ inp.showPicker(); return; } } catch(e){}
+  try { inp.focus({preventScroll: true}); inp.click(); } catch(e){}
+});
 $('#searchInput').addEventListener('input', e => runSearch(e.target.value));
 $('#searchInput').addEventListener('keydown', e => {
   if(e.key === 'Enter'){ e.preventDefault(); searchJump(searchIdx + 1); }
