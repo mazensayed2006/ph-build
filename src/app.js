@@ -5275,6 +5275,85 @@ function schedNextTimes(){
 const SCHED_DAY_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 6.75a5.25 5.25 0 1 0 0 10.5 5.25 5.25 0 0 0 0-10.5ZM5.5 12a6.5 6.5 0 1 1 13 0 6.5 6.5 0 0 1-13 0Z"/><path d="M12 1.5c0.48 0 0.88 0.4 0.88 0.88v1.5a0.88 0.88 0 1 1-1.76 0v-1.5c0-0.49 0.4-0.88 0.88-0.88Zm0 17.74c0.48 0 0.88 0.4 0.88 0.88v1.5a0.88.88 0 1 1-1.76 0v-1.5c0-0.48 0.4-0.88 0.88-0.88ZM1.5 12c0-0.48 0.4-0.88 0.88-0.88h1.5a0.88.88 0 1 1 0 1.76h-1.5A0.88.88 0 0 1 1.5 12Zm17.74 0c0-0.48 0.4-0.88 0.88-0.88h1.5a0.88.88 0 1 1 0 1.76h-1.5a0.88.88 0 0 1-0.88-0.88Z"/></svg>';
 const SCHED_NIGHT_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12.6 2.4a0.9 0.9 0 0 1 0.3 0.98 7.1 7.1 0 0 0 9.1 9.1 0.9 0.9 0 0 1 1.16 1.1A9.6 9.6 0 1 1 11.5 2.1a0.9 0.9 0 0 1 1.1 0.3Z"/></svg>';
 const SCHED_CAL_ICON = '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7.5 2.25c0.48 0 0.88 0.4 0.88 0.88V4.5h7.24V3.13a0.88.88 0 1 1 1.76 0V4.5h1.12A2.88 2.88 0 0 1 21.38 7.38v11.5A2.88 2.88 0 0 1 18.5 21.75h-13a2.88 2.88 0 0 1-2.88-2.87V7.38A2.88 2.88 0 0 1 5.5 4.5h1.12V3.13c0-0.49 0.4-0.88 0.88-0.88ZM4.38 9.13v9.75c0 0.62 0.5 1.12 1.12 1.12h13c0.62 0 1.12-0.5 1.12-1.12V9.13H4.38Z"/></svg>';
+
+/* their bar and their two sheets. the count is their plural ("1 message scheduled" / "%d messages
+   scheduled"), "See all" opens the list, and the first-time sheet is shown once and never again
+   (a flag on the phone), which is how theirs behaves. */
+const SCHED_FTUX_KEY = 'ph_sched_ftux';
+function schedBarPaint(){
+  const bar = document.getElementById('schedBar');
+  const txt = document.getElementById('schedBarText');
+  if(!bar || !txt) return;
+  const n = schedAll().length;
+  bar.classList.toggle('hidden', n === 0);
+  if(!n) return;
+  txt.textContent = n === 1
+    ? L('رسالة واحدة مجدولة','1 message scheduled')
+    : L(n + ' رسايل مجدولة', n + ' messages scheduled');
+  const see = document.getElementById('schedSeeAll');
+  if(see) see.textContent = L('شوف الكل','See all');
+}
+function schedListOpen(){
+  const sh = document.getElementById('schedList');
+  const rows = document.getElementById('schedRows');
+  if(!sh || !rows) return;
+  rows.innerHTML = '';
+  const items = schedAll();
+  if(!items.length){
+    const empty = document.createElement('div');
+    empty.className = 'schedrow';
+    empty.textContent = L('مفيش رسايل مجدولة','No scheduled messages');
+    rows.appendChild(empty);
+  }
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'schedrow';
+    const t = document.createElement('div');
+    t.className = 't';
+    const b = document.createElement('div');
+    b.className = 'b';
+    b.dir = 'auto';
+    b.textContent = it.body;
+    const w = document.createElement('div');
+    w.className = 'w';
+    w.textContent = schedLabel(it.at);
+    t.appendChild(b); t.appendChild(w);
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.setAttribute('aria-label', L('خيارات','Options'));
+    more.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 4.5a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5ZM12 10.25a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5ZM12 16a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Z"/></svg>';
+    more.addEventListener('click', e => { e.stopPropagation(); schedItemMenu(it, e); });
+    row.appendChild(t);
+    row.appendChild(more);
+    row.addEventListener('click', () => schedItemMenu(it, null));
+    rows.appendChild(row);
+  });
+  sh.classList.remove('hidden');
+  try { syncBars(); } catch(e){}
+}
+function schedListClose(){ const sh = document.getElementById('schedList'); if(sh) sh.classList.add('hidden'); }
+function schedFtuxNeeded(){ try { return localStorage.getItem(SCHED_FTUX_KEY) !== '1'; } catch(e){ return true; } }
+function schedFtuxShow(){
+  const sh = document.getElementById('schedFtux');
+  if(!sh) return;
+  const body = document.getElementById('schedFtuxBody');
+  if(body) body.textContent = L('لما تبعت رسالة مجدولة، خلّي بالك إن التليفون هيكون شغال ومتصل بالنت في وقت الإرسال. لو مكنش، الرسالة هتتبعت أول ما يرجع يتصل.',
+    'When you send a scheduled message, make sure your device will be on and connected to the internet at the time of sending. If not, your message will send when your device reconnects.');
+  const ok = document.getElementById('schedFtuxOk');
+  if(ok) ok.textContent = L('تمام','Okay');
+  sh.classList.remove('hidden');
+  try { syncBars(); } catch(e){}
+}
+function schedFtuxDone(){
+  try { localStorage.setItem(SCHED_FTUX_KEY, '1'); } catch(e){}
+  const sh = document.getElementById('schedFtux'); if(sh) sh.classList.add('hidden');
+}
+(function(){
+  const see = document.getElementById('schedSeeAll');
+  if(see) see.addEventListener('click', () => schedListOpen());
+  const ok = document.getElementById('schedFtuxOk');
+  if(ok) ok.addEventListener('click', () => { schedFtuxDone(); schedSheetOpen(); });
+})();
 function schedMenuClose(){ const m = document.getElementById('schedMenu'); if(m){ m.classList.add('hidden'); m.innerHTML = ''; } }
 function schedMenuOpen(){
   const menu = document.getElementById('schedMenu');
@@ -5289,8 +5368,13 @@ function schedMenuOpen(){
     menu.appendChild(b);
   };
   schedNextTimes().forEach(ts => {
-    if(ts > 0) add(schedHour(ts) >= 18 ? SCHED_NIGHT_ICON : SCHED_DAY_ICON, schedLabel(ts), () => schedAdd(ts));
-    else add(SCHED_CAL_ICON, L('اختر التاريخ والوقت','Pick Date & Time'), () => schedSheetOpen());
+    if(ts > 0) add(schedHour(ts) >= 18 ? SCHED_NIGHT_ICON : SCHED_DAY_ICON, schedLabel(ts), () => {
+      if(schedFtuxNeeded()){ schedPick = ts; schedFtuxShow(); }
+      else schedAdd(ts);
+    });
+    else add(SCHED_CAL_ICON, L('اختر التاريخ والوقت','Pick Date & Time'), () => {
+      if(schedFtuxNeeded()) schedFtuxShow(); else schedSheetOpen();
+    });
   });
   menu.classList.remove('hidden');
   const r = btn.getBoundingClientRect();
@@ -5348,12 +5432,15 @@ function schedAdd(at, body){
   schedSave(list);
   if(inp){ inp.value = ''; try { phDraftSave(); syncInputDir(); window.autoGrow(inp); } catch(e){} }
   schedPaint();
+  schedBarPaint();
   schedArm();
   toast(L('هتتبعت ' + schedLabel(at), 'Scheduled for ' + schedLabel(at)));
 }
 function schedRemove(cid){
   schedSave(schedAll().filter(x => x.cid !== cid));
   schedPaint();
+  try { schedBarPaint(); } catch(e){}
+  try { if(!document.getElementById('schedList').classList.contains('hidden')) schedListOpen(); } catch(e){}
   schedArm();
 }
 function schedSendNow(cid){
@@ -5448,11 +5535,12 @@ function schedFlush(){
     due.forEach(it => { try { send('text', {body: it.body}); } catch(e){} });
     schedSave(rest);
     schedPaint();
+    try { schedBarPaint(); } catch(e){}
   }
   schedArm();
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ try { schedFlush(); } catch(e){} } });
-setTimeout(() => { try { schedArm(); schedFlush(); } catch(e){} }, 2500);
+setTimeout(() => { try { schedArm(); schedFlush(); schedBarPaint(); } catch(e){} }, 2500);
 (function(){
   const btn = document.getElementById('sendBtn');
   if(btn){
