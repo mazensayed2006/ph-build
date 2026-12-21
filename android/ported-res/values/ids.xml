@@ -669,4 +669,43 @@
 <item type="id" name="unlock_container"/>
 <item type="id" name="view_once_toggle"/>
 <item type="id" name="wrong_number"/>
+    <item name="action_directly_to_paymentsBackup" type="id" />
+    <item name="cancel" type="id" />
+    <item name="cancel_button" type="id" />
+    <item name="edit_proxy_address_title" type="id" />
+    <item name="edit_proxy_host" type="id" />
+    <item name="edit_proxy_save" type="id" />
+    <item name="edit_proxy_share" type="id" />
+    <item name="edit_proxy_status" type="id" />
+    <item name="edit_proxy_switch" type="id" />
+    <item name="edit_proxy_switch_title_description" type="id" />
+    <item name="edit_reactions_fragment_reaction_mask" type="id" />
+    <item name="edit_reactions_fragment_save" type="id" />
+    <item name="edit_reactions_fragment_scrubber" type="id" />
+    <item name="edit_reactions_reset_emoji" type="id" />
+    <item name="fragment_backup_create" type="id" />
+    <item name="fragment_backup_create_summary" type="id" />
+    <item name="fragment_backup_folder" type="id" />
+    <item name="fragment_backup_folder_name" type="id" />
+    <item name="fragment_backup_info" type="id" />
+    <item name="fragment_backup_progress" type="id" />
+    <item name="fragment_backup_progress_summary" type="id" />
+    <item name="fragment_backup_time" type="id" />
+    <item name="fragment_backup_time_value" type="id" />
+    <item name="fragment_backup_toggle" type="id" />
+    <item name="fragment_backup_verify" type="id" />
+    <item name="message_details_list" type="id" />
+    <item name="new_passphrase" type="id" />
+    <item name="old_passphrase" type="id" />
+    <item name="reaction_1" type="id" />
+    <item name="reaction_2" type="id" />
+    <item name="reaction_3" type="id" />
+    <item name="reaction_4" type="id" />
+    <item name="reaction_5" type="id" />
+    <item name="reaction_6" type="id" />
+    <item name="repeat_passphrase" type="id" />
+    <item name="text_1" type="id" />
+    <item name="toolbar_shadow" type="id" />
+    <item name="unverified_text" type="id" />
+    <item name="upgrade_to_improved_backups_card" type="id" />
 </resources>

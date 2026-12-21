@@ -112,4 +112,15 @@
         <item>@string/MemberSearchFragment__filter_admins</item>
         <item>@string/MemberSearchFragment__filter_contacts</item>
     </string-array>
+    <string-array name="HelpFragment__categories_6">
+        <item>Please select an option</item>
+        <item>Something\'s Not Working</item>
+        <item>Feature Request</item>
+        <item>Question</item>
+        <item>Feedback</item>
+        <item>Payments (MobileCoin)</item>
+        <item>Donations &amp; Badges</item>
+        <item>Device Health Backup</item>
+        <item>Other</item>
+    </string-array>
 </resources>
