@@ -5281,14 +5281,17 @@ function edBuildBase(){
   let src = full, sw = rotW, sh = rotH;
   const fine = edFine || 0;
   if(fine % 360 !== 0){
+    /* the picture turns inside the crop and is scaled just enough that the crop stays covered, the
+       way their model does it (EditorModel.java:157-161 setMainImageEditorMatrixRotation ->
+       scaleMainImageEditorMatrixToFitInsideCropBounds :163-184). growing the canvas under a fixed
+       crop instead leaves empty corners inside the frame. */
     const a = fine * Math.PI / 180, ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a));
-    const fw = Math.max(1, Math.round(rotW * ca + rotH * sa));
-    const fh = Math.max(1, Math.round(rotW * sa + rotH * ca));
+    const cover = Math.max(rotW / (rotW * ca + rotH * sa), rotH / (rotW * sa + rotH * ca));
     const fc = document.createElement('canvas');
-    fc.width = fw; fc.height = fh;
+    fc.width = rotW; fc.height = rotH;
     const fx = fc.getContext('2d');
-    fx.translate(fw / 2, fh / 2); fx.rotate(a); fx.drawImage(full, -rotW / 2, -rotH / 2);
-    src = fc; sw = fw; sh = fh;
+    fx.translate(rotW / 2, rotH / 2); fx.rotate(a); fx.scale(cover, cover); fx.drawImage(full, -rotW / 2, -rotH / 2);
+    src = fc; sw = rotW; sh = rotH;
   }
   let cw = sw, ch = sh, cx = 0, cy = 0;
   if(ed.crop){
@@ -6429,6 +6432,24 @@ function edCropPaint(){
   fr.style.width = (edCrop.rect.w * r.width) + 'px';
   fr.style.height = (edCrop.rect.h * r.height) + 'px';
 }
+/* the frame is placed from the picture's own box (the canvas), so it is placed again whenever that
+   box changes: the crop screen's own layout, the picture finishing its load, the phone turning, the
+   keyboard closing. it used to be placed once when the crop screen opened, which left the frame at
+   whatever size the box had at that moment - a frame smaller than the picture. */
+function edCropRelayout(){
+  if(!edCrop.on) return;
+  edCropPlace();
+  edCropPaint();
+  try { edDialPaint(); } catch(e){}
+}
+let edCropRO = null;
+function edCropWatch(){
+  if(edCropRO || !window.ResizeObserver) return;
+  edCropRO = new ResizeObserver(() => { edCropRelayout(); });
+  ['#edCanvas', '#edWrap'].forEach(s => { const e = $(s); if(e) edCropRO.observe(e); });
+}
+window.addEventListener('resize', () => { if(edCrop.on) edCropRelayout(); });
+window.addEventListener('orientationchange', () => { setTimeout(() => { if(edCrop.on) edCropRelayout(); }, 250); });
 /* the crop overlay covers the MEDIA area, not the screen. Signal measures the chrome around the
    media and fits the picture into what is left, then hands that rect to the editor as its content
    viewport (MediaEditChromeInsets.kt:120-140 measures each bar, :96-100 mirrors and adds the gutter;
@@ -6559,12 +6580,14 @@ function edCropOpen(){
   edCrop.rect = {x: 0, y: 0, w: 1, h: 1};
   const ui = $('#cropUi'); if(ui) ui.classList.remove('hidden');
   try { edCropLockPaint(); } catch(e){}
+  try { edCropWatch(); } catch(e){}
   edCropPlace();
-  /* the crop class changes the media box's own height, so the rect is measured again on the next
-     frame, once that layout has landed */
-  requestAnimationFrame(() => { try { edCropPlace(); } catch(e){} });
-  setTimeout(() => { try { edCropPlace(); } catch(e){} }, 120);
   const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
+  /* the crop class changes the media box's own height, so the frame is placed again once that layout
+     has landed, and once more after it settles */
+  requestAnimationFrame(() => { edCropRelayout(); });
+  setTimeout(() => { edCropRelayout(); }, 120);
+  setTimeout(() => { edCropRelayout(); }, 400);
   ['#edPenBar','#edFilterBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const eb = $('#editor'); if(eb) eb.classList.remove('draw');
   edCropPaint();
@@ -6586,17 +6609,27 @@ $('#cropCheck') && $('#cropCheck').addEventListener('click', () => {
   } catch(e){}
   edCropClose();
 });
+/* their rotate button turns the picture 90 degrees anticlockwise (ImageController.kt:762-764 ->
+   EditorModel.rotate90anticlockwise :1045-1047) and the crop overlay turns with it, because it is a
+   child of the same flipRotate node (EditorElementHierarchy.java:126-136, flipRotate :447-455), so
+   the crop rect is carried through the same quarter turn. */
 $('#cropRot') && $('#cropRot').addEventListener('click', () => {
   try {
     edCropPush();
     const b = ed.base, c = document.createElement('canvas');
     c.width = b.height; c.height = b.width;
     const g = c.getContext('2d');
-    g.translate(c.width / 2, c.height / 2); g.rotate(Math.PI / 2);
-    g.drawImage(b, -b.width / 2, -b.height / 2);
-    ed.base = c; edRender(); edCropPaint();
+    g.translate(0, c.height); g.rotate(-Math.PI / 2);
+    g.drawImage(b, 0, 0);
+    ed.base = c;
+    const r = edCrop.rect;
+    edCrop.rect = {x: r.y, y: 1 - r.x - r.w, w: r.h, h: r.w};
+    edRender(); edCropPaint();
   } catch(e){}
 });
+/* flip mirrors the picture and the crop rect with it (ImageController.kt:758-760 ->
+   EditorModel.flipHorizontal :1049-1051, the same flipRotate node). the frame's rectangle keeps its
+   shape: a flip changes what is under the frame, not the frame. */
 $('#cropFlip') && $('#cropFlip').addEventListener('click', () => {
   try {
     edCropPush();
@@ -6604,7 +6637,10 @@ $('#cropFlip') && $('#cropFlip').addEventListener('click', () => {
     c.width = b.width; c.height = b.height;
     const g = c.getContext('2d');
     g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(b, 0, 0);
-    ed.base = c; edRender();
+    ed.base = c;
+    const r = edCrop.rect;
+    edCrop.rect = {x: 1 - r.x - r.w, y: r.y, w: r.w, h: r.h};
+    edRender(); edCropPaint();
   } catch(e){}
 });
 /* their lock is a toggle whose glyph is CropLock or CropUnlock (ImageEditorToolbar.kt:186-200), and the
@@ -6637,6 +6673,25 @@ $('#cropRedo') && $('#cropRedo').addEventListener('click', () => {
   const s = edCrop.redo.pop(); if(!s) return;
   edCrop.undo.push(edCropSnap()); edCropRestore(s);
 });
+/* their minimum crop (EditorModel.java:642-660 currentCropIsAcceptable): the output has to be at
+   least 100 square pixels unless the picture itself is smaller, no side may be more than fifteen
+   times the other (:55 MINIMUM_RATIO), and the crop has to stay inside the picture
+   (:668 cropIsWithinMainImageBounds). the picture is the ceiling too: the crop cannot be dragged past
+   its edge. while a thumb is down, a rect that fails the test is simply not applied, which is what
+   their inBoundsMemory does - the last acceptable rect stays. */
+const MIN_CROP_PIXELS = 100, MIN_CROP_RATIO = 15;
+function edRatioAtLeast(w, h, rw, rh){
+  const small = Math.min(w, h), large = Math.max(w, h), rs = Math.min(rw, rh), rl = Math.max(rw, rh);
+  return small * rl >= rs * large;
+}
+function edCropAcceptable(rect){
+  const b = ed.base; if(!b) return false;
+  const ow = Math.max(1, Math.round(rect.w * b.width)), oh = Math.max(1, Math.round(rect.h * b.height));
+  if(ow * oh < Math.min(b.width * b.height, MIN_CROP_PIXELS)) return false;
+  let rw = MIN_CROP_RATIO, rh = 1;
+  if(!edRatioAtLeast(b.width, b.height, rw, rh)){ rw = b.width; rh = b.height; }
+  return edRatioAtLeast(ow, oh, rw, rh);
+}
 (function(){
   const fr = $('#cropFrame');
   if(!fr) return;
@@ -6649,25 +6704,21 @@ $('#cropRedo') && $('#cropRedo').addEventListener('click', () => {
     const rc = edCrop.rect, h = edCrop.drag;
     const x0 = rc.x, y0 = rc.y, x1 = rc.x + rc.w, y1 = rc.y + rc.h;
     let nx0 = x0, ny0 = y0, nx1 = x1, ny1 = y1;
-    if(h.includes('l')) nx0 = Math.min(px, x1 - .08);
-    if(h.includes('r')) nx1 = Math.max(px, x0 + .08);
-    if(h.includes('t')) ny0 = Math.min(py, y1 - .08);
-    if(h.includes('b')) ny1 = Math.max(py, y0 + .08);
-    if(edCrop.lock){
-      const r0 = edCrop.lock;
-      if(h.length === 2){
-        const w = nx1 - nx0, hh = w / r0;
-        if(h.includes('t')) ny0 = ny1 - hh; else ny1 = ny0 + hh;
-      } else if(h === 'l' || h === 'r'){
-        const w = nx1 - nx0, hh = w / r0, cy0 = (y0 + y1) / 2;
-        ny0 = cy0 - hh / 2; ny1 = cy0 + hh / 2;
-      } else {
-        const hh = ny1 - ny0, w = hh * r0, cx0 = (x0 + x1) / 2;
-        nx0 = cx0 - w / 2; nx1 = cx0 + w / 2;
-      }
+    if(h.includes('l')) nx0 = Math.min(px, x1);
+    if(h.includes('r')) nx1 = Math.max(px, x0);
+    if(h.includes('t')) ny0 = Math.min(py, y1);
+    if(h.includes('b')) ny1 = Math.max(py, y0);
+    /* the lock binds the corner thumbs only; an edge thumb still moves its one edge, as theirs does
+       (ThumbDragEditSession.java:101-121, aspectLocked only when the thumb is not a centre one) */
+    if(edCrop.lock && h.length === 2){
+      const r0 = edCrop.lock, w = nx1 - nx0, hh = w / r0;
+      if(h.includes('t')) ny0 = ny1 - hh; else ny1 = ny0 + hh;
     }
     nx0 = Math.max(0, nx0); ny0 = Math.max(0, ny0); nx1 = Math.min(1, nx1); ny1 = Math.min(1, ny1);
-    edCrop.rect = {x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0};
+    const cand = {x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0};
+    if(cand.w <= 0 || cand.h <= 0) return;
+    if(!edCropAcceptable(cand)) return;
+    edCrop.rect = cand;
     edCropPaint();
   };
   fr.addEventListener('pointerdown', ev => {
