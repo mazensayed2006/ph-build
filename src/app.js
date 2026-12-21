@@ -5301,7 +5301,7 @@ function edWait(){
      (ImageEditorToolbar.kt - the tools are toggle buttons whose selected state is the tool in use,
      and the colour bar belongs to the draw state). ours kept the last tool and the .draw class, so
      it could open already in the drawing state with the colour row showing. */
-  ed.tool = null; ed.kind = null;
+  ed.tool = null; ed.mediaKind = null;
   try { const eb0 = $('#editor'); if(eb0) eb0.classList.remove('draw'); } catch(e){}
   try { edSetTool(null); } catch(e){}
   ['#edEmojiBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
@@ -5580,7 +5580,7 @@ async function edSendAll(){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
-window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null, strokeKinds: (ed.strokes || []).map(x => x.kind), lit: Array.from(document.querySelectorAll('#editor .edrb.on')).map(b => b.id)}; };
 window.__phEdBack = function(){ return edBack(); };
 /* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
    and the editor stays; with nothing armed, back leaves the editor */
@@ -5675,10 +5675,10 @@ function edBuildEmojiBar(){
       const it = ed.items[i];
       if(Math.abs(it.x - p.x) < 0.09 && Math.abs(it.y - p.y) < 0.05){ ed.drag = it; pid = ev.pointerId; try { cv.setPointerCapture(pid); } catch(e){} return; }
     }
-    if(ed.tool !== 'pen') return;
+    if(!ed.tool) return;
     pid = ev.pointerId;
     try { cv.setPointerCapture(pid); } catch(e){}
-    cur = {color: ed.color, width: 0.008, kind: ed.kind || 'pen', points: [p]};
+    cur = {color: ed.color, width: 0.008, kind: ed.tool, points: [p]};
     ed.strokes.push(cur);
     edRenderSoon();
   });
@@ -5776,9 +5776,15 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
    toggle buttons whose selected state is the tool in use (ImageEditorToolbar.kt:22-23
    iconToggleButtonColors, and each tool's onClick begins that edit at :84-155). our pen button was
    lit on tap and never cleared, so it stayed highlighted with no tool active. */
+/* the armed tool is one value and it is the only thing that decides what a drag makes. Signal's
+   toolbar is a row of toggles over a single tool id (ImageEditorToolbar: each button sets the
+   tool), and their touch handler reads that id when a session begins (ImageEditorTouchHandler:
+   a session only starts for a drawing tool, and the stroke it builds is that tool's). here the id
+   used to live in two fields at once - `ed.kind` meant both the media kind and the stroke kind -
+   so the pen always won and the marker and the blur drew nothing at all. */
+const ED_TOOL_OF = {'#edPen': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
 function edSetTool(sel){
-  ed.tool = sel ? (sel === '#edPen' ? 'pen' : (sel === '#edMarker' ? 'marker' : (sel === '#edPixel' ? 'pixel' : sel))) : null;
-  if(sel === '#edCrop' || sel === '#edText') ed.tool = null;
+  ed.tool = sel ? (ED_TOOL_OF[sel] || null) : null;
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
 }
@@ -5792,9 +5798,9 @@ $('#edPen').addEventListener('click', () => {
 /* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
 $('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
-$('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pen'; edSetTool('#edPen2'); });
-$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'marker'; edSetTool('#edMarker'); });
-$('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pen'; ed.kind = 'pixelate'; edSetTool('#edPixel'); });
+$('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; edSetTool('#edPen2'); });
+$('#edMarker') && $('#edMarker').addEventListener('click', () => { ed.tool = 'marker'; edSetTool('#edMarker'); });
+$('#edPixel') && $('#edPixel').addEventListener('click', () => { ed.tool = 'pixelate'; edSetTool('#edPixel'); });
 $('#edAa') && $('#edAa').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edText2') && $('#edText2').addEventListener('click', () => { const t = $('#edText'); if(t) t.click(); });
 $('#edHue') && $('#edHue').addEventListener('input', e => {
