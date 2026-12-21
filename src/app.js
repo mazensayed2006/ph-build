@@ -2587,10 +2587,38 @@ function mediaPlaceholder(m, label){
    their play glyph on top. here the frame is taken the same way - the browser's own decoder, off
    screen, one seek, one canvas - and what goes in the bubble is an image. */
 const vidPosters = new Map();
+const stillWaiters = {};
+window.__phStill = function(tag, url){
+  const f = stillWaiters[tag];
+  if(!f) return;
+  delete stillWaiters[tag];
+  f(url || '');
+};
+/* the shell takes the frame with their own two calls when the build has the bridge, and the page
+   falls back to its own decode only when it does not */
+function videoStillNative(key){
+  return new Promise(resolve => {
+    const br = window.PhoneHealthBridge;
+    if(!br || typeof br.videoStill !== 'function'){ resolve(''); return; }
+    const tag = 'st' + Math.random().toString(36).slice(2, 8);
+    stillWaiters[tag] = resolve;
+    try { br.videoStill(mediaUrl(key), 100, 720, tag); }
+    catch(e){ delete stillWaiters[tag]; resolve(''); }
+    setTimeout(() => { if(stillWaiters[tag]){ delete stillWaiters[tag]; resolve(''); } }, 15000);
+  });
+}
 function videoPoster(m){
   const key = m && m.mediaKey;
   if(!key) return Promise.resolve('');
   if(vidPosters.has(key)) return vidPosters.get(key);
+  const p = videoStillNative(key).then(native => {
+    if(native){ vidPosters.set(key, Promise.resolve(native)); return native; }
+    return videoPosterCanvas(key);
+  });
+  vidPosters.set(key, p);
+  return p;
+}
+function videoPosterCanvas(key){
   const p = new Promise(resolve => {
     let done = false;
     const finish = url => { if(done) return; done = true; resolve(url || ''); };
@@ -2615,8 +2643,7 @@ function videoPoster(m){
     v.addEventListener('error', () => { clearTimeout(to); finish(''); });
     mediaSrc(key).then(u => { if(u) v.src = u; else { clearTimeout(to); finish(''); } })
       .catch(() => { clearTimeout(to); finish(''); });
-  }).then(url => { if(url) vidPosters.set(key, Promise.resolve(url)); else vidPosters.delete(key); return url; });
-  vidPosters.set(key, p);
+  });
   return p;
 }
 
