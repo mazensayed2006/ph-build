@@ -746,6 +746,7 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) setTi
    never actually stops within the grace window we restore the screen the user was on. */
 let phGraceScreen = null, phGraceTimer = null, phGraceAt = 0, phGraceSheet = false;
 let phCover = null;   /* what was on screen when the cover went up */
+let phAfterPin = null;   /* the same record, held until the PIN is accepted */
 function phClearGrace(){ clearTimeout(phGraceTimer); phGraceTimer = null; phGraceScreen = null; phGraceAt = 0; phGraceSheet = false; }
 /* anything left open over the chat is shut before the app leaves the screen, so a sheet he was in
    can never be what he finds when he comes back */
@@ -779,7 +780,7 @@ window.__phPause = function(){
        it - the draft in the composer, the picture open in the editor, the sheet, the scroll of the
        thread, the search he ran. only the screen on top changes, and the way back puts it back.
        nothing is closed here any more, which is what used to wipe the edit and the draft. */
-    phCover = {screen: s, sheet: hadSheet};
+    phCover = {screen: s, sheet: hadSheet, scroll: (($('#msgList') || {}).scrollTop) || 0};
     setChatNative(false);
     show('home');
     if(s === 'chat' || s === 'pin' || s === 'auth'){
@@ -805,12 +806,21 @@ window.__phResume = function(){
   /* a result has just landed (shutter, picker, editor): this resume is the way back into the
      chat, not a leave, so nothing is closed and nothing is reset */
   if(phReturning()){ phReturnAt = 0; return; }
+  /* a chat PIN: the cover stays and the lock sits on the way in, never on the state behind it.
+     what he was doing is remembered and handed back the moment the PIN is accepted. */
+  if(state.hasPin){
+    phAfterPin = phCover || phAfterPin; phCover = null;
+    phClearGrace();
+    try { setChatNative(false); show('home'); } catch(e){}
+    return;
+  }
   /* back to where he was, with everything as it was left: the health page was only a cover */
   const cov = phCover; phCover = null;
   if(cov && cov.screen && cov.screen !== 'home' && !state.hasPin){
     phClearGrace();
     try { setChatNative(cov.screen === 'chat'); } catch(e){}
     try { show(cov.screen); } catch(e){}
+    phRestoreScroll(cov.scroll);
     return;
   }
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
@@ -1248,7 +1258,7 @@ async function submitPin(){
     pinLocalSave(pin);                 /* remembered on this phone for the next offline unlock */
     bioReArm();                        /* a new fingerprint on the phone: the key is made again */
     pinBuf = '';
-    openChat();
+    afterUnlock();
   } catch(e){
     pinBuf = '';
     renderPinDots();
@@ -1661,6 +1671,28 @@ function syncJumpBtn(){
   setInterval(syncJumpBtn, 1200);
 })();
 
+/* after the PIN (or the fingerprint) the app goes back to where he was, not to a freshly built
+   thread: the messages are still in the list, so it is not rebuilt, which is what kept the scroll
+   and anything open over it */
+/* the list is a live thing: a poll can append older pages while the cover is up, and showing the
+   screen again puts it back at the top. the place he was reading is put back explicitly, twice,
+   so neither the reveal nor the page that lands just after it moves him. */
+function phRestoreScroll(top){
+  if(typeof top !== 'number' || !isFinite(top) || top <= 0) return;
+  const put = () => { try { const l = $('#msgList'); if(l) l.scrollTop = top; } catch(e){} };
+  put(); setTimeout(put, 120); setTimeout(put, 400);
+}
+function afterUnlock(){
+  const cov = phAfterPin; phAfterPin = null;
+  const hadList = !!($('#msgList') && $('#msgList').children.length);
+  if(cov && cov.screen === 'chat' && hadList){
+    try { setChatNative(true); show('chat'); } catch(e){ try { openChat(); } catch(e2){} }
+    try { syncInputDir(); } catch(e){}
+    phRestoreScroll(cov.scroll);
+    return;
+  }
+  openChat();
+}
 function openChat(){
   try { tofuPaint(); } catch(e){}
   $('#sheet').classList.add('hidden');
@@ -7966,6 +7998,7 @@ function upPill(show, text, pct, sent, total){
 }
 /* the upload path, reachable for the build check (no picture needs to be picked to test it) */
 try { window.__phUpload = uploadBlob; } catch(e){}
+try { window.__phState = state; } catch(e){}
 function upBytes(n){
   n = Math.max(0, +n || 0);
   if(n >= 1048576) return (n / 1048576).toFixed(n >= 10485760 ? 0 : 1) + ' MB';
