@@ -1323,7 +1323,11 @@ async function api(req, env, url){
 
   if(p === '/api/send' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
+    /* TEMPORARY: the message POST is timed the same way as the upload */
+    const sRid = rndHex(8), sT0 = Date.now();
+    let sT1 = 0, sT2 = 0, sT3 = 0, sPush = 0;
     const b = await req.json().catch(() => ({}));
+    sT1 = Date.now();
     const kind = String(b.kind || 'text');
     if(['text', 'voice', 'image', 'video', 'file', 'poll', 'contact', 'location'].indexOf(kind) < 0) return j({error: 'نوع غير مدعوم'}, 400);
     let body = null;
@@ -1389,7 +1393,18 @@ async function api(req, env, url){
       replyTo: parseInt(b.replyTo, 10) || null, fwd: b.fwd ? 1 : null};
     await attachReplies(env, me.id, [msg]);
     await attachPolls(env, me.id, [msg]);
+    sT2 = Date.now();
     const pushResults = await pushToUser(env, peer.id);
+    sPush = Date.now();
+    sT3 = Date.now();
+    try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(sRid, Number(b.mediaSize) || 0, sT0, sT1, sT2, sT3, 'send_ok',
+        'kind:' + kind + ' json:' + (sT1 - sT0) + ' insert:' + (sT2 - sT1) + ' push:' + (sPush - sT2) + ' msg:' + msg.id + ' key:' + String(b.mediaKey || '-'),
+        'total:' + (sT3 - sT0)).run();
+    } catch(e){}
     return j({message: msg, push: pushResults});
   }
 
@@ -1403,9 +1418,20 @@ async function api(req, env, url){
     const row = await db(env).prepare('SELECT id, from_user, kind FROM messages WHERE id = ? LIMIT 1').bind(id).first();
     if(!row || Number(row.from_user) !== Number(me.id)) return j({error: 'forbidden'}, 403);
     if(row.kind !== 'image' && row.kind !== 'video' && row.kind !== 'file') return j({error: 'not media'}, 400);
+    const aT0 = Date.now(), aRid = rndHex(8);
     await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ? WHERE id = ?')
       .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, id).run();
+    const aT1 = Date.now();
     try { await reindexMessage(env, id); } catch(e){}
+    const aT2 = Date.now();
+    /* TEMPORARY: the attach step is the one that turns the upload into a message on the bubble */
+    try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(aRid, parseInt(b.mediaSize || 0, 10) || 0, aT0, aT1, aT2, Date.now(), 'attach_ok',
+        'update:' + (aT1 - aT0) + ' reindex:' + (aT2 - aT1) + ' msg:' + id, 'key:' + key).run();
+    } catch(e){}
     return j({ok: true, id: id, mediaKey: key});
   }
 
