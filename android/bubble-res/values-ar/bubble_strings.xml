@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their Arabic strings, same names as the defaults. -->
+<resources>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AudioView_duration" translatable="false">%1$d:%2$02d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__join_call">الانضمام للمكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__reacted_to_a_story">تفاعَلَ مع قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__reacted_to_your_story">تفاعَلَ مع قصتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__view_pack">عرض الحزمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__you_reacted_to_s_story">تفاعلتَ مع قصة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_admin_s_deleted_this_message">حذفَ المُشرِف %1$s هذه الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_image_s_will_need_to_send_it_again">تعذَّر تنزيل الصورة. سيحتاج %1$s إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_image_you_will_need_to_send_it_again">تعذَّر تنزيل الصورة. سَتحتاج إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_message_s_will_need_to_send_it_again">تعذَّر تنزيل الرسالة. سيحتاج %1$s إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_message_you_will_need_to_send_it_again">تعذَّر تنزيل الرسالة. سَتحتاج إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_video_s_will_need_to_send_it_again">تعذَّر تحميل الفيديو. سَيحتاج %1$s إلى إرساله مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_video_you_will_need_to_send_it_again">تعذّر تحميل الفيديو. سَتحتاج إلى إرساله مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_download_more">  تنزيل المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_absolute_timestamp_footer">مُعدَّلة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_now_timestamp_footer">تمَّ التعديل الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_relative_timestamp_footer">مُعدَّلة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_delete_failed">تعذَّرت عملية الحذف، انقر للتفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_network_not_delivered">فشل الإرسال.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_not_sent_tap_for_details">لم يتم الإرسال. انقر للمزيد من التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_partially_not_deleted">حذف جزئي، انقر لعرض التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_partially_not_delivered">تمَّ الإرسال جزئيًا. انقر للمزيد من التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_from_s">من %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_pending">  مُعلَّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_read_more">  قراءة المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_s_deleted_this_message">حذفَ %1$s هذه الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_send_paused">الإرسال متوقف مؤقتًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_this_message_was_deleted">حُذِفَت هذه الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_to_s">إلى %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_unable_to_open_media">لم يتم العثور على تطبيق قادر على فتح الملف.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_you_deleted_this_message">حذفتَ هذه الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DocumentView_unnamed_file">ملف بدون اسم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__double_tap_edit_title">انقر مرّتين للتعديل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__got_it">تم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__quickly_tap_twice">انقر مرّتين بسرعة على رسائلك لتعديلها. يُمكنك تعديل رسائلك لمدة تصل إلى 24 ساعة بعد إرسالها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__poll_question">استطلاع: %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView__donation_for_a_friend">التبرُّع نيابةً عن صديق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_audio">صوت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_author_with_suffix" translatable="false">%1$s · %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_gif">صورة متحركة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_no_longer_available">لم تعد متاحة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_original_and_group_missing">تعذر العثور على الرسالة الأصلية والمجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_original_missing">لم يتم العثور على الرسالة الأصلية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_photo">صورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_s_story">%1$s · قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_sticker">مُلصَق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_unknown_group">مجموعة غير معروفة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_video">فيديو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_view_once_media">ملف وسائط للعرض لمرّة واحدة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_your_story">أنت · قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_add_to_contacts">الإضافة إلى جهات الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_invite_to_signal">اُدْعُ إلى سيجنال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_message_button">رسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StarredMessages__s_chevron_s" translatable="false">%1$s \u203A %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item__mms_image_description">رسالة وسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item__secure_message_description">رسالة آمنة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_received__contact_photo_description">صورة جهة الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_sent__pending_approval_description">في انتظار الموافقة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_sent__send_failed_indicator_description">فشل الإرسال</string>
+</resources>
