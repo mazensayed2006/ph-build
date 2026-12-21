@@ -208,12 +208,6 @@
 <item type="id" name="duration"/>
 <item type="id" name="edit_message_thumbnail"/>
 <item type="id" name="edit_message_title"/>
-<item type="id" name="edittext_bold"/>
-<item type="id" name="edittext_clear_formatting"/>
-<item type="id" name="edittext_italic"/>
-<item type="id" name="edittext_monospace"/>
-<item type="id" name="edittext_spoiler"/>
-<item type="id" name="edittext_strikethrough"/>
 <item type="id" name="embedded_text_editor"/>
 <item type="id" name="embedded_text_editor_container"/>
 <item type="id" name="emoji_grid_header_title"/>
@@ -476,8 +470,6 @@
 <item type="id" name="recycler"/>
 <item type="id" name="reenable_scheduled_messages_go_to_settings"/>
 <item type="id" name="registration_lock_content"/>
-<item type="id" name="reminder_action_gv1_suggestion_add_members"/>
-<item type="id" name="reminder_action_gv1_suggestion_no_thanks"/>
 <item type="id" name="removable_media_view"/>
 <item type="id" name="reply_icon"/>
 <item type="id" name="reply_icon_wrapper"/>

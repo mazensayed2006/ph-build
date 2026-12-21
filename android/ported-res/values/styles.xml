@@ -24,8 +24,6 @@
         <item name="cornerSize">50%</item>
     </style>
 <style name="ShapeAppearanceOverlay.Signal.EditMessageMediaThumbnail" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">4dp</item>
     </style>
 <style name="Signal.ThemeOverlay.TextInputLayout" parent="ThemeOverlay.Material3">
         <item name="colorSurfaceVariant">@color/signal_colorSurfaceVariant</item>
@@ -39,7 +37,6 @@
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">@color/signal_button_secondary_text_selector</item>
         <item name="iconGravity">textEnd</item>
         <item name="iconTint">@color/signal_button_secondary_text_selector</item>
         <item name="rippleColor">@color/signal_button_secondary_ripple</item>
@@ -49,15 +46,12 @@
         <item name="strokeWidth">0dp</item>
     </style>
 <style name="Signal.Widget.Button.Medium.Secondary" parent="@style/Signal.Widget.Button.Base.Secondary">
-        <item name="android:minHeight">36dp</item>
-        <item name="strokeWidth">0dp</item>
     </style>
 <style name="Signal.Widget.Button.Medium.Tonal" parent="Signal.Widget.Button.Base.Tonal">
         <item name="android:paddingStart">24dp</item>
         <item name="android:paddingEnd">24dp</item>
         <item name="android:paddingTop">10dp</item>
         <item name="android:paddingBottom">10dp</item>
-        <item name="android:minHeight">40dp</item>
     </style>
 <style name="Signal.Widget.CompoundButton.RadioButton" parent="Widget.Material3.CompoundButton.RadioButton">
         <item name="android:minWidth">0dp</item>
@@ -65,7 +59,6 @@
     </style>
 <style name="Signal.Widget.ImageView.ActionButton" parent="ThemeOverlay.Material3">
         <item name="tint">@color/signal_colorOnSecondaryContainer</item>
-        <item name="android:background">@drawable/selectable_icon_button</item>
         <item name="android:layout_width">56dp</item>
         <item name="android:layout_height">56dp</item>
         <item name="android:layout_marginStart">@dimen/conversation_settings_button_strip_spacing_half</item>
@@ -73,17 +66,10 @@
         <item name="android:scaleType">centerInside</item>
     </style>
 <style name="Signal.Widget.TextView.ActionButton" parent="ThemeOverlay.Material3">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:gravity">center_horizontal</item>
         <item name="android:layout_marginTop">12dp</item>
         <item name="android:textAppearance">@style/Signal.Text.BodyMedium</item>
-        <item name="android:textColor">@color/signal_colorOnBackground</item>
-        <item name="android:maxLines">2</item>
     </style>
 <style name="ViewOnceVideo.Duration" parent="@android:style/TextAppearance">
-        <item name="android:textSize">16sp</item>
-        <item name="android:textColor">@color/white</item>
         <item name="android:shadowColor">@color/transparent_black_60</item>
         <item name="android:shadowDx">0</item>
         <item name="android:shadowDy">0</item>
