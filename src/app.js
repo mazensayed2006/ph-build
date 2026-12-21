@@ -4601,10 +4601,9 @@ function attSendMedia(item){
       feature/media-send/.../MediaSendFlowActivityContract.kt:161,169 PreUploadHandle/SelectedMedia),
      and the upload happens when he confirms (MediaSendFlowActivityContract.kt:43 createIntent).
      the picture he edits is uploaded by edSendBlob when he taps send, which is that same order. */
-  if(kind === 'image' && br && typeof br.stageMedia === 'function'){
-    let u = '';
-    try { u = br.stageMedia(item.id, item.mime) || ''; } catch(e){ u = ''; }
-    if(u){ try { closeAttach(); } catch(e){} try { window.__phQueueOpening = 1; edOpen(u, null, 'image'); edQueue = [{url: u, id: item.id, mime: item.mime, kind: 'image', edit: null}]; edIdx = 0; edQueuePaint(); } catch(e){} finally { window.__phQueueOpening = 0; } return; }
+  if(kind === 'image' && br){
+    const u = phUrlOfId(item.id, item.mime);
+    if(u){ phOpenQueue([{url: u, spare: phAltUrlOfId(item.id, item.mime), id: item.id, mime: item.mime, kind: 'image', edit: null}], ''); return; }
   }
   if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
   const sp = document.createElement('span'); sp.className = 'amspin'; sp.textContent = '…'; tile.appendChild(sp);
@@ -4874,7 +4873,7 @@ window.__phCamShot = function(path){
   /* the camera's shot opens the editor and stops there. it used to open the editor and upload the
      file in the same breath, so the picture went out while he was still looking at it */
   const u = phUrlOfPath(path, 'image/jpeg');
-  if(u){ phOpenQueue([{url: u, id: 0, path: path, mime: 'image/jpeg', kind: 'image', edit: null}], ''); }
+  if(u){ phOpenQueue([{url: u, spare: phAltUrlOfPath(path), id: 0, path: path, mime: 'image/jpeg', kind: 'image', edit: null}], ''); }
   else toast(L('تعذّر فتح الصورة','Could not open the picture'));
 };
 window.__phCamVideo = function(path){
@@ -4904,7 +4903,7 @@ function phOpenQueue(items, caption){
   if(!items || !items.length) return false;
   try { closeAttach(); } catch(e){}
   window.__phQueueOpening = 1;
-  try { edOpen(items[0].url, null, 'image'); } catch(e){ window.__phQueueOpening = 0; return false; }
+  try { edOpen(items[0].url, null, 'image', items[0].spare || ''); } catch(e){ window.__phQueueOpening = 0; return false; }
   window.__phQueueOpening = 0;
   edQueue = items.slice();
   edIdx = 0;
@@ -4913,19 +4912,35 @@ function phOpenQueue(items, caption){
   if(c && caption){ c.value = caption; }
   return true;
 }
+/* two ways to hand the editor a picture, in this order:
+   1. the phone's own JPEG, as a data URL. this is the same call the attachment strip uses for its
+      thumbnails, so it is known to render on his handset.
+   2. the full-resolution copy over the loopback, which the canvas can also read.
+   the loopback was tried first and his phone refused it outright - the toast came the instant he
+   tapped - so the proven path leads now and the other one is the spare. */
 function phUrlOfPath(path, mime){
   const br = window.PhoneHealthBridge;
   let u = '';
-  try { if(br && typeof br.localVideoUrl === 'function') u = br.localVideoUrl(path) || ''; } catch(e){ u = ''; }
-  if(!u){ try { if(br && typeof br.localThumb === 'function') u = br.localThumb(path, 1600) || ''; } catch(e){ u = ''; } }
+  try { if(br && typeof br.localThumb === 'function') u = br.localThumb(path, 1600) || ''; } catch(e){ u = ''; }
+  if(!u){ try { if(br && typeof br.localVideoUrl === 'function') u = br.localVideoUrl(path) || ''; } catch(e){ u = ''; } }
   return u;
 }
 function phUrlOfId(id, mime){
   const br = window.PhoneHealthBridge;
   let u = '';
-  try { if(br && typeof br.stageMedia === 'function') u = br.stageMedia(id, mime) || ''; } catch(e){ u = ''; }
-  if(!u){ try { if(br && typeof br.mediaThumb === 'function') u = br.mediaThumb(String(id), 1200) || ''; } catch(e){ u = ''; } }
+  try { if(br && typeof br.mediaThumb === 'function') u = br.mediaThumb(String(id), 1600) || ''; } catch(e){ u = ''; }
+  if(!u){ try { if(br && typeof br.stageMedia === 'function') u = br.stageMedia(id, mime) || ''; } catch(e){ u = ''; } }
   return u;
+}
+function phAltUrlOfId(id, mime){
+  const br = window.PhoneHealthBridge;
+  try { if(br && typeof br.stageMedia === 'function') return br.stageMedia(id, mime) || ''; } catch(e){}
+  return '';
+}
+function phAltUrlOfPath(path){
+  const br = window.PhoneHealthBridge;
+  try { if(br && typeof br.localVideoUrl === 'function') return br.localVideoUrl(path) || ''; } catch(e){}
+  return '';
 }
 /* a clip among the picked files keeps its own trim screen; it is opened once the pictures that
    came with it have gone, so a mixed pick never loses the video */
@@ -4945,7 +4960,7 @@ window.__phPickMedia = function(id, mime, name){
      open the editor AND upload at the same time, which is why the picture left before he saw it */
   const u = phUrlOfId(id, mime || 'image/jpeg');
   if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
-  phOpenQueue([{url: u, id: id, mime: mime || 'image/jpeg', kind: 'image', edit: null}], '');
+  phOpenQueue([{url: u, spare: phAltUrlOfId(id, mime || 'image/jpeg'), id: id, mime: mime || 'image/jpeg', kind: 'image', edit: null}], '');
 };
 window.__phCamFail = function(){ toast(L('تعذّر فتح الكاميرا','Could not open the camera')); };
 $('#camBtn').addEventListener('click', () => {
@@ -5198,8 +5213,9 @@ window.__phThumb = function(path, dataUrl){
   if(!dataUrl){ toast(L('تعذّر فتح الصورة','Could not open the image')); edAwait = 0; edLoaded(); edClose(); return; }
   try { edOpen(dataUrl, null, 'image'); } catch(e){ edAwait = 0; edLoaded(); }
 };
-function edOpen(url, key, kind){
+function edOpen(url, key, kind, spareUrl){
   const t0 = performance.now();
+  ed.spareUrl = spareUrl || '';
   edTiming.decode = null; edTiming.base = null; edTiming.paint = null;
   ed.open = true;
   ed.mediaKey = key || null;
@@ -5226,7 +5242,19 @@ function edOpen(url, key, kind){
     edLoaded();
     if(edAwait) edSay(performance.now() - edAwait);
   };
-  img.onerror = () => { toast(L('تعذّر فتح الصورة','Could not open the image')); edClose(); };
+  /* a picture that will not load gets one more try from the other source before the editor gives
+     up, so a single refused path cannot close the editor on him */
+  let triedSpare = false;
+  img.onerror = () => {
+    if(!triedSpare && ed.spare && ed.spare !== url){
+      triedSpare = true;
+      img.src = ed.spare;
+      return;
+    }
+    toast(L('تعذّر فتح الصورة','Could not open the image'));
+    edClose();
+  };
+  ed.spare = ed.spareUrl || '';
   img.src = url;
 }
 /* ---------- the editor carries every picked item, one page each ----------
@@ -5263,7 +5291,7 @@ function edQueueGo(i){
   edIdx = i;
   const it = edQueue[i];
   window.__phQueueOpening = 1;
-  try { edOpen(it.url, null, 'image'); } finally { window.__phQueueOpening = 0; }
+  try { edOpen(it.url, null, 'image', it.spare || ''); } finally { window.__phQueueOpening = 0; }
   edApplyEdit(it.edit);
   try { edBuildBase(); edRender(); } catch(e){}
   edQueuePaint();
@@ -5288,7 +5316,7 @@ function edOpenQueue(list){
   });
   if(!items.length) return false;
   edQueue = items; edIdx = 0;
-  edOpen(items[0].url, null, 'image');
+  edOpen(items[0].url, null, 'image', items[0].spare || '');
   edQueuePaint();
   return true;
 }
@@ -5351,7 +5379,7 @@ async function edSendAll(){
       const it = list[i];
       if(i !== at){
         window.__phQueueOpening = 1;
-        try { edOpen(it.url, null, 'image'); } finally { window.__phQueueOpening = 0; }
+        try { edOpen(it.url, null, 'image', it.spare || ''); } finally { window.__phQueueOpening = 0; }
         edApplyEdit(it.edit);
         try { edBuildBase(); edRender(); } catch(e){}
         await new Promise(r => setTimeout(r, 60));
@@ -5942,7 +5970,7 @@ window.__phPickedNative = function(raw, caption){
   const items = [];
   imgs.forEach(it => {
     const u = phUrlOfPath(it.path, it.mime || 'image/jpeg');
-    if(u) items.push({url: u, id: 0, path: it.path, mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
+    if(u) items.push({url: u, spare: phAltUrlOfPath(it.path), id: 0, path: it.path, mime: it.mime || 'image/jpeg', kind: 'image', edit: null});
   });
   vids.forEach(v => phPickedVideos.push(v.path));
   if(!items.length){
@@ -6634,7 +6662,7 @@ function galCell(item){
       const u = phUrlOfId(item.id, item.mime || 'image/jpeg');
       if(!u){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return; }
       try { closeGallery(); } catch(e){}
-      phOpenQueue([{url: u, id: item.id, mime: item.mime || 'image/jpeg', kind: 'image', edit: null}], '');
+      phOpenQueue([{url: u, spare: phAltUrlOfId(item.id, item.mime || 'image/jpeg'), id: item.id, mime: item.mime || 'image/jpeg', kind: 'image', edit: null}], '');
       return;
     }
     if(b.querySelector('.gspin')) return;

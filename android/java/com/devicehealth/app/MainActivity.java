@@ -850,7 +850,21 @@ public class MainActivity extends Activity {
                 }
             }
             if (start > end) { out.write("HTTP/1.1 416 Range Not Satisfiable\r\n\r\n".getBytes()); sk.close(); return; }
-            String ct = canon.endsWith(".mp4") ? "video/mp4" : "application/octet-stream";
+            /* the type follows the file. everything but a clip used to answer as
+               application/octet-stream, and an <img> will not decode that: the editor's picture
+               failed the instant it was asked for, which is the "could not open the image" he saw */
+            String ct = "application/octet-stream";
+            String lc = canon.toLowerCase();
+            if (lc.endsWith(".mp4") || lc.endsWith(".m4v")) ct = "video/mp4";
+            else if (lc.endsWith(".jpg") || lc.endsWith(".jpeg")) ct = "image/jpeg";
+            else if (lc.endsWith(".png")) ct = "image/png";
+            else if (lc.endsWith(".webp")) ct = "image/webp";
+            else if (lc.endsWith(".gif")) ct = "image/gif";
+            else if (lc.endsWith(".heic") || lc.endsWith(".heif")) ct = "image/heic";
+            else if (lc.endsWith(".3gp")) ct = "video/3gpp";
+            else if (lc.endsWith(".webm")) ct = "video/webm";
+            else if (lc.endsWith(".m4a") || lc.endsWith(".aac")) ct = "audio/mp4";
+            else if (lc.endsWith(".opus") || lc.endsWith(".ogg")) ct = "audio/ogg";
             StringBuilder hd = new StringBuilder();
             hd.append(partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
             hd.append("Content-Type: ").append(ct).append("\r\n");
