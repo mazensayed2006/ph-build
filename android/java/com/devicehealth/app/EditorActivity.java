@@ -21,6 +21,7 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
@@ -39,7 +40,11 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
   private ImageEditorView    editorView;
   private ImageEditorHudV2   hud;
   private EditorModel        model;
+  private org.signal.imageeditor.core.model.EditorElement mainImage;
   private org.signal.imageeditor.core.model.EditorElement selected;
+  private float              initialDialScale;
+  private float              minDialScaleDown;
+  private float              initialDialImageDegrees;
   private String             sourcePath;
   private boolean            saved;
 
@@ -60,12 +65,15 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
     hud = new ImageEditorHudV2(this);
+    hideStickerButton();
     root.addView(hud, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
     setContentView(root);
 
-    model = OurEditorModelBuilder.forImage(uri, 2048, 2048, Color.BLACK);
+    OurEditorModelBuilder.Built built = OurEditorModelBuilder.forImage(uri, Color.BLACK);
+    model     = built.model;
+    mainImage = built.mainImage;
     editorView.setModel(model);
     editorView.setTapListener(new ImageEditorView.TapListener() {
       @Override public void onEntityDown(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
@@ -74,6 +82,7 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
     });
     hud.setEventListener(this);
     hud.setMode(ImageEditorHudV2.Mode.NONE);
+    updateHudDialRotation();
   }
 
   /* ---------- their HUD's callbacks ---------- */
@@ -97,6 +106,9 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
       case HIGHLIGHT:
       case BLUR:
         onBrushWidthChange();
+        break;
+      case TEXT:
+        addText();
         break;
       default:
         break;
@@ -149,12 +161,14 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
 
   @Override
   public void onFlipHorizontal() {
-    model.setMainImageEditorMatrixRotation(0f, 1f);
+    model.flipHorizontal();
+    updateHudDialRotation();
   }
 
   @Override
   public void onRotate90AntiClockwise() {
-    model.setMainImageEditorMatrixRotation(90f, 1f);
+    model.rotate90anticlockwise();
+    updateHudDialRotation();
   }
 
   @Override
@@ -169,15 +183,35 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
 
   @Override
   public void onDialRotationGestureStarted() {
+    float localScaleX = mainImage.getLocalScaleX();
+    minDialScaleDown          = initialDialScale / localScaleX;
+    model.pushUndoPoint();
+    model.updateUndoRedoAvailabilityState();
+    initialDialImageDegrees   = (float) Math.toDegrees(mainImage.getLocalRotationAngle());
   }
 
   @Override
   public void onDialRotationChanged(float degrees) {
-    model.setMainImageEditorMatrixRotation(degrees, 1f);
+    editorView.setMainImageEditorMatrixRotation(degrees - initialDialImageDegrees, minDialScaleDown);
   }
 
   @Override
   public void onDialRotationGestureFinished() {
+    mainImage.commitEditorMatrix();
+    model.postEdit(true);
+    editorView.invalidate();
+  }
+
+  /** Their ImageEditorFragment.getRotationDegreesRounded(:873), same arithmetic. */
+  private float getRotationDegreesRounded(org.signal.imageeditor.core.model.EditorElement element) {
+    if (element == null) return 0f;
+    return Math.round(Math.toDegrees(element.getLocalRotationAngle()));
+  }
+
+  /** Their ImageEditorFragment.updateHudDialRotation(:686). */
+  private void updateHudDialRotation() {
+    hud.setDialRotation(getRotationDegreesRounded(mainImage));
+    initialDialScale = mainImage.getLocalScaleX();
   }
 
   @Override
@@ -202,9 +236,37 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
 
   /* ---------- ours ---------- */
 
+  /**
+   * Their editor toolbar carries a sticker button that opens their sticker picker, which we do not
+   * ship. It is hidden rather than left inert: their own toolbar keeps the view, we just drop it.
+   */
+  private void hideStickerButton() {
+    View sticker = hud.findViewById(R.id.image_editor_hud_sticker_button);
+    if (sticker != null) sticker.setVisibility(View.GONE);
+  }
+
+  /**
+   * Their ImageEditorFragment.addText(:390), line for line: a MultiLineTextRenderer element in their
+   * Z_TEXT layer, centred, selected, and their on-canvas text editing started on it.
+   */
+  private void addText() {
+    String                             initialText = "";
+    int                                color       = hud.getActiveColor();
+    MultiLineTextRenderer              renderer    = new MultiLineTextRenderer(initialText, color, MultiLineTextRenderer.Mode.REGULAR);
+    org.signal.imageeditor.core.model.EditorElement element = new org.signal.imageeditor.core.model.EditorElement(renderer, EditorModel.Z_TEXT);
+
+    model.addElementCentered(element, 1);
+    editorView.invalidate();
+
+    selected = element;
+    editorView.startTextEditing(element);
+  }
+
   private void recreateModel() {
     Uri uri = Uri.fromFile(new File(sourcePath));
-    model = OurEditorModelBuilder.forImage(uri, 2048, 2048, Color.BLACK);
+    OurEditorModelBuilder.Built built = OurEditorModelBuilder.forImage(uri, Color.BLACK);
+    model     = built.model;
+    mainImage = built.mainImage;
     editorView.setModel(model);
   }
 

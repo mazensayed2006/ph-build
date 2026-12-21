@@ -23,13 +23,58 @@ public final class OurEditorModelBuilder {
   private OurEditorModelBuilder() {
   }
 
-  public static EditorModel forImage(Uri uri, int maxWidth, int maxHeight, @ColorInt int blackoutColor) {
+  /** The model plus the image element inside it, which their rotation dial needs to reach. */
+  public static final class Built {
+    public final EditorModel   model;
+    public final EditorElement mainImage;
+
+    Built(EditorModel model, EditorElement mainImage) {
+      this.model     = model;
+      this.mainImage = mainImage;
+    }
+  }
+
+  /**
+   * Their send constraints bound the editor's working bitmap (MediaSendFlowViewModel.kt:552-561:
+   * "Bounded to what we would ever send, since an unbounded decode of something like a 50MP photo
+   * produces a bitmap too large for a Canvas"), and their own level for a high-quality photo is
+   * 4096 px (PushMediaConstraints LEVEL_3, cited in our page at src/app.js PHQ). The picture's own
+   * size is used up to that bound - never a smaller fixed number, which is what capped the editor
+   * at 2048 before and made every saved shot soft.
+   */
+  public static final int MAX_EDIT_DIMENSION = 4096;
+
+  public static Built forImage(Uri uri, @ColorInt int blackoutColor) {
+    int[] size = photoSize(uri);
+    int   cap  = MAX_EDIT_DIMENSION;
+    int   maxW = size[0];
+    int   maxH = size[1];
+    if (Math.max(maxW, maxH) > cap) {
+      float s = cap / (float) Math.max(maxW, maxH);
+      maxW = Math.max(1, Math.round(maxW * s));
+      maxH = Math.max(1, Math.round(maxH * s));
+    }
+    return forImage(uri, maxW, maxH, blackoutColor);
+  }
+
+  /** The picture's own pixel size, read from the file header, no decode. */
+  private static int[] photoSize(Uri uri) {
+    try (java.io.InputStream in = new java.io.FileInputStream(new java.io.File(uri.getPath()))) {
+      android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+      o.inJustDecodeBounds = true;
+      android.graphics.BitmapFactory.decodeStream(in, null, o);
+      if (o.outWidth > 0 && o.outHeight > 0) return new int[]{ o.outWidth, o.outHeight };
+    } catch (Throwable t) { }
+    return new int[]{ MAX_EDIT_DIMENSION, MAX_EDIT_DIMENSION };
+  }
+
+  public static Built forImage(Uri uri, int maxWidth, int maxHeight, @ColorInt int blackoutColor) {
     EditorModel model = EditorModel.create(blackoutColor);
 
     EditorElement image = new EditorElement(new UriGlideRenderer(uri, false, maxWidth, maxHeight));
     image.getFlags().setSelectable(false).persist();
     model.addElement(image);
 
-    return model;
+    return new Built(model, image);
   }
 }

@@ -7,4 +7,18 @@
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+
+    <!-- OURS: the theme for the screens that host THEIR views. Their widgets are built on
+         AppCompat/Material3 attributes (their MaterialSwitch style is
+         Widget.Signal.CompoundButton.MaterialSwitch, parent Widget.Material3.CompoundButton.MaterialSwitch),
+         and an android:Theme.DeviceDefault base cannot resolve them: that is the crash on opening
+         the editor ("Failed to resolve attribute at index 13" while inflating
+         v2_media_image_editor_hud line 403). Their own ThemeOverlay.Signal.MaterialSwitch stays
+         where they put it, on the switch itself. -->
+    <style name="Theme.PhoneHealth.TheirViews" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
