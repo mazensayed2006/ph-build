@@ -52,6 +52,13 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 
+    /* their own dependency objects, answered by us in one place (OurCameraWiring). Their picture
+       renderer goes through their glide module and their core:util bitmap helpers, and both are
+       lateinit objects their app fills at startup - without this the picture never loads, so the
+       canvas stays empty and every gesture has nothing to grab. The camera screen already does
+       this; the editor hosts the same code, so it needs the same answers. */
+    OurCameraWiring.install(getApplication());
+
     sourcePath = getIntent() == null ? null : getIntent().getStringExtra(EXTRA_PATH);
     if (sourcePath == null) { finish(); return; }
 
@@ -71,7 +78,26 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
 
     setContentView(root);
 
-    OurEditorModelBuilder.Built built = OurEditorModelBuilder.forImage(uri, Color.BLACK);
+    OurEditorModelBuilder.Built built = OurEditorModelBuilder.forImage(uri, Color.BLACK,
+            new com.bumptech.glide.request.RequestListener<Bitmap>() {
+              @Override
+              public boolean onLoadFailed(com.bumptech.glide.load.engine.GlideException e,
+                                          Object model, com.bumptech.glide.request.target.Target<Bitmap> target,
+                                          boolean isFirstResource) {
+                final String why = e == null ? "unknown" : String.valueOf(e.getMessage());
+                runOnUiThread(new Runnable() {
+                  public void run() { android.widget.Toast.makeText(EditorActivity.this, "photo load failed: " + why, android.widget.Toast.LENGTH_LONG).show(); }
+                });
+                return false;
+              }
+
+              @Override
+              public boolean onResourceReady(Bitmap resource, Object model,
+                                             com.bumptech.glide.request.target.Target<Bitmap> target,
+                                             com.bumptech.glide.load.DataSource dataSource, boolean isFirstResource) {
+                return false;
+              }
+            });
     model     = built.model;
     mainImage = built.mainImage;
     editorView.setModel(model);
@@ -81,7 +107,10 @@ public class EditorActivity extends Activity implements ImageEditorHudV2.EventLi
       @Override public void onEntityDoubleTap(org.signal.imageeditor.core.model.EditorElement e) { selected = e; }
     });
     hud.setEventListener(this);
-    hud.setMode(ImageEditorHudV2.Mode.NONE);
+    /* Their HUD hides every tool in Mode.NONE (ImageEditorHudV2.presentModeNone:345-351 hides the
+       whole tool set), so an editor that starts in NONE is a picture with nothing to press. Their
+       editor is entered with the draw tool live. */
+    hud.setMode(ImageEditorHudV2.Mode.DRAW);
     updateHudDialRotation();
   }
 

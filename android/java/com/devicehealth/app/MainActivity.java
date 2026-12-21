@@ -468,12 +468,18 @@ public class MainActivity extends Activity {
                         web.evaluateJavascript("window.__phPickMedia && window.__phPickMedia(" + mid + "," + JSONObject.quote(mime == null ? "" : mime) + "," + JSONObject.quote(name == null ? "" : name) + ");", null);
                     } else if (path != null && path.length() > 0 && !"video".equals(kind) && !"note".equals(kind)) {
                         /* a photo from their camera goes straight into their editor */
+                        /* their capture result goes into their editor, and nowhere else. It used to
+                           fall back to the page's picture screen when the editor could not be
+                           started, which is how a shot ended up as a plain picture with no tools
+                           and no way to tell that the editor never opened. If it cannot open now,
+                           that is said out loud instead. */
                         try {
                             Intent ed = new Intent(MainActivity.this, EditorActivity.class);
                             ed.putExtra(EditorActivity.EXTRA_PATH, path);
                             startActivityForResult(ed, REQ_EDIT);
                         } catch (Exception e) {
-                            web.evaluateJavascript("window.__phCamShot && window.__phCamShot(" + JSONObject.quote(path) + ");", null);
+                            android.widget.Toast.makeText(MainActivity.this,
+                                "editor could not open: " + e, android.widget.Toast.LENGTH_LONG).show();
                         }
                     } else if (path != null && path.length() > 0) {
                         String fn = "video".equals(kind) || "note".equals(kind) ? "window.__phCamVideo" : "window.__phCamShot";

@@ -45,6 +45,12 @@ public final class OurEditorModelBuilder {
   public static final int MAX_EDIT_DIMENSION = 4096;
 
   public static Built forImage(Uri uri, @ColorInt int blackoutColor) {
+    return forImage(uri, blackoutColor, null);
+  }
+
+  /** The same, with their load-listener slot filled. */
+  public static Built forImage(Uri uri, @ColorInt int blackoutColor,
+                               com.bumptech.glide.request.RequestListener<android.graphics.Bitmap> listener) {
     int[] size = photoSize(uri);
     int   cap  = MAX_EDIT_DIMENSION;
     int   maxW = size[0];
@@ -54,7 +60,7 @@ public final class OurEditorModelBuilder {
       maxW = Math.max(1, Math.round(maxW * s));
       maxH = Math.max(1, Math.round(maxH * s));
     }
-    return forImage(uri, maxW, maxH, blackoutColor);
+    return forImage(uri, maxW, maxH, blackoutColor, listener);
   }
 
   /** The picture's own pixel size, read from the file header, no decode. */
@@ -69,9 +75,20 @@ public final class OurEditorModelBuilder {
   }
 
   public static Built forImage(Uri uri, int maxWidth, int maxHeight, @ColorInt int blackoutColor) {
+    return forImage(uri, maxWidth, maxHeight, blackoutColor, null);
+  }
+
+  /**
+   * The same, with their own load listener slot (their fragment passes one here too,
+   * ImageEditorFragment.java:279). Ours reports a load failure instead of leaving the canvas
+   * silently empty: a picture that never arrives is otherwise indistinguishable from a dead screen.
+   */
+  public static Built forImage(Uri uri, int maxWidth, int maxHeight, @ColorInt int blackoutColor,
+                               com.bumptech.glide.request.RequestListener<android.graphics.Bitmap> listener) {
     EditorModel model = EditorModel.create(blackoutColor);
 
-    EditorElement image = new EditorElement(new UriGlideRenderer(uri, false, maxWidth, maxHeight));
+    EditorElement image = new EditorElement(new UriGlideRenderer(uri, false, maxWidth, maxHeight,
+            UriGlideRenderer.STRONG_BLUR, listener));
     image.getFlags().setSelectable(false).persist();
     model.addElement(image);
 
