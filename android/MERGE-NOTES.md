@@ -317,3 +317,16 @@ There is no chat list and no "pick a person" screen. The single conversation is 
 - The recipient screens that a kept screen uses stay: the contact details sheet and the about sheet are reached from the chat's own settings, so they are part of the conversation, not part of a list.
 - The entry point is ours (`MainActivity`, the health page). It stays the way in, and the conversation is what it opens once the cover is passed.
 
+## Entry point: what actually opens today (checked from source, Dec 22)
+
+- The manifest launches exactly one activity of ours: `MainActivity` (the health page, a WebView). `ConversationActivity` is **not declared** in the manifest at all.
+- Declaring it would not be enough. Its `onCreate` starts `MainActivity` with `ConversationIntents.ACTION` and finishes itself unless the activity was launched from a bubble, because in this version of their app the conversation is a destination inside `MainActivity`'s navigation host.
+- So the ported conversation has no path from the entry point, and the missing piece is the entry point itself: our `MainActivity` is the cover, theirs is the nav host.
+- Smallest honest change: a small activity of ours (`NativeConversationActivity` in glue) that hosts their `ConversationFragment` in `R.layout.fragment_container` for the single recipient, started from `MainActivity` once the cover is passed, plus its one manifest line. That is the cover rule satisfied: health page first, then the place he was.
+- It still will not show a real conversation until the store has an account and the single recipient exists, which is the bridge's session step. So the wiring is small; the dependency is the server.
+
+## Glue edits that must survive any regeneration
+
+- `glue/org/thoughtcrime/securesms/BuildConfig.kt`: `DEFAULT_CURRENCIES = "USD,EUR,GBP"` (added with the settings branch).
+- `glue/org/signal/core/ui/R.kt` and `glue/org/thoughtcrime/securesms/appsettings/R.kt`: keys added with the settings branch.
+- Regenerating the R forwarders or BuildConfig must keep these; a generator that rewrites them wholesale loses the settings screens' compile.
