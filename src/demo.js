@@ -236,7 +236,7 @@
     mediaThumb: function(id, size){ return swatch('IMG ' + id, size || 480, size || 480); },
     localThumb: function(path, size){ return swatch('FILE', size || 480, size || 480); },
     stageMedia: function(){ return ''; },
-    localVideoUrl: function(){ return ''; },
+    localVideoUrl: function(){ return window.__phDemoVideoUrl || ''; },
     mediaPath: function(id){ return '/demo/clip-' + id + '.mp4'; },
     videoThumbAsync: function(path, size){ setTimeout(function(){ if(window.__phVidThumb) window.__phVidThumb(path, swatch('VIDEO', size || 480, size || 480)); }, 30); },
     trimVideo: function(path, a, b, mute){ setTimeout(function(){ if(window.__phTrimDone) window.__phTrimDone(path); }, 30); },

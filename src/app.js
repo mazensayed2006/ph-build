@@ -4918,6 +4918,80 @@ window.__phCamVideo = function(path){
    step comes before anything leaves, and the upload happens on send. a clip's review step is the
    trim screen, which is also where their flow cuts it; a picture's is the editor. the entry point
    and the order are the same for both. */
+/* ---------- a clip's page carries the player and the trim strip ----------
+   Signal's media edit screen keeps the clip and its trim handles on the same page as the rest of the
+   selection (feature/media-send/.../screens/edit/MediaEditScreen.kt, one pager page per item). the
+   strip here is the one the trim screen already draws - same geometry constants, same hit test,
+   same drag - moved onto the page instead of duplicated, so there is no second implementation to
+   drift. leaving the page puts it back where it came from. */
+let edVideoBound = false;
+function edVideoMount(it){
+  const holder = $('#edVideoHolder');
+  const src = $('#vidPrev');
+  if(!holder || !src || !it || !it.path) return false;
+  const stage = src.querySelector('.vp-stage');
+  const trim = $('#vpTrim');
+  if(!stage || !trim) return false;
+  holder.appendChild(stage);
+  holder.appendChild(trim);
+  holder.classList.remove('hidden');
+  vpLocalPath = it.path;
+  vpTrimReset();
+  trim.classList.remove('hidden');
+  let url = '';
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.localVideoUrl === 'function') url = b.localVideoUrl(it.path) || '';
+  } catch(e){ url = ''; }
+  if(url) vpSetSrc(url);
+  try { if(!edVideoBound){ vpTrimBind(); edVideoBound = true; } } catch(e){}
+  try { vpTrimDraw(); } catch(e){}
+  edVideoApplyTrim(it);
+  /* the duration only exists once the clip's metadata is in: apply the stored range again then */
+  const v = $('#vpVideo');
+  if(v){
+    v.addEventListener('loadedmetadata', () => { try { edVideoApplyTrim(it); } catch(e){} }, {once: true});
+  }
+  return true;
+}
+function edVideoUnmount(){
+  const holder = $('#edVideoHolder');
+  const src = $('#vidPrev');
+  if(!holder || !src) return;
+  const stage = holder.querySelector('.vp-stage');
+  const trim = holder.querySelector('#vpTrim');
+  const v = $('#vpVideo');
+  if(v){ try { v.pause(); } catch(e){} }
+  if(stage) src.insertBefore(stage, src.firstChild);
+  if(trim){
+    const bottom = src.querySelector('.vp-bottom');
+    if(bottom) bottom.insertBefore(trim, bottom.firstChild); else src.appendChild(trim);
+    trim.classList.add('hidden');
+  }
+  holder.classList.add('hidden');
+  vpLocalPath = null;
+}
+/* what the page's handles say, kept on the item so it survives a turn of the page */
+function edVideoCommit(it){
+  if(!it) return;
+  try {
+    /* the range itself, not the send payload: the payload only carries a cut when it counts as one,
+       and a page that comes back must show the handles where he left them */
+    it.trim = {trimStart: vpTrim.start || 0, trimEnd: vpTrim.end || vpTrim.dur || 0,
+               muted: ($('#vpMute') && $('#vpMute').classList.contains('on')) ? 1 : 0};
+    it.dur = it.trim.trimEnd || vpTrim.dur || it.dur || 0;
+    if(vpTrim && vpTrim.still) it.poster = vpTrim.still;
+  } catch(e){}
+}
+function edVideoApplyTrim(it){
+  if(!it || !it.trim) return;
+  try {
+    vpTrim.start = Math.max(0, it.trim.trimStart || 0);
+    vpTrim.end = it.trim.trimEnd || vpTrim.dur || 0;
+    vpTrimDraw();
+    try { vpTrimTime(null); } catch(e){}
+  } catch(e){}
+}
 function phOpenQueue(items, caption){
   if(!items || !items.length){ toast(L('تعذّر فتح الصورة','Could not open the picture')); return false; }
   try { closeAttach(); } catch(e){}
@@ -5263,6 +5337,10 @@ function edOpen(url, key, kind, spareUrl){
   const edBox = $('#editor');
   edBox.classList.remove('hidden');
   edBox.classList.toggle('vidpage', kind === 'video');
+  try {
+    if(kind === 'video') edVideoMount(edQueue[edIdx] || {});
+    else edVideoUnmount();
+  } catch(e){}
   const pb = $('#edPlayBadge'); if(pb) pb.classList.toggle('hidden', kind !== 'video');
   const tb = $('#edTrimBtn'); if(tb) tb.classList.toggle('hidden', kind !== 'video');
   try { if(!window.__phQueueOpening){ edQueue = []; edIdx = 0; edQueuePaint(); } } catch(e){}
@@ -5349,6 +5427,7 @@ function edQueuePaint(){
 }
 function edQueueGo(i){
   if(i < 0 || i >= edQueue.length || i === edIdx) return;
+  if(edQueue[edIdx].kind === 'video') edVideoCommit(edQueue[edIdx]);
   edQueue[edIdx].edit = edSnapEdit();
   edIdx = i;
   const it = edQueue[i];
@@ -5468,6 +5547,7 @@ async function sendVideoRowFirst(it, cap){
 async function edSendAll(){
   const cap = (($('#edCaption') && $('#edCaption').value) || '').trim();
   if(edQueue.length){
+    if(edQueue[edIdx].kind === 'video') edVideoCommit(edQueue[edIdx]);
     edQueue[edIdx].edit = edSnapEdit();
     const list = edQueue.slice();
     const at = edIdx;
@@ -5498,7 +5578,7 @@ async function edSendAll(){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
-window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null}; };
 window.__phEdBack = function(){ return edBack(); };
 /* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
    and the editor stays; with nothing armed, back leaves the editor */
@@ -5512,6 +5592,8 @@ function edBack(){
   return false;
 }
 function edClose(){
+  try { if(edQueue[edIdx] && edQueue[edIdx].kind === 'video') edVideoCommit(edQueue[edIdx]); } catch(e){}
+  try { edVideoUnmount(); } catch(e){}
   { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); }
   ed.open = false;
   const e = $('#editor'); if(e) e.classList.add('hidden');
@@ -5572,6 +5654,9 @@ function edBuildEmojiBar(){
   cv.addEventListener('pointerdown', ev => {
     if(ed.tool === null || ed.tool === undefined){
       swId = ev.pointerId; swX = ev.clientX; swY = ev.clientY; swMoved = false;
+      /* the page turn claims the gesture here, so the browser does not get to scroll instead and
+         cancel the stream. this is the call whose absence killed the swipe on his phone. */
+      try { ev.preventDefault(); } catch(e){}
       try { cv.setPointerCapture(ev.pointerId); } catch(e){}
       return;
     }
@@ -5620,23 +5705,63 @@ function edBuildEmojiBar(){
     }
     if(pid === null || ev.pointerId === pid) endStroke();
   });
-  cv.addEventListener('pointercancel', ev => { swId = null; endStroke(); });
+  cv.addEventListener('pointercancel', ev => {
+    /* a cancel after a horizontal drag is the browser taking the gesture back. the page turn is
+       still what he asked for, so it completes on the accumulated distance instead of dying */
+    if(swId !== null){
+      const dx = (ev.clientX || swX) - swX, dy = (ev.clientY || swY) - swY;
+      swId = null;
+      if(swMoved && Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) edQueueGo(dx < 0 ? edIdx + 1 : edIdx - 1);
+      return;
+    }
+    endStroke();
+  });
+  /* some WebViews hand the page touch events and never a usable pointer stream. the same rule runs
+     here so the page turn does not depend on which family of events arrives. */
+  cv.addEventListener('touchstart', ev => {
+    if(ed.tool) return;
+    if(ev.touches.length !== 1){ swId = null; return; }
+    const t = ev.touches[0];
+    swId = 't'; swX = t.clientX; swY = t.clientY; swMoved = false;
+    try { ev.preventDefault(); } catch(e){}
+  }, {passive: false});
+  cv.addEventListener('touchmove', ev => {
+    if(swId !== 't') return;
+    if(ev.touches.length !== 1){ swId = null; return; }
+    const t = ev.touches[0];
+    if(Math.abs(t.clientX - swX) > 10 || Math.abs(t.clientY - swY) > 10) swMoved = true;
+    try { ev.preventDefault(); } catch(e){}
+  }, {passive: false});
+  cv.addEventListener('touchend', ev => {
+    if(swId !== 't') return;
+    const t = (ev.changedTouches && ev.changedTouches[0]) || null;
+    swId = null;
+    if(!t || !swMoved) return;
+    const dx = t.clientX - swX, dy = t.clientY - swY;
+    if(Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) edQueueGo(dx < 0 ? edIdx + 1 : edIdx - 1);
+  }, {passive: false});
   cv.addEventListener('lostpointercapture', endStroke);
 })();
 $('#edClose').addEventListener('click', edClose);
 /* the video page's trim control: the trim screen opens on this item, and its commit stores the cut
    on the queue item instead of sending, so the pager stays the one place a selection is reviewed */
 $('#edTrimBtn') && $('#edTrimBtn').addEventListener('click', () => {
-  const it = edQueue[edIdx];
-  if(!it || !it.path){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
-  vpQueueItem = it;
-  try { window.__phCamVideo(it.path); } catch(e){ vpQueueItem = null; toast(L('تعذّر فتح الفيديو','Could not open the video')); }
+  /* the handles are already on the page; this brings the playhead to the cut's start so he can
+     watch from where the clip will begin */
+  const v = $('#vpVideo');
+  if(!v){ toast(L('تعذّر فتح الفيديو','Could not open the video')); return; }
+  try { v.currentTime = (vpTrim.start || 0) / 1000; } catch(e){}
+  try { v.pause(); } catch(e){}
+  try { vpPlayPaint(); } catch(e){}
 });
 $('#edPlayBadge') && $('#edPlayBadge').addEventListener('click', () => {
-  const it = edQueue[edIdx];
-  if(!it || !it.path){ return; }
-  vpQueueItem = it;
-  try { window.__phCamVideo(it.path); } catch(e){ vpQueueItem = null; }
+  const v = $('#vpVideo');
+  if(!v){ return; }
+  try {
+    if(v.paused){ const p = v.play(); if(p && p.catch) p.catch(() => {}); }
+    else v.pause();
+  } catch(e){}
+  try { vpPlayPaint(); } catch(e){}
 });
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {
   const br = window.PhoneHealthBridge;

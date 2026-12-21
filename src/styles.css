@@ -756,6 +756,12 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
    applied on all four sides once the bars have taken their space */
 #editor .edcanvas{flex:1 1 0;min-height:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:16px}
 #editor .edcanvas canvas{border-radius:8px}
+/* the drawing surface owns every gesture that starts on it. without this the WebView claims a
+   horizontal drag as a pan, cancels the pointer stream (pointercancel) and the page never turns -
+   which is exactly what a real finger did on his phone while a synthetic pointer event turned the
+   page in the browser. every other drag surface in this app already says this; the editor's canvas
+   did not. Signal's touch layer sits on a plain View that no gesture arbiter competes with. */
+#editor .edcanvas,#editor .edcanvas canvas{touch-action:none}
 .vpback,.edback{position:absolute;top:12px;inset-inline-start:12px;z-index:5;width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff}
 .vpback img,.edback img{width:20px;height:20px;filter:invert(1)}
 .vp-bottom,.ed-bottom{flex:0 0 auto;display:flex;flex-direction:column;gap:20px;padding:0 16px calc(10px + env(safe-area-inset-bottom))}
@@ -1042,3 +1048,10 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 .edplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;border:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
 .edplay.hidden{display:none}
 #editor.vidpage #edPen,#editor.vidpage #edMarker,#editor.vidpage #edPixel,#editor.vidpage #edText,#editor.vidpage #edCrop,#editor.vidpage #edSave{display:none}
+
+/* the clip's player and its trim strip, shown on the page itself: they are the same elements the
+   trim screen uses, moved here while a clip's page is up, so the geometry and the drag are theirs */
+.edvid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+.edvid.hidden{display:none}
+.edvid .vp-stage{flex:1;min-height:0}
+.edvid #vpTrim{display:block}
