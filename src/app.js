@@ -2412,11 +2412,23 @@ const TICK_SVG = {
      circles as delivered, but the circles are filled, which is what makes read look different
      from delivered. without it the two states drew the identical pair. */
   readRing: '<svg viewBox="0 0 18 12" width="18" height="12" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M6 0.25c0.69 0 1.35 0.12 1.96 0.34C6.3 1.82 5.25 3.8 5.25 6c0 0.37 0.03 0.74 0.09 1.1L5.22 7.29 4.19 5.92c-0.18-0.24-0.53-0.3-0.77-0.11-0.24 0.18-0.3 0.53-0.11 0.77l1.5 2c0.1 0.14 0.28 0.23 0.46 0.22 0.18 0 0.34-0.1 0.44-0.25L5.73 8.5c0.47 1.16 1.25 2.16 2.23 2.9-0.61 0.22-1.27 0.34-1.96 0.34-3.18 0-5.75-2.57-5.75-5.75S2.82 0.25 6 0.25Z"/><path d="M12 0.25C8.82 0.25 6.25 2.82 6.25 6s2.57 5.75 5.75 5.75S17.75 9.18 17.75 6 15.18 0.25 12 0.25Zm2.3 3.29c0.25 0.16 0.33 0.5 0.16 0.76l-2.75 4.25c-0.1 0.15-0.26 0.24-0.44 0.25-0.18 0-0.35-0.08-0.46-0.22l-1.5-2C9.13 6.34 9.18 5.99 9.42 5.81c0.24-0.18 0.59-0.13 0.77 0.11l1.03 1.37 2.32-3.59c0.16-0.25 0.5-0.33 0.76-0.16Z"/></svg>',
+  /* their pending glyph, verbatim from symbol_messagestatus_sending_24.xml (12x12dp): the ring of
+     dashes DeliveryStatusView.setPending draws while a message is on its way. we were showing a
+     plain circle character there, which is ours, not theirs. */
+  sendingRing: '<svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M6.19 1.1H5.8c-0.3 0.02-0.56-0.22-0.57-0.53C5.23 0.27 5.47 0.02 5.77 0h0.46c0.3 0.02 0.54 0.27 0.53 0.58-0.01 0.3-0.27 0.54-0.57 0.52Z"/><path d="M8.06 0.92C8.2 0.65 8.53 0.55 8.8 0.7l0.4 0.23c0.25 0.17 0.33 0.5 0.17 0.76s-0.5 0.34-0.76 0.17C8.51 1.8 8.4 1.72 8.3 1.67 8.02 1.52 7.9 1.19 8.06 0.92Z"/><path d="M3.95 0.92C4.09 1.2 3.98 1.52 3.7 1.67L3.4 1.85c-0.26 0.17-0.6 0.09-0.76-0.17-0.16-0.26-0.08-0.6 0.17-0.76L3.2 0.7c0.27-0.14 0.6-0.04 0.75 0.23Z"/><path d="M10.32 2.63c0.26-0.16 0.6-0.08 0.76 0.17l0.23 0.4c0.14 0.27 0.04 0.6-0.23 0.75-0.27 0.14-0.6 0.03-0.75-0.24L10.15 3.4c-0.17-0.26-0.09-0.6 0.17-0.76Z"/><path d="M1.68 2.63c0.26 0.16 0.34 0.5 0.17 0.76C1.8 3.49 1.72 3.6 1.67 3.72 1.52 3.98 1.19 4.09 0.92 3.94 0.65 3.8 0.55 3.47 0.7 3.2l0.23-0.4c0.17-0.25 0.5-0.33 0.76-0.17Z"/><path d="M0.58 5.24c0.3 0.01 0.54 0.27 0.52 0.57V6.2c0.02 0.3-0.22 0.56-0.52 0.57C0.28 6.77 0.02 6.53 0 6.23V5.77c0.02-0.3 0.27-0.54 0.58-0.53Z"/><path d="M11.43 5.24c0.3-0.01 0.55 0.23 0.57 0.53v0.46c-0.02 0.3-0.27 0.54-0.58 0.53-0.3-0.01-0.54-0.27-0.52-0.57V5.8c-0.02-0.3 0.22-0.56 0.53-0.57Z"/><path d="M0.92 8.05C1.2 7.91 1.52 8.02 1.67 8.3L1.85 8.6c0.17 0.26 0.09 0.6-0.17 0.76-0.26 0.16-0.6 0.08-0.76-0.17L0.7 8.8C0.55 8.53 0.65 8.2 0.92 8.05Z"/><path d="M11.08 8.06c0.27 0.14 0.37 0.47 0.23 0.74l-0.23 0.4c-0.17 0.25-0.5 0.33-0.76 0.17s-0.34-0.5-0.17-0.76c0.06-0.1 0.13-0.21 0.18-0.33 0.15-0.26 0.48-0.37 0.75-0.22Z"/><path d="M2.63 10.32c0.16-0.26 0.5-0.34 0.76-0.17 0.1 0.06 0.21 0.13 0.33 0.18 0.26 0.15 0.37 0.48 0.23 0.75-0.15 0.27-0.48 0.37-0.75 0.23l-0.4-0.23c-0.25-0.17-0.33-0.5-0.17-0.76Z"/><path d="M9.37 10.32c0.16 0.26 0.08 0.6-0.17 0.76L8.8 11.3c-0.27 0.14-0.6 0.04-0.75-0.23-0.14-0.27-0.03-0.6 0.24-0.75l0.32-0.18c0.26-0.17 0.6-0.09 0.76 0.17Z"/><path d="M5.24 11.42c0.01-0.3 0.27-0.54 0.57-0.52H6.2c0.3-0.02 0.56 0.22 0.57 0.53 0.01 0.3-0.23 0.55-0.53 0.57H5.77c-0.3-0.02-0.54-0.27-0.53-0.58Z"/></svg>',
   onePlain: '<i class="tkm one"></i>',
   twoPlain: '<i class="tkm two"></i>',
 };
   if(m.failed){ const k = document.createElement('span'); k.className = 'ticks fail'; k.textContent = '!'; t.appendChild(k); }
-  else if(m.pending){ const k = document.createElement('span'); k.className = 'ticks pend'; k.textContent = '\u25CB'; t.appendChild(k); }
+  else if(m.pending){
+    /* their sending ring, turning like theirs does (DeliveryStatusView.startRotation) */
+    const k = document.createElement('span');
+    k.className = 'tick pend';
+    k.innerHTML = '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span>';
+    k.setAttribute('role','img');
+    k.setAttribute('aria-label', L('بيتبعت','Sending'));
+    t.appendChild(k);
+  }
   else if(m.mine && !m.deletedAt){
     /* two shapes only, Signal's own: one tick for sent, the overlapping pair for delivered.
        A read message keeps the pair — Signal's read glyph is a check inside a circle, and he

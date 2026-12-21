@@ -1235,3 +1235,6 @@ html[data-theme="dark"] .msg .rx.mine{background:#4A4B4F}
    (ComposeEditText padding 2dp), and takes its direction from the interface rather than from
    whatever the empty field inherited. */
 #textInput{unicode-bidi:plaintext;padding:8px 2px}
+/* their pending ring turns while the message is on its way (DeliveryStatusView.startRotation) */
+.tick.pend .tk-a.spin{display:inline-flex;animation:phspin 1.4s linear infinite}
+@keyframes phspin{to{transform:rotate(360deg)}}
