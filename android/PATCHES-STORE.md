@@ -100,6 +100,28 @@ JDK, Android SDK, Gradle or emulator on this machine (see item 4 at the end).
 
 ---
 
+## Re-checked after the sparse-checkout finding
+
+An earlier reference checkout of their source was sparse, so "their file is not in the source" claims
+made from a local `find` can be wrong. Nothing in this document rests on a local checkout, and the
+three claims that could have been affected were re-run against the branch itself:
+
+- **The byte-identity checks** were made against `raw.githubusercontent.com/signalapp/Signal-Android`
+at `c05596c`, not against any local tree, so they are unaffected. The blob hashes on this branch are
+`1bdf437e` (`AccountValues.kt`), `999d6d8c` (`SignalDatabase.kt`), `7d655432` (`RecipientTable.kt`),
+`75c346ea` (`Recipient.kt`), `bbdceebe` (`RegistrationLockReminders.java`).
+- **`RegistrationLockReminders` is still absent from this tree** — `git grep` over every path on
+`bridge/store` returns only its two callers, the two documents, and the copy this branch adds.
+- **Every import my dependency pass called unresolved resolves** to a top-level function, a generated
+proto or a short-path file that is in the tree: `delete`, `select`, `update`, `updateAll`, `exists`,
+`withinTransaction` in `store-port/.../core/database/SQLiteDatabaseExtensions.kt`; `readToList`,
+`readToMap`, `readToSet`, `requireBlob`, `requireString`, `optionalString` in
+`core-util-port/.../CursorExtensions.kt`; `nullIfBlank` in `core-util-jvm-port/.../StringExtensions.kt`;
+`hasUnknownFields` in `core-util-jvm-port/.../ProtoExtensions.kt`; `booleanValue`/`stringValue`/
+`longValue`/`integerValue`/`nullableBlobValue` in `keyvalue-port/.../SignalStoreValueDelegates.kt`.
+
+---
+
 ## Patch 1 — `AccountValues.kt` moves to `keyvalue-port` (applied here)
 
 The class is theirs and belongs to the key-value layer; it only ever lived in `bubble-port` because
@@ -187,11 +209,13 @@ store's own ids if it disagrees.
 
 ## What is still missing for the conversation screen to open on one recipient
 
-1. **The peer's number — Mazen's decision, not a build step.** Nothing in the tree, in
-   `MERGE-NOTES.md`, in `PATCHES.md`, or in the bridge design's account table names a second account:
-   the seeded account is `+201005613464` (the app's own). The build runs on the placeholder
-   `+201000000001` until he names the real peer; the seed itself is correct either way, because the
-   number is one constant and nothing else in the tree reads it.
+1. **The peer's number — Mazen's decision, not a build step.** The bridge design names a second
+   account (`android/BRIDGE-DESIGN.md` §5 step 4, "A second account seeded the same way"; the doc lives
+   on `bridge/design` and `bridge/worker`, 843 lines, identical on both) but gives no number for it,
+   and no branch in this repo carries one: a grep for `+20` numbers over every path on every branch
+   returns the app's own `+201005613464` and demo data in `src/demo.js`. The build runs on the
+   placeholder `+201000000001` until he names the real peer; the seed itself is correct either way,
+   because the number is one constant and nothing else in the tree reads it.
 2. **The account seed's binding.** `SignalStoreAccountSeedTarget` (patch 6 of `bridge/app-adapter`)
    needs `AccountValues`, which is in the tree — so that patch can be applied as written once both
    branches are merged. Its setter names should be checked against `AccountValues`; they are
