@@ -55,21 +55,24 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     @JvmStatic
     var seedTarget: AccountSeedTarget? = null
 
-    /** The seeded account this build runs as, from `BuildConfig`. */
-    @JvmStatic
-    fun seededAccount(): SeededAccount {
-      return SeededAccount(
-        aci = BuildConfig.BRIDGE_ACI,
-        pni = BuildConfig.BRIDGE_PNI,
-        e164 = BuildConfig.BRIDGE_E164,
-        password = BuildConfig.BRIDGE_PASSWORD
-      )
-    }
   }
 
   data class ChatTarget(val recipientId: String, val threadId: Long)
 
   private val theme = DynamicNoActionBarTheme()
+
+  /**
+   * The seeded account this build runs as. The password is never in a committed file: it arrives as a
+   * generated string resource from `local.properties` (patch 5), which is not in the repository.
+   */
+  private fun seededAccount(): SeededAccount {
+    return SeededAccount(
+      aci = BuildConfig.BRIDGE_ACI,
+      pni = BuildConfig.BRIDGE_PNI,
+      e164 = BuildConfig.BRIDGE_E164,
+      password = getString(R.string.bridge_password)
+    )
+  }
 
   override fun onPreCreate() {
     theme.onCreate(this)
