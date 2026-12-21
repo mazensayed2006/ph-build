@@ -39,3 +39,35 @@ source directories, the dependencies and the manifest entries, then builds.
   screen as a row when it arrives, the same shape as the password row on their edit-profile screen.
 - The drawn media viewer (`vp-*` and `mv-*` in the page) comes off the path once their viewer is
   hosted; their viewer needs their model layer, which is the deployer's store port.
+
+## The rule for every port from here (deployer)
+
+A ported package lands in its own directory at `android/<layer>-port/`, which is **not** in
+`java.srcDirs` or `kotlin.srcDirs`. It is wired the day its whole dependency set compiles, never
+before. `android/store-port-next` is compiled, so anything dropped there must compile on its own;
+that is why the packages below live outside it.
+
+## Parked in main today, and what each still needs
+
+- `attachments-port` (17 files, 1,746 lines) — needs MediaUtil (app util), AttachmentTable
+  (database), the audio package, and the `asPointer` extension.
+- `audio-port` (14 files, 1,887 lines) — needs MediaUtil, the wire protos (already generated) and
+  SignalServiceMessageLimits from libsignal-service.
+- `avatar-port` (90 files, 5,924 lines, resources in `avatar-res`) — needs the database and the
+  media layer.
+- `dependencies-port` (15 files, 2,141 lines) — needs network, libsignal-service and the singletons
+  its graph wires; it compiles only when those exist.
+
+## Wiring order
+
+core/util and emoji, then network, then libsignal-service, then app util and the database package,
+then the model files, then attachments, audio, avatar and dependencies together. `SlideDeck.java`
+and `PartAuthority.java` (parked in `/tmp/parked/batch3`) go back last: they are the two files that
+pull the whole store layer in.
+
+## Duplicates to settle at wiring time
+
+`store-port-next` already holds `org/signal/core/util/{ParcelUtil.java, Serializer.kt, UuidUtil.kt}`
+and `org/signal/core/models/recipients/RecipientId.kt`. The core-util port produces the same three
+files: keep the compiled copies unless the ported version differs, and if it differs take theirs
+and say so.
