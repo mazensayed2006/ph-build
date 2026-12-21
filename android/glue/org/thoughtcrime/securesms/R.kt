@@ -1474,6 +1474,9 @@ object R {
         val conversation_selection__menu_copy = com.devicehealth.app.R.string.conversation_selection__menu_copy
         val conversation_selection__menu_delete = com.devicehealth.app.R.string.conversation_selection__menu_delete
         val install_url = com.devicehealth.app.R.string.install_url
+        val ContactShareEditActivity_type_home = com.devicehealth.app.R.string.ContactShareEditActivity_type_home
+        val ContactShareEditActivity_type_mobile = com.devicehealth.app.R.string.ContactShareEditActivity_type_mobile
+        val ContactShareEditActivity_type_work = com.devicehealth.app.R.string.ContactShareEditActivity_type_work
     }
     object style {
         val Signal_DayNight = com.devicehealth.app.R.style.Signal_DayNight

@@ -1836,6 +1836,9 @@ object R {
         val TransferControlView__processing = com.devicehealth.app.R.string.TransferControlView__processing
         val TransferControlView__upload = com.devicehealth.app.R.string.TransferControlView__upload
         val install_url = com.devicehealth.app.R.string.install_url
+        val ContactShareEditActivity_type_home = com.devicehealth.app.R.string.ContactShareEditActivity_type_home
+        val ContactShareEditActivity_type_mobile = com.devicehealth.app.R.string.ContactShareEditActivity_type_mobile
+        val ContactShareEditActivity_type_work = com.devicehealth.app.R.string.ContactShareEditActivity_type_work
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body

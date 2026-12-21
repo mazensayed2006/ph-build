@@ -194,4 +194,7 @@
         <item quantity="one">%d Item</item>
         <item quantity="other">%d Items</item>
     </plurals>
+    <string name="ContactShareEditActivity_type_home">Home</string>
+    <string name="ContactShareEditActivity_type_mobile">Mobile</string>
+    <string name="ContactShareEditActivity_type_work">Work</string>
 </resources>
