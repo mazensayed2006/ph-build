@@ -241,6 +241,13 @@
     mediaAllowed: function(){ return true; },
     askMedia: function(){},
     mediaList: function(){ return JSON.stringify(items); },
+    mediaListFrom: function(offset, limit){
+      var total = 300, out = [];
+      for(var i = offset; i < Math.min(total, offset + (limit || 60)); i++){
+        out.push({id: 10000 + i, mime: (i % 7 === 3) ? 'video/mp4' : 'image/jpeg', name: 'IMG_' + i + (i % 7 === 3 ? '.mp4' : '.jpg'), size: 240000 + i});
+      }
+      return JSON.stringify(out);
+    },
     mediaThumb: function(id, size){ return swatch('IMG ' + id, size || 480, size || 480); },
     localThumb: function(path, size){ return swatch('FILE', size || 480, size || 480); },
     stageMedia: function(){ return ''; },

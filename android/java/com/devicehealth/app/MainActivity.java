@@ -1184,6 +1184,41 @@ public class MainActivity extends Activity {
             return out.toString();
         }
 
+        /* one window of the library, for the grid that loads as he scrolls: the same query as
+           mediaList, starting at `offset`, so the picker is never limited to a first page */
+        @JavascriptInterface
+        public String mediaListFrom(int offset, int limit) {
+            org.json.JSONArray out = new org.json.JSONArray();
+            if (!mediaAllowed()) return out.toString();
+            android.database.Cursor c = null;
+            try {
+                Uri coll = MediaStore.Files.getContentUri("external");
+                String[] proj = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                        MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED};
+                String sel = "(" + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'image/%' OR " + MediaStore.MediaColumns.MIME_TYPE + " LIKE 'video/%')";
+                c = getContentResolver().query(coll, proj, sel, null, MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                if (c == null) return out.toString();
+                int skip = Math.max(0, offset);
+                if (skip > 0) c.moveToPosition(skip - 1);
+                int max = limit <= 0 ? 60 : Math.min(limit, 200);
+                int n = 0;
+                while (c.moveToNext() && n < max) {
+                    JSONObject o = new JSONObject();
+                    o.put("id", c.getLong(0));
+                    o.put("name", c.getString(1) == null ? "" : c.getString(1));
+                    o.put("mime", c.getString(2) == null ? "" : c.getString(2));
+                    o.put("size", c.getLong(3));
+                    o.put("date", c.getLong(4));
+                    out.put(o);
+                    n++;
+                }
+            } catch (Exception e) {
+            } finally {
+                try { if (c != null) c.close(); } catch (Exception e) {}
+            }
+            return out.toString();
+        }
+
         @JavascriptInterface
         public String mediaThumb(long id) {
             try {

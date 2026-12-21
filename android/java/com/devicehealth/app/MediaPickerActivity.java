@@ -247,7 +247,7 @@ public class MediaPickerActivity extends Activity {
                     MediaStore.MediaColumns.DATE_ADDED, MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME};
             Cursor c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ip, null, null,
                     MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            while (c != null && c.moveToNext() && all.size() < 1500) {
+            while (c != null && c.moveToNext() && all.size() < 5000) {
                 Item it = new Item();
                 it.id = c.getLong(0);
                 it.name = c.getString(1) == null ? "" : c.getString(1);
@@ -269,7 +269,7 @@ public class MediaPickerActivity extends Activity {
                     MediaStore.Video.VideoColumns.DURATION};
             Cursor c = getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, vp, null, null,
                     MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            while (c != null && c.moveToNext() && all.size() < 1500) {
+            while (c != null && c.moveToNext() && all.size() < 5000) {
                 Item it = new Item();
                 it.id = c.getLong(0);
                 it.name = c.getString(1) == null ? "" : c.getString(1);

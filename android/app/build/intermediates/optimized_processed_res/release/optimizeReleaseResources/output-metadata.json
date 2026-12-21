@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 92,
-      "versionName": "2.9.72",
+      "versionCode": 93,
+      "versionName": "2.9.73",
       "outputFile": "resources-release-optimize.ap_"
     }
   ],

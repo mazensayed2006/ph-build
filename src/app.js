@@ -5786,9 +5786,15 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
    a session only starts for a drawing tool, and the stroke it builds is that tool's). here the id
    used to live in two fields at once - `ed.kind` meant both the media kind and the stroke kind -
    so the pen always won and the marker and the blur drew nothing at all. */
-const ED_TOOL_OF = {'#edPen': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
+/* every button that arms a drawing tool, including the pen in the draw bar (#edPen2): that one is
+   the pen he taps once a tool bar is open, and it was missing from this map, so arming it set the
+   armed tool to null while the button still lit up - the pen that would not draw. */
+const ED_TOOL_OF = {'#edPen': 'pen', '#edPen2': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
 function edSetTool(sel){
-  ed.tool = sel ? (ED_TOOL_OF[sel] || null) : null;
+  /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
+     armed tool exactly as the button's own handler set it, instead of silently clearing it */
+  if(!sel) ed.tool = null;
+  else if(ED_TOOL_OF[sel]) ed.tool = ED_TOOL_OF[sel];
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
 }
@@ -6965,6 +6971,8 @@ function galCell(item){
   });
   return b;
 }
+let galItems = [];
+let galDone = false;
 function galLoad(){
   avPicking = false;
   const grid = $('#galGrid');
@@ -6984,10 +6992,40 @@ function galLoad(){
   try { allowed = br.mediaAllowed ? !!br.mediaAllowed() : true; } catch(e){ allowed = true; }
   if(perm) perm.classList.toggle('hidden', allowed);
   if(!allowed){ if(empty) empty.classList.add('hidden'); return; }
-  let list = [];
-  try { list = JSON.parse(br.mediaList(120) || '[]'); } catch(e){ list = []; }
-  if(empty) empty.classList.toggle('hidden', list.length > 0);
-  list.forEach(item => grid.appendChild(galCell(item)));
+  /* the grid loads as he scrolls instead of stopping at a first page. it used to ask for 120 and
+     never ask again, so the bottom of the list was the bottom of the library: the grid simply
+     stopped and would not go further. now a page is 60 items and reaching the end of what is on
+     screen asks for the next window, until the library answers with nothing. */
+  galItems = [];
+  galDone = false;
+  const page = n => {
+    let out = [];
+    try {
+      out = (typeof br.mediaListFrom === 'function')
+        ? JSON.parse(br.mediaListFrom(galItems.length, n) || '[]')
+        : (galItems.length ? [] : JSON.parse(br.mediaList(n) || '[]'));
+    } catch(e){ out = []; }
+    return out;
+  };
+  const addPage = n => {
+    const out = page(n);
+    if(!out.length){ galDone = true; return 0; }
+    out.forEach(item => { galItems.push(item); grid.appendChild(galCell(item)); });
+    if(empty) empty.classList.add('hidden');
+    return out.length;
+  };
+  addPage(60);
+  const grow = () => {
+    if(galDone) return;
+    const r = grid.getBoundingClientRect();
+    if(grid.scrollTop + r.height >= grid.scrollHeight - 240){ addPage(60); }
+  };
+  if(!grid.dataset.paged){
+    grid.dataset.paged = '1';
+    grid.addEventListener('scroll', grow, {passive: true});
+  }
+  if(empty) empty.classList.toggle('hidden', galItems.length > 0);
+  const list = galItems;
   /* thumbnails arrive one by one, only for the cells on screen */
   let i = 0;
   const step = () => {
