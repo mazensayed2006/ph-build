@@ -354,6 +354,12 @@ overwritten by the seed.
 +                <category android:name="android.intent.category.LAUNCHER"/>
 +            </intent-filter>
 +        </activity>
++        <!-- ours: number, code, done. Runs BridgeRegistration, which writes the account and its keys. -->
++        <activity android:name=".NativeRegistrationActivity"
++            android:exported="false"
++            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
++            android:windowSoftInputMode="adjustResize"
++            android:theme="@style/AppTheme"/>
 ```
 
 `MainActivity` keeps its `singleTask` launch and loses only the launcher icon, so the WebView app is
@@ -431,9 +437,10 @@ build's own identity keys and prekeys, the self recipient row, the e164, the ser
 `BridgeRegistration.start` + `submitCode`, the seeded account row, its vault password and the
 `local.properties` entry are all dead and should be removed.
 
-Calling it needs an entry point, which is the one piece left: a small screen (or a debug trigger) that
-asks for the number and the code and calls the two functions. `NativeConversationActivity.registrationStarter`
-is where it plugs in — when there is no registered account, hand off to that screen instead of the notice.
+The screen that calls it is on this branch too: `NativeRegistrationActivity` plus
+`android/res/layout/bridge_registration.xml` — a number field, a "send code" button, a code field, a
+"confirm" button, a spinner and an error line, nothing else. `NativeConversationActivity` hands off to it
+when the store has no registered account (`registrationStarter` still overrides the handoff for tests).
 
 Until that entry point exists, the seeded account is the fallback that lets the transport, the queue and
 the prekey upload be exercised — and the identity-key mismatch above stands, so §5's two-phone proof
