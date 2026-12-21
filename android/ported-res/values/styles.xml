@@ -79,4 +79,7 @@
         <item name="android:windowEnterAnimation">@anim/delay_fade_in</item>
         <item name="android:windowExitAnimation">@anim/shrink_fade_out</item>
     </style>
+    <style name="Signal_Text_BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:lineSpacingExtra">6sp</item>
+    </style>
 </resources>
