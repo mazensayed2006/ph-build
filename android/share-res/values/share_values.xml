@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Their strings for the save path and the share activity, copied from
+  ~ Signal-Android c05596c app/src/main/res/values/strings.xml, entries verbatim.
+  ~ Names their bubble port already carries are not repeated here:
+  ~ ShareActivity__could_not_get_share_data_from_intent, MultiselectForwardFragment__share_with,
+  ~ MediaReviewFragment__send_to, and the colors transparent and signal_background_primary
+  ~ (android/bubble-res, branch port/bubbles).
+-->
+<resources>
+
+<string name="save">Save</string>
+<string name="AttachmentSaver__save_to_phone">Save to phone?</string>
+<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">Signal needs the Storage permission in order to save to external storage, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Storage\".</string>
+<string name="AttachmentSaver__unable_to_write_to_external_storage_without_permission">Unable to save to external storage without permissions</string>
+<string name="AttachmentSaver__media_no_longer_available">This media is no longer available</string>
+<string name="SaveAttachment_unable_to_write_to_sd_card_exclamation">Unable to write to storage!</string>
+<string name="ConversationFragment_dont_show_again">Don\'t show again</string>
+<string name="MediaPreviewActivity_cant_find_an_app_able_to_share_this_media">Can\'t find an app able to share this media.</string>
+<string name="MediaPreviewActivity_media_no_longer_available">Media no longer available.</string>
+<string name="MediaPreviewActivity_unable_to_play_media">Unable to play media.</string>
+<string name="MediaPreviewActivity_error_finding_message">Error finding message.</string>
+<string name="MediaPreviewFragment_edit_media_error">Media Error</string>
+<string name="MediaPreviewFragment_media_delete_error">Error Deleting Message, Message May Still Exist</string>
+<plurals name="AttachmentSaver__this_media_will_be_saved">
+        <item quantity="one">This media will be saved to your phone\'s storage. Other apps may be able to access it depending on your phone\'s permissions.</item>
+        <item quantity="other">This media will be saved to your phone\'s storage. Other apps may be able to access it depending on your phone\'s permissions.</item>
+    </plurals>
+<plurals name="ConversationFragment_saving_n_attachments_to_sd_card">
+        <item quantity="one">Saving attachment to storage…</item>
+        <item quantity="other">Saving %1$d attachments to storage…</item>
+    </plurals>
+<plurals name="SaveAttachment_saved_success">
+        <item quantity="one">Media saved</item>
+        <item quantity="other">Media saved</item>
+    </plurals>
+<plurals name="SaveAttachment_saved_success_n_failures">
+        <item quantity="one">Media saved (%1$s of %2$s failed)</item>
+        <item quantity="other">Media saved (%1$s of %2$s failed)</item>
+    </plurals>
+<plurals name="SaveAttachment_error_while_saving_attachments_to_sd_card">
+        <item quantity="one">Error while saving attachment to storage!</item>
+        <item quantity="other">Error while saving attachments to storage!</item>
+    </plurals>
+
+    <declare-styleable name="ProgressCard">
+        <attr name="progressCardTitle" format="string" />
+    </declare-styleable>
+
+    <string name="AndroidManifest__media_preview">Media preview</string>
+
+</resources>
