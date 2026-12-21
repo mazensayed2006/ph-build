@@ -6494,6 +6494,8 @@ function edCropPlace(){
    mapping -dragAmount / spaceBetweenIndicators, a dial reading that rounds to 0 snapping the whole
    rotation to the nearest 90, and the angle handing over to the 90s past ±45. */
 const ED_DIAL_SPACE = 12;
+const ED_DIAL_MAX = 44.99999;
+/* their dial (RotationDial.kt:190-205 getDialDegrees): the reading cycles through -45..45 */
 function edDialValue(deg){
   const alpha = ((deg % 360) + 360) % 360;
   if(alpha % 90 === 0) return 0;
@@ -6501,15 +6503,35 @@ function edDialValue(deg){
   const off = alpha - beta * 90;
   return off > 45 ? off - 90 : off;
 }
+/* their snap (:207-224 calculateSnapDegrees): while the finger is down, the rotation snaps onto a
+   multiple of 90 only when the reading rounds to zero; the rest of the time the accumulated degrees
+   are the rotation itself. */
+function edDialSnap(deg, inGesture){
+  if(!inGesture) return deg;
+  const d = edDialValue(deg);
+  return Math.round(d) === 0 ? deg - d : deg;
+}
+/* the accumulator. it is never reset to the snapped value - that reset is what made a slow drag do
+   nothing: every small step was thrown away and the reading stayed at 0. */
+let edDialDeg = 0;
+function edDialApply(deg, inGesture){
+  edDialDeg = deg;
+  const rot = edDialSnap(deg, inGesture);
+  const q = Math.round(rot / 90);
+  ed.rot = (((q * 90) % 360) + 360) % 360;
+  edFine = rot - q * 90;
+  edBuildBase(); edRender(); edDialPaint();
+  try { edCropPaint(); } catch(e){}
+}
 function edDialPaint(){
-  const t = $('#rotDeg'); if(t) t.textContent = String(Math.round(edDialValue(edFine)));
+  const t = $('#rotDeg'); if(t) t.textContent = String(Math.round(edDialValue(edDialDeg)));
   const cv = $('#rotTicks'); if(!cv) return;
   const w = cv.clientWidth || 200, h = 56, dpr = window.devicePixelRatio || 1;
   if(cv.width !== Math.round(w * dpr)){ cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const g = cv.getContext('2d');
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, w, h);
-  const dial = edDialValue(edFine);
+  const dial = edDialValue(edDialDeg);
   const approx = Math.round(dial);
   const off = ED_DIAL_SPACE * (dial - approx);
   const cx = w / 2, cy = h / 2;
@@ -6524,55 +6546,41 @@ function edDialPaint(){
   }
   g.globalAlpha = 1;
 }
-function edDialSet(deg, inGesture){
-  let total = deg;
-  if(inGesture){
-    const d = edDialValue(total);
-    if(Math.round(d) === 0) total = total - d;
-  }
-  while(total > 45){ total -= 90; ed.rot = (ed.rot + 90) % 360; }
-  while(total < -45){ total += 90; ed.rot = ((ed.rot - 90) % 360 + 360) % 360; }
-  edFine = total;
-  edBuildBase(); edRender(); edDialPaint();
+/* the drag itself (:91-118): the increment is -dragAmount / spaceBetweenIndicators, the accumulator
+   passes through 45 into the next turn (the two offEndOf cases), and the gesture starts from the
+   rotation the picture already has. */
+function edDialStart(){
+  edDialDeg = ed.rot + edFine;
+  edDialApply(edDialDeg, true);
 }
+function edDialMove(dx){
+  const inc = -dx / ED_DIAL_SPACE;
+  const prev = edDialValue(edDialDeg);
+  const next = edDialValue(edDialDeg + inc);
+  const offEndOfMax = prev >= ED_DIAL_MAX / 2 && next <= -ED_DIAL_MAX / 2;
+  const offEndOfMin = next >= ED_DIAL_MAX / 2 && prev <= -ED_DIAL_MAX / 2;
+  const nd = offEndOfMax ? edDialDeg + (ED_DIAL_MAX - prev)
+           : offEndOfMin ? edDialDeg - (ED_DIAL_MAX - Math.abs(prev))
+           : edDialDeg + inc;
+  edDialApply(nd, true);
+}
+function edDialEnd(){ edDialApply(edDialDeg, false); }
 (function(){
   const d = $('#rotDial'); if(!d) return;
-  let live = null, lastX = 0, deg = 0;
-  d.addEventListener('pointerdown', ev => {
-    if(!edCrop.on) return;
-    ev.preventDefault();
-    live = ev.pointerId; lastX = ev.clientX; deg = edFine;
-    try { d.setPointerCapture(ev.pointerId); } catch(e){}
-  });
-  d.addEventListener('pointermove', ev => {
-    if(live === null || ev.pointerId !== live) return;
-    ev.preventDefault();
-    const dx = ev.clientX - lastX; lastX = ev.clientX;
-    deg += -dx / ED_DIAL_SPACE;
-    edDialSet(deg, true);
-    deg = edFine;
-  });
-  const end = () => { if(live === null) return; live = null; edDialSet(deg, false); };
-  d.addEventListener('pointerup', end);
-  d.addEventListener('pointercancel', end);
-  /* the same gesture on the touch path, for a browser that never sends pointer events */
-  d.addEventListener('touchstart', ev => {
-    if(!edCrop.on || !ev.touches.length) return;
-    ev.preventDefault();
-    live = 'touch'; lastX = ev.touches[0].clientX; deg = edFine;
-  }, {passive: false});
-  d.addEventListener('touchmove', ev => {
-    if(live !== 'touch' || !ev.touches.length) return;
-    ev.preventDefault();
-    const x = ev.touches[0].clientX;
-    deg += -(x - lastX) / ED_DIAL_SPACE; lastX = x;
-    edDialSet(deg, true); deg = edFine;
-  }, {passive: false});
-  const tend = () => { if(live !== 'touch') return; live = null; edDialSet(deg, false); };
-  d.addEventListener('touchend', tend);
-  d.addEventListener('touchcancel', tend);
+  let live = false, lastX = 0;
+  const down = x => { if(!edCrop.on) return; live = true; lastX = x; edDialStart(); };
+  const moveTo = x => { if(!live) return; const dx = x - lastX; lastX = x; if(dx) edDialMove(dx); };
+  const up = () => { if(!live) return; live = false; edDialEnd(); };
+  d.addEventListener('pointerdown', ev => { ev.preventDefault(); down(ev.clientX); try { d.setPointerCapture(ev.pointerId); } catch(e){} });
+  d.addEventListener('pointermove', ev => { if(!live) return; ev.preventDefault(); moveTo(ev.clientX); });
+  d.addEventListener('pointerup', up);
+  d.addEventListener('pointercancel', up);
+  d.addEventListener('touchstart', ev => { if(!ev.touches.length) return; ev.preventDefault(); down(ev.touches[0].clientX); }, {passive: false});
+  d.addEventListener('touchmove', ev => { if(!ev.touches.length) return; ev.preventDefault(); moveTo(ev.touches[0].clientX); }, {passive: false});
+  d.addEventListener('touchend', up);
+  d.addEventListener('touchcancel', up);
 })();
-window.__phDialDbg = () => ({fine: edFine, rot: ed.rot, text: ($('#rotDeg') || {}).textContent});
+window.__phDialDbg = () => ({fine: edFine, rot: ed.rot, abs: edDialDeg, reading: edDialValue(edDialDeg), text: ($('#rotDeg') || {}).textContent});
 window.addEventListener('resize', () => { if(edCrop.on) edCropPlace(); });
 function edCropOpen(){
   edCrop.on = true;
@@ -6711,12 +6719,25 @@ function edCropAcceptable(rect){
     /* the lock binds the corner thumbs only; an edge thumb still moves its one edge, as theirs does
        (ThumbDragEditSession.java:101-121, aspectLocked only when the thumb is not a centre one) */
     if(edCrop.lock && h.length === 2){
-      const r0 = edCrop.lock, w = nx1 - nx0, hh = w / r0;
-      if(h.includes('t')) ny0 = ny1 - hh; else ny1 = ny0 + hh;
+      /* their locked corner drag (ThumbDragEditSession.java:101-121): scale by the smaller of the two
+         axis factors, about the corner opposite the thumb, so the ratio cannot drift - deriving one
+         side from the other instead lets the picture edge clamp one axis and break the ratio. */
+      const ox = h.includes('l') ? x1 : x0, oy = h.includes('t') ? y1 : y0;
+      const cx0 = h.includes('l') ? x0 : x1, cy0 = h.includes('t') ? y0 : y1;
+      const denx = cx0 - ox, deny = cy0 - oy;
+      let s = 1;
+      if(Math.abs(denx) > 1e-9) s = Math.min(s, (px - ox) / denx);
+      if(Math.abs(deny) > 1e-9) s = Math.min(s, (py - oy) / deny);
+      s = Math.max(s, 0);
+      nx0 = Math.min(ox, ox + denx * s); nx1 = Math.max(ox, ox + denx * s);
+      ny0 = Math.min(oy, oy + deny * s); ny1 = Math.max(oy, oy + deny * s);
     }
     nx0 = Math.max(0, nx0); ny0 = Math.max(0, ny0); nx1 = Math.min(1, nx1); ny1 = Math.min(1, ny1);
     const cand = {x: nx0, y: ny0, w: nx1 - nx0, h: ny1 - ny0};
     if(cand.w <= 0 || cand.h <= 0) return;
+    /* a locked drag never lands on a different ratio: if the picture's edge clipped one axis, the
+       last acceptable rect stays instead */
+    if(edCrop.lock && h.length === 2 && Math.abs(cand.w / cand.h - edCrop.lock) > 1e-3) return;
     if(!edCropAcceptable(cand)) return;
     edCrop.rect = cand;
     edCropPaint();
