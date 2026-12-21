@@ -5247,7 +5247,7 @@ function edRender(){
          here the same shape is used as a mask over one downscaled copy of the picture: one
          downscale for the whole frame and two draws per stroke. it used to build a small canvas and
          a clip for EVERY sample point on EVERY repaint, which is what made blurring stutter. */
-      const lw = Math.max(8, (st.width || 0.008) * cv.width * 3);
+      const lw = Math.max(8, (st.width || 0.052) * cv.width);
       if(!pxCache){ pxCache = document.createElement('canvas'); }
       const sw = Math.max(6, Math.round(cv.width / 12)), sh = Math.max(6, Math.round(cv.height / 12));
       if(pxCache.width !== sw || pxCache.height !== sh){ pxCache.width = sw; pxCache.height = sh; }
@@ -5267,7 +5267,7 @@ function edRender(){
       g.drawImage(pxScratch, 0, 0);
       return;
     }
-    if(st.kind === 'marker'){ g.globalAlpha = 0.35; g.lineWidth = Math.max(8, st.width * cv.width * 3); }
+    if(st.kind === 'marker'){ g.globalAlpha = 0x60 / 255; g.lineWidth = Math.max(8, st.width * cv.width); }
     g.strokeStyle = st.color;
     g.lineWidth = Math.max(2, st.width * cv.width);
     g.beginPath();
@@ -5780,7 +5780,7 @@ function edBuildEmojiBar(){
     pid = ev.pointerId;
     try { cv.setPointerCapture(pid); } catch(e){}
     edPushHistory();      /* one snapshot per stroke, so undo takes the whole stroke back */
-    cur = {color: ed.color, width: ed.brushWidth || 0.008, kind: ed.tool, points: [p]};
+    cur = {color: ed.color, width: edStrokeWidth(ed.tool), kind: ed.tool, points: [p]};
     ed.strokes.push(cur);
     edRenderSoon();
   });
@@ -5945,6 +5945,11 @@ function edHistPaint(){
   if(r) r.classList.toggle('dim', !edHist.redo.length);
 }
 const ED_TOOL_OF = {'#edPen': 'pen', '#edPen2': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
+function edPillPaint(){
+  const p = $('#edBlurPill');
+  if(!p) return;
+  p.classList.toggle('hidden', ed.tool !== 'pixelate');
+}
 function edSetTool(sel){
   /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
      armed tool exactly as the button's own handler set it, instead of silently clearing it */
@@ -5952,6 +5957,7 @@ function edSetTool(sel){
   else if(ED_TOOL_OF[sel]) ed.tool = ED_TOOL_OF[sel];
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
+  try { edPillPaint(); } catch(e){}
 }
 $('#edPen').addEventListener('click', () => {
   ed.tool = 'pen';
@@ -5972,9 +5978,17 @@ $('#edClear') && $('#edClear').addEventListener('click', () => {
 });
 /* brush width: the same control their drawing toolbar carries (BrushWidthBar.kt:45), which feeds
    the stroke's width (ImageController.kt:498 setBrushWidthFraction) */
-$('#edWidth') && $('#edWidth').addEventListener('input', e => {
-  const v = Math.max(2, Math.min(40, parseInt(e.target.value, 10) || 8));
-  ed.brushWidth = v / 1000 * 0.75;      /* 2..40 on the slider becomes a thin..broad stroke */
+/* their width control is a fraction of the armed tool's own range, not one width for every tool
+   (BrushWidths.kt:25-31): marker 0.01-0.05, highlighter 0.03-0.08, blur 0.052-0.092. the highlighter
+   also carries its own alpha (BrushWidths.kt:17, HIGHLIGHTER_ALPHA 0x60). */
+const ED_WIDTHS = {pen: [0.01, 0.05], marker: [0.03, 0.08], pixelate: [0.052, 0.092]};
+function edWidthFraction(){ return Math.max(0, Math.min(1, (parseInt(($('#edWidth') || {}).value || '8', 10) - 2) / 38)); }
+function edStrokeWidth(tool){
+  const r = ED_WIDTHS[tool] || ED_WIDTHS.pen;
+  return r[0] + (r[1] - r[0]) * edWidthFraction();
+}
+$('#edWidth') && $('#edWidth').addEventListener('input', () => {
+  ed.brushWidth = edStrokeWidth(ed.tool || 'pen');
 });
 $('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });

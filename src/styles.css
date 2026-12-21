@@ -1072,3 +1072,11 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 #editor #edWidth::-webkit-slider-runnable-track{height:16px;border-radius:8px;background:rgba(255,255,255,.22)}
 #editor #edWidth::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;margin-top:-4px}
 #editor #edClear{height:48px;border-radius:24px;padding:0 18px;font-size:13.5px}
+
+/* the blur hint, with their padding and shape (DrawAnywhereToBlurPill.kt:23-37: CircleShape,
+   12dp horizontal, 8dp vertical) */
+.edblurpill{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));background:rgba(60,66,72,.92);color:#fff;border-radius:999px;padding:8px 12px;font-size:13px;pointer-events:none;z-index:5}
+.edblurpill.hidden{display:none}
+/* their toolbar is a row of 48dp icon buttons with no gap between them: the boxes themselves make
+   the rhythm, so ours carries no gap either (MediaEditorToolbar.kt:49-62) */
+#editor .edtop{gap:0}
