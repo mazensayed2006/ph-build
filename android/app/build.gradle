@@ -90,6 +90,25 @@ kotlin {
 }
 
 dependencies {
+
+    /* ---- their runtime libraries, at their pins (libs.versions.toml) ---- */
+    /* libsignal is published only on Signal's own maven, and 0.109.2 is the version their code
+       is written against; libsignal-android carries the JNI half */
+    implementation 'org.signal:libsignal-client:0.109.2'
+    implementation 'org.signal:libsignal-android:0.109.2'
+    implementation 'com.squareup.okhttp3:okhttp:5.3.2'
+    implementation 'com.squareup.okhttp3:okhttp-coroutines:5.3.2'
+    implementation 'com.fasterxml.jackson.module:jackson-module-kotlin:2.12.0'
+    implementation 'io.reactivex.rxjava3:rxjava:3.1.12'
+    implementation 'io.reactivex.rxjava3:rxkotlin:3.0.1'
+    implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.43'
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0'
+    implementation 'androidx.sqlite:sqlite:2.6.0'
+    implementation 'androidx.work:work-runtime-ktx:2.10.5'
+    implementation 'androidx.emoji2:emoji2:1.6.0'
+    implementation 'com.google.protobuf:protobuf-kotlin-lite:4.33.2'
     /* their loader, at their pinned version now that the toolchain reaches compileSdk 37: theirs
        is 5.0.9 through lib:glide, and 5.0.9 refuses to build below API 37 */
     implementation 'com.github.bumptech.glide:glide:5.0.9'
