@@ -4577,8 +4577,19 @@ function attSendMedia(item){
   const br = window.PhoneHealthBridge;
   const tile = document.querySelector('.amtile[data-id="' + item.id + '"]');
   if(!tile || tile.querySelector('.amspin')) return;
-  if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
   const kind = galKind(item.mime);
+  /* Signal's order, ported: the tap opens the preview and NOTHING is uploaded yet. the selection
+     goes into the send flow as a handle to the picked item
+     (conversation/AttachmentKeyboardMediaAdapter.java:136 -> listener.onMediaClicked;
+      feature/media-send/.../MediaSendFlowActivityContract.kt:161,169 PreUploadHandle/SelectedMedia),
+     and the upload happens when he confirms (MediaSendFlowActivityContract.kt:43 createIntent).
+     the picture he edits is uploaded by edSendBlob when he taps send, which is that same order. */
+  if(kind === 'image' && br && typeof br.stageMedia === 'function'){
+    let u = '';
+    try { u = br.stageMedia(item.id, item.mime) || ''; } catch(e){ u = ''; }
+    if(u){ try { closeAttach(); } catch(e){} try { edOpen(u, null, 'image'); } catch(e){} return; }
+  }
+  if(!br || typeof br.uploadMedia !== 'function'){ toast(L('الرفع مش متاح على النسخة دي','Uploading is not available in this build')); return; }
   const sp = document.createElement('span'); sp.className = 'amspin'; sp.textContent = '…'; tile.appendChild(sp);
   galPending = {kind, mime: item.mime, name: item.name};
   try { br.uploadMedia(item.id, item.mime, item.name, kind); }
@@ -4970,6 +4981,48 @@ function edBuildBase(){
   g.drawImage(full, cx, cy, cw, ch, 0, 0, cw, ch);
   ed.base = c;
 }
+/* Signal draws a stroke as a cubic Bezier through the sampled points, with control points solved
+   from a tridiagonal system (AutomaticControlPointBezierLine.java:150-197, "bezier splines",
+   particleincell 2012), and drops samples closer together than the brush
+   (AutomaticControlPointBezierLine.java:64-73 addPointFiltered). our strokes were straight
+   lineTo segments through every raw point, which is why a fast drag looked like a polygon.
+   this is that algorithm, on normalised 0..1 points. */
+function bezControls(k){
+  const n = k.length - 1;
+  if(n < 2) return null;
+  const a = new Array(n), b = new Array(n), c = new Array(n), r = new Array(n), p1 = new Array(n), p2 = new Array(n);
+  a[0] = 0; b[0] = 2; c[0] = 1; r[0] = k[0] + 2 * k[1];
+  for(let i = 1; i < n - 1; i++){ a[i] = 1; b[i] = 4; c[i] = 1; r[i] = 4 * k[i] + 2 * k[i + 1]; }
+  a[n - 1] = 2; b[n - 1] = 7; c[n - 1] = 0; r[n - 1] = 8 * k[n - 1] + k[n];
+  for(let i = 1; i < n; i++){
+    const m = a[i] / b[i - 1];
+    b[i] = b[i] - m * c[i - 1];
+    r[i] = r[i] - m * r[i - 1];
+  }
+  p1[n - 1] = r[n - 1] / b[n - 1];
+  for(let i = n - 2; i >= 0; --i) p1[i] = (r[i] - c[i] * p1[i + 1]) / b[i];
+  for(let i = 0; i < n - 1; i++) p2[i] = 2 * k[i + 1] - p1[i + 1];
+  p2[n - 1] = 0.5 * (k[n] + p1[n - 1]);
+  return {p1: p1, p2: p2};
+}
+function strokePath(g, pts, w, h){
+  if(pts.length < 2) return;
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const cx = bezControls(xs), cy = bezControls(ys);
+  g.moveTo(xs[0] * w, ys[0] * h);
+  if(!cx){ g.lineTo(xs[1] * w, ys[1] * h); return; }
+  for(let i = 1; i < pts.length - 1; i++){
+    g.bezierCurveTo(cx.p1[i - 1] * w, cy.p1[i - 1] * h, cx.p2[i - 1] * w, cy.p2[i - 1] * h, xs[i + 1] * w, ys[i + 1] * h);
+  }
+}
+/* one repaint per frame, the way Android's invalidate() lands on the next frame. the editor used to
+   repaint the whole picture on every pointermove, which is the stutter he felt. */
+let edRaf = 0;
+function edRenderSoon(){
+  if(edRaf) return;
+  edRaf = requestAnimationFrame(() => { edRaf = 0; try { edRender(); } catch(e){} });
+}
+let pxCache = null, pxScratch = null;
 function edRender(){
   const cv = $('#edCanvas');
   if(!cv || !ed.base) return;
@@ -4983,29 +5036,37 @@ function edRender(){
   ed.strokes.forEach(st => {
     if(st.points.length < 2) return;
     if(st.kind === 'pixelate'){
-      const r = Math.max(8, (st.width || 0.008) * cv.width * 3);
-      st.points.forEach(p => {
-        const x = p.x * cv.width, y = p.y * cv.height;
-        g.save();
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.clip();
-        const sw = Math.max(3, Math.round(r * 2 / 12));
-        const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sw;
-        const tg = tmp.getContext('2d');
-        try { tg.drawImage(ed.base, x - r, y - r, r * 2, r * 2, 0, 0, sw, sw); } catch(e){}
-        g.imageSmoothingEnabled = false;
-        g.drawImage(tmp, 0, 0, sw, sw, x - r, y - r, r * 2, r * 2);
-        g.restore();
-      });
+      /* the blur brush is one shape, not a disc per sample. Signal's blur is a drawing session that
+         renders as a live mask (ImageEditorTouchHandler.setDrawing(drawing, blur); the blur tools in
+         feature/media-send/.../edit/image/BlurFacesBar.kt and DrawAnywhereToBlurPill.kt arm it).
+         here the same shape is used as a mask over one downscaled copy of the picture: one
+         downscale for the whole frame and two draws per stroke. it used to build a small canvas and
+         a clip for EVERY sample point on EVERY repaint, which is what made blurring stutter. */
+      const lw = Math.max(8, (st.width || 0.008) * cv.width * 3);
+      if(!pxCache){ pxCache = document.createElement('canvas'); }
+      const sw = Math.max(6, Math.round(cv.width / 12)), sh = Math.max(6, Math.round(cv.height / 12));
+      if(pxCache.width !== sw || pxCache.height !== sh){ pxCache.width = sw; pxCache.height = sh; }
+      const pg = pxCache.getContext('2d');
+      try { pg.drawImage(ed.base, 0, 0, sw, sh); } catch(e){}
+      if(!pxScratch){ pxScratch = document.createElement('canvas'); }
+      if(pxScratch.width !== cv.width || pxScratch.height !== cv.height){ pxScratch.width = cv.width; pxScratch.height = cv.height; }
+      const sg = pxScratch.getContext('2d');
+      sg.setTransform(1, 0, 0, 1, 0, 0);
+      sg.clearRect(0, 0, cv.width, cv.height);
+      sg.lineCap = 'round'; sg.lineJoin = 'round'; sg.strokeStyle = '#fff'; sg.lineWidth = lw;
+      sg.beginPath(); strokePath(sg, st.points, cv.width, cv.height); sg.stroke();
+      sg.globalCompositeOperation = 'source-in';
+      sg.imageSmoothingEnabled = false;
+      sg.drawImage(pxCache, 0, 0, cv.width, cv.height);
+      sg.globalCompositeOperation = 'source-over';
+      g.drawImage(pxScratch, 0, 0);
       return;
     }
     if(st.kind === 'marker'){ g.globalAlpha = 0.35; g.lineWidth = Math.max(8, st.width * cv.width * 3); }
     g.strokeStyle = st.color;
     g.lineWidth = Math.max(2, st.width * cv.width);
     g.beginPath();
-    st.points.forEach((p, i) => {
-      const x = p.x * cv.width, y = p.y * cv.height;
-      if(i === 0) g.moveTo(x, y); else g.lineTo(x, y);
-    });
+    strokePath(g, st.points, cv.width, cv.height);
     g.stroke();
     g.globalAlpha = 1;
   });
@@ -5136,40 +5197,66 @@ function edBuildEmojiBar(){
     bar.appendChild(b);
   });
 }
-/* drawing and dragging on the picture */
+/* drawing and dragging on the picture
+   ported from Signal's touch layer: one session per gesture, every pointer fed in, and a second
+   finger commits the stroke instead of smearing it (lib/image-editor/.../ImageEditorTouchHandler.kt
+   onDown/onMove/onSecondPointerDown/onUp:49-120). the pointer is captured so a stroke that leaves
+   the canvas keeps going, every intermediate sample the system gives us is used
+   (getCoalescedEvents - the web's equivalent of Android's historical motion events), samples
+   closer together than the brush are dropped (AutomaticControlPointBezierLine.java:64-73), and the
+   repaint happens once per frame instead of once per event. */
 (function(){
   const cv = $('#edCanvas');
   if(!cv) return;
-  let cur = null;
-  const pos = ev => {
+  let cur = null, pid = null;
+  const pos = (ev) => {
     const r = cv.getBoundingClientRect();
-    const t = (ev.touches && ev.touches[0]) ? ev.touches[0] : ev;
-    return {x: Math.min(1, Math.max(0, (t.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (t.clientY - r.top) / r.height))};
+    return {x: Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height))};
+  };
+  const endStroke = () => { cur = null; pid = null; ed.drag = null; edRenderSoon(); };
+  const addPoint = p => {
+    if(!cur) return;
+    const w = Math.max(2, cur.width * (cv.width || 1));
+    const last = cur.points[cur.points.length - 1];
+    const dx = (p.x - last.x) * (cv.width || 1), dy = (p.y - last.y) * (cv.height || 1);
+    if(dx * dx + dy * dy < w * w) return;      /* Signal's addPointFiltered */
+    cur.points.push(p);
   };
   cv.addEventListener('pointerdown', ev => {
+    if(pid !== null){
+      /* a second finger: the stroke is committed as it stands and drawing stops here, exactly the
+         transition ImageEditorTouchHandler.onSecondPointerDown makes before a pinch takes over */
+      try { cv.releasePointerCapture(pid); } catch(e){}
+      endStroke();
+      return;
+    }
     ev.preventDefault();
     const p = pos(ev);
-    /* grab the top-most item under the finger, so it can be moved */
     for(let i = ed.items.length - 1; i >= 0; i--){
       const it = ed.items[i];
-      if(Math.abs(it.x - p.x) < 0.09 && Math.abs(it.y - p.y) < 0.05){ ed.drag = it; return; }
+      if(Math.abs(it.x - p.x) < 0.09 && Math.abs(it.y - p.y) < 0.05){ ed.drag = it; pid = ev.pointerId; try { cv.setPointerCapture(pid); } catch(e){} return; }
     }
     if(ed.tool !== 'pen') return;
+    pid = ev.pointerId;
+    try { cv.setPointerCapture(pid); } catch(e){}
     cur = {color: ed.color, width: 0.008, kind: ed.kind || 'pen', points: [p]};
     ed.strokes.push(cur);
-    edRender();
+    edRenderSoon();
   });
   cv.addEventListener('pointermove', ev => {
-    if(ed.drag){ const p = pos(ev); ed.drag.x = p.x; ed.drag.y = p.y; edRender(); return; }
+    if(pid === null || ev.pointerId !== pid) return;
+    if(ed.drag){ const p = pos(ev); ed.drag.x = p.x; ed.drag.y = p.y; edRenderSoon(); return; }
     if(!cur) return;
     ev.preventDefault();
-    cur.points.push(pos(ev));
-    edRender();
+    let evs = null;
+    try { evs = ev.getCoalescedEvents ? ev.getCoalescedEvents() : null; } catch(e){ evs = null; }
+    if(evs && evs.length){ for(const e of evs) addPoint(pos(e)); }
+    else addPoint(pos(ev));
+    edRenderSoon();
   });
-  const stop = () => { ed.drag = null; cur = null; };
-  cv.addEventListener('pointerup', stop);
-  cv.addEventListener('pointercancel', stop);
-  cv.addEventListener('pointerleave', stop);
+  cv.addEventListener('pointerup', ev => { if(pid === null || ev.pointerId === pid) endStroke(); });
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('lostpointercapture', endStroke);
 })();
 $('#edClose').addEventListener('click', edClose);
 $('#edAdd') && $('#edAdd').addEventListener('click', () => {

@@ -854,6 +854,11 @@ public class MainActivity extends Activity {
             StringBuilder hd = new StringBuilder();
             hd.append(partial ? "HTTP/1.1 206 Partial Content\r\n" : "HTTP/1.1 200 OK\r\n");
             hd.append("Content-Type: ").append(ct).append("\r\n");
+            /* the page reads these files with a canvas (the editor draws the picture), and a
+               canvas will not take pixels from a source that does not allow it. the server is
+               bound to 127.0.0.1 and every path needs the per-launch token, so this opens
+               nothing to anyone else. */
+            hd.append("Access-Control-Allow-Origin: *\r\n");
             hd.append("Accept-Ranges: bytes\r\n");
             hd.append("Content-Length: ").append(end - start + 1).append("\r\n");
             if (partial) hd.append("Content-Range: bytes ").append(start).append("-").append(end).append("/").append(total).append("\r\n");
@@ -1315,6 +1320,29 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void bioAsk() { bioShowPrompt(); }
+
+        /* Signal's order for a picked picture: the preview opens first, and nothing is uploaded
+           until he confirms (MediaSendFlowActivityContract.java:43 - the selection travels into the
+           send flow as PreUploadHandle/SelectedMedia, and the upload starts on submit). so the
+           phone hands the page a URL for its own copy of the item and keeps the upload for later. */
+        @JavascriptInterface
+        public String stageMedia(final long id, final String mime) {
+            try {
+                Uri u = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id);
+                java.io.InputStream in = getContentResolver().openInputStream(u);
+                java.io.File tmp = new java.io.File(getCacheDir(), "stage" + System.currentTimeMillis() + (mime != null && mime.startsWith("video") ? ".mp4" : ".jpg"));
+                java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                byte[] buf = new byte[65536];
+                int n; long total = 0;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    if (total > 25 * 1024 * 1024) throw new Exception("too big");
+                    fo.write(buf, 0, n);
+                }
+                fo.close(); in.close();
+                return "https://local.invalid/v?t=" + phSrvToken + "&p=" + java.net.URLEncoder.encode(tmp.getAbsolutePath(), "UTF-8");
+            } catch (Throwable t) { return ""; }
+        }
 
         @JavascriptInterface
         public String localVideoUrl(String path) {
