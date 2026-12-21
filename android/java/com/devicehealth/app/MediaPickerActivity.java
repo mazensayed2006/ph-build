@@ -26,6 +26,7 @@ import android.widget.FrameLayout;
 import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -70,6 +71,12 @@ public class MediaPickerActivity extends Activity {
     private GridView grid;
     private GridAdapter adapter;
     private TextView sendBtn;
+    /* their selection rail: 44dp squares (MediaSendMetrics.SelectedMediaPreviewSize), 8dp corners,
+       12dp between them, dragged to change the order the files go in, and scrolled to the newest
+       pick (MediaSelectScreen.kt:548-620). */
+    private HorizontalScrollView railScroll;
+    private LinearLayout rail;
+    private int dragIndex = -1;
     private TextView albumBtn;
     private EditText cap;
     private String albumFilter = null;   /* null = newest of everything */
@@ -190,9 +197,20 @@ public class MediaPickerActivity extends Activity {
                 }
                 adapter.notifyDataSetChanged();
                 updateSend();
+                rebuildRail(true);
             }
         });
         root.addView(grid);
+
+        /* ---- their selection rail, above the bar ---- */
+        railScroll = new HorizontalScrollView(this);
+        railScroll.setHorizontalScrollBarEnabled(false);
+        railScroll.setVisibility(View.GONE);
+        rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.HORIZONTAL);
+        rail.setPadding(dp(12), dp(8), dp(12), dp(8));
+        railScroll.addView(rail, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(railScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         /* ---- bottom bar ---- */
         View line2 = new View(this);
@@ -509,6 +527,109 @@ public class MediaPickerActivity extends Activity {
         long m = s / 60;
         long r = s % 60;
         return m + ":" + (r < 10 ? "0" + r : String.valueOf(r));
+    }
+
+    /* ---------- their rail ---------- */
+    private void rebuildRail(boolean scrollToNewest) {
+        if (rail == null) return;
+        rail.removeAllViews();
+        final List<Item> ordered = new ArrayList<Item>();
+        for (java.util.Map.Entry<Long, Integer> e : picked.entrySet()) {
+            for (Item x : all) { if (x.id == e.getKey()) { ordered.add(x); break; } }
+        }
+        if (ordered.isEmpty()) {
+            railScroll.setVisibility(View.GONE);
+            return;
+        }
+        railScroll.setVisibility(View.VISIBLE);
+        for (int i = 0; i < ordered.size(); i++) {
+            final Item it = ordered.get(i);
+            final int index = i;
+            FrameLayout cell = new FrameLayout(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
+            if (i > 0) lp.setMarginStart(dp(12));
+            cell.setLayoutParams(lp);
+            ImageView thumb = new ImageView(this);
+            thumb.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(cPlace);
+            bg.setCornerRadius(dp(8));
+            thumb.setBackground(bg);
+            thumb.setClipToOutline(true);
+            thumb.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                public void getOutline(View v, android.graphics.Outline o) {
+                    o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), dp(8));
+                }
+            });
+            cell.addView(thumb);
+            String key = "t" + it.id + (it.video ? "v" : "i");
+            Bitmap bm = cache.get(key);
+            if (bm != null) { thumb.setImageBitmap(bm); thumb.setTag(key); }
+            else { thumb.setTag(key); pool.execute(thumbTask(it, key, thumb)); }
+            /* their rail tile opens that item in the editor (SetFocusedMedia, NavigateToEdit). our
+               editor is still the web one, so a tap here would be a control that does nothing -
+               it arrives with the native editor instead of pretending now. the rail's own job, the
+               order the files go in, works today. */
+            /* a long press takes the tile, and the drag changes the order the files are sent in */
+            cell.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View v) {
+                    dragIndex = index;
+                    v.animate().scaleX(1.1f).scaleY(1.1f).setDuration(120).start();
+                    if (android.os.Build.VERSION.SDK_INT >= 26) v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                    return true;
+                }
+            });
+            cell.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View v, android.view.MotionEvent ev) {
+                    if (dragIndex < 0) return false;
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_MOVE) {
+                        int target = railIndexAt(ev.getRawX());
+                        if (target >= 0 && target != dragIndex) { movePicked(dragIndex, target); dragIndex = target; }
+                        return true;
+                    }
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP
+                            || ev.getActionMasked() == android.view.MotionEvent.ACTION_CANCEL) {
+                        dragIndex = -1;
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                        rebuildRail(false);
+                        adapter.notifyDataSetChanged();
+                        return true;
+                    }
+                    return true;
+                }
+            });
+            rail.addView(cell);
+        }
+        if (scrollToNewest) {
+            railScroll.post(new Runnable() {
+                public void run() { railScroll.fullScroll(rtl() ? View.FOCUS_LEFT : View.FOCUS_RIGHT); }
+            });
+        }
+    }
+
+    private int railIndexAt(float rawX) {
+        if (rail == null) return -1;
+        int[] loc = new int[2];
+        for (int i = 0; i < rail.getChildCount(); i++) {
+            View c = rail.getChildAt(i);
+            c.getLocationOnScreen(loc);
+            float mid = loc[0] + c.getWidth() / 2f;
+            if (rawX < mid) return i;
+        }
+        return rail.getChildCount() - 1;
+    }
+
+    private void movePicked(int from, int to) {
+        List<Long> ids = new ArrayList<Long>(picked.keySet());
+        if (from < 0 || from >= ids.size() || to < 0 || to >= ids.size()) return;
+        Long moved = ids.remove(from);
+        ids.add(to, moved);
+        picked.clear();
+        for (int i = 0; i < ids.size(); i++) picked.put(ids.get(i), i + 1);
+        rebuildRail(false);
+        adapter.notifyDataSetChanged();
+        updateSend();
     }
 
     private void renumber() {
