@@ -1094,6 +1094,12 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 /* the clip's player and its trim strip, shown on the page itself: they are the same elements the
    trim screen uses, moved here while a clip's page is up, so the geometry and the drag are theirs */
 .edvid{flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0}
+/* a clip's page is the player, the way theirs is: their edit page puts the player in the main area
+   (VideoEditorFragment.kt, a VideoPlayer filling the page), so the still frame underneath steps out
+   and the stage's own play button stays behind - the page's play badge is the one control */
+#editor.vidpage .edcanvas{display:none}
+#editor.vidpage .edvid{flex:1 1 auto;min-height:0;justify-content:flex-start}
+#editor.vidpage #vpPlay{display:none}
 .edvid.hidden{display:none}
 .edvid .vp-stage{flex:1;min-height:0}
 .edvid #vpTrim{display:block}

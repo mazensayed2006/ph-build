@@ -867,6 +867,8 @@ window.__phResume = function(){
     try { show(cov.screen); } catch(e){}
     phRestoring = false;
     phRestoreScroll(cov.scroll, cov.y);
+    /* the same clip, on the same page, with the trim and the edits he had made */
+    try { edRestoreAfterReturn(); } catch(e){}
     return;
   }
   /* his rule, in his words: whatever he was on, coming back lands on the health page. never the
@@ -948,7 +950,38 @@ const PH_OVERLAYS = [
 function phOverlayOpen(id){ const el = document.getElementById(id); return !!el && !el.classList.contains('hidden'); }
 /* closes every open overlay, not just the top one: the pause path wants the app back on the chat
    with nothing of ours over it */
+/* what he was in the middle of when the app was left: the editor keeps its selection, the page he
+   was on, and that page's edits and trim, so coming back lands him exactly where he stopped rather
+   than on a fresh screen (the picture editor already kept its queue; the clip's page did not keep
+   the trim, and a leave closed the editor without a way back). */
+let edResumeState = null;
+function edRememberForReturn(){
+  try{
+    if(typeof ed === 'undefined' || !ed || !ed.open) return;
+    const it = edQueue[edIdx];
+    if(!it) return;
+    if(it.kind === 'video'){ try { edVideoCommit(it); } catch(e){} }
+    else { try { it.edit = edSnapEdit(); } catch(e){} }
+    edResumeState = {idx: edIdx};
+  }catch(e){}
+}
+function edRestoreAfterReturn(){
+  if(!edResumeState || !edQueue.length) return false;
+  const at = Math.max(0, Math.min(edResumeState.idx, edQueue.length - 1));
+  edResumeState = null;
+  edIdx = at;
+  const it = edQueue[at];
+  window.__phQueueOpening = 1;
+  try { edOpen(it.url || '', null, it.kind === 'video' ? 'video' : 'image', it.spare || ''); }
+  finally { window.__phQueueOpening = 0; }
+  try { if(it.kind !== 'video'){ edApplyEdit(it.edit); edBuildBase(); edRender(); } } catch(e){}
+  try { edQueuePaint(); } catch(e){}
+  return true;
+}
+
 function phCloseAllOverlays(){
+  /* before anything is closed: what he was editing is remembered, so the return can put it back */
+  try { edRememberForReturn(); } catch(e){}
   for(const [id, close] of PH_OVERLAYS){
     if(phOverlayOpen(id)){ try { close(); } catch(e){} }
   }
@@ -5196,23 +5229,69 @@ function edVideoMount(it){
   const stage = src.querySelector('.vp-stage');
   const trim = $('#vpTrim');
   if(!stage || !trim) return false;
+  /* the page is the clip playing, the way theirs is: their edit page puts a VideoPlayer in the
+     main area, hides its controls, loops it, mutes it and plays it (VideoEditorFragment.kt:116-120),
+     and a tap on the player pauses it (:125-127). the trim bar sits under the player and the mute
+     is a toolbar button shown only for a clip (MediaEditorToolbar.kt:181-184, isMuteVisible). */
   holder.appendChild(stage);
   holder.appendChild(trim);
   holder.classList.remove('hidden');
   vpLocalPath = it.path;
   vpTrimReset();
   trim.classList.remove('hidden');
+  /* their player's error block is not part of the page: it belongs to the trim screen */
+  const err = $('#vpErr'); if(err) err.classList.add('hidden');
+  const v = $('#vpVideo');
+  if(v){
+    v.setAttribute('playsinline', '');
+    v.controls = false;      /* player.hideControls() */
+    /* a clip is not a gif: theirs only loops and mutes the gif branch (VideoEditorFragment.kt:100-119);
+       a normal clip opens paused on its first frame with the play button showing, and the sound is
+       whatever the clip's mute says (:165-190, player.mute()/unmute() from VideoTrimData.isMuted) */
+    v.loop = false;
+    v.muted = !!(it.trim && it.trim.muted);
+  }
   let url = '';
   try {
     const b = window.PhoneHealthBridge;
     if(b && typeof b.localVideoUrl === 'function') url = b.localVideoUrl(it.path) || '';
   } catch(e){ url = ''; }
-  if(url) vpSetSrc(url);
+  if(url){
+    vpSetSrc(url);
+    /* paused on the first frame, play button showing: theirs does not autoplay a clip */
+    try { if(v){ v.pause(); } } catch(e){}
+    try { const pb = $('#edPlayBadge'); if(pb) pb.classList.remove('hidden'); } catch(e){}
+    try { vpPlayPaint(); } catch(e){}
+  }
+  else if(it.dur){ try { vpTrim.dur = it.dur; vpTrim.end = it.dur; } catch(e){} }
+  /* a tap on the player pauses it, as theirs does */
+  if(v && !v.dataset.tapBound){
+    v.dataset.tapBound = '1';
+    v.addEventListener('click', () => { try { v.pause(); } catch(e){} try { vpPlayPaint(); } catch(e){} });
+    /* the play button fades out while the clip runs and comes back when it stops
+       (VideoEditorFragment.kt:100-135: onPlaying -> hud.fadePlayButton(), onStopped -> showPlayButton) */
+    const badge = $('#edPlayBadge');
+    const paint = () => { try { if(badge) badge.classList.toggle('hidden', !v.paused && !v.ended); } catch(e){} };
+    v.addEventListener('play', paint);
+    v.addEventListener('pause', paint);
+    v.addEventListener('ended', paint);
+  }
+  /* the play badge belongs to the page, not to the picture container: the picture is hidden while
+     a clip is up, and a badge inside it would go with it. theirs puts the play control on the
+     player itself (VideoEditorPlayButtonLayout, VideoEditorFragment.kt:121-123). */
+  const badge = $('#edPlayBadge');
+  if(badge && !holder.contains(badge)) holder.appendChild(badge);
+  /* the mute rides in the editor's tool row while a clip is up, and goes back when it is not */
+  const mute = $('#vpMute');
+  const row = document.querySelector('#editor .edtop');
+  if(mute && row && !row.contains(mute)){
+    mute.dataset.home = 'tools';
+    row.insertBefore(mute, document.querySelector('#edAdd') || null);
+    mute.classList.remove('hidden');
+  }
   try { if(!edVideoBound){ vpTrimBind(); edVideoBound = true; } } catch(e){}
   try { vpTrimDraw(); } catch(e){}
   edVideoApplyTrim(it);
-  /* the duration only exists once the clip's metadata is in: apply the stored range again then */
-  const v = $('#vpVideo');
   if(v){
     v.addEventListener('loadedmetadata', () => { try { edVideoApplyTrim(it); } catch(e){} }, {once: true});
   }
@@ -5225,12 +5304,23 @@ function edVideoUnmount(){
   const stage = holder.querySelector('.vp-stage');
   const trim = holder.querySelector('#vpTrim');
   const v = $('#vpVideo');
-  if(v){ try { v.pause(); } catch(e){} }
+  if(v){ try { v.pause(); } catch(e){} try { v.loop = false; } catch(e){} }
   if(stage) src.insertBefore(stage, src.firstChild);
   if(trim){
     const bottom = src.querySelector('.vp-bottom');
     if(bottom) bottom.insertBefore(trim, bottom.firstChild); else src.appendChild(trim);
     trim.classList.add('hidden');
+  }
+  const badge = holder.querySelector('#edPlayBadge');
+  if(badge){
+    const wrap = $('#edWrap');
+    if(wrap) wrap.appendChild(badge);
+  }
+  const mute = $('#vpMute');
+  if(mute && mute.dataset.home === 'tools'){
+    const tools = src.querySelector('.vp-tools');
+    if(tools) tools.insertBefore(mute, tools.firstChild); else src.appendChild(mute);
+    delete mute.dataset.home;
   }
   holder.classList.add('hidden');
   vpLocalPath = null;
