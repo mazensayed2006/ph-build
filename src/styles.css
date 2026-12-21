@@ -1370,3 +1370,7 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 .mv-transport{display:flex;align-items:center;justify-content:center;gap:24px;padding:4px 0}
 .mv-transport .mv-ib{width:48px;height:48px}
 .mv-transport .mv-ib svg{width:24px;height:24px}
+/* their 15-second skips: the artwork fills 75% of a 32dp canvas, so the glyph reads 24dp
+   (MediaViewerBottomBar.kt:241-300,321) */
+.mv-skip{display:block;width:32px;height:32px}
+.mv-skip svg{width:32px;height:32px;display:block}

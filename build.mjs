@@ -42,6 +42,9 @@ const assets = {
   /* reads a code out of a picture: the other person's saved code arrives as an image and is
      decoded on this phone, never sent anywhere (MIT, cozmo/jsQR) */
   '/vendor-jsqr.js': ['application/javascript; charset=utf-8', b64('vendor-jsqr.js'), 'no-cache'],
+  '/vendor-lottie.js': ['application/javascript; charset=utf-8', b64('vendor-lottie.js'), 'no-cache'],
+  '/lottie-skip-back.json': ['application/json; charset=utf-8', b64('lottie-skip-back.json'), 'no-cache'],
+  '/lottie-skip-forward.json': ['application/json; charset=utf-8', b64('lottie-skip-forward.json'), 'no-cache'],
   /* the double ratchet, ported from libsignal; loaded by the app when a session starts */
   '/ratchet.js': ['application/javascript; charset=utf-8', b64('ratchet.js'), 'no-cache'],
   /* BIP39's own English list (2048 words), the standard source for a twelve-word code */

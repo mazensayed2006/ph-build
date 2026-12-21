@@ -2596,29 +2596,31 @@ window.__phStill = function(tag, url){
 };
 /* the shell takes the frame with their own two calls when the build has the bridge, and the page
    falls back to its own decode only when it does not */
-function videoStillNative(key){
+function videoStillNative(key, atMs){
   return new Promise(resolve => {
     const br = window.PhoneHealthBridge;
     if(!br || typeof br.videoStill !== 'function'){ resolve(''); return; }
     const tag = 'st' + Math.random().toString(36).slice(2, 8);
     stillWaiters[tag] = resolve;
-    try { br.videoStill(mediaUrl(key), 100, 720, tag); }
+    try { br.videoStill(mediaUrl(key), atMs == null ? 100 : atMs, 720, tag); }
     catch(e){ delete stillWaiters[tag]; resolve(''); }
     setTimeout(() => { if(stillWaiters[tag]){ delete stillWaiters[tag]; resolve(''); } }, 15000);
   });
 }
-function videoPoster(m){
-  const key = m && m.mediaKey;
-  if(!key) return Promise.resolve('');
+function videoPoster(m, atMs){
+  const base = m && m.mediaKey;
+  if(!base) return Promise.resolve('');
+  const at = atMs == null ? 100 : atMs;
+  const key = base + '@' + at;
   if(vidPosters.has(key)) return vidPosters.get(key);
-  const p = videoStillNative(key).then(native => {
+  const p = videoStillNative(base, at).then(native => {
     if(native){ vidPosters.set(key, Promise.resolve(native)); return native; }
-    return videoPosterCanvas(key);
+    return videoPosterCanvas(base, at);
   });
   vidPosters.set(key, p);
   return p;
 }
-function videoPosterCanvas(key){
+function videoPosterCanvas(key, atMs){
   const p = new Promise(resolve => {
     let done = false;
     const finish = url => { if(done) return; done = true; resolve(url || ''); };
@@ -2626,7 +2628,8 @@ function videoPosterCanvas(key){
     v.muted = true; v.playsInline = true; v.preload = 'auto'; v.crossOrigin = 'anonymous';
     const to = setTimeout(() => finish(''), 8000);
     v.addEventListener('loadeddata', () => {
-      try { v.currentTime = Math.min(0.1, (v.duration || 1) * 0.05); } catch(e){ finish(''); }
+      const want = (atMs == null ? 100 : atMs) / 1000;
+      try { v.currentTime = Math.min(want, Math.max(0, (v.duration || 1) - 0.05)); } catch(e){ finish(''); }
     });
     v.addEventListener('seeked', () => {
       try {
@@ -7966,6 +7969,7 @@ function mvOpen(m){
     cap.classList.toggle('hidden', !has);
   }
   box.classList.remove('hidden');
+  mvSkipInit();
   mvPaint();
   mediaSrc(m.mediaKey).then(u => {
     if(!u) return;
@@ -7986,14 +7990,42 @@ function mvPaint(){
   const leftEl = $('#mvLeft'); if(leftEl) leftEl.textContent = '\u2212' + mvFmt(Math.max(0, dur - pos));
   const sk = $('#mvSeek');
   if(sk && document.activeElement !== sk) sk.value = String(dur > 0 ? Math.round(pos / dur * 1000) : 0);
-  /* their two 15-second skips are Lottie artwork (R.raw.lottie_15s_skip_back / _forward,
-     MediaViewerBottomBar.kt:241-300) and this page has no Lottie runtime, so they are left out
-     rather than drawn as something else or shown empty. everything else in the row is theirs. */
-  const showSkip = false;
+  /* their two 15-second skips are Lottie artwork and show only when the clip is longer than 30s
+     (MediaViewerBottomBar.kt:221,241-300,323) */
+  const showSkip = dur > 30000;
   const rw = $('#mvRew'), ff = $('#mvFfwd');
   if(rw) rw.style.display = showSkip ? '' : 'none';
   if(ff) ff.style.display = showSkip ? '' : 'none';
 }
+/* ---------- their two 15-second skips, their own artwork ----------
+   the files are theirs, unchanged (feature/media-viewer/src/main/res/raw/lottie_15s_skip_back.json
+   and lottie_15s_skip_forward.json), played by lottie-web. their size is 32dp because the artwork
+   fills 75% of its canvas, which is what makes the glyph 24dp (MediaViewerBottomBar.kt:241-300,321),
+   the tint is their onSurface, and a tap seeks fifteen seconds and plays the animation once. */
+const mvSkip = { back: null, fwd: null };
+function mvSkipInit(){
+  if(!window.lottie) return;
+  const pairs = [['mvRew', '/lottie-skip-back.json', 'back'], ['mvFfwd', '/lottie-skip-forward.json', 'fwd']];
+  pairs.forEach(([id, url, key]) => {
+    const host = document.getElementById(id);
+    if(!host || mvSkip[key]) return;
+    const box = document.createElement('span');
+    box.className = 'mv-skip';
+    host.textContent = '';
+    host.appendChild(box);
+    try {
+      mvSkip[key] = window.lottie.loadAnimation({
+        container: box, renderer: 'svg', loop: false, autoplay: false, path: url
+      });
+    } catch(e){ mvSkip[key] = null; }
+  });
+}
+function mvSkipPlay(key){
+  const a = mvSkip[key];
+  if(!a) return;
+  try { a.goToAndPlay(0, true); } catch(e){}
+}
+
 function mvClose(){
   const box = $('#mvView'); if(!box) return;
   box.classList.add('hidden');
