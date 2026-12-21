@@ -1258,3 +1258,18 @@ html[data-acc="blue"] .tick.pend .tk-a.spin{display:inline-flex}
    their sending ring instead (see the .tick.pend rule above). */
 .tick.pend .tk-b.pendchar{display:inline-flex;font-size:9px;color:var(--wa-time)}
 html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
+/* their edit mode in the composer (conversation_input_panel.xml):
+   the exit circle is 40dp with 14dp before it and 12dp after, the title sits 16dp in and 12dp
+   down inside the bubble, and the toggle becomes their check (send_edit_button, symbol_check_24). */
+.editx{width:40px;height:40px;margin:0 12px 10px 14px;border-radius:50%;border:0;display:grid;place-items:center;
+  background:var(--sg-surfaceVariant);color:var(--sg-onSurface);cursor:pointer;flex:none;align-self:flex-end}
+.editx svg{width:24px;height:24px}
+.composer.editing .cf{position:relative;padding-top:26px}
+.edithead{position:absolute;top:9px;inset-inline-start:16px;inset-inline-end:16px;display:flex;align-items:center;gap:6px;
+  font-size:13px;font-weight:500;color:var(--sg-onSurface);line-height:1}
+.edithead svg{width:16px;height:16px}
+.composer.editing #sendEditBtn{display:grid}
+.composer.editing #attachBtn,.composer.editing #sendBtn{display:none}
+/* their edit mode hides both attachment entries: quickAttachment.hide and inlineAttachment.hide
+   (ConversationFragment.updateToggleButtonState, inEditMessageMode branch) */
+.composer.editing #inlineAttBtn{display:none}

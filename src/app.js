@@ -9092,6 +9092,53 @@ $('#jumpRow').addEventListener('click', () => {
 });
 $('#jumpDate') && $('#jumpDate').addEventListener('change', e => jumpToDate(e.target.value));
 
+
+/* ---------- editing in the composer, the way theirs does it ---------- */
+let editId = null;
+function startEdit(m){
+  if(!m || m.deletedAt) return;
+  editId = m.id;
+  const c = $('#composer');
+  if(c){ c.classList.add('editing'); }
+  $('#editExit') && $('#editExit').classList.remove('hidden');
+  $('#editHead') && $('#editHead').classList.remove('hidden');
+  $('#sendEditBtn') && $('#sendEditBtn').classList.remove('hidden');
+  const t = $('#textInput');
+  if(t){
+    t.value = m.body || '';
+    t.dispatchEvent(new Event('input', {bubbles:true}));
+    try { t.focus({preventScroll:true}); const n = t.value.length; t.setSelectionRange(n, n); } catch(e){}
+  }
+}
+function exitEdit(){
+  editId = null;
+  const c = $('#composer');
+  if(c) c.classList.remove('editing');
+  $('#editExit') && $('#editExit').classList.add('hidden');
+  $('#editHead') && $('#editHead').classList.add('hidden');
+  $('#sendEditBtn') && $('#sendEditBtn').classList.add('hidden');
+  const t = $('#textInput');
+  if(t){ t.value = ''; t.dispatchEvent(new Event('input', {bubbles:true})); }
+}
+async function commitEdit(){
+  const id = editId;
+  if(!id) return;
+  const body = ($('#textInput').value || '').trim();
+  if(!body){ toast(L('اكتب النص','Enter the text')); return; }
+  const m = state.msgs[id];
+  if(!m){ exitEdit(); return; }
+  try {
+    const r = await api('/api/msg/edit', {method:'POST', json:true, body:{id: id, body: await ekEnc(body)}});
+    m.body = r.body; m.editedAt = r.editedAt; state.msgs[id] = m;
+    const el = $('#msgList').querySelector('[data-id="' + id + '"]');
+    if(el) fillMsg(el, m);
+    toast(L('تم تعديل الرسالة','Message edited'));
+  } catch(e){ toast(L('تعذّر التعديل','Could not edit')); return; }
+  exitEdit();
+}
+$('#editExit') && $('#editExit').addEventListener('click', exitEdit);
+$('#sendEditBtn') && $('#sendEditBtn').addEventListener('click', commitEdit);
+
 /* ---------- reactions on a message (one per person, like WhatsApp) ---------- */
 const QUICK_REACTIONS = ['❤️','😂','😮','😢','🙏','👍'];
 async function react(m, emoji){
@@ -9303,21 +9350,11 @@ function openMsgSheet(id){
     const ok = await copyText(m.body || '');
     toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
   });
-  if(!m.deletedAt && m.mine && m.kind === 'text' && !m.local) add(L('تعديل','Edit'), IC_EDIT, () => {
-    openForm(L('تعديل الرسالة','Edit message'), [
-      {key: 'body', label: L('نص الرسالة','Message text'), value: m.body || ''}
-    ], async (v) => {
-      const body = (v.body || '').trim();
-      if(!body) throw new Error(L('اكتب النص','Enter the text'));
-      const r = await api('/api/msg/edit', {method:'POST', json:true, body:{id: m.id, body: await ekEnc(body)}});
-      const cur = state.msgs[m.id] || m;
-      cur.body = r.body; cur.editedAt = r.editedAt;
-      state.msgs[m.id] = cur;
-      const el = $('#msgList').querySelector('[data-id="' + m.id + '"]');
-      if(el) fillMsg(el, cur);
-      toast(L('تم تعديل الرسالة','Message edited'));
-    });
-  });
+  /* their edit happens in the composer, not in a dialog: the message goes into the input with the
+     "Edit message" title above it, the exit circle appears at the start and the toggle becomes a
+     check (conversation_input_panel.xml edit_message_title / input_panel_exit_edit_mode /
+     send_edit_button, ConversationFragment.updateToggleButtonState inEditMessageMode). */
+  if(!m.deletedAt && m.mine && m.kind === 'text' && !m.local) add(L('تعديل','Edit'), IC_EDIT, () => { startEdit(m); });
   add(L('حذف من عندي','Delete for me'), IC_DEL, async () => {
     if(m.local || m.failed){ dropLocal(m.id); return; }
     try {

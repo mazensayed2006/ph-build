@@ -352,9 +352,14 @@
     </div>
     <div id="composeDivider" aria-hidden="true"></div>
     <div class="composer empty" id="composer">
+      <!-- their edit mode, from conversation_input_panel.xml: a 40dp exit circle at the start
+           (input_panel_exit_edit_mode, marginStart 14dp, marginEnd 12dp) and the "Edit message"
+           title inside the bubble above the text (edit_message_title, 16dp start, 12dp top) -->
+      <button class="editx hidden" id="editExit" aria-label="إلغاء التعديل"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M18.619,6.619A0.875,0.875 0,0 0,17.38 5.38L12,10.763 6.619,5.38A0.875,0.875 0,1 0,5.38 6.62L10.763,12 5.38,17.381a0.875,0.875 0,1 0,1.24 1.239L12,13.237l5.381,5.382a0.875,0.875 0,1 0,1.238 -1.238L13.237,12l5.382,-5.381Z"/></svg></button>
       <input id="fileInput" type="file" accept="image/*,video/*" multiple hidden>
       <div class="cf">
         <button class="cbtn" id="emojiBtn" aria-label="إيموجي"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true"><path d="M12 22.9c3.52 0 10.9-7.38 10.9-10.9 0-6.03-4.87-10.9-10.9-10.9C5.98 1.1 1.1 5.97 1.1 12c0 6.02 4.88 10.9 10.9 10.9M2.9 12c0-5.03 4.08-9.1 9.1-9.1 4.95 0 8.97 3.94 9.1 8.86-0.52-0.1-1.05-0.16-1.6-0.16-4.36 0-7.9 3.54-7.9 7.9 0 0.55 0.06 1.08 0.16 1.6-4.91-0.13-8.86-4.16-8.86-9.1m10.5 7.5c0-3.36 2.74-6.1 6.1-6.1 0.38 0 0.76 0.03 1.12 0.1-1.26 2.39-4.73 5.86-7.12 7.12-0.07-0.36-0.1-0.73-0.1-1.12m0 0"/></svg></button>
+        <div class="edithead hidden" id="editHead"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M11.5 1.5a2.1 2.1 0 0 1 3 3L6 13l-4 1 1-4 8.5-8.5Z"/></svg><span>تعديل الرسالة</span></div>
         <textarea id="textInput" rows="1" placeholder="رسالة" autocomplete="off" dir="auto"></textarea>
         <button class="cbtn inline-plus" id="inlineAttBtn" aria-label="مرفق"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="cbtn cam" id="camBtn" aria-label="كاميرا"><svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true"><path d="M12,6.375a5.875,5.875 0,1 0,0 11.75,5.875 5.875,0 0,0 0,-11.75ZM7.875,12.25a4.125,4.125 0,1 1,8.25 0,4.125 4.125,0 0,1 -8.25,0Z" fill-rule="evenodd"/><path d="M10.13,1.625c-0.806,0 -1.575,0.338 -2.12,0.932L6.803,3.875H5.5A4.375,4.375 0,0 0,1.125 8.25v9.25A4.375,4.375 0,0 0,5.5 21.875h13a4.375,4.375 0,0 0,4.375 -4.375V8.25A4.375,4.375 0,0 0,18.5 3.875h-1.303L15.99,2.557a2.875,2.875 0,0 0,-2.12 -0.932h-3.74ZM9.3,3.74c0.214,-0.233 0.514,-0.365 0.83,-0.365h3.74c0.316,0 0.616,0.132 0.83,0.365l1.468,1.601c0.165,0.181 0.4,0.284 0.645,0.284H18.5a2.625,2.625 0,0 1,2.625 2.625v9.25a2.625,2.625 0,0 1,-2.625 2.625h-13A2.625,2.625 0,0 1,2.875 17.5V8.25A2.625,2.625 0,0 1,5.5 5.625h1.688a0.875,0.875 0,0 0,0.645 -0.284L9.3,3.74Z" fill-rule="evenodd"/></svg></button>
@@ -363,6 +368,7 @@
       </div>
       <div class="ctog" id="ctog">
         <button class="plusbtn" id="attachBtn" aria-label="مرفق"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12.875,4.5a0.875,0.875 0,0 0,-1.75 0v6.625H4.5a0.875,0.875 0,0 0,0 1.75h6.625V19.5a0.875,0.875 0,0 0,1.75 0v-6.625H19.5a0.875,0.875 0,0 0,0 -1.75h-6.625V4.5Z"/></svg></button>
+        <button class="plusbtn hidden" id="sendEditBtn" aria-label="حفظ التعديل"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M18.97 5.26c0.4 0.26 0.53 0.8 0.27 1.21l-8.32 13c-0.16 0.24-0.42 0.4-0.7 0.4-0.28 0.02-0.55-0.1-0.73-0.33l-4.68-5.98c-0.3-0.38-0.23-0.93 0.15-1.23 0.38-0.3 0.93-0.23 1.23 0.15l3.92 5 7.65-11.95c0.26-0.4 0.8-0.53 1.21-0.27Z"/></svg></button>
         <button class="plusbtn" id="sendBtn" aria-label="إرسال"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M5.54 3.06c-0.83-0.4-1.79 0.2-1.79 1.13V8.9c0 0.58 0.4 1.08 0.96 1.21L12.59 12l-7.88 1.88C4.15 14 3.75 14.5 3.75 15.09v4.72c0 0.92 0.96 1.53 1.79 1.13l16.5-7.81c0.95-0.45 0.95-1.8 0-2.26L5.53 3.06Z"/></svg></button>
       </div>
     </div>
