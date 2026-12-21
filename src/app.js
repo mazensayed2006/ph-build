@@ -4725,9 +4725,13 @@ function pickFromPhoneGallery(kind){
    Signal's does. The phone's stock gallery answers an image-only ACTION_PICK, so a video could
    never be reached from here (MainActivity.pickFromGallery("image")). */
 $('#attGallery').addEventListener('click', () => {
-  /* one entry for media, the way Signal has it: photos and video in the same picker, and more
-     than one at a time (MediaSelectScreen.kt keeps one selectedMedia list for both kinds). */
+  /* one entry for media, the way Signal has it: photos and video in the same picker, several at a
+     time, and the album selector at the top of that picker. it is the app's own picker screen,
+     which is where the folder control lives now - the separate "several pictures" tile is gone
+     because it only ever opened this same screen. */
   closeAttach();
+  const br = window.PhoneHealthBridge;
+  if(br && typeof br.openPicker === 'function'){ try { br.openPicker(); return; } catch(e){} }
   galSelMode = true;
   galSel = [];
   openGallery();
@@ -6174,7 +6178,7 @@ function multiOpen(paths){
   if(paths.length === 1 && /\.(mp4|mov|m4v|3gp|mkv|webm)$/i.test(String(paths[0]))){
     try { window.__phCamVideo(paths[0]); return; } catch(e){}
   }
-  multiPaths = paths.slice(0, 10);
+  multiPaths = paths.slice();
   const box = $('#multiPrev'); if(!box) return;
   const grid = $('#multiGrid'); if(grid) grid.innerHTML = '';
   multiPaths.forEach((p, i) => {
@@ -6269,13 +6273,7 @@ window.__phPickedNative = function(raw, caption){
 };
 $('#mpClose') && $('#mpClose').addEventListener('click', multiClose);
 $('#mpSend') && $('#mpSend').addEventListener('click', multiSend);
-$('#attMulti') && $('#attMulti').addEventListener('click', () => {
-  try { closeAttach(); } catch(e){}
-  const b = window.PhoneHealthBridge;
-  if(b && typeof b.openPicker === 'function'){ try { b.openPicker(); return; } catch(e){} }
-  if(b && typeof b.pickMulti === 'function'){ try { b.pickMulti(); return; } catch(e){} }
-  toast(L('اختيار صور متعددة محتاج تحديث التطبيق','Several pictures at once needs the app update'));
-});
+
 
 /* ---------- a video is watched before it goes out ----------
    the file uploads in the background the moment it is recorded, but nothing is sent until he has
@@ -6928,7 +6926,7 @@ function galPaintSel(){
 function galToggle(item){
   const i = galSel.findIndex(x => String(x.id) === String(item.id));
   if(i >= 0) galSel.splice(i, 1);
-  else { if(galSel.length >= 10){ toast('الحد الأقصى 10'); return; } galSel.push(item); }
+  else galSel.push(item);      /* no cap: a pick is never refused */
   galPaintSel();
 }
 function galCell(item){

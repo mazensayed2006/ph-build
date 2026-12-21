@@ -184,11 +184,8 @@ public class MediaPickerActivity extends Activity {
                     picked.remove(it.id);
                     renumber();
                 } else {
-                    if (picked.size() >= 10) {
-                        Toast.makeText(MediaPickerActivity.this,
-                                L("١٠ ملفات كحد أقصى", "10 files at most"), Toast.LENGTH_SHORT).show();
-                        return;
-                    }
+                    /* no cap: Signal's media select screen keeps every selected item in one list
+                       and never refuses a pick, so neither do we */
                     picked.put(it.id, picked.size() + 1);
                 }
                 adapter.notifyDataSetChanged();
