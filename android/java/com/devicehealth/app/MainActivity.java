@@ -166,7 +166,11 @@ public class MainActivity extends Activity {
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (filePathCallback != null) filePathCallback.onReceiveValue(null);
                 filePathCallback = cb;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                /* OURS, matching theirs: their File tile opens the system document picker itself
+                   (DocumentsUI with Recent and the Images/Audio/Videos/Docs filters), not a chooser
+                   wrapped around a get-content. ACTION_OPEN_DOCUMENT is that screen, and it keeps a
+                   grant we can read the picked file with. */
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
                 /* follow the picker's own accept list: the gallery offers photos and video, the
                    document picker offers everything (PDF, docs, zip ...) */
@@ -184,8 +188,11 @@ public class MainActivity extends Activity {
                     if (!keep.isEmpty()) i.putExtra(Intent.EXTRA_MIME_TYPES, keep.toArray(new String[0]));
                 }
                 try {
+                    boolean many = false;
+                    try { many = p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE; } catch (Exception ignored) {}
+                    if (many) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
                     skipReset = true;
-                    startActivityForResult(Intent.createChooser(i, ""), REQ_FILE);
+                    startActivityForResult(i, REQ_FILE);
                     return true;
                 } catch (Exception e) {
                     filePathCallback = null;
@@ -524,7 +531,20 @@ public class MainActivity extends Activity {
         }
         if (req == REQ_FILE) {
             Uri[] out = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) out = new Uri[]{data.getData()};
+            if (res == RESULT_OK && data != null) {
+                /* the document picker can hand back several files at once */
+                android.content.ClipData clip = data.getClipData();
+                if (clip != null && clip.getItemCount() > 0) {
+                    java.util.ArrayList<Uri> list = new java.util.ArrayList<Uri>();
+                    for (int ci = 0; ci < clip.getItemCount(); ci++) {
+                        Uri u = clip.getItemAt(ci).getUri();
+                        if (u != null) list.add(u);
+                    }
+                    if (!list.isEmpty()) out = list.toArray(new Uri[0]);
+                } else if (data.getData() != null) {
+                    out = new Uri[]{data.getData()};
+                }
+            }
             if (filePathCallback != null) filePathCallback.onReceiveValue(out);
             filePathCallback = null;
             return;
