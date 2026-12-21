@@ -31,6 +31,23 @@
     {id: 1002, mine: true, kind: 'text', body: 'تمام، شوفتها', createdAt: now - 20000, deliveredAt: now - 19000, readAt: now - 18000}
   ];
 
+  /* ?demo=long: a longer thread, so a search hit can be shown to exist in a message that is
+     older than the painted window. the seeds sit below the demo's own ids, so the newest
+     messages on screen never include them. */
+  if(location.search.indexOf('long') > -1){
+    var seedMsgs = [];
+    var seedBase = now - 86400000;
+    for(var si = 1; si <= 80; si++){
+      var pad = ('00' + si).slice(-3);
+      seedMsgs.push({id: si, mine: si % 2 === 0, kind: 'text',
+        body: 'رسالة قديمة رقم ' + si + ' — zseed' + pad,
+        createdAt: seedBase + si * 60000,
+        deliveredAt: seedBase + si * 60000 + 1000,
+        readAt: seedBase + si * 60000 + 2000});
+    }
+    msgs = seedMsgs.concat(msgs);
+  }
+
   function json(obj, status){
     return new Response(JSON.stringify(obj), {status: status || 200, headers: {'content-type': 'application/json'}});
   }
