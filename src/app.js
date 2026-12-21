@@ -852,7 +852,8 @@ window.phBack = function(){
       ['safetySheet', () => $('#safetySheet').classList.add('hidden')],
       ['storeSheet', () => $('#storeSheet').classList.add('hidden')],
       ['wallSheet', () => $('#wallSheet').classList.add('hidden')],
-      ['sheet', () => $('#sheet').classList.add('hidden')]
+      ['rxSheet', () => closeReactions()],
+    ['sheet', () => $('#sheet').classList.add('hidden')]
     ];
     for(const [id, close] of overlays){
       const el = document.getElementById(id);
@@ -2470,16 +2471,16 @@ const TICK_SVG = {
     shown.forEach(r => {
       const b = pill(r.mine ? ' mine' : '',
         '<span class="e">' + r.e + '</span>' + (r.n > 1 ? '<span class="n">' + r.n + '</span>' : ''));
-      b.addEventListener('click', ev => { ev.stopPropagation(); react(m, r.e); });
+      b.addEventListener('click', ev => { ev.stopPropagation(); openReactionSheet(m, r.e); });
       rb.appendChild(b);
     });
     if(extra){
-      /* their third pill is the remainder as "+N". it is a plain badge here, not a button:
-         our reactions carry only a count, no list of who reacted, so there is nowhere for it
-         to lead and a control that leads nowhere is worse than a number. */
-      const more = document.createElement('span');
+      /* their third pill is the remainder as "+N", and it opens the same sheet as the others */
+      const more = document.createElement('button');
+      more.type = 'button';
       more.className = 'rx more';
       more.innerHTML = '<span class="n">+' + extra + '</span>';
+      more.addEventListener('click', ev => { ev.stopPropagation(); openReactionSheet(m, list[2].e); });
       rb.appendChild(more);
     }
     el.appendChild(rb);
@@ -9140,6 +9141,59 @@ async function commitEdit(){
 }
 $('#editExit') && $('#editExit').addEventListener('click', exitEdit);
 $('#sendEditBtn') && $('#sendEditBtn').addEventListener('click', commitEdit);
+
+/* ---------- who reacted (their ReactionsBottomSheetDialogFragment) ----------
+   a pill opens the list of reactors, one tab per emoji, each row the person's picture, their
+   name and the emoji, and tapping your own row takes your reaction off (their
+   ReactionsBottomSheetDialogFragment_tap_to_remove). */
+let rxCur = null;
+function closeReactions(){ try { $('#rxSheet').classList.add('hidden'); } catch(e){} rxCur = null; }
+function paintReactionList(){
+  const box = $('#rxList'); if(!box) return;
+  box.innerHTML = '';
+  if(!rxCur) return;
+  const row = (rxCur.m.reactions || []).find(r => r.e === rxCur.e);
+  const users = (row && row.users) || [];
+  if(!users.length){
+    const p = document.createElement('div'); p.className = 'rxempty';
+    p.textContent = L('مفيش حد لسه','Nobody yet');
+    box.appendChild(p);
+    return;
+  }
+  users.forEach(u => {
+    const d = document.createElement('div'); d.className = 'rxrow';
+    const av = document.createElement('span'); av.className = 'av';
+    if(u.avatar){ av.style.backgroundImage = 'url("' + avatarUrl(u.avatar) + '")'; }
+    else { av.textContent = (u.name || '?').trim().charAt(0).toUpperCase(); }
+    const nm = document.createElement('span'); nm.className = 'nm';
+    nm.textContent = u.name || L('بدون اسم','No name');
+    if(u.me){ const cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = L('اضغط للإزالة','Tap to remove'); nm.appendChild(cap); }
+    const em = document.createElement('span'); em.className = 'em'; em.textContent = rxCur.e;
+    d.appendChild(av); d.appendChild(nm); d.appendChild(em);
+    if(u.me){ d.addEventListener('click', async () => { const mm = rxCur.m; closeReactions(); await react(mm, ''); }); }
+    box.appendChild(d);
+  });
+}
+function openReactionSheet(m, emoji){
+  const rows = (m.reactions || []).slice().sort((a, b) => (b.n || 0) - (a.n || 0));
+  if(!rows.length) return;
+  rxCur = {m: m, e: emoji || rows[0].e};
+  const tabs = $('#rxTabs'); tabs.innerHTML = '';
+  rows.forEach(r => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'rxtab' + (r.e === rxCur.e ? ' on' : '');
+    b.innerHTML = '<span class="e">' + r.e + '</span><span class="n">' + (r.n || 1) + '</span>';
+    b.addEventListener('click', () => { rxCur.e = r.e; Array.from(tabs.children).forEach(c => c.classList.toggle('on', c === b)); paintReactionList(); });
+    tabs.appendChild(b);
+  });
+  paintReactionList();
+  $('#rxSheet').classList.remove('hidden');
+}
+try {
+  const rs = document.getElementById('rxSheet');
+  if(rs) rs.addEventListener('click', ev => { if(ev.target === rs) closeReactions(); });
+} catch(e){}
 
 /* ---------- reactions on a message (one per person, like WhatsApp) ---------- */
 const QUICK_REACTIONS = ['❤️','😂','😮','😢','🙏','👍'];

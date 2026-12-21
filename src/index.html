@@ -803,6 +803,15 @@
     </div>
   </div>
 
+  <!-- their reactions sheet (reactions_bottom_sheet_dialog_fragment.xml): a handle, a scrollable
+       row of emoji tabs 48dp tall on signal_colorSurface1, and one page of reactors per emoji -->
+  <div class="sheet hidden" id="rxSheet">
+    <div class="sheet-in rxs" role="dialog" aria-label="التفاعلات">
+      <div class="rxhandle"></div>
+      <div class="rxtabs" id="rxTabs"></div>
+      <div class="rxlist" id="rxList"></div>
+    </div>
+  </div>
   <div class="toast hidden" id="toast"></div>
 </div>
 <script src="/demo.js"></script>

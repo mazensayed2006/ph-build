@@ -557,13 +557,23 @@ async function attachReactions(env, meId, msgs){
     const ids = (msgs || []).map(m => m.id).filter(n => typeof n === 'number' && n > 0);
     if(!ids.length) return msgs;
     const rows = await db(env).prepare('SELECT msg_id, user_id, emoji FROM reactions WHERE msg_id IN (' + ids.map(() => '?').join(',') + ')').bind(...ids).all();
+    /* who reacted, not just how many: the pill opens their list of reactors, so the row that
+       already exists per person per message (PRIMARY KEY msg_id,user_id) is sent with them */
+    const all = rows.results || [];
+    const uids = Array.from(new Set(all.map(r => r.user_id)));
+    const who = {};
+    if(uids.length){
+      const us = await db(env).prepare('SELECT id, username, display_name, avatar_key FROM users WHERE id IN (' + uids.map(() => '?').join(',') + ')').bind(...uids).all();
+      (us.results || []).forEach(u => { who[u.id] = {id: u.id, name: u.display_name || u.username || '', avatar: u.avatar_key || null}; });
+    }
     const by = {};
-    (rows.results || []).forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
+    all.forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
     (msgs || []).forEach(m => {
       const list = by[m.id] || [];
       const counts = {}; let mine = null;
       list.forEach(r => { counts[r.emoji] = (counts[r.emoji] || 0) + 1; if(r.user_id === meId) mine = r.emoji; });
-      m.reactions = Object.keys(counts).map(e => ({e: e, n: counts[e], mine: e === mine}));
+      m.reactions = Object.keys(counts).map(e => ({e: e, n: counts[e], mine: e === mine,
+        users: list.filter(r => r.emoji === e).map(r => Object.assign({}, who[r.user_id] || {id: r.user_id, name: '', avatar: null}, {me: r.user_id === meId}))}));
     });
   } catch(e){}
   return msgs;

@@ -1187,6 +1187,30 @@ html[data-theme="dark"]{
    light and dark - in dark, --wa-acc resolves to the pale #9FD9B7, which is the send tint, not the
    theme's green. blue theme is untouched and still takes --wa-acc (#2C6BED). */
 html[data-acc="green"] .plusbtn{background:#1F8A4C;color:#fff}
+/* their reactions sheet, from reactions_bottom_sheet_dialog_fragment.xml: the sheet is at least
+   340dp tall, the handle is 48x2dp (drawable/bottom_sheet_handle.xml, signal_text_primary_disabled),
+   the emoji tabs are 48dp tall on signal_colorSurface1 with 8dp side padding and each tab is a
+   32dp pill padded 8/6 with a 20dp emoji and a 4dp gap, and the reactors sit in 52dp rows with a
+   36dp avatar 16dp from the start, the name 8dp after it and the emoji 22dp at the end. the
+   selected tab is reactions_bottom_sheet_tab_indicator (signal_colorPrimaryContainer, 8dp corners);
+   our palette has no primary container value, so the selected tab uses the surface variant. */
+#rxSheet .rxs{min-height:340px;max-height:82vh;background:var(--sg-surface);border-radius:var(--r-sheet) var(--r-sheet) 0 0;
+  display:flex;flex-direction:column;padding:0 0 calc(8px + max(env(safe-area-inset-bottom,0px), var(--sab,0px)))}
+.rxhandle{width:48px;height:2px;border-radius:1000px;background:var(--sg-onSurfaceVariant);opacity:.35;margin:16px auto 0;flex:none}
+.rxtabs{height:48px;margin-top:14px;background:var(--sg-surface1);display:flex;align-items:center;overflow-x:auto;padding:0 8px;flex:none}
+.rxtab{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 8px;margin:0;border:0;
+  border-radius:8px;background:transparent;color:var(--sg-onSurface);font-family:inherit;cursor:pointer;flex:none}
+.rxtab .e{width:20px;height:20px;font-size:18px;line-height:20px;margin-inline-end:4px;text-align:center}
+.rxtab .n{font-size:14px;font-weight:600;margin:0 2px}
+.rxtab.on{background:var(--sg-surfaceVariant)}
+.rxlist{flex:1;overflow-y:auto;padding:8px 0}
+.rxrow{display:flex;align-items:center;height:52px;padding:0 16px;gap:8px}
+.rxrow .av{width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;
+  font-weight:600;flex:none;background-size:cover;background-position:center;font-size:15px}
+.rxrow .nm{font-size:16px;font-weight:600;color:var(--sg-onSurface);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxrow .nm .cap{display:block;font-size:12px;font-weight:400;color:var(--sg-onSurfaceVariant)}
+.rxrow .em{font-size:22px;margin:0 16px 0 8px;flex:none}
+.rxempty{padding:16px;color:var(--sg-onSurfaceVariant);font-size:14px;text-align:center}
 .plusbtn svg{width:22px;height:22px}
 /* their scroll-to-bottom control: 20dp chevron, the count above it in their unread badge colours
    (unread_count_background_new.xml: signal_colorPrimary, radius 9dp, min 18dp, padding 6/2) */
