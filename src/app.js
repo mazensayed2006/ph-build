@@ -4286,8 +4286,13 @@ async function prefetchMedia(){
        download loop, so every open walked the whole set and counted cached files as work - hence
        "Saving media... 25/26" on a chat where nothing was missing. */
     const have = new Set();
-    try { const reqs = cache ? await cache.keys() : []; for(const q of reqs) have.add(q.url); } catch(e){}
-    const keyUrl = k => { try { return new URL(mediaPath(k), location.href).href; } catch(e){ return mediaPath(k); } };
+    /* the cache keeps the request URL it was filled with, and that URL carries the token, so the
+       comparison is on the path: matching the full URL made every open treat every file as missing */
+    try {
+      const reqs = cache ? await cache.keys() : [];
+      for(const q of reqs){ try { have.add(new URL(q.url).pathname); } catch(e){ have.add(q.url); } }
+    } catch(e){}
+    const keyUrl = k => { try { return new URL(mediaPath(k), location.href).pathname; } catch(e){ return mediaPath(k); } };
 
     const missing = [];
     for(const m of all){
@@ -4309,7 +4314,7 @@ async function prefetchMedia(){
           /* a file that is already there in full is done; a partial one is thrown away and fetched again */
           let complete = false;
           if(cache){
-            const hit = await cache.match(mediaPath(m.mediaKey));
+            const hit = await cache.match(mediaPath(m.mediaKey), {ignoreSearch: true});
             if(hit){
               let size = 0;
               try { size = (await hit.clone().arrayBuffer()).byteLength; } catch(e){ size = 0; }
@@ -10886,22 +10891,45 @@ $('#msgList').addEventListener('click', e => {
 }, true);
 
 /* ---------- jump to a date in the chat ---------- */
-function jumpToDate(d){
+async function jumpToDate(d){
   if(!d) return;
   const t0 = new Date(d + 'T00:00:00').getTime();
+  const t1 = t0 + 86400000;
   if(!isFinite(t0)) return;
-  const all = Object.values(state.msgs).filter(m => !m.local).sort((a,b) => (a.createdAt||0)-(b.createdAt||0));
+  /* the screen only holds the newest slice, so a date has to be looked for in the whole thread:
+     it is pulled from the server first, then the window is widened to the day and scrolled to.
+     answering "not loaded" without fetching was the bug. */
+  const bar = $('#chatStatus');
+  if(bar) bar.textContent = L('بندوّر على اليوم ده…','Looking for that day…');
+  try { if(fillBusy) await new Promise(res => setTimeout(res, 600)); await fillOlderHistory(); } catch(e){}
+  if(bar) bar.textContent = '';
+  const all = Object.values(state.msgs)
+    .filter(m => m && typeof m.id === 'number' && !m.local && !m.deletedAt)
+    .sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
   if(!all.length){ toast(L('مفيش رسايل لسه','No messages yet')); return; }
-  const hit = all.find(m => (m.createdAt||0) >= t0) || all[all.length-1];
-  const el = $('#msgList').querySelector('[data-id="' + hit.id + '"]');
-  if(!el){ toast(L('الرسالة مش محمّلة','That message is not loaded')); return; }
-  el.scrollIntoView({block: 'center'});
-  try {
-    const lr = $('#msgList').getBoundingClientRect(), er = el.getBoundingClientRect();
-    if(er.top < lr.top + 8) $('#msgList').scrollTop -= (lr.top + 8 - er.top);
-  } catch(e){}
-  el.classList.add('flash');
-  setTimeout(() => { try { el.classList.remove('flash'); } catch(e){} }, 1500);
+  const inDay = all.filter(m => (m.createdAt||0) >= t0 && (m.createdAt||0) < t1);
+  const target = inDay[0] || all.find(m => (m.createdAt||0) >= t0) || all[all.length-1];
+  const idx = all.indexOf(target);
+  const need = all.length - idx + 40;
+  if(need > winCount) winCount = need;
+  renderWindow(0);
+  let el = $('#msgList').querySelector('[data-id="' + target.id + '"]');
+  if(!el){
+    /* the window is a slice of ids: one more paint after widening it is enough */
+    winCount = Math.max(winCount, all.length + 40);
+    renderWindow(0);
+    el = $('#msgList').querySelector('[data-id="' + target.id + '"]');
+  }
+  if(el){
+    el.scrollIntoView({block: 'center'});
+    try {
+      const lr = $('#msgList').getBoundingClientRect(), er = el.getBoundingClientRect();
+      if(er.top < lr.top + 8) $('#msgList').scrollTop -= (lr.top + 8 - er.top);
+    } catch(e){}
+    el.classList.add('flash');
+    setTimeout(() => { try { el.classList.remove('flash'); } catch(e){} }, 1500);
+  }
+  if(!inDay.length) toast(L('مفيش رسايل في اليوم ده — دي أقرب رسالة','No messages on that day — this is the nearest one'));
 }
 $('#jumpRow').addEventListener('click', () => {
   $('#sheet').classList.add('hidden');
