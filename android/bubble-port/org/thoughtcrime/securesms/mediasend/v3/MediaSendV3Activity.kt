@@ -54,7 +54,6 @@ import org.thoughtcrime.securesms.conversation.ScheduleMessageTimePickerBottomSh
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import org.thoughtcrime.securesms.mediasend.v2.QuickRestoreInfoDialog
 import org.thoughtcrime.securesms.mediasend.v2.review.AddMessageDialogFragment
-import org.thoughtcrime.securesms.mediasend.v2.text.TextStoryPostCreationFragment
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.rememberRecipientField
 import org.thoughtcrime.securesms.safety.SafetyNumberBottomSheet
@@ -71,7 +70,6 @@ import org.signal.core.ui.R as CoreUiR
 class MediaSendV3Activity :
   PassphraseRequiredActivity(),
   SafetyNumberBottomSheet.Callbacks,
-  TextStoryPostCreationFragment.Callback,
   ScheduleMessageTimePickerBottomSheet.ScheduleCallback,
   ScheduleMessageDialogCallback {
 
@@ -80,15 +78,6 @@ class MediaSendV3Activity :
   private val contractArgs: MediaSendFlowActivityContract.Args by lazy { MediaSendFlowActivityContract.Args.fromIntent(intent) }
 
   private val viewModel: MediaSendFlowViewModel by viewModels { MediaSendFlowViewModel.Factory(args = contractArgs) }
-
-  override val textStoryDestinations: Set<ContactSearchKey.RecipientSearchKey>
-    get() = destinations().toSet()
-
-  override val isAddToGroupStoryFlow: Boolean
-    get() = contractArgs.isAddToGroupStoryFlow
-
-  override val textStoryDraftText: CharSequence?
-    get() = if (contractArgs.asTextStory) contractArgs.initialMessage else null
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     theme.onCreate(this)
@@ -161,12 +150,8 @@ class MediaSendV3Activity :
       ) {
         MediaSendScreen(
           contractArgs = contractArgs,
-          textStoryEditorSlot = {
-            Fragments.Fragment(
-              clazz = TextStoryPostCreationFragment::class.java,
-              modifier = Modifier.fillMaxSize()
-            )
-          },
+          // The text-story editor was removed on purpose with the stories screens.
+          textStoryEditorSlot = {},
           sendSlot = {
             Fragments.Fragment(
               clazz = MediaSendV3ForwardFragment::class.java,

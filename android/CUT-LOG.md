@@ -170,3 +170,11 @@ three `v2` controllers, `NetworkController`, `RegistrationRoute`, `StorageContro
 `RegistrationDependencies`, `ReceiptCredentialResult`, `PreExistingRegistrationData`, `StoredProfileData`,
 the proto types, `ui/RegistrationIntents`, `ui/RegistrationState`, `ui/countrycode/{Country,CountryUtils,
 CountryCodeState,CountryCodeViewModel}`, `ui/restore/**`, `sms/**`, `util/**`, `viewmodel/**`.
+
+## Fourth cut: the text-story editor
+
+`mediasend/v2/text/TextStoryPostCreationFragment.kt` removed. Stories are off, and the editor was the
+last story surface in media send. Its host, `MediaSendV3Activity`, lost the `Callback` supertype and
+the three properties it forced (`textStoryDestinations`, `isAddToGroupStoryFlow`, `textStoryDraftText`);
+its editor slot now passes an empty composable, because the slot is a required parameter of the media
+send screen.
