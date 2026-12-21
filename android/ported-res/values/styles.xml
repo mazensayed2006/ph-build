@@ -79,16 +79,4 @@
         <item name="android:windowEnterAnimation">@anim/delay_fade_in</item>
         <item name="android:windowExitAnimation">@anim/shrink_fade_out</item>
     </style>
-    <!-- Their core/ui style of this name parents TextAppearance.Material3.BodyMedium, which this
-         app does not ship; the metrics are copied and the parent line dropped, as the merge agent
-         did for the same style elsewhere. -->
-    <style name="Signal_Text_BodyMedium">
-        <item name="android:textSize">14sp</item>
-        <item name="android:lineSpacingExtra">6sp</item>
-    </style>
-    <!-- Their sheet style parents a core/ui widget style this app does not ship. Only the framework
-         attributes are kept, so the sheet keeps its flat look. -->
-    <style name="Widget_Signal_FixedRoundedCorners_Messages">
-        <item name="android:elevation">0dp</item>
-    </style>
 </resources>
