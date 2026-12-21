@@ -123,6 +123,7 @@ public class EditorActivity extends androidx.appcompat.app.AppCompatActivity imp
        whenever a tool is left (:386, :413) and the one the draw button enters (:104). That is the
        call we make here, and nothing else about their HUD is touched. */
     hud.setMode(ImageEditorHudV2.Mode.DRAW);
+    presentToolRowOnly();
     updateHudDialRotation();
   }
 
@@ -276,6 +277,34 @@ public class EditorActivity extends androidx.appcompat.app.AppCompatActivity imp
   }
 
   /* ---------- ours ---------- */
+
+  /**
+   * OURS, and it exists because the state he asked for is not one their HUD has.
+   *
+   * Read from their layout as it ships (v2_media_image_editor_hud.xml): every button and every tool
+   * is android:visibility="gone" - undo, clear all, cancel, draw, text, sticker, blur, done, the
+   * colour bar, the width bar, the dial - and only image_editor_hud_color_indicator and
+   * image_editor_hud_blur_toggle start visible. Their HUD then presents a mode at construction
+   * (ImageEditorHudV2.kt:91-94, currentMode = Mode.NONE at :40), and the two presentations that
+   * matter are presentModeNone (:345-351, in-set empty: a blank screen) and presentModeDraw
+   * (:361-373, in-set = drawButtonRow + drawTools: the row AND the colour and width bars, with the
+   * draw button selected). There is no presentation of theirs that shows the row with no tool
+   * active. So: DRAW presents the row, and this drops the three draw controls it brings with it and
+   * clears the button's selected state - the row with nothing active, which is what he asked for.
+   * Nothing else about their HUD is touched; the tools come back the moment a tool is chosen.
+   */
+  private void presentToolRowOnly() {
+    int[] drawTools = {
+        R.id.image_editor_hud_draw_color_bar,
+        R.id.image_editor_hud_draw_width_bar
+    };
+    for (int id : drawTools) {
+      View v = hud.findViewById(id);
+      if (v != null) v.setVisibility(View.GONE);
+    }
+    View draw = hud.findViewById(R.id.image_editor_hud_draw_button);
+    if (draw != null) draw.setSelected(false);
+  }
 
   /**
    * Their editor toolbar carries a sticker button that opens their sticker picker, which we do not
