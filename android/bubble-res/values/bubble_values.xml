@@ -22,150 +22,6 @@
         </attr>
     </declare-styleable>
     <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AudioView">
-        <attr name="foregroundTintColor" format="color" />
-        <attr name="backgroundTintColor" format="color" />
-        <attr name="waveformThumbTint" format="color" />
-        <attr name="waveformPlayedBarsColor" format="color" />
-        <attr name="waveformUnplayedBarsColor" format="color" />
-        <attr name="audioView_showSeekBar" format="boolean" />
-        <attr name="progressAndPlayTint" format="color" />
-        <attr name="autoRewind" format="boolean" />
-        <attr name="audioView_mode" format="enum">
-            <enum name="normal" value="0" />
-            <enum name="small" value="1" />
-            <enum name="draft" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AvatarImageView">
-        <attr name="inverted" format="boolean" />
-        <attr name="fallbackImageSize" format="enum">
-            <enum name="large" value="1" />
-            <enum name="small" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="AvatarImageView">
-        <attr name="inverted" format="boolean" />
-        <attr name="fallbackImageSize" format="enum">
-            <enum name="large" value="1" />
-            <enum name="small" value="2" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
     <declare-styleable name="AvatarImageView">
         <attr name="inverted" format="boolean" />
         <attr name="fallbackImageSize" format="enum">
@@ -184,138 +40,10 @@
         </attr>
     </declare-styleable>
     <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="ConversationItemFooter">
-        <attr name="footer_text_color" format="color" />
-        <attr name="footer_icon_color" format="color" />
-        <attr name="footer_reveal_dot_color" format="color" />
-        <attr name="footer_mode" format="enum">
-            <enum name="outgoing" value="0" />
-            <enum name="incoming" value="1" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="ConversationItemFooter">
-        <attr name="footer_text_color" format="color" />
-        <attr name="footer_icon_color" format="color" />
-        <attr name="footer_reveal_dot_color" format="color" />
-        <attr name="footer_mode" format="enum">
-            <enum name="outgoing" value="0" />
-            <enum name="incoming" value="1" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="ConversationItemFooter">
-        <attr name="footer_text_color" format="color" />
-        <attr name="footer_icon_color" format="color" />
-        <attr name="footer_reveal_dot_color" format="color" />
-        <attr name="footer_mode" format="enum">
-            <enum name="outgoing" value="0" />
-            <enum name="incoming" value="1" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="ConversationItemFooter">
-        <attr name="footer_text_color" format="color" />
-        <attr name="footer_icon_color" format="color" />
-        <attr name="footer_reveal_dot_color" format="color" />
-        <attr name="footer_mode" format="enum">
-            <enum name="outgoing" value="0" />
-            <enum name="incoming" value="1" />
-        </attr>
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
     <declare-styleable name="DocumentView">
         <attr name="doc_titleColor" format="color" />
         <attr name="doc_captionColor" format="color" />
         <attr name="doc_downloadButtonTint" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="DocumentView">
-        <attr name="doc_titleColor" format="color" />
-        <attr name="doc_captionColor" format="color" />
-        <attr name="doc_downloadButtonTint" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="DocumentView">
-        <attr name="doc_titleColor" format="color" />
-        <attr name="doc_captionColor" format="color" />
-        <attr name="doc_downloadButtonTint" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="DocumentView">
-        <attr name="doc_titleColor" format="color" />
-        <attr name="doc_captionColor" format="color" />
-        <attr name="doc_downloadButtonTint" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="EmojiTextView">
-        <attr name="measureLastLine" format="boolean" />
-        <attr name="scaleEmojis" format="boolean" />
-        <attr name="emoji_maxLength" format="integer" />
-        <attr name="emoji_renderMentions" format="boolean" />
-        <attr name="emoji_forceJumbo" format="boolean" />
-        <attr name="emoji_renderSpoilers" format="boolean" />
-        <attr name="emoji_shrinkWrap" format="boolean" />
     </declare-styleable>
     <!-- app/src/main/res/values/attrs.xml -->
     <declare-styleable name="EmojiTextView">
@@ -341,19 +69,6 @@
         <attr name="quote_colorSecondary" format="color" />
     </declare-styleable>
     <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="QuoteView">
-        <attr name="message_type" format="enum">
-            <enum name="preview" value="0" />
-            <enum name="outgoing" value="1" />
-            <enum name="incoming" value="2" />
-            <enum name="story_reply_outgoing" value="3" />
-            <enum name="story_reply_incoming" value="4" />
-            <enum name="story_reply_preview" value="5" />
-        </attr>
-        <attr name="quote_colorPrimary" format="color" />
-        <attr name="quote_colorSecondary" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
     <declare-styleable name="SharedContactView">
         <attr name="contact_titleColor" format="color" />
         <attr name="contact_captionColor" format="color" />
@@ -363,178 +78,6 @@
         <attr name="contact_actionTextColor" format="color" />
         <attr name="contact_actionBackgroundColor" format="color" />
     </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-    <!-- app/src/main/res/values/attrs.xml -->
-    <declare-styleable name="SharedContactView">
-        <attr name="contact_titleColor" format="color" />
-        <attr name="contact_captionColor" format="color" />
-        <attr name="contact_chevronColor" format="color" />
-        <attr name="contact_footerIconColor" format="color" />
-        <attr name="contact_footerAlpha" format="float" />
-        <attr name="contact_actionTextColor" format="color" />
-        <attr name="contact_actionBackgroundColor" format="color" />
-    </declare-styleable>
-
-    <!-- style -->
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="Signal.Widget.Button.Base.Primary" parent="Widget.Material3.Button">
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="Signal.Widget.Button.Medium.Primary" parent="@style/Signal.Widget.Button.Base.Primary">
-        <item name="android:minHeight">40dp</item>
-        <item name="materialThemeOverlay">@style/ThemeOverlay.Signal.Button.Primary</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="TextSecure.LightTheme" parent="TextSecure.BaseLightTheme">
-        <!-- Allows for Overrides -->
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="ThemeOverlay.Signal.Button.Primary" parent="ThemeOverlay.Material3.Button">
-        <item name="colorOnContainer">@color/signal_colorOnPrimary</item>
-        <item name="colorContainer">@color/signal_colorPrimary</item>
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="ThemeOverlay.Signal.Button.Small" parent="ThemeOverlay.Material3.Button">
-        <item name="colorOnContainer">@color/signal_colorOnSurfaceVariant</item>
-        <item name="colorContainer">@color/signal_colorSurface1</item>
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="ThemeOverlay.Signal.MaterialAlertDialog" parent="@style/ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="alertDialogStyle">@style/Signal.MaterialAlertDialog</item>
-        <item name="android:background">@color/signal_colorSurface1</item>
-        <item name="android:dialogCornerRadius" tools:ignore="NewApi">28dp</item>
-        <item name="materialAlertDialogTitleTextStyle">@style/MaterialAlertDialog.Signal.Title.Text</item>
-        <item name="materialAlertDialogBodyTextStyle">@style/MaterialAlertDialog.Signal.Body.Text</item>
-        <item name="buttonBarPositiveButtonStyle">@style/Signal.Widget.Button.Dialog</item>
-        <item name="buttonBarNeutralButtonStyle">@style/Signal.Widget.Button.Dialog</item>
-        <item name="buttonBarNegativeButtonStyle">@style/Signal.Widget.Button.Dialog</item>
-        <item name="textColorAlertDialogListItem">@color/signal_colorOnSurfaceVariant</item>
-        <item name="android:checkedTextViewStyle">@style/Widget.Signal.CheckedTextView</item>
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="ThemeOverlay.Signal.MaterialAlertDialog.Wide">
-        <item name="alertDialogStyle">@style/Signal.MaterialAlertDialog.Wide</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="Theme.Signal.BottomSheetDialog.Fixed.ReactWithAny">
-        <item name="bottomSheetStyle">@style/Widget.Signal.BottomSheet.ReactWithAny</item>
-        <item name="android:backgroundDimEnabled">true</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog">
-        <item name="android:windowIsFloating">false</item>
-        <item name="bottomSheetStyle">@style/Widget.Signal.BottomSheet.Rounded</item>
-
-        <item name="android:textColorPrimary">@color/signal_colorOnSurface</item>
-
-        <item name="colorAccent">@color/core_ultramarine_light</item>
-
-        <item name="android:navigationBarColor" tools:ignore="NewApi">@color/signal_bottom_sheet_navigation_bar</item>
-        <item name="android:windowLightNavigationBar" tools:ignore="NewApi">false</item>
-        <item name="android:statusBarColor" tools:ignore="NewApi">@color/transparent</item>
-        <item name="materialButtonStyle">@style/Widget.Signal.BottomSheet.MaterialButtonStyle</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="Theme.Signal.RoundedBottomSheet.Light">
-        <item name="bottomSheetStyle">@style/Widget.Signal.BottomSheet.Rounded</item>
-
-        <item name="android:textColorPrimary">@color/signal_colorOnSurface</item>
-
-        <item name="colorAccent">@color/core_ultramarine</item>
-
-        <item name="android:navigationBarColor" tools:ignore="NewApi">@color/signal_bottom_sheet_navigation_bar</item>
-        <item name="android:windowLightNavigationBar" tools:ignore="NewApi">true</item>
-
-        <item name="android:colorForeground">@color/black</item>
-        <item name="colorSwitchThumbNormal">@color/switch_thumb_material_light</item>
-    </style>
-    <!-- app/src/main/res/values/signal_styles.xml -->
-    <style name="Widget.Signal.Button.Small" parent="Widget.Material3.Button.TonalButton">
-        <item name="android:minHeight">32dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="cornerRadius">16dp</item>
-        <item name="android:textAppearance">@style/Signal.Text.LabelMedium</item>
-        <item name="materialThemeOverlay">@style/ThemeOverlay.Signal.Button.Small</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="Widget.Signal.FixedRoundedCorners.Messages" parent="Widget.Signal.FixedRoundedCorners">
-        <item name="bottomSheetStyle">@style/Widget.Signal.FixedRoundedCorners.Messages.BottomSheet</item>
-        <item name="android:navigationBarColor" tools:targetApi="lollipop">@color/bottom_sheet_navigation_bar_surface</item>
-    </style>
-    <!-- app/src/main/res/values/themes.xml -->
-    <style name="Widget.Signal.ReactWithAny" parent="Widget.Signal.FixedRoundedCorners">
-        <item name="bottomSheetStyle">@style/Widget.Signal.ReactWithAny.BottomSheet</item>
-        <!--
-          Lays the dialog out edge to edge on every API level, which BottomSheetDialog only does with a translucent
-          navigation bar. It then pads the sheet clear of the status bar once it is pulled up beneath it.
-        -->
-        <item name="enableEdgeToEdge">true</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-    </style>
 
     <!-- color -->
     <!-- app/src/main/res/values/light_colors.xml -->
@@ -543,6 +86,12 @@
     <color name="audio_seek_bar_sent_played_color">@color/core_grey_60</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="audio_seek_bar_sent_unplayed_color">@color/core_grey_25</color>
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="bottom_sheet_navigation_bar_surface">@color/signal_colorSurface</color>
+    <!-- demo/image-editor/src/main/res/values/colors.xml -->
+    <color name="colorAccent">#D81B60</color>
+    <!-- demo/image-editor/src/main/res/values/colors.xml -->
+    <color name="colorPrimaryDark">#00574B</color>
     <!-- app/src/main/res/values/conversation_colors.xml -->
     <color name="conversation_blue">#336ba3</color>
     <!-- app/src/main/res/values/conversation_colors.xml -->
@@ -680,6 +229,8 @@
     <!-- app/src/main/res/values/material_colors.xml -->
     <color name="grey_500">#9E9E9E</color>
     <!-- app/src/main/res/values/colors.xml -->
+    <color name="media_preview_bar_background">#90010101</color>
+    <!-- app/src/main/res/values/colors.xml -->
     <color name="notification_background_ultramarine">#3B45FD</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="pulse_incoming_message">@color/transparent_black_10</color>
@@ -720,6 +271,8 @@
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="quote_view_label_background_outgoing_wallpaper">@color/transparent_white_36</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="react_with_any_background">@color/signal_colorSurface1</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="reactions_pill_selected_text_color">@color/core_grey_75</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="reactions_screen_dark_shade_color">#6670747D</color>
@@ -746,6 +299,8 @@
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="shared_contact_item_button_color">@color/core_grey_02</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_background_dialog">@color/signal_colorSurface2</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_background_primary">@color/signal_colorBackground</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_background_secondary">@color/signal_colorSurface1</color>
@@ -762,6 +317,10 @@
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
     <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_toolbar_subtitle">@color/transparent_white_90</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_toolbar_title">@color/signal_colorBackground</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
     <color name="sticky_header_foreground_wallpaper">@color/signal_colorNeutralVariantInverse</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="touch_highlight">#400099cc</color>
@@ -774,6 +333,10 @@
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_black_08">#14000000</color>
     <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_10">#18000000</color>
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_15">#26000000</color>
+    <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_black_20">#33000000</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_black_25">#40000000</color>
@@ -781,6 +344,8 @@
     <color name="transparent_black_80">#CC000000</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_white_10">#18ffffff</color>
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_15">#26ffffff</color>
     <!-- app/src/main/res/values/colors.xml -->
     <color name="transparent_white_20">#33ffffff</color>
     <!-- app/src/main/res/values/colors.xml -->
@@ -799,6 +364,8 @@
     <color name="wallpaper_bubble_color">@color/signal_colorTransparent4</color>
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="wallpaper_compose_background">@color/signal_colorTransparent4</color>
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="wallpaper_preview_background">@color/transparent_white_30</color>
 
     <!-- dimen -->
     <!-- app/src/main/res/values/dimens.xml -->
@@ -827,6 +394,8 @@
     <dimen name="conversation_vertical_message_spacing_default">8dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="default_custom_keyboard_size">260dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="dsl_settings_gutter">16dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="media_bubble_default_dimens">210dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
@@ -903,6 +472,12 @@
     <dimen name="quote_story_thumb_width">40dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="quote_thumb_size">60dp</dimen>
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="react_with_any_emoji_bottom_sheet_dialog_fragment_min_height">340dp</dimen>
+    <!-- app/src/main/res/values/registration_dimens.xml -->
+    <dimen name="registration_body_text">12sp</dimen>
+    <!-- app/src/main/res/values/registration_dimens.xml -->
+    <dimen name="registration_headline_text">18sp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->
     <dimen name="shared_contact_action_button_spacing">12dp</dimen>
     <!-- app/src/main/res/values/dimens.xml -->

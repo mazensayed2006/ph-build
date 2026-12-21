@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their night values for the same names, copied verbatim. -->
+<resources>
+    <!-- core/ui/src/main/res/values-night/colors.xml -->
+    <color name="signal_accent_primary">@color/core_ultramarine_light</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorBackground">@color/signal_dark_colorBackground</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorError">@color/signal_dark_colorError</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorNeutral">@color/signal_dark_colorNeutral</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorNeutralInverse">@color/signal_dark_colorNeutralInverse</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorNeutralVariant">@color/signal_dark_colorNeutralVariant</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorNeutralVariantInverse">@color/signal_dark_colorNeutralVariantInverse</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnBackground">@color/signal_dark_colorOnBackground</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnCustom">@color/signal_dark_colorOnCustom</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnPrimary">@color/signal_dark_colorOnPrimary</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnPrimaryContainer">@color/signal_dark_colorOnPrimaryContainer</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnSecondary">@color/signal_dark_colorOnSecondary</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnSecondaryContainer">@color/signal_dark_colorOnSecondaryContainer</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnSurface">@color/signal_dark_colorOnSurface</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOnSurfaceVariant">@color/signal_dark_colorOnSurfaceVariant</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorOutline">@color/signal_dark_colorOutline</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorPrimary">@color/signal_dark_colorPrimary</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorPrimaryContainer">@color/signal_dark_colorPrimaryContainer</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSecondary">@color/signal_dark_colorSecondary</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSecondaryContainer">@color/signal_dark_colorSecondaryContainer</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurface">@color/signal_dark_colorSurface</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurface1">@color/signal_dark_colorSurface1</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurface2">@color/signal_dark_colorSurface2</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurface5">@color/signal_dark_colorSurface5</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurfaceVariant">@color/signal_dark_colorSurfaceVariant</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurfaceVariantFill">@color/signal_dark_colorSurfaceVariantFill</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorSurface_60">#991B1C1F</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorTransparent2">@color/signal_dark_colorTransparent2</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorTransparent3">@color/signal_dark_colorTransparent3</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorTransparent5">@color/signal_dark_colorTransparent5</color>
+    <!-- core/ui/src/main/res/values-night/material3_colors.xml -->
+    <color name="signal_colorTransparentInverse2">@color/signal_dark_colorTransparentInverse2</color>
+    <!-- app/src/main/res/values-night/dark_colors.xml -->
+    <color name="signal_icon_tint_primary">@color/core_grey_15</color>
+</resources>
