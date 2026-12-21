@@ -4349,6 +4349,12 @@ function dayChipEl(d){
 function addMsg(m, animate){
   const list = $('#msgList');
   if(m.deletedAt) return;
+  /* the delivery state is read from the row's own fields and drawn by the indicator; a tick that
+     arrives inside the text is a second copy of it and is what made the pair look doubled. his call
+     on 21 dec: no tick characters in the message data, the status field is the only source. */
+  if(typeof m.body === 'string' && /[\u2713\u2714]/.test(m.body)){
+    m.body = m.body.replace(/[\u2713\u2714]\uFE0F?/g, '').replace(/\s+$/, '');
+  }
   if(list.querySelector('[data-id="' + m.id + '"]')) return;
   /* a message older than what is already painted never goes at the bottom: repaint in id order,
      so an old message can never look like a new one */
