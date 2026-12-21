@@ -1393,3 +1393,12 @@ html[data-acc="blue"] .tick.pend .tk-b.pendchar{display:none}
 .mv-rail-scrim{position:absolute;inset:0;background:rgba(0,0,0,.24)}
 .mv-rail-item.on .mv-rail-scrim{background:rgba(0,0,0,.12)}
 .mv-rail-cap{position:absolute;top:0;left:2px;color:#fff;line-height:0}
+/* their photo page: the still fills the stage and is what zooms and pans (MediaViewerImagePage.kt;
+   ZoomingImageView.java:42-86 - 1 to 5, double tap to 2, 300ms) */
+.mv-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;touch-action:none}
+.mv-image.hidden{display:none}
+.mv-stage video.hidden{display:none}
+.mv-seek.hidden,.mv-transport.hidden{display:none}
+/* a tap on the media takes the chrome away and brings it back, which is what their MediaTapped does */
+.mv.mv-nochrome .mv-top,.mv.mv-nochrome .mv-bottom{opacity:0;pointer-events:none}
+.mv-top,.mv-bottom{transition:opacity 200ms ease}

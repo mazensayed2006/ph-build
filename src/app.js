@@ -8003,18 +8003,139 @@ function mvOpen(m){
     cap.classList.toggle('hidden', !has);
   }
   box.classList.remove('hidden');
+  box.classList.remove('mv-nochrome');
   mvSkipInit();
   mvRailBuild(m);
+  try { v.removeAttribute('controls'); } catch(e){}
+  if(m.kind === 'image'){
+    mvShowImage(m);
+    return;
+  }
+  mvShowVideo();
   mvPaint();
   mediaSrc(m.mediaKey).then(u => {
     if(!u) return;
     v.src = u;
     try { v.play().catch(() => {}); } catch(e){}
   });
-  try { v.removeAttribute('controls'); } catch(e){}
 }
+/* ---------- their photo page ----------
+   MediaViewerImagePage.kt is a ZoomingImageView: pinch to zoom, pan when zoomed, and a double tap
+   that goes to their middle level over 300ms. their numbers: the view never goes below 1, a large
+   still stops at 5 and its double tap lands on 2, and the transition is 300ms
+   (ZoomingImageView.java:42-56,84-86). a tap anywhere that is not a gesture toggles the chrome,
+   which is what MediaTapped does on their screen. */
+let mvZoom = { scale: 1, x: 0, y: 0 };
+const MV_ZOOM_MIN = 1, MV_ZOOM_MID = 2, MV_ZOOM_MAX = 5, MV_ZOOM_MS = 300;
+function mvImagePaint(animate){
+  const im = document.getElementById('mvImage');
+  if(!im) return;
+  im.style.transition = animate ? 'transform ' + MV_ZOOM_MS + 'ms ease-out' : 'none';
+  im.style.transform = 'translate(' + mvZoom.x + 'px,' + mvZoom.y + 'px) scale(' + mvZoom.scale + ')';
+}
+function mvImageReset(){
+  mvZoom = { scale: 1, x: 0, y: 0 };
+  mvImagePaint(false);
+}
+function mvImageZoomAt(cx, cy, next){
+  const im = document.getElementById('mvImage');
+  if(!im) return;
+  const s = Math.max(MV_ZOOM_MIN, Math.min(MV_ZOOM_MAX, next));
+  const k = s / mvZoom.scale;
+  mvZoom.x = cx - k * (cx - mvZoom.x);
+  mvZoom.y = cy - k * (cy - mvZoom.y);
+  mvZoom.scale = s;
+  if(s <= MV_ZOOM_MIN){ mvZoom.x = 0; mvZoom.y = 0; }
+  mvImagePaint(false);
+}
+function mvImageWire(){
+  const im = document.getElementById('mvImage');
+  if(!im || im.dataset.wired) return;
+  im.dataset.wired = '1';
+  let start = null, pinch = null, moved = false, lastTap = 0;
+  im.addEventListener('pointerdown', e => {
+    moved = false;
+    if(e.pointerType === 'touch' || e.pointerType === 'mouse'){
+      if(pinch === null && im.setPointerCapture) { try { im.setPointerCapture(e.pointerId); } catch(err){} }
+    }
+  });
+  im.addEventListener('touchstart', e => {
+    if(e.touches.length === 2){
+      const [a, b] = e.touches;
+      pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s: mvZoom.scale };
+    }
+  }, {passive: true});
+  im.addEventListener('touchmove', e => {
+    if(e.touches.length === 2 && pinch){
+      const [a, b] = e.touches;
+      const d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      mvImageZoomAt(window.innerWidth / 2, window.innerHeight / 2, pinch.s * (d / pinch.d));
+      moved = true;
+    }
+  }, {passive: true});
+  im.addEventListener('touchend', () => { pinch = null; });
+  im.addEventListener('click', e => {
+    if(moved) return;
+    const now = Date.now();
+    if(now - lastTap < 300){
+      lastTap = 0;
+      const next = mvZoom.scale > MV_ZOOM_MIN + 0.01 ? MV_ZOOM_MIN : MV_ZOOM_MID;
+      mvZoom.scale = next;
+      if(next === MV_ZOOM_MIN){ mvZoom.x = 0; mvZoom.y = 0; }
+      else {
+        const r = im.getBoundingClientRect();
+        mvZoom.x = (r.width / 2 + r.left) - next * (r.width / 2 + r.left);
+        mvZoom.y = (r.height / 2 + r.top) - next * (r.height / 2 + r.top);
+      }
+      mvImagePaint(true);
+      return;
+    }
+    lastTap = now;
+    setTimeout(() => { if(lastTap === now){ try { mvToggleChrome(); } catch(err){} } }, 300);
+  });
+}
+function mvToggleChrome(){
+  const box = document.getElementById('mvView');
+  if(!box) return;
+  box.classList.toggle('mv-nochrome');
+}
+function mvShowImage(m){
+  const im = document.getElementById('mvImage');
+  const v = document.getElementById('mvVideo');
+  const bp = document.getElementById('mvBigPlay');
+  const seek = document.getElementById('mvSeekRow');
+  const tr = document.getElementById('mvTransport');
+  if(v){ try { v.pause(); } catch(e){} v.classList.add('hidden'); }
+  if(bp) bp.classList.add('hidden');
+  /* their seek row and transport belong to a clip: the control mode is not VIDEO for a still */
+  if(seek) seek.classList.add('hidden');
+  if(tr) tr.classList.add('hidden');
+  if(im){
+    im.classList.remove('hidden');
+    mvImageReset();
+    mvImageWire();
+    mediaSrc(m.mediaKey).then(u => { if(u) im.src = u; });
+  }
+}
+function mvShowVideo(){
+  const im = document.getElementById('mvImage');
+  const v = document.getElementById('mvVideo');
+  const seek = document.getElementById('mvSeekRow');
+  const tr = document.getElementById('mvTransport');
+  if(im){ im.classList.add('hidden'); im.removeAttribute('src'); }
+  if(v) v.classList.remove('hidden');
+  if(seek) seek.classList.remove('hidden');
+  if(tr) tr.classList.remove('hidden');
+}
+
 function mvPaint(){
   const v = $('#mvVideo'); if(!v) return;
+  /* a still has no transport of its own: the play control belongs to a clip, so a video event that
+     arrives after the viewer moved to a photo must not put it back on screen */
+  if(mvMsg && mvMsg.kind === 'image'){
+    const bp0 = $('#mvBigPlay'); if(bp0) bp0.classList.add('hidden');
+    return;
+  }
   const dur = (v.duration && isFinite(v.duration)) ? v.duration * 1000 : (mvMsg && mvMsg.durationMs) || 0;
   const pos = (v.currentTime || 0) * 1000;
   const playing = !v.paused && !v.ended;
@@ -8120,6 +8241,8 @@ function mvRailBuild(m){
 function mvClose(){
   const box = $('#mvView'); if(!box) return;
   box.classList.add('hidden');
+  box.classList.remove('mv-nochrome');
+  try { mvImageReset(); } catch(e){}
   const v = $('#mvVideo');
   if(v){ try { v.pause(); } catch(e){} try { v.removeAttribute('src'); v.load(); } catch(e){} }
   mvMsg = null;
