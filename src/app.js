@@ -5362,25 +5362,8 @@ function edOpenQueue(list){
   edQueuePaint();
   return true;
 }
-/* a swipe across the picture turns the page, unless a tool is armed - then the swipe is a stroke */
-function edQueueSwipe(){
-  const wrap = $('#edWrap');
-  if(!wrap) return;
-  let x0 = null, y0 = null, moved = false;
-  wrap.addEventListener('pointerdown', e => { if(ed.tool) return; x0 = e.clientX; y0 = e.clientY; moved = false; }, {passive: true});
-  wrap.addEventListener('pointermove', e => {
-    if(x0 === null || ed.tool) return;
-    if(Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) moved = true;
-  }, {passive: true});
-  wrap.addEventListener('pointerup', e => {
-    if(x0 === null || ed.tool){ x0 = null; return; }
-    const dx = e.clientX - x0, dy = e.clientY - y0;
-    x0 = null;
-    if(!moved || Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
-    edQueueGo(dx < 0 ? edIdx + 1 : edIdx - 1);
-  });
-}
-try { edQueueSwipe(); } catch(e){}
+/* the swipe is handled on the canvas itself, in the same pointer session as the stroke, so there is
+   no second listener to be shadowed and no state that outlives the gesture */
 /* the editor's send: everything in the queue goes out now, each item with its own edits, the caption
    on the first one. this is the button that had no handler at all - the editor could not send. */
 /* Signal's send order, ported: the message row goes out first with a pointer to the attachment and
@@ -5488,6 +5471,7 @@ function edBuildEmojiBar(){
    repaint happens once per frame instead of once per event. */
 (function(){
   const cv = $('#edCanvas');
+  let swId = null, swX = 0, swY = 0, swMoved = false;
   if(!cv) return;
   let cur = null, pid = null;
   const pos = (ev) => {
@@ -5503,7 +5487,17 @@ function edBuildEmojiBar(){
     if(dx * dx + dy * dy < w * w) return;      /* Signal's addPointFiltered */
     cur.points.push(p);
   };
+  /* one gesture, two meanings, decided on pointerdown the way their touch handler decides it: with
+     no tool armed the session is a page turn and never a stroke; with a tool armed it is a stroke
+     and never a page turn (ImageEditorTouchHandler.onDown only begins a session for a drawing
+     tool). the swipe used to be listened for on the wrapper, which never saw it once the canvas
+     had the pointer, and an armed tool from a previous open made it dead as well. */
   cv.addEventListener('pointerdown', ev => {
+    if(ed.tool === null || ed.tool === undefined){
+      swId = ev.pointerId; swX = ev.clientX; swY = ev.clientY; swMoved = false;
+      try { cv.setPointerCapture(ev.pointerId); } catch(e){}
+      return;
+    }
     if(pid !== null){
       /* a second finger: the stroke is committed as it stands and drawing stops here, exactly the
          transition ImageEditorTouchHandler.onSecondPointerDown makes before a pinch takes over */
@@ -5525,6 +5519,11 @@ function edBuildEmojiBar(){
     edRenderSoon();
   });
   cv.addEventListener('pointermove', ev => {
+    if(swId !== null){
+      if(ev.pointerId !== swId) return;
+      if(Math.abs(ev.clientX - swX) > 10 || Math.abs(ev.clientY - swY) > 10) swMoved = true;
+      return;
+    }
     if(pid === null || ev.pointerId !== pid) return;
     if(ed.drag){ const p = pos(ev); ed.drag.x = p.x; ed.drag.y = p.y; edRenderSoon(); return; }
     if(!cur) return;
@@ -5535,8 +5534,16 @@ function edBuildEmojiBar(){
     else addPoint(pos(ev));
     edRenderSoon();
   });
-  cv.addEventListener('pointerup', ev => { if(pid === null || ev.pointerId === pid) endStroke(); });
-  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('pointerup', ev => {
+    if(swId !== null && ev.pointerId === swId){
+      const dx = ev.clientX - swX, dy = ev.clientY - swY;
+      swId = null;
+      if(swMoved && Math.abs(dx) >= 50 && Math.abs(dx) > Math.abs(dy)) edQueueGo(dx < 0 ? edIdx + 1 : edIdx - 1);
+      return;
+    }
+    if(pid === null || ev.pointerId === pid) endStroke();
+  });
+  cv.addEventListener('pointercancel', ev => { swId = null; endStroke(); });
   cv.addEventListener('lostpointercapture', endStroke);
 })();
 $('#edClose').addEventListener('click', edClose);
@@ -5551,6 +5558,8 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
    iconToggleButtonColors, and each tool's onClick begins that edit at :84-155). our pen button was
    lit on tap and never cleared, so it stayed highlighted with no tool active. */
 function edSetTool(sel){
+  ed.tool = sel ? (sel === '#edPen' ? 'pen' : (sel === '#edMarker' ? 'marker' : (sel === '#edPixel' ? 'pixel' : sel))) : null;
+  if(sel === '#edCrop' || sel === '#edText') ed.tool = null;
   try { document.querySelectorAll('#editor .edrb').forEach(b => b.classList.remove('on')); } catch(e){}
   if(sel){ const b = $(sel); if(b) b.classList.add('on'); }
 }
