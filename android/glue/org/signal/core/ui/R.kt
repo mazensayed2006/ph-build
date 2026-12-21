@@ -70,6 +70,7 @@ object R {
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
         val signal_text_secondary = com.devicehealth.app.R.color.signal_text_secondary
         val signal_button_primary_ripple = com.devicehealth.app.R.color.signal_button_primary_ripple
+        val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
     }
     object dimen {
         val gutter = com.devicehealth.app.R.dimen.gutter
@@ -398,6 +399,9 @@ object R {
         val incognito_pill_background = com.devicehealth.app.R.drawable.incognito_pill_background
         val chat_color_selection_bg = com.devicehealth.app.R.drawable.chat_color_selection_bg
         val ic_compose_24 = com.devicehealth.app.R.drawable.ic_compose_24
+        val symbol_payment_24 = com.devicehealth.app.R.drawable.symbol_payment_24
+        val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
+        val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
     }
     object plurals {
         val BackupAlertBottomSheet__your_backup_plan_has_expired = com.devicehealth.app.R.plurals.BackupAlertBottomSheet__your_backup_plan_has_expired
@@ -1779,6 +1783,7 @@ object R {
         val CustomChatColorCreatorFragment__hue = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__hue
         val CustomChatColorCreatorFragment__saturation = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__saturation
         val HelpFragment__debug_log = com.devicehealth.app.R.string.HelpFragment__debug_log
+        val SignalCheckbox_accessibility_checked_description = com.devicehealth.app.R.string.SignalCheckbox_accessibility_checked_description
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body
@@ -1884,6 +1889,13 @@ object R {
         val voice_note_player_play_pause_toggle = com.devicehealth.app.R.id.voice_note_player_play_pause_toggle
         val voice_note_player_speed = com.devicehealth.app.R.id.voice_note_player_speed
         val voice_note_player_speed_touch_target = com.devicehealth.app.R.id.voice_note_player_speed_touch_target
+        val signal_context_menu_item = com.devicehealth.app.R.id.signal_context_menu_item
+        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.id.signal_context_menu_item_background_bottom
+        val signal_context_menu_item_background_middle = com.devicehealth.app.R.id.signal_context_menu_item_background_middle
+        val signal_context_menu_item_background_only = com.devicehealth.app.R.id.signal_context_menu_item_background_only
+        val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
+        val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
+        val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
     }
     object layout {
         val conversation_item_received_audio = com.devicehealth.app.R.layout.conversation_item_received_audio
@@ -1934,6 +1946,8 @@ object R {
         val chat_colors_fragment_context_menu = com.devicehealth.app.R.layout.chat_colors_fragment_context_menu
         val custom_chat_color_creator_fragment = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment
         val custom_chat_color_creator_fragment_page = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment_page
+        val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
+        val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
     }
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back

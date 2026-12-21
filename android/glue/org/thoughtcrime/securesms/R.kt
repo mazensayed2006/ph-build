@@ -110,6 +110,7 @@ object R {
         val signal_inverse_transparent_10 = com.devicehealth.app.R.color.signal_inverse_transparent_10
         val signal_inverse_transparent_60 = com.devicehealth.app.R.color.signal_inverse_transparent_60
         val signal_button_primary_ripple = com.devicehealth.app.R.color.signal_button_primary_ripple
+        val signal_inverse_transparent_05 = com.devicehealth.app.R.color.signal_inverse_transparent_05
     }
     object dimen {
         val contact_selection_actions_tap_area = com.devicehealth.app.R.dimen.contact_selection_actions_tap_area
@@ -445,6 +446,9 @@ object R {
         val incognito_pill_background = com.devicehealth.app.R.drawable.incognito_pill_background
         val chat_color_selection_bg = com.devicehealth.app.R.drawable.chat_color_selection_bg
         val ic_compose_24 = com.devicehealth.app.R.drawable.ic_compose_24
+        val ic_check_circle_solid_24 = com.devicehealth.app.R.drawable.ic_check_circle_solid_24
+        val symbol_refresh_24 = com.devicehealth.app.R.drawable.symbol_refresh_24
+        val symbol_stickerpack_24 = com.devicehealth.app.R.drawable.symbol_stickerpack_24
     }
     object id {
         val address_view = com.devicehealth.app.R.id.address_view
@@ -730,6 +734,13 @@ object R {
         val view_once_image = com.devicehealth.app.R.id.view_once_image
         val view_once_video = com.devicehealth.app.R.id.view_once_video
         val voice_note_draft_view_stub = com.devicehealth.app.R.id.voice_note_draft_view_stub
+        val signal_context_menu_item = com.devicehealth.app.R.id.signal_context_menu_item
+        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.id.signal_context_menu_item_background_bottom
+        val signal_context_menu_item_background_middle = com.devicehealth.app.R.id.signal_context_menu_item_background_middle
+        val signal_context_menu_item_background_only = com.devicehealth.app.R.id.signal_context_menu_item_background_only
+        val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
+        val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
+        val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
     }
     object layout {
         val activity_place_picker = com.devicehealth.app.R.layout.activity_place_picker
@@ -808,6 +819,8 @@ object R {
         val chat_colors_fragment_context_menu = com.devicehealth.app.R.layout.chat_colors_fragment_context_menu
         val custom_chat_color_creator_fragment = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment
         val custom_chat_color_creator_fragment_page = com.devicehealth.app.R.layout.custom_chat_color_creator_fragment_page
+        val chat_color_selection_fragment = com.devicehealth.app.R.layout.chat_color_selection_fragment
+        val inline_query_results_popup = com.devicehealth.app.R.layout.inline_query_results_popup
     }
     object menu {
         val submit_debug_log_normal = com.devicehealth.app.R.menu.submit_debug_log_normal
@@ -1391,6 +1404,7 @@ object R {
         val CustomChatColorCreatorFragment__hue = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__hue
         val CustomChatColorCreatorFragment__saturation = com.devicehealth.app.R.string.CustomChatColorCreatorFragment__saturation
         val HelpFragment__debug_log = com.devicehealth.app.R.string.HelpFragment__debug_log
+        val SignalCheckbox_accessibility_checked_description = com.devicehealth.app.R.string.SignalCheckbox_accessibility_checked_description
     }
     object style {
         val Signal_DayNight = com.devicehealth.app.R.style.Signal_DayNight

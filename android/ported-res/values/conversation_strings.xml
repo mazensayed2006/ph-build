@@ -169,4 +169,5 @@
     <string name="ContactSupportDialog_submit_with_debug">Submit with debug log</string>
     <string name="ContactSupportDialog_submit_without_debug">Submit without debug log</string>
     <string name="HelpFragment__debug_log">Debug Log:</string>
+    <string name="SignalCheckbox_accessibility_checked_description">Ticked</string>
 </resources>
