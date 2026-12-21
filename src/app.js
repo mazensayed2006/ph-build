@@ -5301,6 +5301,7 @@ function edWait(){
   ed.open = true;
   ed.mediaKey = null; ed.kind = 'image'; ed.img = null;
   ed.rot = 0; ed.crop = 0; ed.filter = 'none'; ed.strokes = []; ed.items = []; ed.hd = false;
+  edHist = {undo: [], redo: []}; ed.brushWidth = ed.brushWidth || 0.008;
   /* Signal's editor opens with nothing armed: no tool selected, no colour row, no brush controls
      (ImageEditorToolbar.kt - the tools are toggle buttons whose selected state is the tool in use,
      and the colour bar belongs to the draw state). ours kept the last tool and the .draw class, so
@@ -5584,7 +5585,7 @@ async function edSendAll(){
 }
 /* opens the editor with any image url (used by the camera/gallery flow, and by previews) */
 window.__phOpenEditor = function(url){ try { edOpen(url, null, 'image'); } catch(e){} };
-window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null, strokeKinds: (ed.strokes || []).map(x => x.kind), lit: Array.from(document.querySelectorAll('#editor .edrb.on')).map(b => b.id)}; };
+window.__phEdDbg = function(){ return {open: ed.open, tool: ed.tool, kind: ed.kind, strokes: ed.strokes.length, items: ed.items.length, queue: edQueue.length, idx: edIdx, trim: (edQueue[edIdx] && edQueue[edIdx].trim) || null, vpStart: (typeof vpTrim !== 'undefined' ? vpTrim.start : null), vpEnd: (typeof vpTrim !== 'undefined' ? vpTrim.end : null), vpDur: (typeof vpTrim !== 'undefined' ? vpTrim.dur : null), penOn: $('#edPen') ? $('#edPen').classList.contains('on') : null, strokeKinds: (ed.strokes || []).map(x => x.kind), strokeWidths: (ed.strokes || []).map(x => Math.round((x.width || 0) * 10000) / 10000), lit: Array.from(document.querySelectorAll('#editor .edrb.on')).map(b => b.id)}; };
 window.__phEdBack = function(){ return edBack(); };
 /* Signal's back order (ImageController.kt:196-225): while a tool is up, back puts the tool away
    and the editor stays; with nothing armed, back leaves the editor */
@@ -5620,6 +5621,7 @@ function edBuildEmojiBar(){
     b.className = 'edemo';
     b.textContent = e;
     b.addEventListener('click', () => {
+      edPushHistory();
       ed.items.push({type: 'emoji', text: e, x: 0.5, y: 0.5, size: 0.16});
       edRender();
     });
@@ -5682,7 +5684,8 @@ function edBuildEmojiBar(){
     if(!ed.tool) return;
     pid = ev.pointerId;
     try { cv.setPointerCapture(pid); } catch(e){}
-    cur = {color: ed.color, width: 0.008, kind: ed.tool, points: [p]};
+    edPushHistory();      /* one snapshot per stroke, so undo takes the whole stroke back */
+    cur = {color: ed.color, width: ed.brushWidth || 0.008, kind: ed.tool, points: [p]};
     ed.strokes.push(cur);
     edRenderSoon();
   });
@@ -5789,6 +5792,50 @@ $('#edAdd') && $('#edAdd').addEventListener('click', () => {
 /* every button that arms a drawing tool, including the pen in the draw bar (#edPen2): that one is
    the pen he taps once a tool bar is open, and it was missing from this map, so arming it set the
    armed tool to null while the button still lit up - the pen that would not draw. */
+/* ---------- undo and redo, per edit ----------
+   theirs keeps an undo and a redo stack of edit commands for the session (core/model/UndoRedoStacks.java,
+   ImageController.undo/redo at ImageController.kt:415,419) and both buttons sit on the drawing
+   toolbar (ImageEditorUndoRedoButtons.kt:51,64). a snapshot here is the same thing in one value:
+   every stroke, every placed element, the rotation and the crop. */
+let edHist = {undo: [], redo: []};
+function edSnapshot(){
+  return JSON.stringify({
+    strokes: (ed.strokes || []).map(st => ({color: st.color, width: st.width, kind: st.kind, points: st.points.map(p => ({x: p.x, y: p.y}))})),
+    items: (ed.items || []).map(it => Object.assign({}, it)),
+    rot: ed.rot || 0, crop: ed.crop || 0
+  });
+}
+function edRestore(snap){
+  let v = null; try { v = JSON.parse(snap); } catch(e){ return; }
+  ed.strokes = (v.strokes || []).map(st => Object.assign({}, st, {points: st.points.map(p => ({x: p.x, y: p.y}))}));
+  ed.items = (v.items || []).map(it => Object.assign({}, it));
+  ed.rot = v.rot || 0; ed.crop = v.crop || 0;
+  try { edBuildBase(); edRender(); } catch(e){}
+  try { edHistPaint(); } catch(e){}
+}
+function edPushHistory(){
+  try {
+    edHist.undo.push(edSnapshot());
+    if(edHist.undo.length > 40) edHist.undo.shift();
+    edHist.redo.length = 0;
+  } catch(e){}
+  try { edHistPaint(); } catch(e){}
+}
+function edUndo(){
+  if(!edHist.undo.length) return;
+  edHist.redo.push(edSnapshot());
+  edRestore(edHist.undo.pop());
+}
+function edRedo(){
+  if(!edHist.redo.length) return;
+  edHist.undo.push(edSnapshot());
+  edRestore(edHist.redo.pop());
+}
+function edHistPaint(){
+  const u = $('#edUndo'), r = $('#edRedo');
+  if(u) u.classList.toggle('dim', !edHist.undo.length);
+  if(r) r.classList.toggle('dim', !edHist.redo.length);
+}
 const ED_TOOL_OF = {'#edPen': 'pen', '#edPen2': 'pen', '#edMarker': 'marker', '#edPixel': 'pixelate'};
 function edSetTool(sel){
   /* a known tool id sets the armed tool; no id clears it; an id this map does not know leaves the
@@ -5806,6 +5853,21 @@ $('#edPen').addEventListener('click', () => {
   const cb0 = $('#edCropBar'); if(cb0) cb0.classList.add('hidden');
 });
 /* draw state: the marker and the pixelate brush are real strokes, the check leaves the mode */
+$('#edUndo') && $('#edUndo').addEventListener('click', () => { edUndo(); });
+$('#edRedo') && $('#edRedo').addEventListener('click', () => { edRedo(); });
+/* clear all: every edit goes in one tap (ImageEditorClearAllButton.kt:26, ImageController.kt:423) */
+$('#edClear') && $('#edClear').addEventListener('click', () => {
+  edPushHistory();
+  ed.strokes = []; ed.items = []; ed.rot = 0; ed.crop = 0;
+  try { edBuildBase(); edRender(); } catch(e){}
+  try { edHistPaint(); } catch(e){}
+});
+/* brush width: the same control their drawing toolbar carries (BrushWidthBar.kt:45), which feeds
+   the stroke's width (ImageController.kt:498 setBrushWidthFraction) */
+$('#edWidth') && $('#edWidth').addEventListener('input', e => {
+  const v = Math.max(2, Math.min(40, parseInt(e.target.value, 10) || 8));
+  ed.brushWidth = v / 1000 * 0.75;      /* 2..40 on the slider becomes a thin..broad stroke */
+});
 $('#edDrawX') && $('#edDrawX').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edCheck') && $('#edCheck').addEventListener('click', () => { const eb = $('#editor'); if(eb) eb.classList.remove('draw'); ed.tool = null; edSetTool(null); });
 $('#edPen2') && $('#edPen2').addEventListener('click', () => { ed.tool = 'pen'; edSetTool('#edPen2'); });
@@ -5822,6 +5884,7 @@ $('#edText').addEventListener('click', () => {
   openForm(L('نص على الصورة','Text on the picture'), [{key: 't', label: L('النص','Text')}], async v => {
     const t = String(v.t || '').trim();
     if(!t) return;
+    edPushHistory();
     ed.items.push({type: 'text', text: t.slice(0, 80), x: 0.5, y: 0.5, size: 0.09, color: '#ffffff'});
     edRender();
   });

@@ -1055,3 +1055,6 @@ html[data-theme="dark"] .keywarn{background:#4A1D24;color:#FFC9CF}
 .edvid.hidden{display:none}
 .edvid .vp-stage{flex:1;min-height:0}
 .edvid #vpTrim{display:block}
+/* the drawing toolbar's undo, redo, clear and width controls */
+#editor .edrb.dim{opacity:.35}
+#editor .edwidth{width:72px;accent-color:#34B7F1;background:transparent}
