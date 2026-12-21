@@ -6,7 +6,10 @@ of those files, 3,831 lines. The other 21 are already in this tree and are not d
 named below with the path that already provides each one. Nothing here is drawn, rewritten or
 approximated: every file is byte-identical to their source.
 
-## What is here, by area
+The same module also carries `org/signal/core/models`: 18 files, 982 lines. This branch carries 16
+of those, 947 lines, as stage 2 below; the other 2 are already in this tree.
+
+## Stage 1: their `core/util` package, what is here
 
 | area | files | lines |
 | --- | --- | --- |
@@ -81,13 +84,39 @@ renaming them would change behaviour:
 Non-visible brand names that are left as theirs, the same way the earlier ports left theirs: the
 object name `SignalDispatchers`, and the log tags and thread names inside `logging/Scrubber.kt`.
 
-## What it needs that is not here
+## Stage 2: their `models` package, same module
 
-### Their `models` package, same module
-`KbsData.kt` and `PinHashUtil.kt` import `org.signal.core.models.MasterKey`. Their `core/util-jvm`
-module carries that class at `src/main/java/org/signal/core/models/MasterKey.kt`; the package is 18
-files and 982 lines, and it is outside the `org.signal.core.util` scope of this port. Nothing in
-this tree provides `MasterKey` today, so those two files do not compile without it.
+`org/signal/core/models` at `c05596c`: 18 files, 982 lines. 16 are here, 947 lines; 2 were already
+in this tree.
+
+| area | files | lines |
+| --- | --- | --- |
+| package root (`AccountEntropyPool`, `MasterKey`, `ProtocolAddressExtensions`, `ServiceId`) | 4 | 489 |
+| `backup/` (`BackupId`, `BackupKey`, `MediaId`, `MediaName`, `MediaRootBackupKey`, `MessageBackupKey`) | 6 | 284 |
+| `calls/` (`CallDataMode`) | 1 | 26 |
+| `storage/` (`KeepMessagesDuration`) | 1 | 24 |
+| `storageservice/` (`StorageCipherKey`, `StorageItemKey`, `StorageKey`, `StorageManifestKey`) | 4 | 124 |
+| **total** | **16** | **947** |
+
+Already in this tree, byte-identical to theirs, so not duplicated:
+
+| their file | already provided by |
+| --- | --- |
+| `database/DatabaseId.kt` | `android/viewer-port/org/signal/core/models/database/DatabaseId.kt` |
+| `media/SentMediaQuality.kt` | `android/editor-port/appsrc/org/signal/core/models/media/SentMediaQuality.kt` |
+
+No edits: all 16 are byte-identical to `c05596c`, every package line matches its directory, and no
+file uses `R`, a resource, `BuildConfig` or a user-facing string. Nothing in this package names
+their brand.
+
+`MasterKey` is the class `KbsData.kt` and `PinHashUtil.kt` in stage 1 import, so those two resolve
+now. `MasterKey` itself imports `org.signal.core.util.Base64`, `CryptoUtil` and `Hex` plus
+`storageservice.StorageKey`; `ServiceId` imports `org.signal.core.util.UuidUtil` and
+`org.signal.core.util.logging.Log` and `okio`; `AccountEntropyPool`, `BackupKey`,
+`MediaRootBackupKey` and `MessageBackupKey` refer to each other inside this package. Everything
+except `org.signal.libsignal` resolves in this tree.
+
+## What it needs that is not here
 
 ### Their `DeviceName` wire schema
 `crypto/DeviceNameCipher.kt` constructs and parses their protobuf message `DeviceName`, generated
@@ -96,10 +125,12 @@ The app's `wire { sourcePath { ... } }` block names six proto directories and no
 generated class does not exist yet and this file does not compile without it.
 
 ### libsignal-client
-23 imports in 6 files (`crypto/DeviceNameCipher`, `Uint64Util`, `PinHashUtil`, `KbsData`,
-`UsernameUtil`, `ExpiringProfileCredentialUtil`) come from `org.signal.libsignal` — `protocol`,
-`svr2` and `zkgroup`. No dependency in `android/app/build.gradle` provides it today; other ported
-packages already import it too, so it is a tree-wide gap, not this package's.
+29 imports in 11 files come from `org.signal.libsignal` — `protocol`, `svr2`, `zkgroup` and
+`messagebackup`. Stage 1: `crypto/DeviceNameCipher`, `Uint64Util`, `PinHashUtil`, `KbsData`,
+`UsernameUtil`, `ExpiringProfileCredentialUtil`. Stage 2: `ProtocolAddressExtensions`, `ServiceId`,
+`backup/BackupKey`, `backup/MediaRootBackupKey`, `backup/MessageBackupKey`. No dependency in
+`android/app/build.gradle` provides it today; other ported packages already import it too, so it is
+a tree-wide gap, not this package's.
 
 ### Libraries the ported files import
 `com.squareup.wire` (9 imports in 2 files; the app already applies the wire plugin),
@@ -134,7 +165,7 @@ one of the 21 files already in the tree. `logging.Log` is the only cross-package
 ## Compilation
 
 This sandbox has no Android SDK and no Gradle toolchain, so the package was not compiled. What was
-checked: all 64 files are byte-identical to their source by SHA-256; every `package` line matches
+checked: all 80 files are byte-identical to their source by SHA-256; every `package` line matches
 the directory the file sits in; no file references `R`, a resource or `BuildConfig`; no file name
 collides with a class already in this tree; and every import is accounted for above as either the
 JDK/Kotlin, a declared library, this package, or one of the gaps named in this README.
