@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -72,9 +73,17 @@ class MediaEditActivity : ComponentActivity() {
   private var state by mutableStateOf<MediaEditState?>(null)
   private var models = HashMap<Uri, EditorModel>()
 
-  private val pickMedia = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
-    if (uri != null) addMedia(uri)
-  }
+  /* Their AlbumPlus raises NavigateToGallery, and their own flow answers it with the system photo
+     picker. This is that answer. PickVisualMedia is the picker's own contract (Photos/Collections),
+     and it hands back a grant this activity can read; GetContent stays as the fallback for a phone
+     with no photo picker at all. */
+  private val pickMedia = registerForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
+  ) { uri -> if (uri != null) addMedia(uri) else reportAdd(null, "picker returned nothing") }
+
+  private val pickMediaLegacy = registerForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.GetContent()
+  ) { uri -> if (uri != null) addMedia(uri) else reportAdd(null, "legacy picker returned nothing") }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -111,7 +120,10 @@ class MediaEditActivity : ComponentActivity() {
       val current = state ?: return@setContent
 
       /* Their app wraps every screen in their theme; so does the host, so their colours resolve. */
-      SignalTheme {
+      /* OURS: their dark scheme, explicitly. This screen is a dark editor, and their theme's default
+         follows the phone's night mode - on a phone in light mode it handed the icons their light
+         scheme's onSurface (0xFF1B1B1D, near black) on our black bar. */
+      SignalTheme(isDarkMode = true) {
       /* OURS: their message pill asks the host for the text field inside it (their
          LocalAddAMessageRowTextField exists for exactly this). Their own app injects its composer's
          field; we inject one bound to this screen's state, so what he types is the caption that goes
@@ -141,6 +153,10 @@ class MediaEditActivity : ComponentActivity() {
           )
         }
       ) {
+      /* OURS: their icons tint themselves with LocalContentColor, which nothing but a Surface
+         provides - without one the value is plain black, which is exactly what he saw. Their app has
+         a Surface at the root of every screen; this is that, in their dark onSurface (0xFFE2E1E5). */
+      Surface(color = ComposeColor.Black, contentColor = MaterialTheme.colorScheme.onSurface) {
       Box(modifier = Modifier.fillMaxSize().background(ComposeColor.Black)) {
         MediaEditScreen(
           state = current,
@@ -156,26 +172,39 @@ class MediaEditActivity : ComponentActivity() {
               MediaEditScreenEvents.SaveMedia -> renderAndReturn(saveToGallery = true)
 
               is MediaEditScreenEvents.SetMediaQuality -> {
-                state = current.copy(sentMediaQuality = event.quality)
+                state = (state ?: current).copy(sentMediaQuality = event.quality)
               }
 
               is MediaEditScreenEvents.FocusedMediaChanged -> {
-                state = current.copy(focusedMedia = event.media)
+                /* the pager raises this when it settles on the added page: reading the live state here is what
+                 keeps the added picture in the selection instead of snapping back to the first one */
+                state = (state ?: current).copy(focusedMedia = event.media)
               }
 
-              is MediaEditScreenEvents.NavigateToGallery -> pickMedia.launch("image/*")
+              is MediaEditScreenEvents.NavigateToGallery -> {
+                try {
+                  pickMedia.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                      androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
+                    )
+                  )
+                } catch (e: Exception) {
+                  try { pickMediaLegacy.launch("image/*") } catch (e2: Exception) { reportAdd(null, "no picker") }
+                }
+              }
 
               is MediaEditScreenEvents.RemoveMedia -> {
-                val left = current.selectedMedia.filter { it != event.media }
+                val live = state ?: current
+                val left = live.selectedMedia.filter { it != event.media }
                 models.remove(event.media.uri)
                 if (left.isEmpty()) {
                   setResult(RESULT_CANCELED)
                   finish()
                 } else {
-                  state = current.copy(
+                  state = live.copy(
                     selectedMedia = left,
-                    focusedMedia = if (current.focusedMedia == event.media) left.first() else current.focusedMedia,
-                    editorStateMap = current.editorStateMap - event.media.uri
+                    focusedMedia = if (live.focusedMedia == event.media) left.first() else live.focusedMedia,
+                    editorStateMap = live.editorStateMap - event.media.uri
                   )
                 }
               }
@@ -192,6 +221,7 @@ class MediaEditActivity : ComponentActivity() {
       }
       }
       }
+      }
     }
   }
 
@@ -201,17 +231,31 @@ class MediaEditActivity : ComponentActivity() {
    */
   private fun addMedia(uri: Uri) {
     val current = state ?: return
-    val local = copyToCache(uri) ?: return
+    try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (ignored: Exception) {}
+    val local = copyToCache(uri)
+    if (local == null) { reportAdd(null, "copy failed"); return }
     val localUri = Uri.fromFile(local)
-    val built = OurEditorModelBuilder.forImage(localUri, Color.BLACK)
-    models[localUri] = built.model
-    val added = readMedia(localUri)
+    try {
+      val built = OurEditorModelBuilder.forImage(localUri, Color.BLACK)
+      models[localUri] = built.model
+      val added = readMedia(localUri)
 
-    state = current.copy(
-      selectedMedia = current.selectedMedia + added,
-      focusedMedia = added,
-      editorStateMap = current.editorStateMap + (localUri to EditorState.Image(built.model))
-    )
+      state = current.copy(
+        selectedMedia = current.selectedMedia + added,
+        focusedMedia = added,
+        editorStateMap = current.editorStateMap + (localUri to EditorState.Image(built.model))
+      )
+      reportAdd(state?.selectedMedia?.size ?: 0, null)
+    } catch (e: Exception) {
+      reportAdd(null, e.toString())
+    }
+  }
+
+  /* OURS, temporary: the add is the one step this host cannot prove from here, so it says out loud
+     what happened until it is known to work on his phone. */
+  private fun reportAdd(count: Int?, why: String?) {
+    val msg = if (count != null) "أضيفت — الصور: $count" else "تعذّر إضافة الصورة: $why"
+    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
   }
 
   private fun copyToCache(uri: Uri): File? {

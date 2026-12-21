@@ -540,6 +540,9 @@ public class MainActivity extends Activity {
         try {
             /* OURS: the capture path now ends on their Edit screen (MediaEditActivity), which is the
                screen they actually ship; our old EditorActivity host stays in the tree, off this path. */
+            /* OURS: the same flag the camera's launch sets. Without it onStop/onRestart fire the
+               cover, which is why a send from the editor landed him on the health page. */
+            skipReset = true;
             /* tell the page this is our own trip to an editor, exactly as the camera's launch does:
                otherwise the pause on the way out reads as him leaving and the health page covers the
                chat he came from */
@@ -1507,7 +1510,7 @@ public class MainActivity extends Activity {
            web editor, so every gallery picture ends on their Edit screen. */
         @JavascriptInterface
         public void editPhoto(final String path) {
-            runOnUiThread(new Runnable() { public void run() { openEditor(path); } });
+            runOnUiThread(new Runnable() { public void run() { skipReset = true; openEditor(path); } });
         }
 
         @JavascriptInterface

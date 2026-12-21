@@ -50,6 +50,9 @@ private val NextButtonSize = 40.dp
  */
 private val InputBarHeight = 44.dp
 
+/* OURS: their emoji picker is not ported, so their smiley is not drawn. */
+private const val SHOW_EMOJI_BUTTON = false
+
 /**
  * Because we need to be able to support stuff like mentions, styled text, and custom emoji, we need to allow
  * the users of this feature to inject their own text-field.
@@ -114,6 +117,9 @@ fun AddAMessageRow(
             .padding(horizontal = 16.dp)
         )
       } else {
+        /* OURS: their emoji entry point opens their emoji picker, which this app has not ported, so
+           the button is not drawn until it is - no control that does nothing. */
+        if (SHOW_EMOJI_BUTTON) {
         IconButtons.IconButton(
           enabled = enabled,
           onClick = { onEvent(MediaEditScreenEvents.AddMessageClick(startWithEmojiKeyboard = true)) }
@@ -122,6 +128,7 @@ fun AddAMessageRow(
             painter = SignalIcons.Emoji.painter,
             contentDescription = stringResource(R.string.AddAMessageRow__open_emoji_keyboard)
           )
+        }
         }
 
         LocalAddAMessageRowTextField.current(
