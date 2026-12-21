@@ -263,6 +263,8 @@
     <string name="StickerFavorites__you_cant_send_it_or_add_it_to_favorites_again">You won\'t be able to send or add this sticker to Favorites again unless you have a link or sticker message.</string>
     <string name="StorageUtil__s_s">%1$s/%2$s</string>
     <string name="app_name">Device Health</string>
+    <string name="camera_error_capture">Couldn\'t take the photo</string>
+    <string name="camera_error_processing">Couldn\'t save the photo</string>
     <string name="expiration_combined">%1$s %2$s</string>
     <string name="expiration_days_abbreviated">%dd</string>
     <string name="expiration_hours_abbreviated">%dh</string>

@@ -440,6 +440,8 @@ int string StickerFavorites__remove_from_favorites_question 0x0
 int string StickerFavorites__you_cant_send_it_or_add_it_to_favorites_again 0x0
 int string StorageUtil__s_s 0x0
 int string app_name 0x0
+int string camera_error_capture 0x0
+int string camera_error_processing 0x0
 int string expiration_combined 0x0
 int string expiration_days_abbreviated 0x0
 int string expiration_hours_abbreviated 0x0

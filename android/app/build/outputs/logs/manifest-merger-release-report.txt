@@ -139,7 +139,7 @@ MERGED from [io.reactivex.rxjava3:rxandroid:3.0.2] /home/sandbox/.gradle/caches/
 	xmlns:android
 		ADDED from /downloads/phone-health/android/AndroidManifest.xml:2:11-69
 	android:versionCode
-		ADDED from /downloads/phone-health/android/AndroidManifest.xml:3:5-29
+		ADDED from /downloads/phone-health/android/AndroidManifest.xml:3:5-30
 		INJECTED from /downloads/phone-health/android/AndroidManifest.xml
 uses-permission#android.permission.USE_BIOMETRIC
 ADDED from /downloads/phone-health/android/AndroidManifest.xml:5:5-71

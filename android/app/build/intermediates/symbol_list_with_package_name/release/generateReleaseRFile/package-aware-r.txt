@@ -441,6 +441,8 @@ string StickerFavorites__remove_from_favorites_question
 string StickerFavorites__you_cant_send_it_or_add_it_to_favorites_again
 string StorageUtil__s_s
 string app_name
+string camera_error_capture
+string camera_error_processing
 string expiration_combined
 string expiration_days_abbreviated
 string expiration_hours_abbreviated

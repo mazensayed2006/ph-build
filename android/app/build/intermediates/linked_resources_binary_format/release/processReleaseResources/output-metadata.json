@@ -11,8 +11,8 @@
       "type": "SINGLE",
       "filters": [],
       "attributes": [],
-      "versionCode": 99,
-      "versionName": "2.9.79",
+      "versionCode": 100,
+      "versionName": "2.9.80",
       "outputFile": "linked-resources-binary-format-release.ap_"
     }
   ],
