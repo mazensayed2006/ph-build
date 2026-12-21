@@ -101,7 +101,9 @@ is there (InputStreamExtensions, OutputStreamExtensions, WireProtoJson, stream/M
 stream/MacOutputStream, stream/LimitedInputStream, models/AccountEntropyPool, models/ServiceId,
 models/backup/BackupId, models/backup/MessageBackupKey). It is not in main yet, so this package
 still does not compile against main today. What is parked in main as `core-util-port` is their
-`core/util` Android module only, which is why the `Util` and `Log` rows are already satisfied. Two files carry the weight: `EncryptedBackupReader.kt`
+`core/util` Android module only, which is why the `Util` and `Log` rows are already satisfied.
+
+Two files carry the weight: `EncryptedBackupReader.kt`
 and `EncryptedBackupWriter.kt` between them import all of the util extensions, all three stream
 helpers, `Util`, `AccountEntropyPool`, `ServiceId.ACI`, `BackupId`, `MessageBackupKey` and both
 messagebackup classes. The three plain files (`LocalBackupMetadata`, `BackupExportWriter`,
