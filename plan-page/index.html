@@ -120,6 +120,8 @@
   .groups{display:block;direction:ltr;unicode-bidi:isolate;text-align:right;font-size:12.5px;color:#9fb0c6;margin-top:3px;line-height:2}
   .body ul{margin:6px 0 0;padding-inline-start:18px;color:#cbd6e6;font-size:15px}
   .body li{margin-bottom:4px}
+  .nw{white-space:nowrap}
+  .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:13px;color:#c9d6e8}
   .tag{display:inline-block;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:1px 7px;font-size:12.5px;color:#dbe4f0;direction:ltr;unicode-bidi:isolate}
 
   h2{font-size:16px;margin:30px 0 12px;display:flex;align-items:center;gap:8px}
@@ -170,13 +172,13 @@
 {
   "title": "خطة Phone Health",
   "subtitle": "ثمان مراحل من تصفير البورت لحد الآب النهائي",
-  "updated": "٢١ ديسمبر ٢٠٢٦",
+  "updated": "٢٢ ديسمبر ٢٠٢٦",
   "stages": [
     {
       "num": "٠",
       "name": "تصفير البورت",
       "status": "work",
-      "html": "<div class=\"kpi\"><span class=\"k\">العدد</span><span class=\"v\"><span class=\"n\">٤١٩١</span> <em>←</em> <span class=\"n\">٣٩٢١</span></span></div><ul><li>سبع وكلاء على سبع مجموعات<span class=\"groups\">conversation · settings · mediasend · contacts+db · network · backup · events</span></li><li>fix/network اتدمج ومجموعته بقت صفر.</li><li>ووكيل الدمج بيدمج واحد واحد.</li></ul>"
+      "html": "<div class=\"kpi\"><span class=\"k\">العدد</span><span class=\"v\"><span class=\"n\">٤١٩١</span> <em>←</em> <span class=\"n\">٣١٩٢</span></span></div><ul><li>خمس مجموعات اتدمجت<span class=\"groups\">network · events · backup · contacts-db · mediasend</span></li><li>الفاضل: settings <span class=\"nw\">(٧٢٧ ← ١١٣)</span> وconversation <span class=\"nw\">(١٠٢٣ ← ٨٥)</span>.</li><li>أكبر ملف فاضل: <span class=\"ltr\">ConversationFragment</span> <span class=\"nw\">(٦٠٢٠ سطر)</span>.</li><li>ووكيل الدمج بيدمج واحد واحد.</li></ul>"
     },
     {
       "num": "١",
@@ -200,13 +202,13 @@
       "num": "٤",
       "name": "سيرفر الكوبري",
       "status": "done",
-      "html": "<p>خلص واتنشر واتجرب: ٣٢/٣٢ محلي و١٥/١٥ على المنشور.</p>"
+      "html": "<p>خلص واتنشر واتجرب: ٣٢/٣٢ محلي و١٥/١٥ على المنشور.</p><p>بقى بيخدم التسجيل كامل كمان: <span class=\"ltr\">session → code → registration → whoami</span>، واتجرب ٤١/٤١ محلي و١٧/١٧ على المنشور.</p>"
     },
     {
       "num": "٥",
       "name": "رسالة واحدة من التطبيق",
       "status": "work",
-      "html": "<p>شغال دلوقتي: الاتصال بالسيرفر، والـAPI، وتوجيه <span class=\"tag\">SIGNAL_URL</span> على سيرفرنا.</p>"
+      "html": "<p>شغال دلوقتي: الاتصال بالسيرفر، والـAPI، وتوجيه <span class=\"tag\">SIGNAL_URL</span> على سيرفرنا.</p><p>ناحية التطبيق اتكتبت (الاتصال + الـAPI)، ونقطة دخول للشات اتكتبت.</p><p class=\"dim\">والباقي: ستور الحساب والمستلم.</p>"
     },
     {
       "num": "٦",
@@ -222,21 +224,30 @@
     }
   ],
   "waiting": {
-    "items": [
-      {
-        "title": "حساب جوجل لـFirebase",
-        "note": "خلص، المشروع اتعمل على حسابك من غير كارت ولا كود تحقق",
-        "when": "١١:٥٢ م",
-        "done": true
-      }
-    ]
+    "items": []
   },
   "updates": [
-    { "text": "حساب Firebase اتعمل على حسابك (مشروع phone-health-app)", "when": "١١:٥٢ م" },
-    { "text": "السيرفر اتنشر وعدّى اختبار رسالة كاملة" },
-    { "text": "إصلاح مسار مصر اتسجل" },
-    { "text": "وكيل الدمج شال ٥ تعارضات و٩ ملفات مكررة" },
-    { "text": "طريق الفيجوال اشتغل" }
+    {
+      "text": "السيرفر بقى بيخدم التسجيل كامل"
+    },
+    {
+      "text": "Firebase خلص والتحقق بخطوتين اتفعّل"
+    },
+    {
+      "text": "خمس مجموعات بورت اتدمجت"
+    },
+    {
+      "text": "السيرفر اتنشر وعدّى اختبار رسالة كاملة"
+    },
+    {
+      "text": "إصلاح مسار مصر اتسجل"
+    },
+    {
+      "text": "وكيل الدمج شال ٥ تعارضات و٩ ملفات مكررة"
+    },
+    {
+      "text": "طريق الفيجوال اشتغل"
+    }
   ]
 }
 </script>
@@ -351,6 +362,14 @@
     var openItems = items.filter(function (it) { return !it.done; });
     document.getElementById('wait-count').textContent = ar(openItems.length);
     var waitHost = document.getElementById('wait-list');
+    if (!items.length) {
+      var box = document.createElement('div');
+      box.className = 'wait';
+      box.innerHTML = '<span class="tick" aria-hidden="true">✓</span>' +
+                      '<div class="t"><p>مفيش حاجة واقفة عليك دلوقتي</p>' +
+                      '<span>حساب جوجل خلص والتحقق بخطوتين اتفعّل</span></div>';
+      waitHost.appendChild(box);
+    }
     items.forEach(function (it) {
       var box = document.createElement('div');
       box.className = 'wait';
