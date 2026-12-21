@@ -55,7 +55,6 @@ import org.signal.emoji.JumboEmoji;
 import org.signal.glide.SignalGlideCodecs;
 import org.signal.libsignal.net.ChatServiceException;
 import org.signal.libsignal.protocol.logging.SignalProtocolLoggerProvider;
-import org.signal.registration.RegistrationDependencies;
 import org.signal.remoteconfig.RemoteConfig;
 import org.signal.ringrtc.CallManager;
 import org.signal.storage.database.DatabaseSecretProvider;
@@ -118,9 +117,6 @@ import org.thoughtcrime.securesms.preferences.EditProxyActivity;
 import org.thoughtcrime.securesms.ratelimit.RateLimitUtil;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.registration.util.RegistrationUtil;
-import org.thoughtcrime.securesms.registration.v2.AppContactSupportController;
-import org.thoughtcrime.securesms.registration.v2.AppRegistrationNetworkController;
-import org.thoughtcrime.securesms.registration.v2.AppRegistrationStorageController;
 import org.thoughtcrime.securesms.ringrtc.RingRtcLogger;
 import org.thoughtcrime.securesms.service.AnalyzeDatabaseAlarmListener;
 import org.thoughtcrime.securesms.service.ArchiveCredentialRefreshListener;
@@ -456,34 +452,12 @@ public class ApplicationContext extends Application implements AppForegroundObse
     AppForegroundObserver.begin();
     ClockSkewDetector.beginObserving(this);
 
-    initializeRegistrationDependencies();
+    /* The new registration layer (org.signal.registration) is not in this app: registration happens on our
+       own screen. See CUT-LOG, "The new registration layer". */
   }
 
   private void initializeRemoteConfigDependencies() {
     RemoteConfig.initDependencies(AppRemoteConfigDependencies.INSTANCE);
-  }
-
-  private void initializeRegistrationDependencies() {
-    RegistrationDependencies.provide(
-      new RegistrationDependencies(
-        new AppRegistrationNetworkController(this, AppDependencies.getRegistrationApiV2()),
-        new AppRegistrationStorageController(this),
-        Environment.IS_LINK_AND_SYNC_AVAILABLE,
-        Environment.PHONENUMBERLESS_REGISTRATION,
-        Environment.supportsGooglePlayBilling(),
-        BuildConfig.WEBAUTHN_RP_ID,
-        null,
-        context -> {
-          context.startActivity(new Intent(context, SubmitDebugLogActivity.class));
-          return Unit.INSTANCE;
-        },
-        context -> {
-          context.startActivity(EditProxyActivity.intent(context));
-          return Unit.INSTANCE;
-        },
-        new AppContactSupportController()
-      )
-    );
   }
 
   private void initializeFirstEverAppLaunch() {

@@ -1,5 +1,7 @@
 package org.thoughtcrime.securesms;
 
+/* the new registration module is not in this app; every registration route goes to our own screen */
+
 import com.devicehealth.app.MainActivity;
 
 import android.content.BroadcastReceiver;
@@ -19,8 +21,6 @@ import org.signal.core.util.eventbus.EventBus;
 import org.signal.core.util.logging.Log;
 import org.signal.core.util.tracing.Tracer;
 import org.signal.devicetransfer.TransferStatus;
-import org.signal.registration.RegistrationActivity;
-import org.signal.registration.RegistrationRoute;
 import org.thoughtcrime.securesms.clockskew.ClockSkewActivity;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
 import org.thoughtcrime.securesms.crypto.MasterSecretUtil;
@@ -275,15 +275,15 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   private Intent getTransferOrRestoreIntent() {
-    return RegistrationActivity.createIntent(this, MainActivity.clearTop(this));
+    return NativeRegistrationActivity.intent(this);
   }
 
   private Intent getResumeRegistrationIntent() {
-    return RegistrationActivity.createIntent(this, MainActivity.clearTop(this));
+    return NativeRegistrationActivity.intent(this);
   }
 
   private Intent getResumeLinkedRegistrationIntent() {
-    return RegistrationActivity.createIntent(this, MainActivity.clearTop(this), RegistrationRoute.MessageSync.INSTANCE);
+    return NativeRegistrationActivity.intent(this);
   }
 
   private Intent getCreateProfileNameIntent() {

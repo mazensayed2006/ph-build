@@ -5,10 +5,10 @@
 
 package org.thoughtcrime.securesms.registration.ui
 
+import org.thoughtcrime.securesms.NativeRegistrationActivity
+
 import android.content.Context
 import android.content.Intent
-import org.signal.registration.RegistrationActivity
-import org.signal.registration.RegistrationRoute
 import com.devicehealth.app.MainActivity
 
 /**
@@ -18,20 +18,18 @@ object RegistrationIntents {
 
   @JvmStatic
   fun newIntentForNewRegistration(context: Context): Intent {
-    return RegistrationActivity.createIntent(context, nextIntent = MainActivity.clearTop(context))
+    return NativeRegistrationActivity.intent(context)
   }
 
   @JvmStatic
   fun newIntentForReRegistration(context: Context): Intent {
-    return RegistrationActivity.createIntent(context, nextIntent = MainActivity.clearTop(context), startFresh = true)
+    return NativeRegistrationActivity.intent(context)
   }
 
   @JvmStatic
   fun newIntentForReLinkDevice(context: Context): Intent {
-    return RegistrationActivity.createIntent(
-      context = context,
-      nextIntent = MainActivity.clearTop(context),
-      startDestination = RegistrationRoute.LinkAccount(showCreateAccount = false)
-    )
+    /* Linking a device is the new registration module's flow, and that module is not in this app. Our own
+       screen is the only registration there is. */
+    return NativeRegistrationActivity.intent(context)
   }
 }

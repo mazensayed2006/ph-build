@@ -245,3 +245,15 @@ Calls are gone, so nothing in this app creates, joins or refreshes a call link. 
 - `SignalCallManager.getCallLinkManager()` - the only place the manager was constructed. Branch removed with a note; the class is otherwise untouched.
 - `JobManagerFactories` - the job's registration line removed with a note.
 - Kept on purpose: `CallLinkRoomId`, `CallLinkCredentials`, `CallLinkState`, `ReadCallLinkResult`. `CallLinkRoomId` is a field on `Recipient` and is queried by `RecipientTable` and `CallLinkTable`; removing it would change the recipient model rather than delete a call screen.
+
+## The new registration layer
+
+Their new registration is a Compose module (`org.signal.registration.*`) whose sources are not in this checkout at all. This app registers on our own screen, so the layer goes and every route that used to open it opens ours instead.
+
+- `registration-port/org/signal/registration/screens/remotebackuprestore/RemoteBackupRestoreProgress.kt` - cut.
+- `tail-port/org/signal/registration/NetworkController.kt` - cut.
+- `registration-port/.../registration/v2/AppRegistrationStorageController.kt`, `AppRegistrationNetworkController.kt`, `AppContactSupportController.kt` - cut; they implement interfaces that only exist in the absent module.
+- `ApplicationContext.initializeRegistrationDependencies()` - removed with its call and the four imports it alone used, with a note where the call was.
+- `RegistrationIntents` - kept, and every factory now returns `NativeRegistrationActivity.intent(context)` instead of the module's activity. The four screens that call it (`UnregisteredNotifier`, `PassphraseRequiredActivity`, `Dialogs`, `AccountSettingsEntry`) are untouched.
+- `PassphraseRequiredActivity` - its three registration routes now return our activity's intent.
+- Kept: `org.signal.registration.proto.RegistrationProvisionMessage`, which is generated from `protowire/registration` and is used by the old registration package.
