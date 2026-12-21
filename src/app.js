@@ -3962,7 +3962,10 @@ async function safetyOpen(){
     }
     const myId = (state.me && state.me.username) || '';
     const peerId = r.username || (state.peer && state.peer.username) || '';
-    const n = await fingerprintOf(mine.pub, r.pub, myId, peerId);
+    /* the arguments were in the wrong order: this passed the peer's key as our identifier and our
+       username where the key belongs, so fpSide() handed a username to atob() and the screen fell
+       into its "could not work out the code" branch every time */
+    const n = await fingerprintOf(mine.pub, myId, r.pub, peerId);
     lastFp = n;
     await qrLib();
     if(box){
