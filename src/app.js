@@ -5355,14 +5355,41 @@ function edCropPlace(){
   ui.style.height = r.height + 'px';
   ui.style.right = 'auto';
   ui.style.bottom = 'auto';
+  /* the ruler sits in its own band under the media, and the button row in its own band at the
+     bottom of the screen - the layout of their crop screen: media, ruler, buttons, nothing over the
+     picture. */
+  const ruler = ui.querySelector('.cropscale');
+  if(ruler){
+    ruler.style.position = 'fixed';
+    ruler.style.left = '16px';
+    ruler.style.right = '16px';
+    ruler.style.width = 'auto';
+    ruler.style.top = (r.bottom + 12) + 'px';
+  }
+  const row = ui.querySelector('.croprow');
+  if(row){
+    row.style.position = 'fixed';
+    row.style.left = '0';
+    row.style.right = '0';
+    row.style.bottom = 'calc(14px + env(safe-area-inset-bottom, 0px))';
+    row.style.top = 'auto';
+    row.style.justifyContent = 'space-between';
+    row.style.padding = '0 18px';
+  }
+  const top = ui.querySelector('.croptop');
+  if(top){ top.style.display = 'none'; }   /* their crop screen has no undo/redo band above the media */
 }
 window.addEventListener('resize', () => { if(edCrop.on) edCropPlace(); });
 function edCropOpen(){
   edCrop.on = true;
   edCrop.undo = []; edCrop.redo = [];
-  edCrop.rect = {x: .06, y: .06, w: .88, h: .88};
+  edCrop.rect = {x: 0, y: 0, w: 1, h: 1};
   const ui = $('#cropUi'); if(ui) ui.classList.remove('hidden');
   edCropPlace();
+  /* the crop class changes the media box's own height, so the rect is measured again on the next
+     frame, once that layout has landed */
+  requestAnimationFrame(() => { try { edCropPlace(); } catch(e){} });
+  setTimeout(() => { try { edCropPlace(); } catch(e){} }, 120);
   const edb0 = $('#editor'); if(edb0) edb0.classList.add('cropmode');
   ['#edPenBar','#edEmojiBar','#edFilterBar','#edCropBar'].forEach(sel => { const x = $(sel); if(x) x.classList.add('hidden'); });
   const eb = $('#editor'); if(eb) eb.classList.remove('draw');

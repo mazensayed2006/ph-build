@@ -879,6 +879,9 @@ html[data-theme="dark"] .abar .aplay{color:#0B1220}
 #cropUi{position:fixed;inset:0;height:100dvh;z-index:70}
 #cropUi.hidden{display:none}
 #editor.cropmode .ed-bottom{display:none}
+/* the crop screen keeps two bands under the media: the rotation ruler and the button row. the media
+   box gives up that space, so nothing is drawn over the picture (their layout: media, ruler, row). */
+#editor.cropmode .edcanvas{margin-bottom:calc(160px + env(safe-area-inset-bottom, 0px))}
 .cropscale{bottom:104px}
 .croprow{bottom:32px}
 
