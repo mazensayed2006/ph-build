@@ -352,3 +352,10 @@ that `parseReleaseLocalResources` refuses to parse ("Failed to parse XML resourc
 `ported-res/values/styles.xml` breaks the merge. `ConversationContextMenuAnimation`, added the same
 way with `parent="@android:style/Animation"`, parses fine, so styles as such are not the problem.
 They stay out until someone with the build config can look at the merge.
+
+## the paid-backup purchase flow
+
+Backups here are free; nothing is sold, so the flow that sold a plan is gone.
+
+- `backup-port/.../backup/v2/ui/subscription/`: `MessageBackupsFlowFragment`, `MessageBackupsFlowViewModel`, `MessageBackupsFlowState`, `MessageBackupsTypeSelectionScreen` - removed. They were reachable only from each other, and the view model was the last place still asking `RecurringInAppPaymentRepository` for a subscription.
+- Kept: `MessageBackupsType` (the state model names it), the recovery-key screens, `BackupUpgradeAvailabilityChecker` and `GooglePlayServicesAvailability` (the storage settings read them).
