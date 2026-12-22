@@ -9,6 +9,8 @@ package org.signal.mediasend;
  * same numbers their own high-quality level uses (their MediaConfig LEVEL_3, 4096 px).
  */
 
+import java.util.List;
+
 public interface MediaConstraints {
   int getImageMaxWidth();
   int getImageMaxHeight();
@@ -37,20 +39,23 @@ public interface MediaConstraints {
   }
 
   /* OURS: their contract also reports whether this build can transcode a clip before sending it.
-     Ours cannot yet, so the trim timeline asks nothing of a converter that would not run. */
-  static boolean isVideoTranscodeAvailable() {
+     Ours cannot yet, so the trim timeline asks nothing of a converter that would not run. It is a
+     default method, not a static one: the class that answers the contract calls it unqualified. */
+  default boolean isVideoTranscodeAvailable() {
     return false;
   }
 
-  public default boolean canResize(String a0) { return false; }
+  default boolean canResize(String a0) { return false; }
 
-  public default Object getImageCompressionQualitySetting() { return null; }
+  /* The four the push constraints answer in their own types. They were Object here, which made
+     every implementor's override a different method and the whole file unbuildable. */
+  int getImageMaxSize();
 
-  public default Object getImageDimensionTargets() { return null; }
+  int[] getImageDimensionTargets();
 
-  public default Object getImageMaxSize() { return null; }
+  int getImageCompressionQualitySetting();
 
-  public default Object getVideoTranscodingSettings() { return null; }
+  List<org.thoughtcrime.securesms.video.TranscodingConfig.QualityTier> getVideoTranscodingSettings();
 
-  public default boolean isSatisfied(Object a0, Object a1, String a2, long a3) { return false; }
+  default boolean isSatisfied(Object a0, Object a1, String a2, long a3) { return false; }
 }

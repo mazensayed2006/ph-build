@@ -1,20 +1,42 @@
 package org.thoughtcrime.securesms.components;
 
+import android.content.Context;
+import android.text.Editable;
+import android.util.AttributeSet;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+
 /**
- * OURS. A stand-in for LabeledEditText, which this tree does not carry.
+ * OURS. The labelled field the phone number screens type into.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * Their version is a FrameLayout holding a hint above an EditText; this one holds the EditText and
+ * nothing else, because the hint is drawn by the screen. What matters for the build is the type:
+ * getInput() hands back the real EditText, so every listener and IME call on it is the framework's
+ * own rather than a method invented on an Object.
  */
-public class LabeledEditText {
+public class LabeledEditText extends FrameLayout {
 
-  public Object getInput() { return null; }
+  private final EditText input;
 
-  public Object getText() { return null; }
+  public LabeledEditText(Context context) {
+    this(context, null);
+  }
 
-  public void requestFocus() { }
+  public LabeledEditText(Context context, AttributeSet attrs) {
+    super(context, attrs);
+    input = new EditText(context);
+    addView(input);
+  }
 
-  public void setOnFocusChangeListener(Object a0, Object a1) { }
+  public EditText getInput() {
+    return input;
+  }
 
-  public void setText(String a0) { }
+  public Editable getText() {
+    return input.getText();
+  }
+
+  public void setText(CharSequence text) {
+    input.setText(text);
+  }
 }
