@@ -124,6 +124,7 @@ public class MainActivity extends Activity {
     static final int REQ_MULTI = 1012;
     static final int REQ_PICK = 1020;
     static final int REQ_VEDIT = 1021;
+    static final int REQ_LOGIN = 1022;
 
     WebView web;
     TextView cover;
@@ -460,6 +461,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == REQ_LOGIN) {
+            /* the native sign-in is back: it stores the token before it finishes, so the page
+               only has to take it and carry on from where it was standing */
+            jsCall("window.__phNativeLogin && window.__phNativeLogin("
+                    + JSONObject.quote(res == RESULT_OK ? "ok" : "cancel") + ");");
+            return;
+        }
         if (req == REQ_GAL) {
             if (res == RESULT_OK && data != null && data.getData() != null) {
                 android.net.Uri u = data.getData();
@@ -1217,6 +1225,35 @@ public class MainActivity extends Activity {
                 NativeAccount.startIfEnabled(MainActivity.this);
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native account screen did not start", t);
+            }
+        }
+
+        /* OURS: the hidden entry's sign-in. The page asks for the app's own screen instead of
+           painting its own form, and the screen is started for a result so the page can be told
+           when the token is in. A screen that cannot start answers 'failed' straight away, and
+           the page then puts its own form up: the web path stays the way in on any build that
+           has no native screen. */
+        @JavascriptInterface
+        public void openNativeLogin() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (!NativeLogin.start(MainActivity.this, REQ_LOGIN)) {
+                        runPage("window.__phNativeLogin && window.__phNativeLogin('failed');");
+                    }
+                }
+            });
+        }
+
+        /* The session the native screen just stored, for the page to take as its own: the page
+           cannot read what the screen wrote into another context's localStorage, and the copy it
+           pushes across this bridge (WebSession) is the one both sides agree on. Empty means
+           there is nothing to take. */
+        @JavascriptInterface
+        public String sessionToken() {
+            try {
+                return WebSession.read(MainActivity.this, NativeLogin.KEY_TOKEN);
+            } catch (Throwable t) {
+                return "";
             }
         }
 
@@ -2947,4 +2984,5 @@ public class MainActivity extends Activity {
         } catch (Exception e) {}
     }
 }
+
 
