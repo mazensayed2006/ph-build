@@ -13,7 +13,6 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.getParcelableExtraCompat
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.NavGraphHostActivity
-import org.thoughtcrime.securesms.conversation.colors.ui.ChatColorSelectionFragmentArgs
 
 /**
  * Hosts the chat wallpaper and chat color screens, for a single chat or for the global default.
@@ -27,10 +26,13 @@ class ChatWallpaperActivity : NavGraphHostActivity() {
   override fun resolveNavGraphId(): Int = R.navigation.chat_wallpaper
 
   override fun resolveStartBundle(): Bundle {
-    return ChatColorSelectionFragmentArgs.Builder()
-      .setRecipientId(intent.getParcelableExtraCompat(EXTRA_RECIPIENT_ID, RecipientId::class.java))
-      .build()
-      .toBundle()
+    /* Safe-args is not generated in this tree, so the start bundle is built by hand. The graph
+       declares exactly one argument on the start destination - recipient_id, nullable, of type
+       org.signal.core.models.recipients.RecipientId - and that is the Parcelable the intent carries.
+       When the fragment reads it with fromBundle, this is the shape it expects. */
+    return Bundle().apply {
+      putParcelable("recipient_id", intent.getParcelableExtraCompat(EXTRA_RECIPIENT_ID, RecipientId::class.java))
+    }
   }
 
   /** Launches the wallpaper screens for the given chat, or for the global default when the input is null. */
