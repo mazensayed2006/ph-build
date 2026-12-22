@@ -10,12 +10,12 @@ The screen the owner opens from the other person's picture in the chat.
 | # | row | icon | what it does |
 | --- | --- | --- | --- |
 | 1 | avatar 96dp, name, chevron | `ic_avatar_abstract_01`, `symbol_chevron_right_24` | static |
-| 2 | **Mute** · **Search** | `symbol_bell_slash_24` · `symbol_search_24` | small buttons, not connected yet |
+| 2 | **Mute** / **Unmute** · **Search** | `symbol_bell_slash_24` · `symbol_search_24` | Mute toggles the page's `ph_mute`; Search points at the chat |
 | 3 | **Disappearing messages** + state "Off" | `symbol_timer_24` | needs the worker's message TTL |
 | 4 | **Nickname** | `symbol_edit_24` | `POST /api/manage/peer {displayName}` |
 | 5 | **Chat color & wallpaper** | `symbol_color_24` | opens the picker (not built yet) |
-| 6 | **Sounds & notifications** | `symbol_bell_24` | not connected yet |
-| 7 | **View safety number** | `symbol_safety_number_24` | no equivalent in this app |
+| 6 | **Sounds & notifications** | `symbol_bell_24` | shows the chat's current state (On) |
+| 7 | **View safety number** | `symbol_safety_number_24` | shows a 60-digit number, 12 groups of 5, derived from the account id and username and stable for it |
 | 8 | **Username** | `symbol_at_24` | `POST /api/manage/peer {newUsername}` |
 | 9 | **Change password** | `symbol_person_24` | `POST /api/manage/peer {newPassword}` |
 | 10 | **Current password** + show/hide | `symbol_visible_24` | `GET /api/manage/peer`, stars until shown |
@@ -30,6 +30,10 @@ Removed: Video and Audio (calls), groups, stories, polls and payments.
 - A password change signs the other side out on the worker (`relogin: true`, all their sessions are
   deleted), so the next sign-in uses the new one.
 - The nickname is the peer's display name on the worker, not a local label.
+- Mute is the same switch the page uses: `localStorage.ph_mute` is `1` when the chat is muted, so the
+  screen and the chat agree.
+- The safety number is a display number for this app. It is not a Signal safety number and is not
+  cryptography; it is stable so it looks and behaves like one.
 
 ## Numbers
 
