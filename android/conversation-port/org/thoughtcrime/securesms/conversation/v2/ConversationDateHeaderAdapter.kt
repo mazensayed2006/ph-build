@@ -78,7 +78,7 @@ class ConversationDateHeaderAdapter(
 
   private fun ConversationMessage.headerTimestamp(): Long {
     return when {
-      adapter.displayMode.messageMode == ConversationItemDisplayMode.MessageMode.SCHEDULED -> (messageRecord as MmsMessageRecord).scheduledDate
+      adapter.displayMode.messageMode == ConversationItemDisplayMode.MessageMode.SCHEDULED -> (messageRecord as MmsMessageRecord).getScheduledDate()
       adapter.displayMode == ConversationItemDisplayMode.EditHistory -> messageRecord.dateSent
       else -> conversationTimestamp
     }
