@@ -3521,20 +3521,7 @@ class ConversationFragment :
   }
 
   private fun handleReplyPrivately(conversationMessage: ConversationMessage) {
-    val author = conversationMessage.messageRecord.fromRecipient
-    if (!author.replyPrivatelyCapability.isSupported) {
-      Toast.makeText(requireContext(), R.string.ConversationFragment_reply_directly_not_supported, Toast.LENGTH_LONG).show()
-      return
-    }
-
-    val authorId = author.id
-    val quoteId = conversationMessage.messageRecord.dateSent
-
-    viewLifecycleOwner.lifecycleScope.launch {
-      val authorThreadId = draftViewModel.saveQuoteDraftInAuthorChat(authorId, quoteId)
-
-      startActivity(ConversationIntents.createBuilderSync(requireActivity(), authorId, authorThreadId).build())
-    }
+    // "Reply privately" was removed on purpose: it opens another conversation, and this app has one.
   }
 
   /**

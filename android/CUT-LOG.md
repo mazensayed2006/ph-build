@@ -443,3 +443,16 @@ multiselect bar and the forward chip in the long-press reaction row. Both called
 - `ConversationFragment` - the `shouldShowForwardAction()` block in the selection bar is gone.
 - `ReactionMenu.kt` - the `ReactionAction.FORWARD` chip is gone. `ReactionAction.FORWARD` itself and
   the branch that handles it stay, because the enum is a type we keep and nothing reaches it now.
+
+## Seventeenth cut: "reply privately"
+
+The reaction row offered "Reply privately", which saves a quote draft in the author's chat and opens
+that conversation. This app has one chat and no chat list, so the action promises a screen that does
+not exist.
+
+- `ReactionMenu.kt` - the `shouldShowReplyPrivatelyAction()` chip is gone.
+- `ConversationFragment` - `handleReplyPrivately` is emptied with a note; the branch that reaches it
+  stays because `ReactionAction` is a type we keep.
+
+`NewConversationActivity` was checked too: nothing outside itself names it, so it has no entry point
+to remove.
