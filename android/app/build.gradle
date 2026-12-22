@@ -9,6 +9,23 @@ plugins {
     id 'com.squareup.wire' version '6.4.5'
     /* their screens navigate with the actions their navigation graphs generate */
     id 'androidx.navigation.safeargs' version '2.9.8'
+    /* reads app/google-services.json and generates the resources FirebaseApp.initializeApp needs;
+       without it FirebaseMessaging.getInstance() throws on a null default app */
+    id 'com.google.gms.google-services'
+}
+
+/* The bridge's origin is a compile-time constant in ../glue/.../BuildConfig.kt (see the comment
+   there). Nothing injects it here; this only refuses to build an APK that would have no server,
+   which is what shipped before: SIGNAL_URL was "" and the first native request failed on its own
+   assert. */
+def bridgeConfigKt = file('../glue/org/thoughtcrime/securesms/BuildConfig.kt')
+def bridgeUrlMatch = (bridgeConfigKt.text =~ /const val BRIDGE_URL = "([^"]*)"[\s\S]*?const val SIGNAL_URL = BRIDGE_URL/)
+if (!bridgeUrlMatch.find()) {
+    throw new GradleException("BuildConfig.kt: BRIDGE_URL is missing, or SIGNAL_URL does not point at it")
+}
+def bridgeOrigin = bridgeUrlMatch.group(1)
+if (!(bridgeOrigin ==~ /https:\/\/[^\/\s]+/)) {
+    throw new GradleException("BuildConfig.kt: BRIDGE_URL must be a bare https origin, got '" + bridgeOrigin + "'")
 }
 
 def vp = new Properties()
@@ -214,6 +231,12 @@ dependencies {
     /* their ContactSelectionListFragment pulls to refresh with this */
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.2.0'
     implementation 'com.google.android.gms:play-services-base:18.10.0'
+    /* FCM. bubble-port's FcmUtil.java imports FirebaseApp and FirebaseMessaging, and
+       RegistrationRepository.getFcmToken() is what puts a token in the registration body; the
+       artifact was missing, so javac would have failed on it the moment Kotlin reached zero.
+       The BOM picks the messaging version, so the two can never drift apart. */
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-messaging'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }
