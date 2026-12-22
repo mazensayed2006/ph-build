@@ -1806,6 +1806,15 @@ function show(name){
   if(!navSilent && prev && prev !== name) navStack.push(prev);
   state.screen = name;
   try { phCoverTouch(); } catch(e){}
+  /* The page's lock is never painted on a build that has the native one. The guard used to sit in
+     showPin() only, so any other path to scrPin - a restored record, a submit that failed, the
+     first frame before the bridge answered - still put the web lock on screen. Here it cannot. */
+  if(name === 'pin'){
+    try {
+      const b = nativeBridge();
+      if(b && typeof b.askPinNow === 'function'){ b.askPinNow(); return; }
+    } catch(e){}
+  }
   Object.entries(SCREENS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
   /* One health screen. The app's own health screen is the native one on this build, and the page
      used to paint its copy underneath it - two health pages for one app. When the native screen
@@ -11832,6 +11841,12 @@ function mngSvcPaint(){
 async function openManage(){
   $('#sheet').classList.add('hidden');
   $('#mngErr').classList.add('hidden');
+  /* the app's own account screen, when this build has it: the page's manage screen was the last
+     web-only one, and it is what he landed on between two native screens */
+  try {
+    const b = nativeBridge();
+    if(b && typeof b.openNativeAccount === 'function'){ b.openNativeAccount(); return; }
+  } catch(e){}
   show('manage');
   try {
     const r = await api('/api/manage/peer');
