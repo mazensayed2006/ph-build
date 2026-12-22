@@ -10,7 +10,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="AddAProfilePhotoMegaphone__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">يحتاج سيجنال إلى إذن لإظهار الصور ومقاطع الفيديو الخاصة بك.</string>
+    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">يحتاج التطبيق إلى إذن لإظهار الصور ومقاطع الفيديو الخاصة بك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="AttachmentKeyboard_allow_access">منح الصلاحية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -46,13 +46,13 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="AttachmentManager_signal_allow_storage">اسمح بالوصول إلى ملفات التخزين</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="AttachmentManager_signal_needs_storage_access">يحتاج سيجنال إلى الوصول إلى الصور ومقاطع الفيديو الخاصة بك.</string>
+    <string name="AttachmentManager_signal_needs_storage_access">يحتاج التطبيق إلى الوصول إلى الصور ومقاطع الفيديو الخاصة بك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">يحتاج سيجنال إلى إذن الوصول لجهات الاتصال من أجل إرفاق بيانات جهة الاتصال، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"جهات الاتصال\".</string>
+    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">يحتاج التطبيق إلى إذن الوصول لجهات الاتصال من أجل إرفاق بيانات جهة الاتصال، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"جهات الاتصال\".</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">يحتاج سيجنال إلى إذن الوصول إلى الموقع من أجل إرفاق الموقع، ولكن تمَّ رفضه بشكلٍ دائم. يُرجى زيارة قائمة إعدادات التطبيق ثمّ اختيار \"الأذونات\" وتفعيل \"الموقع\".</string>
+    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">يحتاج التطبيق إلى إذن الوصول إلى الموقع من أجل إرفاق الموقع، ولكن تمَّ رفضه بشكلٍ دائم. يُرجى زيارة قائمة إعدادات التطبيق ثمّ اختيار \"الأذونات\" وتفعيل \"الموقع\".</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">يحتاج سيجنال إلى إذن الوصول إلى التخزين من أجل إرفاق الصور ومقاطع الفيديو والملفّات الصوتيّة، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"سعة التخزين\".</string>
+    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">يحتاج التطبيق إلى إذن الوصول إلى التخزين من أجل إرفاق الصور ومقاطع الفيديو والملفّات الصوتيّة، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"سعة التخزين\".</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="AttachmentManager_signal_to_show_photos">لإظهار الصور ومقاطع الفيديو:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -66,7 +66,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupAlertBottomSheet__learn_more">اعرف المزيد</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BackupMediaUpsell__body">تتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من سيجنال الحفاظ على جميع وسائطك، بسعة تصل إلى 100 جيجابايت.</string>
+    <string name="BackupMediaUpsell__body">تتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من التطبيق الحفاظ على جميع وسائطك، بسعة تصل إلى 100 جيجابايت.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupMediaUpsell__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -74,7 +74,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupMediaUpsell__upgrade">ترقية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BackupMessagesUpsell__body">فعِّل النسخ الاحتياطية الآمنة في سيجنال للحفاظ على رسائلك ووسائطك.</string>
+    <string name="BackupMessagesUpsell__body">فعِّل النسخ الاحتياطية الآمنة في التطبيق للحفاظ على رسائلك ووسائطك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupMessagesUpsell__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -108,7 +108,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupStorageUpsell__upgrade">ترقية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BackupUpsellBottomSheet__body">تُتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من سيجنال حفظ جميع الوسائط المُرسَلة والمُستقبَلة، بسعة تصل إلى 100 جيجابايت. لا تخسر أي صورة أو فيديو عند حصولك على هاتف جديد أو عند إعادة تثبيت سيجنال.</string>
+    <string name="BackupUpsellBottomSheet__body">تُتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من التطبيق حفظ جميع الوسائط المُرسَلة والمُستقبَلة، بسعة تصل إلى 100 جيجابايت. لا تخسر أي صورة أو فيديو عند حصولك على هاتف جديد أو عند إعادة تثبيت التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupUpsellBottomSheet__full_text_media_backup">نسخ احتياطي كامل للرسائل النصية والوسائط</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -124,7 +124,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupUpsellBottomSheet__text_and_all_media">الرسائل النصية + كل وسائطك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BackupUpsellBottomSheet__thanks_for_supporting">شكرًا لدعمك لسيجنال</string>
+    <string name="BackupUpsellBottomSheet__thanks_for_supporting">شكرًا لدعمك لالتطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BackupUpsellBottomSheet__title">قُم بالترقية لنسخ جميع الوسائط احتياطيًا.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -142,7 +142,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_block_and_leave_s">هل ترغبُ بحظر مجموعة %1$s وتركها؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">حظر الحصول على آخر الأخبار والتحديثات من سيجنال.</string>
+    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">حظر الحصول على آخر الأخبار والتحديثات من التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_block_s">هل ترغبُ بحظر %1$s؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -158,15 +158,15 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_report_spam_and_block">الإبلاغ والحظر</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_description">سَيتم إشعار سيجنال أن هذا الشخص قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لسيجنال رؤية محتوى أي دردشات.</string>
+    <string name="BlockUnblockDialog_report_spam_description">سَيتم إشعار التطبيق أن هذا الشخص قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لالتطبيق رؤية محتوى أي دردشات.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_group_named_adder">سيتم إشعار سيجنال بأن %1$s، الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يمكن لسيجنال رؤية محتوى أي دردشات.</string>
+    <string name="BlockUnblockDialog_report_spam_group_named_adder">سيتم إشعار التطبيق بأن %1$s، الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يمكن لالتطبيق رؤية محتوى أي دردشات.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">سَيتم إشعار سيجنال بأن الشخص الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لِسيجنال رؤية محتوى أي دردشات.</string>
+    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">سَيتم إشعار التطبيق بأن الشخص الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لِالتطبيق رؤية محتوى أي دردشات.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_report_spam_title">هل ترغبُ بالإبلاغ؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">استئناف الحصول على آخر الأخبار والتحديثات من سيجنال.</string>
+    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">استئناف الحصول على آخر الأخبار والتحديثات من التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_unblock_s">هل ترغبُ برفع الحظر عن %1$s؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -176,7 +176,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates">لن تستلم بعد الآن رسائل أو تحديثات من هذه المجموعة، ولن يتمكن الأعضاء من إضافتك مرة أخرى إلى هذه المجموعة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="BubbleOptOutTooltip__description">تُعد فقاعات المحادثات ميزة في أندرويد يمكنك تشغيلها أو إيقافها لدردشات سيجنال.</string>
+    <string name="BubbleOptOutTooltip__description">تُعد فقاعات المحادثات ميزة في أندرويد يمكنك تشغيلها أو إيقافها لدردشات التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="BubbleOptOutTooltip__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -184,21 +184,21 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CallLogFragment__cant_start_call_no_longer_a_member">لم تعُد عضوًا في هذه المجموعة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_group_call">مكالمة جماعية واردة على سيجنال</string>
+    <string name="CallNotificationBuilder__incoming_signal_group_call">مكالمة جماعية واردة على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_video_call">مكالمة فيديو واردة عبر سيجنال</string>
+    <string name="CallNotificationBuilder__incoming_signal_video_call">مكالمة فيديو واردة عبر التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_voice_call">مكالمة صوتية واردة على سيجنال</string>
+    <string name="CallNotificationBuilder__incoming_signal_voice_call">مكالمة صوتية واردة على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_group_call">مكالمة جماعية جارية على سيجنال</string>
+    <string name="CallNotificationBuilder__ongoing_signal_group_call">مكالمة جماعية جارية على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_video_call">مكالمة فيديو جارية عبر سيجنال</string>
+    <string name="CallNotificationBuilder__ongoing_signal_video_call">مكالمة فيديو جارية عبر التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_voice_call">مكالمة صوتية جارية على سيجنال</string>
+    <string name="CallNotificationBuilder__ongoing_signal_voice_call">مكالمة صوتية جارية على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__open_signal">افتح تطبيق سيجنال</string>
+    <string name="CallNotificationBuilder__open_signal">افتح تطبيق التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">لن يتمكن الطرف الآخر من سماعك حتى تفتح سيجنال.</string>
+    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">لن يتمكن الطرف الآخر من سماعك حتى تفتح التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CallNotificationBuilder_connecting">جار الرّبط…</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -216,7 +216,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CensorshipCircumventionMegaphone_turn_off_censorship_circumvention">هل تريد إيقاف تجاوز الرقابة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">يمكنك الآن ربط الاتصال بخدمة سيجنال مباشرة لتجربة استخدام أفضل.</string>
+    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">يمكنك الآن ربط الاتصال بخدمة التطبيق مباشرة لتجربة استخدام أفضل.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ChatStickerConfirmation__reply_to_s">الرد على %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -226,7 +226,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CommunicationActions__dont_transfer">عدم نقل سِجل الرسائل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CommunicationActions__transfer_dialog_message">لنقل هذا الحساب إلى جهاز جديد، انقر على \"متابعة\" وامسح كود الـ QR مرّة أخرى باستخدام كاميرا سيجنال. تأكَّد من مسح كود الـ QR الصادر مباشرة من سيجنال فقط.</string>
+    <string name="CommunicationActions__transfer_dialog_message">لنقل هذا الحساب إلى جهاز جديد، انقر على \"متابعة\" وامسح كود الـ QR مرّة أخرى باستخدام كاميرا التطبيق. تأكَّد من مسح كود الـ QR الصادر مباشرة من التطبيق فقط.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CommunicationActions__transfer_dialog_title">هل ترغبُ بنقل الحساب إلى الجهاز الجديد؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -240,7 +240,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CommunicationActions_cant_join_call">تعذَّر الانضمام إلى المكالمة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="CommunicationActions_carrier_charges_may_apply">قد تُطبَّق عليك رسوم شركة الاتصال. الرقم الذي تتصل به غير مُسجَّل في سيجنال. سيتم إجراء هذه المكالمة من خلال مُشغِّل شبكة الجوال، وليس عبر الانترنت.</string>
+    <string name="CommunicationActions_carrier_charges_may_apply">قد تُطبَّق عليك رسوم شركة الاتصال. الرقم الذي تتصل به غير مُسجَّل في التطبيق. سيتم إجراء هذه المكالمة من خلال مُشغِّل شبكة الجوال، وليس عبر الانترنت.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CommunicationActions_insecure_call">مكالمة غير آمنة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -256,7 +256,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="CommunicationActions_this_is_not_a_valid_call_link">رابط المكالمة هذا غير صالح. تأكَّد من سلامة وصحة الرابط بأكمله قبل مُحاولة الانضمام.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConnectivityWarningBottomSheet_body">إعادة تشغيل جهازك قد تُساعد على حل مشكلة عدم استلام الرسائل. إذا استمرت المشكلة، تواصَل مع قسم الدعم في سيجنال.</string>
+    <string name="ConnectivityWarningBottomSheet_body">إعادة تشغيل جهازك قد تُساعد على حل مشكلة عدم استلام الرسائل. إذا استمرت المشكلة، تواصَل مع قسم الدعم في التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConnectivityWarningBottomSheet_dismiss_button">تم</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -266,11 +266,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ContactsDatabase_message_s">رسالة %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ContactsDatabase_signal_call_s">إجراء مكالمة صوتية عبر سيجنال %1$s</string>
+    <string name="ContactsDatabase_signal_call_s">إجراء مكالمة صوتية عبر التطبيق %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ContactsDatabase_signal_video_call_s">إجراء مكالمة فيديو عبر سيجنال %1$s</string>
+    <string name="ContactsDatabase_signal_video_call_s">إجراء مكالمة فيديو عبر التطبيق %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">لبدء مكالمة، اسمح لسيجنال بالوصول إلى الميكروفون.</string>
+    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">لبدء مكالمة، اسمح لالتطبيق بالوصول إلى الميكروفون.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationActivity__to_start_call">لبدء مكالمة:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -310,11 +310,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationActivity_send_message_content_description">إرسال الرسالة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">يَحتاج سيجنال إلى الوصول للميكروفون لبدء المكالمة.</string>
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">يَحتاج التطبيق إلى الوصول للميكروفون لبدء المكالمة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">يحتاج سيجنال إلى الوصول للميكروفون لتسجيل رسالة صوتية.</string>
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">يحتاج التطبيق إلى الوصول للميكروفون لتسجيل رسالة صوتية.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">يحتاج سيجنال إلى إذن الوصول إلى الميكروفون لإرسال الرسائل الصوتية، ولكن تمَّ إيقاف الإذن على نحو دائم. يُرجى الاطِّلاع على إعدادات التطبيق ثم اختيار \"الأذونات\" وتفعيل \"الميكروفون\".</string>
+    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">يحتاج التطبيق إلى إذن الوصول إلى الميكروفون لإرسال الرسائل الصوتية، ولكن تمَّ إيقاف الإذن على نحو دائم. يُرجى الاطِّلاع على إعدادات التطبيق ثم اختيار \"الأذونات\" وتفعيل \"الميكروفون\".</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationActivity_signal_to_send_audio_messages">لإرسال رسائل صوتية:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -324,7 +324,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationActivity_this_device_does_not_appear_to_support_dial_actions">هذا الجهاز لا يدعم خاصية الاتصال.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">لإرسال رسائل صوتية، اسمح لسيجنال بالوصول إلى الميكروفون.</string>
+    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">لإرسال رسائل صوتية، اسمح لالتطبيق بالوصول إلى الميكروفون.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationActivity_you_will_leave_this_group_and_it_will_be_deleted_from_all_of_your_devices">سَتغادر هذه المجموعة، ثم ستُحذَف من كل أجهزتك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -338,7 +338,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment__content_description_back_button">رجوع إلى الوراء.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">افتح تطبيق سيجنال</string>
+    <string name="ConversationFragment__content_description_launch_signal_button">افتح تطبيق التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">تمَّ الحذف لدي</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -360,7 +360,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_attachment_backfill_not_found">لم تعد هذه الوسائط متوفرة على هاتفك ويتعذَّر تنزيلها.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment_attachment_backfill_timeout">تأكد من الاتصال بالإنترنت على هذا الجهاز وهاتفك. افتح سيجنال على هاتفك، ثم حاوِل التنزيل من جديد.</string>
+    <string name="ConversationFragment_attachment_backfill_timeout">تأكد من الاتصال بالإنترنت على هذا الجهاز وهاتفك. افتح التطبيق على هاتفك، ثم حاوِل التنزيل من جديد.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_block">حظر</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -396,7 +396,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_quoted_message_not_found">لم يتم العثور على الرسالة الأصلية.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment_reply_directly_not_supported">يستخدم هذا الشخص إصدارًا من سيجنال لا يدعم الردود المباشرة.</string>
+    <string name="ConversationFragment_reply_directly_not_supported">يستخدم هذا الشخص إصدارًا من التطبيق لا يدعم الردود المباشرة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_report_spam">الإبلاغ</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -406,7 +406,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_reported_spam">تمَّ الإبلاغ</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment_reported_spam_message">تمَّ إشعار سيجنال بأن جهة الاتصال هذه قد تكون تقوم بإرسال رسائل غير مرغوب فيها. لا يُمكن لسيجنال رؤية محتوى أي دردشات.</string>
+    <string name="ConversationFragment_reported_spam_message">تمَّ إشعار التطبيق بأن جهة الاتصال هذه قد تكون تقوم بإرسال رسائل غير مرغوب فيها. لا يُمكن لالتطبيق رؤية محتوى أي دردشات.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation">ستُحذَف هذه الرسالة لأي شخص في الدردشة. سَيتمكنون من رؤية أنك قُمتَ بحذف رسالة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -424,7 +424,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment_your_safety_number_with_s_changed">تغيَّر رقم الأمان الخاص بك المُقترِن بالمُستخدِم %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">تغيَّر رقم الأمان الخاص بك المُقترِن بالمُستخدِم %1$s. يُحتَمل أن يكون هذا الشخص قد أعاد تثبيت سيجنال أو أنه غيَّر جهازه. يُرجى النقر على زر \"التحقُّق\" لتأكيد رقم اﻷمان الجديد. هذا اﻹجراء اختياري.</string>
+    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">تغيَّر رقم الأمان الخاص بك المُقترِن بالمُستخدِم %1$s. يُحتَمل أن يكون هذا الشخص قد أعاد تثبيت التطبيق أو أنه غيَّر جهازه. يُرجى النقر على زر \"التحقُّق\" لتأكيد رقم اﻷمان الجديد. هذا اﻹجراء اختياري.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationItem__join_call">الانضمام للمكالمة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -518,7 +518,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DateUtils_yesterday">الأمس</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">إرسال سجل الأخطاء على سيجنال أندرويد</string>
+    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">إرسال سجل الأخطاء على التطبيق أندرويد</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DefaultBanner__cancel">إلغاء</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -528,7 +528,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DeviceSpecificNotificationBottomSheet__continue">متابعة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">يُمكنك إيقاف تحسينات استخدام البطارية لسيجنال لضمان عدم تأخر وصول إشعارات الرسائل. انقر \"متابعة\" للاطِّلاع على الإرشادات الخاصة بالجهاز.</string>
+    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">يُمكنك إيقاف تحسينات استخدام البطارية لالتطبيق لضمان عدم تأخر وصول إشعارات الرسائل. انقر \"متابعة\" للاطِّلاع على الإرشادات الخاصة بالجهاز.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="DeviceSpecificNotificationBottomSheet__no_thanks">لا، شكرًا</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -582,7 +582,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GiftMessageView__redeeming">جارٍ استخدام الهدية…</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GiftMessageView__s_donated_to_signal_on">تبرَّعَ %1$s لسيجنال نيابة عنك</string>
+    <string name="GiftMessageView__s_donated_to_signal_on">تبرَّعَ %1$s لالتطبيق نيابة عنك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GiftMessageView__view">عرض</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -614,9 +614,9 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GroupErrors__failed_to_update_the_group_please_retry_later">فشل تحديث المجموعة. يُرجى المحاولة لاحقًا.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GroupErrors__not_announcement_capable">أحد الذين أضفتهم لا يدعم مجموعات الإعلامات ويتعيَّن عليه تحديث سيجنال.</string>
+    <string name="GroupErrors__not_announcement_capable">أحد الذين أضفتهم لا يدعم مجموعات الإعلامات ويتعيَّن عليه تحديث التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GroupErrors__not_capable">أحد الذين أضفتهم لا يدعم المجموعات الجديدة ويتعيّن عليه تحديث تطبيق سيجنال.</string>
+    <string name="GroupErrors__not_capable">أحد الذين أضفتهم لا يدعم المجموعات الجديدة ويتعيّن عليه تحديث تطبيق التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GroupErrors__the_group_was_terminated">أُغلِقت المجموعة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -664,11 +664,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_group_link_is_not_valid">رابط المجموعة غير صالح</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">لا يدعم إصدار سيجنال المُستعمَل رابط المجموعة هذا. لذا، قُم بالتحديث إلى آخر إصدار للانضمام إلى هذه المجموعة عبر رابط.</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">لا يدعم إصدار التطبيق المُستعمَل رابط المجموعة هذا. لذا، قُم بالتحديث إلى آخر إصدار للانضمام إلى هذه المجموعة عبر رابط.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">تحديث سيجنال</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">تحديث التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">قُم بتحديث سيجنال لاستخدام روابط المجموعة.</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">قُم بتحديث التطبيق لاستخدام روابط المجموعة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="GroupManagement_access_level_all_members">جميع الأعضاء</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -706,19 +706,19 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="IdentityUtil_unverified_banner_two">لم يعد التحقُّق من أرقام الأمان مع كل من %1$s و%2$s سارٍ بعد الآن.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_many">لتحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s، %2$s، و%3$s لم يعُد ساريًا، وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت سيجنال.</string>
+    <string name="IdentityUtil_unverified_dialog_many">لتحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s، %2$s، و%3$s لم يعُد ساريًا، وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_one">تغيَّر رقم اﻷمان مع %1$s والتحقُّق السابق غير سارٍ. قد يعني هذا إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيام %1$s بإعادة تثبيت سيجنال.</string>
+    <string name="IdentityUtil_unverified_dialog_one">تغيَّر رقم اﻷمان مع %1$s والتحقُّق السابق غير سارٍ. قد يعني هذا إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيام %1$s بإعادة تثبيت التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_two">التحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s و%2$s لم يعُد ساريًا. وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت سيجنال.</string>
+    <string name="IdentityUtil_unverified_dialog_two">التحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s و%2$s لم يعُد ساريًا. وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="InactivePrimary__body">لإبقاء حسابك نشِطًا، افتح سيجنال على جهازك الأساسي.</string>
+    <string name="InactivePrimary__body">لإبقاء حسابك نشِطًا، افتح التطبيق على جهازك الأساسي.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="InactivePrimary__got_it">تم</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="InactivePrimary__learn_more">اعرف المزيد</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="InactivePrimary__title">افتح تطبيق سيجنال على هاتفك</string>
+    <string name="InactivePrimary__title">افتح تطبيق التطبيق على هاتفك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="InputPanel__discard">تجاهل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -732,7 +732,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="KbsMegaphone__create_pin">إنشاء رقم التعريف الشخصي (PIN)</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">أرقام التعريف الشخصية (PINs) تجعل المعلومات المُخزَّنة في سيجنال مُشفَّرة.</string>
+    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">أرقام التعريف الشخصية (PINs) تجعل المعلومات المُخزَّنة في التطبيق مُشفَّرة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="KbsReminderDialog__forgot_pin">هل نسيت رقم التعريف الشخصي (PIN)؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -740,9 +740,9 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="KbsReminderDialog__to_help_you_memorize_your_pin">لمساعدتك على تذكر رقم التعريف الشخصي (PIN)، سنطلب منك إعادة إدخاله من حين لآخر. مع مرور الوقت سنطلبه منك مرّات أقل.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="KeyCachingService_lock">اقفِل سيجنال</string>
+    <string name="KeyCachingService_lock">اقفِل التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="KeyCachingService_passphrase_cached">سيجنال غير مُقفَل</string>
+    <string name="KeyCachingService_passphrase_cached">التطبيق غير مُقفَل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="KeyCachingService_signal_passphrase_cached">انقرللفتح.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -762,7 +762,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="LinkPreviewRepository_sticker_pack_by_s">حزمة المُلصَقات من طرف %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">استخدِم هذا الرابط للانضمام إلى مكالمة سيجنال</string>
+    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">استخدِم هذا الرابط للانضمام إلى مكالمة التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="LinkPreviewView_domain_date">%1$s . %2$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -790,11 +790,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="LocalBackupJobApi29_your_backup_file_is_too_large">لا يمكن حفظ ملف النسخة الاحتياطية في وحدة التخزين هذه لأنه كبير جدًا.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="LocalBackupJob_creating_signal_backup">‫جارٍ إنشاء نسخة احتياطية على سيجنال…</string>
+    <string name="LocalBackupJob_creating_signal_backup">‫جارٍ إنشاء نسخة احتياطية على التطبيق…</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="LocalBackupJob_verifying_signal_backup">‫جارٍ التحقُّق من النسخة الاحتياطية على سيجنال…</string>
+    <string name="LocalBackupJob_verifying_signal_backup">‫جارٍ التحقُّق من النسخة الاحتياطية على التطبيق…</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="LoggedOutNotification_you_have_been_logged_out">تمَّ تسجيل خروجك من تطبيق سيجنال على هذا الجهاز.</string>
+    <string name="LoggedOutNotification_you_have_been_logged_out">تمَّ تسجيل خروجك من تطبيق التطبيق على هذا الجهاز.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="LongMessageActivity_message_from_s">رسالة من %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -812,7 +812,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Megaphones_verify_pin">التحقُّق من رقم التعريف الشخصي (PIN)</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="Megaphones_verify_your_signal_pin">التحقُّق من ‫رقم التعريف الشخصي (PIN) على سيجنال</string>
+    <string name="Megaphones_verify_your_signal_pin">التحقُّق من ‫رقم التعريف الشخصي (PIN) على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Megaphones_well_occasionally_ask_you_to_verify_your_pin">قد نسألك أحيانًا للتحقُّق من رقم التعريف الشخصي (PIN) ليصبح بإمكانك تذكُّره.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -862,7 +862,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="MessageRetrievalService_background_connection_enabled">تمكين الاتصالات الخلفية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="MessageRetrievalService_signal">سيجنال</string>
+    <string name="MessageRetrievalService_signal">التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="MultiShareDialogs__failed_to_send_to_some_users">فشل اﻹرسال إلى بعض المُستخدِمين.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -954,7 +954,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NicknameActivity__nickname">اسم مستعار</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="NicknameActivity__nicknames_amp_notes">يَتم تخزين الأسماء المُستعارة والملاحظات لدى سيجنال وهي مُشفَّرة من طرف لطرف. تكون الأسماء المُستعارة والملاحظات مرئية لك فقط.</string>
+    <string name="NicknameActivity__nicknames_amp_notes">يَتم تخزين الأسماء المُستعارة والملاحظات لدى التطبيق وهي مُشفَّرة من طرف لطرف. تكون الأسماء المُستعارة والملاحظات مرئية لك فقط.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NicknameActivity__note">مُلاحظة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -964,11 +964,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationBarManager__cancel_call">إلغاء المكالمة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="NotificationBarManager__establishing_signal_call">بدء مكالمة سيجنال</string>
+    <string name="NotificationBarManager__establishing_signal_call">بدء مكالمة التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="NotificationBarManager__starting_signal_call_service">جارٍ بدء خدمة مكالمات سيجنال</string>
+    <string name="NotificationBarManager__starting_signal_call_service">جارٍ بدء خدمة مكالمات التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="NotificationBarManager__stopping_signal_call_service">يجري توقيف خدمة مكالمات سيجنال</string>
+    <string name="NotificationBarManager__stopping_signal_call_service">يجري توقيف خدمة مكالمات التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationChannel_additional_message_notifications">إشعارات رسائل إضافية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -984,7 +984,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationChannel_channel_messages">الرسائل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="NotificationChannel_contact_joined_signal">انضمّت جهة الاتصال إلى سيجنال</string>
+    <string name="NotificationChannel_contact_joined_signal">انضمّت جهة الاتصال إلى التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationChannel_critical_app_alerts">تنبيهات التطبيق الهامة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1018,7 +1018,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Notification_backup_storage_full">مساحة تخزين النسخ الاحتياطي ممتلئة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="Notification_youve_reached_your_backup_storage_limit">بلغتَ الحد الأقصى لمساحة تخزين النسخ الاحتياطي الخاص بك. حرِّر مساحة في تطبيق سيجنال لمتابعة نسخ الدردشات والوسائط احتياطيًا.</string>
+    <string name="Notification_youve_reached_your_backup_storage_limit">بلغتَ الحد الأقصى لمساحة تخزين النسخ الاحتياطي الخاص بك. حرِّر مساحة في تطبيق التطبيق لمتابعة نسخ الدردشات والوسائط احتياطيًا.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationsMegaphone_never_miss_a_message">عدم تفويت أي رسالة من جهات اتصالك ومجموعاتك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1028,15 +1028,15 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="NotificationsMegaphone_turn_on_notifications">هل ترغبُ بتفعيل الإشعارات؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">تنتهي اليوم صلاحية إصدار سيجنال. قُم بتثبيت النسخة الأحدث.</string>
+    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">تنتهي اليوم صلاحية إصدار التطبيق. قُم بتثبيت النسخة الأحدث.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PassphrasePromptActivity_enter_passphrase">أدخِل العبارة السرية</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PassphrasePromptActivity_invalid_passphrase_exclamation">عبارة سرية غير صحيحة!</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="PassphrasePromptActivity_signal_android_lock_screen">سيجنال أندرويد - قفل الشاشة</string>
+    <string name="PassphrasePromptActivity_signal_android_lock_screen">التطبيق أندرويد - قفل الشاشة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="PassphrasePromptActivity_unlock_signal">فتح قفل سيجنال</string>
+    <string name="PassphrasePromptActivity_unlock_signal">فتح قفل التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PaymentMessageView_s_sent_you">أرسلَ لك %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1120,11 +1120,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ProfileNameBottomSheet__group_names_on_signal">يقوم أفراد المجموعات باختيار %1$s.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ProfileNameBottomSheet__profile_names_on_signal">يتمُّ اختيار %1$s في سيجنال من طرف مالكي هذه الحسابات.</string>
+    <string name="ProfileNameBottomSheet__profile_names_on_signal">يتمُّ اختيار %1$s في التطبيق من طرف مالكي هذه الحسابات.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ProfileNameBottomSheet__signal_cant_verify">لا يمكن لسيجنال التحقُّق من الأسماء والصور.</string>
+    <string name="ProfileNameBottomSheet__signal_cant_verify">لا يمكن لالتطبيق التحقُّق من الأسماء والصور.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ProfileNameBottomSheet__signal_will_never_contact">لن يُرسِل لك سيجنال أبدًا رسالة يطلب فيها كود التسجيل أو رقم التعريف الشخصي (PIN) أو مفتاح الاستعادة الخاص بك.</string>
+    <string name="ProfileNameBottomSheet__signal_will_never_contact">لن يُرسِل لك التطبيق أبدًا رسالة يطلب فيها كود التسجيل أو رقم التعريف الشخصي (PIN) أو مفتاح الاستعادة الخاص بك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false"></string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1132,7 +1132,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PromptLogsSlowNotificationsDialog__title_connectivity_warning">قد تكون غير قادر على استلام الرسائل. هل ترغبُ بإرسال سجل الأخطاء؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="PromptLogsSlowNotificationsDialog__title_crash">واجه تطبيق سيجنال مشكلة. هل ترغبُ بإرسال سجل الأخطاء؟</string>
+    <string name="PromptLogsSlowNotificationsDialog__title_crash">واجه تطبيق التطبيق مشكلة. هل ترغبُ بإرسال سجل الأخطاء؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ProxyBottomSheetFragment_successfully_connected_to_proxy">تمَّ الاتصال بنجاح بالبروكسي.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1186,7 +1186,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ReactionsConversationView_plus">+%1$d</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="RecipientLookup_error__s_is_not_a_signal_user">ليس %1$s من مُستخدِمي سيجنال.</string>
+    <string name="RecipientLookup_error__s_is_not_a_signal_user">ليس %1$s من مُستخدِمي التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="RecipientPreferenceActivity_block">حظر</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1202,7 +1202,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Recipient_my_story">قصتي</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="Recipient_signal_call">مكالمة سيجنال</string>
+    <string name="Recipient_signal_call">مكالمة التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="Recipient_you">أنت</string>
     <!-- feature/registration/src/main/res/values-ar/strings.xml -->
@@ -1216,7 +1216,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ReregisterSignalDialog__cancel_action">إلغاء</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ReregisterSignalDialog__message">لم يعد جهازك مُسجلاً. يُرجى إعادة التسجيل للاستمرار في استخدام تطبيق سيجنال على هذا الجهاز.</string>
+    <string name="ReregisterSignalDialog__message">لم يعد جهازك مُسجلاً. يُرجى إعادة التسجيل للاستمرار في استخدام تطبيق التطبيق على هذا الجهاز.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ReregisterSignalDialog__reregister_action">إعادة التسجيل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1280,7 +1280,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ShareActivity__could_not_get_share_data_from_intent">تعذَّر الحصول على بيانات المشاركة من وسيلة التواصل.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SharedContactDetailsScreen__join_me_on_signal">انضم إليّ على سيجنال</string>
+    <string name="SharedContactDetailsScreen__join_me_on_signal">انضم إليّ على التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_add_s_to_s">هل ترغبُ بإضافة %1$s إلى \"%2$s\"؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1288,7 +1288,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_add_to_group">إضافة إلى مجموعة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SharedContactView_invite_to_signal">اُدْعُ إلى سيجنال</string>
+    <string name="SharedContactView_invite_to_signal">اُدْعُ إلى التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SharedContactView_message_button">رسالة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1326,7 +1326,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SignalPinReminders_well_remind_you_again_tomorrow">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى لاحقًا.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SingleRecipientNotificationBuilder_signal">سيجنال</string>
+    <string name="SingleRecipientNotificationBuilder_signal">التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SingleRecipientNotificationBuilder_you">أنت</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1414,7 +1414,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="StickerManagement_menu_send_pack">إرسال</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="StickerManagement_menu_send_signal_pack">إرسال عبر سيجنال</string>
+    <string name="StickerManagement_menu_send_signal_pack">إرسال عبر التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="StickerManagement_menu_share_pack">مشاركة</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1428,7 +1428,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="StickerManagement_shared_with_you_header">تمَّت مشاركتها معك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="StickerManagement_signal_artist_series_header">سلسلة فناني سيجنال</string>
+    <string name="StickerManagement_signal_artist_series_header">سلسلة فناني التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="StickerManagement_title_stickers">المُلصَقات</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1520,11 +1520,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="TurnOnNotificationsBottomSheet__turn_on_notifications">تفعيل الإشعارات</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="TurnOnSignalBackups__body">لا تُفوِّت رسالة عندما تستخدم هاتفًا جديدًا أو تعيد تثبيت سيجنال.</string>
+    <string name="TurnOnSignalBackups__body">لا تُفوِّت رسالة عندما تستخدم هاتفًا جديدًا أو تعيد تثبيت التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="TurnOnSignalBackups__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="TurnOnSignalBackups__title">فعِّل النُسخ الاحتياطية الآمنة لسيجنال</string>
+    <string name="TurnOnSignalBackups__title">فعِّل النُسخ الاحتياطية الآمنة لالتطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="TurnOnSignalBackups__toast_not_now">يُمكنك تفعيل النسخ الاحتياطية في \"الإعدادات\"</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1542,9 +1542,9 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="UnauthorizedReminder_reregister_action">أعِد تسجيل الجهاز</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">لم يعد هذا الجهاز مُرتبطًا. أعِد ربط سيجنال مع هاتفك لمواصلة المراسلة.</string>
+    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">لم يعد هذا الجهاز مُرتبطًا. أعِد ربط التطبيق مع هاتفك لمواصلة المراسلة.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">هذا الجهاز لم يَعُد مسجَّلًا.على الأغلب بسبب قيامك بتسجيل رقم هاتفك المُقترِن بسيجنال في جهازٍ مختلف.</string>
+    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">هذا الجهاز لم يَعُد مسجَّلًا.على الأغلب بسبب قيامك بتسجيل رقم هاتفك المُقترِن بالتطبيق في جهازٍ مختلف.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="UnreadReminderJob__authors_many">%1$s وآخرين</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1566,9 +1566,9 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="UpdateSignalExpiredDialog__cancel_action">إلغاء</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="UpdateSignalExpiredDialog__message">انتهت صلاحية هذا الإصدار من سيجنال. حدِّث الآن للاستمرار في استخدام تطبيق سيجنال.</string>
+    <string name="UpdateSignalExpiredDialog__message">انتهت صلاحية هذا الإصدار من التطبيق. حدِّث الآن للاستمرار في استخدام تطبيق التطبيق.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="UpdateSignalExpiredDialog__title">تحديث سيجنال</string>
+    <string name="UpdateSignalExpiredDialog__title">تحديث التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="UpdateSignalExpiredDialog__update_action">تحديث التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1582,7 +1582,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="UsernameLinkSettings_qr_result_not_found_no_username">تعذَّر العثور على هذا المُستخدِم.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="VerificationCodeRequestedBottomSheet__body_1">لا تشارِك كود التحقُّق مع أي أحد. سيجنال لن يرسل إليك رسالة يطلب فيها هذا الكود أبدًا. إذا تلقّيتَ رسالة من شخص ما يدّعي أنه سيجنال، فالأمر يتعلق بمحاولة احتيال.</string>
+    <string name="VerificationCodeRequestedBottomSheet__body_1">لا تشارِك كود التحقُّق مع أي أحد. التطبيق لن يرسل إليك رسالة يطلب فيها هذا الكود أبدًا. إذا تلقّيتَ رسالة من شخص ما يدّعي أنه التطبيق، فالأمر يتعلق بمحاولة احتيال.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="VerificationCodeRequestedBottomSheet__body_2">يمكنك تجاهل هذه الرسالة إذا طلبت الكود بنفسك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1620,7 +1620,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_for_you">قدَّم %1$s تبرُّعًا لك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">قدَّم %1$s تبرّعًا لسيجنال نيابةً عنك! أظهِر دعمك لسيجنال على حسابك الشخصي.</string>
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">قدَّم %1$s تبرّعًا لالتطبيق نيابةً عنك! أظهِر دعمك لالتطبيق على حسابك الشخصي.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ViewReceivedGiftSheet__not_now">ليس الآن</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1628,7 +1628,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ViewSentGiftBottomSheet__thanks_for_your_support">شكرًا لدعمك!</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">قدّمتَ تبرُّعًا لسيجنال نيابة عن %1$s. سَيتم منحهم خيار إظهار دعمهم على حسابهم الشخصي.</string>
+    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">قدّمتَ تبرُّعًا لالتطبيق نيابة عن %1$s. سَيتم منحهم خيار إظهار دعمهم على حسابهم الشخصي.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="VoiceNotePlayerView__dot_s">· %1$s</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1666,7 +1666,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="conversation_activity__sim_n">SIM %1$d</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="conversation_activity__type_message_push">‫رسالة سيجنال</string>
+    <string name="conversation_activity__type_message_push">‫رسالة التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="conversation_export__export_cancelled" translatable="false">Export cancelled</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1728,15 +1728,15 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="prompt_passphrase_activity__contact_support">الاتصال بالدعم</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="prompt_passphrase_activity__screen_lock_is_on">قفل الشاشة مُفعَّل وسيجنال مؤمَّن باستخدام إعدادات قفل جهازك. افتح قفل سيجنال بالطريقة نفسها التي تفتح بها قفل جهازك. قد يكون هذا باستخدام فتح القفل بالوجه أو بالبصمة أو باستخدام رقم التعريف الشخصي (PIN) أو كلمة المرور أو النمط.</string>
+    <string name="prompt_passphrase_activity__screen_lock_is_on">قفل الشاشة مُفعَّل والتطبيق مؤمَّن باستخدام إعدادات قفل جهازك. افتح قفل التطبيق بالطريقة نفسها التي تفتح بها قفل جهازك. قد يكون هذا باستخدام فتح القفل بالوجه أو بالبصمة أو باستخدام رقم التعريف الشخصي (PIN) أو كلمة المرور أو النمط.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="prompt_passphrase_activity__try_again">حاوِل مُجدَّدًا</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="prompt_passphrase_activity__unlock">فتح القفل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="prompt_passphrase_activity__unlock_signal">فتح قفل سيجنال</string>
+    <string name="prompt_passphrase_activity__unlock_signal">فتح قفل التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="reminder_header_service_outage_text">يواجه سيجنال بعض المشاكل التقنيّة حاليًا. نعمل بجد لإعادة الخدمة بأسرع وقتٍ ممكن.</string>
+    <string name="reminder_header_service_outage_text">يواجه التطبيق بعض المشاكل التقنيّة حاليًا. نعمل بجد لإعادة الخدمة بأسرع وقتٍ ممكن.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
     <!-- app/src/main/res/values-ar/strings.xml -->

@@ -8,7 +8,7 @@
 
 <string name="save">حفظ</string>
 <string name="AttachmentSaver__save_to_phone">هل ترغبُ بالحفظ في الهاتف؟</string>
-<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">يحتاج سيجنال إلى إذن الوصول إلى مساحة التخزين من أجل استخدام الذاكرة الخارجية، ولكن تمَّ إيقاف الإذن بشكلٍ دائم. يُرجى زيارة إعدادات التطبيق، وتحديد \"الأذونات\"، ثم تفعيل \"مساحة التخزين\".</string>
+<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">يحتاج التطبيق إلى إذن الوصول إلى مساحة التخزين من أجل استخدام الذاكرة الخارجية، ولكن تمَّ إيقاف الإذن بشكلٍ دائم. يُرجى زيارة إعدادات التطبيق، وتحديد \"الأذونات\"، ثم تفعيل \"مساحة التخزين\".</string>
 <string name="AttachmentSaver__unable_to_write_to_external_storage_without_permission">لا يمكن الحفظ إلى الذاكرة الخارجية بدون أذونات.</string>
 <string name="AttachmentSaver__media_no_longer_available">لم يعد ملف الوسائط هذا متوفِّرًا.</string>
 <string name="SaveAttachment_unable_to_write_to_sd_card_exclamation">تعذَّرت الإضافة إلى الذاكرة!</string>
