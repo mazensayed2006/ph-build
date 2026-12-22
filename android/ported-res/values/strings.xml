@@ -2127,4 +2127,24 @@
   <string name="AccountSettingsRepository__passkey">Passkey</string>
   <string name="HiddenContactsScreen__search">Search</string>
   <string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body_single">Your backup includes all of your text messages and your last day of media. The size will change as new media is received and old media expires.</string>
+  <!-- Ported with the profile screens. -->
+  <string name="CreateProfileActivity__profile">Profile</string>
+  <string name="CreateProfileActivity_custom_mms_group_names_and_photos_will_only_be_visible_to_you">Custom MMS group names and photos will only be visible to you.</string>
+  <string name="CreateProfileActivity_first_name_required">First name (required)</string>
+  <string name="CreateProfileActivity_group_descriptions_will_be_visible_to_members_of_this_group_and_people_who_have_been_invited">Group descriptions will be visible to members of this group and people who have been invited.</string>
+  <string name="CreateProfileActivity_last_name_optional">Last name (optional)</string>
+  <string name="CreateProfileActivity_next">Next</string>
+  <string name="CreateProfileActivity_set_avatar_description">Set avatar</string>
+  <string name="CreateProfileActivity_set_up_your_profile">Set up your profile</string>
+  <string name="ProfileCreateFragment__profiles_are_visible_to_contacts_and_people_you_message">Profiles are visible to people you message, contacts, and groups.</string>
+  <string name="ProfileCreateFragment__who_can_find_me">Who can find me by number?</string>
+  <string name="WhoCanSeeMyPhoneNumberFragment__anyone_who_has_your">Anyone who has your phone number will see you\'re on Signal and can start chats with you.</string>
+  <string name="WhoCanSeeMyPhoneNumberFragment__nobody_will_be_able">Nobody will be able to see you\'re on Signal unless you message them or have an existing chat with them.</string>
+  <string name="WhoCanSeeMyPhoneNumberFragment__who_can_find_me_by_number">Who can find me by number?</string>
+  <string name="ok">OK</string>
+  <string name="CreateProfileActivity_error_setting_profile_photo">Error setting profile photo</string>
+  <string name="CreateProfileActivity_problem_setting_profile">Problem setting profile</string>
+  <string name="EditProfileFragment__edit_group">Edit group</string>
+  <string name="EditProfileFragment__group_description">Group description</string>
+  <string name="EditProfileFragment__group_name">Group name</string>
 </resources>
