@@ -79,4 +79,6 @@
         <item name="android:windowEnterAnimation">@anim/delay_fade_in</item>
         <item name="android:windowExitAnimation">@anim/shrink_fade_out</item>
     </style>
+  <!-- Ours: the large body text style the about sheet asks for. -->
+  <style name="Signal_Text_BodyLarge" parent="TextAppearance.Material3.BodyLarge" />
 </resources>
