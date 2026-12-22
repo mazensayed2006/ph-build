@@ -456,3 +456,9 @@ not exist.
 
 `NewConversationActivity` was checked too: nothing outside itself names it, so it has no entry point
 to remove.
+
+## The sticker in a message is no longer a dead tap
+
+A sticker that was already playing called `onStickerClicked`, whose body is empty because the sticker
+preview sheet was removed. `ConversationItem.StickerClickListener` now passes that tap through to the
+message, the same way the contact card does. A stopped sticker still plays on tap.

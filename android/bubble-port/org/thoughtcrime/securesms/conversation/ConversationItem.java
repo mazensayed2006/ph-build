@@ -2969,7 +2969,9 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
         performClick();
       } else if (eventListener != null && hasSticker(messageRecord) && !stickerStub.get().playStickerIfStopped()) {
         //noinspection ConstantConditions
-        eventListener.onStickerClicked(((MmsMessageRecord) messageRecord).getSlideDeck().getStickerSlide());
+        // The sticker preview sheet was removed on purpose, so a sticker that is already playing
+        // passes the tap on to the message instead of opening nothing.
+        performClick();
       }
     }
   }
