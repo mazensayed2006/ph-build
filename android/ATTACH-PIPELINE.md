@@ -58,3 +58,31 @@ Missing on the native path, and added here in `android/java/com/devicehealth/app
   not edited here. `AttachmentProgressView` is a plain view a host can drop into a bubble.
 - Not compiled: there is no compiler on this box. The code uses only what `android/app/build.gradle`
   already declares (`org.json`, `java.net`, the platform), so it adds no dependency.
+
+## The storage change of 22 December: ciphertext on B2, keys on the phone
+
+The user's decision: media moves from R2 to Backblaze B2, and every file is sealed on the phone
+before it leaves it. What that changes here, and what it requires of the worker:
+
+**On the phone (in this package).**
+- `AttachmentSeal` is what crosses the transport: the ciphertext plus the three things that open it,
+  `algorithm` (`AES-256-GCM/ek` for the passphrase key, `AES-256-GCM/conv` for the conversation key),
+  the 12-byte `nonce` (base64url) and `plainSize`. No key is ever part of it.
+- The uploader seals first and uploads the sealed bytes only. `NoCipher` fails the send rather than
+  sending a plaintext.
+- The downloader asks for the file, gets ciphertext, opens it on the device and writes the plain
+  copy to the phone. What is stored on B2 is never written to disk here.
+- The metadata is sent with the upload (`alg`, `iv`, `plainSize` in the JSON of `up/init` and
+  `up/done`, and in `x-media-alg` / `x-media-iv` / `x-media-plain-size` for a single body) and read
+  back from the same headers on `/api/media/<key>`. If the headers are absent (a file stored before
+  they existed) the envelope inside the file supplies them: `AttachmentSeal.fromEnvelope`.
+
+**On the worker (not in this branch).** `src/api.js` still stores media in R2 (`env.MEDIA`) and
+knows nothing about B2, so this branch does not change it: the file is shared and another agent owns
+the worker. What it has to do to satisfy the contract above:
+1. An S3 client against B2's S3 endpoint, one private bucket, credentials from the environment
+   (`B2_KEY_ID`, `B2_APP_KEY`, `B2_BUCKET`, `B2_ENDPOINT`), never from the source.
+2. `POST /api/upload` and `up/done` store the body bytes unchanged and persist `alg`, `iv`,
+   `plainSize` beside the object (an object metadata header or a row keyed by the media key).
+3. `GET /api/media/<key>` returns the stored bytes unchanged with `x-media-alg`, `x-media-iv` and
+   `x-media-plain-size`, keeps `Range` support, and never decrypts anything.

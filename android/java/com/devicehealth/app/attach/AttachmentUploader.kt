@@ -91,7 +91,7 @@ class AttachmentUploader(
         }
     }
 
-    private fun upload(job: Job, sealed: ByteArray, item: OutgoingAttachment): String {
+    private fun upload(job: Job, sealed: AttachmentSeal, item: OutgoingAttachment): String {
         emit(job, UploadState.State.UPLOADING)
         return transport.upload(sealed, item.mime, item.name, { sent, total ->
             emit(job, UploadState.State.UPLOADING, sent, total)

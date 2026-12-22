@@ -43,8 +43,8 @@ class AttachmentDownloader(
             var out: File? = null
             var why: AttachmentException.Reason? = null
             try {
-                val sealed = transport.download(key, mime, { _, _ -> }, { false })
-                val plain = cipher.open(sealed) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
+                val seal = transport.download(key, mime, { _, _ -> }, { false })
+                val plain = cipher.open(seal) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
                 out = write(key, mime, plain)
                 trim()
             } catch (e: AttachmentException) {

@@ -7,27 +7,27 @@ package com.devicehealth.app.attach
  * implementation (WorkerAttachmentTransport) is here only so the pipeline can be built and exercised
  * before that file lands, and it talks to the same endpoints src/api.js declares.
  *
- * Bytes in, bytes out: sealing and opening are not this interface's job (see AttachmentCipher), and
- * neither is the message row (see MessageSink).
+ * What crosses this interface is ciphertext and its metadata, never a plaintext and never a key.
+ * The message row is not this interface's job either (see MessageSink).
  */
 interface AttachmentTransport {
 
-    /** uploads [bytes] and returns the media key the worker stored them under ("m/...."). */
+    /** uploads [seal] and returns the media key the worker stored it under ("m/...."). */
     fun upload(
-        bytes: ByteArray,
+        seal: AttachmentSeal,
         mime: String,
         name: String,
         onProgress: (sent: Long, total: Long) -> Unit,
         isCancelled: () -> Boolean
     ): String
 
-    /** reads one stored file back. */
+    /** reads one stored file back as ciphertext, with the metadata that opens it. */
     fun download(
         key: String,
         mime: String?,
         onProgress: (got: Long, total: Long) -> Unit,
         isCancelled: () -> Boolean
-    ): ByteArray
+    ): AttachmentSeal
 }
 
 /** what went wrong, in words a screen can show and a retry can act on. */
