@@ -4,11 +4,21 @@
      CF_TOKEN_FILE=/home/sandbox/.vault/cloudflare-deploy-token-70d9d4/password \
      TURSO_URL=https://<db>-<org>.turso.io \
      TURSO_TOKEN_FILE=/path/to/turso-token \
+     FCM_PRIVATE_KEY_FILE=/path/to/service-account.json \
      node bridge/deploy.mjs
 
    Deploys to its OWN worker (phone-health-bridge). The web app's worker (phone-health-preview)
    is never touched: the disguise keeps serving exactly the code it serves today.
    Secrets are read from files and never printed.
+
+   Firebase is optional: point FCM_PRIVATE_KEY_FILE at the service-account JSON exactly as the
+   Firebase console downloads it, and project_id / client_email are read out of that same file when
+   the env vars are not set; only private_key is uploaded. A file that already holds just the PEM
+   private key still works.
+
+   Turso is optional too: with no TURSO_URL or no readable TURSO_TOKEN_FILE the worker is still
+   uploaded and the existing TURSO_URL / TURSO_TOKEN secrets are left exactly as they are, instead
+   of being overwritten with nothing.
 */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,9 +41,17 @@ const FCM_PRIVATE_KEY_FILE = process.env.FCM_PRIVATE_KEY_FILE || '';
 
 const CF = fs.readFileSync(CF_FILE, 'utf8').trim();
 if (!CF) throw new Error('cloudflare token file is empty');
-if (!TURSO_URL) throw new Error('TURSO_URL is required');
-const TURSO = TURSO_TOKEN_FILE ? fs.readFileSync(TURSO_TOKEN_FILE, 'utf8').trim() : '';
-if (!TURSO) throw new Error('TURSO_TOKEN_FILE is required');
+
+/* Turso: a missing or unreadable token file must never overwrite a working secret with nothing. */
+let TURSO = '';
+if (!TURSO_URL) {
+  console.log('turso: TURSO_URL unset - TURSO_URL/TURSO_TOKEN are left as they are');
+} else if (!TURSO_TOKEN_FILE) {
+  console.log('turso: TURSO_TOKEN_FILE unset - TURSO_URL/TURSO_TOKEN are left as they are');
+} else {
+  try { TURSO = fs.readFileSync(TURSO_TOKEN_FILE, 'utf8').trim(); } catch (e) { TURSO = ''; }
+  if (!TURSO) console.log('turso: TURSO_TOKEN_FILE is missing or empty - TURSO_URL/TURSO_TOKEN are left as they are');
+}
 
 const source = fs.readFileSync(path.join(ROOT, 'src/bridge.js'), 'utf8');
 const metadata = {
@@ -54,14 +72,33 @@ console.log('upload:', up.status, JSON.stringify({ ok: upJson.success, id: upJso
 if (!upJson.success) process.exit(1);
 
 /* 2. secrets the worker reads at runtime */
-const secrets = [['TURSO_URL', TURSO_URL], ['TURSO_TOKEN', TURSO]];
-if (FCM_PROJECT_ID && FCM_CLIENT_EMAIL && FCM_PRIVATE_KEY_FILE) {
-  const pem = fs.readFileSync(FCM_PRIVATE_KEY_FILE, 'utf8').trim();
-  if (!pem) throw new Error('FCM private key file is empty');
-  secrets.push(['FCM_PROJECT_ID', FCM_PROJECT_ID], ['FCM_CLIENT_EMAIL', FCM_CLIENT_EMAIL], ['FCM_PRIVATE_KEY', pem]);
-} else {
-  console.log('firebase: not configured (FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY_FILE unset) - no push will be sent');
+const secrets = [];
+if (TURSO) secrets.push(['TURSO_URL', TURSO_URL], ['TURSO_TOKEN', TURSO]);
+
+/* Firebase: accept the whole service-account JSON the console downloads, or a bare PEM file. */
+let fcmProject = FCM_PROJECT_ID, fcmEmail = FCM_CLIENT_EMAIL, fcmPem = '';
+if (FCM_PRIVATE_KEY_FILE) {
+  let raw = '';
+  try { raw = fs.readFileSync(FCM_PRIVATE_KEY_FILE, 'utf8').trim(); } catch (e) { raw = ''; }
+  if (!raw) throw new Error('FCM private key file is missing or empty: ' + FCM_PRIVATE_KEY_FILE);
+  let parsed = null;
+  try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+  if (parsed && typeof parsed === 'object' && parsed.private_key) {
+    fcmPem = String(parsed.private_key).trim();
+    if (!fcmProject) fcmProject = String(parsed.project_id || '').trim();
+    if (!fcmEmail) fcmEmail = String(parsed.client_email || '').trim();
+  } else {
+    fcmPem = raw;
+  }
 }
+if (fcmPem && fcmProject && fcmEmail) {
+  secrets.push(['FCM_PROJECT_ID', fcmProject], ['FCM_CLIENT_EMAIL', fcmEmail], ['FCM_PRIVATE_KEY', fcmPem]);
+} else if (FCM_PRIVATE_KEY_FILE) {
+  console.log('firebase: incomplete - a private key plus project_id and client_email are needed (env vars or the JSON file); FCM secrets not set');
+} else {
+  console.log('firebase: not configured (FCM_PRIVATE_KEY_FILE unset) - no push will be sent');
+}
+if (!secrets.length) console.log('secrets: nothing to set; the worker keeps the ones it already has');
 for (const [nm, val] of secrets) {
   const r = await fetch(`${API}/accounts/${ACC}/workers/scripts/${NAME}/secrets`, {
     method: 'PUT',
