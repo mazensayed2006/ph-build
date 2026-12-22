@@ -1317,6 +1317,22 @@ $('#batteryCard').addEventListener('click', () => {
   }
 });
 
+/* ---------- native chat host: the switch, off until the host is ready ----------
+   true  = the five taps open the native conversation (com.devicehealth.app.ConversationHostActivity)
+   false = they open the web chat, exactly as today.
+   The PIN gate is not touched by this: the native host is only started from openChat(), which the
+   page reaches after the unlock, so the lock still stands in front of the chat either way. If the
+   build has no native host (an older APK), openNativeChat() says so and the web chat opens. */
+const NATIVE_CHAT = false;
+
+function openNativeChat(){
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.openNativeChat === 'function'){ b.openNativeChat(); return true; }
+  } catch(e){}
+  return false;
+}
+
 function meCached(){
   try { const o = JSON.parse(localStorage.getItem('ph_me') || 'null'); return (o && o.user) ? o : null; } catch(e){ return null; }
 }
@@ -2089,6 +2105,9 @@ function phDiagRestored(branch, cov){
   }, 700);
 }
 function openChat(){
+  /* the native conversation replaces this page's chat when the switch is on and this build has the
+     host; the return value is false when there is no host, so the web chat still opens */
+  if(NATIVE_CHAT && openNativeChat()) return;
   /* a fresh open lands at the newest message. this is the one place it is decided, so a repaint
      that arrives while the list is still being filled can never leave him at the top of the thread -
      which is what a cold start did: the list was painted, the scroll event saw the top as "scrolled
