@@ -37,7 +37,10 @@ import org.json.JSONObject;
  * Every size and colour comes from their own components; NATIVE-ACCOUNT.md names the source of each
  * number. The font is the device default.
  *
- * Not wired in: NativeAccount.ENABLED is false and nothing in the manifest or navigation points here.
+ * Retired: the page's account block opens NativeProfileActivity now, and nothing else reaches this.
+ * It stays in the tree for one case - a page deployed before that screen existed still asks for it
+ * through NativeAccount.ENABLED and MainActivity's openNativeAccount() bridge. Its passkey row has
+ * moved to NativeProfileActivity; this copy is left as it was.
  */
 public class NativeAccountActivity extends Activity {
 

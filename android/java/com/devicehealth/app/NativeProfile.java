@@ -23,12 +23,13 @@ import java.net.URLEncoder;
    /api/account/avatar, /api/upload and /api/logout. The token it sends is the one the page keeps
    in its own localStorage under 'ph_t' - nothing new is stored, and no password is written.
 
-   Nothing here runs yet: NativeProfile.ENABLED is false, nothing calls startIfEnabled(), and
-   NativeProfileActivity is not declared in AndroidManifest.xml. */
+   The page's settings sheet opens it from its own "إدارة الحساب" row (MainActivity's
+   openNativeProfile bridge, src/app.js), and NativeProfileActivity is declared in
+   AndroidManifest.xml. See android/NATIVE-PROFILE.md. */
 final class NativeProfile {
 
-    /* the screen is off until someone wires it in */
-    static final boolean ENABLED = false;
+    /* the switch the page's row reads: off leaves the row out and the call a no-op */
+    static final boolean ENABLED = true;
 
     static void startIfEnabled(Activity from) {
         if (!ENABLED || from == null) return;

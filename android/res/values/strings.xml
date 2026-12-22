@@ -124,6 +124,9 @@
   <string name="native_profile_network">Could not connect</string>
   <string name="native_profile_picture_saved">Profile picture updated</string>
   <string name="native_profile_picture_failed">Could not change the picture</string>
+  <string name="native_profile_picture_confirm">Use this picture?</string>
+  <string name="native_profile_picture_use">Use</string>
+  <string name="native_profile_picture_uploading">Uploading the picture…</string>
   <string name="native_settings_title">Settings</string>
   <string name="native_settings_back">Back</string>
   <string name="native_settings_version_short">1.4.2</string>

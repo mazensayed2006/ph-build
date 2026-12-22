@@ -120,6 +120,9 @@
   <string name="native_profile_network">تعذّر الاتصال</string>
   <string name="native_profile_picture_saved">اتغيرت صورة البروفايل</string>
   <string name="native_profile_picture_failed">تعذّر تغيير الصورة</string>
+  <string name="native_profile_picture_confirm">أستخدم الصورة دي؟</string>
+  <string name="native_profile_picture_use">استخدم</string>
+  <string name="native_profile_picture_uploading">بيترفع الصورة…</string>
   <string name="native_settings_title">الإعدادات</string>
   <string name="native_settings_back">رجوع</string>
   <string name="native_settings_version_short">1.4.2</string>

@@ -2386,6 +2386,22 @@ function paintPeerAvatar(){
   paintAvatar($('#mngAv'), key, letter);
   paintNames();
 }
+/* The native account screen edits the account this page is showing. Every time the sheet opens,
+   the account block reads the worker again, so a name or a picture changed in there is the one he
+   sees here. A session that ended in there answers 401, and the page signs out the way it does
+   everywhere else. */
+async function phAccountRefresh(){
+  if(!state.token) return;
+  try {
+    const r = await api('/api/me');
+    state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+    state.myAvatar = r.avatar || null;
+    meSave(r);
+    paintMyAvatar(); paintPeerAvatar();
+    const n = state.me ? (state.me.displayName || '') + (state.me.username ? ' · ' + state.me.username : '') : '';
+    const el = $('#sheetUser'); if(el) el.textContent = n || '—';
+  } catch(e){ /* no connection leaves the block as it was; a 401 has already signed the page out */ }
+}
 function paintNames(){
   const mine = (state.me && (state.me.displayName || state.me.username)) || '';
   const theirs = (state.peer && (state.peer.displayName || state.peer.username)) || '';
@@ -2842,19 +2858,24 @@ $('#chatMenu').addEventListener('click', () => {
   $('#sheet').classList.remove('hidden');
   try { dashEntryPaint(); } catch(e){}
   try { bioRefresh(); bioRow(); } catch(e){}
+  try { phAccountRefresh(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
-/* the linked-account row opens the app's own account screen. The page has painted this row itself
-   until now; the native screen is the one that will replace it. The avatar inside the row keeps
-   its own job (choosing a picture), so a tap that started there is left alone. */
+/* The account block opens the app's own account screen: the picture, the name, the username, the
+   password, the passkey and the sign-out. The page has painted this block itself until now. The
+   avatar inside it keeps its own job (choosing a picture), so a tap that started there is left
+   alone. A build from before this screen existed answers openNativeAccount instead, so the block
+   is never a dead tap while the page and the APK are out of step. */
 $('#acctRow') && $('#acctRow').addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('#sheetAvatar, #avBadge')) return;
   try {
-    if (window.PhoneHealthBridge && PhoneHealthBridge.openNativeAccount) {
+    const b = window.PhoneHealthBridge;
+    const open = b && (b.openNativeProfile || b.openNativeAccount);
+    if (open) {
       $('#sheet').classList.add('hidden');
-      PhoneHealthBridge.openNativeAccount();
+      open.call(b);
     }
-  } catch (err) { /* a browser has no bridge: the row stays as it was */ }
+  } catch (err) { /* a browser has no bridge: the block stays as it was */ }
 });
 $('#sheetAvatar').addEventListener('click', pickAvatar);
 if($('#avBadge')) $('#avBadge').addEventListener('click', pickAvatar);
