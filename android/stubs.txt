@@ -49,3 +49,5 @@ org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinBottomS
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinUpdateRequiredBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/joining/GroupJoinUpdateRequiredBottomSheetDialogFragment.java
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.requesting.RequestingMembersFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/requesting/RequestingMembersFragment.java
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.invited.PendingMemberInvitesFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/invited/PendingMemberInvitesFragment.java
+org.thoughtcrime.securesms.ringrtc.RingRtcLogger                      bubble-port/org/thoughtcrime/securesms/ringrtc/RingRtcLogger.java
+org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity         bubble-port/org/thoughtcrime/securesms/stories/viewer/StoryViewerActivity.java
