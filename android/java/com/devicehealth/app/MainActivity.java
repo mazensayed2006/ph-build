@@ -1220,6 +1220,13 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The settings sheet's own account screen: the account block, the picture, the name, the
+           username, the password and the sign-out, drawn by the app. Same shape as the row above. */
+        @JavascriptInterface
+        public void openNativeProfile() {
+            NativeProfile.startIfEnabled(MainActivity.this);
+        }
+
         /* OURS: the passkey row on the account screen. The page has painted that row with a software
            key of its own until now (WebCrypto, then POST /api/passkey); a passkey is the Credential
            Manager's, and the routes it talks to live on the bridge, so every call is made here and

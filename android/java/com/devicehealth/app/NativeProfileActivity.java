@@ -38,8 +38,9 @@ import java.io.InputStream;
    sheet (src/index.html lines 501-521, src/app.js lines 10581-10626 and 1705-1709), against the
    worker's account routes.
 
-   It is NOT wired in: NativeProfile.ENABLED is false, this activity is not in AndroidManifest.xml
-   and nothing navigates here. See android/NATIVE-PROFILE.md.
+   It is the screen the page's settings sheet opens from its own "إدارة الحساب" row: MainActivity's
+   openNativeProfile bridge calls NativeProfile.startIfEnabled(), and this activity is declared in
+   AndroidManifest.xml. See android/NATIVE-PROFILE.md.
 
    The look is the app's own (the green #03CF78, rounded rows, light and dark), the words are the
    page's. Nothing here changes how the app behaves around it: no window flags, so screenshots keep
@@ -402,8 +403,10 @@ public class NativeProfileActivity extends Activity {
 
     private void pickPicture() {
         try {
-            Intent pick = new Intent(Intent.ACTION_PICK, android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-            pick.setType("image/*");
+            /* the collection and the type go on together: setType() after a data URI clears the URI,
+               and an ACTION_PICK with no collection is not the gallery's own picker */
+            Intent pick = new Intent(Intent.ACTION_PICK);
+            pick.setDataAndType(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
             startActivityForResult(Intent.createChooser(pick, ""), REQ_PICK);
         } catch (Exception e) {
             try {
@@ -426,7 +429,43 @@ public class NativeProfileActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 final byte[] jpeg = squareJpeg(u);
-                NativeProfile.Result up = jpeg == null ? null : NativeProfile.upload(token, jpeg, "avatar.jpg");
+                runOnUiThread(new Runnable() {
+                    public void run() { askPicture(jpeg); }
+                });
+            }
+        }).start();
+    }
+
+    /* The square that would go up, shown before it goes. The page lets him drag and zoom the crop;
+       this takes the middle of the picture, so the one thing it must not do is upload a frame he
+       never saw - a face cut off by the middle of a full-length photo is not a picture he chose. */
+    private void askPicture(final byte[] jpeg) {
+        if (isFinishing()) return;
+        if (jpeg == null) { toast(R.string.native_profile_picture_failed); return; }
+        final Bitmap bm = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+        if (bm == null) { toast(R.string.native_profile_picture_failed); return; }
+        ImageView preview = new ImageView(this);
+        preview.setImageBitmap(bm);
+        preview.setAdjustViewBounds(true);
+        int pad = dp(16);
+        preview.setPadding(pad, pad, pad, pad);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.native_profile_picture_confirm)
+                .setView(preview)
+                .setPositiveButton(R.string.native_profile_picture_use, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { sendPicture(jpeg); }
+                })
+                .setNegativeButton(R.string.native_profile_cancel, null)
+                .show();
+    }
+
+    /* the page's own two steps (src/app.js lines 2444-2446): the bytes up plain, then the key onto
+       the account. Nothing here is sealed - a profile picture is the one file everybody may see. */
+    private void sendPicture(final byte[] jpeg) {
+        toast(R.string.native_profile_picture_uploading);
+        new Thread(new Runnable() {
+            public void run() {
+                NativeProfile.Result up = NativeProfile.upload(token, jpeg, "avatar.jpg");
                 final String key = (up != null && up.kind == NativeProfile.OK && up.json != null) ? up.json.optString("key", "") : "";
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
                 runOnUiThread(new Runnable() {

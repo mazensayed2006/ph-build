@@ -2368,6 +2368,22 @@ function paintPeerAvatar(){
   paintAvatar($('#mngAv'), key, letter);
   paintNames();
 }
+/* The native account screen edits the account this page is showing. Every time the sheet opens,
+   the account block reads the worker again, so a name or a picture changed in there is the one he
+   sees here. A session that ended in there answers 401, and the page signs out the way it does
+   everywhere else. */
+async function phAccountRefresh(){
+  if(!state.token) return;
+  try {
+    const r = await api('/api/me');
+    state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+    state.myAvatar = r.avatar || null;
+    meSave(r);
+    paintMyAvatar(); paintPeerAvatar();
+    const n = state.me ? (state.me.displayName || '') + (state.me.username ? ' · ' + state.me.username : '') : '';
+    const el = $('#sheetUser'); if(el) el.textContent = n || '—';
+  } catch(e){ /* no connection leaves the block as it was; a 401 has already signed the page out */ }
+}
 function paintNames(){
   const mine = (state.me && (state.me.displayName || state.me.username)) || '';
   const theirs = (state.peer && (state.peer.displayName || state.peer.username)) || '';
@@ -2824,6 +2840,7 @@ $('#chatMenu').addEventListener('click', () => {
   $('#sheet').classList.remove('hidden');
   try { dashEntryPaint(); } catch(e){}
   try { bioRefresh(); bioRow(); } catch(e){}
+  try { phAccountRefresh(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
 /* the linked-account row opens the app's own account screen. The page has painted this row itself
@@ -2840,6 +2857,17 @@ $('#acctRow') && $('#acctRow').addEventListener('click', (e) => {
 });
 $('#sheetAvatar').addEventListener('click', pickAvatar);
 if($('#avBadge')) $('#avBadge').addEventListener('click', pickAvatar);
+/* the account screen the app draws itself, on its own row. A build without it (the browser, an
+   older APK) keeps the row out of the sheet instead of leaving a row that does nothing. */
+(function(){
+  const row = $('#acctManageRow'); if(!row) return;
+  const b = window.PhoneHealthBridge;
+  if(!(b && typeof b.openNativeProfile === 'function')) return;
+  row.classList.remove('hidden');
+  row.addEventListener('click', () => {
+    try { $('#sheet').classList.add('hidden'); b.openNativeProfile(); } catch(e){}
+  });
+})();
 $('#profAv').addEventListener('click', () => {
   const key = state.peer && state.peer.avatar;
   if(key){ openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true}); return; }

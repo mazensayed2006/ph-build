@@ -1,9 +1,10 @@
 # Native account screen
 
 `NativeProfileActivity` is the account block and the four rows of the page's settings sheet, native:
-the picture, the display name, the username, the password, and sign out. It is written and it is
-**off**: `NativeProfile.ENABLED` is `false`, nothing calls `startIfEnabled()`, and the activity is
-not declared in `AndroidManifest.xml`. Nothing in the running app can reach it.
+the picture, the display name, the username, the password, and sign out. It is **on**: the page's
+settings sheet opens it from its own row (`#acctManageRow`, `إدارة الحساب`), which reaches the app
+through `MainActivity`'s `openNativeProfile` bridge; `NativeProfile.ENABLED` is `true` and the
+activity is declared in `AndroidManifest.xml`.
 
 It reads the session the page already has and writes nothing of its own: the password is never
 stored, and the only thing this screen ever removes is the session the page itself owns.
@@ -30,10 +31,19 @@ shows that text as it comes.
 
 ## What is stored, and where
 
-Nothing new. The screen reads the token the page keeps in this app's WebView `localStorage` under
-`ph_t` (`src/app.js` line 82) and signs out by removing `ph_t` and `ph_last`, which is exactly what
-the page's `logoutLocal()` does (`src/app.js` lines 1697-1701). It also stops `WatchService`, the
-same thing the page's `stopWatch` bridge call does. The password never leaves the request body.
+Nothing new. The screen reads the session from the copy of the page's own keys that the page pushes
+across the bridge: the page owns `ph_t` in its WebView `localStorage` and mirrors every write of it
+through `PhoneHealthBridge.pref()` (`src/app.js` lines 1206-1220) into `WebSession`
+(`MainActivity.pref` -> `WebSession.write`), and `NativeProfile.token()` is `WebSession.read(ph_t)`.
+That is the same value the page signs in with, not a second session and not a second store. The
+copy is refreshed on every write and pushed once at page load, so a session that predates this
+build is in the mirror too; a token the worker has already dropped answers 401 here and the screen
+clears the copy.
+
+Sign-out removes `ph_t` and `ph_last` from that copy, which is what the page's `logoutLocal()` does
+to its own store (`src/app.js` lines 1697-1701), and stops `WatchService` the way the page's
+`stopWatch` bridge call does. The page's in-memory session is dropped by the page itself: its next
+request answers 401 and it signs out there. The password never leaves the request body.
 
 ## The look
 
@@ -43,20 +53,31 @@ out, rounded fields inside the edit dialogs, and a light/dark pair that follows 
 (read in code, so no theme and no manifest change). No window flags are set, so screenshots keep
 working; back just closes the screen and lands on the chat underneath.
 
-The picture is picked with the stock gallery (`ACTION_PICK` on MediaStore, the same picker
-`MainActivity.pickFromGallery` opens) and cut to the middle square at 256px, JPEG quality 88 - the
-same size and quality the page writes. The page lets you drag the crop; this does not.
+The picture is picked with the stock gallery (`ACTION_PICK` on MediaStore with the collection and
+the type set together, the same picker `MainActivity.pickFromGallery` opens) and cut to the middle
+square at 256px, JPEG quality 88 - the same size and quality the page writes. The page lets you
+drag and zoom the crop; this takes the middle of the picture, so it shows the square it would
+upload and waits for a yes (`native_profile_picture_confirm`) before a byte leaves the phone.
 
-## Turning it on
+## How it is wired in
 
-1. `NativeProfile.ENABLED = true`.
-2. Add to `AndroidManifest.xml`, inside `<application>`:
-   `<activity android:name=".NativeProfileActivity" android:exported="false" android:theme="@style/AppTheme"/>`
-3. Open it where the settings belong, e.g. `NativeProfile.startIfEnabled(this)`.
+1. `NativeProfile.ENABLED = true` (`NativeProfile.java`).
+2. `NativeProfileActivity` is declared in `AndroidManifest.xml`, `exported="false"`, portrait.
+3. `MainActivity`'s bridge has one method, `openNativeProfile()`, whose one line calls
+   `NativeProfile.startIfEnabled(MainActivity.this)` - the same shape as `openNativeAccount()`.
+4. The page's settings sheet carries the row: `#acctManageRow` in `src/index.html`, wired in
+   `src/app.js` next to the linked-account row. The row is `hidden` in the markup and only shown
+   when `PhoneHealthBridge.openNativeProfile` exists, so the browser build and an older APK keep
+   the sheet they had. The page closes the sheet before it opens the screen, so the screen is not
+   sitting behind an open sheet when it comes back.
 
-Until step 1 the activity finishes itself in `onCreate`, so an accidental manifest entry cannot
-open a blank screen. This screen needs no reload afterwards: it changes nothing the page caches,
-except after sign out, where the page has to be reloaded to drop its in-memory session.
+A session that ends on this screen is the page's own problem too: the mirror it reads is cleared,
+and the page signs out the next time it asks the worker anything (a 401 signs it out everywhere).
+Nothing here reloads the page.
+
+The account block is the one thing the page caches that this screen changes, so opening the sheet
+re-reads `/api/me` and repaints it (`phAccountRefresh`, `src/app.js`): a name or a picture changed
+here is the one the sheet shows, without a reload.
 
 ## What it does not do
 
