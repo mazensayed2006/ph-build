@@ -6,7 +6,8 @@
    C. re-provision: 8 characters, an hour, once
    D. revoke: the other phone stops reading on the server, and only a code from the owner lets it back
    E. the passkey: a P-256 key the server can verify and a challenge it answers once
-   F. usage: today's count against the allowance, and no zero where nothing was counted
+   the usage line reads /api/usage, and that route is the ledger's on wire/stack: this branch
+   carries no counter of its own, so there is one number in one place.
 
    the paper code itself is the app's own: one code for the two phones, sealed to the other side's
    key, kept in a box the server cannot open. It has no server route of its own to test here.
@@ -183,13 +184,6 @@ ok(pkGone.body.enrolled === false, 'and it is gone', pkGone.body);
 const chDead = await call('/api/passkey/challenge', {username: 'mazen2'});
 const pkAfterDel = await call('/api/passkey/login', {id: chDead.body.id, signature: btoa(String.fromCharCode(...new Uint8Array(64))), deviceId: 'devowner1'});
 ok(pkAfterDel.status === 401, 'with no passkey on the account there is nothing to sign in with', pkAfterDel.status);
-
-/* ---------- F. usage ---------- */
-const us = await call('/api/usage', undefined, T2);
-ok(us.status === 200 && us.body.limit === 100000, 'usage answers with the allowance', us.body && us.body.limit);
-ok(us.body.used === null || typeof us.body.used === 'number', 'usage is a number or nothing, never a made-up zero', us.body && us.body.used);
-ok(us.body.percent === null || (us.body.percent >= 0 && us.body.percent <= 100), 'the percent is inside the bar', us.body && us.body.percent);
-ok(us.body.exact === false && us.body.source === 'counter', 'the answer says where the number came from', {exact: us.body.exact, source: us.body.source});
 
 /* ---------- the dashboard still needs a session for all of it ---------- */
 const anon = await call('/api/manage/peer/provision', {});

@@ -944,45 +944,9 @@ async function pkVerify(spkiB64, sigB64, data){
   } catch(e){ return false; }
 }
 
-/* the day's requests, counted in the isolate and settled into the store as it goes. `used` is what
-   the counter saw; the limit is the plan's own allowance, and nothing here rounds a number up. */
-const Q_LIMIT = {req: 100000, read: 5000000, write: 100000};
-const US = {day: 0, n: 0, base: 0};
-function usDay(){ return Math.floor(Date.now() / 86400000); }
-function usBump(){
-  const d = usDay();
-  if(US.day !== d){ US.day = d; US.n = 0; US.base = 0; }
-  US.n++;
-}
-async function usFlush(env){
-  if(!US.n) return;
-  try {
-    const k = 'use/' + US.day;
-    const prev = Number(await phKvGet(env, k)) || 0;
-    US.base = prev + US.n;
-    US.n = 0;
-    await phKvPut(env, k, String(US.base));
-  } catch(e){}
-}
-async function usUsed(env){
-  const d = usDay();
-  if(US.day === d && US.n >= 25) await usFlush(env);
-  let base = 0;
-  try { base = Number(await phKvGet(env, 'use/' + d)) || 0; } catch(e){}
-  return base + (US.day === d ? US.n : 0);
-}
-function usLevel(pct){
-  if(pct >= 95) return 'critical';
-  if(pct >= 80) return 'high';
-  if(pct >= 50) return 'warn';
-  return 'ok';
-}
-function usPct(used, limit){ return limit > 0 ? Math.min(100, Math.round(used / limit * 100)) : 0; }
-
 async function api(req, env, url){
   const p = url.pathname;
   const m = req.method;
-  if(p.startsWith('/api/') && p !== '/api/ping' && p !== '/api/usage') usBump();
 
   /* HEAD answers exactly like GET so the link can be checked with curl -I; a HEAD used to fall
      through to the JSON 404 and made a working download look dead */
@@ -1100,35 +1064,6 @@ async function api(req, env, url){
 
   if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : '')});
 
-  /* the day's usage. It answers from the counter above, so it costs no statement and still works
-     when the database is refusing - which is exactly when a phone wants to know how far the day
-     has gone. `used: null` when nothing has been counted yet, never a zero standing in for a
-     number nobody measured. */
-  if(p === '/api/usage' && m === 'GET'){
-    let used = null;
-    try { used = await usUsed(env); } catch(e){ used = null; }
-    const day = usDay();
-    const resetAt = (day + 1) * 86400000;
-    const limit = Q_LIMIT.req;
-    const pct = used === null ? null : usPct(used, limit);
-    return j({
-      used: used,
-      limit: limit,
-      percent: pct,
-      resetsAt: resetAt,
-      resetsInSeconds: Math.max(0, Math.round((resetAt - Date.now()) / 1000)),
-      level: pct === null ? 'ok' : usLevel(pct),
-      retryAfter: 0,
-      requests: {used: used, limit: limit},
-      reads: {used: null, limit: Q_LIMIT.read},
-      writes: {used: null, limit: Q_LIMIT.write},
-      exact: false,
-      source: 'counter',
-      degraded: used === null
-    });
-  }
-
-  /* every api call is safe to serve only once the columns and indexes exist */
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
 
   if(p === '/api/push/key' && m === 'GET') return j({key: env.VAPID_PUBLIC});

@@ -936,14 +936,17 @@ $('#dashPkRow') && $('#dashPkRow').addEventListener('click', async () => {
 $('#dashOwnCodeRow') && $('#dashOwnCodeRow').addEventListener('click', () => { try { recOpen(); } catch(e){} });
 
 $('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
-/* the door to the dashboard, on the settings screen, for the owner: the other side has no rows
-   there to press - every one of them writes to an account */
-$('#dashEntry') && $('#dashEntry').addEventListener('click', () => { try { openDash(); } catch(e){} });
+/* the door to the dashboard is on the owner's own profile: the other side has no rows there to
+   press - every one of them writes to an account */
+$('#dashOpen') && $('#dashOpen').addEventListener('click', () => {
+  try { $('#sheet').classList.add('hidden'); } catch(e){}
+  try { openDash(); } catch(e){}
+});
 function dashEntryPaint(){
-  const card = $('#dashEntryCard'); if(!card) return;
+  const b = $('#dashOpen'); if(!b) return;
   let owner = false;
   try { owner = !!(state.me && state.me.isOwner); } catch(e){}
-  card.classList.toggle('hidden', !owner);
+  b.classList.toggle('hidden', !owner);
 }
 
 /* ---------- native bridge (APK wrapper) ---------- */
@@ -2518,6 +2521,7 @@ $('#chatMenu').addEventListener('click', () => {
   $('#sheetUser').textContent = n || '—';
   const owner = !!(state.me && state.me.isOwner);
   $('#sheet').classList.remove('hidden');
+  try { dashEntryPaint(); } catch(e){}
   try { bioRefresh(); bioRow(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
