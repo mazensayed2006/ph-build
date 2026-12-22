@@ -167,8 +167,11 @@ async function phFetch(path, opts){
       state.retryAfter = ra > 0 ? ra : 0;
       /* the database's own allowance is one for both addresses, so a quota answer is not a
          reason to knock on the other door - it is a reason to wait */
-      const quota = r.headers.get('x-ph-quota') === '1';
-      state.limited = (r.status === 503);
+      /* only the worker's own quota answer raises the banner: it is the one that carries the
+         header. Any other 503 - a deploy window, an upstream hiccup - is not the daily limit and
+         must not say so. */
+      const quota = r.headers.get('x-ph-quota') === '1' || Number(r.headers.get('x-ph-pct') || 0) > 100;
+      state.limited = (r.status === 503 && quota);
       phLimitNote(state.limited);
       if(r.status === 503 && quota){ return r; }
       if(r.status === 503 || r.status >= 500){ last = new Error('HTTP ' + r.status); last.status = r.status; continue; }
