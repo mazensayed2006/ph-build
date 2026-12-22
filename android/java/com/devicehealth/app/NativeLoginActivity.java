@@ -1,29 +1,41 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 /* OURS: the native sign-in screen - username and password, the same two calls the web form makes
-   (src/app.js doAuth), the same errors it shows, and the same place left behind for the rest of
-   the app: the token in the page's localStorage, 'ph_t'.
+   (src/app.js doAuth), and the same place left behind for the rest of the app: the token in the
+   page's localStorage, 'ph_t'.
 
    It is NOT wired in: NativeLogin.ENABLED is false, this activity is not in AndroidManifest.xml
    and nothing navigates here. See android/NATIVE-LOGIN.md for what turning it on takes.
 
-   The wording is the web form's own, in res/values/strings.xml (English, the page's dictionary)
-   and res/values-ar/strings.xml (Arabic, the page's literals). */
+   The look is the app's own, not the page's: the green it uses everywhere (#03CF78), rounded
+   fields, a clear focus ring, one primary button with a spinner while the call is out, and the
+   light/dark pair the app already switches between. The words are still the page's, from
+   res/values/strings.xml and res/values-ar/strings.xml - except the button, which says
+   دخول / Sign in rather than the page's مزامنة / Sync.
+
+   Nothing here changes how the app behaves around it: no window flags (screenshots keep working),
+   no lock of its own (the sign-in sits behind the same flow the page has), and back closes the
+   screen. */
 public class NativeLoginActivity extends Activity {
 
     private EditText userField;
@@ -31,66 +43,102 @@ public class NativeLoginActivity extends Activity {
     private EditText displayField;
     private View displayBox;
     private TextView note;
-    private TextView err;
+    private TextView formError;
+    private TextView passToggle;
+    private View userRow;
+    private View passRow;
     private Button go;
-    private Button toggle;
+    private ProgressBar spinner;
 
-    /* the web form starts on 'login' and its button says مزامنة / Sync until the form is toggled
-       at least once; after a toggle it is ربط الجهاز / Link device. Kept the same on purpose. */
     private boolean register = false;
-    private boolean toggled = false;
     private boolean busy = false;
+    private boolean shown = false;
+    private int accent;
+    private int textColor;
+    private int subColor;
+    private int fieldColor;
+    private int borderColor;
+    private int errorColor;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!NativeLogin.ENABLED) { finish(); return; }
 
-        int pad = dp(20);
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(pad, pad, pad, pad);
-        scroll.addView(col, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        /* the keyboard pushes the form up instead of covering the field being typed in */
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
-        /* the header the page draws above the card: back, the title, and its "آمن" pill */
+        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
+        int card = night ? 0xFF111820 : 0xFFFFFFFF;
+        textColor = night ? 0xFFF1F5F7 : 0xFF0F1519;
+        subColor = night ? 0xFF8FA1AC : 0xFF6B7A85;
+        fieldColor = night ? 0xFF1A232C : 0xFFF2F5F6;
+        borderColor = night ? 0xFF26323C : 0xFFE2E8EB;
+        errorColor = night ? 0xFFFF6B6B : 0xFFE5484D;
+        accent = getColor(R.color.native_accent);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bg);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        scroll.addView(page, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        /* the header: back, the title, the page's "آمن" pill */
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = new TextView(this);
         back.setText("\u2039");
-        back.setTextSize(26);
-        back.setPadding(dp(4), 0, dp(12), 0);
+        back.setTextSize(28);
+        back.setTextColor(textColor);
+        back.setGravity(Gravity.CENTER);
+        back.setPaddingRelative(0, 0, dp(12), 0);
         back.setContentDescription(getString(R.string.native_login_back));
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
         TextView title = new TextView(this);
         title.setText(R.string.native_login_title);
-        title.setTextSize(18);
+        title.setTextSize(20);
+        title.setTextColor(textColor);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         TextView pill = new TextView(this);
         pill.setText(R.string.native_login_secure);
-        pill.setTextSize(12);
+        pill.setTextSize(11);
+        pill.setTextColor(accent);
+        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(pill);
-        col.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        page.addView(head);
+
+        /* the card: note, the two fields, the button, the toggle, the errors */
+        LinearLayout cardBox = new LinearLayout(this);
+        cardBox.setOrientation(LinearLayout.VERTICAL);
+        cardBox.setPadding(dp(22), dp(22), dp(22), dp(18));
+        cardBox.setBackground(round(card, dp(22), dp(1), night ? 0xFF1D2731 : 0xFFE8EDF0));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = dp(22);
+        page.addView(cardBox, cardLp);
 
         note = new TextView(this);
         note.setText(R.string.native_login_note_login);
         note.setTextSize(14);
-        note.setPadding(0, dp(20), 0, 0);
-        col.addView(note);
+        note.setTextColor(subColor);
+        note.setLineSpacing(dp(3), 1f);
+        cardBox.addView(note);
 
-        userField = new EditText(this);
-        userField.setSingleLine(true);
-        userField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        userField = input(false);
         userField.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+        LinearLayout userBox = fieldBox(R.string.native_login_username, userField, null);
+        userRow = userBox.getChildAt(1);
+        cardBox.addView(userBox, gap(18));
 
-        passField = new EditText(this);
-        passField.setSingleLine(true);
-        passField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        passField = input(true);
         passField.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         passField.setImeOptions(EditorInfo.IME_ACTION_DONE);
         passField.setOnEditorActionListener(new TextView.OnEditorActionListener() {
@@ -99,85 +147,161 @@ public class NativeLoginActivity extends Activity {
                 return false;
             }
         });
+        passToggle = new TextView(this);
+        passToggle.setText(R.string.native_login_show);
+        passToggle.setTextSize(13);
+        passToggle.setTextColor(accent);
+        passToggle.setPaddingRelative(dp(10), dp(8), 0, dp(8));
+        passToggle.setContentDescription(getString(R.string.native_login_show));
+        passToggle.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { toggleShown(); }
+        });
+        LinearLayout passBox = fieldBox(R.string.native_login_password, passField, passToggle);
+        passRow = passBox.getChildAt(1);
+        cardBox.addView(passBox, gap(16));
 
-        displayField = new EditText(this);
-        displayField.setSingleLine(true);
-        displayField.setInputType(InputType.TYPE_CLASS_TEXT);
-
-        col.addView(fieldBox(R.string.native_login_username, userField), fieldParams());
-        col.addView(fieldBox(R.string.native_login_password, passField), fieldParams());
-        displayBox = fieldBox(R.string.native_login_display, displayField);
+        displayField = input(false);
+        displayBox = fieldBox(R.string.native_login_display, displayField, null);
         displayBox.setVisibility(View.GONE);
-        col.addView(displayBox, fieldParams());
+        cardBox.addView(displayBox, gap(16));
 
+        /* the button, with the spinner that replaces its words while the call is out */
+        FrameLayout goBox = new FrameLayout(this);
         go = new Button(this);
         go.setAllCaps(false);
-        go.setText(R.string.native_login_action_sync);
+        go.setText(R.string.native_login_action_login);
+        go.setTextSize(16);
+        go.setTypeface(Typeface.DEFAULT_BOLD);
+        go.setTextColor(0xFF06231A);
+        go.setBackground(round(accent, dp(14), 0, 0));
+        go.setPadding(0, 0, 0, 0);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { submit(); }
         });
-        LinearLayout.LayoutParams goLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        goLp.topMargin = dp(24);
-        col.addView(go, goLp);
+        spinner = new ProgressBar(this);
+        spinner.setIndeterminate(true);
+        FrameLayout.LayoutParams spLp = new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER);
+        spinner.setVisibility(View.GONE);
+        goBox.addView(go, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        goBox.addView(spinner, spLp);
+        cardBox.addView(goBox, gap(22));
 
-        toggle = new Button(this);
+        Button toggle = new Button(this);
         toggle.setAllCaps(false);
         toggle.setText(R.string.native_login_toggle_register);
-        toggle.setTextColor(getColor(R.color.accent));
+        toggle.setTextSize(14);
+        toggle.setTextColor(accent);
         toggle.setBackgroundColor(Color.TRANSPARENT);
         toggle.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { switchMode(); }
         });
-        col.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        cardBox.addView(toggle, gap(4));
 
-        err = new TextView(this);
-        err.setTextColor(Color.parseColor("#FF3B30"));
-        err.setTextSize(14);
-        err.setPadding(0, dp(12), 0, 0);
-        err.setVisibility(View.GONE);
-        col.addView(err);
+        formError = new TextView(this);
+        formError.setTextSize(13);
+        formError.setTextColor(errorColor);
+        formError.setVisibility(View.GONE);
+        cardBox.addView(formError, gap(10));
 
         setContentView(scroll);
     }
 
-    private LinearLayout.LayoutParams fieldParams() {
+    /* ---------- the pieces ---------- */
+
+    private GradientDrawable round(int fill, int radius, int stroke, int strokeColor) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setCornerRadius(radius);
+        d.setColor(fill);
+        if (stroke > 0) d.setStroke(stroke, strokeColor);
+        return d;
+    }
+
+    private LinearLayout.LayoutParams gap(int top) {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(16);
+        lp.topMargin = dp(top);
         return lp;
     }
 
-    private View fieldBox(int labelRes, EditText input) {
+    private EditText input(boolean password) {
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setTextSize(16);
+        e.setTextColor(textColor);
+        e.setBackgroundColor(Color.TRANSPARENT);
+        e.setPadding(0, dp(14), 0, dp(14));
+        e.setInputType(password
+                ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
+                : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        return e;
+    }
+
+    /* a label over a rounded field; the ring goes green while the field has the caret */
+    private LinearLayout fieldBox(int labelRes, final EditText field, View end) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(this);
         label.setText(labelRes);
-        label.setTextSize(13);
-        box.addView(label);
-        box.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        label.setTextSize(12);
+        label.setTextColor(subColor);
+        box.addView(label, gap(0));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), 0, dp(14), 0);
+        row.setBackground(round(fieldColor, dp(14), dp(1), borderColor));
+        row.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (end != null) row.addView(end);
+        LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        rowLp.topMargin = dp(8);
+        box.addView(row, rowLp);
+
+        final View ring = row;
+        field.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            public void onFocusChange(View v, boolean has) {
+                ring.setBackground(round(fieldColor, dp(14), dp(1), has ? accent : borderColor));
+            }
+        });
         return box;
     }
 
-    /* the page's toggle (src/app.js lines 1659-1667): mode, field, both labels, the note, and the
-       error cleared */
-    private void switchMode() {
-        register = !register;
-        toggled = true;
-        displayBox.setVisibility(register ? View.VISIBLE : View.GONE);
-        go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_link);
-        toggle.setText(register ? R.string.native_login_toggle_login : R.string.native_login_toggle_register);
-        note.setText(register ? R.string.native_login_note_register : R.string.native_login_note_login);
-        err.setVisibility(View.GONE);
+    private void toggleShown() {
+        shown = !shown;
+        passField.setInputType(shown
+                ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD));
+        passField.setSelection(passField.getText().length());
+        passToggle.setText(shown ? R.string.native_login_hide : R.string.native_login_show);
+        passToggle.setContentDescription(getString(shown ? R.string.native_login_hide : R.string.native_login_show));
     }
 
-    /* the page's doAuth (src/app.js lines 1672-1695), in the same order */
+    /* ---------- the page's toggle, the page's submit ---------- */
+
+    private void switchMode() {
+        register = !register;
+        displayBox.setVisibility(register ? View.VISIBLE : View.GONE);
+        go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_login);
+        note.setText(register ? R.string.native_login_note_register : R.string.native_login_note_login);
+        markField(userRow, false);
+        markField(passRow, false);
+        formError.setVisibility(View.GONE);
+    }
+
     private void submit() {
         if (busy) return;
         final String username = userField.getText().toString().trim();
         final String password = passField.getText().toString();
         final String display = displayField.getText().toString().trim();
-        err.setVisibility(View.GONE);
+        markField(userRow, false);
+        markField(passRow, false);
+        formError.setVisibility(View.GONE);
+        /* the page's one sentence for an empty form, and the empty field's ring turns red so the
+           field itself carries the mark */
         if (username.length() == 0 || password.length() == 0) {
-            showError(getString(R.string.native_login_err_empty));
+            if (username.length() == 0) markField(userRow, true);
+            if (password.length() == 0) markField(passRow, true);
+            showFormError(getString(R.string.native_login_err_empty));
             return;
         }
         setBusy(true);
@@ -197,11 +321,10 @@ public class NativeLoginActivity extends Activity {
             /* the page empties the password box the moment the token is in (src/app.js line 1687);
                the password itself is never written anywhere */
             passField.setText("");
-            final String origin = NativeLogin.originOf(MainActivity.BASE);
-            NativeLogin.saveSession(this, origin, r.token, new NativeLogin.Saved() {
+            NativeLogin.saveSession(this, NativeLogin.originOf(MainActivity.BASE), r.token, new NativeLogin.Saved() {
                 public void onSaved(boolean ok) {
                     setBusy(false);
-                    if (!ok) { showError(getString(R.string.native_login_err_store)); return; }
+                    if (!ok) { showFormError(getString(R.string.native_login_err_store)); return; }
                     setResult(RESULT_OK);
                     finish();
                 }
@@ -210,23 +333,32 @@ public class NativeLoginActivity extends Activity {
         }
         setBusy(false);
         if (r.kind == NativeLogin.AUTH) {
-            /* the page signs the phone out of whatever session it had and says the session ended */
+            /* a 401 from an endpoint that is not the sign-in: a session that ended. The sign-in
+               itself never lands here - a wrong password is FAILED, in the worker's own words */
             NativeLogin.clearSession(NativeLogin.originOf(MainActivity.BASE));
-            showError(getString(R.string.native_login_err_session));
+            showFormError(getString(R.string.native_login_err_session));
             return;
         }
-        if (r.kind == NativeLogin.OFFLINE) { showError(getString(R.string.native_login_err_network)); return; }
-        showError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_network));
+        if (r.kind == NativeLogin.OFFLINE) { showFormError(getString(R.string.native_login_err_network)); return; }
+        showFormError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_credentials));
     }
 
-    private void showError(String s) {
-        err.setText(s);
-        err.setVisibility(View.VISIBLE);
+    private void markField(View row, boolean bad) {
+        if (row == null) return;
+        row.setBackground(round(fieldColor, dp(14), dp(1), bad ? errorColor : borderColor));
+    }
+
+    private void showFormError(String s) {
+        formError.setText(s);
+        formError.setVisibility(View.VISIBLE);
     }
 
     private void setBusy(boolean on) {
         busy = on;
-        if (go != null) go.setEnabled(!on);
+        if (go == null) return;
+        go.setEnabled(!on);
+        go.setTextColor(on ? 0x00000000 : 0xFF06231A);
+        spinner.setVisibility(on ? View.VISIBLE : View.GONE);
     }
 
     private int dp(int v) {
