@@ -42,6 +42,7 @@ export function makeEnv(){
     MEDIA: {
       get: function(k){ return Promise.resolve(kv.has(k) ? kv.get(k) : null); },
       put: function(k, v){ kv.set(k, v); return Promise.resolve(); },
+      delete: function(k){ kv.delete(k); return Promise.resolve(); },
       getWithMetadata: function(k){ return Promise.resolve({value: kv.has(k) ? kv.get(k) : null, metadata: null}); }
     },
     ADMIN_KEY: 'test-admin-key',

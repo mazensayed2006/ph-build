@@ -50,6 +50,10 @@ const peer = await call('/api/register', {username: 'ammon', password: 'password
 ok(peer.status === 200 && peer.body.token, 'peer registers', peer);
 const T = owner.body.token, P = peer.body.token;
 
+/* paired first: an account with no pairing has no one to send to, and these checks are about the
+   rename not moving the conversation */
+await call('/api/manage/peer/pair', {confirm: 'PAIR', username: 'ammon'}, T);
+
 /* the display name is display only: the row id and the pairing do not move */
 const before = await call('/api/me', undefined, T);
 const renamed = await call('/api/account/display', {displayName: 'مازن الخطيب'}, T);
