@@ -94,6 +94,7 @@ run python3 "$HERE/check-i18n.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
 run python3 "$HERE/check-stray-filenames.py"
 run python3 "$HERE/check-xml-refs.py"
+run python3 "$HERE/check-style-attrs.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
