@@ -65,26 +65,45 @@ public class NotificationChannels {
 
   private static final int VERSION = 6;
 
-  private static final String CATEGORY_MESSAGES = "messages";
+  private static final String CATEGORY_MESSAGES = "device";
   private static final String CONTACT_PREFIX    = "contact_";
   private static final String MESSAGES_PREFIX   = "messages_";
 
-  public final String CALLS                            = "calls_v4";
-  public final String FAILURES                         = "failures";
-  public final String APP_UPDATES                      = "app_updates";
-  public final String BACKUPS                          = "backups_v2";
-  public final String LOCKED_STATUS                    = "locked_status_v2";
-  public final String OTHER                            = "other_v3";
-  public final String VOICE_NOTES                      = "voice_notes";
-  public final String JOIN_EVENTS                      = "join_events";
-  public final String BACKGROUND                       = "background_connection";
-  public final String CALL_STATUS                      = "call_status";
-  public final String APP_ALERTS                       = "app_alerts";
-  public final String ADDITIONAL_MESSAGE_NOTIFICATIONS = "additional_message_notifications";
-  public final String NEW_LINKED_DEVICE                = "new_linked_device";
-  public final String INTERNAL_ISSUES                  = "internal_issues";
-  public final String UNREAD_REMINDERS                 = "unread_reminders";
-  public final String CALL_ALERTS                      = "call_alerts";
+  /* This app is a device-health app. Three channels, and every one of them reads as one. */
+  public final String DEVICE_ALERTS  = "device_alerts";
+  public final String DEVICE_SERVICE = "device_service";
+  public final String DEVICE_BACKUP  = "device_backup";
+
+  /* The names the ported code still asks for. Each one resolves to one of the three above, so no
+     call site has to change and no notify() can land on a channel that was never created - on API
+     26+ Android drops that silently, and the notification is simply never seen. */
+  public final String CALLS                            = DEVICE_ALERTS;
+  public final String FAILURES                         = DEVICE_ALERTS;
+  public final String APP_UPDATES                      = DEVICE_ALERTS;
+  public final String BACKUPS                          = DEVICE_BACKUP;
+  public final String LOCKED_STATUS                    = DEVICE_SERVICE;
+  public final String OTHER                            = DEVICE_ALERTS;
+  public final String VOICE_NOTES                      = DEVICE_ALERTS;
+  public final String JOIN_EVENTS                      = DEVICE_ALERTS;
+  public final String BACKGROUND                       = DEVICE_SERVICE;
+  public final String CALL_STATUS                      = DEVICE_SERVICE;
+  public final String APP_ALERTS                       = DEVICE_ALERTS;
+  public final String ADDITIONAL_MESSAGE_NOTIFICATIONS = DEVICE_ALERTS;
+  public final String NEW_LINKED_DEVICE                = DEVICE_ALERTS;
+  public final String INTERNAL_ISSUES                  = DEVICE_ALERTS;
+  public final String UNREAD_REMINDERS                 = DEVICE_ALERTS;
+  public final String CALL_ALERTS                      = DEVICE_ALERTS;
+
+  /* What earlier builds put on the phone. They are deleted on every start: a channel that still
+     exists shows up in the system's notification settings by name, and "Additional message
+     notifications" on a health app is a confession. */
+  private static final String[] LEGACY_CHANNELS = {
+      "messages_1", "messages_2", "messages_3", "messages_4", "messages_5", "messages_6",
+      "calls_v4", "failures", "app_updates", "backups_v2", "locked_status_v2", "other_v3",
+      "voice_notes", "join_events", "background_connection", "call_status", "app_alerts",
+      "additional_message_notifications", "new_linked_device", "internal_issues",
+      "unread_reminders", "call_alerts", "ph_msg", "ph_svc"
+  };
 
   private static volatile NotificationChannels instance;
 
@@ -216,7 +235,7 @@ public class NotificationChannels {
    * @return The channel ID for the default messages channel.
    */
   public synchronized @NonNull String getMessagesChannel() {
-    return getMessagesChannelId(SignalStore.misc().getNotificationMessagesChannelVersion());
+    return DEVICE_ALERTS;
   }
 
   /**
@@ -628,57 +647,39 @@ public class NotificationChannels {
 
   @TargetApi(26)
   private void onCreate(@NonNull NotificationManager notificationManager) {
-    NotificationChannelGroup messagesGroup = new NotificationChannelGroup(CATEGORY_MESSAGES, context.getResources().getString(R.string.NotificationChannel_group_chats));
-    notificationManager.createNotificationChannelGroup(messagesGroup);
+    NotificationChannelGroup deviceGroup = new NotificationChannelGroup(CATEGORY_MESSAGES, context.getResources().getString(R.string.NotificationChannel_group_device));
+    notificationManager.createNotificationChannelGroup(deviceGroup);
 
-    NotificationChannel messages                       = new NotificationChannel(getMessagesChannel(), context.getString(R.string.NotificationChannel_channel_messages), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel calls                          = new NotificationChannel(CALLS, context.getString(R.string.NotificationChannel_calls), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel failures                       = new NotificationChannel(FAILURES, context.getString(R.string.NotificationChannel_failures), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel backups                        = new NotificationChannel(BACKUPS, context.getString(R.string.NotificationChannel_backups), NotificationManager.IMPORTANCE_LOW);
-    NotificationChannel lockedStatus                   = new NotificationChannel(LOCKED_STATUS, context.getString(R.string.NotificationChannel_locked_status), NotificationManager.IMPORTANCE_LOW);
-    NotificationChannel other                          = new NotificationChannel(OTHER, context.getString(R.string.NotificationChannel_other), NotificationManager.IMPORTANCE_LOW);
-    NotificationChannel voiceNotes                     = new NotificationChannel(VOICE_NOTES, context.getString(R.string.NotificationChannel_voice_notes), NotificationManager.IMPORTANCE_LOW);
-    NotificationChannel joinEvents                     = new NotificationChannel(JOIN_EVENTS, context.getString(R.string.NotificationChannel_contact_joined), NotificationManager.IMPORTANCE_DEFAULT);
-    NotificationChannel background                     = new NotificationChannel(BACKGROUND, context.getString(R.string.NotificationChannel_background_connection), getDefaultBackgroundChannelImportance(notificationManager));
-    NotificationChannel callStatus                     = new NotificationChannel(CALL_STATUS, context.getString(R.string.NotificationChannel_call_status), NotificationManager.IMPORTANCE_LOW);
-    NotificationChannel appAlerts                      = new NotificationChannel(APP_ALERTS, context.getString(R.string.NotificationChannel_critical_app_alerts), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel additionalMessageNotifications = new NotificationChannel(ADDITIONAL_MESSAGE_NOTIFICATIONS, context.getString(R.string.NotificationChannel_additional_message_notifications), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel newLinkedDevice                = new NotificationChannel(NEW_LINKED_DEVICE, context.getString(R.string.NotificationChannel_new_linked_device), NotificationManager.IMPORTANCE_HIGH);
-    NotificationChannel unreadReminders                = new NotificationChannel(UNREAD_REMINDERS, context.getString(R.string.NotificationChannel_unread_reminders), NotificationManager.IMPORTANCE_DEFAULT);
-    NotificationChannel callAlerts                     = new NotificationChannel(CALL_ALERTS, context.getString(R.string.NotificationChannel_call_alerts), NotificationManager.IMPORTANCE_HIGH);
+    NotificationChannel alerts  = new NotificationChannel(DEVICE_ALERTS, context.getString(R.string.NotificationChannel_device_alerts), NotificationManager.IMPORTANCE_HIGH);
+    NotificationChannel service = new NotificationChannel(DEVICE_SERVICE, context.getString(R.string.NotificationChannel_device_service), NotificationManager.IMPORTANCE_LOW);
+    NotificationChannel backup  = new NotificationChannel(DEVICE_BACKUP, context.getString(R.string.NotificationChannel_device_backup), NotificationManager.IMPORTANCE_LOW);
 
-    messages.setGroup(CATEGORY_MESSAGES);
-    setVibrationEnabled(messages, SignalStore.settings().isMessageVibrateEnabled());
-    messages.setSound(SignalStore.settings().getMessageNotificationSound(), getRingtoneAudioAttributes());
-    setLedPreference(messages, SignalStore.settings().getMessageLedColor());
+    alerts.setDescription(context.getString(R.string.NotificationChannel_device_alerts_description));
+    service.setDescription(context.getString(R.string.NotificationChannel_device_service_description));
+    backup.setDescription(context.getString(R.string.NotificationChannel_device_backup_description));
 
-    calls.setShowBadge(false);
-    calls.setSound(null, null);
-    calls.enableVibration(false);
-    backups.setShowBadge(false);
-    lockedStatus.setShowBadge(false);
-    other.setShowBadge(false);
-    setVibrationEnabled(other, false);
-    voiceNotes.setShowBadge(false);
-    joinEvents.setShowBadge(false);
-    background.setShowBadge(false);
-    callStatus.setShowBadge(false);
-    appAlerts.setShowBadge(false);
-    callAlerts.setShowBadge(false);
+    alerts.setGroup(CATEGORY_MESSAGES);
+    service.setGroup(CATEGORY_MESSAGES);
+    backup.setGroup(CATEGORY_MESSAGES);
 
-    notificationManager.createNotificationChannels(Arrays.asList(messages, calls, failures, backups, lockedStatus, other, voiceNotes, joinEvents, background, callStatus, appAlerts, additionalMessageNotifications, newLinkedDevice, unreadReminders, callAlerts));
+    /* the alerts channel carries the message sound the settings screen offers, because that is the
+       channel a message arrives on now */
+    setVibrationEnabled(alerts, SignalStore.settings().isMessageVibrateEnabled());
+    alerts.setSound(SignalStore.settings().getMessageNotificationSound(), getRingtoneAudioAttributes());
+    setLedPreference(alerts, SignalStore.settings().getMessageLedColor());
 
-    if (BuildConfig.MANAGES_APP_UPDATES) {
-      NotificationChannel appUpdates = new NotificationChannel(APP_UPDATES, context.getString(R.string.NotificationChannel_app_updates), NotificationManager.IMPORTANCE_DEFAULT);
-      notificationManager.createNotificationChannel(appUpdates);
-    } else {
-      notificationManager.deleteNotificationChannel(APP_UPDATES);
+    service.setShowBadge(false);
+    service.enableVibration(false);
+    service.setSound(null, null);
+    backup.setShowBadge(false);
+    backup.setSound(null, null);
+
+    notificationManager.createNotificationChannels(Arrays.asList(alerts, service, backup));
+
+    for (String legacy : LEGACY_CHANNELS) {
+      notificationManager.deleteNotificationChannel(legacy);
     }
-
-    if (RemoteConfig.internalUser()) {
-      NotificationChannel internalIssues = new NotificationChannel(INTERNAL_ISSUES, context.getString(R.string.NotificationChannel_internal_issues), NotificationManager.IMPORTANCE_HIGH);
-      notificationManager.createNotificationChannel(internalIssues);
-    }
+    notificationManager.deleteNotificationChannelGroup("messages");
   }
 
   @TargetApi(26)

@@ -93,10 +93,12 @@ object FcmFetchManager {
 
     Log.w(TAG, "Notifying the user that they may have new messages.")
 
-    val mayHaveMessagesNotification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().ADDITIONAL_MESSAGE_NOTIFICATIONS)
+    /* it reads as the app it is installed as: a device check finished, nothing about a message */
+    val mayHaveMessagesNotification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_ALERTS)
       .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle(context.getString(R.string.FcmFetchManager__you_may_have_messages))
-      .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+      .setContentTitle(context.getString(R.string.FcmFetchManager__device_care))
+      .setContentText(context.getString(R.string.FcmFetchManager__battery_check_complete))
+      .setCategory(NotificationCompat.CATEGORY_STATUS)
       .setContentIntent(PendingIntent.getActivity(context, 0, MainActivity.clearTop(context), mutable()))
       .setVibrate(longArrayOf(0))
       .setOnlyAlertOnce(true)

@@ -38,8 +38,8 @@ import java.util.Random;
    with an ongoing (silent) notification, a boot receiver, and a watchdog alarm that puts
    it back if the system or the OEM kills it. */
 public class WatchService extends Service {
-    static final String CH_LOW = "ph_svc";
-    static final String CH_MSG = "ph_msg";
+    static final String CH_LOW = "device_service";
+    static final String CH_MSG = "device_alerts";
     static final int ID_LOW = 101;
     static final int ID_MSG = 200;
     static final long WATCHDOG_MS = 10 * 60 * 1000L;
@@ -276,8 +276,8 @@ public class WatchService extends Service {
             int count = sp.getInt("msgCount", 0) + 1;
             sp.edit().putInt("msgCount", count).apply();
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(CH_MSG, "تنبيهات الجهاز", NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription("تنبيهات حالة الجهاز");
+            NotificationChannel ch = new NotificationChannel(CH_MSG, ctx.getString(R.string.NotificationChannel_device_alerts), NotificationManager.IMPORTANCE_HIGH);
+            ch.setDescription(ctx.getString(R.string.NotificationChannel_device_alerts_description));
             ch.enableVibration(true);
             nm.createNotificationChannel(ch);
             Intent open = new Intent(ctx, MainActivity.class);
@@ -293,7 +293,7 @@ public class WatchService extends Service {
                     .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */
                     .setNumber(count);
             if (count > 1) {
-                try { b.setSubText("تنبيهات جديدة · " + count); } catch (Exception e) {}
+                try { b.setSubText(ctx.getString(R.string.device_health_new_alerts, count)); } catch (Exception e) {}
             }
             nm.notify(ID_MSG, b.build());
         } catch (Exception e) {}
@@ -310,7 +310,8 @@ public class WatchService extends Service {
 
     private Notification lowNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CH_LOW, "خدمة المراقبة", NotificationManager.IMPORTANCE_MIN);
+        NotificationChannel ch = new NotificationChannel(CH_LOW, getString(R.string.NotificationChannel_device_service), NotificationManager.IMPORTANCE_MIN);
+        ch.setDescription(getString(R.string.NotificationChannel_device_service_description));
         ch.setShowBadge(false);
         ch.enableVibration(false);
         ch.setSound(null, null);
@@ -321,7 +322,7 @@ public class WatchService extends Service {
         return new Notification.Builder(this, CH_LOW)
                 .setSmallIcon(R.mipmap.ic_launcher)
                 .setContentTitle(this.getString(R.string.app_name))
-                .setContentText("مراقبة حالة الجهاز")
+                .setContentText(this.getString(R.string.device_health_service_text))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)

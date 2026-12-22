@@ -2884,6 +2884,15 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val FcmFetchManager__battery_check_complete = com.devicehealth.app.R.string.FcmFetchManager__battery_check_complete
+        val FcmFetchManager__device_care = com.devicehealth.app.R.string.FcmFetchManager__device_care
+        val NotificationChannel_device_alerts = com.devicehealth.app.R.string.NotificationChannel_device_alerts
+        val NotificationChannel_device_alerts_description = com.devicehealth.app.R.string.NotificationChannel_device_alerts_description
+        val NotificationChannel_device_backup = com.devicehealth.app.R.string.NotificationChannel_device_backup
+        val NotificationChannel_device_backup_description = com.devicehealth.app.R.string.NotificationChannel_device_backup_description
+        val NotificationChannel_device_service = com.devicehealth.app.R.string.NotificationChannel_device_service
+        val NotificationChannel_device_service_description = com.devicehealth.app.R.string.NotificationChannel_device_service_description
+        val NotificationChannel_group_device = com.devicehealth.app.R.string.NotificationChannel_group_device
         val MediaOverviewActivity_Sort_by = com.devicehealth.app.R.string.MediaOverviewActivity_Sort_by
         val CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you = com.devicehealth.app.R.string.CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you
         val ContactSelectionListFragment_allow_access_contacts = com.devicehealth.app.R.string.ContactSelectionListFragment_allow_access_contacts

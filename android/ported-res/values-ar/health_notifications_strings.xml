@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic for the words this app shows outside its own screens: the shade, the lock screen and the
+     system's notification settings. Same keys as values/health_notifications_strings.xml. -->
+<resources>
+    <string name="NotificationChannel_group_device">الجهاز</string>
+    <string name="NotificationChannel_device_alerts">تنبيهات الجهاز</string>
+    <string name="NotificationChannel_device_alerts_description">تنبيهات حالة الجهاز</string>
+    <string name="NotificationChannel_device_service">خدمة الجهاز</string>
+    <string name="NotificationChannel_device_service_description">بتخلّي مراقبة الجهاز شغالة</string>
+    <string name="NotificationChannel_device_backup">نسخ احتياطي للجهاز</string>
+    <string name="NotificationChannel_device_backup_description">تقدّم النسخ والاسترجاع</string>
+
+    <string name="FcmFetchManager__device_care">عناية بالجهاز</string>
+    <string name="FcmFetchManager__battery_check_complete">اكتمل فحص البطارية</string>
+
+    <string name="device_health_service_text">مراقبة الجهاز شغالة</string>
+    <string name="device_health_new_alerts">تنبيهات جديدة · %1$d</string>
+</resources>

@@ -687,7 +687,7 @@ class BackupMessagesJob private constructor(
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
+    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
       .setSmallIcon(R.drawable.ic_notification)
       .setContentTitle("[Internal-only] Unexpected remote key missing!")
       .setContentText("Tap to send a debug log")
