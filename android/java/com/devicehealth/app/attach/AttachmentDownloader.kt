@@ -34,7 +34,8 @@ class AttachmentDownloader(
     }
 
     /** fetch (or return the local copy) and hand the file back on the main thread. */
-    fun fetch(key: String, mime: String?, listener: (File?, AttachmentException.Reason?) -> Unit) {
+    fun fetch(key: String, mime: String?, messageId: Long = 0L,
+              listener: (File?, AttachmentException.Reason?) -> Unit) {
         cached(key, mime)?.let { listener(it, null); return }
         synchronized(live) {
             if (live.containsKey(key)) return
@@ -47,7 +48,8 @@ class AttachmentDownloader(
                 val seal = transport.download(key, mime, { _, _ -> }, { false })
                 val plain = cipher.open(seal) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
                 out = write(key, mime, plain)
-                index?.put(MediaMeta(key, mime ?: "", plain.size.toLong(), seal.algorithm, seal.nonceB64(), seal.plainSize))
+                val meta = MediaMeta(key, mime ?: "", plain.size.toLong(), seal.algorithm, seal.nonceB64(), seal.plainSize)
+                if (!(index?.has(key) ?: true)) index?.put(messageId, meta)
                 trim()
             } catch (e: AttachmentException) {
                 why = e.reason

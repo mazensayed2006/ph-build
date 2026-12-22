@@ -68,18 +68,20 @@ class AttachmentUploader(
                         item.durationMs, item.replyTo, item.clientId)
                 }
                 val key = upload(job, sealed, item)
-                index?.put(MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
                 check(job)
                 if (!sink.attach(job.messageId, key, item.mime, item.size.toLong(), item.durationMs)) {
                     throw AttachmentException(AttachmentException.Reason.SERVER, "attach")
                 }
+                index?.put(job.messageId,
+                    MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
             } else {
                 val key = upload(job, sealed, item)
-                index?.put(MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
                 check(job)
                 emit(job, UploadState.State.SENDING)
                 job.messageId = sink.sendWithMedia(item.kind.wire, key, item.mime, item.size.toLong(),
                     item.durationMs, null, item.clientId, item.replyTo)
+                index?.put(job.messageId,
+                    MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
             }
             synchronized(live) { live.remove(item.clientId) }
             emit(job, UploadState.State.DONE)

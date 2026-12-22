@@ -114,3 +114,26 @@ rows; `put(MediaMeta)` is what a restored phone writes before its first download
 `all()` read it. The key material a restored phone needs is the same secret the rest of the restore
 already needs (the passphrase key, or the identity private key and the peer's public key); it is not
 carried per attachment and is not this package's to hold.
+
+## Attachment rows: one per message, and who writes them
+
+The store work asked two things, and both are now in the package.
+
+`AttachmentSealIndex` is a small SQLite table (`attachments.db`, table `attachment`), not a JSON
+list of everything: `id`, `message_id`, `media_key`, `mime`, `size`, `alg`, `iv`, `plain_size`,
+`created_at`, one row per media key. It answers per message, which is what `HistoryMedia.forMessage`
+needs:
+
+- `forMessage(messageId)` - the attachments of one message, oldest first.
+- `get(mediaKey)` / `has(mediaKey)` - the descriptor for one file.
+- `all()` - every row, for a full export; not what a per-message lookup uses.
+- `put(messageId, meta, mime, size)` - what a restored phone writes before its first download.
+
+Nobody else in the tree wrote attachment rows, so the pipeline writes them:
+
+- the uploader writes one after a picture, clip or file is attached to its row, and after an audio
+  clip's row is sent (it has the message id at that point in both orders);
+- the downloader writes one if the file was on the worker but not in the table.
+
+`HistoryAttachment` in the restore package is `(id, mime, size, alg, iv, plainSize)`; no key travels
+per file, for the reason above.
