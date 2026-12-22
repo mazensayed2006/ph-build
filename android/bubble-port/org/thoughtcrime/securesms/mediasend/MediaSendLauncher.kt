@@ -12,13 +12,15 @@ import android.os.Parcelable
 import org.signal.core.models.media.Media
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.getParcelableExtraCompat
-import org.signal.mediasend.MediaRecipientId
-import org.signal.mediasend.MediaSendFlowActivityContract
-import org.signal.mediasend.MediaSendRecipient
+import com.devicehealth.app.OurMediaSendActivity
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey
 
 /**
  * Single entry point for launching the media send flow.
+ *
+ * OURS: their media-send screens are not in this tree, so every entry point below builds an intent
+ * for `com.devicehealth.app.OurMediaSendActivity`, which opens this app's own camera or picker and
+ * answers in their [MediaSendActivityResult] shape. `parseResult` is unchanged.
  */
 object MediaSendLauncher {
 
@@ -29,14 +31,7 @@ object MediaSendLauncher {
 
   @JvmStatic
   fun camera(context: Context, isStory: Boolean): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        isCameraFirst = true,
-        mode = MediaSendFlowActivityContract.Mode.ChooseAfterMediaSelection,
-        isStory = isStory
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_CAMERA, null, isReply = false)
   }
 
   @JvmStatic
@@ -45,39 +40,16 @@ object MediaSendLauncher {
     recipientId: RecipientId,
     isReply: Boolean
   ): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        isCameraFirst = true,
-        mode = MediaSendFlowActivityContract.Mode.SingleRecipient,
-        recipientId = recipientId.toMediaRecipientId(),
-        isReply = isReply
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_CAMERA, recipientId, isReply)
   }
 
   fun cameraForQuickRestore(context: Context): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        isCameraFirst = true,
-        mode = MediaSendFlowActivityContract.Mode.ChooseAfterMediaSelection,
-        isForQuickRestore = true
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_CAMERA, null, isReply = false)
   }
 
   fun addToGroupStory(context: Context, recipientId: RecipientId): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        isCameraFirst = true,
-        mode = MediaSendFlowActivityContract.Mode.SingleRecipient,
-        recipientId = recipientId.toMediaRecipientId(),
-        isStory = true,
-        isAddToGroupStoryFlow = true
-      )
-    )
+    /* no stories in this app: an empty intent, as it was, so the caller gets nothing to open */
+    return Intent()
   }
 
   @JvmStatic
@@ -88,16 +60,7 @@ object MediaSendLauncher {
     message: CharSequence?,
     isReply: Boolean
   ): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        mode = MediaSendFlowActivityContract.Mode.SingleRecipient,
-        recipientId = recipientId.toMediaRecipientId(),
-        initialMedia = media,
-        initialMessage = message,
-        isReply = isReply
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply)
   }
 
   @JvmStatic
@@ -107,26 +70,12 @@ object MediaSendLauncher {
     recipientId: RecipientId,
     message: CharSequence?
   ): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        mode = MediaSendFlowActivityContract.Mode.SingleRecipient,
-        recipientId = recipientId.toMediaRecipientId(),
-        initialMedia = media,
-        initialMessage = message
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply = false)
   }
 
   @JvmStatic
   fun editor(context: Context, media: List<Media>): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        mode = MediaSendFlowActivityContract.Mode.ChooseAfterMediaSelection,
-        initialMedia = media
-      )
-    )
+    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, null, isReply = false)
   }
 
   @JvmStatic
@@ -137,17 +86,8 @@ object MediaSendLauncher {
     message: CharSequence?,
     asTextStory: Boolean
   ): Intent {
-    return v3Intent(
-      context,
-      MediaSendFlowActivityContract.Args(
-        mode = MediaSendFlowActivityContract.Mode.MultiRecipient,
-        additionalRecipients = recipientSearchKeys.map { MediaSendRecipient(it.recipientId.toMediaRecipientId(), it.isStory) },
-        initialMedia = media,
-        initialMessage = message,
-        isStory = recipientSearchKeys.any { it.isStory },
-        asTextStory = asTextStory
-      )
-    )
+    /* one conversation, one recipient: a multi-recipient send has nowhere to go here */
+    return Intent()
   }
 
   /**
@@ -165,12 +105,15 @@ object MediaSendLauncher {
     return data.getParcelableExtraCompat(MediaSendActivityResult.EXTRA_RESULT, Parcelable::class.java) as? MediaSendActivityResult
   }
 
-  private fun v3Intent(context: Context, args: MediaSendFlowActivityContract.Args): Intent {
-    // The media-send screens were removed on purpose: they are not the app's picker, and nothing
-    // launches them until the bridge gives the ported screens a real send path. The intent stays
-    // empty rather than pointing at a screen that is not there.
-    return Intent()
+  /**
+   * The app's own camera or picker, through the one activity that speaks both languages: it opens
+   * them and answers in the shape the conversation reads ([MediaSendActivityResult]).
+   *
+   * Their media-send screens are not in this tree, so the intent used to be empty - an attach button
+   * that did nothing. It now points at [OurMediaSendActivity].
+   */
+  private fun ourIntent(context: Context, mode: String, recipientId: RecipientId?, isReply: Boolean): Intent {
+    return OurMediaSendActivity.intent(context, mode, recipientId?.toLong() ?: 0L, isReply)
   }
 
-  private fun RecipientId.toMediaRecipientId(): MediaRecipientId = MediaRecipientId(toLong())
 }

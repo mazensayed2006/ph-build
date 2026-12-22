@@ -95,6 +95,8 @@ run python3 "$HERE/check-i18n-sweep.py"
 run python3 "$HERE/check-preaccount-account.py"
 # the chat's identity is the server session, not the APK, and a mismatch never wipes the store
 run python3 "$HERE/check-identity.py"
+# an entry point that hands back an empty Intent is a button that does nothing
+run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
 run python3 "$HERE/check-stray-filenames.py"
 run python3 "$HERE/check-xml-refs.py"
