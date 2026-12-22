@@ -101,6 +101,49 @@ public final class NativeAccount {
 
     public interface TokenCallback { void onToken(String token); }
 
+    public interface RoleCallback {
+        /** owner is true only when the worker confirmed it; known is false when we could not ask. */
+        void onRole(boolean owner, boolean known);
+    }
+
+    /**
+     * Who is signed in. The login response carries no role, so this asks the worker: the peer
+     * endpoint answers 200 for the owner and 403 ("owner only") for everyone else.
+     */
+    public static void checkRole(Context c, final RoleCallback cb) {
+        withToken(c, new TokenCallback() {
+            @Override public void onToken(String token) {
+                if (token == null) { cb.onRole(false, false); return; }
+                final String t = token;
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        boolean owner = false;
+                        boolean known = false;
+                        HttpURLConnection conn = null;
+                        try {
+                            conn = (HttpURLConnection) new URL(BASE.replaceAll("/$", "") + "/api/manage/peer").openConnection();
+                            conn.setRequestMethod("GET");
+                            conn.setConnectTimeout(15000);
+                            conn.setReadTimeout(20000);
+                            conn.setRequestProperty("Authorization", "Bearer " + t);
+                            int code = conn.getResponseCode();
+                            if (code == 200) { owner = true; known = true; }
+                            else if (code == 403) { owner = false; known = true; }
+                        } catch (Exception ignored) {
+                        } finally {
+                            if (conn != null) conn.disconnect();
+                        }
+                        final boolean fo = owner, fk = known;
+                        new Handler(Looper.getMainLooper()).post(new Runnable() {
+                            @Override public void run() { cb.onRole(fo, fk); }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+
     private static void post(final Context ctx, final String path, final JSONObject body, final Callback cb) {
         withToken(ctx, new TokenCallback() {
             @Override public void onToken(String token) {
