@@ -1269,6 +1269,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void pref(String key, String value) {
             WebSession.write(MainActivity.this, key, value);
+            /* the mute is one value with two readers: this page's copy, and the flag the
+               notifications check before they post (WatchService). One write keeps both. */
+            if ("ph_mute".equals(key)) {
+                try {
+                    getSharedPreferences("ph", MODE_PRIVATE).edit().putBoolean("muted", "1".equals(value)).apply();
+                } catch (Exception e) {}
+            }
         }
 
         /* OURS: the page's health screen, natively (NativeHealthActivity). The page asks for it when
