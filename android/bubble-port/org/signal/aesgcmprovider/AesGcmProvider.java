@@ -1,11 +1,15 @@
 package org.signal.aesgcmprovider;
 
 /**
- * OURS. A stand-in for AesGcmProvider, which this tree does not carry.
+ * OURS. The AES/GCM provider their app installs into java.security.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * Theirs adds the algorithm to the platform's provider list; this one carries the name and nothing
+ * else, because the platform already has AES/GCM. What matters is the type: Security.insertProviderAt
+ * takes a java.security.Provider, so this has to be one.
  */
-public class AesGcmProvider {
-  public AesGcmProvider(Object... args) { }
+public class AesGcmProvider extends java.security.Provider {
+
+  public AesGcmProvider() {
+    super("AesGcmProvider", "1.0", "ours: the platform provider already carries AES/GCM");
+  }
 }

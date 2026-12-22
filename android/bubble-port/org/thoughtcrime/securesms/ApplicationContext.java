@@ -121,7 +121,6 @@ import org.thoughtcrime.securesms.service.MessageBackupListener;
 import org.thoughtcrime.securesms.service.RotateSenderCertificateListener;
 import org.thoughtcrime.securesms.service.RotateSignedPreKeyListener;
 import org.thoughtcrime.securesms.service.webrtc.ActiveCallManager;
-import org.thoughtcrime.securesms.service.webrtc.AndroidTelecomUtil;
 import org.thoughtcrime.securesms.storage.StorageSyncHelper;
 import org.thoughtcrime.securesms.util.AppStartup;
 import org.thoughtcrime.securesms.util.BatterySnapshotTracker;
@@ -254,7 +253,6 @@ public class ApplicationContext extends Application implements AppForegroundObse
               .addPostRender(() -> ContactIndexRepository.deleteAbandonedIndex(this))
               .addPostRender(() -> JumboEmoji.updateCurrentVersion(this))
               .addPostRender(RetrieveRemoteAnnouncementsJob::enqueue)
-              .addPostRender(AndroidTelecomUtil::registerPhoneAccount)
               .addPostRender(() -> AppDependencies.getJobManager().add(new FontDownloaderJob()))
               .addPostRender(CheckServiceReachabilityJob::enqueueIfNecessary)
               .addPostRender(GroupV2UpdateSelfProfileKeyJob::enqueueForGroupsIfNecessary)
@@ -296,7 +294,6 @@ public class ApplicationContext extends Application implements AppForegroundObse
     SignalExecutors.BOUNDED.execute(() -> {
       SealedSenderConstraint.refreshAndRotateIfNeeded();
       BackupRefreshJob.enqueueIfNecessary();
-      InAppPaymentAuthCheckJob.enqueueIfNeeded();
       RemoteConfig.refreshIfNecessary();
       RetrieveProfileJob.enqueueRoutineFetchIfNecessary();
       executePendingContactSync();
@@ -384,11 +381,21 @@ public class ApplicationContext extends Application implements AppForegroundObse
   }
 
   @VisibleForTesting
+  /* their logger takes a level; our build config names it */
+  private static int libsignalLogLevel() {
+    switch (BuildConfig.LIBSIGNAL_LOG_LEVEL) {
+      case "verbose": return 2;
+      case "debug":   return 3;
+      case "info":    return 4;
+      default:        return 5;   /* warning */
+    }
+  }
+
   protected void initializeLogging() {
     Log.initialize(RemoteConfig::internalUser, AndroidLogger.INSTANCE, PersistentLogger.getInstance(this));
 
     SignalProtocolLoggerProvider.setProvider(new CustomSignalProtocolLogger());
-    SignalProtocolLoggerProvider.initializeLogging(BuildConfig.LIBSIGNAL_LOG_LEVEL);
+    SignalProtocolLoggerProvider.initializeLogging(libsignalLogLevel());
 
     SignalExecutors.UNBOUNDED.execute(() -> {
       Log.blockUntilAllWritesFinished();
@@ -665,7 +672,4 @@ public class ApplicationContext extends Application implements AppForegroundObse
   private static class ProviderInitializationException extends RuntimeException {
   }
 
-  public static Object AppInitialization = null;
-
-  public static Object InAppPaymentAuthCheckJob = null;
 }
