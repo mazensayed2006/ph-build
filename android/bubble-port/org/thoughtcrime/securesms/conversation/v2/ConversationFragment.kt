@@ -4174,17 +4174,8 @@ class ConversationFragment :
     }
 
     override fun onMessageSharedContactClicked(contact: Contact, choices: MutableList<Recipient>) {
-      val context = context ?: return
-
-      if (choices.isNotEmpty()) {
-        ContactUtil.selectRecipientThroughDialog(context, choices, Locale.getDefault()) { recipient: Recipient ->
-          CommunicationActions.startConversation(context, recipient, null)
-        }
-        return
-      }
-
-      // Sharing a contact is not part of this app, so a card with only an ACI has nothing to open.
-      return
+      // "Message this contact" was removed on purpose: it opens a conversation with someone who is
+      // not the one person this app talks to.
     }
 
     override fun onAddSharedContactToGroupClicked(contact: Contact) {

@@ -462,3 +462,12 @@ to remove.
 A sticker that was already playing called `onStickerClicked`, whose body is empty because the sticker
 preview sheet was removed. `ConversationItem.StickerClickListener` now passes that tap through to the
 message, the same way the contact card does. A stopped sticker still plays on tap.
+
+## Eighteenth cut: anything that opens a conversation with someone else
+
+This app talks to one person. An action that opens a thread with anybody else breaks that, even when
+the screen it opens exists.
+
+- `ConversationFragment.onMessageSharedContactClicked` - "Message this contact" is emptied with a
+  note. The contact card's tap already passes through to the message.
+- `ShowAdminsBottomSheetDialog` - tapping an admin only closes the sheet now, with a note.
