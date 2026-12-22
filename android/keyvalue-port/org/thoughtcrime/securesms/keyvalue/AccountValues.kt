@@ -26,6 +26,7 @@ import org.signal.storage.keyvalue.integerValue
 import org.signal.storage.keyvalue.longValue
 import org.signal.storage.keyvalue.nullableBlobValue
 import org.signal.storage.keyvalue.stringValue
+import org.signal.libsignal.zkgroup.profiles.ProfileKey
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
 import org.thoughtcrime.securesms.crypto.MasterCipher
 import org.thoughtcrime.securesms.crypto.ProfileKeyUtil
@@ -203,6 +204,22 @@ class AccountValues internal constructor(store: KeyValueStore, context: Context)
         .putBoolean(KEY_RESTORED_ACCOUNT_ENTROPY_KEY, true)
         .commit()
     }
+  }
+
+  /**
+   * Restores the AEP as a restore brings it back: the 64 characters themselves, not a value this
+   * build generated. A malformed one is refused rather than stored, because an AEP that is off by a
+   * character silently breaks every backup key derived from it.
+   */
+  fun restoreAccountEntropyPoolFromBackup(value: String) {
+    val aep = AccountEntropyPool.parseOrNull(value)
+      ?: throw IllegalArgumentException("Not an account entropy pool: ${value.length} characters")
+
+    if (!AccountEntropyPool.isFullyValid(aep.value)) {
+      throw IllegalArgumentException("Not a valid account entropy pool")
+    }
+
+    restoreAccountEntropyPool(aep)
   }
 
   fun resetAccountEntropyPool() {
@@ -673,6 +690,20 @@ class AccountValues internal constructor(store: KeyValueStore, context: Context)
     val self = Recipient.self()
 
     SignalDatabase.recipients.setProfileKey(self.id, newProfileKey)
+    AppDependencies.groupsV2Authorization.clear()
+  }
+
+  /**
+   * Writes this account's profile key, for a restore that brings the key back with the identity.
+   *
+   * The same two writes [rotateProfileKey] makes, minus the new key: the recipient row holds it, and
+   * the group authorization cache is dropped so nothing is signed with the key this build had before.
+   * Call it once the account row exists - [Recipient.self] has to resolve.
+   */
+  fun setProfileKey(serialized: ByteArray) {
+    val self = Recipient.self()
+
+    SignalDatabase.recipients.setProfileKey(self.id, ProfileKey(serialized))
     AppDependencies.groupsV2Authorization.clear()
   }
 
