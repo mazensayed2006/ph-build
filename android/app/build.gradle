@@ -84,6 +84,12 @@ android {
            interfaces are compiled with -Xjvm-default=all, which changes their ABI */
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
+        /* A library in this tree (org.signal:ringrtc-android, among others) is built against newer
+           java.time and java.util APIs than Android has, and AGP refuses the build without this:
+           checkReleaseAarMetadata fails with "requires core library desugaring". The dependency
+           that backs it is at the bottom of this file, and check-desugaring.py refuses a tree
+           where one is set and the other is not. */
+        coreLibraryDesugaringEnabled true
     }
 
     packaging {
@@ -114,6 +120,8 @@ kotlin {
 }
 
 dependencies {
+    /* backs coreLibraryDesugaringEnabled above; the pair is required, not optional */
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     /* their navigation: findNavController and the nav graph helpers come from these */
     implementation 'androidx.navigation:navigation-fragment-ktx:2.9.8'
     implementation 'androidx.navigation:navigation-ui-ktx:2.9.8'

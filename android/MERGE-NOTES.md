@@ -960,3 +960,15 @@ a font either.
 **One trap worth remembering**: an Android colour is `#AARRGGBB` and CSS reads eight digits as
 `#RRGGBBAA`, so their `#33ffffff` divider rendered as opaque cyan. Eight-digit hex from their files
 has to be converted to `rgba()` before it goes into the stylesheet.
+
+## Core library desugaring is required, not a preference (2026-12-22)
+
+`checkReleaseAarMetadata` failed with "requires core library desugaring": a dependency in this tree
+(`org.signal:ringrtc-android:2.78.2` among them) is built against newer `java.time` and
+`java.util` APIs than the platform has. The fix is a pair and it lives in `android/app/build.gradle`:
+
+- `coreLibraryDesugaringEnabled true` in `compileOptions`
+- `coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'` in `dependencies`
+
+**Neither line may be removed**, and neither works alone: with the flag and no dependency the build
+fails naming neither. `check-desugaring.py` refuses a tree that has one without the other.

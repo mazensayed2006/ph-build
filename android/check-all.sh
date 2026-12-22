@@ -57,6 +57,8 @@ run python3 "$HERE/check-declared-activities.py"
 run python3 "$HERE/check-delegate-imports.py"
 # a colour written in code cannot follow their theme
 run python3 "$HERE/check-hardcoded-colors.py"
+# desugaring is a flag and a dependency; one without the other is a build error
+run python3 "$HERE/check-desugaring.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
