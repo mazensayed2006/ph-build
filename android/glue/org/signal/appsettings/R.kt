@@ -90,6 +90,7 @@ object R {
         val conversation_scheduled_messages_bar__number_of_messages = com.devicehealth.app.R.plurals.conversation_scheduled_messages_bar__number_of_messages
     }
     object string {
+        val install_url = com.devicehealth.app.R.string.install_url
         val AccountSettingsFragment__to_add_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_add_this_method_confirm_its_you
         val AccountSettingsFragment__to_delete_your_account_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_delete_your_account_confirm_its_you
         val AccountSettingsFragment__to_remove_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_remove_this_method_confirm_its_you
