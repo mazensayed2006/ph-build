@@ -876,14 +876,8 @@ function paintDash(){
   set('#dashPeerState', L('متصل الآن','Online now'));
   const pav = $('#dashPeerAv');
   if(pav && pn) pav.textContent = pn.trim().charAt(0);
-  /* the passkey row says what the server says: a key on this account, or none yet */
-  (async () => {
-    const el = $('#dashPkVal'); if(!el) return;
-    try {
-      const st = await api('/api/passkey');
-      el.textContent = st && st.enrolled ? L('مفعّل','On') : L('مش مفعّل','Off');
-    } catch(e){ el.textContent = L('مش مفعّل','Off'); }
-  })();
+  /* the passkey row asks the app: the app holds the session and can reach the routes */
+  pkRefresh();
 
   /* the day's usage, from GET /api/usage: {used, limit, percent, level, degraded, exact}. The count
      is the worker's own ledger, so it is shown as approximate (≈) and never as a measured number;
@@ -1075,46 +1069,86 @@ $('#dashRevokeRow') && $('#dashRevokeRow').addEventListener('click', () => {
     });
 });
 
-/* the passkey: a P-256 key on this phone, the public half on the server */
-function pkIdb(){
-  return new Promise((res, rej) => {
-    const r = indexedDB.open('ph-keys', 1);
-    r.onupgradeneeded = () => { try { r.result.createObjectStore('k'); } catch(e){} };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-async function pkStore(key){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').put(key, 'pk'); t.oncomplete = () => res(true); t.onerror = () => rej(t.error); }); }
-async function pkLoad(){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readonly'); const q = t.objectStore('k').get('pk'); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
-async function pkDrop(){ try { const db = await pkIdb(); await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').delete('pk'); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){} }
-function b64u8(u8){ let out = ''; for(const b of u8) out += String.fromCharCode(b); return btoa(out); }
+/* the passkey is the phone's own: Android's Credential Manager holds it and signs with it, and the
+   routes it talks to live on the bridge. The page asks the native side and paints the answer,
+   because the routes and this page are not the same origin and the session belongs to the app. */
+let __pkBusy = false;
 
-$('#dashPkRow') && $('#dashPkRow').addEventListener('click', async () => {
-  let st = null;
-  try { st = await api('/api/passkey'); } catch(e){ toast(e.message || L('تعذّر','Could not do it')); return; }
-  const local = await pkLoad().catch(() => null);
-  if(!st || !st.enrolled || !local){
-    /* no key on the account, or a key on the account whose private half is not on this phone:
-       either way a fresh pair is made here and the public half goes to the server */
-    try {
-      const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
-      const spki = new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey));
-      await api('/api/passkey', {method: 'POST', json: true, body: {spki: b64u8(spki)}});
-      pkStore(kp.privateKey).catch(() => {});
-      dashRefresh();
-      toast(L('الـpasskey اتفعّل على الجهاز ده','The passkey is on this phone now'));
-    } catch(e){ toast(e.message || L('تعذّر تفعيل الـpasskey','Could not turn the passkey on')); }
-    return;
+function pkBridge(){
+  const b = window.PhoneHealthBridge;
+  return b && typeof b.passkeyRegister === 'function' ? b : null;
+}
+
+function pkText(failure){
+  switch(failure){
+    case 'CANCELED': return '';
+    case 'UNSUPPORTED': return L('مش مدعوم على الجهاز ده','Not supported on this device');
+    case 'NO_CREDENTIAL': return L('مفيش باسكي للحساب ده على الجهاز. سجّله الأول.','No passkey for this account on this device. Set one up first.');
+    case 'EXPIRED': return L('خد وقت أكتر من اللازم. ابدأ من جديد.','This took too long. Start again.');
+    case 'ALREADY_REGISTERED': return L('فيه باسكي متسجل بالفعل على الحساب ده.','A passkey is already set up for this account.');
+    case 'COUNTER_REGRESSION': return L('الباسكي ده شكله منسوخ. ادخل بطريقة تانية وبعدين سجّله من جديد.','This passkey looks copied. Sign in another way, then set it up again.');
+    case 'UNKNOWN_CREDENTIAL': return L('الباسكي ده مش متسجل هنا. سجّله من جديد.','This passkey is not set up here. Set it up again.');
+    case 'ORIGIN_NOT_ALLOWED': return L('الجهاز ده مش قادر يسجّل باسكي على السيرفر ده لسه.','This device cannot set up a passkey for this server yet.');
+    case 'NETWORK': return L('تعذّر الاتصال','Could not connect');
+    case 'NO_SESSION': return L('انتهت الجلسة','Session expired');
+    case 'BAD_REQUEST': case 'MALFORMED': case 'CEREMONY_FAILED': return L('حصلت مشكلة. جرّب تاني.','Something went wrong. Try again.');
+    default: return L('الباسكي ده ماشتغلش. جرّب تاني.','That passkey did not work. Try again.');
   }
-  dashAsk(L('الـpasskey','Passkey'),
-    L('مفعّل على الجهاز ده. بترجّعك للحساب من غير كلمة المرور. لو شيلته، هتحتاج كلمة المرور أو كود الاسترداد.',
-      'It is on this phone and brings you back without the password. Take it off and you will need the password or the paper code.'),
-    L('شيل الـpasskey','Remove it'), async () => {
-      await api('/api/passkey', {method: 'DELETE'});
-      await pkDrop();
+}
+
+function pkSet(text){ const el = $('#dashPkVal'); if (el) el.textContent = text; }
+
+/* the row's own state, asked of the app: it holds the session and it is the side that can reach the
+   routes. A device that cannot run a ceremony says so instead of the row disappearing. */
+function pkRefresh(){
+  const b = pkBridge();
+  if (!b || typeof b.passkeyStatus !== 'function'){ pkSet(L('مش مدعوم','Not supported')); return; }
+  try { b.passkeyStatus(state.token || ''); } catch(e){ pkSet(L('—','—')); }
+}
+
+window.__phPasskeyState = function(r){
+  try {
+    const o = typeof r === 'string' ? JSON.parse(r) : r;
+    if (!o || o.supported === false){ pkSet(L('مش مدعوم','Not supported')); return; }
+    pkSet(o.registered ? L('مفعّل','On') : L('مش مفعّل','Off'));
+  } catch(e){}
+};
+
+window.__phPasskey = function(r){
+  try {
+    const o = typeof r === 'string' ? JSON.parse(r) : r;
+    __pkBusy = false;
+    if (o && o.ok){
+      toast(o.action === 'register'
+        ? L('تمت إضافة الباسكي','Passkey added')
+        : L('تم الدخول بالباسكي','Signed in with a passkey'));
       dashRefresh();
-      toast(L('اتشال','Removed'));
-    });
+      pkRefresh();
+      return;
+    }
+    const t = pkText(o && o.failure);
+    if (t) toast(t);
+    pkRefresh();
+  } catch(e){ __pkBusy = false; }
+};
+
+$('#dashPkRow') && $('#dashPkRow').addEventListener('click', () => {
+  if (__pkBusy) return;
+  const b = pkBridge();
+  if (!b){ toast(L('مش مدعوم على الجهاز ده','Not supported on this device')); return; }
+  try {
+    if (typeof b.passkeySupported === 'function' && !b.passkeySupported()){
+      toast(L('مش مدعوم على الجهاز ده','Not supported on this device'));
+      return;
+    }
+    __pkBusy = true;
+    pkSet(L('…','…'));
+    b.passkeyRegister(state.token || '');
+  } catch(e){
+    __pkBusy = false;
+    pkSet(L('—','—'));
+    toast(L('حصلت مشكلة. جرّب تاني.','Something went wrong. Try again.'));
+  }
 });
 
 /* the paper code is the app's own: one code for the two phones, sealed to the other side's key and
@@ -12413,4 +12447,5 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   if(restore === 'chat' && state.token){ try { openHidden(); } catch(e){} }
 })();
 })();
+
 
