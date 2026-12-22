@@ -190,7 +190,6 @@ public final class JobManagerFactories {
       put(ForceUpdateGroupV2WorkerJob.KEY,             new ForceUpdateGroupV2WorkerJob.Factory());
       put(GenerateAudioWaveFormJob.KEY,                new GenerateAudioWaveFormJob.Factory());
       put(GroupCallUpdateSendJob.KEY,                  new GroupCallUpdateSendJob.Factory());
-      put(GroupCallPeekJob.KEY,                        new GroupCallPeekJob.Factory());
       put(GroupDeletedBackfillWorkerJob.KEY,           new GroupDeletedBackfillWorkerJob.Factory());
       put(GroupV2UpdateSelfProfileKeyJob.KEY,          new GroupV2UpdateSelfProfileKeyJob.Factory());
       put(IdentityCheckJob.KEY,                        new IdentityCheckJob.Factory());

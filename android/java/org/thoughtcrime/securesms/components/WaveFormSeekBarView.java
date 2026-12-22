@@ -6,7 +6,7 @@ package org.thoughtcrime.securesms.components;
  * A layout or a generated binding names it, so the class has to exist for the build to get past
  * inflation. It draws nothing; members are added as the call sites name them.
  */
-public class WaveFormSeekBarView extends android.widget.FrameLayout {
+public class WaveFormSeekBarView extends androidx.appcompat.widget.AppCompatSeekBar {
 
   public WaveFormSeekBarView(android.content.Context context) { super(context); }
 

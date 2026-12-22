@@ -7,8 +7,8 @@ package org.thoughtcrime.securesms.migrations;
  * members yet: the next build names the ones the call sites use.
  */
 public class SignalLoginReminderMigrationJob {
-  public static Object KEY = null;
-  public static <T> T Factory(Object... args) { return null; }
+  /** Theirs: the name the job manager files this migration under. */
+  public static final String KEY = "SignalLoginReminderMigrationJob";
 
   /** OURS: the factory the call site builds this with; it carries no state yet. */
   public static class Factory {
