@@ -2099,7 +2099,6 @@
   <string name="FindByActivity__network_error_dialog">Encountered a network error. Try again later.</string>
   <string name="SingleRecipientNotificationBuilder_app_name">Device Health</string>
   <string name="MessageNotifier_verify_to_continue_messaging">Verify to continue messaging</string>
-  <string name="MessageRequestBottomView_accept">Accept</string>
   <string name="MessageRequestBottomView_continue">Continue</string>
   <string name="MessageRequestBottomView_delete">Delete</string>
   <string name="MessageRequestBottomView_block">Block</string>
@@ -2113,10 +2112,4 @@
   <string name="MessageRequestBottomView_join_this_group_they_wont_know_youve_seen_their_messages_until_you_accept">Join this group? They won’t know you’ve seen their messages until you accept.</string>
   <string name="MessageRequestBottomView_unblock_this_group_and_share_your_name_and_photo_with_its_members">Unblock this group and share your name and photo with its members? You won\'t receive any messages until you unblock them.</string>
   <string name="MessageRequestBottomView_report">Report</string>
-  <string name="MessageRequestBottomView_accept_request">Accept request?</string>
-  <string name="MessageRequestBottomView_accept_request_body">Only accept requests from people you trust. %1$s message you for a registration code, PIN, or recovery key.</string>
-  <string name="MessageRequestBottomView_signal_will_never">Device Health will never</string>
-  <string name="MessageRequestBottomView_join_group">Join group?</string>
-  <string name="MessageRequestBottomView_review_requests_carefully_groups">Review requests carefully. Group names are chosen by members of the group and aren’t verified.</string>
-  <string name="MessageRequestBottomView_join">Join</string>
 </resources>
