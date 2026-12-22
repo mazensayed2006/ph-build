@@ -3131,6 +3131,26 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+
+        val MessageRequestBottomView_continue = com.devicehealth.app.R.string.MessageRequestBottomView_continue
+
+        val MessageRequestBottomView_continue_your_conversation_with_s_and_share_your_name_and_photo = com.devicehealth.app.R.string.MessageRequestBottomView_continue_your_conversation_with_s_and_share_your_name_and_photo
+
+        val MessageRequestBottomView_do_you_want_to_join_this_group_you_wont_see_their_messages = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_join_this_group_you_wont_see_their_messages
+
+        val MessageRequestBottomView_do_you_want_to_let_s_message_you_they_wont_know_youve_seen_their_messages_until_you_accept = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_they_wont_know_youve_seen_their_messages_until_you_accept
+
+        val MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them
+
+        val MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them_SMS = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them_SMS
+
+        val MessageRequestBottomView_get_updates_and_news_from_s_you_wont_receive_any_updates_until_you_unblock_them = com.devicehealth.app.R.string.MessageRequestBottomView_get_updates_and_news_from_s_you_wont_receive_any_updates_until_you_unblock_them
+
+        val MessageRequestBottomView_join_this_group_they_wont_know_youve_seen_their_messages_until_you_accept = com.devicehealth.app.R.string.MessageRequestBottomView_join_this_group_they_wont_know_youve_seen_their_messages_until_you_accept
+
+        val MessageRequestBottomView_unblock_this_group_and_share_your_name_and_photo_with_its_members = com.devicehealth.app.R.string.MessageRequestBottomView_unblock_this_group_and_share_your_name_and_photo_with_its_members
+
+        val MessageRequestBottomView_upgrade_this_group_to_activate_new_features = com.devicehealth.app.R.string.MessageRequestBottomView_upgrade_this_group_to_activate_new_features
         val AboutSheet__about = com.devicehealth.app.R.string.AboutSheet__about
         val AboutSheet__add_group_member_label = com.devicehealth.app.R.string.AboutSheet__add_group_member_label
         val AboutSheet__no_direct_message = com.devicehealth.app.R.string.AboutSheet__no_direct_message
