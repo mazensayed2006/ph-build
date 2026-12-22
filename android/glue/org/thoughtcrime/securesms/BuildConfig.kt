@@ -27,6 +27,13 @@ object BuildConfig {
     const val APK_UPDATE_MANIFEST_URL = ""
     const val BADGE_STATIC_ROOT = ""
     const val GIPHY_API_KEY = ""
+    /* The seeded account the native conversation runs as. The real values come from
+       local.properties at build time (the bridge patch) and are never in the repository; until that
+       patch runs they are empty, and the bridge has nothing to seed. */
+    const val BRIDGE_ACI = ""
+    const val BRIDGE_PNI = ""
+    const val BRIDGE_E164 = ""
+
     const val MOBILE_COIN_ENVIRONMENT = ""
     const val SIGNAL_AGENT = ""
     const val SIGNAL_CAPTCHA_URL = ""

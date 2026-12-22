@@ -318,38 +318,8 @@ class IndividualSendJob private constructor(parameters: Parameters, private val 
     }
   }
 
-  private fun getPayment(message: OutgoingMessage): SignalServiceDataMessage.Payment? {
-    if (message.isPaymentsNotification) {
-      val paymentUuid = parseOrThrow(message.body)
-      val payment = SignalDatabase.payments.getPayment(paymentUuid)
-
-      if (payment == null) {
-        Log.w(TAG, "Could not find payment, cannot send notification $paymentUuid")
-        return null
-      }
-
-      if (payment.receipt == null) {
-        Log.w(TAG, "Could not find payment receipt, cannot send notification $paymentUuid")
-        return null
-      }
-
-      return SignalServiceDataMessage.Payment(SignalServiceDataMessage.PaymentNotification(payment.receipt!!, payment.note), null)
-    } else {
-      var type: DataMessage.Payment.Activation.Type? = null
-
-      if (message.isRequestToActivatePayments) {
-        type = DataMessage.Payment.Activation.Type.REQUEST
-      } else if (message.isPaymentsActivated) {
-        type = DataMessage.Payment.Activation.Type.ACTIVATED
-      }
-
-      return if (type != null) {
-        SignalServiceDataMessage.Payment(null, PaymentActivation(type))
-      } else {
-        null
-      }
-    }
-  }
+  /** This app has no wallet, so an outgoing message never carries a payment. */
+  private fun getPayment(message: OutgoingMessage): SignalServiceDataMessage.Payment? = null
 
   private class MetricEventListener(private val messageId: Long) : IndividualSendEvents {
     override fun onMessageEncrypted() {
