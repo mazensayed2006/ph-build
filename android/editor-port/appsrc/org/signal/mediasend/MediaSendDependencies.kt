@@ -16,6 +16,10 @@ package org.signal.mediasend
  */
 
 import android.app.Application
+import androidx.media3.exoplayer.ExoPlayer
+import org.signal.core.util.contentproviders.BlobProvider
+import org.signal.mediasend.preupload.PreUploadRepository
+import org.signal.video.exo.ExoPlayerPool
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import org.signal.core.models.media.SentMediaQuality
@@ -35,6 +39,19 @@ object MediaSendDependencies {
   @get:JvmName("getApplication")
   val application: Application
     get() = app ?: throw IllegalStateException("MediaSendDependencies.install has not run")
+
+  /**
+   * Their dependency seam, verbatim: the app module supplies these and the module reads them. Only
+   * the type is needed here, so the provider in the app module has something to implement.
+   */
+  interface Provider {
+    fun provideMediaSendRepository(): MediaSendRepository
+    fun providePreUploadRepository(): PreUploadRepository
+    fun provideQrRepository(): MediaSendQrRepository
+    fun provideExoPlayerPool(): ExoPlayerPool<ExoPlayer>
+    fun provideBlobs(): BlobProvider
+    fun provideMediaInputFactory(): MediaInputFactory
+  }
 
   val mediaSendRepository: OurMediaSendDefaults = OurMediaSendDefaults
 
