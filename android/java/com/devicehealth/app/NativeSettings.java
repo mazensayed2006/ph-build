@@ -25,15 +25,17 @@ final class NativeSettings {
     /* the switch the bridge reads: true opens the screen, false leaves the page's own */
     static final boolean ENABLED = true;
 
-    static void startIfEnabled(Activity from) {
-        if (!ENABLED || from == null) return;
+    static boolean startIfEnabled(Activity from) {
+        if (!ENABLED || from == null) return false;
         try {
             from.startActivity(new Intent(from, NativeSettingsActivity.class));
-            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
+            try { from.overridePendingTransition(0, 0); } catch (RuntimeException ignored) {}
+            return true;
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */
             android.util.Log.e("NativeSettings", "NativeSettingsActivity did not start", e);
+            return false;
         }
     }
 
