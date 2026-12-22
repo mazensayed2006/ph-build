@@ -590,3 +590,15 @@ took four real gaps closed: the `CircularProgressMaterialButton` styleable, the
 
 **The baseline is a debt list, not an allowance.** It must shrink every round; if it grows, something
 regressed. `check-res-references.py` prints its size on every run so the number is visible.
+## One number in the websocket health monitor is an inference
+
+`SignalWebSocketHealthMonitor` used their `OkHttpWebSocketConnection.KEEPALIVE_FREQUENCY_SECONDS`
+for the foreground keepalive cadence. This app's websocket is the libsignal one
+(`LibSignalChatConnection` / `WorkerChatConnection`), which keeps that number to itself, and the
+OkHttp connection class is not carried at all. The cadence is therefore spelled out locally as
+`KEEP_ALIVE_SEND_CADENCE_SECONDS = 30L`, with the reason in a comment beside it.
+
+Thirty seconds is an inference, not a copied value: the reference checkout has no
+`libsignal-service` module, so the real constant could not be read. If it turns up in the reference
+and differs, that single number is the only thing to change - nothing else in the monitor depends on
+it. Realtime delivery does not depend on the absent class in any other way.

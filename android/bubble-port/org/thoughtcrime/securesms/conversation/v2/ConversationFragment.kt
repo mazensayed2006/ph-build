@@ -1737,7 +1737,7 @@ class ConversationFragment :
     binding.conversationInputPanel.attachButton.setOnClickListener(attachListener)
     binding.conversationInputPanel.inlineAttachmentButton.setOnClickListener(attachListener)
 
-    presentGroupCallJoinButton()
+    // Calls are not part of this app, so the group call join button is never shown.
 
     binding.scrollToBottom.setOnClickListener {
       binding.conversationItemRecycler.stopScroll()
@@ -3196,13 +3196,8 @@ class ConversationFragment :
       )
     }
 
-    if (menuState.shouldShowForwardAction()) {
-      items.add(
-        ActionItem(CoreUiR.drawable.symbol_forward_24, resources.getString(R.string.conversation_selection__menu_forward)) {
-          handleForwardMessageParts(selectedParts)
-        }
-      )
-    }
+    // Forwarding was removed on purpose: this app has one chat to send into, so the selection bar
+    // carries no forward action.
 
     if (menuState.shouldShowSaveAttachmentAction()) {
       items.add(
@@ -3526,20 +3521,7 @@ class ConversationFragment :
   }
 
   private fun handleReplyPrivately(conversationMessage: ConversationMessage) {
-    val author = conversationMessage.messageRecord.fromRecipient
-    if (!author.replyPrivatelyCapability.isSupported) {
-      Toast.makeText(requireContext(), R.string.ConversationFragment_reply_directly_not_supported, Toast.LENGTH_LONG).show()
-      return
-    }
-
-    val authorId = author.id
-    val quoteId = conversationMessage.messageRecord.dateSent
-
-    viewLifecycleOwner.lifecycleScope.launch {
-      val authorThreadId = draftViewModel.saveQuoteDraftInAuthorChat(authorId, quoteId)
-
-      startActivity(ConversationIntents.createBuilderSync(requireActivity(), authorId, authorThreadId).build())
-    }
+    // "Reply privately" was removed on purpose: it opens another conversation, and this app has one.
   }
 
   /**
@@ -4192,17 +4174,8 @@ class ConversationFragment :
     }
 
     override fun onMessageSharedContactClicked(contact: Contact, choices: MutableList<Recipient>) {
-      val context = context ?: return
-
-      if (choices.isNotEmpty()) {
-        ContactUtil.selectRecipientThroughDialog(context, choices, Locale.getDefault()) { recipient: Recipient ->
-          CommunicationActions.startConversation(context, recipient, null)
-        }
-        return
-      }
-
-      // Sharing a contact is not part of this app, so a card with only an ACI has nothing to open.
-      return
+      // "Message this contact" was removed on purpose: it opens a conversation with someone who is
+      // not the one person this app talks to.
     }
 
     override fun onAddSharedContactToGroupClicked(contact: Contact) {
@@ -5745,11 +5718,7 @@ class ConversationFragment :
         when (button) {
           AttachmentKeyboardButton.GALLERY -> conversationActivityResultContracts.launchGallery(recipient.id, composeText.textTrimmed, inputPanel.quote.isPresent)
 
-          AttachmentKeyboardButton.CONTACT -> conversationActivityResultContracts.launchSelectContact(recipient.id)
-
           AttachmentKeyboardButton.LOCATION -> conversationActivityResultContracts.launchSelectLocation(recipient.chatColors)
-
-          AttachmentKeyboardButton.PAYMENT -> AttachmentManager.selectPayment(this@ConversationFragment, recipient)
 
           AttachmentKeyboardButton.FILE -> {
             if (!conversationActivityResultContracts.launchSelectFile()) {

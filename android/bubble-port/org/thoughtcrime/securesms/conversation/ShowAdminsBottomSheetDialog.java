@@ -80,7 +80,8 @@ public final class ShowAdminsBottomSheetDialog extends BottomSheetDialogFragment
     list.setMembers(Collections.emptyList());
 
     list.setRecipientClickListener(recipient -> {
-      CommunicationActions.startConversation(requireContext(), recipient, null);
+      // Messaging an admin opens a conversation with someone who is not the one person this app
+      // talks to, so the row only closes the sheet now.
       dismissAllowingStateLoss();
     });
 

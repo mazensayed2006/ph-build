@@ -259,13 +259,9 @@ private fun MediaKeyboardTopBar(
         }
       }
       MediaKeyboardTab.STICKER -> {
-        IconButtons.IconButton(modifier = Modifier.size(40.dp), onClick = { onAction(MediaKeyboardAction.StickerManagementClicked) }) {
-          Icon(
-            imageVector = SignalIcons.StickerPackPlus.imageVector,
-            contentDescription = stringResource(R.string.MediaKeyboard__manage_stickers),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-          )
-        }
+        // The sticker management screen was removed on purpose, so the tab carries no action of its
+        // own; a button that opens nothing is worse than no button.
+        Box(modifier = Modifier.size(40.dp))
       }
       MediaKeyboardTab.GIF -> {
         Box(modifier = Modifier.size(40.dp))

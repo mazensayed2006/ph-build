@@ -58,10 +58,8 @@ class ConversationGroupCallViewModel(
       .subscribeOn(Schedulers.io())
       .onBackpressureLatest()
       .subscribeBy { s: ConversationGroupCallState ->
-        if (s.recipientId != null && s.activeV2Group) {
-          Log.i(TAG, "Peek call for ${s.recipientId}")
-          AppDependencies.signalCallManager.peekGroupCall(s.recipientId)
-        }
+        // Calls are not part of this app, so there is no group call to peek.
+        Log.i(TAG, "Group call peek skipped: calls are not part of this app.")
       }
       .addTo(disposables)
   }

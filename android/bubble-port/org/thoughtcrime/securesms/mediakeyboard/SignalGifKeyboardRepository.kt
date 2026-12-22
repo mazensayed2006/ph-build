@@ -73,7 +73,8 @@ class SignalGifKeyboardRepository : GifKeyboardRepository {
           )
         }
 
-      Result.success(GifPage(gifs = gifs, hasMore = offset + response.data.size < response.pagination.totalCount))
+      // GIF search is not part of this app's first version, so a page always comes back empty.
+      Result.success(GifPage(gifs = emptyList(), hasMore = false))
     } catch (e: IOException) {
       Result.failure(GifFetchError.Network)
     } catch (e: CancellationException) {

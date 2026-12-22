@@ -373,3 +373,114 @@ inflates it directly - so it is not an orphan destination.
 
 One line is cut inside the fragment: the description field's link opened the source project's support
 article, which is not this app's, so the click listener is empty and says so.
+
+## Eleventh cut: the badge screens in the edit profile flow
+
+Donations are not part of this app, and the badge screens are the donation surface: what you have
+given, and what a monthly donation gets you.
+
+- `EditProfileNavigation.kt` - edited, not cut: the `registerBadgeScreens(parentEventEmitter)` call
+  and its import are gone, with a one-line note where the call was. The badge itself still renders
+  on a profile; only the screen that manages it is gone.
+
+## Twelfth cut: the call log's peek column and the GIF keyboard's pagination
+
+- `CallLogRow.kt` - the `callLinkPeekInfo` field and its import are gone from both row types, and
+  `CallLinkTable` no longer asks the (absent) call manager for a snapshot. Calls are not part of
+  this app, so a call row has no live state to show.
+- `ConversationGroupCallViewModel.kt` - the group call peek is emptied with a one-line note.
+- `SignalGifKeyboardRepository.kt` - a page always comes back empty; `GiphyPagination` is not
+  carried, and GIF search is not part of the first version.
+
+## Thirteenth cut: the GIF tab
+
+A GIF page that always comes back empty is a button that opens nothing, which reads as broken. The
+tab is no longer offered; everything behind it stays where it is.
+
+- `MediaKeyboardViewModel.kt` - edited, not cut: the offered tabs filter no longer lets
+  `MediaKeyboardTab.GIF` through, where it used to depend on `RemoteConfig.gifSearchAvailable`. The
+  `GifTab`, `GifPageScreen` and `GifPageViewModel` are untouched.
+- `SignalGifKeyboardRepository.kt` - a page comes back empty (the twelfth cut), which is now
+  unreachable from the keyboard.
+
+## Fourteenth cut: the payment and contact buttons on the attachment keyboard
+
+A button that opens nothing reads as a broken app, so the keyboard now offers only buttons that work.
+
+- `AttachmentKeyboardButton.java` - the `PAYMENT` and `CONTACT` constants are gone. `PAYMENT` opened
+  a payments flow this app does not have; `CONTACT` called `launchSelectContact`, which is already a
+  no-op because contact sharing was cut. Left: `GALLERY`, `FILE`, `LOCATION`, `POLL`.
+- `ConversationFragment` - the two matching `when` branches are gone.
+- `AttachmentKeyboardFragment` - `removePaymentFilter` and the call that applied it are gone with
+  them; `updateButtonsAvailable` is emptied with a note, since nothing is restricted any more.
+
+## The contact card in a received message is no longer tappable
+
+The card used to open `SharedContactDetailsActivityV2`, which the ninth cut removed, so the tap went
+nowhere. `ConversationItem.SharedContactClickListener` now passes the tap through to the message
+itself, the way a tap on any other part of the bubble behaves. The card still draws, and the
+"add to contacts" and "message this contact" actions still work.
+
+## Fifteenth cut: the call buttons in the conversation toolbar
+
+The conversation's three-dot menu carried two always-visible icons - video call and call - and both
+led to a no-op, because calls are not part of this app. A button that does nothing when tapped is
+worse than a button that is not there.
+
+- `bubble-res/menu/conversation_first_render.xml`, `conversation_callable_secure.xml`,
+  `conversation_callable_groupv2.xml` - the `menu_video_secure` and `menu_call_secure` items are
+  gone. The ids stay declared in `ported-res/values/ids.xml`, so the menu code that still names them
+  compiles; they simply never appear.
+- `ConversationFragment` - `presentGroupCallJoinButton()` is no longer called, with a note where the
+  call was. The view model and the view are untouched.
+
+## Sixteenth cut: the forward action in the selection bar and the reaction bar
+
+Forwarding was cut in the seventh cut, but two entry points survived it: the forward action in the
+multiselect bar and the forward chip in the long-press reaction row. Both called
+`handleForwardMessageParts`, whose body is empty.
+
+- `ConversationFragment` - the `shouldShowForwardAction()` block in the selection bar is gone.
+- `ReactionMenu.kt` - the `ReactionAction.FORWARD` chip is gone. `ReactionAction.FORWARD` itself and
+  the branch that handles it stay, because the enum is a type we keep and nothing reaches it now.
+
+## Seventeenth cut: "reply privately"
+
+The reaction row offered "Reply privately", which saves a quote draft in the author's chat and opens
+that conversation. This app has one chat and no chat list, so the action promises a screen that does
+not exist.
+
+- `ReactionMenu.kt` - the `shouldShowReplyPrivatelyAction()` chip is gone.
+- `ConversationFragment` - `handleReplyPrivately` is emptied with a note; the branch that reaches it
+  stays because `ReactionAction` is a type we keep.
+
+`NewConversationActivity` was checked too: nothing outside itself names it, so it has no entry point
+to remove.
+
+## The sticker in a message is no longer a dead tap
+
+A sticker that was already playing called `onStickerClicked`, whose body is empty because the sticker
+preview sheet was removed. `ConversationItem.StickerClickListener` now passes that tap through to the
+message, the same way the contact card does. A stopped sticker still plays on tap.
+
+## Eighteenth cut: anything that opens a conversation with someone else
+
+This app talks to one person. An action that opens a thread with anybody else breaks that, even when
+the screen it opens exists.
+
+- `ConversationFragment.onMessageSharedContactClicked` - "Message this contact" is emptied with a
+  note. The contact card's tap already passes through to the message.
+- `ShowAdminsBottomSheetDialog` - tapping an admin only closes the sheet now, with a note.
+
+## The link preview and the gift badge stop offering what they cannot open
+
+- `ConversationItem` - a call link preview no longer shows a "Join call" action and a sticker pack
+  link no longer shows a "View pack" action; both screens are gone, and the link itself still opens
+  in a browser. A gift badge passes its tap through to the message instead of calling the removed
+  gift sheets.
+
+## Nineteenth cut: the manage-stickers button in the media keyboard
+
+The sticker tab's top bar carried a "manage stickers" button that called
+`MediaKeyboardAction.StickerManagementClicked`, whose handler is empty because the management screen
+was removed. The button is gone; the sticker tab itself still lists what has been received.

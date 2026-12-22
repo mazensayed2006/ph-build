@@ -21,7 +21,6 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.whispersystems.signalservice.api.websocket.HealthMonitor
 import org.whispersystems.signalservice.api.websocket.SignalWebSocket
 import org.whispersystems.signalservice.api.websocket.WebSocketConnectionState
-import org.whispersystems.signalservice.internal.websocket.OkHttpWebSocketConnection
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.time.Duration
@@ -36,7 +35,12 @@ class SignalWebSocketHealthMonitor(
   companion object {
     private val TAG = Log.tag(SignalWebSocketHealthMonitor::class)
 
-    private val KEEP_ALIVE_SEND_CADENCE: Duration = OkHttpWebSocketConnection.KEEPALIVE_FREQUENCY_SECONDS.seconds
+    /**
+     * Their cadence lives on the OkHttp connection class; our websocket is the libsignal one, which
+     * keeps that number to itself, so the same thirty seconds is spelled out here.
+     */
+    private const val KEEP_ALIVE_SEND_CADENCE_SECONDS = 30L
+    private val KEEP_ALIVE_SEND_CADENCE: Duration = KEEP_ALIVE_SEND_CADENCE_SECONDS.seconds
     private val KEEP_ALIVE_SEND_CADENCE_BACKGROUND: Duration = 60.seconds
 
     private const val ALERT_IDLE_PRIMARY_DEVICE = "idle-primary-device"

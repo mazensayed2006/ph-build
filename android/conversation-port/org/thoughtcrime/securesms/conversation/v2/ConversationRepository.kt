@@ -588,7 +588,7 @@ class ConversationRepository(
 
   /** Without a profile key for the subject this invites rather than adds, see [GroupAddMembersResult.Success.newMembersInvited]. */
   fun addSharedContactToGroup(contact: Contact, groupRecipient: Recipient): Single<GroupAddMembersResult> {
-    return Single.create { emitter ->
+    return Single.create<GroupAddMembersResult> { emitter ->
       /* Sharing a contact is not part of this app, so there is no recipient to add. */
       Log.w(TAG, "Adding a shared contact to a group is not available in this app.")
       emitter.onSuccess(GroupAddMembersResult.Failure(GroupChangeFailureReason.OTHER))
