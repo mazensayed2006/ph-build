@@ -779,12 +779,17 @@ touches what Mazen already has on his phone. A real upgrade later means the live
 versionCode above 131, and the same `.secrets/phonehealth.jks`.
 
 Today the app that people see is the WebView: the health screen and the chat are both pages, and
-`WatchService` posts the one notification. The ported native conversation is **not reachable**: nothing
-starts `ConversationActivity` (it redirects to `com.devicehealth.app.MainActivity` and finishes), it is
-not declared in the manifest, and `conversation-port` is not in `srcDirs`. Making the chat native is
-three pieces of new work, in this order: an Activity in `com.devicehealth.app` that hosts the
-conversation, its declaration in the manifest, and the five-tap entry pointing at it instead of
-`openHidden()`.
+`WatchService` posts the one notification. The native side is in the tree and reaches further than it
+did - `conversation-port` is in `srcDirs`, `ConversationHostActivity` is declared in the manifest, and
+the page reaches it through the `openNativeChat()` bridge, which `ChatEntry` turns into the host with
+the two ids the conversation screen needs, off the main thread because the first touch of the database
+runs the migrations. `NATIVE_CHAT` in `src/app.js` is the switch that decides whether the page paints
+its own chat or calls the host. `NativeHealthActivity` and `NativeLoginActivity` are in the same
+position.
+
+**None of that has been compiled.** The last build number anyone has is 46, from `83dae5d6`; the
+fourteen branches merged on 2026-12-22 and everything after them are unmeasured. Until a build runs on
+this head, "where the app actually is" means "what is wired", not "what works".
 
 What the port does carry today is the foundation the live app stands on: the camera, the image editor,
 the key-value store and the media-send chain. That is why the reachable set is 55 of 57 layers - the
