@@ -1521,6 +1521,7 @@ html[data-theme="dark"] #scrDash{
 .drow.tall{align-items:flex-start}
 .dic{width:24px;height:24px;flex:none;color:var(--m3-on-variant);display:grid;place-items:center;margin-top:1px}
 .di{width:24px;height:24px;display:block;fill:currentColor}
+.di[fill="none"]{fill:none}   /* the outlined drawables keep their stroke, never a filled blob */
 .dlab{flex:1;min-width:0}
 .dlab small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px;line-height:1.4}
 .dval{font-size:14px;color:var(--m3-on-variant);white-space:nowrap;overflow:hidden;
@@ -1536,3 +1537,8 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
 .dpeer-txt small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px}
 .dnote{margin:0;padding:10px 16px 0;font-size:14px;line-height:1.55;color:var(--m3-on-variant)}
 .drow.danger .dlab,.drow.danger .dic{color:var(--m3-error)}
+.dusage{margin-top:24px}
+.dusage-bar{display:block;height:4px;border-radius:2px;background:var(--m3-surface-variant);margin-top:9px;overflow:hidden}
+.dusage-bar[hidden]{display:none}
+.dusage-fill{display:block;height:100%;width:0;border-radius:2px;background:var(--m3-primary);transition:width .3s}
+.dusage-fill.hi{background:var(--m3-error)}
