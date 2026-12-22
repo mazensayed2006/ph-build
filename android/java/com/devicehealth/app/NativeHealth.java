@@ -35,27 +35,74 @@ import java.util.Locale;
    Nothing is invented. When the phone refuses a value the field stays -1 and the screen leaves
    that line out instead of printing a number that means nothing.
 
-   It is NOT wired in: NativeHealth.ENABLED is false, the activity is not in AndroidManifest.xml
-   and nothing navigates to it. See android/NATIVE-HEALTH.md. */
+   It is wired in: the page asks for the screen through the bridge the moment it shows its own
+   health screen (src/app.js openNativeHealth), and keeps painting that screen underneath, so a
+   build where the activity cannot start is a build that shows the page's health screen as before.
+   See android/NATIVE-HEALTH.md. */
 final class NativeHealth {
 
-    /* the screen is off until someone wires it in */
-    static final boolean ENABLED = false;
+    /* The screen is on. The page asks for it when it shows its own health screen
+       (src/app.js openNativeHealth) and keeps that screen underneath as the fallback. */
+    static final boolean ENABLED = true;
 
-    /* The five taps on the battery card open the chat in the page (src/app.js line 1310,
-       openHidden). The native chat host is a separate piece of work; until it exists this hook is
-       the place the taps would go, and it is off. */
-    static final boolean HIDDEN_ENTRY = false;
+    /* The five taps on the battery card are the page's way into the chat (src/app.js line 1310).
+       The chat host is native now, but the gate in front of it - /api/me, the PIN, the unlock
+       handoff - is the page's, so this screen does not open the chat itself: it closes with
+       RESULT_HIDDEN and MainActivity runs the page's own openHidden(). One gate, one place. */
+    static final boolean HIDDEN_ENTRY = true;
 
-    static void startIfEnabled(Activity from) {
-        if (!ENABLED || from == null) return;
+    /* what the screen hands back to MainActivity when it closes itself */
+    static final int RESULT_BACK = Activity.RESULT_FIRST_USER + 1;
+    static final int RESULT_HIDDEN = Activity.RESULT_FIRST_USER + 2;
+    static final int RESULT_SETTINGS = Activity.RESULT_FIRST_USER + 3;
+
+    /* MainActivity's request code for this screen */
+    static final int REQ_HEALTH = 1300;
+
+    /* Starts the screen for a result. False when it could not be started at all - the page's cue to
+       keep its own health screen up, which it never stopped painting. */
+    static boolean start(Activity from) {
+        if (!ENABLED || from == null) return false;
         try {
-            from.startActivity(new Intent(from, NativeHealthActivity.class));
+            from.startActivityForResult(new Intent(from, NativeHealthActivity.class), REQ_HEALTH);
+            return true;
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */
             android.util.Log.e("NativeHealth", "NativeHealthActivity did not start", e);
+            return false;
         }
+    }
+
+    /* the ⋮ and the five taps: this screen closes, MainActivity runs the page's own screen for it */
+    static void closeWith(Activity from, int result) {
+        if (from == null) return;
+        try { from.setResult(result); } catch (Throwable ignored) {}
+        try { from.finish(); } catch (Throwable ignored) {}
+    }
+
+    /* ---------- the last scan: one value, one store ---------- */
+
+    /* The page stamps its last scan as localStorage 'ph_last_scan' (src/app.js), and that write is
+       mirrored across the bridge into WebSession ('ph_last_scan' in NATIVE_KEYS, src/app.js). This
+       screen writes the same key when its own scan finishes and reads it when it paints, so the
+       page and this screen cannot show two different times for the same scan. Nothing else on this
+       phone keeps a second copy of it. */
+    static final String KEY_LAST_SCAN = "ph_last_scan";
+
+    static long readLastScan(Context c) {
+        try {
+            String v = WebSession.read(c, KEY_LAST_SCAN);
+            if (v == null || v.length() == 0) return 0L;
+            long at = Long.parseLong(v.trim());
+            return at > 0 ? at : 0L;
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    static void writeLastScan(Context c, long at) {
+        try { WebSession.write(c, KEY_LAST_SCAN, String.valueOf(at)); } catch (Throwable ignored) {}
     }
 
     /* the prefs the shade's one line is read from (HealthLine.summary) */

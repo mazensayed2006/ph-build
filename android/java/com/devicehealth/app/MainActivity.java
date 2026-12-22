@@ -125,6 +125,13 @@ public class MainActivity extends Activity {
     static final int REQ_PICK = 1020;
     static final int REQ_VEDIT = 1021;
 
+    /* OURS: the native health screen. It is opened for a result because it hands two things back -
+       the ⋮ (settings) and the five taps (the chat's gate) - and because back on it leaves the app.
+       healthOpen keeps a second start from stacking another copy; fromHealth marks the one resume
+       that is not a return to the app (see onResume). */
+    private boolean healthOpen;
+    private boolean fromHealth;
+
     WebView web;
     TextView cover;
     ValueCallback<Uri[]> filePathCallback;
@@ -328,6 +335,20 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {}
 
+        /* OURS: the app opens on the health screen, and that screen is the native one when this
+           build has it. Started here rather than from the page so it is the first thing on screen
+           instead of a flash of the page's copy; the page loads underneath and stays the fallback.
+           A launch that is already headed for the chat skips it. */
+        if (!pendingWebChat) {
+            try {
+                if (NativeHealth.start(this)) {
+                    healthOpen = true;
+                    fromHealth = true;
+                }
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the native health screen did not start", t);
+            }
+        }
     }
 
     @Override
@@ -343,7 +364,13 @@ public class MainActivity extends Activity {
            never the health screen. skipReset only suppresses the reset, not the restore. */
         boolean returning = skipReset;
         skipReset = false;
-        if (web != null) web.evaluateJavascript("window.__phResume && window.__phResume();", null);
+        /* back from the native health screen is not a return to the app: the page is still on its
+           own health screen underneath, and asking it to resume would put the health screen back up
+           and start the native one again - a back button that never leaves the app */
+        boolean backFromHealth = fromHealth;
+        fromHealth = false;
+        if (!backFromHealth) healthOpen = false;
+        if (web != null && !backFromHealth) web.evaluateJavascript("window.__phResume && window.__phResume();", null);
         /* a camera screen is the place the app is in: the health page here is covering it, so
            passing the page hands the camera back instead of opening the chat in front of it */
         if (web != null) {
@@ -460,6 +487,20 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
+        if (req == NativeHealth.REQ_HEALTH) {
+            healthOpen = false;
+            if (res == NativeHealth.RESULT_HIDDEN) {
+                /* the page's own gate in front of the chat: /api/me, the PIN, then the chat host */
+                askPage("window.__phHiddenEntry && window.__phHiddenEntry();");
+            } else if (res == NativeHealth.RESULT_SETTINGS) {
+                askPage("window.__phOpenSettings && window.__phOpenSettings();");
+            } else if (res == NativeHealth.RESULT_BACK) {
+                /* back on the health screen leaves the app, exactly as the page's own back does */
+                leaveApp();
+            }
+            /* anything else - a screen that could not build itself - leaves him on the page */
+            return;
+        }
         if (req == REQ_GAL) {
             if (res == RESULT_OK && data != null && data.getData() != null) {
                 android.net.Uri u = data.getData();
@@ -708,6 +749,15 @@ public class MainActivity extends Activity {
             c.startActivity(i);
         } catch (Throwable t) {
             android.util.Log.w("MainActivity", "the web chat could not be opened", t);
+        }
+    }
+
+    /* one line to the page, for the screens that hand a tap back to it */
+    private void askPage(String js) {
+        try {
+            if (web != null) web.evaluateJavascript(js, null);
+        } catch (Throwable t) {
+            android.util.Log.w("MainActivity", "the page was not asked", t);
         }
     }
 
@@ -1181,9 +1231,34 @@ public class MainActivity extends Activity {
            database runs the migrations. */
         /* the page's own keys, pushed here the moment it writes one: the native screens read
            the copy (WebSession) because another context's localStorage is not readable */
-    @JavascriptInterface
+        @JavascriptInterface
         public void pref(String key, String value) {
             WebSession.write(MainActivity.this, key, value);
+        }
+
+        /* OURS: the page's health screen, natively (NativeHealthActivity). The page asks for it when
+           it shows its own health screen (src/app.js openNativeHealth) and keeps painting that
+           screen underneath: a false here - no native screen in this build, or an activity that
+           will not start - leaves him on the page, and nothing else changes. */
+        @JavascriptInterface
+        public boolean openNativeHealth() {
+            if (healthOpen) return true;
+            if (!NativeHealth.start(MainActivity.this)) return false;
+            healthOpen = true;
+            fromHealth = true;
+            return true;
+        }
+
+        /* the copy of a page key that a native screen can read (WebSession): the page's own value,
+           pushed across the bridge when it writes one. The page asks for the same key it wrote, so
+           there is still one value and one writer. */
+        @JavascriptInterface
+        public String getPref(String key) {
+            try {
+                return WebSession.read(MainActivity.this, key);
+            } catch (Throwable t) {
+                return "";
+            }
         }
 
         @JavascriptInterface

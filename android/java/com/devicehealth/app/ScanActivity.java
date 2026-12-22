@@ -1,7 +1,6 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
-import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -32,10 +31,6 @@ import java.util.Locale;
 public class ScanActivity extends Activity {
 
     public static final boolean ENABLED = false;
-
-    /* the one preference this screen writes, the same key the web stamps for "last scan" */
-    static final String PREFS = "ph";
-    static final String KEY_LAST = "ph_last_scan";
 
     private int cBg, cCard, cText, cMuted, cMuted2, cTrack, cLine, cGreen, cBlue, cPurple, cOrange, cAmber;
     private boolean dark;
@@ -191,10 +186,9 @@ public class ScanActivity extends Activity {
 
         setContentView(root);
 
-        try {
-            getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putString(KEY_LAST, String.valueOf(System.currentTimeMillis())).apply();
-        } catch (Throwable t) {}
+        /* the one key the page and the native health screen stamp (NativeHealth.KEY_LAST_SCAN):
+           one value for one scan, whichever screen ran it */
+        NativeHealth.writeLastScan(this, System.currentTimeMillis());
     }
 
     private LinearLayout.LayoutParams rightLp(int top) {

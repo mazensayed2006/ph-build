@@ -2,8 +2,9 @@
 
 `NativeHealthActivity` is the health page (`#scrHome` + `#scrScan`, `src/index.html` 52-153) drawn
 with native Views: battery, storage, memory, processor, temperature, network, uptime, the security
-row, the two buttons and the last-scan line. It is written and it is **off**: no manifest entry, no
-navigation, `NativeHealth.ENABLED` is `false`. Nothing in the running app can reach it.
+row, the two buttons and the last-scan line. It is **on**, and it is the app's health screen: the
+page asks for it through the bridge (`src/app.js` `openNativeHealth`) and keeps its own health
+screen underneath as the fallback.
 
 ## Why plain Views and not Compose
 
@@ -42,7 +43,7 @@ Plain Views keep the screen readable next to the page it replaces, one file, no 
 | network speed | `NetworkCapabilities.linkDownstreamBandwidthKbps()` | the page uses `navigator.connection.downlink`, which is the browser's estimate |
 | uptime | `SystemClock.elapsedRealtime()` | same as `deviceInfo()` |
 | security | none - a fixed row | the page's is fixed too (`src/index.html` 116-121): nothing is scanned |
-| last scan | `SharedPreferences("ph") / "last_scan"` | the page keeps it in `localStorage` `ph_last_scan` |
+| last scan | `WebSession` / `ph_last_scan` | the same key the page writes: one value, one store (below) |
 
 The scan's seven checks (`src/app.js` 1552-1560) are computed from the same reading. Two of them
 ("Apps", "System files") are fixed words in the page and are fixed here; the network check is real
@@ -63,20 +64,45 @@ NativeHealth.refreshShadeLine(ctx);      // one sticky battery read, no /proc, n
 
 It sits directly before `HealthLine.summary(ctx)` and changes nothing else in that file.
 
-## Turning it on
+## How it is wired
 
-1. `NativeHealth.ENABLED = true`.
-2. Add to `AndroidManifest.xml`, inside `<application>`:
-   `<activity android:name=".NativeHealthActivity" android:exported="false" android:theme="@style/AppTheme"/>`
-   Do **not** put `uiMode` in `configChanges`: the colours are resolved in `build()`, and the
-   activity rebuilds itself in `onConfigurationChanged` if it is declared that way.
-3. Open it where the app opens its health page, e.g. `NativeHealth.startIfEnabled(this)`.
-4. The five taps: `NativeHealth.HIDDEN_ENTRY = true` and the chat host's entry point inside
-   `NativeHealthActivity.openHidden()`. `/api/me`, the PIN and the unlock handoff belong to that
-   host, not to this screen.
+1. `NativeHealth.ENABLED = true`. The activity is declared in `AndroidManifest.xml`
+   (`exported="false"`, `@style/AppTheme`, `uiMode` in `configChanges`: the colours are resolved in
+   `build()` and the screen rebuilds itself in `onConfigurationChanged`).
+2. **The entry point is the app's own start, and a tap that asks for the health screen.**
+   `MainActivity.onCreate` starts it once, so the app opens on it instead of on a flash of the
+   page's copy; `src/app.js` asks for it again only from the page's own back-to-health taps
+   (`backToHealth`: settings back, the web chat's back, the scan's back and done, the PIN's back,
+   the sign-in back). It is deliberately **not** called from `show('home')`: the page would ask for
+   it on the way back from it, and the back button would never leave the app. The bridge answers
+   `false` when the activity cannot start; the page has never stopped painting its own health
+   screen, so that answer is the fallback and nothing else changes.
+3. **Back closes it.** The screen sets `RESULT_BACK` and `MainActivity` leaves the app, which is
+   what the page's own back on `#scrHome` does.
+4. **The two taps that belong to the page come back to the page.** The ⋮ sets `RESULT_SETTINGS` and
+   the five taps set `RESULT_HIDDEN`; `MainActivity.onActivityResult` runs
+   `window.__phOpenSettings()` / `window.__phHiddenEntry()` on the page. Settings stays the page's
+   screen, and the chat keeps the one gate it has always had: `/api/me`, the PIN, the unlock
+   handoff. This screen does not open the chat itself and knows nothing about the account.
+5. **It cannot take the app down.** `build()` and `paint()` are wrapped: a screen that throws
+   closes itself and leaves him on the page's own health screen underneath. `MainActivity` also
+   skips its own resume step for the one resume that is a return from this screen, so the back
+   button cannot bounce him back into it.
 
-Until step 1 the activity finishes itself in `onCreate`, so an accidental manifest entry cannot
-open a blank screen.
+## One value for the last scan
+
+The page stamped its last scan in `localStorage` `ph_last_scan` and this screen kept a second copy
+in `SharedPreferences("ph") / "last_scan"` - two numbers for one scan, and the page's copy could not
+be seen by a native screen at all. There is one store now:
+
+- `ph_last_scan` is one of the page's keys that cross the bridge (`NATIVE_KEYS`, `src/app.js`):
+  every write of it lands in `WebSession` (the app's copy of the page's keys) through the existing
+  `pref()` hook.
+- This screen reads and writes that same key (`NativeHealth.readLastScan` / `writeLastScan`).
+- The page reads it back through the new `PhoneHealthBridge.getPref('ph_last_scan')`, and only falls
+  back to its own `localStorage` where there is no bridge (the preview build). On load, the newer of
+  the two values wins, so a page reload cannot put an older scan back.
+- `ScanActivity`, which is still off, writes the same key rather than a third one.
 
 ## What the page does that this does not
 
@@ -103,3 +129,8 @@ XML parses, and the two Java files have balanced braces and parentheses. Not ver
 compiles, that the ring and the bars measure as intended on a real screen, that
 `/proc/stat` is readable on Mazen's phone, and that `BATTERY_PROPERTY_CHARGE_COUNTER` /
 `CURRENT_NOW` return usable values there. Those need the APK on the device.
+
+The wiring itself needs the device too: that the app opens straight on this screen, that back
+leaves the app, that the ⋮ lands on settings, that five taps still reach the PIN and then the chat,
+that the last-scan line shows the same time as the page's, and that a message arriving while this
+screen is up posts no notification (it sets `WatchService.appVisible`, the way the chat host does).

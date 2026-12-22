@@ -1204,7 +1204,10 @@ function nativeBridge(){
    them, and they stay in localStorage; a native screen cannot read another context's localStorage,
    so every write goes across the bridge here, in one place, and the app keeps the copy
    (WebSession.java). One hook instead of a call at each of the eight places that write them. */
-const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto'];
+/* the page's keys a native screen reads: every write of one is pushed across the bridge into the
+   app's own copy (WebSession), which is what the native screens read. 'ph_last_scan' is here so the
+   native health screen and this page read one value for one scan, not two. */
+const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan'];
 function nativePrefPush(k, v){
   try { const b = nativeBridge(); if(b && typeof b.pref === 'function') b.pref(k, v == null ? '' : String(v)); } catch(e){}
 }
@@ -1213,8 +1216,20 @@ function nativePrefPush(k, v){
     const set = localStorage.setItem.bind(localStorage), rem = localStorage.removeItem.bind(localStorage);
     localStorage.setItem = (k, v) => { set(k, v); if(NATIVE_KEYS.indexOf(k) >= 0) nativePrefPush(k, v); };
     localStorage.removeItem = (k) => { rem(k); if(NATIVE_KEYS.indexOf(k) >= 0) nativePrefPush(k, ''); };
-    /* and the values already on the phone, so a screen opened before the next write has them */
-    NATIVE_KEYS.forEach(k => { const v = localStorage.getItem(k); if(v != null) nativePrefPush(k, v); });
+    /* and the values already on the phone, so a screen opened before the next write has them.
+       The last scan is the one key a native screen writes too, so it is not copied over blindly:
+       the newer of the two wins, or a reload of this page would put an older scan back. */
+    NATIVE_KEYS.forEach(k => {
+      const v = localStorage.getItem(k);
+      if(v == null) return;
+      if(k === 'ph_last_scan'){
+        const mine = parseInt(v, 10) || 0;
+        let theirs = 0;
+        try { const b = nativeBridge(); if(b && typeof b.getPref === 'function') theirs = parseInt(String(b.getPref(k) || '0'), 10) || 0; } catch(e){}
+        if(theirs > mine){ set(k, String(theirs)); return; }
+      }
+      nativePrefPush(k, v);
+    });
   } catch(e){}
 })();
 function syncWatch(){
@@ -1874,6 +1889,37 @@ $('#batteryCard').addEventListener('click', () => {
    and the health page is what he sees when he opens the app or comes back to it. */
 const NATIVE_CHAT = true;
 
+/* ---------- native health screen: the switch, on ----------
+   true  = the health page is the native one (NativeHealthActivity), drawn from the phone's own
+           readings instead of the page's estimates.
+   false = the page's own health screen, exactly as it is today.
+   The page keeps painting its own copy underneath: openNativeHealth() only covers it, so a screen
+   that will not start (an older APK, an activity that threw on its first build) leaves him on the
+   page with nothing else changed. The ⋮ and the five taps come back here, so settings and the
+   hidden entry keep the one gate they have always had. */
+const NATIVE_HEALTH = true;
+
+function openNativeHealth(){
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.openNativeHealth === 'function') return !!b.openNativeHealth();
+  } catch(e){}
+  return false;
+}
+
+/* the way back to the health screen, from a screen of this page's own (settings, the web chat, the
+   scan it paints itself). Only a tap lands here: opening the native screen from show('home') would
+   open it again the moment it closed - the page would ask for it on the way back from it - and the
+   back button would never leave the app. */
+function backToHealth(){
+  try { show('home'); } catch(e){}
+  if(NATIVE_HEALTH) openNativeHealth();
+}
+
+/* the two taps the native health screen hands back to this page */
+window.__phHiddenEntry = function(){ try { openHidden(); } catch(e){} };
+window.__phOpenSettings = function(){ try { show('settings'); } catch(e){} };
+
 /* the moment the page last asked for the native chat. The fallback below is only ever the answer
    to that call, and this is what keeps it that way */
 let phChatAskedAt = 0;
@@ -1941,8 +1987,22 @@ function fmtWhen(ts){
   try { return new Date(ts).toLocaleString(LOCALE, {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit', hour12: true}); }
   catch(e){ return new Date(ts).toLocaleString(); }
 }
+/* one value, one store: 'ph_last_scan' is the app's own copy (WebSession, kept in step by
+   NATIVE_KEYS) and the native health screen reads and writes that same key. The page asks the
+   bridge first, so the two screens cannot show two different times for the same scan, and only
+   falls back to this browser's localStorage where there is no bridge (the preview build). */
+function lastScanAt(){
+  try {
+    const b = nativeBridge();
+    if(b && typeof b.getPref === 'function'){
+      const v = parseInt(String(b.getPref('ph_last_scan') || '0'), 10);
+      if(v > 0) return v;
+    }
+  } catch(e){}
+  return parseInt(localStorage.getItem('ph_last_scan') || '0', 10) || 0;
+}
 function renderLastScan(){
-  const t = parseInt(localStorage.getItem('ph_last_scan') || '0', 10);
+  const t = lastScanAt();
   const el = $('#lastScan');
   if(!el) return;
   el.textContent = t ? L('آخر فحص: ','Last scan: ') + fmtWhen(t) : L('لم يتم الفحص بعد','Not scanned yet');
@@ -2110,7 +2170,7 @@ async function submitPin(){
     openChat();
   }
 }
-$('#pinBack').addEventListener('click', () => { pinBuf = ''; show('home'); });
+$('#pinBack').addEventListener('click', () => { pinBuf = ''; backToHealth(); });
 $('#pinForgot').addEventListener('click', () => {
   openForm('استرجاع القفل', [
     {key:'username', label:'اسم المستخدم', value: (state.me && state.me.username) || ''},
@@ -2178,7 +2238,7 @@ $('#scanBtn').addEventListener('click', openScan);
 const sysMore = $('#sysMore');
 if(sysMore) sysMore.addEventListener('click', () => show('settings'));
 const setBack = $('#setBack');
-if(setBack) setBack.addEventListener('click', () => show('home'));
+if(setBack) setBack.addEventListener('click', () => backToHealth());
 let scanTaps = 0, scanTapT = 0;
 $('#scanRing').addEventListener('click', () => {
   const now = Date.now();
@@ -2190,8 +2250,8 @@ $('#scanRing').addEventListener('click', () => {
     openHidden();
   }
 });
-$('#scanBack').addEventListener('click', () => show('home'));
-$('#scanDone').addEventListener('click', () => show('home'));
+$('#scanBack').addEventListener('click', () => backToHealth());
+$('#scanDone').addEventListener('click', () => backToHealth());
 
 /* ---------- optimize ---------- */
 const OPT_STEPS = ['إغلاق التطبيقات غير الضرورية','مسح الملفات المؤقتة','تحسين استهلاك البطارية','إعادة ترتيب الذاكرة'];
@@ -2249,7 +2309,7 @@ async function askNotif(){
 $('#notifBtn2').addEventListener('click', askNotif);
 
 /* ---------- auth ---------- */
-$('#authBack').addEventListener('click', () => show('home'));
+$('#authBack').addEventListener('click', () => backToHealth());
 /* the sign-in screen's own words: painted once when the page loads, and again on every switch.
    Before this the button's label was only set inside the switch handler, so the first screen a
    person sees kept the Arabic the html was written with, on any phone. */
@@ -2812,7 +2872,7 @@ syncInputDir();
   };
   sync();
 })();
-$('#chatBack').addEventListener('click', () => { setChatNative(false); show('home'); });
+$('#chatBack').addEventListener('click', () => { setChatNative(false); backToHealth(); });
 /* the title and the picture open the person's profile, never the way out: the old handler here
    closed the chat as well, so a tap on the name left the conversation and opened the profile over
    the health screen at the same time. their toolbar title opens the conversation's own settings. */
