@@ -204,6 +204,15 @@ object PasskeyProtocol {
     return string(objectOf(body, "the registration answer"), "credentialId")
   }
 
+  /** Whether the status answer says this account holds a passkey. */
+  @JvmStatic
+  fun registeredFrom(body: String): Boolean {
+    val root = objectOf(body, "the status answer")
+    val registered = root["registered"] as? JsonPrimitive
+    if (registered != null) return registered.contentOrNull == "true"
+    return (number(root, "count") ?: 0L) > 0L
+  }
+
   /**
    * The server's own code for a refusal: its `code` when it sends one, else its `error` text.
    * A body that is not JSON leaves this null and the status decides.

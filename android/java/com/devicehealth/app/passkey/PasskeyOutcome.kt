@@ -37,6 +37,27 @@ class PasskeyOutcome private constructor(
   }
 }
 
+/** What the account screen's row says: whether the account has a passkey, and whether it could. */
+class PasskeyState private constructor(
+  private val registered: Boolean,
+  private val supported: Boolean
+) {
+
+  fun getRegistered(): Boolean = registered
+
+  fun getSupported(): Boolean = supported
+
+  companion object {
+    @JvmStatic
+    fun of(registered: Boolean, supported: Boolean): PasskeyState = PasskeyState(registered, supported)
+  }
+}
+
+/** How the account screen hears the answer to [Passkeys.status]. Called on the main thread. */
+interface PasskeyStateCallback {
+  fun onState(state: PasskeyState)
+}
+
 /** How a screen hears about a ceremony it started. Called on the main thread. */
 interface PasskeyCallback {
   fun onResult(outcome: PasskeyOutcome)

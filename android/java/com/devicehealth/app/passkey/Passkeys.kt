@@ -71,6 +71,33 @@ object Passkeys {
     }
   }
 
+  /**
+   * Whether the account [token] belongs to already holds a passkey.
+   *
+   * The row asks this on open. A device that cannot run a ceremony answers `supported = false` and
+   * the row says so instead of vanishing, and a call that fails leaves `registered` false rather
+   * than putting an error on a screen nobody asked a question of.
+   */
+  @JvmStatic
+  fun status(activity: Activity, token: String?, callback: PasskeyStateCallback) {
+    val supported = PasskeySupport.isSupported(activity)
+    scope.launch {
+      var registered = false
+      if (supported && !token.isNullOrBlank()) {
+        registered = try {
+          withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).status(token) }
+        } catch (e: PasskeyRefusal) {
+          false
+        } catch (e: PasskeyFormatException) {
+          false
+        } catch (e: IOException) {
+          false
+        }
+      }
+      callback.onState(PasskeyState.of(registered, supported))
+    }
+  }
+
   private suspend fun runRegister(activity: Activity, token: String?): PasskeyOutcome {
     if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
     if (token.isNullOrBlank()) return PasskeyOutcome.failed(PasskeyFailure.NO_SESSION)

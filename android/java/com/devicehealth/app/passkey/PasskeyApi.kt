@@ -33,6 +33,7 @@ class PasskeyApi(
     const val REGISTER_VERIFY = "/v1/passkey/register/verify"
     const val LOGIN_OPTIONS = "/v1/passkey/login/options"
     const val LOGIN_VERIFY = "/v1/passkey/login/verify"
+    const val STATUS = "/v1/passkey/status"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private val EMPTY = "{}"
@@ -61,6 +62,29 @@ class PasskeyApi(
     return PasskeyProtocol.sessionFrom(post(LOGIN_VERIFY, body, null))
   }
 
+  /**
+   * Whether this account already has a passkey, which is what the account screen's row shows.
+   *
+   * Read through the app and not from the page: the routes live on the bridge origin and the page
+   * runs on another, so a call from the page would be a cross-origin request carrying a session it
+   * does not own.
+   */
+  fun status(token: String?): Boolean {
+    if (token.isNullOrBlank()) {
+      throw PasskeyRefusal(PasskeyFailure.NO_SESSION, null, "the status route needs a session")
+    }
+    return PasskeyProtocol.registeredFrom(get(STATUS, token))
+  }
+
+  private fun get(path: String, token: String?): String {
+    val builder = Request.Builder()
+      .url(baseUrl.trimEnd('/') + path)
+      .header("Accept", "application/json")
+      .get()
+    if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer " + token)
+    return answer(builder.build())
+  }
+
   private fun post(path: String, body: String, token: String?): String {
     val builder = Request.Builder()
       .url(baseUrl.trimEnd('/') + path)
@@ -69,8 +93,12 @@ class PasskeyApi(
       .post(body.toRequestBody(JSON))
     if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer " + token)
 
+    return answer(builder.build())
+  }
+
+  private fun answer(request: Request): String {
     val response = try {
-      client.newCall(builder.build()).execute()
+      client.newCall(request).execute()
     } catch (e: IOException) {
       throw PasskeyRefusal(PasskeyFailure.NETWORK, null, "the passkey route did not answer")
     }
