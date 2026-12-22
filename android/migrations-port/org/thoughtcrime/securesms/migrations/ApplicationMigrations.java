@@ -1032,7 +1032,6 @@ public class ApplicationMigrations {
     }
 
     if (lastSeenVersion < Version.SIGNAL_LOGIN_REMINDER) {
-      jobs.put(Version.SIGNAL_LOGIN_REMINDER, new SignalLoginReminderMigrationJob());
     }
 
     if (lastSeenVersion < Version.MEDIA_OVERVIEW_INDEXES) {
