@@ -6,11 +6,11 @@ package org.thoughtcrime.securesms.verify;
  * Named by a file that was ported, so it has to exist for the build to get past it. Members are
  * added as the call sites name them; nothing here does any work.
  */
-public class VerifyIdentityFragment {
+public class VerifyIdentityFragment extends androidx.fragment.app.Fragment {
 
-  public VerifyIdentityFragment() { }
-
-  public VerifyIdentityFragment(Object... args) { }
-
-  public Object create(Object a0, Object a1, boolean a2) { return null; }
+  public static VerifyIdentityFragment create(android.os.Parcelable recipient,
+                                              android.os.Parcelable identity,
+                                              boolean verified) {
+    return new VerifyIdentityFragment();
+  }
 }

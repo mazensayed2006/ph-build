@@ -14,5 +14,10 @@ public class CallIntent {
   public static class Builder {
     public Builder() { }
     public Builder(Object... args) { }
+
+    /** Theirs: the flags the active-call intent is started with. */
+    public Builder withIntentFlags(int flags) { return this; }
+
+    public Object build() { return null; }
   }
 }

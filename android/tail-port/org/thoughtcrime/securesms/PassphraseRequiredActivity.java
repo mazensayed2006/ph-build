@@ -87,6 +87,12 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   protected void onPreCreate() {}
+
+  /** Theirs: hands the unlocked secret to the screen once the passphrase is right. */
+  protected void setMasterSecret(org.thoughtcrime.securesms.crypto.MasterSecret masterSecret) {}
+
+  /** Theirs: what a screen clears on the way out. */
+  protected void cleanup() {}
   protected void onCreate(Bundle savedInstanceState, boolean ready) {}
 
   @Override
