@@ -470,7 +470,7 @@ async function getKeys(req, env, identifier, deviceSpecifier) {
 }
 
 /* BRIDGE-DESIGN.md §3.5 — PUT /v1/messages/{destination}?story=false */
-async function sendMessage(req, env, url, destination) {
+async function sendMessage(req, env, url, destination, ctx) {
   const a = await auth(req, env);
   if (!a) return empty(401);   /* also the trigger for the client's sealed-sender fallback */
   let body = null;
@@ -498,8 +498,89 @@ async function sendMessage(req, env, url, destination) {
       args: [dest.id, Number(m.destinationDeviceId) || 1, a.acc.aci, a.deviceId, type, content, ts, now(), crypto.randomUUID(), (body && body.urgent === false) ? 0 : 1, now()] });
   }
   stmts.push({ sql: 'UPDATE bridge_accounts SET last_seen_at = ? WHERE id = ?', args: [now(), a.acc.id] });
-  await batch(env, stmts);
+  const done = await batch(env, stmts);
+  /* the envelopes are stored; the push is a hint and must never fail the send */
+  const lastEnvelopeId = done.length >= messages.length ? done[messages.length - 1].lastId : 0;
+  const push = pushToAccount(env, dest.id, lastEnvelopeId).catch(() => 0);
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(push); else await push;
   return j({ needsSync: false });
+}
+
+/* ---------- push (BRIDGE-DESIGN.md §7.1) ----------
+   Data-only and content-free: one push per send, carrying no text, no sender and no id the phone
+   needs. The phone wakes, pulls the queue and decrypts, so the server still never knows what a
+   message says, and a lost push costs latency, never a message - the queue is the source of truth
+   and nothing leaves it before an ack.
+
+   Firebase's HTTP v1 API wants an OAuth2 access token from a service account: a JWT signed RS256
+   with that account's private key. WebCrypto signs it, so there is no library and no npm step. */
+let fcmCache = { token: '', exp: 0 };
+
+function pemToPkcs8(pem) {
+  const body = String(pem || '').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const bin = atob(body);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u.buffer;
+}
+function b64url(u) {
+  return bytesToB64(u).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function fcmAccessToken(env) {
+  if (!env.FCM_PROJECT_ID || !env.FCM_CLIENT_EMAIL || !env.FCM_PRIVATE_KEY) return '';
+  if (fcmCache.token && fcmCache.exp > now() + 60000) return fcmCache.token;
+  const iat = Math.floor(now() / 1000);
+  const header = b64url(new TextEncoder().encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+  const claims = b64url(new TextEncoder().encode(JSON.stringify({
+    iss: env.FCM_CLIENT_EMAIL,
+    scope: 'https://www.googleapis.com/auth/firebase.messaging',
+    aud: 'https://oauth2.googleapis.com/token',
+    iat: iat,
+    exp: iat + 3600
+  })));
+  const key = await crypto.subtle.importKey('pkcs8', pemToPkcs8(env.FCM_PRIVATE_KEY),
+    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(header + '.' + claims));
+  const assertion = header + '.' + claims + '.' + b64url(new Uint8Array(sig));
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=' + encodeURIComponent(assertion)
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!d || !d.access_token) return '';
+  fcmCache = { token: d.access_token, exp: now() + (Number(d.expires_in) || 3600) * 1000 };
+  return fcmCache.token;
+}
+
+/* one push per destination account per send, whatever the number of envelopes */
+async function pushToAccount(env, accountId, envelopeId) {
+  if (!env.FCM_PROJECT_ID) return 0;
+  const row = await one(env, 'SELECT token FROM bridge_push_tokens WHERE account_id = ?', [accountId]);
+  if (!row || !row.token) return 0;
+  const at = await fcmAccessToken(env);
+  if (!at) return 0;
+  const res = await fetch('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(env.FCM_PROJECT_ID) + '/messages:send', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + at, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      message: {
+        token: row.token,
+        data: { type: 'message', envelopeId: String(envelopeId || '') },
+        android: { priority: 'high' }
+      }
+    })
+  });
+  if (res.status !== 200) {
+    let txt = '';
+    try { txt = await res.text(); } catch (e) { txt = ''; }
+    /* a token Firebase no longer knows is worse than none: it costs a round trip on every send */
+    if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(txt)) {
+      await q(env, 'DELETE FROM bridge_push_tokens WHERE account_id = ?', [accountId]);
+    }
+  }
+  return res.status;
 }
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -543,9 +624,23 @@ async function ack(req, env) {
   return j({});
 }
 
+/* The client's FCM token can rotate (FcmRefreshJob). Registration stores one; this is the refresh
+   route, so a new token does not need a re-registration. */
+async function putPushToken(req, env) {
+  const a = await auth(req, env);
+  if (!a) return empty(401);
+  let body = null;
+  try { body = await req.json(); } catch (e) { return j({ error: 'bad body' }, 400); }
+  const token = body && (body.token || body.gcmRegistrationId);
+  if (!token || String(token).length > 4096) return j({ error: 'token required' }, 400);
+  await q(env, 'INSERT INTO bridge_push_tokens (account_id, token, updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at',
+    [a.acc.id, String(token), now()]);
+  return j({ ok: true });
+}
+
 /* ---------- router ---------- */
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const p = url.pathname;
     const m = req.method;
@@ -580,8 +675,9 @@ export default {
 
       if (p === '/v1/messages/multi_recipient') return j({ error: 'groups are out of scope' }, 400);
       let sm = /^\/v1\/messages\/(.+)$/.exec(p);
-      if (sm && m === 'PUT') return await sendMessage(req, env, url, sm[1]);
+      if (sm && m === 'PUT') return await sendMessage(req, env, url, sm[1], ctx);
 
+      if (p === '/v1/push/token' && m === 'POST') return await putPushToken(req, env);
       if (p === '/v1/queue' && m === 'GET') return await queue(req, env, url);
       if (p === '/v1/queue/ack' && m === 'POST') return await ack(req, env);
 

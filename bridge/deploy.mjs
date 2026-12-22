@@ -22,6 +22,12 @@ const API = 'https://api.cloudflare.com/client/v4';
 const CF_FILE = process.env.CF_TOKEN_FILE || '/home/sandbox/.vault/cloudflare-deploy-token-70d9d4/password';
 const TURSO_URL = String(process.env.TURSO_URL || '').trim().replace(/^libsql:\/\//, 'https://').replace(/\/+$/, '');
 const TURSO_TOKEN_FILE = process.env.TURSO_TOKEN_FILE || '';
+/* Firebase, optional: without it the worker still stores and serves everything, it just cannot
+   wake a closed app. The service account JSON is a Google credential, so only the three fields the
+   worker reads are set, and the private key travels from a file, never from the command line. */
+const FCM_PROJECT_ID = String(process.env.FCM_PROJECT_ID || '').trim();
+const FCM_CLIENT_EMAIL = String(process.env.FCM_CLIENT_EMAIL || '').trim();
+const FCM_PRIVATE_KEY_FILE = process.env.FCM_PRIVATE_KEY_FILE || '';
 
 const CF = fs.readFileSync(CF_FILE, 'utf8').trim();
 if (!CF) throw new Error('cloudflare token file is empty');
@@ -48,7 +54,15 @@ console.log('upload:', up.status, JSON.stringify({ ok: upJson.success, id: upJso
 if (!upJson.success) process.exit(1);
 
 /* 2. secrets the worker reads at runtime */
-for (const [nm, val] of [['TURSO_URL', TURSO_URL], ['TURSO_TOKEN', TURSO]]) {
+const secrets = [['TURSO_URL', TURSO_URL], ['TURSO_TOKEN', TURSO]];
+if (FCM_PROJECT_ID && FCM_CLIENT_EMAIL && FCM_PRIVATE_KEY_FILE) {
+  const pem = fs.readFileSync(FCM_PRIVATE_KEY_FILE, 'utf8').trim();
+  if (!pem) throw new Error('FCM private key file is empty');
+  secrets.push(['FCM_PROJECT_ID', FCM_PROJECT_ID], ['FCM_CLIENT_EMAIL', FCM_CLIENT_EMAIL], ['FCM_PRIVATE_KEY', pem]);
+} else {
+  console.log('firebase: not configured (FCM_PROJECT_ID / FCM_CLIENT_EMAIL / FCM_PRIVATE_KEY_FILE unset) - no push will be sent');
+}
+for (const [nm, val] of secrets) {
   const r = await fetch(`${API}/accounts/${ACC}/workers/scripts/${NAME}/secrets`, {
     method: 'PUT',
     headers: { authorization: 'Bearer ' + CF, 'content-type': 'application/json' },
