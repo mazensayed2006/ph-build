@@ -1495,10 +1495,6 @@ object DataMessageProcessor {
           .firstOrNull()
       }
 
-      if (quotedMessage.isPaymentNotification) {
-        quotedMessage = SignalDatabase.payments.updateMessageWithPayment(quotedMessage) as MmsMessageRecord
-      }
-
       val sharedContact = quotedMessage.sharedContacts.firstOrNull()
       val body = when {
         quotedMessage.isPaymentNotification -> quotedMessage.getDisplayBody(context).toString()
