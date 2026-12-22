@@ -141,7 +141,10 @@ Object.assign(DICT, {
 
 /* every string the sweep could not translate, named once: an Arabic string must never sit on an
    English phone without anyone knowing which key is missing */
-const AR_TEXT = /[\u0600-\u06FF]/;
+/* a string counts as Arabic only when it carries a real Arabic letter: Arabic-Indic digits
+   (U+0660-0669), the decimal separator (U+066B) and the percent sign (U+066A) are numbers and
+   units, so a reading like 34\u066B1\u00B0C is not an untranslated string */
+const AR_TEXT = /[\u0621-\u065F\u066E-\u06D3]/;
 const langMissSeen = new Set();
 const langMiss = [];
 let langTranslated = 0;

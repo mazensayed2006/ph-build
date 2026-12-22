@@ -15,7 +15,8 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, 'src', 'app.js')
 HTML = os.path.join(ROOT, 'src', 'index.html')
-AR = re.compile(r'[\u0600-\u06FF]')
+# a real Arabic letter only: digits, U+066B and U+066A are numbers, not untranslated text
+AR = re.compile(r'[\u0621-\u065F\u066E-\u06D3]')
 
 app = open(APP, encoding='utf-8').read()
 html = open(HTML, encoding='utf-8').read()
@@ -32,7 +33,15 @@ static = sorted(set(texts) | set(attrs))
 
 missing = [s for s in static if s not in keys]
 
+# the reading format must not count as Arabic: this was the false positive that named 34,1 C as a
+# missing key, and a guard that cannot tell a number from a word is worse than none
+if AR.search('34\u066b1\u00b0C') or AR.search('0\u066b35 Mbps') or not AR.search('\u0627\u0644\u0628\u0637\u0627\u0631\u064a\u0629'):
+    fail_self = ['the Arabic test cannot tell a reading (34,1 C) from a word']
+
 fail = []
+fail_self = []
+if fail_self:
+    fail.extend(fail_self)
 if missing:
     fail.append('%d Arabic string(s) in src/index.html have no DICT key, so they stay Arabic on an English phone:' % len(missing))
     for s in missing:
