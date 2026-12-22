@@ -402,3 +402,14 @@ tab is no longer offered; everything behind it stays where it is.
   `GifTab`, `GifPageScreen` and `GifPageViewModel` are untouched.
 - `SignalGifKeyboardRepository.kt` - a page comes back empty (the twelfth cut), which is now
   unreachable from the keyboard.
+
+## Fourteenth cut: the payment and contact buttons on the attachment keyboard
+
+A button that opens nothing reads as a broken app, so the keyboard now offers only buttons that work.
+
+- `AttachmentKeyboardButton.java` - the `PAYMENT` and `CONTACT` constants are gone. `PAYMENT` opened
+  a payments flow this app does not have; `CONTACT` called `launchSelectContact`, which is already a
+  no-op because contact sharing was cut. Left: `GALLERY`, `FILE`, `LOCATION`, `POLL`.
+- `ConversationFragment` - the two matching `when` branches are gone.
+- `AttachmentKeyboardFragment` - `removePaymentFilter` and the call that applied it are gone with
+  them; `updateButtonsAvailable` is emptied with a note, since nothing is restricted any more.
