@@ -270,9 +270,9 @@ attachment key comes back inside the message, and the media decrypts out of obje
 byte. A second run shows the timer: nothing is uploaded at append time or at 59 s, and the snapshot
 lands at 60 s.
 
-**What it did not prove.** No Kotlin/Android build here (no JDK toolchain in this environment): the
-recovery package compiles and runs on a plain JVM 11, but it has not been compiled inside the app
-module, and `RecoveryPasskey.kt` has not been compiled at all. The PRF path is proven with a 32-byte
+**What it did not prove.** No Android build here (no SDK, no Gradle): the recovery package compiles and
+runs on a plain JVM 11, but the four Android files have not been compiled by anything, and the first
+`gradle assembleDebug` is their first real check. The PRF path is proven with a 32-byte
 value standing in for the PRF output, not with a real passkey on a real phone. The worker endpoints
 in §4 do not exist yet, so the flows ran against `InMemoryRecoveryServer`, which enforces the same
 expiry and single-use rules. The message and attachment in the test are the app's shape (conversation
@@ -292,21 +292,25 @@ key over the message, attachment key inside it), not the app's real `AttachmentS
 | `glue/.../recovery/RecoveryHistory.kt` | the sealed history snapshot, the writer job and the restore path |
 | `glue/.../recovery/RecoveryHttpServer.kt` | the worker client: Basic vs Bearer, limits, 429/413 handling |
 | `glue/.../recovery/RecoverySelfTest.kt` | the proof above |
-| `recovery-android/.../RecoveryPasskey.kt` | the Android passkey half; outside `srcDirs`, see below |
-| `recovery-android/.../RecoveryStoreBridge.kt` | reads and writes `AccountValues`; outside `srcDirs` |
+| `glue/.../recovery/RecoveryPasskey.kt` | the passkey half (Credential Manager, PRF, Custom Tab fallback) |
+| `glue/.../recovery/RecoveryLocalKeys.kt` | `historyKey`, `escrowKey`, `dbSecret`, sealed by an Android Keystore key |
+| `glue/.../recovery/RecoveryStoreBridge.kt` | reads and writes `AccountValues` |
+| `glue/.../recovery/RecoveryInstaller.kt` | the entry point: enroll at registration, restore on a new phone |
 
-The two Android files sit in `android/recovery-android/`, which is **not** in `java.srcDirs` or
-`kotlin.srcDirs`. That is deliberate: they reference `androidx.credentials`, `SignalStore.recovery`
-and a few accessors that do not exist yet, so putting them in the build would break it. Moving them
-into `glue/` is a one-line change once the store accessors are added; the core package beside them
-compiles on its own and is in the build already.
+All fourteen files are in `glue/`, which is in both `java.srcDirs` and `kotlin.srcDirs`, so they are
+part of the app module: nothing has to be added to `build.gradle`. The four Android files are the only
+ones that touch Android APIs; the rest is plain JVM and is what the self-test compiles.
 
 Run the proof:
 
 ```
-kotlinc -include-runtime -d /tmp/recovery.jar android/glue/org/thoughtcrime/securesms/recovery/*.kt
+cd android/glue/org/thoughtcrime/securesms/recovery
+kotlinc -include-runtime -d /tmp/recovery.jar $(ls *.kt | grep -v -E 'RecoveryPasskey|RecoveryLocalKeys|RecoveryStoreBridge|RecoveryInstaller')
 java -jar /tmp/recovery.jar
 ```
+
+The four Android files are excluded because they import `android.*` and `androidx.credentials`. They
+are compiled by the app module, not by the JVM.
 
 ## 11. Open items
 
@@ -315,8 +319,9 @@ java -jar /tmp/recovery.jar
    not against the deployed worker.
 2. One run on the real phone to settle whether Android Credential Manager returns PRF in-app, or the
    Custom Tab path is the one that ships.
-3. History is written and restored, but two things are still app wiring: calling `HistorySync.append`
-   where the store writes a message, and scheduling `maybeFlush` from a background job. Neither is in
-   this branch, because both touch the message store and the job manager rather than the recovery
-   package.
+3. History is written and restored, but the store still has to call `HistorySync.append` where it
+   writes a message and schedule `maybeFlush` from a background job; both are the store agent's files.
+4. The store has no setter for `profileKey` and no way to build an `AccountEntropyPool` from the 64-hex
+   string, so a restore currently leaves those two as the device had them. Both need one accessor each
+   from the store agent.
 4. Revoke (§7) is contract only.
