@@ -382,3 +382,12 @@ given, and what a monthly donation gets you.
 - `EditProfileNavigation.kt` - edited, not cut: the `registerBadgeScreens(parentEventEmitter)` call
   and its import are gone, with a one-line note where the call was. The badge itself still renders
   on a profile; only the screen that manages it is gone.
+
+## Twelfth cut: the call log's peek column and the GIF keyboard's pagination
+
+- `CallLogRow.kt` - the `callLinkPeekInfo` field and its import are gone from both row types, and
+  `CallLinkTable` no longer asks the (absent) call manager for a snapshot. Calls are not part of
+  this app, so a call row has no live state to show.
+- `ConversationGroupCallViewModel.kt` - the group call peek is emptied with a one-line note.
+- `SignalGifKeyboardRepository.kt` - a page always comes back empty; `GiphyPagination` is not
+  carried, and GIF search is not part of the first version.
