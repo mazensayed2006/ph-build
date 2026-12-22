@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py; do
   need "$f"
 done
 
@@ -34,6 +34,8 @@ grep -q '^0 total' /tmp/arf.log || { echo "forwarders added; review them:"; cat 
 R_FILES="glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/org/signal/appsettings/R.kt glue/org/signal/mediakeyboard/R.kt glue/org/signal/mediasend/R.kt glue/org/signal/mediaviewer/R.kt glue/org/signal/registration/R.kt glue/org/signal/signallogin/R.kt"
 
 run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
+# a bridge that is behind its call sites is a compile error the next build pays for
+run python3 "$HERE/gen-r-bridges.py"
 run python3 "$HERE/check-nav-destinations.py"
 run python3 "$HERE/check-skip-worktree.py"
 run python3 "$HERE/check-phantom-deletions.py"

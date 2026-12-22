@@ -5,6 +5,8 @@ package org.signal.core.util
 
 object R {
     object string {
+        val Invite__invite_to_signal = com.devicehealth.app.R.string.Invite__invite_to_signal
+        val Invite__no_app_to_share_to = com.devicehealth.app.R.string.Invite__no_app_to_share_to
         val install_url = com.devicehealth.app.R.string.install_url
         val Invite__lets_switch_to_signal = com.devicehealth.app.R.string.Invite__lets_switch_to_signal
     }

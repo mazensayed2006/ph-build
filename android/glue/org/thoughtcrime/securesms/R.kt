@@ -2884,6 +2884,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val MediaOverviewActivity_Sort_by = com.devicehealth.app.R.string.MediaOverviewActivity_Sort_by
         val CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you = com.devicehealth.app.R.string.CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you
         val ContactSelectionListFragment_allow_access_contacts = com.devicehealth.app.R.string.ContactSelectionListFragment_allow_access_contacts
         val ContactSelectionListFragment_maximum_group_size_reached = com.devicehealth.app.R.string.ContactSelectionListFragment_maximum_group_size_reached
