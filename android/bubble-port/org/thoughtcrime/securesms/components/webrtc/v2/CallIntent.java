@@ -18,6 +18,9 @@ public class CallIntent {
     /** Theirs: the flags the active-call intent is started with. */
     public Builder withIntentFlags(int flags) { return this; }
 
-    public Object build() { return null; }
+    /** Theirs: whether the call opens with video when the device can. */
+    public Builder withEnableVideoIfAvailable(boolean enableVideo) { return this; }
+
+    public android.content.Intent build() { return null; }
   }
 }

@@ -8,4 +8,10 @@ package org.thoughtcrime.securesms;
  * nothing and the two screens that extend it keep their own behaviour.
  */
 public abstract class PassphraseActivity extends BaseActivity {
+
+  /** Theirs: hands the unlocked secret to the screen once the passphrase is right. */
+  protected void setMasterSecret(org.thoughtcrime.securesms.crypto.MasterSecret masterSecret) {}
+
+  /** Theirs: what a screen clears on the way out. */
+  protected void cleanup() {}
 }

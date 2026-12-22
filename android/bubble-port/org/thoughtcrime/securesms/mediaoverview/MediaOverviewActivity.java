@@ -305,5 +305,4 @@ public final class MediaOverviewActivity extends PassphraseRequiredActivity {
     }
   }
 
-  public static Object MediaOverviewPageFragment = null;
 }

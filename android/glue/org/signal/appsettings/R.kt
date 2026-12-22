@@ -1879,11 +1879,7 @@ object R {
         @JvmField
         val action_direct_to_changeNumberFragment = com.devicehealth.app.R.id.action_direct_to_changeNumberFragment
         @JvmField
-        val action_direct_to_chatFoldersFragment = com.devicehealth.app.R.id.action_direct_to_chatFoldersFragment
-        @JvmField
         val action_direct_to_chatsSettingsFragment = com.devicehealth.app.R.id.action_direct_to_chatsSettingsFragment
-        @JvmField
-        val action_direct_to_createFoldersFragment = com.devicehealth.app.R.id.action_direct_to_createFoldersFragment
         @JvmField
         val action_direct_to_createNotificationProfiles = com.devicehealth.app.R.id.action_direct_to_createNotificationProfiles
         @JvmField

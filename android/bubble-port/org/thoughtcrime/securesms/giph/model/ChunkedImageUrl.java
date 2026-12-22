@@ -9,7 +9,7 @@ import org.signal.core.util.Conversions;
 
 import java.security.MessageDigest;
 
-public class ChunkedImageUrl implements Key {
+public class ChunkedImageUrl implements Key<java.io.InputStream> {
 
   public static final long SIZE_UNKNOWN = -1;
 
