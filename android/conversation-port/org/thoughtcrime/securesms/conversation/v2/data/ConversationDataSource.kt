@@ -178,7 +178,7 @@ class ConversationDataSource(
       return null
     }
 
-    val scheduleDate = (record as? MmsMessageRecord)?.scheduledDate
+    val scheduleDate = (record as? MmsMessageRecord)?.getScheduledDate()
     if (scheduleDate != null && scheduleDate != -1L) {
       return null
     }

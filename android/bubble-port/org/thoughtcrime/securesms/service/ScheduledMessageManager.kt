@@ -45,7 +45,7 @@ class ScheduledMessageManager(
       return null
     }
 
-    val delay = (oldestMessage.scheduledDate - System.currentTimeMillis()).coerceAtLeast(0)
+    val delay = (oldestMessage.getScheduledDate() - System.currentTimeMillis()).coerceAtLeast(0)
     Log.i(TAG, "The next scheduled message needs to be sent in $delay ms.")
 
     return Event(delay, oldestMessage.toRecipient.id, oldestMessage.threadId)
