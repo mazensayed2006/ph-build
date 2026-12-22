@@ -57,15 +57,6 @@
             android:text="@string/CdsTemporaryErrorBottomSheet_body2" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/learn_more_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:layout_marginLeft="-12dp"
-            android:text="@string/CdsPermanentErrorBottomSheet_learn_more"
-            style="@style/Widget.Signal.Button.TextButton" />
-
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/settings_button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

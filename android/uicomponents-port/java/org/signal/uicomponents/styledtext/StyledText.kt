@@ -238,7 +238,7 @@ private fun StyledTextPreview() {
           StyleRange(22, 26, StyleRange.Style.MONOSPACE),
           StyleRange(49, 56, StyleRange.Style.SPOILER)
         ),
-        links = listOf(LinkRange(30, 34, "https://signal.org"))
+        links = listOf(LinkRange(30, 34, "https://example.com"))
       ),
       style = MaterialTheme.typography.bodyLarge,
       modifier = Modifier.padding(16.dp)

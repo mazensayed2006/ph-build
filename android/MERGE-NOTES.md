@@ -820,3 +820,31 @@ Two things a plain merge got wrong, both fixed here:
   renders the body as plain text, the `%1$s` slot is gone from `TransferAccount_body`, and the
   constant is deleted. A sentence that offers a link with nowhere to go is a dead control, so the
   sentence goes with the link.
+
+## Links that left the app (2026-12-22)
+
+A help-centre link needs no screen of ours and survives every string sweep, so the URLs were swept
+the same way the words were. What went, and what replaced it:
+
+- `CdsPermanentErrorBottomSheet` / `CdsTemporaryErrorBottomSheet` - the "learn more" button is out
+  of both layouts, not just unlinked. A button that opens nothing is worse than no button.
+- `SaveToPasswordManagerDialog` - the link and the sentence that offered it.
+- `VerifyIdentityActivity` - the safety-number dialog's neutral "learn more".
+- `EditProxyFragment` - the proxy description is plain text; `setLearnMoreVisible(false)`.
+- `RemoteBackupsSettingsFragment` - the free-tier dialog's second button is a plain cancel now.
+- `BackupsSettingsViewModel`, `PasskeySetupViewModel` - the click is a no-op until there is a page of
+  ours to show.
+- `AccountSettingsScreen` - `SectionFooter` lost its `url` parameter, and both "max reached" dialogs
+  cancel instead of linking.
+- `DeprecatedNotificationJob` - the website-APK branch is gone; the store page is the only link.
+- `QrCode.kt` - the preview that drew a QR of the product's front page is deleted, and `QrView`'s
+  design-time placeholder is not that URL either.
+- `proxy_bottom_sheet.xml`, `StyledText.kt`, the username-link previews - sample data, changed.
+
+`check-brand-urls.py` is in `check-all.sh` and refuses a new brand URL anywhere in the tree. The ten
+that remain are listed in that script with what each one does; they are link *formats* the ported
+code parses (username, sticker, call), the image CDN, the store page and the payment return URL.
+
+**Open, and only the owner can decide it:** `cdn.signal.org` in `V340_ProfileAvatarFullUrl`. It is a
+working endpoint - avatars are fetched from it - so pointing it somewhere else is a functional
+change, not a cosmetic one. It is on the allowed list until that decision is made.

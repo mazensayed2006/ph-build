@@ -5,11 +5,9 @@
 
 package org.thoughtcrime.securesms.components.settings.app.backups.remote
 
-import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.fragment.app.FragmentActivity
@@ -17,7 +15,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.signal.appsettings.routes.AppSettingsNavigationEvent
 import org.signal.appsettings.routes.AppSettingsRoute
 import org.signal.appsettings.routes.navigateBack
@@ -31,7 +28,6 @@ import org.thoughtcrime.securesms.backup.v2.ui.BackupAlertBottomSheet
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher
-import org.thoughtcrime.securesms.util.CommunicationActions
 
 /**
  * Remote backups settings, wired to their view model and to the checkout, subscription and other activities they open.
@@ -207,9 +203,8 @@ private class EntryCallbacks(
     viewModel.requestDialog(RemoteBackupsSettingsState.Dialog.FREE_TIER_MEDIA_EXPLAINER)
   }
 
-  override fun onFreeTierBackupSizeLearnMore() {
-    CommunicationActions.openBrowserLink(activity, "https://support.signal.org/hc/articles/9708267671322")
-  }
+  /* There is no article of ours to open, and the dialog's second button cancels instead. */
+  override fun onFreeTierBackupSizeLearnMore() = Unit
 
   override fun onTransferScanQrCodeClick() {
     activity.startActivity(MediaSendLauncher.camera(activity))

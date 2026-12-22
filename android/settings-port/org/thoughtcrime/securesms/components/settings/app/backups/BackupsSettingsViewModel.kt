@@ -42,7 +42,6 @@ class BackupsSettingsViewModel(
     private val TAG = Log.tag(BackupsSettingsViewModel::class)
 
     private const val KEY_CHECKOUT_LAUNCHED = "checkout_launched"
-    private const val LEARN_MORE_URL = "https://support.signal.org/hc/articles/360007059752"
   }
 
   private val backupState = repository.observeBackupState(viewModelScope)
@@ -115,9 +114,9 @@ class BackupsSettingsViewModel(
       is BackupsSettingsEvent.BackupTierInternalOverrideChanged -> {
         repository.setBackupTierInternalOverride(event.tier, viewModelScope)
       }
-      BackupsSettingsEvent.LearnMoreClicked -> {
-        _actions.send(BackupsSettingsAction.OpenSupportArticle(LEARN_MORE_URL))
-      }
+      /* The article this opened is another product's, so the click does nothing until there is a
+         page of ours to show. */
+      BackupsSettingsEvent.LearnMoreClicked -> Unit
       BackupsSettingsEvent.CheckoutCompleted -> {
         parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
       }

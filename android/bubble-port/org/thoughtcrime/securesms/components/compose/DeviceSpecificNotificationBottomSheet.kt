@@ -34,14 +34,12 @@ import org.signal.core.ui.compose.Previews
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.DeviceSpecificNotificationConfig
-import org.thoughtcrime.securesms.util.CommunicationActions
 
 class DeviceSpecificNotificationBottomSheet : ComposeBottomSheetDialogFragment() {
 
   override val peekHeightPercentage: Float = 0.66f
 
   companion object {
-    private const val ARG_LINK = "arg.link"
     private const val ARG_LINK_VERSION = "arg.link.version"
 
     @JvmStatic
@@ -49,7 +47,6 @@ class DeviceSpecificNotificationBottomSheet : ComposeBottomSheetDialogFragment()
       if (fragmentManager.findFragmentByTag(BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG) == null) {
         val dialog = DeviceSpecificNotificationBottomSheet().apply {
           arguments = bundleOf(
-            ARG_LINK to DeviceSpecificNotificationConfig.currentConfig.link,
             ARG_LINK_VERSION to DeviceSpecificNotificationConfig.currentConfig.version
           )
         }
@@ -65,8 +62,9 @@ class DeviceSpecificNotificationBottomSheet : ComposeBottomSheetDialogFragment()
   }
 
   private fun onContinue() {
-    val link = arguments?.getString(ARG_LINK) ?: getString(R.string.PromptBatterySaverBottomSheet__learn_more_url)
-    CommunicationActions.openBrowserLink(requireContext(), link)
+    /* Continuing used to leave the app for a help page that is not ours. The sheet explains the
+       setting on its own now, so continuing just closes it. */
+    dismissAllowingStateLoss()
   }
 }
 

@@ -43,14 +43,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.signal.appsettings.AppSettingsLazyColumn
@@ -156,7 +151,6 @@ fun AccountSettingsScreen(
         item {
           SectionFooter(
             text = stringResource(R.string.AccountSettingsFragment__your_signal_login_is_used_to_recover),
-            url = "https://support.signal.org/hc/articles/11197884108826",
             onEvent = onEvent,
             modifier = Modifier.testTag(AccountSettingsTestTags.LINK_SIGNAL_LOGIN_LEARN_MORE)
           )
@@ -214,7 +208,6 @@ fun AccountSettingsScreen(
         item {
           SectionFooter(
             text = stringResource(R.string.AccountSettingsFragment__use_a_second_form_of_authentication),
-            url = "https://support.signal.org/hc/articles/11228705649690",
             onEvent = onEvent,
             modifier = Modifier.testTag(AccountSettingsTestTags.LINK_TWO_FACTOR_LEARN_MORE)
           )
@@ -621,25 +614,14 @@ private fun SignalLoginCard(
 @Composable
 private fun SectionFooter(
   text: String,
-  url: String,
   onEvent: (AccountSettingsEvent) -> Unit,
   modifier: Modifier = Modifier
 ) {
+  /* Plain text: the footer used to end in a "learn more" link to another product's help centre.
+     There is no page of ours to send anyone to, so the link and the words that promised it are
+     both gone. */
   Text(
-    text = buildAnnotatedString {
-      append(text)
-      append(" ")
-
-      withLink(
-        LinkAnnotation.Clickable(
-          tag = "learn-more",
-          styles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)),
-          linkInteractionListener = { onEvent(AccountSettingsEvent.LearnMoreClicked(url)) }
-        )
-      ) {
-        append(stringResource(R.string.AccountSettingsFragment__learn_more))
-      }
-    },
+    text = text,
     style = MaterialTheme.typography.bodyMedium,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier = modifier.padding(horizontal = dimensionResource(CoreUiR.dimen.gutter), vertical = 16.dp)
@@ -695,8 +677,8 @@ private fun MaxTotpAppsReachedDialog(
     confirm = stringResource(android.R.string.ok),
     onConfirm = {},
     onDismiss = { onEvent(AccountSettingsEvent.DialogDismissed) },
-    dismiss = stringResource(R.string.AccountSettingsFragment__learn_more),
-    onDeny = { onEvent(AccountSettingsEvent.LearnMoreClicked("https://support.signal.org/hc/articles/11228705649690")) },
+    dismiss = stringResource(android.R.string.cancel),
+    onDeny = { onEvent(AccountSettingsEvent.DialogDismissed) },
     onDismissRequest = { onEvent(AccountSettingsEvent.DialogDismissed) },
     modifier = Modifier.testTag(AccountSettingsTestTags.DIALOG_MAX_TOTP_APPS_REACHED)
   )
@@ -714,8 +696,8 @@ private fun MaxTwoFactorMethodsReachedDialog(
     confirm = stringResource(android.R.string.ok),
     onConfirm = {},
     onDismiss = { onEvent(AccountSettingsEvent.DialogDismissed) },
-    dismiss = stringResource(R.string.AccountSettingsFragment__learn_more),
-    onDeny = { onEvent(AccountSettingsEvent.LearnMoreClicked("https://support.signal.org/hc/articles/11228705649690")) },
+    dismiss = stringResource(android.R.string.cancel),
+    onDeny = { onEvent(AccountSettingsEvent.DialogDismissed) },
     onDismissRequest = { onEvent(AccountSettingsEvent.DialogDismissed) },
     modifier = Modifier.testTag(AccountSettingsTestTags.DIALOG_MAX_TWO_FACTOR_METHODS_REACHED)
   )

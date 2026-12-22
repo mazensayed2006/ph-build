@@ -67,9 +67,6 @@ public class VerifyIdentityActivity extends PassphraseRequiredActivity {
     new MaterialAlertDialogBuilder(context)
         .setMessage(R.string.VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_message)
         .setPositiveButton(R.string.VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_ok, null)
-        .setNeutralButton(R.string.VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_learn_more, (dialog, which) -> {
-          CommunicationActions.openBrowserLink(context, "https://support.signal.org/hc/en-us/articles/360007060632");
-        })
         .show();
   }
 

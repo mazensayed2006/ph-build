@@ -43,7 +43,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -446,10 +445,10 @@ internal fun RemoteBackupsSettingsContent(
         title = stringResource(R.string.RemoteBackupsSettingsFragment__free_tier_storage_title),
         body = pluralStringResource(R.plurals.RemoteBackupsSettingsFragment__backup_frequency_dialog_body, state.freeTierMediaRetentionDays, state.freeTierMediaRetentionDays),
         confirm = stringResource(android.R.string.ok),
-        dismiss = stringResource(R.string.RemoteBackupsSettingsFragment__learn_more),
+        dismiss = stringResource(android.R.string.cancel),
         onConfirm = {},
         onDismiss = contentCallbacks::onDialogDismissed,
-        onDeny = contentCallbacks::onFreeTierBackupSizeLearnMore
+        onDeny = contentCallbacks::onDialogDismissed
       )
     }
 

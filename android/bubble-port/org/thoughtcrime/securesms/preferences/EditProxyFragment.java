@@ -91,9 +91,10 @@ public class EditProxyFragment extends Fragment {
     shareButton.setOnClickListener(v -> onShareClicked());
     proxySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> viewModel.onToggleProxy(isChecked, proxyText.getText().toString()));
 
+    /* The description used to end in a link to another product's help centre. It reads as plain
+       text now, so the affordance for a link is off. */
     LearnMoreTextView description = view.findViewById(R.id.edit_proxy_switch_title_description);
-    description.setLearnMoreVisible(true);
-    description.setOnLinkClickListener(v -> CommunicationActions.openBrowserLink(requireContext(), "https://support.signal.org/hc/articles/360056052052"));
+    description.setLearnMoreVisible(false);
 
     requireActivity().getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
   }

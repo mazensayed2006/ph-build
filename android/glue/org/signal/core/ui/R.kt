@@ -1618,7 +1618,6 @@ object R {
         val label = com.devicehealth.app.R.id.label
         val labsSettingsFragment = com.devicehealth.app.R.id.labsSettingsFragment
         val last_seen_divider = com.devicehealth.app.R.id.last_seen_divider
-        val learn_more_button = com.devicehealth.app.R.id.learn_more_button
         val learn_more_text = com.devicehealth.app.R.id.learn_more_text
         val licenseFragment = com.devicehealth.app.R.id.licenseFragment
         val link_preview = com.devicehealth.app.R.id.link_preview

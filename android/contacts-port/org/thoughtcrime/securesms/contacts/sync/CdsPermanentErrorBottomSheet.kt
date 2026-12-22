@@ -13,7 +13,6 @@ import org.signal.core.ui.BottomSheetUtil
 import org.signal.core.ui.FixedRoundedCornerBottomSheetDialogFragment
 import com.devicehealth.app.R
 import com.devicehealth.app.databinding.CdsPermanentErrorBottomSheetBinding
-import org.thoughtcrime.securesms.util.CommunicationActions
 
 /**
  * Bottom sheet shown when CDS is in a permanent error state, preventing us from doing a sync.
@@ -28,10 +27,6 @@ class CdsPermanentErrorBottomSheet : FixedRoundedCornerBottomSheetDialogFragment
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-    binding.learnMoreButton.setOnClickListener {
-      CommunicationActions.openBrowserLink(requireContext(), "https://support.signal.org/hc/articles/360007319011#android_contacts_error")
-    }
-
     binding.settingsButton.setOnClickListener {
       val intent = Intent().apply {
         action = Intent.ACTION_VIEW

@@ -136,7 +136,7 @@ private fun ButtonRow(
 @Composable
 private fun UsernameLinkShareSheetContentPreview() {
   UsernameLinkShareSheetContent(
-    usernameLink = "https://signal.me#eufzLWmFFUYAOqnVJ4Zlt0KqXf87r59FC1hZ3r7WipjKvgzMBg7DBlY5DB5hQTjsw0",
+    usernameLink = "https://example.com/#eu/sample",
     onEvent = {}
   )
 }

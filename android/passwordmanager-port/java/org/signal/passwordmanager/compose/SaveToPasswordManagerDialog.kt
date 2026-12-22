@@ -5,24 +5,16 @@
 
 package org.signal.passwordmanager.compose
 
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
 import org.signal.core.ui.compose.DayNightPreviews
 import org.signal.core.ui.compose.Dialogs
 import org.signal.core.ui.compose.Previews
 import com.devicehealth.app.R
 import org.signal.passwordmanager.SignalCredentialManager
-
-private const val LEARN_MORE_URL = "https://support.signal.org/hc/articles/11275337387418/"
 
 /**
  * Confirms the user wants to save to their password manager. When [isGooglePasswordManagerDefault] is true, the user is
@@ -63,13 +55,9 @@ private fun GooglePasswordManagerDialog(
   onOpenPasswordManager: (() -> Unit)?
 ) {
   val title = AnnotatedString(stringResource(R.string.SaveToPasswordManagerDialog__save_to_password_manager))
-  val body = buildAnnotatedString {
-    append(stringResource(R.string.SaveToPasswordManagerDialog__google_body))
-    append(' ')
-    withLink(LinkAnnotation.Url(url = LEARN_MORE_URL, styles = TextLinkStyles(style = SpanStyle(color = MaterialTheme.colorScheme.primary)))) {
-      append(stringResource(R.string.SaveToPasswordManagerDialog__learn_more))
-    }
-  }
+  /* No "learn more": the article it opened is another product's. The sentence that offered it is
+     gone with it, so nothing here promises a page that does not exist. */
+  val body = AnnotatedString(stringResource(R.string.SaveToPasswordManagerDialog__google_body))
   val continueAnyway = AnnotatedString(stringResource(R.string.SaveToPasswordManagerDialog__continue_anyway))
   val cancel = AnnotatedString(stringResource(android.R.string.cancel))
 

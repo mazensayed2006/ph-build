@@ -9,8 +9,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
-import androidx.core.os.bundleOf
 import androidx.fragment.app.FragmentManager
 import org.signal.core.ui.BottomSheetUtil
 import org.signal.core.ui.FixedRoundedCornerBottomSheetDialogFragment
@@ -19,25 +17,18 @@ import org.signal.core.util.logging.Log
 import com.devicehealth.app.R
 import com.devicehealth.app.databinding.PromptBatterySaverBottomSheetBinding
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.notifications.DeviceSpecificNotificationConfig
 import org.thoughtcrime.securesms.util.LocalMetrics
 import org.thoughtcrime.securesms.util.PowerManagerCompat
-import org.signal.core.ui.R as CoreUiR
 
 class PromptBatterySaverDialogFragment : FixedRoundedCornerBottomSheetDialogFragment() {
 
   companion object {
     private val TAG = Log.tag(PromptBatterySaverDialogFragment::class.java)
-    private const val ARG_LEARN_MORE_LINK = "arg.learn.more.link"
 
     @JvmStatic
     fun show(fragmentManager: FragmentManager) {
       if (fragmentManager.findFragmentByTag(BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG) == null) {
-        val dialog = PromptBatterySaverDialogFragment().apply {
-          arguments = bundleOf(
-            ARG_LEARN_MORE_LINK to DeviceSpecificNotificationConfig.currentConfig.link
-          )
-        }
+        val dialog = PromptBatterySaverDialogFragment()
         BottomSheetUtil.show(fragmentManager, BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG, dialog)
         SignalStore.uiHints.lastBatterySaverPrompt = System.currentTimeMillis()
       }
@@ -58,10 +49,9 @@ class PromptBatterySaverDialogFragment : FixedRoundedCornerBottomSheetDialogFrag
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     disposables.bindTo(viewLifecycleOwner)
 
-    val learnMoreLink = arguments?.getString(ARG_LEARN_MORE_LINK) ?: getString(R.string.PromptBatterySaverBottomSheet__learn_more_url)
-    binding.message.setLearnMoreVisible(true)
-    binding.message.setLinkColor(ContextCompat.getColor(requireContext(), CoreUiR.color.signal_colorPrimary))
-    binding.message.setLink(learnMoreLink)
+    /* No "learn more": it pointed at a page that is not ours. The message explains the setting by
+       itself, so it carries no link and the affordance for one is off. */
+    binding.message.setLearnMoreVisible(false)
 
     binding.continueButton.setOnClickListener {
       PowerManagerCompat.requestIgnoreBatteryOptimizations(requireContext())

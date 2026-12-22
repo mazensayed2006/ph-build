@@ -47,6 +47,8 @@ run python3 "$HERE/check-databinding-namespace.py"
 run python3 "$HERE/check-java-braces.py"
 run python3 "$HERE/check-res-dups.py"
 run python3 "$HERE/check-dup-classes.py"
+# a link out to the product this app is dressed up as is a leak a string sweep cannot see
+run python3 "$HERE/check-brand-urls.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

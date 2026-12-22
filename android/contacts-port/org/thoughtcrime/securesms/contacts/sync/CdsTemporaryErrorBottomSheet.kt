@@ -14,7 +14,6 @@ import org.signal.core.ui.FixedRoundedCornerBottomSheetDialogFragment
 import com.devicehealth.app.R
 import com.devicehealth.app.databinding.CdsTemporaryErrorBottomSheetBinding
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.util.CommunicationActions
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -34,10 +33,6 @@ class CdsTemporaryErrorBottomSheet : FixedRoundedCornerBottomSheetDialogFragment
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     val days: Int = (SignalStore.misc.cdsBlockedUtil - System.currentTimeMillis()).milliseconds.inWholeDays.toInt()
     binding.timeText.text = resources.getQuantityString(R.plurals.CdsTemporaryErrorBottomSheet_body1, days, days)
-
-    binding.learnMoreButton.setOnClickListener {
-      CommunicationActions.openBrowserLink(requireContext(), "https://support.signal.org/hc/articles/360007319011#android_contacts_error")
-    }
 
     binding.settingsButton.setOnClickListener {
       val intent = Intent().apply {

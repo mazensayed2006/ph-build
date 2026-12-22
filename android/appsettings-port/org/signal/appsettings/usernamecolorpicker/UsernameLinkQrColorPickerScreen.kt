@@ -170,7 +170,7 @@ private fun UsernameLinkQrColorPickerScreenPreview() {
   UsernameLinkQrColorPickerScreen(
     state = UsernameLinkQrColorPickerState(
       username = "parker.42",
-      qrCodeData = QrCodeState.Present(QrCodeData.forData("https://signal.me/#eu/asdfasdfasdfasdfasdfasdfasdfasdfasdf")),
+      qrCodeData = QrCodeState.Present(QrCodeData.forData("https://example.com/#eu/sample")),
       selectedColorScheme = UsernameQrCodeColorScheme.Orange
     ),
     onEvent = {}

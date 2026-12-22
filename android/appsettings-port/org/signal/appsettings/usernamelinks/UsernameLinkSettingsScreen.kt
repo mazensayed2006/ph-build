@@ -337,8 +337,8 @@ private fun UsernameLinkSettingsState.Snackbar.message(): String? {
 
 private val previewState = UsernameLinkSettingsState(
   username = "PeterParker.42",
-  linkState = UsernameLinkSettingsState.LinkState.Present("https://signal.me/#eu/abc"),
-  qrCodeState = QrCodeState.Present(QrCodeData.forData("https://signal.me/#eu/abc")),
+  linkState = UsernameLinkSettingsState.LinkState.Present("https://example.com/#eu/sample"),
+  qrCodeState = QrCodeState.Present(QrCodeData.forData("https://example.com/#eu/sample")),
   colorScheme = UsernameQrCodeColorScheme.Orange
 )
 

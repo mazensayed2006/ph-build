@@ -14,7 +14,9 @@ import java.io.IOException
 object DeviceSpecificNotificationConfig {
 
   private val TAG = Log.tag(DeviceSpecificNotificationConfig::class.java)
-  private const val GENERAL_SUPPORT_URL = "https://support.signal.org/hc/articles/360007318711#android_notifications_troubleshooting"
+  /* Empty on purpose: the prompt explains the setting itself, and there is no help page of ours to
+     send anyone to. A remote config that wants a link has to carry one. */
+  private const val GENERAL_SUPPORT_URL = ""
 
   @JvmStatic
   val currentConfig: Config by lazy { computeConfig() }
@@ -23,7 +25,7 @@ object DeviceSpecificNotificationConfig {
    * Maps a device model to specific modifications set in order to support better notification
    * @param model either exact device model name or model name that ends with a wildcard
    * @param showConditionCode outlines under which conditions to show the prompt, still dependent on localePercent
-   * @param link represents the Signal support url that corresponds to this device model
+   * @param link the help page for this device model, empty when there is none
    * @param localePercent represents the percent of people who will get this change per country
    * @param version represents the version of the link being shown and should be incremented if the link or link content changes
    */

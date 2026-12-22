@@ -39,7 +39,7 @@ class PasskeySetupViewModel(
   companion object {
     private val TAG = Log.tag(PasskeySetupViewModel::class)
 
-    private const val SUPPORT_URL = "https://support.signal.org/hc/articles/11228705649690"
+    /* No support article: the one this pointed at belongs to another product. */
   }
 
   private val _state = MutableStateFlow(PasskeySetupState())
@@ -53,9 +53,7 @@ class PasskeySetupViewModel(
       PasskeySetupEvent.NavigateBackClicked -> {
         parentEventEmitter.navigateBack()
       }
-      PasskeySetupEvent.LearnMoreClicked -> {
-        _actions.send(PasskeySetupAction.OpenSupportArticle(SUPPORT_URL))
-      }
+      PasskeySetupEvent.LearnMoreClicked -> Unit
       PasskeySetupEvent.SetUpPasskeyClicked -> {
         applySetUpPasskeyClicked()
       }
