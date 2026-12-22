@@ -45,7 +45,6 @@ import org.thoughtcrime.securesms.attachments.TombstoneAttachment
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatarDrawable
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.contactshare.quoteText
-import org.thoughtcrime.securesms.contactshare.resolveOrCreateSignalRecipient
 import org.thoughtcrime.securesms.conversation.ConversationMessage
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectPart
 import org.thoughtcrime.securesms.conversation.v2.RequestReviewState.GroupReviewState
@@ -590,14 +589,9 @@ class ConversationRepository(
   /** Without a profile key for the subject this invites rather than adds, see [GroupAddMembersResult.Success.newMembersInvited]. */
   fun addSharedContactToGroup(contact: Contact, groupRecipient: Recipient): Single<GroupAddMembersResult> {
     return Single.create { emitter ->
-      val recipientId = contact.resolveOrCreateSignalRecipient()
-
-      if (recipientId == null) {
-        Log.w(TAG, "Shared contact does not resolve to a Signal account.")
-        emitter.onSuccess(GroupAddMembersResult.Failure(GroupChangeFailureReason.OTHER))
-      } else {
-        GroupManagementRepository().addMembers(groupRecipient, listOf(recipientId)) { emitter.onSuccess(it) }
-      }
+      /* Sharing a contact is not part of this app, so there is no recipient to add. */
+      Log.w(TAG, "Adding a shared contact to a group is not available in this app.")
+      emitter.onSuccess(GroupAddMembersResult.Failure(GroupChangeFailureReason.OTHER))
     }.subscribeOn(Schedulers.io())
   }
 

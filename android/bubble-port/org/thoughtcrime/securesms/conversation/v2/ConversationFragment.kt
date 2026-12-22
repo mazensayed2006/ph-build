@@ -214,7 +214,6 @@ import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey.RecipientSearc
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.contactshare.ContactUtil
 import org.thoughtcrime.securesms.contactshare.SharedContactSource
-import org.thoughtcrime.securesms.contactshare.resolveOrCreateSignalRecipient
 import org.thoughtcrime.securesms.conversation.AttachmentKeyboardButton
 import org.thoughtcrime.securesms.conversation.BadDecryptLearnMoreDialog
 import org.thoughtcrime.securesms.conversation.ConversationArgs
@@ -4212,12 +4211,8 @@ class ConversationFragment :
         return
       }
 
-      // A card that carries only an ACI has nobody to pick between and no row yet, so tapping it is
-      // what seeds one.
-      viewLifecycleOwner.lifecycleScope.launch {
-        val recipientId = withContext(SignalDispatchers.IO) { contact.resolveOrCreateSignalRecipient() } ?: return@launch
-        CommunicationActions.startConversation(context, Recipient.resolved(recipientId), null)
-      }
+      // Sharing a contact is not part of this app, so a card with only an ACI has nothing to open.
+      return
     }
 
     override fun onAddSharedContactToGroupClicked(contact: Contact) {
