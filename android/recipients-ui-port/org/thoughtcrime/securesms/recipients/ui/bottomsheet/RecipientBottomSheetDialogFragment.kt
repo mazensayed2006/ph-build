@@ -33,7 +33,6 @@ import org.thoughtcrime.securesms.BlockUnblockDialog
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.avatar.view.AvatarView
 import org.thoughtcrime.securesms.badges.BadgeImageView
-import org.thoughtcrime.securesms.badges.view.ViewBadgeBottomSheetDialogFragment
 import org.thoughtcrime.securesms.calls.YouAreAlreadyInACallSnackbar
 import org.thoughtcrime.securesms.components.SignalProgressDialog
 import org.thoughtcrime.securesms.components.settings.DSLSettingsIcon
@@ -351,8 +350,8 @@ class RecipientBottomSheetDialogFragment : FixedRoundedCornerBottomSheetDialogFr
     }
 
     badgeImageView.setOnClickListener {
+      // The badge sheet was removed on purpose with the payment screens; the tap does nothing.
       dismiss()
-      ViewBadgeBottomSheetDialogFragment.show(getParentFragmentManager(), recipientId, null)
     }
 
     blockButton.setOnClickListener {

@@ -39,6 +39,6 @@ private fun Bundle?.toConfig(): ExpireTimerSettingsViewModel.Config {
   return ExpireTimerSettingsViewModel.Config(
     recipientId = safeArguments.recipientId,
     forResultMode = safeArguments.forResultMode,
-    initialValue = safeArguments.initialValue
+    initialValue = safeArguments.initialValue?.toInt()
   )
 }

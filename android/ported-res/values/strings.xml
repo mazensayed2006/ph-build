@@ -1369,7 +1369,6 @@
 <string name="RemoteBackupsSettingsFragment__backup_deleted_and_turned_off">Backup deleted and turned off.</string>
 <string name="RemoteBackupsSettingsFragment__backup_details">Backup details</string>
 <string name="RemoteBackupsSettingsFragment__backup_frequency">Backup frequency</string>
-<string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body">Your media and messages are backed up daily.</string>
 <string name="RemoteBackupsSettingsFragment__backup_size">Backup size</string>
 <string name="RemoteBackupsSettingsFragment__backup_type_changed_and_subcription_deleted">Backup type changed and subscription cancelled</string>
 <string name="RemoteBackupsSettingsFragment__backup_will_be_created_overnight">Backup will be created overnight.</string>

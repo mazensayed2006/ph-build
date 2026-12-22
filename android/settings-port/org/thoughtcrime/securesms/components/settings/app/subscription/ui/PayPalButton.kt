@@ -27,7 +27,7 @@ fun PayPalButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val overlayColor = colorResource(org.signal.core.ui.R.color.signal_light_colorTransparent3)
+  val overlayColor = colorResource(com.devicehealth.app.R.color.signal_colorTransparent3)
   Buttons.LargeTonal(
     onClick = onClick,
     enabled = enabled,

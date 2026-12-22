@@ -44,18 +44,19 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       null, AppSettingsRoute.Empty -> null
       is AppSettingsRoute.BackupsRoute.Local -> {
         if (appSettingsRoute.usesOnDeviceBackupsScreen()) {
+          // The generated action carries no trigger-update argument, so the screen opens on its own default.
           AppSettingsFragmentDirections.actionDirectToLocalBackupsFragment()
-            .setTriggerUpdateFlow(appSettingsRoute.triggerUpdateFlow)
         } else {
           AppSettingsFragmentDirections.actionDirectToBackupsPreferenceFragment()
         }
       }
+      // The generated action carries no category argument, so help opens on its first section.
       is AppSettingsRoute.HelpRoute.Help -> AppSettingsFragmentDirections.actionDirectToHelpFragment()
-        .setStartCategoryIndex(appSettingsRoute.startCategoryIndex)
       AppSettingsRoute.DataAndStorageRoute.Proxy -> AppSettingsFragmentDirections.actionDirectToEditProxyFragment()
       AppSettingsRoute.NotificationsRoute.Notifications -> AppSettingsFragmentDirections.actionDirectToNotificationsSettingsFragment()
       AppSettingsRoute.ChangeNumberRoute.Start -> {
         // The change-number screen was removed on purpose: this app has no phone number.
+        null
       }
       is AppSettingsRoute.DonationsRoute.Donations -> {
         // The donation screen was removed on purpose: this app takes no payments.
@@ -71,7 +72,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.LinkDeviceRoute.LinkDevice -> AppSettingsFragmentDirections.actionDirectToDevices()
       AppSettingsRoute.UsernameLinkRoute.UsernameLink -> AppSettingsFragmentDirections.actionDirectToUsernameLinkSettings()
       is AppSettingsRoute.AccountRoute.Username -> AppSettingsFragmentDirections.actionDirectToUsernameRecovery()
-      is AppSettingsRoute.BackupsRoute.Remote -> AppSettingsFragmentDirections.actionDirectToRemoteBackupsSettingsFragment().setForQuickRestore(appSettingsRoute.forQuickRestore)
+      is AppSettingsRoute.BackupsRoute.Remote -> AppSettingsFragmentDirections.actionDirectToRemoteBackupsSettingsFragment()
       AppSettingsRoute.ChatFoldersRoute.ChatFolders -> AppSettingsFragmentDirections.actionDirectToChatFoldersFragment()
       is AppSettingsRoute.ChatFoldersRoute.CreateChatFolders -> AppSettingsFragmentDirections.actionDirectToCreateFoldersFragment(
         appSettingsRoute.folderId,
@@ -79,7 +80,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       )
 
       AppSettingsRoute.ChatsRoute.Chats -> AppSettingsFragmentDirections.actionDirectToChatsSettingsFragment()
-      is AppSettingsRoute.BackupsRoute.Backups -> AppSettingsFragmentDirections.actionDirectToBackupsSettingsFragment().setLaunchCheckoutFlow(appSettingsRoute.launchCheckoutFlow)
+      is AppSettingsRoute.BackupsRoute.Backups -> AppSettingsFragmentDirections.actionDirectToBackupsSettingsFragment()
       AppSettingsRoute.Invite -> AppSettingsFragmentDirections.actionDirectToInviteFragment()
       AppSettingsRoute.DataAndStorageRoute.DataAndStorage -> AppSettingsFragmentDirections.actionDirectToStoragePreferenceFragment()
       AppSettingsRoute.AccountRoute.Account -> if (SignalStore.account.isPrimaryDevice) {
@@ -138,7 +139,9 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
     startActivity(intent)
   }
 
-  override fun resolveNavGraphId(): Int = R.navigation.app_settings_with_change_number
+  /* Their graph is not ported: this app has no navigation graph for their settings tree, and the
+     routes our own activity knows are carried as intents instead. */
+  override fun resolveNavGraphId(): Int = 0
 
   override fun resolveStartBundle(): Bundle? = null
 

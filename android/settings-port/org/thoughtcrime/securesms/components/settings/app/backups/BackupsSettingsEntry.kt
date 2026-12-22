@@ -39,7 +39,7 @@ fun BackupsSettingsEntry(
     when (action) {
       BackupsSettingsAction.LaunchCheckout -> {
         // The paid checkout was removed on purpose: the row opens the backup screen, which backs up for free.
-        parentEventEmitter.navigateTo(AppSettingsRoute.BackupsRoute.Remote())
+        parentEventEmitter(AppSettingsNavigationEvent.NavigateToScreen(AppSettingsRoute.BackupsRoute.Remote()))
       }
       is BackupsSettingsAction.OpenSupportArticle -> CommunicationActions.openBrowserLink(context, action.url)
     }

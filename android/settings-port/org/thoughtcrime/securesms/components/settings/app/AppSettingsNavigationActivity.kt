@@ -22,7 +22,6 @@ import org.signal.core.util.getParcelableExtraCompat
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.avatar.picker.AvatarPickerResult
 import org.thoughtcrime.securesms.avatar.picker.registerAvatarPickerScreens
-import org.thoughtcrime.securesms.badges.self.registerBadgeScreens
 import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
 import org.thoughtcrime.securesms.components.enableSettingsEdgeToEdge
 import org.thoughtcrime.securesms.components.settings.app.account.registerAccountRoutes
@@ -38,14 +37,11 @@ import org.thoughtcrime.securesms.components.settings.app.privacy.registerPrivac
 import org.thoughtcrime.securesms.components.settings.app.storage.registerDataAndStorageRoutes
 import org.thoughtcrime.securesms.components.settings.app.subscription.GooglePayComponent
 import org.thoughtcrime.securesms.components.settings.app.subscription.GooglePayRepository
-import org.thoughtcrime.securesms.components.settings.app.subscription.registerDonationsRoutes
 import org.thoughtcrime.securesms.components.settings.app.updates.registerAppUpdatesRoutes
 import org.thoughtcrime.securesms.components.settings.app.usernamelinks.registerUsernameLinkScreens
 import org.thoughtcrime.securesms.devicetransfer.olddevice.OldDeviceTransferActivity
-import org.thoughtcrime.securesms.linkdevice.registerLinkDeviceRoutes
 import org.thoughtcrime.securesms.logsubmit.SubmitDebugLogActivity
 import org.thoughtcrime.securesms.main.EmptyDetailScreen
-import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity
 import org.thoughtcrime.securesms.profiles.manage.editprofile.registerEditProfileScreens
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.DynamicTheme
@@ -96,7 +92,6 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
               registerAppearanceRoutes(router::onEvent)
               registerChatsRoutes(router::onEvent)
               registerChatFoldersRoutes(router::onEvent)
-              registerDonationsRoutes(router::onEvent)
               registerNotificationsRoutes(router::onEvent)
               registerLabsRoutes(router::onEvent)
               registerAppUpdatesRoutes(router::onEvent)
@@ -107,10 +102,9 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
               registerBackupsRoutes(router::onEvent)
               registerEditProfileScreens(router::onEvent)
               registerAvatarPickerScreens(router::onEvent, onResult = { router.resultBus.sendResult<AvatarPickerResult>(result = it) })
-              registerBadgeScreens(router::onEvent)
               registerUsernameLinkScreens(router::onEvent)
-              registerLinkDeviceRoutes(router::onEvent)
-              // The change-number routes were removed on purpose: this app has no phone number.
+              // The donation, link-device and change-number routes were removed on purpose: this app has
+              // no payment screens, no device linking and no phone number.
               // The internal-debug and stories settings screens were removed on purpose, so their
               // routes are no longer registered.
             }
@@ -125,7 +119,6 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
 
   private fun tryLaunchActivity(route: AppSettingsRoute): Boolean {
     val intent = when (route) {
-      AppSettingsRoute.Payments -> Intent(this, PaymentsActivity::class.java)
       AppSettingsRoute.AppearanceRoute.Wallpaper -> ChatWallpaperActivity.Contract().createIntent(this, null)
       AppSettingsRoute.PrivacyRoute.BlockedUsers -> Intent(this, BlockedUsersActivity::class.java)
       AppSettingsRoute.AccountRoute.OldDeviceTransfer -> Intent(this, OldDeviceTransferActivity::class.java)

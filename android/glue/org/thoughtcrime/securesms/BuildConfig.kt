@@ -10,6 +10,8 @@ object BuildConfig {
     const val VERSION_CODE = 131
     const val CANONICAL_VERSION_CODE = 131
     const val BUILD_TIMESTAMP = 0L
+    /* the currency list the donation screens offer; this app ships US dollars, euros and pounds */
+    const val DEFAULT_CURRENCIES = "USD,EUR,GBP"
     const val DEBUG = false
     const val TRACING_ENABLED = false
     const val MANAGES_APP_UPDATES = false

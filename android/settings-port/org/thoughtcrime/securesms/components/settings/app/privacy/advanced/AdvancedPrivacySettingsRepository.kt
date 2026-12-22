@@ -6,7 +6,6 @@
 package org.thoughtcrime.securesms.components.settings.app.privacy.advanced
 
 import com.google.android.gms.tasks.Tasks
-import com.google.firebase.installations.FirebaseInstallations
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -113,9 +112,7 @@ object AdvancedPrivacySettingsRepository {
     }
 
     try {
-      if (SignalStore.account.fcmEnabled) {
-        Tasks.await(FirebaseInstallations.getInstance().delete())
-      }
+      // This app runs no Firebase installation (push is not wired), so there is none to delete.
       DisablePushMessagesResult.SUCCESS
     } catch (ioe: IOException) {
       Log.w(TAG, ioe)

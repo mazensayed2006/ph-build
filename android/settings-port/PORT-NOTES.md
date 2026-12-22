@@ -146,3 +146,11 @@ are not.
 
 Same-package names that look unresolved in a naive import scan are sibling files that declare more
 than one class per file; they are not missing.
+
+## Glue for Args/Directions is temporary
+
+A `XxxFragmentArgs` / `XxxFragmentDirections` written by hand (in `android/glue/`) exists only while the
+navigation graph it stands in for is not ported. Once that graph lands in a res dir, Safe Args generates
+the same class names in the same packages and the hand-written copy becomes a redeclaration. Wire/stack
+ported the settings graphs, and nine of these stand-ins were deleted on `fix/settings` for that reason.
+Write the glue, but expect to delete it the day the graph arrives.

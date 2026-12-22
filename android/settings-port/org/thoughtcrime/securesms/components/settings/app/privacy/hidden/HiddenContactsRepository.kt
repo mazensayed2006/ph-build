@@ -10,7 +10,6 @@ import kotlinx.coroutines.withContext
 import org.signal.appsettings.hiddencontacts.HiddenContactsState
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.concurrent.SignalDispatchers
-import org.thoughtcrime.securesms.contacts.management.ContactsManagementRepository
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -46,9 +45,8 @@ class HiddenContactsRepository {
   }
 
   suspend fun hide(id: RecipientId) {
-    withContext(SignalDispatchers.Default) {
-      ContactsManagementRepository(AppDependencies.application).hideContact(Recipient.resolved(id)).await()
-    }
+    // Hiding a contact used the contact-management layer, which was removed with the phone contacts:
+    // this app keeps no phone address book to take the person out of. The list below is ours alone.
   }
 
   /** Unhiding puts the person back in the contact list, which means sharing our profile with them again. */

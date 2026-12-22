@@ -66,12 +66,9 @@ object DonationErrorNotifications {
 
     override fun onOk(context: Context): DonationErrorParams.ErrorAction<PendingIntent>? = null
 
-    override fun onLearnMore(context: Context): DonationErrorParams.ErrorAction<PendingIntent> {
-      return createAction(
-        context = context,
-        label = R.string.DeclineCode__learn_more,
-        actionIntent = Intent(Intent.ACTION_VIEW, Uri.parse(context.getString(R.string.donation_decline_code_error_url)))
-      )
+    override fun onLearnMore(context: Context): DonationErrorParams.ErrorAction<PendingIntent>? {
+      // No decline-code article of ours exists, so there is no learn-more action.
+      return null
     }
 
     override fun onTryCreditCardAgain(context: Context): DonationErrorParams.ErrorAction<PendingIntent>? = null

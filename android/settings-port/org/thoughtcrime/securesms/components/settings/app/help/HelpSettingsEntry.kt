@@ -27,16 +27,16 @@ import org.thoughtcrime.securesms.util.CommunicationActions
 @Composable
 fun HelpSettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent) -> Unit) {
   val context = LocalContext.current
-  val supportCenterUrl = stringResource(R.string.support_center_url)
-  val termsAndPrivacyPolicyUrl = stringResource(R.string.terms_and_privacy_policy_url)
   val viewModel: HelpSettingsViewModel = viewModel { HelpSettingsViewModel(versionName = BuildConfig.VERSION_NAME, parentEventEmitter = parentEventEmitter) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
   CollectActions(viewModel.actions) { action ->
     when (action) {
-      HelpSettingsAction.OpenSupportCenter -> CommunicationActions.openBrowserLink(context, supportCenterUrl)
+      // This app has no support center of its own, so the link is not opened.
+      HelpSettingsAction.OpenSupportCenter -> Unit
       is HelpSettingsAction.CopyVersionToClipboard -> Util.copyToClipboard(context, action.versionName)
-      HelpSettingsAction.OpenTermsAndPrivacyPolicy -> CommunicationActions.openBrowserLink(context, termsAndPrivacyPolicyUrl)
+      // This app publishes no terms page of its own, so the link is not opened.
+      HelpSettingsAction.OpenTermsAndPrivacyPolicy -> Unit
     }
   }
 

@@ -326,10 +326,7 @@ class ConversationSettingsFragment : ComposeFragment() {
       }
       is ConversationSettingsAction.NavigateToDisappearingMessages -> {
         navController.safeNavigate(
-          ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToAppSettingsExpireTimer()
-            .setInitialValue(action.initialValue)
-            .setRecipientId(action.recipientId)
-            .setForResultMode(false)
+          ConversationSettingsExpireTimerDirection.toAppSettingsExpireTimer(action.initialValue, action.recipientId, false)
         )
       }
       is ConversationSettingsAction.EditNickname -> {
