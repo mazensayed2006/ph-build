@@ -387,11 +387,6 @@ public class MainActivity extends Activity {
             if (CameraActivity.isOpen()) web.evaluateJavascript("window.__phCameraCover && window.__phCameraCover();", null);
             else web.evaluateJavascript("window.__phCameraClear && window.__phCameraClear();", null);
         }
-        /* OURS: the app's door. The decision is PinActivity's own (is a PIN set on this phone, did
-           the whole app leave the front, is the screen already up); this is the one place it is
-           asked from, and it runs before the early return so a return from our own picker that
-           happened to outlive a trip to the background is still gated. */
-        askForPin();
         if (returning) return;
     }
 
@@ -760,11 +755,6 @@ public class MainActivity extends Activity {
        the app when the web layer says there is nowhere left to go. */
     private void leaveApp() { super.onBackPressed(); }
 
-    /* OURS: the native lock screen at the door. One line, one call site: everything that decides
-       whether it opens is in PinActivity.gate (see android/docs/native-pin.md). */
-    private void askForPin() {
-        PinActivity.gate(this);
-    }
 
     /* OURS: the way back to the page's own chat when the native one cannot open. `ConversationHost`
        and `ChatEntry` both land here - no conversation in the store yet, or their screen threw on
@@ -1382,6 +1372,17 @@ public class MainActivity extends Activity {
         /* The page's settings screen has painted the settings until now (src/index.html lines
            157-179). Its settings button now asks for the native one; a browser has no bridge, so
            the page paints its own screen there and the two read and write the same keys. */
+        /* The hidden entry is the only place the lock is asked for. It used to be asked on every
+           resume, which put the lock in front of the health page - the one screen that must open
+           like any other device-care app. The page calls this after the five taps; PinActivity
+           decides the rest, and answers the page when the PIN is accepted (__phPinPassed). */
+        @JavascriptInterface
+        public void askPinNow() {
+            try { PinActivity.gate(MainActivity.this); } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the lock screen did not start", t);
+            }
+        }
+
         @JavascriptInterface
         public void openNativeSettings() {
             try {

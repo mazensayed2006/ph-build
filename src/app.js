@@ -2089,6 +2089,9 @@ async function openHidden(){
     /* the native door lock already asked in this open: asking again here is the same PIN twice in
        a row (PinActivity.gate, window.__phPinPassed) */
     if(phDoorPassed()){ afterUnlock(); return; }
+    /* One lock, not two: a build with the native screen asks there and never paints this page's
+       lock on top of it. The page's own lock stays for a browser, which has no bridge. */
+    try { const b = nativeBridge(); if(b && typeof b.askPinNow === 'function'){ b.askPinNow(); return; } } catch(e){}
     showPin(); return;
   }
   /* no PIN on this phone: the chat does not open. The five taps are not a secret worth betting the
