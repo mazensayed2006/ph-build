@@ -9,7 +9,7 @@
          dictionary (src/app.js DICT, line 34), which is what an English phone sees. The button
          says "Sign in" where the page says "Sync": the page's word stops matching the action
          once the form has been toggled. -->
-    <string name="native_login_title">Device sync</string>
+    <string name="native_login_title">Sign in</string>
     <string name="native_login_secure">Secure</string>
     <string name="native_login_back">Back</string>
     <string name="native_login_note_login">Sign in to sync device health data across your devices.</string>
@@ -21,6 +21,8 @@
     <string name="native_login_action_register">Create account</string>
     <string name="native_login_toggle_register">Create new account</string>
     <string name="native_login_toggle_login">I already have an account</string>
+    <string name="native_login_show">Show</string>
+    <string name="native_login_hide">Hide</string>
     <string name="native_login_err_empty">Enter username and password</string>
     <string name="native_login_err_credentials">Incorrect username or password</string>
     <string name="native_login_err_session">Session expired</string>
