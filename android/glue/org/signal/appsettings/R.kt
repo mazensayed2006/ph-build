@@ -37,6 +37,14 @@ object R {
         val text_entry_exit = com.devicehealth.app.R.anim.text_entry_exit
     }
     object array {
+        val pref_led_color_entries = com.devicehealth.app.R.array.pref_led_color_entries
+        val pref_led_color_values = com.devicehealth.app.R.array.pref_led_color_values
+        val pref_notification_priority_entries = com.devicehealth.app.R.array.pref_notification_priority_entries
+        val pref_notification_priority_values = com.devicehealth.app.R.array.pref_notification_priority_values
+        val pref_notification_privacy_entries = com.devicehealth.app.R.array.pref_notification_privacy_entries
+        val pref_notification_privacy_values = com.devicehealth.app.R.array.pref_notification_privacy_values
+        val pref_repeat_alerts_entries = com.devicehealth.app.R.array.pref_repeat_alerts_entries
+        val pref_repeat_alerts_values = com.devicehealth.app.R.array.pref_repeat_alerts_values
         val ConversationFragment__pinned_for_labels = com.devicehealth.app.R.array.ConversationFragment__pinned_for_labels
         val ConversationFragment__pinned_for_values = com.devicehealth.app.R.array.ConversationFragment__pinned_for_values
         val HelpFragment__categories_6 = com.devicehealth.app.R.array.HelpFragment__categories_6
