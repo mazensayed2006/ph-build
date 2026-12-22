@@ -393,3 +393,25 @@ package. So the forty-nine files that use our copy are right, and there is nothi
 Whoever picks this up next: do not re-open the type question. The remaining difference between our
 `MmsMessageRecord` and theirs is the payment block we removed (`Payment payment`, `getPayment()`, the
 payment branch in `getDisplayBody`), and the getter `getLatestRevisionId()` is present in both.
+
+## Where the count stands (22 December, ~04:20)
+
+505 at the start of this stretch, **218** now. What moved it, in the order it happened: the payments
+cut surfacing its consumers, the twenty duplicate classes and the duplicate resources, `fix/settings`
+and `fix/conversation` and `fix/mediasend` merged, the search layer parked (code and resources both
+out of the compiled tree), the paid-backup flow cut, and then a run of small ones: the backup state
+observer, the media keyboard's words, the message request bar's words, the account screen's lines,
+the notification radio lists, the badge sheet's lines, `AdvancedPinSettingsRepository`, the
+`MediaSendDependencies.Provider` seam, and `getLatestRevisionId()` called as a method instead of read
+as a property.
+
+Known open threads for whoever continues:
+
+- `DataMessageProcessor` still reports `Unresolved reference 'getLatestRevisionId'` at three sites even
+  though the same call compiles in `MessageTable`. It also reports "This annotation is not repeatable"
+  twice around line 622, which suggests the file itself is damaged rather than the type being wrong.
+  Compare it against the reference file before editing it again.
+- `javac` has still never run. It is the next real milestone after Kotlin reaches zero.
+- The settings agent's two items are still queued: the safe-args setters for
+  `app_settings_with_change_number.xml`, and `CreateProfileFragment.java` (the activity implements its
+  `Controller`).
