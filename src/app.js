@@ -3918,7 +3918,9 @@ async function bakAuto(){
   if(!words) return;                       /* no code yet: a backup nobody could open is not one */
   bakBusy = true;
   try {
-    const salt = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('phone-health-backup:' + ((state.me && state.me.username) || ''))));
+    /* the salt is the account's row id, not its username: a rename is a rename, and a backup must
+       not start keying on a name that can change or be given up */
+    const salt = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('phone-health-backup:' + ((state.me && state.me.id) || ''))));
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const key = await bakDerive(words, salt, 'encrypt');
     const data = new TextEncoder().encode(JSON.stringify(bakPlain()));
@@ -4060,8 +4062,10 @@ async function safetyOpen(){
                                 'Waiting for the other phone. Open the app on their phone once, then open this screen again and the code will be here.');
       return;
     }
-    const myId = (state.me && state.me.username) || '';
-    const peerId = r.username || (state.peer && state.peer.username) || '';
+    /* the code is over the two accounts, by row id: a username can be changed or given up, and the
+       conversation's code must not move when one is */
+    const myId = (state.me && state.me.id) ? ('acct:' + state.me.id) : ((state.me && state.me.username) || '');
+    const peerId = r.id ? ('acct:' + r.id) : (r.username || (state.peer && state.peer.username) || '');
     /* the arguments were in the wrong order: this passed the peer's key as our identifier and our
        username where the key belongs, so fpSide() handed a username to atob() and the screen fell
        into its "could not work out the code" branch every time */
