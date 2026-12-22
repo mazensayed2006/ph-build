@@ -683,7 +683,6 @@ function paintDash(){
   const nm = me.displayName || me.username || '';
   set('#dashName', nm);
   set('#dashUser', me.username ? '@' + me.username : '');
-  set('#dashNum', me.phone || me.e164 || '');
   const av = $('#dashAv');
   if(av && !av.classList.contains('hasimg') && nm) av.textContent = nm.trim().charAt(0);
   let lock = L('مش مقفول','Off');
