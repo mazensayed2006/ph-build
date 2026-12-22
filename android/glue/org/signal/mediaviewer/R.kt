@@ -12,6 +12,16 @@ object R {
         val lottie_15s_skip_forward = com.devicehealth.app.R.raw.lottie_15s_skip_forward
     }
     object string {
+        val MediaViewerScreen__cancel = com.devicehealth.app.R.string.MediaViewerScreen__cancel
+        val MediaViewerScreen__cant_save_media = com.devicehealth.app.R.string.MediaViewerScreen__cant_save_media
+        val MediaViewerScreen__delete_dialog_delete = com.devicehealth.app.R.string.MediaViewerScreen__delete_dialog_delete
+        val MediaViewerScreen__delete_for_everyone = com.devicehealth.app.R.string.MediaViewerScreen__delete_for_everyone
+        val MediaViewerScreen__delete_for_me = com.devicehealth.app.R.string.MediaViewerScreen__delete_for_me
+        val MediaViewerScreen__media_delete_confirmation_message = com.devicehealth.app.R.string.MediaViewerScreen__media_delete_confirmation_message
+        val MediaViewerScreen__media_delete_confirmation_title = com.devicehealth.app.R.string.MediaViewerScreen__media_delete_confirmation_title
+        val MediaViewerScreen__media_offloaded_message = com.devicehealth.app.R.string.MediaViewerScreen__media_offloaded_message
+        val MediaViewerScreen__ok = com.devicehealth.app.R.string.MediaViewerScreen__ok
+        val MediaViewerScreen__view_storage_settings = com.devicehealth.app.R.string.MediaViewerScreen__view_storage_settings
         val MediaViewerScreen__album_rail_thumbnail = com.devicehealth.app.R.string.MediaViewerScreen__album_rail_thumbnail
         val MediaViewerScreen__delete = com.devicehealth.app.R.string.MediaViewerScreen__delete
         val MediaViewerScreen__draft = com.devicehealth.app.R.string.MediaViewerScreen__draft

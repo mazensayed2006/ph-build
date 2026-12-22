@@ -28,6 +28,7 @@ object R {
         val MediaEditScreen__video = com.devicehealth.app.R.plurals.MediaEditScreen__video
     }
     object string {
+        val cancel = com.devicehealth.app.R.string.cancel
         val AddAMessageRow__add_a_message = com.devicehealth.app.R.string.AddAMessageRow__add_a_message
         val AddAMessageRow__add_a_reply = com.devicehealth.app.R.string.AddAMessageRow__add_a_reply
         val AddAMessageRow__message = com.devicehealth.app.R.string.AddAMessageRow__message

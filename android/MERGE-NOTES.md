@@ -671,3 +671,25 @@ manifest, so the screen is already unreachable. Cutting it means, in this order:
 import and the two uses in `tail-port/.../PassphraseRequiredActivity.java`, and in B's slice remove the
 import and the branch in `settings-port/.../AppSettingsNavigationActivity.kt`, keeping the route enum
 entry but returning null for it. That is why it is still the one name on the baseline.
+
+### A guard that said zero while the resource merger said duplicate
+
+`check-res-dups.py` only counted `<string>`, `<color>`, `<dimen>`, `<style>` and the file-backed types.
+It never counted `<attr>`, `<declare-styleable>` or `<item type="id">`, so the same three gift
+attributes declared in `ported-res/values/attrs.xml` and in `ported-res/values/gift_attrs.xml` read as
+zero duplicates and stopped the build at `mergeReleaseResources` - before Kotlin, so no count could be
+taken at all.
+
+Two things were wrong and both are fixed. The duplicate block is gone (the styleable lives in
+`gift_attrs.xml`, which the conversation branch added, and it is no longer repeated in `attrs.xml`).
+The guard now counts attrs, styleables and ids as well, with the rule the resource merger uses: an
+`<attr>` repeated inside several styleables of the **same** file is legal and Signal's own `attrs.xml`
+relies on it, but the same attr in **two different files** is a duplicate. Verified by adding a second
+copy on purpose and watching the guard refuse.
+
+`add-r-forwarders.py` had the same loose `exists()` that `prune-r-forwarders.py` had: every type fell
+back to "some resource somewhere has this name", which is how `R.attr.colorSurfaceVariant` - a Material
+attribute this app never declares - got forwarded to nothing. It is per type now, and it also infers
+the bridge from a file's package when the file has no `R` import, so a missing forwarder can no longer
+hide behind a missing import. That inference found **466** forwarders the old version had silently
+skipped.

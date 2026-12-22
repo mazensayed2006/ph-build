@@ -217,6 +217,7 @@ object R {
         val transfer_top_padding = com.devicehealth.app.R.dimen.transfer_top_padding
     }
     object drawable {
+        val ic_menu_camera = com.devicehealth.app.R.drawable.ic_menu_camera
         val add_to_story_16 = com.devicehealth.app.R.drawable.add_to_story_16
         val add_to_story_24 = com.devicehealth.app.R.drawable.add_to_story_24
         val app_icon_tutorial_apps_homescreen = com.devicehealth.app.R.drawable.app_icon_tutorial_apps_homescreen
@@ -2642,6 +2643,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val ok = com.devicehealth.app.R.string.ok
         val AboutSheet__about = com.devicehealth.app.R.string.AboutSheet__about
         val AboutSheet__add_group_member_label = com.devicehealth.app.R.string.AboutSheet__add_group_member_label
         val AboutSheet__no_direct_message = com.devicehealth.app.R.string.AboutSheet__no_direct_message

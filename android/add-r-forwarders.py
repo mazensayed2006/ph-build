@@ -18,6 +18,7 @@ names = set()
 files = collections.defaultdict(set)
 ids = set()
 styleables = set()
+attrs = set()
 for base in RES_DIRS:
     if not os.path.isdir(base):
         continue
@@ -40,14 +41,17 @@ for base in RES_DIRS:
 
 
 def exists(kind, name):
+    """Per type, never "some resource somewhere has this name"."""
     if kind == 'id':
         return name in ids or name in names
     if kind in files:
-        return name in files[kind] or name in names
+        return name in files[kind]
     if kind == 'styleable':
-        return name in styleables or name in names
+        return name in styleables
     if kind == 'style':
         return name in names or name.replace('_', '.') in names
+    if kind == 'attr':
+        return name in attrs
     return name in names
 
 
@@ -63,6 +67,7 @@ BRIDGES = {
 }
 
 USE = re.compile(r'\bR\.(\w+)\.([A-Za-z0-9_]+)')
+PKG = re.compile(r'^\s*package\s+([\w.]+)', re.M)
 IMPORT_R = re.compile(r'^\s*import\s+([\w.]+)\.R(?:\s+as\s+(\w+))?\s*$', re.M)
 
 wanted = collections.defaultdict(lambda: collections.defaultdict(set))
@@ -76,15 +81,27 @@ for d in SRC:
             p = os.path.join(dp, fn)
             txt = open(p, encoding='utf-8', errors='ignore').read()
             m = IMPORT_R.search(txt)
-            if not m or m.group(1) not in BRIDGES:
-                continue
-            alias = m.group(2)
+            if m and m.group(1) in BRIDGES:
+                pkg = m.group(1)
+                alias = m.group(2)
+            else:
+                # A file with no R import still uses R: it either sits in the same package as the
+                # bridge or lost its import. Infer the bridge from the package and treat it as an
+                # unaliased R, so a missing forwarder is never hidden by a missing import.
+                pkg_m = PKG.search(txt)
+                if not pkg_m:
+                    continue
+                pkg = next((b for b in sorted(BRIDGES, key=len, reverse=True)
+                            if pkg_m.group(1) == b or pkg_m.group(1).startswith(b + '.')), None)
+                if pkg is None:
+                    continue
+                alias = None
             if alias:
                 for kind, name in re.findall(r'\b' + alias + r'\.(\w+)\.([A-Za-z0-9_]+)', txt):
-                    wanted[m.group(1)][kind].add(name)
+                    wanted[pkg][kind].add(name)
             else:
                 for kind, name in USE.findall(txt):
-                    wanted[m.group(1)][kind].add(name)
+                    wanted[pkg][kind].add(name)
 
 apply = '--apply' in sys.argv
 total = 0

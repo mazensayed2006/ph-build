@@ -14,11 +14,6 @@
             <enum name="badge_112" value="5" />
         </attr>
     </declare-styleable>
-    <declare-styleable name="GiftMessageView">
-        <attr name="giftMessageView__textColor" format="color" />
-        <attr name="giftMessageView__buttonTextColor" format="color" />
-        <attr name="giftMessageView__buttonBackgroundTint" format="color" />
-    </declare-styleable>
     <declare-styleable name="CircularProgressMaterialButton">
         <attr name="circularProgressMaterialButton__label" format="string" />
     </declare-styleable>

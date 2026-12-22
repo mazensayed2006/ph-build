@@ -10,6 +10,14 @@ RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'e
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
 TAGS = r'(string|color|dimen|bool|integer|style|plurals|string-array|integer-array|array|fraction)'
 NAME_RE = re.compile(r'<' + TAGS + r'\s+name="([^"]+)"')
+# attrs, declare-styleables and ids are resources too, and the compiler counts them the same way.
+# An attr declared inside a styleable is a global attr resource, so the same name in two files is a
+# duplicate even though the styleables themselves differ. Within one file it is legal and Signal's own
+# attrs.xml relies on that.
+ATTR_RE = re.compile(r'<attr\s+name="([^"]+)"')
+STYLEABLE_RE = re.compile(r'<declare-styleable\s+name="([^"]+)"')
+ITEM_ID_RE = re.compile(r'<item\s+name="([^"]+)"\s+type="id"')
+ITEM_ID_RE2 = re.compile(r'<item\s+type="id"\s+name="([^"]+)"')
 LAYOUT_TAGS = ('layout', 'drawable', 'mipmap', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
                'font', 'color', 'interpolator', 'transition')
 
@@ -29,12 +37,27 @@ for base in RES_DIRS:
                 continue
             for m in NAME_RE.finditer(txt):
                 seen[(m.group(1), m.group(2), qual)].append(str(f))
+            for m in ATTR_RE.finditer(txt):
+                seen[('attr', m.group(1), qual)].append(str(f))
+            for m in STYLEABLE_RE.finditer(txt):
+                seen[('styleable', m.group(1), qual)].append(str(f))
+            for rx in (ITEM_ID_RE, ITEM_ID_RE2):
+                for m in rx.finditer(txt):
+                    seen[('id', m.group(1), qual)].append(str(f))
         kind = qual.split('-')[0]
         if kind in LAYOUT_TAGS:
             stem = f.name.split('.')[0]
             seen[(kind, stem, qual)].append(str(f))
 
-bad = {k: sorted(set(v)) for k, v in seen.items() if len(set(v)) > 1}
+bad = {}
+for k, v in seen.items():
+    files = sorted(set(v))
+    # an attr repeated inside several styleables of the SAME file is legal; across files it is not
+    if k[0] == 'attr':
+        if len(files) > 1:
+            bad[k] = files
+    elif len(files) > 1:
+        bad[k] = files
 for (tag, name, qual), files in sorted(bad.items()):
     print(f'DUP {tag}/{name} [{qual}]: {", ".join(files)}')
 print(f'{len(bad)} duplicate resource names' + ('' if not bad else ' -- FIX BEFORE PUSH'))
