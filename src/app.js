@@ -1460,7 +1460,12 @@ function phCloseSheets(){
    memory only and is dropped when the app leaves the front, so the next open is locked either way,
    and a build with the native screen off never sets it and keeps this page's own lock. */
 let phDoorAt = 0;
-window.__phPinPassed = function(){ phDoorAt = Date.now(); };
+window.__phPinPassed = function(){
+  phDoorAt = Date.now();
+  /* the native screen opened over the page's own lock: the PIN is accepted, so this unlock is done
+     and the page must not sit on its PIN screen waiting for the same digits a second time */
+  try { if(state.screen === 'pin'){ afterUnlock(); } } catch(e){}
+};
 function phDoorPassed(){ return !!phDoorAt; }
 function phDoorClear(){ phDoorAt = 0; }
 window.__phPause = function(){
@@ -1971,6 +1976,7 @@ async function openHidden(){
   try {
     const r = await api('/api/me');
     state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+    if(!r.hasPin) phPinDropLocal();
     state.myAvatar = r.avatar || null;
     meSave(r);
     paintMyAvatar();
@@ -2061,6 +2067,12 @@ async function pinLocalCheck(pin){
   } catch(e){ return null; }
 }
 function pinLocalClear(){ try { localStorage.removeItem(PIN_LOCAL); } catch(e){} }
+/* the server says this account has no PIN: the record on the phone belongs to a different account,
+   and keeping it asks for a PIN this account never set. Both copies go, the page's and the app's. */
+function phPinDropLocal(){
+  pinLocalClear();
+  try { const b = nativeBridge(); if(b && typeof b.pinForgetLocal === 'function') b.pinForgetLocal(); } catch(e){}
+}
 /* ---------- fingerprint unlock for the chat lock ----------
    the fingerprint only opens this phone's lock screen: the account, the password and the message
    keys are untouched. if the phone gains a new fingerprint the keystore key behind this dies, and
@@ -2362,7 +2374,7 @@ async function doAuth(){
     authProvision = '';
     state.token = r.token; localStorage.setItem('ph_t', r.token);
     state.me = r.user; state.lastId = 0; localStorage.setItem('ph_last', '0');
-    try { const m = await api('/api/me'); state.me = m.user; state.peer = m.peer; state.hasPin = !!m.hasPin; } catch(e){}
+    try { const m = await api('/api/me'); state.me = m.user; state.peer = m.peer; state.hasPin = !!m.hasPin; if(!m.hasPin) phPinDropLocal(); } catch(e){}
     try { dashEntryPaint(); } catch(e){}
     $('#uPass').value = '';
     if(('Notification' in window) && Notification.permission === 'granted') ensurePush().catch(()=>{});
@@ -2452,6 +2464,7 @@ async function phAccountRefresh(){
   try {
     const r = await api('/api/me');
     state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
+    if(!r.hasPin) phPinDropLocal();
     state.myAvatar = r.avatar || null;
     meSave(r);
     paintMyAvatar(); paintPeerAvatar();
@@ -2741,7 +2754,7 @@ function afterUnlock(){
   const cov = fromMem || phCoverLoad();
   phAfterPin = null; phCover = null;
   const hadList = !!($('#msgList') && $('#msgList').children.length);
-  phDiag('unlock', {screen: cov && cov.screen, y: cov && cov.y, fromStore: !fromMem, hadList: hadList});
+  phDiag('unlock', {screen: cov && cov.screen, y: cov && cov.y, fromStore: !fromMem, hadList: hadList, now: state.screen});
   /* the lock sits on the way in, never on the state behind it: what he was on is handed back
      exactly, on every screen and not only the chat - the profile, the scan and the manage screen
      were dropped on the floor here and the unlock landed him in the thread instead */
@@ -2786,6 +2799,18 @@ function afterUnlock(){
   try { edRestoreAfterReturn(); } catch(e){}
   phCoverClear();
   phDiagRestored('openChat', cov);
+  phInAfterUnlock();
+}
+/* An unlock is the way in. Whatever the restore decided, a page left on the health cover after a
+   correct PIN is a lock that lets nobody through: that is what a fresh account saw - the PIN was
+   accepted and the app stayed on the health page. */
+function phInAfterUnlock(){
+  try {
+    if(state.screen === 'chat') return;
+    if(phCamCoverUp()) return;          /* the camera was what he left, and it is still where he is */
+    if(typeof phRestoring !== 'undefined' && phRestoring) return;
+    openChat();
+  } catch(e){}
 }
 /* what the screen actually shows a moment after the restore, once the delayed writes have landed */
 function phDiagRestored(branch, cov){

@@ -1303,6 +1303,13 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The page asked the server and learned this account has no PIN: the phone's copy of the old
+           record must go with it, or the door keeps asking for a PIN that belongs to nobody. */
+        @JavascriptInterface
+        public void pinForgetLocal() {
+            try { PinStore.clear(MainActivity.this); } catch (Throwable t) {}
+        }
+
         /* OURS: the passkey row on the account screen. The page has painted that row with a software
            key of its own until now (WebCrypto, then POST /api/passkey); a passkey is the Credential
            Manager's, and the routes it talks to live on the bridge, so every call is made here and
