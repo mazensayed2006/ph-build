@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-@file:JvmName("ExceptionHelper")
+/* no @file:JvmName here: glue/.../ExceptionHelper.kt declares that class for the Java call sites. */
 
 package org.thoughtcrime.securesms.util
 

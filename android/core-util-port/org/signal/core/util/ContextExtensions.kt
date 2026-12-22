@@ -1,4 +1,6 @@
-@file:JvmName("ContextUtil")
+/* no @file:JvmName here: the hand-written object ContextUtil in glue/ is the class the Java call
+   sites read, and two declarations of one JVM class name stop the build. The extensions below are
+   still Kotlin's shape of the same helpers. */
 
 /*
  * Copyright 2023 Signal Messenger, LLC
