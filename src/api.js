@@ -22,37 +22,40 @@ const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
 function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const CHUNK = 2 * 1024 * 1024;
-const MAX_MEDIA = 200 * 1024 * 1024;   /* R2 carries the big files; KV alone stops at 24 */
+const MAX_MEDIA = 200 * 1024 * 1024;   /* the bucket carries the big files; KV alone stops at 24 */
+/* the size refusal is written from the ceiling itself. it used to be a typed number and the two
+   places disagreed with the guard: /api/up/init said 200, /api/upload still said 24 while both
+   compared against MAX_MEDIA. a user-facing number that drifts from the check is worse than none,
+   so there is one string here and both answers use it. */
+const MAX_MEDIA_MB = Math.round(MAX_MEDIA / (1024 * 1024));
+const TOO_BIG = 'الملف أكبر من ' + MAX_MEDIA_MB + ' ميجا';
 const KV_MEDIA_MAX = 24 * 1024 * 1024;  /* the hard ceiling of a single KV value, minus a little */
 const PART_MAX = 20 * 1024 * 1024;      /* one stored piece: under the 25 MB a single KV value holds */
 
 /* ---------- one door to the store ----------
-   Pictures, voice notes, video, files and the APK live in an R2 bucket when the Worker has one
-   bound, and in the KV namespace until then. Everything here keeps the shape the KV calls had, so
+   Pictures, voice notes, video, files and the APK live in a bucket - Backblaze B2 when the Worker
+   has its four keys, the R2 binding when one is bound, the KV namespace until either - and the KV
+   namespace stays the fallback behind them. Everything here keeps the shape the KV calls had, so
    the fifty call sites did not have to change, and every path falls back to KV rather than losing
    a file: a bucket that is missing, misnamed or refusing writes is a slow store, not a lost one.
 
+   `bucketFor` itself lives in store.js, next to the S3 signer, and answers the same three methods
+   the R2 binding has (get / put / delete). Nothing below has to know which backend answered.
+
    Config values (who owns the Worker, the purge stamp, backups, the verification bundle) stay in
    KV. They are small, they are read on every request, and KV answers them faster than a bucket. */
-const R2_PREFIXES = ['m/', 'p/', 'dl/'];
-function r2For(env, key){
-  const bucket = env && env.MEDIA_BUCKET;
-  if(!bucket) return null;
-  for(const p of R2_PREFIXES){ if(String(key).indexOf(p) === 0) return bucket; }
-  return null;
-}
 async function mStoreGet(env, key){
-  const r2 = r2For(env, key);
-  if(r2){
-    try { const o = await r2.get(key); if(o) return await o.text(); } catch(e){}
+  const bucket = bucketFor(env, key);
+  if(bucket){
+    try { const o = await bucket.get(key); if(o) return await o.text(); } catch(e){}
   }
   return env.MEDIA.get(key);
 }
 async function mStoreGetMeta(env, key){
-  const r2 = r2For(env, key);
-  if(r2){
+  const bucket = bucketFor(env, key);
+  if(bucket){
     try {
-      const o = await r2.get(key);
+      const o = await bucket.get(key);
       if(o){
         const buf = await o.arrayBuffer();
         return {value: buf, metadata: {ct: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream'}};
@@ -73,10 +76,10 @@ async function mStoreGetMeta(env, key){
   return env.MEDIA.getWithMetadata(key, 'arrayBuffer');
 }
 async function mStorePut(env, key, value, ct){
-  const r2 = r2For(env, key);
-  if(r2){
+  const bucket = bucketFor(env, key);
+  if(bucket){
     try {
-      await r2.put(key, value, {httpMetadata: {contentType: ct || 'application/octet-stream'}});
+      await bucket.put(key, value, {httpMetadata: {contentType: ct || 'application/octet-stream'}});
       return;
     } catch(e){ /* a refusing bucket must not lose the file: fall through to KV */ }
   }
@@ -164,8 +167,8 @@ async function mStoreRead(env, key, start, end){
 }
 
 async function mStoreDelete(env, key){
-  const r2 = r2For(env, key);
-  if(r2){ try { await r2.delete(key); } catch(e){} }
+  const bucket = bucketFor(env, key);
+  if(bucket){ try { await bucket.delete(key); } catch(e){} }
   try { return await env.MEDIA.delete(key); } catch(e){}
 }
 function rndHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n)).buffer); }
@@ -1722,7 +1725,7 @@ async function api(req, env, url){
     const size = parseInt(b.size || 0, 10);
     const type = String(b.type || 'application/octet-stream').split(';')[0];
     if(!size || size < 1) return j({error: 'ملف فارغ', code: 'empty'}, 400);
-    if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 200 ميجا', code: 'size', max: MAX_MEDIA}, 413);
+    if(size > MAX_MEDIA) return j({error: TOO_BIG, code: 'size', max: MAX_MEDIA}, 413);
 
     return j({id: Date.now().toString(36) + rndHex(6), chunk: CHUNK, size: size, type: type});
   }
@@ -1791,7 +1794,7 @@ async function api(req, env, url){
     let buf;
     try { buf = await req.arrayBuffer(); } catch(e){ dT1 = Date.now(); await dNote('read_failed', String(e && e.message), 0); return j({error: 'read failed'}, 400); }
     dT1 = Date.now();
-    if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: 'الملف أكبر من 24 ميجا'}, 413); }
+    if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: TOO_BIG, code: 'size', max: MAX_MEDIA}, 413); }
     if(!buf.byteLength){ await dNote('empty', 'cl:' + dLen, 0); return j({error: 'ملف فارغ'}, 400); }
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
     try { await mStorePut(env, key, buf, type); }

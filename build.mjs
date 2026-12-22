@@ -94,6 +94,10 @@ const assets = {
 }
 
 const api = fs.readFileSync(`${S}/api.js`, 'utf8');
-const out = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + api;
+/* the store (bucketFor and the S3 signer) is a plain script with no imports, so it is concatenated
+   in front of api.js: api.js is the module and holds the exports, everything before it is just
+   definitions. */
+const store = fs.readFileSync(`${S}/store.js`, 'utf8');
+const out = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + store + '\n' + api;
 fs.writeFileSync('dist/worker.js', out);
 console.log('worker.js bytes:', Buffer.byteLength(out));

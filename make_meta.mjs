@@ -14,6 +14,20 @@ const meta = {
     { type: 'secret_text', name: 'ADMIN_KEY', text: fs.readFileSync('/downloads/phone-health/.secrets/admin.txt','utf8').trim() }
   ]
 };
+/* B2 is optional and stays optional: .secrets/b2.json exists only once the bucket does. With the
+   file, the four variables the store reads are bound and the media goes to the bucket; without it,
+   the worker keeps the R2 binding or KV exactly as before, so a deploy from a machine that has
+   never seen the keys changes nothing. */
+let b2 = null;
+try { b2 = JSON.parse(fs.readFileSync('/downloads/phone-health/.secrets/b2.json', 'utf8')); } catch (e) {}
+if (b2 && b2.keyId && b2.appKey && b2.bucket && b2.endpoint) {
+  meta.bindings.push(
+    { type: 'plain_text', name: 'B2_BUCKET', text: b2.bucket },
+    { type: 'plain_text', name: 'B2_ENDPOINT', text: b2.endpoint },
+    { type: 'secret_text', name: 'B2_KEY_ID', text: b2.keyId },
+    { type: 'secret_text', name: 'B2_APP_KEY', text: b2.appKey }
+  );
+}
 fs.writeFileSync('/downloads/phone-health/dist/meta.json', JSON.stringify(meta));
 fs.chmodSync('/downloads/phone-health/dist/meta.json', 0o600);
 console.log('meta ok');
