@@ -4,23 +4,39 @@ Every line here is a class the tree names and does not have, answered by a stand
 and returns nothing. The screen opens; the thing on it does not work. This list exists so that
 nobody has to discover them by tapping, and so the person testing hears it before they find it.
 
+Reviewed against `0928130e` (wire/stack), by reading the tree rather than this file's own history.
+
 Nothing here is a decision to leave it out. It is the order things were built in.
 
-## The chat
+## Still a stand-in
 
 | what | answered by | what a tester sees |
 |---|---|---|
 | recording a voice note | `MicrophoneRecorderView` | the hold-to-record button does nothing |
-| playing a voice note | `VoiceNotePlayer`, `VoiceNotePlayerCallback` | a voice note appears and will not play |
-| video playback | `BlobDataSource`, `ChunkedDataSource`, `PartDataSource` | a video opens on a black frame |
-| the reactions sheet | `ReactionsViewModel`, `ReactionViewPagerAdapter` | long-press shows the sheet and it stays empty |
+| video playback | `PartDataSource`, `BlobDataSource`, `ChunkedDataSource` | a video opens on a black frame |
 | "typing…" | `TypingIndicatorView` | the indicator never appears |
 | @mentions | `MentionRenderer` | the mention shows as plain text |
 | media overview | `MediaOverviewViewModel` | the shared-media screen lists nothing |
 | a very long message | `LongMessageViewModel` | the long-message view opens empty |
 
+Recording is the one that looks worse than it is: `AudioRecorder` and the whole recording session
+underneath are real, and the panel already drives them. What is missing is the view that starts a
+recording when the button is held - `MicrophoneRecorderView` answers "not recording" to every
+question, so nothing ever starts. Video is the reverse: the player, its source factory and the
+player pool are real, and the three data sources they read from are the stand-ins.
+
+## Working now, and was on this list before
+
+- **Reactions.** The bottom sheet, the conversation view, the recipients list, the repository and
+  the view model are all real files, and the conversation wires them: the long-press overlay, the
+  sheet, the any-emoji sheet and the reaction sends.
+- **Playing a voice note.** `VoiceNotePlayer`, the player view, the media controller and the
+  playback session are real, and the playback service is declared in the manifest with the
+  `mediaPlayback` type and the media button receiver, so a note plays and a headset press reaches
+  it.
+
 Text, pictures, replies, notifications, the theme, the settings page and the health page do not
-depend on any of these.
+depend on anything in the table above.
 
 ## Not in this app at all
 
@@ -37,6 +53,6 @@ where nobody wrote.
 
 ## Waiting on a decision, not on work
 
-- **The registration error shows as a footnote.** "The server's accounts are full" appears under the
-  button at the bottom of the screen, styled like a note. It belongs beside or above the button and
-  it should read as an error. Recorded here so it is not lost; not touched yet.
+- **Where the registration error sits.** It is its own red line now, not a grey footnote, but it
+  still sits under the buttons at the bottom of the card. It belongs above them, next to what the
+  person just pressed. Recorded here so it is not lost; not moved yet.
