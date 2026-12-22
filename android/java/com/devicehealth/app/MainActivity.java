@@ -1355,16 +1355,17 @@ public class MainActivity extends Activity {
             noteNative("profile");
         }
 
-        /* The health page's "Device scan" button, and the one last-scan value behind it. The native
-           screen is the one that reads the phone, so the page asks for it here; an empty answer
-           means it did not open, and the page keeps its own scan (a browser has no screen to open).
-           "read" answers the value the screen stamps (ScanActivity's, in the store the page's keys
-           are copied into), so the page and the screen cannot show two different times. */
+        /* The health page's "Device scan" button, and the one last-scan value behind it. The scan
+           is the health screen's own scan (NativeHealthActivity): one scan in the app, reached
+           from the page's button or from the button under the battery card. An empty answer means
+           the screen did not open, and the page keeps its own scan (a browser has no screen to
+           open). "read" answers the value the screen stamps (one key in WebSession), so the page
+           and the screen cannot show two different times. */
         @JavascriptInterface
         public String nativeScan(String action) {
-            if ("read".equals(action)) return ScanActivity.lastScan(MainActivity.this);
+            if ("read".equals(action)) return NativeHealth.lastScanText(MainActivity.this);
             try {
-                if (!ScanActivity.start(MainActivity.this)) return "";
+                if (!NativeHealth.start(MainActivity.this, true)) return "";
                 noteNative("scan");
                 return "1";
             } catch (Throwable t) {
@@ -1452,7 +1453,7 @@ public class MainActivity extends Activity {
                 if ("profile".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
                 if ("account".equals(which)) { NativeAccount.startIfEnabled(MainActivity.this); return; }
                 if ("peerProfile".equals(which)) { NativePeerProfile.startIfEnabled(MainActivity.this); return; }
-                if ("scan".equals(which)) { ScanActivity.start(MainActivity.this); return; }
+                if ("scan".equals(which)) { NativeHealth.start(MainActivity.this, true); return; }
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "the last screen did not reopen", t);
             }

@@ -59,12 +59,24 @@ final class NativeHealth {
     /* MainActivity's request code for this screen */
     static final int REQ_HEALTH = 1300;
 
+    /* The page's own "Device scan" opens this screen on its scan step (src/app.js nativeScan), so
+       there is one scan in the app and not two: this screen's, whether it was reached from the
+       page's button or from the health screen's own. */
+    static final String EXTRA_SCAN = "scan_now";
+
     /* Starts the screen for a result. False when it could not be started at all - the page's cue to
        keep its own health screen up, which it never stopped painting. */
     static boolean start(Activity from) {
+        return start(from, false);
+    }
+
+    /* the same screen, opened straight on its scan step */
+    static boolean start(Activity from, boolean scanNow) {
         if (!ENABLED || from == null) return false;
         try {
-            from.startActivityForResult(new Intent(from, NativeHealthActivity.class), REQ_HEALTH);
+            Intent i = new Intent(from, NativeHealthActivity.class);
+            if (scanNow) i.putExtra(EXTRA_SCAN, true);
+            from.startActivityForResult(i, REQ_HEALTH);
             try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
             return true;
         } catch (Exception e) {
@@ -104,6 +116,12 @@ final class NativeHealth {
 
     static void writeLastScan(Context c, long at) {
         try { WebSession.write(c, KEY_LAST_SCAN, String.valueOf(at)); } catch (Throwable ignored) {}
+    }
+
+    /* the raw value, for the page's bridge (nativeScan("read")): the same string the page's own
+       key holds, so both screens print the same time */
+    static String lastScanText(Context c) {
+        return WebSession.read(c, KEY_LAST_SCAN);
     }
 
     /* the prefs the shade's one line is read from (HealthLine.summary) */

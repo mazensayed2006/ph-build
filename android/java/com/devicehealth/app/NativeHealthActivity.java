@@ -110,6 +110,15 @@ public class NativeHealthActivity extends Activity {
             return;
         }
         refresh();
+        /* the page's "Device scan" asks for this screen on its scan step: the same scan, reached
+           from the page instead of from the button below the battery card */
+        try {
+            if (getIntent() != null && getIntent().getBooleanExtra(NativeHealth.EXTRA_SCAN, false)) {
+                startScan();
+            }
+        } catch (Throwable t) {
+            android.util.Log.w("NativeHealth", "the scan step did not start", t);
+        }
     }
 
     @Override

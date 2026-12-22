@@ -30,12 +30,17 @@ import java.util.Locale;
    battery broadcast, the memory info, the data partition, the battery temperature, the network and the
    uptime. A number the phone will not give is shown as a dash, never guessed.
 
-   It is the app's scan screen: the health page's "Device scan" button asks the bridge for it
-   (MainActivity's nativeScan), and the page keeps its own scan for a browser and for a build whose
-   screen will not open. */
+   RETIRED, and kept in the tree on purpose. The app has one scan, and it is the health screen's
+   own (NativeHealthActivity's scan step): the page's "Device scan" button opens that screen on its
+   scan step now (MainActivity's nativeScan -> NativeHealth.start(from, true)), so this second
+   screen had nothing left to open it. ENABLED is false and the manifest declares it with
+   android:enabled="false", which is what makes it unreachable rather than merely unused.
+
+   To bring it back: set ENABLED true here, drop android:enabled from its <activity>, and point
+   MainActivity's nativeScan back at ScanActivity.start. Nothing else in it has been changed. */
 public class ScanActivity extends Activity {
 
-    public static final boolean ENABLED = true;
+    public static final boolean ENABLED = false;
 
     /* The last-scan value belongs to the app, not to this screen. It lives in the store the page's
        own keys are copied into (WebSession), because the page feeds that same store through the
