@@ -60,7 +60,7 @@ public final class SubmitRateLimitPushChallengeJob extends BaseJob {
 
   @Override
   protected boolean onShouldRetry(@NonNull Exception e) {
-    return ExceptionHelper.isRetryableIOException(e);
+    return e instanceof java.io.IOException && ExceptionHelper.isRetryableIOException((java.io.IOException) e);
   }
 
   @Override

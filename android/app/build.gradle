@@ -46,6 +46,8 @@ android {
         versionName vp.VERSION_NAME
         /* their RemoteMegaphoneTable reads it */
         buildConfigField 'int', 'CANONICAL_VERSION_CODE', "${vp.VERSION_CODE}"
+        /* the host their outage job resolves to decide whether their service is down */
+        buildConfigField 'String', 'SIGNAL_SERVICE_STATUS_URL', '"status.signal.org"'
 
     }
 

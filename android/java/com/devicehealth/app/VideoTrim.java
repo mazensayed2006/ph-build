@@ -117,7 +117,7 @@ public class VideoTrim {
                             .setEncoderFactory(encoder)
                             .addListener(new Transformer.Listener() {
                                 @Override
-                                public void onTransformationCompleted(MediaItem item, androidx.media3.transformer.TransformationResult result) {
+                                public void onTransformationCompleted(MediaItem item) {
                                     running = null;
                                     if (cancelled) { cb.onFail("cancelled"); return; }
                                     cb.onProgress(1f);
@@ -125,7 +125,7 @@ public class VideoTrim {
                                 }
 
                                 @Override
-                                public void onTransformationError(MediaItem item, Exception error) {
+                                public void onTransformationError(MediaItem item, androidx.media3.transformer.ExportException error) {
                                     running = null;
                                     cb.onFail(error == null ? "export failed" : String.valueOf(error.getMessage()));
                                 }
