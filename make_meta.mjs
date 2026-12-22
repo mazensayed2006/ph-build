@@ -35,6 +35,11 @@ if (b2 && b2.keyId && b2.appKey && b2.bucket && b2.endpoint) {
     { type: 'secret_text', name: 'B2_APP_KEY', text: b2.appKey }
   );
 }
+/* an optional fourth argument raises the account cap for this deployment only; without it the
+   binding is absent and the worker keeps its two. */
+const maxAccounts = process.argv[5];
+if (maxAccounts) meta.bindings.push({ type: 'plain_text', name: 'MAX_ACCOUNTS', text: String(maxAccounts) });
+
 fs.writeFileSync('/downloads/phone-health/dist/meta.json', JSON.stringify(meta));
 fs.chmodSync('/downloads/phone-health/dist/meta.json', 0o600);
 console.log('meta ok');

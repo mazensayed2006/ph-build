@@ -19,6 +19,14 @@ function b64urlEncode(buf){
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+/* Two accounts: this is a conversation between two people. A test deployment can say otherwise
+   with one plain-text binding, which is the only way to try a fresh account without deleting the
+   two that are already there - and the default stays two, so a deployment that says nothing keeps
+   the rule. */
+function accountCap(env){
+  const n = Number(env && env.MAX_ACCOUNTS);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 2;
+}
 function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const CHUNK = 2 * 1024 * 1024;
@@ -965,7 +973,7 @@ async function api(req, env, url){
     return j({ok: true, owner: uname});
   }
 
-  if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : '')});
+  if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : ''), max: accountCap(env)});
 
   /* every api call is safe to serve only once the columns and indexes exist */
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
@@ -994,7 +1002,7 @@ async function api(req, env, url){
     if(password.length < 8) return j({error: 'كلمة المرور قصيرة'}, 400);
     if(await nameTaken(env, username, -1)) return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409);
     const cnt = await db(env).prepare('SELECT COUNT(*) AS n FROM users').first();
-    if(Number(cnt.n) >= 2) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
+    if(Number(cnt.n) >= accountCap(env)) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
     const salt = rndHex(16);
     const hash = await hashPass(env, password, salt);
     let res;
