@@ -121,7 +121,10 @@ async function api(path, opts){
   if(opts.body && !(opts.body instanceof Blob) && typeof opts.body !== 'string'){ opts.body = JSON.stringify(opts.body); }
   if(opts.json && typeof opts.body === 'string'){ headers['content-type'] = 'application/json'; }
   let r = await fetch(path, Object.assign({}, opts, {headers}));
-  if(r.status === 401){
+  /* a 401 from the sign-in call itself means the username or password is wrong, and it has to reach
+     the form as that. Every other 401 means the session died and is worth one retry. */
+  const signingIn = path === '/api/login' || path === '/api/register';
+  if(r.status === 401 && !signingIn){
     if(!(await sessionAlive())){ logoutLocal(); throw new Error('auth'); }
     r = await fetch(path, Object.assign({}, opts, {headers}));
     if(r.status === 401){ logoutLocal(); throw new Error('auth'); }
@@ -1670,7 +1673,7 @@ $('#authToggle').addEventListener('click', () => {
   state.authMode = state.authMode === 'login' ? 'register' : 'login';
   const reg = state.authMode === 'register';
   $('#fDisplay').classList.toggle('hidden', !reg);
-  $('#authGo').textContent = reg ? 'إنشاء الحساب' : 'ربط الجهاز';
+  $('#authGo').textContent = reg ? L('إنشاء حساب','Create account') : L('دخول','Sign in');
   $('#authToggle').textContent = reg ? 'لديّ حساب بالفعل' : 'إنشاء حساب جديد';
   $('#authNote').textContent = reg ? 'أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.' : 'سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.';
   $('#authErr').classList.add('hidden');
@@ -1699,7 +1702,9 @@ async function doAuth(){
     syncWatch();
     if(state.hasPin){ showPin(); } else { pinSetupForm(() => openChat()); }
   } catch(e){
-    err.textContent = e.message === 'auth' ? 'انتهت الجلسة' : (e.message || 'تعذّر الاتصال');
+    /* the worker's own words for a refused sign-in; "session expired" is only for a session that
+       really expired, which cannot happen while signing in */
+    err.textContent = e.message === 'auth' ? L('انتهت الجلسة','Session expired') : (e.message || L('تعذّر الاتصال','Could not connect'));
     err.classList.remove('hidden');
   } finally { $('#authGo').disabled = false; }
 }

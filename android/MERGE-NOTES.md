@@ -789,3 +789,14 @@ conversation, its declaration in the manifest, and the five-tap entry pointing a
 What the port does carry today is the foundation the live app stands on: the camera, the image editor,
 the key-value store and the media-send chain. That is why the reachable set is 55 of 57 layers - the
 trimmed "webview only" build does not exist.
+
+## Two things the sign-in form said wrong (2026-12-22)
+
+`api()` treated every 401 as a dead session: it asked `/api/me`, signed the phone out and threw
+`auth`, so a mistyped password came back as "session expired". A 401 from `/api/login` or
+`/api/register` is now the worker's own answer and reaches the form as written; every other 401 keeps
+the retry and the sign-out.
+
+The button read "Sync" on first open and only became "Link device" after a round trip through
+register mode. It says "Sign in" in login mode and "Create account" in register mode, from the first
+moment, in both languages.
