@@ -15,7 +15,6 @@ import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.jobmanager.Job
-import org.thoughtcrime.securesms.jobs.GroupCallPeekJob
 import org.thoughtcrime.securesms.jobs.PushProcessEarlyMessagesJob
 import org.thoughtcrime.securesms.jobs.SendDeliveryReceiptJob
 import org.thoughtcrime.securesms.jobs.protos.GroupCallPeekJobData
@@ -86,7 +85,7 @@ abstract class BatchCache {
   }
 
   protected fun flushGroupCallPeek(data: GroupCallPeekJobData) {
-    GroupCallPeekJob.enqueue(data)
+    /* Group call peeking went with the call stack. */
   }
 
   protected fun flushDeliveryReceipt(recipientId: RecipientId, timestamp: Long, messageId: MessageId) {
