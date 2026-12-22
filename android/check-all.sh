@@ -49,6 +49,8 @@ run python3 "$HERE/check-res-dups.py"
 run python3 "$HERE/check-dup-classes.py"
 # a link out to the product this app is dressed up as is a leak a string sweep cannot see
 run python3 "$HERE/check-brand-urls.py"
+# a marker left in an xml or md file builds fine and ships
+run python3 "$HERE/check-conflict-markers.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
