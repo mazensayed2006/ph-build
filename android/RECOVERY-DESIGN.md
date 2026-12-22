@@ -236,13 +236,14 @@ identity.
 ## 9. What the test proved, and what it did not
 
 `glue/.../recovery/RecoverySelfTest.kt` is a JVM `main`, compiled with `kotlinc` 2.0.21 and run here.
-57 checks, all passing, in ~1.8 s:
+62 checks, all passing, in ~2 s:
 
 ```
 PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)    3/3
 HKDF is HKDF (RFC 5869 test case 1)                          1/1
 the written code (24 words, checksum, messy typing)          4/4
 the material the store hands over (pool shape, codec)        3/3
+the install path end to end, store-shaped material           5/5
 the temporary code (alphabet, O->0, dashes)                  3/3
 device A enrols, is wiped, comes back from the passkey alone 8/8
 the same device comes back from the paper code alone         2/2   (117 ms for 600k PBKDF2)
@@ -320,8 +321,9 @@ are compiled by the app module, not by the JVM.
    not against the deployed worker.
 2. One run on the real phone to settle whether Android Credential Manager returns PRF in-app, or the
    Custom Tab path is the one that ships.
-3. History is written and restored, but the store still has to call `HistorySync.append` where it
-   writes a message and schedule `maybeFlush` from a background job; both are the store agent's files.
+3. History is wired: `SignalStoreChatStore` appends on every stored message, `HistoryFlushJob` flushes
+   every 60 s, and `RecoveryInstaller` calls `RecoveryHistoryWiring.installFor(...)` after enrol and
+   after each restore. Media reaches the snapshot through `SealIndexHistoryMedia(AttachmentSealIndex)`.
 4. The store now exposes `setProfileKey(ByteArray)` (must run after the account row is written) and
    `restoreAccountEntropyPoolFromBackup(String)`; `RecoveryStoreBridge.write` calls them in that order.
    The pool is 64 alphanumeric characters, not hex, and the material validates the shape on parse.

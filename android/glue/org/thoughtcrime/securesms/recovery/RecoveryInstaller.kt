@@ -15,6 +15,7 @@ package org.thoughtcrime.securesms.recovery
 import android.content.Context
 import java.security.SecureRandom
 import org.thoughtcrime.securesms.BuildConfig
+import org.thoughtcrime.securesms.bridge.chatstore.RecoveryHistoryWiring
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 
 object RecoveryInstaller {
@@ -42,32 +43,41 @@ object RecoveryInstaller {
   /** Called once, at the end of registration, with the PRF output and the 24 words on screen. */
   fun enroll(context: Context, passkeyPrf: ByteArray, paperCode: String): RecoveryMaterial {
     val material = RecoveryStoreBridge(context).read()
-    RecoveryService(server(context, material.e164), SecureRandom()).enroll(material, passkeyPrf, paperCode)
+    val server = server(context, material.e164)
+    RecoveryInstallFlow.enroll(material, server, passkeyPrf, paperCode, SecureRandom())
+    // the chat store keeps appending to the snapshot from here on
+    RecoveryHistoryWiring.installFor(context, server, material)
     return material
   }
 
   /** A fresh install with nothing but the phone number and the PRF bytes. */
   fun restoreWithPasskey(context: Context, e164: String, passkeyPrf: ByteArray): RecoveryMaterial {
-    val material = RecoveryService(server(context, e164), SecureRandom()).restoreWithPasskey(e164, passkeyPrf)
+    val server = server(context, e164)
+    val material = RecoveryInstallFlow.restoreWithPasskey(e164, server, passkeyPrf, SecureRandom())
     RecoveryStoreBridge(context).write(material)
+    RecoveryHistoryWiring.installFor(context, server, material)
     return material
   }
 
   /** The Google account is gone, the 24 words are not. */
   fun restoreWithPaperCode(context: Context, e164: String, paperCode: String): RecoveryMaterial {
-    val material = RecoveryService(server(context, e164), SecureRandom()).restoreWithPaperCode(e164, paperCode)
+    val server = server(context, e164)
+    val material = RecoveryInstallFlow.restoreWithPaperCode(e164, server, paperCode, SecureRandom())
     RecoveryStoreBridge(context).write(material)
+    RecoveryHistoryWiring.installFor(context, server, material)
     return material
   }
 
   /** The owner's code: eight characters, one hour, one use. */
   fun restoreWithTempCode(context: Context, e164: String, code: String): RecoveryMaterial {
-    val material = RecoveryService(server(context, e164), SecureRandom()).peerClaimTemp(e164, code)
+    val server = server(context, e164)
+    val material = RecoveryInstallFlow.restoreWithTempCode(e164, server, code, SecureRandom())
     RecoveryStoreBridge(context).write(material)
+    RecoveryHistoryWiring.installFor(context, server, material)
     return material
   }
 
   /** After a restore: pull the history the old phone left behind. */
   fun restoreHistory(context: Context, material: RecoveryMaterial): List<HistoryRecord> =
-    HistorySync.restore(server(context, material.e164), material)
+    RecoveryInstallFlow.restoreHistory(server(context, material.e164), material)
 }

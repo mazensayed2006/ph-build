@@ -493,6 +493,60 @@ fun main() {
     check("the last body still decrypts", String(reopened.records.last().body(material), Charsets.UTF_8).contains("1999"))
   }
 
+  section("the install path end to end, with material shaped like the store's")
+  run {
+    val storeMaterial = RecoveryMaterial(
+      aci = "0f4c1a52-8f2b-4f2e-9a41-3c6d5e7b8a90",
+      pni = "7b2e9c11-4a3d-4c55-8e21-5d9f0a1b2c34",
+      e164 = "+201005613464",
+      servicePassword = "sP9xQ2mK7vR4tY8nL1wZ3bC6dF0gH5jA",
+      deviceId = 1,
+      registrationId = 4213,
+      pniRegistrationId = 907,
+      aciIdentityPublic = byteArrayOf(0x05) + ByteArray(32) { (it * 3).toByte() },
+      aciIdentityPrivate = ByteArray(32) { (it * 5 + 1).toByte() },
+      pniIdentityPublic = byteArrayOf(0x05) + ByteArray(32) { (it * 7 + 2).toByte() },
+      pniIdentityPrivate = ByteArray(32) { (it * 11 + 3).toByte() },
+      profileKey = ByteArray(32) { (it * 13 + 4).toByte() },
+      accountEntropyPool = (0 until 64).map { "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"[it % 62] }.joinToString(""),
+      historyKey = ByteArray(32) { (it * 17 + 5).toByte() },
+      dbSecret = ByteArray(32) { (it * 19 + 6).toByte() },
+      escrowKey = ByteArray(32) { (it * 23 + 7).toByte() }
+    )
+
+    val server = InMemoryRecoveryServer()
+    val prf = ByteArray(32) { (it * 29 + 8).toByte() }
+    val code = PaperCode.generate(random)
+
+    val enrolled = RecoveryInstallFlow.enroll(storeMaterial, server, prf, code, random)
+    check("enrol uploaded both envelopes", enrolled.size == 2 && server.envelopes(storeMaterial.e164).size == 2)
+
+    val sync = HistorySync(server, random, flushIntervalMillis = 0)
+    sync.append(
+      storeMaterial,
+      HistoryRecord.create(
+        storeMaterial, "h1", "+201000000001", 1_700_000_000, true,
+        "رسالة من الجهاز القديم".toByteArray(Charsets.UTF_8),
+        listOf(
+          HistoryAttachment(
+            "att-9", "image/jpeg", 51_200L, "AES-256-GCM/conv",
+            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(12) { 4 }), 51_000L
+          )
+        ),
+        random
+      )
+    )
+
+    val restored = RecoveryInstallFlow.restoreWithPasskey(storeMaterial.e164, server, prf, random)
+    check("every account field came back", same(storeMaterial.serialize(), restored.serialize()), restored.aci)
+    val history = RecoveryInstallFlow.restoreHistory(server, restored)
+    check("the history came back", history.map { it.id } == listOf("h1"))
+    check("with its attachment metadata", history.single().attachments.single().plainSize == 51_000L)
+
+    val byPaper = RecoveryInstallFlow.restoreWithPaperCode(storeMaterial.e164, server, PaperCode.display(code).replace("\n", " "), random)
+    check("the paper path restores the same material", same(storeMaterial.serialize(), byPaper.serialize()))
+  }
+
   section("an envelope cannot be re-labelled")
   run {
     val server = InMemoryRecoveryServer()
