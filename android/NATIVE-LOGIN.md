@@ -7,9 +7,19 @@ it in.
 It is written and it is **off**: no manifest entry, no navigation, `NativeLogin.ENABLED` is
 `false`. Nothing in the running app can reach it.
 
-Its button reads دخول / *Sign in* (`إنشاء الحساب` / *Create account* in register mode) where the
-web form's reads مزامنة / *Sync*: that word stops matching the action once the form has been
-toggled, and the native screen does not repeat it.
+Two things are worded for what they do rather than copied from the page: the title is
+تسجيل الدخول / *Sign in* (the page calls the screen مزامنة الجهاز / *Device sync*, which reads as
+"sync my device" rather than "sign in"), and the button reads دخول / *Sign in* where the page says
+مزامنة / *Sync*, a word that stops matching the action once the form has been toggled to register.
+
+## The look
+
+The page's own look is not carried over. The screen uses the app's identity instead: the green
+`native_accent` (#03CF78) in `res/values/colors.xml` on the button, the pill and the toggle, rounded
+14dp fields with a thin ring that turns green on focus and red on an empty field, one primary
+button with a spinner in place of its label while the call is out, show/hide on the password field,
+`SOFT_INPUT_ADJUST_RESIZE` so the keyboard never covers the field being typed in, and a light/dark
+pair that follows the phone's `uiMode` (read in code, so no theme and no manifest change).
 
 ## The endpoints
 
