@@ -443,8 +443,6 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
       get() = instance!!.notificationProfileTables
 
     @get:JvmStatic
-    @get:JvmName("payments")
-    @get:JvmStatic
     @get:JvmName("pendingRetryReceipts")
     val pendingRetryReceipts: PendingRetryReceiptTable
       get() = instance!!.pendingRetryReceiptTable

@@ -255,7 +255,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.wallpaperValues
 
     @JvmStatic
-    @JvmStatic
     @get:JvmName("inAppPayments")
     val inAppPayments: InAppPaymentValues
       get() = instance!!.inAppPaymentValues

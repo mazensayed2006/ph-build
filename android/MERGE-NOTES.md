@@ -645,3 +645,29 @@ is the only one who measures.
    an error that is still there, because the next person cannot see it.
 6. If a screen is not part of this app, cutting it is the fix - but say what you cut and where, so the
    nav destinations and the manifest can be checked against it.
+
+## Who owns which slice, as of the split
+
+- **A** (`agent-01MADZFMK0Q9M0KA3BXSA8H75M`): `bubble-port`, `avatar-port`, `editor-port`, `fills-port`.
+- **B** (`agent-01MADZFNHZR1CV6A6VEGDD55R`): `jobs-port`, `settings-port`, `appsettings-port`, `util-port`.
+- **C** (`agent-01MAD8SRQRCEF5KPDX4459XY08`): `notifications-port`, `badges-port`, `database-port`,
+  `registration-port`, `conversation-port`, `share-port`, `singles-port`, `signal-service-port`,
+  `recipients-port`, `keyvalue-port`, `backup-port`.
+- **Merge owner**: `glue/`, `dependencies-port`, the merges, the measurement, and
+  `navigation/old_device_transfer`.
+
+Three files in C's slice were already fixed by the merge owner before the split and are pushed:
+`database-port/.../SignalDatabase.kt` (a `@get:JvmName("payments")` left behind by the payments cut),
+`keyvalue-port/.../SignalStore.kt` (a duplicated `@JvmStatic`), and
+`database-port/.../model/BodyRangeListExt.kt` (the protobuf type is `BodyRangeList.BodyRange`, not a
+top-level `BodyRange`). Do not redo them.
+
+### `navigation/old_device_transfer` is a cut, and it lands in B's slice
+
+The graph names four fragments that are not in this tree and the activity that loads it is not in the
+manifest, so the screen is already unreachable. Cutting it means, in this order: delete
+`bubble-port/.../devicetransfer/olddevice/OldDeviceTransferActivity.java` (A's slice), drop the
+`<activity>` destination from `ported-res/navigation/app_settings_with_change_number.xml`, remove the
+import and the two uses in `tail-port/.../PassphraseRequiredActivity.java`, and in B's slice remove the
+import and the branch in `settings-port/.../AppSettingsNavigationActivity.kt`, keeping the route enum
+entry but returning null for it. That is why it is still the one name on the baseline.

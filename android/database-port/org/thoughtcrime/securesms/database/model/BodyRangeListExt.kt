@@ -9,8 +9,8 @@
 
 package org.thoughtcrime.securesms.database.model
 
-import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRange
 import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList
+import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList.BodyRange
 
 /** Wraps [this] list of body ranges in the protobuf container the database and the wire format use. */
 fun List<BodyRange>.toBodyRangeList(): BodyRangeList {
