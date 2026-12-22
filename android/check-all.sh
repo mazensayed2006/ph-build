@@ -83,6 +83,7 @@ if command -v node >/dev/null 2>&1; then
   run node --experimental-sqlite "$HERE/../test/cycle.test.mjs"
   run node --experimental-sqlite "$HERE/../test/ratchet.test.mjs"
   run node --experimental-sqlite "$HERE/../test/session-edge.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/webauthn.test.mjs"
 else
   echo "--- node is not on this box: the Worker tests did not run"
 fi
