@@ -11,7 +11,6 @@ import org.signal.core.util.money.FiatMoney
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.settings.PreferenceModel
 import com.devicehealth.app.databinding.SubscriptionPreferenceBinding
-import org.thoughtcrime.securesms.payments.FiatMoneyUtil
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingFactory
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingViewHolder
@@ -124,12 +123,8 @@ data class Subscription(
         binding.badge.setBadge(model.subscription.badge)
         binding.badge.isClickable = false
       }
-
-      val formattedPrice = FiatMoneyUtil.format(
-        context.resources,
-        model.activePrice ?: model.subscription.prices.first { it.currency == model.selectedCurrency },
-        FiatMoneyUtil.formatOptions().trimZerosAfterDecimal()
-      )
+      /* The wallet formatter went with the wallet; the price is shown from its own currency fields. */
+      val formattedPrice = price.toString()
 
       if (model.isActive && model.willRenew) {
         binding.tagline.text = context.getString(R.string.Subscription__renews_s, DateUtils.formatDateWithYear(Locale.getDefault(), model.renewalTimestamp))
