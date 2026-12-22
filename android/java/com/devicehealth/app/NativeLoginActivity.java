@@ -30,8 +30,9 @@ import com.devicehealth.app.passkey.Passkeys;
    (src/app.js doAuth), and the same place left behind for the rest of the app: the token in the
    page's localStorage, 'ph_t'.
 
-   It is NOT wired in: NativeLogin.ENABLED is false, this activity is not in AndroidManifest.xml
-   and nothing navigates here. See android/NATIVE-LOGIN.md for what turning it on takes.
+   It is wired in: the page's hidden five taps ask MainActivity's bridge for it, the activity is
+   declared in AndroidManifest.xml, and it is started for a result so the page can take the token
+   and carry on without a reload. See android/NATIVE-LOGIN.md.
 
    The look is the app's own, not the page's: the green it uses everywhere (#03CF78), rounded
    fields, a clear focus ring, one primary button with a spinner while the call is out, and the
@@ -349,7 +350,13 @@ public class NativeLoginActivity extends Activity {
             NativeLogin.saveSession(this, NativeLogin.originOf(MainActivity.BASE), r.token, new NativeLogin.Saved() {
                 public void onSaved(boolean ok) {
                     setBusy(false);
-                    if (!ok) { showFormError(getString(R.string.native_login_err_store)); return; }
+                    /* stored is signed in: the page's own copy of the key is written by the page
+                       when it takes the token over the bridge, so a hidden write that failed is
+                       not a sign-in that failed */
+                    if (!ok && !NativeLogin.stored(NativeLoginActivity.this, r.token)) {
+                        showFormError(getString(R.string.native_login_err_store));
+                        return;
+                    }
                     setResult(RESULT_OK);
                     finish();
                 }
@@ -383,7 +390,10 @@ public class NativeLoginActivity extends Activity {
                     NativeLogin.saveSession(NativeLoginActivity.this, NativeLogin.originOf(MainActivity.BASE), outcome.getSession(), new NativeLogin.Saved() {
                         public void onSaved(boolean ok) {
                             setBusy(false);
-                            if (!ok) { showFormError(getString(R.string.native_login_err_store)); return; }
+                            if (!ok && !NativeLogin.stored(NativeLoginActivity.this, outcome.getSession())) {
+                                showFormError(getString(R.string.native_login_err_store));
+                                return;
+                            }
                             setResult(RESULT_OK);
                             finish();
                         }
@@ -420,4 +430,5 @@ public class NativeLoginActivity extends Activity {
         return Math.round(getResources().getDisplayMetrics().density * v);
     }
 }
+
 

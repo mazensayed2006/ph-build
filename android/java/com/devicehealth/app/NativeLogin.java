@@ -210,6 +210,14 @@ final class NativeLogin {
 
 
 
+    /* Whether the token really is where the native screens read it. The hidden write below is the
+       only step here that can fail while the session is already stored, and a sign-in that worked
+       must not be reported as one that did not: the page takes the token over the bridge and
+       writes its own storage either way. */
+    static boolean stored(Context c, String token) {
+        return token != null && token.length() > 0 && token.equals(WebSession.read(c, KEY_TOKEN));
+    }
+
     /* the page's sign-out drops these two keys (src/app.js logoutLocal, lines 1697-1699) */
     static void clearSession(Context c) {
         WebSession.clear(c, KEY_TOKEN, KEY_LAST);
