@@ -22,5 +22,8 @@
     <string name="native_peer_show_password">Current password</string>
     <string name="native_peer_show">Show</string>
     <string name="native_peer_hide">Hide</string>
+    <string name="native_peer_unmute">Unmute</string>
+    <string name="native_peer_on">On</string>
+    <string name="native_peer_search_in_chat">Search happens in the chat</string>
     <string name="native_peer_not_wired">not connected yet</string>
 </resources>
