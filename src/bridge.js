@@ -7,7 +7,13 @@
 
    Deployed as its own worker (`phone-health-bridge`), not on the web app's worker,
    so the disguise's code path is untouched.
+
+   Two modules: this one and `webauthn.mjs` (the passkey routes), uploaded together. The import is
+   what makes the deployed bundle buildable from source: before it was added, the live worker served
+   /v1/passkey/* and /.well-known/assetlinks.json from code that existed only in the bundle.
 */
+
+import { passkeyRoutes } from './webauthn.mjs';
 
 const JH = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 const j = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: JH });
@@ -15,8 +21,8 @@ const empty = (s) => new Response(null, { status: s || 200 });
 const now = () => Date.now();
 
 /* ---------- Turso (libSQL over the Hrana HTTP pipeline) ----------
-   Same wire shape the web app already uses (src/api.js tursoStmt), kept local so this
-   module has no imports: the worker is uploaded as one file. */
+   Same wire shape the web app already uses (src/api.js tursoStmt), kept local so the
+   worker needs no shared module for it. */
 function tursoArg(v) {
   if (v === null || v === undefined) return { type: 'null' };
   if (typeof v === 'number') return Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v };
@@ -358,6 +364,18 @@ async function registration(req, env) {
     body.aciSignedPreKey || null, body.pniSignedPreKey || null,
     body.aciPqLastResortPreKey || null, body.pniPqLastResortPreKey || null);
 
+  /* a re-registration replaces the password the link was proven with, so the link it invalidates
+     is revoked rather than left standing: the new client has to prove itself again with its app
+     session. Nothing is deleted; the account keeps its keys, devices and envelopes. */
+  if (reregistration) {
+    try {
+      await ensureLinks(env);
+      await q(env, "UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE account_id = ? AND state = 'active'", [now(), 'reregistration', acc.id]);
+    } catch (e) {
+      if (!/no such table/i.test(String(e && e.message || ''))) throw e;
+    }
+  }
+
   const token = body.gcmToken && (body.gcmToken.gcmRegistrationId || body.gcmToken.gcmToken);
   if (token) {
     await q(env, 'INSERT INTO bridge_push_tokens (account_id, token, updated_at) VALUES (?,?,?) ON CONFLICT(account_id) DO UPDATE SET token = excluded.token, updated_at = excluded.updated_at',
@@ -391,23 +409,377 @@ async function authNoDevice(req, env) {
   return { username: username, password: password };
 }
 
+/* ---------- identity: the app account behind a bridge account ----------
+   docs/bridge-identity-contract.md. A link (bridge_links) says "app user U owns bridge account A",
+   and it is only written when two independent proofs arrive together: the app's bearer session
+   (which resolves to users.id) and the bridge account's own password (which proves the caller can
+   already act as A). Neither alone creates one.
+
+   Everything that answers "who is the other person" reads the link chain below. The old query that
+   named "any account but mine" is gone, not disabled by a flag: an unlinked account gets
+   peer = null, which is the honest answer. */
+const SESS_TOKEN = /^Bearer\s+([A-Za-z0-9._-]{16,4096})$/i;
+
+/* ---------- the app's database ----------
+   users and sessions live in the app's D1 database, not in Turso: Turso holds bridge_*. The passkey
+   routes take this same object as `app` (bridge/webauthn.mjs: app.all / app.run), so there is one
+   way into the app's tables, not two. The D1 binding is the normal path (one hop); the REST API is
+   for a deployment that has the three D1_* values instead of the binding. */
+function d1RestApp(env) {
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + env.D1_ACCOUNT_ID +
+              '/d1/database/' + env.D1_DATABASE_ID + '/query';
+  async function call(sql, params) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + env.D1_TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify({ sql: sql, params: params || [] })
+    });
+    const txt = await r.text();
+    let d = null;
+    try { d = JSON.parse(txt); } catch (e) { d = null; }
+    if (!r.ok || !d || d.success === false) throw new Error('D1_ERROR');
+    const first = (d.result && d.result[0]) || {};
+    return { rows: first.results || [], changes: Number((first.meta || {}).changes || 0) };
+  }
+  return {
+    all: async (sql, params) => (await call(sql, params)).rows,
+    run: async (sql, params) => ({ changes: (await call(sql, params)).changes })
+  };
+}
+
+function appDb(env) {
+  if (!env) return null;
+  if (env.__appdb !== undefined) return env.__appdb;
+  const d = env.DB;
+  const wrap = (st, args) => (args && args.length ? st.bind.apply(st, args) : st);
+  if (d && typeof d.prepare === 'function') {
+    env.__appdb = {
+      all: async (sql, args) => {
+        const r = await wrap(d.prepare(sql), args).all();
+        return (r && r.results) || [];
+      },
+      run: async (sql, args) => {
+        const r = await wrap(d.prepare(sql), args).run();
+        return { changes: Number(r && r.meta && r.meta.changes) || 0 };
+      }
+    };
+    return env.__appdb;
+  }
+  if (env.D1_ACCOUNT_ID && env.D1_DATABASE_ID && env.D1_TOKEN) { env.__appdb = d1RestApp(env); return env.__appdb; }
+  env.__appdb = null;
+  return null;
+}
+
+/* one row from the app's database, and the difference between "no row" and "no database" kept,
+   because one is a 401 and the other is a 503. */
+async function appRow(env, sql, args) {
+  const a = appDb(env);
+  if (!a) return { ok: false, row: null };
+  try {
+    const rows = await a.all(sql, args || []);
+    return { ok: true, row: rows && rows.length ? rows[0] : null };
+  } catch (e) { return { ok: false, row: null }; }
+}
+
+/* a link read that survives a database the migration has not reached yet: a missing table means
+   "nothing is linked", which is exactly what the old worker answered, so whoami keeps working
+   through a deploy that lands the worker before the migration. */
+/* ---------- the link table creates itself ----------
+   Nobody can be asked to run a migration by hand: the deployer has no Turso token, and a bridge
+   whose first request 500s because a table is missing is worse than one that creates it. This is
+   the same pattern the passkey module uses (bridge/webauthn.mjs ensureSchema): CREATE ... IF NOT
+   EXISTS on first use, cached per isolate, retried on the next request if it failed.
+
+   It is additive only. IF NOT EXISTS means an existing table is left exactly as it is - no drop, no
+   column change, no data touched - so a database that already has bridge_links from the migration
+   file (migrations/2026-12-22-bridge-links.sql, kept as the reference DDL) takes the same path. */
+const LINK_SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS bridge_links (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, account_id INTEGER NOT NULL REFERENCES bridge_accounts(id), device_id INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT \'active\', created_at INTEGER NOT NULL, created_via TEXT NOT NULL DEFAULT \'app-bearer\', last_verified_at INTEGER, revoked_at INTEGER, revoked_reason TEXT)',
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = 'active'",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = 'active'",
+  'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
+  'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)'
+];
+
+async function ensureLinks(env) {
+  if (!env) return false;
+  if (env.__links) return env.__links;
+  env.__links = (async () => {
+    for (const stmt of LINK_SCHEMA) await q(env, stmt, []);
+    return true;
+  })().catch(() => { env.__links = null; return false; });
+  return env.__links;
+}
+
+/* a link read that survives a database the table has not reached yet: the first read creates it, and
+   a database whose bridge_links has a shape this code does not recognise answers "nothing is
+   linked" rather than 500. A whoami that 500s takes the whole native chat down; "no peer" keeps it
+   closed, which is the safe answer, and the deployer still sees it in the identity routes. Writes
+   are not covered by this: an explicit link that cannot be written fails loudly. */
+async function linkRead(env, sql, args) {
+  await ensureLinks(env);
+  try { return await one(env, sql, args); } catch (e) {
+    if (/no such table|no such column/i.test(String(e && e.message || ''))) return null;
+    throw e;
+  }
+}
+
+function b64urlBytes(s) {
+  let t = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+  const pad = t.length % 4;
+  if (pad) t += '===='.slice(0, 4 - pad);
+  const bin = atob(t);
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+
+/* The same signed token the web worker mints (src/api.js sessionToken/sessionClaim): the row is
+   the normal path, and this is the fallback for a deployment that never saw the sign-in. It needs
+   SESSION_KEY bound to the bridge worker; without it the row is the only way in. */
+async function sessionClaim(env, token) {
+  const base = String(env.SESSION_KEY || '');
+  if (!base) return null;
+  const i = token.indexOf('.');
+  if (i < 1 || i > token.length - 10) return null;
+  try {
+    const body = token.slice(0, i);
+    const raw = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ph-session:' + base));
+    const k = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify('HMAC', k, b64urlBytes(token.slice(i + 1)), new TextEncoder().encode(body));
+    if (!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(b64urlBytes(body)));
+    if (!(Number(p.e) > now())) return null;
+    return { uid: Number(p.u), iat: Number(p.i) || 0 };
+  } catch (e) { return null; }
+}
+
+/* the app user behind a bearer session, or null. Reads the app's own sessions/users rows, so
+   signing out or a sess_after revoke takes effect here too. The row is the normal path; the signed
+   token is the fallback for a deployment that never stored it (src/api.js sessionClaim). */
+async function bearerUser(req, env) {
+  const m = SESS_TOKEN.exec(req.headers.get('authorization') || '');
+  if (!m) return { state: 'unauthorized' };
+  const token = m[1];
+  const hit = await appRow(env, 'SELECT s.expires_at, s.created_at, u.id, u.username, u.peer_id, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?', [token]);
+  if (!hit.ok) return { state: 'unavailable' };
+  if (hit.row) {
+    const row = hit.row;
+    if (Number(row.expires_at) < now()) return { state: 'unauthorized' };
+    if (Number(row.sess_after || 0) > Number(row.created_at || 0)) return { state: 'unauthorized' };
+    return { state: 'ok', user: { id: Number(row.id), username: String(row.username || ''), peerId: Number(row.peer_id) || 0 } };
+  }
+  const claim = await sessionClaim(env, token);
+  if (!claim) return { state: 'unauthorized' };
+  const u = await appRow(env, 'SELECT id, username, peer_id, sess_after FROM users WHERE id = ?', [claim.uid]);
+  if (!u.ok || !u.row) return { state: 'unauthorized' };
+  if (Number(u.row.sess_after || 0) > Number(claim.iat || 0)) return { state: 'unauthorized' };
+  return { state: 'ok', user: { id: Number(u.row.id), username: String(u.row.username || ''), peerId: Number(u.row.peer_id) || 0 } };
+}
+
+const LINK_COLS = `l.id AS link_id, l.user_id, l.account_id, l.device_id, l.state, l.created_at,
+    l.last_verified_at, l.revoked_at, a.aci, a.pni, a.e164`;
+
+async function activeLinkForUser(env, userId) {
+  return await linkRead(env,
+    `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id
+      WHERE l.user_id = ? AND l.state = 'active' ORDER BY l.id DESC LIMIT 1`, [userId]);
+}
+async function latestLinkForUser(env, userId) {
+  return await linkRead(env,
+    `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id
+      WHERE l.user_id = ? ORDER BY l.id DESC LIMIT 1`, [userId]);
+}
+async function activeLinkForAccount(env, accountId) {
+  return await linkRead(env,
+    `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id
+      WHERE l.account_id = ? AND l.state = 'active' ORDER BY l.id DESC LIMIT 1`, [accountId]);
+}
+async function latestLinkForAccount(env, accountId) {
+  return await linkRead(env,
+    `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id
+      WHERE l.account_id = ? ORDER BY l.id DESC LIMIT 1`, [accountId]);
+}
+
+/* the bridge account of this user's app-side peer, or 0. The only path to a `peer`. */
+async function peerAccountIdForUser(env, userId) {
+  const u = await appRow(env, 'SELECT peer_id FROM users WHERE id = ?', [userId]);
+  const peerId = Number(u.row && u.row.peer_id) || 0;
+  if (!peerId) return 0;
+  const l = await activeLinkForUser(env, peerId);
+  return l ? Number(l.account_id) : 0;
+}
+
+/* the pair this account is allowed to talk to, and why it is not there */
+async function peerForUser(env, userId, ownAccountId) {
+  const u = await appRow(env, 'SELECT peer_id FROM users WHERE id = ?', [userId]);
+  const peerId = Number(u.row && u.row.peer_id) || 0;
+  if (!peerId) return { peer: null, peerState: 'unpaired' };
+  const l = await activeLinkForUser(env, peerId);
+  if (!l) return { peer: null, peerState: 'peer_not_linked' };
+  if (Number(l.account_id) === Number(ownAccountId)) return { peer: null, peerState: 'self' };
+  return {
+    peer: { e164: String(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId },
+    peerState: 'ok'
+  };
+}
+
+function linkJson(row) {
+  return {
+    id: Number(row.link_id),
+    state: String(row.state),
+    createdAt: Number(row.created_at) || 0,
+    lastVerifiedAt: Number(row.last_verified_at) || 0,
+    revokedAt: Number(row.revoked_at) || null
+  };
+}
+
+async function identityBody(env, user, link) {
+  const p = await peerForUser(env, user.id, link.account_id);
+  return {
+    ok: true,
+    link: linkJson(link),
+    app: { id: user.id, username: user.username },
+    account: { aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1 },
+    peer: p.peer,
+    peerState: p.peerState
+  };
+}
+
+/* every error in this section carries a stable `code` next to the human `error`, so a client can
+   branch on the code and never on a sentence. */
+function codeError(code, status, message) {
+  return j({ error: code, code: code, message: message || code }, status);
+}
+
+/* POST /v1/identity/session - link (with proof) or resume (without). Idempotent. */
+async function identityLink(req, env) {
+  const who = await bearerUser(req, env);
+  if (who.state === 'unavailable') return codeError('identity_unavailable', 503, 'the bridge cannot reach the app database');
+  if (who.state !== 'ok') return codeError('app_session_invalid', 401, 'the app session is missing, expired or revoked');
+  const user = who.user;
+
+  let body = null;
+  try { body = await req.json(); } catch (e) { body = null; }
+  if (body === null || body === undefined) body = {};
+  if (typeof body !== 'object' || Array.isArray(body)) return codeError('bad_body', 400, 'body must be an object');
+  const e164 = body.e164 === undefined || body.e164 === null ? '' : String(body.e164).trim();
+  const password = body.password === undefined || body.password === null ? '' : String(body.password);
+  const deviceId = Number(body.deviceId) > 0 ? Math.floor(Number(body.deviceId)) : 1;
+  const hasProof = !!(e164 || password);
+  if (hasProof && (!isE164(e164) || !password)) return codeError('bad_body', 400, 'a proof is e164 and password together');
+
+  const active = await activeLinkForUser(env, user.id);
+  if (active) {
+    if (!hasProof) {
+      await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
+      const fresh = await activeLinkForUser(env, user.id);
+      return j(await identityBody(env, user, fresh || active));
+    }
+    if (String(active.e164) !== e164) return codeError('identity_account_mismatch', 409, 'this app account is linked to a different bridge account');
+    const acc = await one(env, 'SELECT id, password FROM bridge_accounts WHERE id = ?', [active.account_id]);
+    if (!acc || !eqStr(String(acc.password), password)) return codeError('identity_proof_invalid', 403, 'the bridge password does not match that account');
+    await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
+    const fresh = await activeLinkForUser(env, user.id);
+    return j(await identityBody(env, user, fresh || active));
+  }
+
+  const latest = await latestLinkForUser(env, user.id);
+  if (!hasProof) {
+    return latest
+      ? codeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password')
+      : codeError('identity_not_linked', 409, 'no bridge account is linked to this app account yet');
+  }
+
+  const acc = await one(env, 'SELECT * FROM bridge_accounts WHERE e164 = ?', [e164]);
+  if (!acc) return codeError('bridge_account_unknown', 404, 'no bridge account for that number');
+  if (!eqStr(String(acc.password), password)) return codeError('identity_proof_invalid', 403, 'the bridge password does not match that account');
+  const taken = await activeLinkForAccount(env, acc.id);
+  if (taken && Number(taken.user_id) !== Number(user.id)) return codeError('identity_link_conflict', 409, 'that bridge account is linked to another app account');
+
+  let linkId = 0;
+  try {
+    await ensureLinks(env);
+    const r = await q(env,
+      'INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via, last_verified_at) VALUES (?,?,?,?,?,?,?)',
+      [user.id, acc.id, deviceId, 'active', now(), 'app-bearer', now()]);
+    linkId = r.lastId;
+  } catch (e) {
+    /* two requests can race the two proofs; the partial unique indexes are what decide, not a read
+       that happened a moment earlier */
+    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'that bridge account or this app account is already linked');
+    throw e;
+  }
+  /* the mirror column is for a human reading the table; nothing authorizes on it */
+  try { await q(env, 'UPDATE bridge_accounts SET user_id = ? WHERE id = ?', [user.id, acc.id]); } catch (e) {}
+  const fresh = await activeLinkForUser(env, user.id);
+  if (fresh) return j(await identityBody(env, user, fresh));
+  const made = await one(env, `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE l.id = ?`, [linkId]);
+  return j(await identityBody(env, user, made));
+}
+
+/* GET /v1/identity/session - the state, no proof, one query. */
+async function identityState(req, env) {
+  const who = await bearerUser(req, env);
+  if (who.state === 'unavailable') return codeError('identity_unavailable', 503, 'the bridge cannot reach the app database');
+  if (who.state !== 'ok') return codeError('app_session_invalid', 401, 'the app session is missing, expired or revoked');
+  const user = who.user;
+  const active = await activeLinkForUser(env, user.id);
+  if (active) return j(await identityBody(env, user, active));
+  const latest = await latestLinkForUser(env, user.id);
+  return latest
+    ? codeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password')
+    : codeError('identity_not_linked', 409, 'no bridge account is linked to this app account yet');
+}
+
+/* DELETE /v1/identity/session - revoke. State, never a deleted row; the bridge account itself is
+   not touched, so its keys, devices, envelopes and password stay exactly where they were. */
+async function identityRevoke(req, env) {
+  const who = await bearerUser(req, env);
+  if (who.state === 'unavailable') return codeError('identity_unavailable', 503, 'the bridge cannot reach the app database');
+  if (who.state !== 'ok') return codeError('app_session_invalid', 401, 'the app session is missing, expired or revoked');
+  const user = who.user;
+  const active = await activeLinkForUser(env, user.id);
+  if (!active) return j({ ok: true, revoked: false });
+  await ensureLinks(env);
+  const r = await q(env, "UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE id = ? AND state = 'active'", [now(), 'app-revoke', active.link_id]);
+  const after = await one(env, 'SELECT id, state, created_at, last_verified_at, revoked_at FROM bridge_links WHERE id = ?', [active.link_id]);
+  return j({ ok: true, revoked: r.changes === 1, link: after ? linkJson({ link_id: after.id, state: after.state, created_at: after.created_at, last_verified_at: after.last_verified_at, revoked_at: after.revoked_at }) : null });
+}
+
 async function whoami(req, env) {
   const a = await auth(req, env);
   if (!a) return empty(401);
   await q(env, 'UPDATE bridge_accounts SET last_seen_at = ? WHERE id = ?', [now(), a.acc.id]);
 
-  /* The other account on this server. The bridge is two people and a third registration is
-     refused, so "not me" is the whole answer; if more than one ever exists, the one this account
-     has received envelopes from wins and the oldest breaks the tie. Additive field: a client that
-     does not read `peer` sees exactly the body it saw before. */
-  const other = await one(env,
-    `SELECT e164 FROM bridge_accounts
-      WHERE id != ?
-      ORDER BY (SELECT count(*) FROM bridge_envelopes e WHERE e.destination_account = bridge_accounts.id) DESC,
-               created_at ASC
-      LIMIT 1`, [a.acc.id]);
+  /* The other account, now read from the link chain instead of guessed. `peer` is the e164 the
+     conversation may open on, and it is null unless: this account is actively linked to an app
+     user, that user has a paired peer, and the peer's app account has an active link to a
+     different bridge account. Anything less is "no conversation", never "some account". */
+  let peer = null;
+  let peerState = 'unpaired';
+  let linkOut = { state: 'none', appUserId: null, linkId: null };
+  const link = await activeLinkForAccount(env, a.acc.id);
+  if (link) {
+    linkOut = { state: 'active', appUserId: Number(link.user_id), linkId: Number(link.link_id) };
+    const p = await peerForUser(env, Number(link.user_id), a.acc.id);
+    peer = p.peer;
+    peerState = p.peerState;
+  } else {
+    const revoked = await latestLinkForAccount(env, a.acc.id);
+    if (revoked) {
+      linkOut = { state: 'revoked', appUserId: Number(revoked.user_id), linkId: Number(revoked.link_id) };
+      peerState = 'unpaired';
+    }
+  }
 
-  return j({ uuid: a.acc.aci, pni: a.acc.pni, number: a.acc.e164, peer: other ? other.e164 : null, usernameHash: null, entitlements: null });
+  return j({
+    uuid: a.acc.aci, pni: a.acc.pni, number: a.acc.e164,
+    peer: peer ? String(peer.e164) : null,
+    link: linkOut,
+    peerState: peerState,
+    usernameHash: null, entitlements: null
+  });
 }
 
 /* BRIDGE-DESIGN.md §3.4 — PUT /v2/keys?identity=aci|pni */
@@ -490,6 +862,21 @@ async function sendMessage(req, env, url, destination, ctx) {
   const found = await accountByServiceId(env, decodeURIComponent(destination || ''));
   const dest = found.acc;
   if (!dest) return empty(404);
+
+  /* the destination has to be this account's peer once a link exists on either side. Before any
+     link exists this is the old behaviour exactly, so a deployment that has not linked yet does
+     not lose its sends; after the first link, an account can only reach the person it is paired
+     with, and a linked account cannot be reached by a stranger. */
+  if (Number(dest.id) !== Number(a.acc.id)) {
+    const myLink = await activeLinkForAccount(env, a.acc.id);
+    const destLink = await activeLinkForAccount(env, dest.id);
+    if (myLink || destLink) {
+      const allowed = !!myLink
+        && (await peerAccountIdForUser(env, Number(myLink.user_id))) === Number(dest.id)
+        && !!destLink;
+      if (!allowed) return codeError('peer_not_authorized', 403, 'the destination is not this account\'s peer');
+    }
+  }
   const destDevices = (await q(env, 'SELECT device_id FROM bridge_devices WHERE account_id = ?', [dest.id])).rows.map(r => Number(r.device_id));
   const messages = Array.isArray(body && body.messages) ? body.messages : [];
   if (!messages.length) return j({ error: 'no messages' }, 400);
@@ -659,6 +1046,36 @@ export default {
     const url = new URL(req.url);
     const p = url.pathname;
     const m = req.method;
+
+    /* passkeys: the four /v1/passkey routes, and the asset links file Android checks before it will
+       hand a credential to the app. Both are answered before the database guard: the file is static
+       and a deployment without a database should still be able to say who its app is. */
+    if (p.startsWith('/v1/passkey/') || p === '/.well-known/assetlinks.json') {
+      if (!env || !env.RP_ID || !env.RP_ORIGIN) return j({ error: 'passkeys not configured' }, 503);
+      /* the app's own database (D1): the account a passkey belongs to is the account whose session
+         issued the request, and those sessions live there, not in the bridge's Turso database.
+         appDb is the same accessor the identity routes use - one way into the app's tables. */
+      const app = appDb(env) || {
+        /* an unbound deployment keeps the block's own behaviour: the throw happens inside a query,
+           where webauthn's handler turns it into 503 not-ready, not at mount time */
+        all: async () => { throw new Error('app database not bound'); },
+        run: async () => { throw new Error('app database not bound'); }
+      };
+      const passkeys = passkeyRoutes({
+        q: (sql, args) => q(env, sql, args),
+        one: (sql, args) => one(env, sql, args),
+        json: j,
+        app: app,
+        rpId: env.RP_ID,
+        origin: env.RP_ORIGIN,
+        android: {
+          packageName: env.ANDROID_PACKAGE,
+          fingerprints: String(env.ANDROID_SHA256_RELEASE || '').split(',').map(x => x.trim()).filter(Boolean)
+        }
+      });
+      return await passkeys(req, env, url);
+    }
+
     if (!env || !env.TURSO_URL || !env.TURSO_TOKEN) return j({ error: 'database not configured' }, 500);
     try {
       if (p === '/ping') return new Response('OK', { status: 200, headers: { 'content-type': 'text/plain' } });
@@ -673,6 +1090,12 @@ export default {
       if (vc && m === 'PUT') return await submitCode(req, env, decodeURIComponent(vc[1]));
 
       if (p === '/v1/registration' && m === 'POST') return await registration(req, env);
+      if (p === '/v1/identity/session') {
+        if (m === 'POST') return await identityLink(req, env);
+        if (m === 'GET') return await identityState(req, env);
+        if (m === 'DELETE') return await identityRevoke(req, env);
+        return codeError('method_not_allowed', 405, 'use GET, POST or DELETE');
+      }
       if (p === '/v1/accounts/whoami' && m === 'GET') return await whoami(req, env);
       if (p === '/v1/accounts/attributes' && m === 'PUT') {
         const a = await auth(req, env);

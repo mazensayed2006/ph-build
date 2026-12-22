@@ -1,10 +1,11 @@
--- schema-bridge.sql — the bridge's own tables (BRIDGE-DESIGN.md §4), verbatim.
+-- schema-bridge.sql — the bridge's own tables (BRIDGE-DESIGN.md §4), plus bridge_links
+-- (docs/bridge-identity-contract.md §1: the app account behind a bridge account).
 -- The web tables (users, sessions, messages, push_subs) are untouched; nothing here is shared.
 -- One statement per line so the migrator and deploy scripts can send them one at a time.
 
 CREATE TABLE IF NOT EXISTS bridge_accounts (
   id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id               INTEGER,
+  user_id               INTEGER,                       -- display-only mirror of bridge_links.user_id, never authorizes anything
   e164                  TEXT UNIQUE NOT NULL,
   aci                   TEXT UNIQUE NOT NULL,
   pni                   TEXT UNIQUE NOT NULL,
@@ -87,3 +88,26 @@ CREATE TABLE IF NOT EXISTS bridge_registration_sessions (
   verified              INTEGER NOT NULL DEFAULT 0,
   code_requested        INTEGER NOT NULL DEFAULT 0
 );
+
+-- §4.7 identity links (docs/bridge-identity-contract.md §1). One row says "app user user_id owns
+-- bridge account account_id", and it is written only when the app's bearer session and the bridge
+-- account's own password arrive in the same request. state is the only thing authorization reads.
+-- The two partial unique indexes are the rule itself: one active link per app user, one per
+-- bridge account, enforced by the database rather than by a read-then-write in the worker.
+CREATE TABLE IF NOT EXISTS bridge_links (
+  id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id               INTEGER NOT NULL,
+  account_id            INTEGER NOT NULL REFERENCES bridge_accounts(id),
+  device_id             INTEGER NOT NULL DEFAULT 1,
+  state                 TEXT NOT NULL DEFAULT 'active',
+  created_at            INTEGER NOT NULL,
+  created_via           TEXT NOT NULL DEFAULT 'app-bearer',
+  last_verified_at      INTEGER,
+  revoked_at            INTEGER,
+  revoked_reason        TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = 'active';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = 'active';
+CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state);
+CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state);
