@@ -95,4 +95,5 @@
     <dimen name="conversation_update_vertical_margin">4dp</dimen>
     <dimen name="conversation_update_vertical_margin_action">12dp</dimen>
     <dimen name="emoji_drawer_item_width">46dp</dimen>
+    <dimen name="emoji_default_text_size">20dp</dimen>
 </resources>

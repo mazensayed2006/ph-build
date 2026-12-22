@@ -7,4 +7,5 @@
     <color name="signal_colorOnWarning">#FFB44828</color>
     <color name="signal_transparent_60">@color/transparent_white_60</color>
     <color name="blue">#FF0000FF</color>
+    <color name="background_secondary">#FFF0F0F0</color>
 </resources>

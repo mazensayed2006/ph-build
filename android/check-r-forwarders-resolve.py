@@ -11,7 +11,7 @@ import os, re, sys
 RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
 FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
-              'mipmap', 'font', 'interpolator', 'transition')
+              'mipmap', 'font', 'interpolator', 'transition', 'color')
 VALUE_TYPES = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
                'dimen': ('dimen',), 'style': ('style',), 'integer': ('integer',),
                'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array'),

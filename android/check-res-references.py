@@ -15,7 +15,7 @@ SRC = """java store-port-next glide-port net-port appsettings-port archive-port 
 RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
 FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
-              'mipmap', 'font', 'interpolator', 'transition')
+              'mipmap', 'font', 'interpolator', 'transition', 'color')
 VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
               'dimen': ('dimen',), 'style': ('style',), 'integer': ('integer',),
               'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array')}
@@ -24,9 +24,31 @@ GENERATED = ('action_',)  # the navigation plugin writes these ids at build time
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr', 'styleable']}
 name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
+id_use_re = re.compile(r'@\+id/(\w+)')
 sty_block_re = re.compile(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', re.S)
 sty_attr_re = re.compile(r'<attr\s+name="([^"]+)"')
-id_use_re = re.compile(r'@\+id/(\w+)')
+def strip_comments(text):
+    """Blank out comments so a name mentioned in a doc comment is not reported as a use."""
+    out = []
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith('//', i):
+            j = text.find('\n', i)
+            j = n if j < 0 else j
+            out.append(' ' * (j - i))
+            i = j
+        elif text.startswith('/*', i):
+            j = text.find('*/', i + 2)
+            j = n if j < 0 else j + 2
+            out.append(''.join('\n' if c == '\n' else ' ' for c in text[i:j]))
+            i = j
+        else:
+            out.append(text[i])
+            i += 1
+    return ''.join(out)
+
+
+use_re = re.compile(r'@\+id/(\w+)')
 
 for base in RES_DIRS:
     if not os.path.isdir(base):
@@ -57,7 +79,9 @@ for base in RES_DIRS:
             for name in id_use_re.findall(text):
                 defined['id'].add(name)
 
-use_re = re.compile(r'\bR\.(\w+)\.(\w+)')
+# only our own R counts: android.R.integer.config_shortAnimTime and material.R.attr.x are other
+# libraries' resources, and matching them turned 19 real gaps into 40
+use_re = re.compile(r'(?<![\w.])R\.(\w+)\.(\w+)')
 bad = []
 for base in SRC:
     for dp, _, fns in os.walk(base):
@@ -71,7 +95,7 @@ for base in SRC:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
                 continue
-            for lineno, line in enumerate(text.splitlines(), 1):
+            for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
                 if 'com.devicehealth.app.R' in line or line.lstrip().startswith('import'):
                     continue
                 for vtype, name in use_re.findall(line):
