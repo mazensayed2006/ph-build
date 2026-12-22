@@ -12,6 +12,7 @@ run() {
 python3 add-r-forwarders.py --apply >/tmp/arf.log 2>&1 || { echo "add-r-forwarders failed"; cat /tmp/arf.log; fail=1; }
 grep -q '^0 total' /tmp/arf.log || { echo "forwarders added; review them:"; cat /tmp/arf.log; }
 run python3 prune-r-forwarders.py glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/org/signal/appsettings/R.kt glue/org/signal/mediakeyboard/R.kt glue/org/signal/mediasend/R.kt glue/org/signal/mediaviewer/R.kt glue/org/signal/registration/R.kt glue/org/signal/signallogin/R.kt --apply
+run python3 check-nav-destinations.py
 run python3 check-res-dups.py
 run python3 check-dup-classes.py
 if [ "$fail" -ne 0 ]; then
