@@ -1807,6 +1807,20 @@ function show(name){
   state.screen = name;
   try { phCoverTouch(); } catch(e){}
   Object.entries(SCREENS).forEach(([k, sel]) => $(sel).classList.toggle('hidden', k !== name));
+  /* One health screen. The app's own health screen is the native one on this build, and the page
+     used to paint its copy underneath it - two health pages for one app. When the native screen
+     takes the screen, the page keeps every screen hidden behind it; a browser, or a build without
+     the native screen, keeps painting its own. Never while the app is in the background: starting
+     an activity from a hidden page would open the health screen over whatever he switched to. */
+  if(name === 'home' && !document.hidden){
+    try {
+      const b = nativeBridge();
+      if(b && typeof b.openNativeHealth === 'function' && b.openNativeHealth()){
+        Object.entries(SCREENS).forEach(([k, sel]) => $(sel).classList.add('hidden'));
+        return;
+      }
+    } catch(e){}
+  }
   const tabbar = $('#tabbar');
   if(tabbar) tabbar.classList.add('hidden');
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
