@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: Arabic wording for the native scan screen, in the words the web scan screen uses. -->
+<resources>
+    <string name="scan_title">فحص الجهاز</string>
+    <string name="scan_running">جارٍ فحص النظام</string>
+    <string name="scan_sub">يتم تحليل مكونات الجهاز…</string>
+    <string name="scan_ok_title">الجهاز سليم</string>
+    <string name="scan_ok_sub">لم يتم العثور على مشاكل</string>
+    <string name="scan_warn_title">فيه نقطة محتاجة انتباه</string>
+    <string name="scan_warn_sub">راجع الصفوف الملوّنة</string>
+    <string name="scan_row_battery">البطارية</string>
+    <string name="scan_row_memory">الذاكرة</string>
+    <string name="scan_row_storage">التخزين</string>
+    <string name="scan_row_temp">الحرارة</string>
+    <string name="scan_row_net">الشبكة</string>
+    <string name="scan_checking">جارٍ الفحص…</string>
+    <string name="scan_done_word">اكتمل</string>
+    <string name="scan_good_battery">سليمة</string>
+    <string name="scan_need_charge">تحتاج شحن</string>
+    <string name="scan_good_memory">سليمة</string>
+    <string name="scan_high_memory">ضغط عالٍ</string>
+    <string name="scan_good_storage">سليمة</string>
+    <string name="scan_near_full">شبه ممتلئ</string>
+    <string name="scan_good_temp">طبيعية</string>
+    <string name="scan_high_temp">مرتفعة</string>
+    <string name="scan_connected">متصلة</string>
+    <string name="scan_offline">غير متصلة</string>
+    <string name="scan_unknown">مقدرتش أقرا</string>
+    <string name="scan_done_btn">تم</string>
+</resources>
