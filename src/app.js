@@ -654,6 +654,7 @@ async function openProfile(){
     refreshMute();
     /* the other person's password block lives here now, under the Username row: the owner's
        to see and set, invisible to anyone else */
+    paintDashRow();
     const pb = $('#profPwBlock');
     if(pb){
       const isOwner = !!(state.me && state.me.isOwner);
@@ -702,6 +703,13 @@ function openDash(){
 }
 window.__phDash = openDash;      /* the test hook: a screenshot harness opens the screen with it */
 $('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
+/* the way in: one row on the settings page, and only the owner's page shows it. The dashboard
+   itself changes nothing it does not have to - opening it reads and paints. */
+$('#dashRow') && $('#dashRow').addEventListener('click', () => openDash());
+function paintDashRow(){
+  const row = $('#dashRow');
+  if(row) row.classList.toggle('hidden', !(state.me && state.me.isOwner));
+}
 
 /* ---------- native bridge (APK wrapper) ---------- */
 function nativeBridge(){
@@ -1214,6 +1222,7 @@ function show(name){
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
   if(name === 'chat') startPolling();
+  if(name === 'settings'){ try { paintDashRow(); } catch(e){} }
   /* coming back from the cover restores where he was, so the page is not sent to the top */
   if(!phRestoring) window.scrollTo(0,0);
 }
