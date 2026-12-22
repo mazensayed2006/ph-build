@@ -122,13 +122,14 @@
   <string name="native_profile_picture_failed">تعذّر تغيير الصورة</string>
   <string name="native_settings_title">الإعدادات</string>
   <string name="native_settings_back">رجوع</string>
-  <string name="native_settings_version_short">1.4.2</string>
   <string name="native_settings_alerts">تنبيهات الجهاز</string>
   <string name="native_settings_alerts_sub">إشعارات عند تغيّر حالة الجهاز</string>
   <string name="native_settings_auto">التحسين التلقائي</string>
   <string name="native_settings_auto_sub">تنظيف الملفات المؤقتة يوميًا</string>
   <string name="native_settings_appearance">المظهر</string>
   <string name="native_settings_appearance_sub">يتبع إعداد النظام</string>
+  <string name="native_settings_language">اللغة</string>
+  <string name="native_settings_language_sub">يتبع لغة النظام</string>
   <string name="native_settings_dark">داكن</string>
   <string name="native_settings_light">فاتح</string>
   <string name="native_settings_service">خدمة المراقبة</string>
@@ -148,7 +149,7 @@
   <string name="native_settings_db_sub">متزامنة مع الجهاز</string>
   <string name="native_settings_db_val">محدّثة</string>
   <string name="native_settings_about">عن التطبيق</string>
-  <string name="native_settings_about_toast">Phone Health 1.4.2 — مراقبة صحة الجهاز</string>
+  <string name="native_settings_about_toast">Phone Health %1$s — مراقبة صحة الجهاز</string>
   <string name="native_settings_alerts_on">تم تفعيل تنبيهات الجهاز</string>
   <string name="native_settings_alerts_off">تم إيقاف تنبيهات الجهاز</string>
   <string name="native_settings_session">انتهت الجلسة</string>

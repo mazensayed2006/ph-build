@@ -19,11 +19,14 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.Locale;
+
 /* OURS: the native settings screen - the page's own settings screen (src/index.html lines
    157-179) with its handlers (src/app.js lines 1614-1657, 709-743, 10756-10768).
 
-   It is NOT wired in: NativeSettings.ENABLED is false, this activity is not in AndroidManifest.xml
-   and nothing navigates here. See android/NATIVE-SETTINGS.md.
+   It is the screen the app uses: the page's settings button calls MainActivity's
+   openNativeSettings() bridge, and the page paints its own settings screen only when that bridge
+   is not there (a browser). See android/NATIVE-SETTINGS.md.
 
    Nothing about how the app behaves changes here. The switches write the same two keys the page
    writes, the monitoring row asks the same questions the page asks through the bridge, and the
@@ -36,6 +39,7 @@ public class NativeSettingsActivity extends Activity {
     private Switch alertsSwitch;
     private Switch autoSwitch;
     private TextView themeValue;
+    private TextView languageValue;
     private TextView serviceValue;
     private LinearLayout fixBox;
     private TextView fixTitle;
@@ -93,7 +97,7 @@ public class NativeSettingsActivity extends Activity {
         title.setTextColor(textColor);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         TextView pill = new TextView(this);
-        pill.setText(R.string.native_settings_version_short);
+        pill.setText(BuildConfig.VERSION_NAME);
         pill.setTextSize(11);
         pill.setTextColor(accent);
         pill.setPadding(dp(10), dp(4), dp(10), dp(4));
@@ -121,6 +125,11 @@ public class NativeSettingsActivity extends Activity {
 
         themeValue = new TextView(this);
         card.addView(valueRow(getString(R.string.native_settings_appearance), getString(R.string.native_settings_appearance_sub), themeValue), rowGap(0));
+
+        /* the phone's language, named in that language. The app follows the device and has no
+           switch of its own, the same way the appearance row follows the system theme. */
+        languageValue = new TextView(this);
+        card.addView(valueRow(getString(R.string.native_settings_language), getString(R.string.native_settings_language_sub), languageValue), rowGap(0));
 
         serviceValue = new TextView(this);
         card.addView(valueRow(getString(R.string.native_settings_service), getString(R.string.native_settings_service_sub), serviceValue), rowGap(0));
@@ -156,12 +165,14 @@ public class NativeSettingsActivity extends Activity {
         page.addView(card2, gap(14));
 
         final TextView verValue = new TextView(this);
-        final String full = NativeSettings.versionName(this) + " (" + NativeSettings.versionCode(this) + ")";
+        /* the build's own numbers, read from BuildConfig: a version written into this file is the
+           one thing on the screen that can silently disagree with the APK it sits in */
+        final String full = BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")";
         /* the page shows the disguised name with the real build number, and the full name on a tap
            (src/app.js lines 10756-10768) */
-        verValue.setText("1.4.2 (" + NativeSettings.versionCode(this) + ")");
+        verValue.setText(full);
         LinearLayout verRow = valueRow(getString(R.string.native_settings_version),
-                getString(R.string.native_settings_build) + " " + NativeSettings.versionCode(this), verValue);
+                getString(R.string.native_settings_build) + " " + BuildConfig.VERSION_CODE, verValue);
         verRow.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { Toast.makeText(NativeSettingsActivity.this, full, Toast.LENGTH_SHORT).show(); }
         });
@@ -179,7 +190,7 @@ public class NativeSettingsActivity extends Activity {
         about.setPadding(dp(18), dp(16), dp(18), dp(16));
         about.setBackground(round(cardColor, dp(14), dp(1), borderColor));
         about.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { Toast.makeText(NativeSettingsActivity.this, R.string.native_settings_about_toast, Toast.LENGTH_SHORT).show(); }
+            public void onClick(View v) { Toast.makeText(NativeSettingsActivity.this, getString(R.string.native_settings_about_toast, BuildConfig.VERSION_NAME), Toast.LENGTH_SHORT).show(); }
         });
         page.addView(about, gap(14));
 
@@ -188,6 +199,7 @@ public class NativeSettingsActivity extends Activity {
         alertsSwitch.setChecked(NativeSettings.alertsOn(this));
         autoSwitch.setChecked(NativeSettings.autoOn(this));
         themeValue.setText(night ? R.string.native_settings_dark : R.string.native_settings_light);
+        languageValue.setText(deviceLanguage());
         paintService();
     }
 
@@ -376,6 +388,15 @@ public class NativeSettingsActivity extends Activity {
 
     private void toast(int res) {
         Toast.makeText(this, getString(res), Toast.LENGTH_SHORT).show();
+    }
+
+    /* the language the phone is set to, named in its own language: Arabic on an Arabic phone,
+       English on an English one, whatever language the app is painting in */
+    private String deviceLanguage() {
+        Locale l = getResources().getConfiguration().getLocales().get(0);
+        if (l == null) return "";
+        String name = l.getDisplayLanguage(l);
+        return name == null || name.length() == 0 ? l.getLanguage() : name;
     }
 
     private int dp(int v) {

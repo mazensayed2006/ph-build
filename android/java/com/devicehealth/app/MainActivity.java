@@ -1220,6 +1220,18 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The page's settings screen has painted the settings until now (src/index.html lines
+           157-179). Its settings button now asks for the native one; a browser has no bridge, so
+           the page paints its own screen there and the two read and write the same keys. */
+        @JavascriptInterface
+        public void openNativeSettings() {
+            try {
+                NativeSettings.startIfEnabled(MainActivity.this);
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "native settings screen did not start", t);
+            }
+        }
+
         /* OURS: the passkey row on the account screen. The page has painted that row with a software
            key of its own until now (WebCrypto, then POST /api/passkey); a passkey is the Credential
            Manager's, and the routes it talks to live on the bridge, so every call is made here and

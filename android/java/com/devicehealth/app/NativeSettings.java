@@ -5,7 +5,6 @@ import android.app.AlarmManager;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.PowerManager;
@@ -18,12 +17,13 @@ import android.os.PowerManager;
    questions the bridge's health() answers (MainActivity lines 2343-2368) so the monitoring row
    says what the page's row says.
 
-   Nothing here runs yet: NativeSettings.ENABLED is false, nothing calls startIfEnabled(), and
-   NativeSettingsActivity is not declared in AndroidManifest.xml. */
+   It is wired in: the page's settings button calls MainActivity's openNativeSettings() bridge,
+   NativeSettingsActivity is declared in AndroidManifest.xml, and ENABLED is the switch that
+   decides whether that call opens the screen or nothing happens. */
 final class NativeSettings {
 
-    /* the screen is off until someone wires it in */
-    static final boolean ENABLED = false;
+    /* the switch the bridge reads: true opens the screen, false leaves the page's own */
+    static final boolean ENABLED = true;
 
     static void startIfEnabled(Activity from) {
         if (!ENABLED || from == null) return;
@@ -133,25 +133,5 @@ final class NativeSettings {
         if (!h.battery) return ISSUE_BATTERY;
         if (!h.service) return ISSUE_SERVICE;
         return ISSUE_NONE;
-    }
-
-    /* the page shows "1.4.2 (code)" and the full name on a tap (src/app.js lines 10756-10768):
-       the name it hides is the one the package carries */
-    static String versionName(Context c) {
-        try {
-            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return pi.versionName == null ? "" : pi.versionName;
-        } catch (Throwable t) {
-            return "";
-        }
-    }
-
-    static int versionCode(Context c) {
-        try {
-            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
-            return pi.versionCode;
-        } catch (Throwable t) {
-            return 0;
-        }
     }
 }
