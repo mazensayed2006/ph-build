@@ -770,3 +770,22 @@ URL and its staging variant), stories, groups, polls. When one of these is the r
 not resolve, the use goes - not a port of the feature. `Environment.Calling`,
 `BackupDeleteJob`'s subscription cancel and `NotInCallConstraint` are already on the removed side of
 that line.
+
+## Where the app actually is (2026-12-22)
+
+The wiring build installs **beside** the live app: `applicationId 'com.devicehealth.wiring'`, the same
+`namespace 'com.devicehealth.app'`. It shares no data with the live install, and nothing about it
+touches what Mazen already has on his phone. A real upgrade later means the live applicationId, a
+versionCode above 131, and the same `.secrets/phonehealth.jks`.
+
+Today the app that people see is the WebView: the health screen and the chat are both pages, and
+`WatchService` posts the one notification. The ported native conversation is **not reachable**: nothing
+starts `ConversationActivity` (it redirects to `com.devicehealth.app.MainActivity` and finishes), it is
+not declared in the manifest, and `conversation-port` is not in `srcDirs`. Making the chat native is
+three pieces of new work, in this order: an Activity in `com.devicehealth.app` that hosts the
+conversation, its declaration in the manifest, and the five-tap entry pointing at it instead of
+`openHidden()`.
+
+What the port does carry today is the foundation the live app stands on: the camera, the image editor,
+the key-value store and the media-send chain. That is why the reachable set is 55 of 57 layers - the
+trimmed "webview only" build does not exist.
