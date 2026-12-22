@@ -1539,6 +1539,7 @@ document.addEventListener('visibilitychange', () => {
    never under him: with the editor, the camera or the attach sheet open, or while a clip records,
    the reload waits for the next return. */
 let phBuildChecked = 0;
+let phLastResumeAt = 0;   /* the last return to the front, so a build check never reloads on it */
 function phBusyNow(){
   try{
     if(typeof ed !== 'undefined' && ed && ed.open) return true;
@@ -1558,16 +1559,29 @@ async function phCheckBuild(force){
     if(!r.ok) return;
     const j = await r.json();
     const b = String((j && j.b) || '');
-    if(!b) return;
+    /* an empty or malformed answer is not a build: a server that has not been deployed with this
+       page answered nothing useful, and reloading on it is how the page reloaded itself every
+       minute and threw the screen back to the cover */
+    if(!/^[0-9]{6,}$/.test(b)) return;
     if(typeof PH_BUILD === 'undefined' || b === String(PH_BUILD)) return;
     if(phBusyNow()) return;
+    /* never under him: not on the return from a native screen, and not right after a resume */
+    if(phReturning()) return;
+    if(Date.now() - phLastResumeAt < 2500) return;
     try { if(window.caches && caches.keys){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch(e){}
-    location.reload();
+    /* the build id is the barrier: ask for that build by name, so a cache cannot answer with the
+       copy it already has and put the same old page back */
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('v', b);
+      location.replace(u.toString());
+    } catch(e) { location.reload(); }
   }catch(e){}
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ try { phCheckBuild(false); } catch(e){} } });
 
 window.__phResume = function(){
+  phLastResumeAt = Date.now();
   /* coming back from the camera or the picker: the result is on its way into the editor */
   if(phIntentActive()) return;
   /* the plus is waiting on a pick: the set and the picture being edited are not torn down, whatever
@@ -1613,6 +1627,21 @@ window.__phResume = function(){
   phDiag('resume-gate', {screen: phAfterPin && phAfterPin.screen, y: phAfterPin && phAfterPin.y});
   phClearGrace();
   try { phCloseAllOverlays(); } catch(e){}
+  /* A return puts him back on the screen he was on, not on the cover: forcing the health page here
+     sent every visit to a native screen back to the web page, which read as the two layers fighting.
+     The cover stays the last resort - no record, or a record that was the cover itself. */
+  const back = phAfterPin && phAfterPin.screen;
+  if(back && back !== 'home' && back !== 'pin' && back !== 'auth'){
+    try {
+      setChatNative(back === 'chat');
+      phRestoring = true;
+      show(back);
+      phRestoring = false;
+      if(phAfterPin.sheet){ const sh = $('#sheet'); if(sh) sh.classList.remove('hidden'); }
+      phRestoreScroll(phAfterPin.scroll, phAfterPin.y);
+      return;
+    } catch(e) { phRestoring = false; }
+  }
   try { setChatNative(false); show('home'); } catch(e){}
 };
 
