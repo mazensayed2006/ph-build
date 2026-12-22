@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Attributes the ported themes set that this tree declared nowhere.
+<!-- The attributes the ported views read that nothing here declares.
 
-     A <item name="x"> inside a style is an attribute value, so aapt refuses the whole resource
-     step when no file declares attr/x. The first three are copied from the reference
-     values/attrs.xml (same names, same formats). The two media keyboard ones are the port's own
-     names: nothing upstream declares them, and the themes set them to a colour, so they are
-     declared here as colours. -->
+     Six are copied from the reference attrs.xml with their formats. The five matProg_* ones belong
+     to the ProgressWheel library, which this tree does not depend on: it carries a stand-in
+     ProgressWheel class instead, so the library's own attributes have to be declared here too. The
+     two mediaKeyboard ones are the port's own names, which the bubble theme sets to a colour. -->
 <resources>
-    <attr name="circularProgressMaterialButtonStyle" format="reference" />
-    <attr name="circularProgressIndicatorStyle" format="reference" />
-    <attr name="contactCheckboxBackground" format="reference" />
+    <attr name="square_height" format="boolean" />
+    <attr name="conversationThumbnail_minWidth" format="dimension" />
+    <attr name="conversationThumbnail_maxWidth" format="dimension" />
+    <attr name="conversationThumbnail_minHeight" format="dimension" />
+    <attr name="conversationThumbnail_maxHeight" format="dimension" />
+    <attr name="conversationThumbnail_gifWidth" format="dimension" />
+    <attr name="typingIndicator_tint" format="color" />
+
+    <attr name="matProg_progressIndeterminate" format="boolean" />
+    <attr name="matProg_barColor" format="color" />
+    <attr name="matProg_linearProgress" format="boolean" />
+    <attr name="matProg_spinSpeed" format="float" />
+
     <attr name="mediaKeyboardBackgroundColor" format="color" />
     <attr name="mediaKeyboardBottomBarBackgroundColor" format="color" />
 </resources>
