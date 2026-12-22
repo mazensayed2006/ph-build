@@ -694,9 +694,9 @@ public class NativeHealthActivity extends Activity {
         return t;
     }
 
-    private void setBar(View fill, int pct) {
+    private void setBar(View fill, long pct) {
         if (fill == null) return;
-        int p = Math.max(0, Math.min(100, pct));
+        int p = (int) Math.max(0, Math.min(100, pct));
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) fill.getLayoutParams();
         if (lp.weight == p) return;
         lp.weight = p;

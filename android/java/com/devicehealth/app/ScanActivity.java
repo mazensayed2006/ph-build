@@ -46,7 +46,7 @@ public class ScanActivity extends Activity {
         return getResources().getColor(id, getTheme());
     }
 
-    private int dp(int v) {
+    private int dp(float v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 

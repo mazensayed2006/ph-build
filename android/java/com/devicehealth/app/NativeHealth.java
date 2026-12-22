@@ -234,7 +234,7 @@ final class NativeHealth {
             else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) r.net = NET_CELL;
             else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) r.net = NET_WIFI;
             else return;
-            int kbps = nc.linkDownstreamBandwidthKbps();
+            int kbps = nc.getLinkDownstreamBandwidthKbps();
             if (kbps > 0) r.downKbps = kbps;
         } catch (Throwable ignored) {
         }

@@ -417,9 +417,6 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
   }
 
   @Override
-  /* Calls were removed on purpose with the call stack. */
-
-  @Override
   public @NonNull PendingRetryReceiptManager providePendingRetryReceiptManager() {
     return new PendingRetryReceiptManager(context);
   }

@@ -3493,17 +3493,11 @@ object R {
         @JvmField
         val pasteAsPlainText = com.devicehealth.app.R.id.pasteAsPlainText
         @JvmField
-        val payment_amount = com.devicehealth.app.R.id.payment_amount
         @JvmField
-        val payment_amount_layout = com.devicehealth.app.R.id.payment_amount_layout
         @JvmField
-        val payment_direction = com.devicehealth.app.R.id.payment_direction
         @JvmField
-        val payment_inprogress = com.devicehealth.app.R.id.payment_inprogress
         @JvmField
-        val payment_note = com.devicehealth.app.R.id.payment_note
         @JvmField
-        val payment_tombstone = com.devicehealth.app.R.id.payment_tombstone
         @JvmField
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
         @JvmField
@@ -4681,7 +4675,6 @@ object R {
         @JvmField
         val outlined_switch = com.devicehealth.app.R.layout.outlined_switch
         @JvmField
-        val payment_message_view = com.devicehealth.app.R.layout.payment_message_view
         @JvmField
         val paypal_complete_order_payment_item = com.devicehealth.app.R.layout.paypal_complete_order_payment_item
         @JvmField

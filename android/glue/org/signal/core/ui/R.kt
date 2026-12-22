@@ -223,15 +223,37 @@ object R {
     }
     object color {
         @JvmField
+        val blue_500 = com.devicehealth.app.R.color.blue_500
+        @JvmField
         val core_grey_20 = com.devicehealth.app.R.color.core_grey_20
+        @JvmField
+        val core_grey_25 = com.devicehealth.app.R.color.core_grey_25
         @JvmField
         val core_grey_45 = com.devicehealth.app.R.color.core_grey_45
         @JvmField
         val core_grey_60 = com.devicehealth.app.R.color.core_grey_60
         @JvmField
+        val core_grey_95 = com.devicehealth.app.R.color.core_grey_95
+        @JvmField
+        val core_red = com.devicehealth.app.R.color.core_red
+        @JvmField
+        val core_red_shade = com.devicehealth.app.R.color.core_red_shade
+        @JvmField
         val core_ultramarine = com.devicehealth.app.R.color.core_ultramarine
         @JvmField
         val core_ultramarine_33 = com.devicehealth.app.R.color.core_ultramarine_33
+        @JvmField
+        val core_white = com.devicehealth.app.R.color.core_white
+        @JvmField
+        val cyan_500 = com.devicehealth.app.R.color.cyan_500
+        @JvmField
+        val green_500 = com.devicehealth.app.R.color.green_500
+        @JvmField
+        val pink_500 = com.devicehealth.app.R.color.pink_500
+        @JvmField
+        val red_500 = com.devicehealth.app.R.color.red_500
+        @JvmField
+        val signal_accent_primary = com.devicehealth.app.R.color.signal_accent_primary
         @JvmField
         val signal_colorBackground = com.devicehealth.app.R.color.signal_colorBackground
         @JvmField
@@ -245,49 +267,9 @@ object R {
         @JvmField
         val signal_colorNeutralVariantInverse = com.devicehealth.app.R.color.signal_colorNeutralVariantInverse
         @JvmField
-        val signal_colorOutline = com.devicehealth.app.R.color.signal_colorOutline
-        @JvmField
-        val signal_colorPrimary = com.devicehealth.app.R.color.signal_colorPrimary
-        @JvmField
-        val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
-        @JvmField
-        val signal_colorSurface2 = com.devicehealth.app.R.color.signal_colorSurface2
-        @JvmField
-        val signal_colorSurface5 = com.devicehealth.app.R.color.signal_colorSurface5
-        @JvmField
-        val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
-        @JvmField
-        val signal_light_colorNeutralInverse = com.devicehealth.app.R.color.signal_light_colorNeutralInverse
-        @JvmField
-        val signal_light_colorOnSurface = com.devicehealth.app.R.color.signal_light_colorOnSurface
-        @JvmField
-        val blue_500 = com.devicehealth.app.R.color.blue_500
-        @JvmField
-        val core_grey_25 = com.devicehealth.app.R.color.core_grey_25
-        @JvmField
-        val cyan_500 = com.devicehealth.app.R.color.cyan_500
-        @JvmField
-        val green_500 = com.devicehealth.app.R.color.green_500
-        @JvmField
-        val pink_500 = com.devicehealth.app.R.color.pink_500
-        @JvmField
-        val red_500 = com.devicehealth.app.R.color.red_500
-        @JvmField
-        val signal_colorSurface = com.devicehealth.app.R.color.signal_colorSurface
-        @JvmField
-        val signal_colorTransparent2 = com.devicehealth.app.R.color.signal_colorTransparent2
-        @JvmField
-        val signal_colorTransparentInverse4 = com.devicehealth.app.R.color.signal_colorTransparentInverse4
-        @JvmField
-        val yellow_500 = com.devicehealth.app.R.color.yellow_500
-        @JvmField
-        val core_grey_95 = com.devicehealth.app.R.color.core_grey_95
-        @JvmField
-        val core_white = com.devicehealth.app.R.color.core_white
-        @JvmField
-        val signal_accent_primary = com.devicehealth.app.R.color.signal_accent_primary
-        @JvmField
         val signal_colorOnCustom = com.devicehealth.app.R.color.signal_colorOnCustom
+        @JvmField
+        val signal_colorOnPrimary = com.devicehealth.app.R.color.signal_colorOnPrimary
         @JvmField
         val signal_colorOnPrimaryContainer = com.devicehealth.app.R.color.signal_colorOnPrimaryContainer
         @JvmField
@@ -297,13 +279,42 @@ object R {
         @JvmField
         val signal_colorOnSurfaceVariant1 = com.devicehealth.app.R.color.signal_colorOnSurfaceVariant1
         @JvmField
+        val signal_colorOutline = com.devicehealth.app.R.color.signal_colorOutline
+        @JvmField
         val signal_colorOutline_38 = com.devicehealth.app.R.color.signal_colorOutline_38
+        @JvmField
+        val signal_colorPrimary = com.devicehealth.app.R.color.signal_colorPrimary
+        @JvmField
+        val signal_colorSurface = com.devicehealth.app.R.color.signal_colorSurface
+        @JvmField
+        val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
+        @JvmField
+        val signal_colorSurface2 = com.devicehealth.app.R.color.signal_colorSurface2
+        @JvmField
+        val signal_colorSurface5 = com.devicehealth.app.R.color.signal_colorSurface5
         @JvmField
         val signal_colorSurfaceVariant = com.devicehealth.app.R.color.signal_colorSurfaceVariant
         @JvmField
+        val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
+        @JvmField
+        val signal_colorTransparent2 = com.devicehealth.app.R.color.signal_colorTransparent2
+        @JvmField
+        val signal_colorTransparentInverse4 = com.devicehealth.app.R.color.signal_colorTransparentInverse4
+        @JvmField
+        val signal_light_colorNeutralInverse = com.devicehealth.app.R.color.signal_light_colorNeutralInverse
+        @JvmField
         val signal_light_colorOnPrimary = com.devicehealth.app.R.color.signal_light_colorOnPrimary
         @JvmField
+        val signal_light_colorOnSurface = com.devicehealth.app.R.color.signal_light_colorOnSurface
+        @JvmField
         val signal_light_colorPrimary = com.devicehealth.app.R.color.signal_light_colorPrimary
+        @JvmField
+        val signal_light_colorSecondary = com.devicehealth.app.R.color.signal_light_colorSecondary
+        @JvmField
+        val signal_light_colorTransparent2 = com.devicehealth.app.R.color.signal_light_colorTransparent2
+        @JvmField
+        val yellow_500 = com.devicehealth.app.R.color.yellow_500
+
     }
     object dimen {
         @JvmField
@@ -3539,17 +3550,11 @@ object R {
         @JvmField
         val pasteAsPlainText = com.devicehealth.app.R.id.pasteAsPlainText
         @JvmField
-        val payment_amount = com.devicehealth.app.R.id.payment_amount
         @JvmField
-        val payment_amount_layout = com.devicehealth.app.R.id.payment_amount_layout
         @JvmField
-        val payment_direction = com.devicehealth.app.R.id.payment_direction
         @JvmField
-        val payment_inprogress = com.devicehealth.app.R.id.payment_inprogress
         @JvmField
-        val payment_note = com.devicehealth.app.R.id.payment_note
         @JvmField
-        val payment_tombstone = com.devicehealth.app.R.id.payment_tombstone
         @JvmField
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
         @JvmField
@@ -4727,7 +4732,6 @@ object R {
         @JvmField
         val outlined_switch = com.devicehealth.app.R.layout.outlined_switch
         @JvmField
-        val payment_message_view = com.devicehealth.app.R.layout.payment_message_view
         @JvmField
         val paypal_complete_order_payment_item = com.devicehealth.app.R.layout.paypal_complete_order_payment_item
         @JvmField

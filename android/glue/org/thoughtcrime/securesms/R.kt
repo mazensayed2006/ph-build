@@ -333,6 +333,14 @@ object R {
         @JvmField
         val conversation_ultramarine_tint = com.devicehealth.app.R.color.conversation_ultramarine_tint
         @JvmField
+        val conversation_update_item_button_background_normal = com.devicehealth.app.R.color.conversation_update_item_button_background_normal
+        @JvmField
+        val conversation_update_item_button_background_wallpaper = com.devicehealth.app.R.color.conversation_update_item_button_background_wallpaper
+        @JvmField
+        val conversation_update_item_button_text_color_normal = com.devicehealth.app.R.color.conversation_update_item_button_text_color_normal
+        @JvmField
+        val conversation_update_item_button_text_color_wallpaper = com.devicehealth.app.R.color.conversation_update_item_button_text_color_wallpaper
+        @JvmField
         val conversation_vermillion = com.devicehealth.app.R.color.conversation_vermillion
         @JvmField
         val conversation_vermillion_shade = com.devicehealth.app.R.color.conversation_vermillion_shade
@@ -542,14 +550,7 @@ object R {
         val wallpaper_bubble_color = com.devicehealth.app.R.color.wallpaper_bubble_color
         @JvmField
         val wallpaper_compose_background = com.devicehealth.app.R.color.wallpaper_compose_background
-        @JvmField
-        val conversation_update_item_button_background_normal = com.devicehealth.app.R.color.conversation_update_item_button_background_normal
-        @JvmField
-        val conversation_update_item_button_background_wallpaper = com.devicehealth.app.R.color.conversation_update_item_button_background_wallpaper
-        @JvmField
-        val conversation_update_item_button_text_color_normal = com.devicehealth.app.R.color.conversation_update_item_button_text_color_normal
-        @JvmField
-        val conversation_update_item_button_text_color_wallpaper = com.devicehealth.app.R.color.conversation_update_item_button_text_color_wallpaper
+
     }
     object dimen {
         @JvmField
@@ -3889,17 +3890,11 @@ object R {
         @JvmField
         val pasteAsPlainText = com.devicehealth.app.R.id.pasteAsPlainText
         @JvmField
-        val payment_amount = com.devicehealth.app.R.id.payment_amount
         @JvmField
-        val payment_amount_layout = com.devicehealth.app.R.id.payment_amount_layout
         @JvmField
-        val payment_direction = com.devicehealth.app.R.id.payment_direction
         @JvmField
-        val payment_inprogress = com.devicehealth.app.R.id.payment_inprogress
         @JvmField
-        val payment_note = com.devicehealth.app.R.id.payment_note
         @JvmField
-        val payment_tombstone = com.devicehealth.app.R.id.payment_tombstone
         @JvmField
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
         @JvmField
@@ -5115,7 +5110,6 @@ object R {
         @JvmField
         val outlined_switch = com.devicehealth.app.R.layout.outlined_switch
         @JvmField
-        val payment_message_view = com.devicehealth.app.R.layout.payment_message_view
         @JvmField
         val paypal_complete_order_payment_item = com.devicehealth.app.R.layout.paypal_complete_order_payment_item
         @JvmField
