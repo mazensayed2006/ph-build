@@ -673,6 +673,44 @@
        solids, then nine gradients, and the custom slot last. Under the grid sits the wallpaper,
        which in their model is only ever one of three things: a single colour, a gradient, or a
        picture off the phone. Nothing here is drawn by us. -->
+  <!-- ============ CUSTOM CHAT COLOUR: their creator ============
+       Two tabs, exactly as their CustomChatColorPagerAdapter: the first page is one colour, the
+       second is a gradient. Each page carries the four-bubble preview card, then hue and
+       saturation, then the Save pill. -->
+  <section id="scrCustomColor" class="screen hidden">
+    <header class="ccbar">
+      <button class="iconbtn" id="cxBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <div class="cctitle">لون الدردشة</div>
+    </header>
+    <div class="cxtabs" id="cxTabs">
+      <button class="cxtab on" data-t="single">لون واحد</button>
+      <button class="cxtab" data-t="grad">تدرّج</button>
+    </div>
+    <div class="cxbody">
+      <div class="cxcard"><div class="ccprev cxprev" id="cxPrev">
+        <div class="ccbub in">إزيك، وصلت؟</div>
+        <div class="ccbub out" id="cxBubOut">وصلت، الحمد لله</div>
+        <div class="ccbub in">تمام، أشوفك بكرة</div>
+        <div class="ccbub out" id="cxBubOut2">بكرة إن شاء الله</div>
+      </div></div>
+      <div class="cxstop" id="cxStop1">
+        <div class="cxlabel">درجة اللون</div>
+        <input class="cxrange" id="cxHue1" type="range" min="0" max="360" value="214">
+        <div class="cxlabel">التشبّع</div>
+        <input class="cxrange" id="cxSat1" type="range" min="0" max="100" value="88">
+      </div>
+      <div class="cxstop hidden" id="cxStop2">
+        <div class="cxlabel">درجة اللون (التانية)</div>
+        <input class="cxrange" id="cxHue2" type="range" min="0" max="360" value="280">
+        <div class="cxlabel">التشبّع (التانية)</div>
+        <input class="cxrange" id="cxSat2" type="range" min="0" max="100" value="70">
+      </div>
+      <button class="cxsave" id="cxSave">حفظ</button>
+    </div>
+  </section>
+
   <section id="scrChatColor" class="screen hidden">
     <header class="ccbar">
       <button class="iconbtn" id="ccBack" aria-label="رجوع">

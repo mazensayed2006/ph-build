@@ -1273,7 +1273,7 @@ try {
   document.querySelectorAll('.sheet').forEach(el => sheetObs.observe(el, {attributes: true, attributeFilter: ['class']}));
 } catch(e){}
 
-const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile', dash:'#scrDash', chatcolor:'#scrChatColor' };
+const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile', dash:'#scrDash', chatcolor:'#scrChatColor', customcolor:'#scrCustomColor' };
 /* a real back stack: Profile -> the chat it came from -> the health screen -> out of the app */
 const navStack = [];
 let navSilent = false;
@@ -10707,14 +10707,23 @@ function ccGet(){
   try {
     const v = JSON.parse(localStorage.getItem('ph_cc') || 'null');
     if(v && v.k === 'grad' && ccGrad(v.id)) return v;
+    if(v && v.k === 'grad' && Array.isArray(v.stops) && v.stops.length >= 2
+       && v.stops.every(x => /^#[0-9a-f]{6}$/i.test(String(x)))) return v;
     if(v && v.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(v.v || ''))) return v;
   } catch(e){}
   return { k: 'auto' };
 }
+function ccGradCss(c){
+  if(c.k !== 'grad') return '';
+  const g = ccGrad(c.id);
+  if(g) return ccCss(g);
+  if(Array.isArray(c.stops)) return 'linear-gradient(' + (c.rot || 180) + 'deg,' + c.stops.join(',') + ')';
+  return '';
+}
 function ccHex(){
   const c = ccGet();
   if(c.k === 'solid') return c.v;
-  if(c.k === 'grad'){ const g = ccGrad(c.id); return g ? g[2][0] : ''; }
+  if(c.k === 'grad'){ const g = ccGrad(c.id); return g ? g[2][0] : (c.stops ? c.stops[0] : ''); }
   return '';
 }
 function ccApply(){
@@ -10756,7 +10765,7 @@ function ccPaint(){
   const c = ccGet();
   const out = $('#ccBubOut');
   if(out){
-    if(c.k === 'grad'){ const g = ccGrad(c.id); out.style.background = g ? ccCss(g) : ''; }
+    if(c.k === 'grad'){ out.style.background = ccGradCss(c); }
     else { out.style.background = ccHex() || ''; }
   }
   document.querySelectorAll('#ccGrid .cccw').forEach(el => {
@@ -10786,7 +10795,7 @@ function ccBuild(){
     if(b.dataset.k === 'auto') return ccSet({k:'auto'});
     if(b.dataset.k === 'solid') return ccSet({k:'solid', v: b.dataset.v});
     if(b.dataset.k === 'grad') return ccSet({k:'grad', id: b.dataset.v});
-    if(b.dataset.k === 'custom') return toast('اللون المخصص لسه مش في التطبيق');
+    if(b.dataset.k === 'custom') return openCustomColor();
   }));
 }
 
@@ -10847,6 +10856,59 @@ function ccWallBuild(){
     if(b.dataset.k === 'image'){ const f = $('#ccFile'); if(f) f.click(); }
   }));
 }
+/* ---------- their custom colour creator ---------- */
+/* Two pages, like CustomChatColorPagerAdapter: one colour, then a gradient. Hue and saturation are
+   the two controls their page carries (custom_chat_color_creator_fragment_page.xml), and Save is
+   the pill in the corner. */
+function hslHex(h, s){
+  const a = s / 100;
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const c = 1 - Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    const v = 1 - a * c;
+    return Math.round(255 * v).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+let cxTab = 'single';
+function cxColour(){
+  const h = parseInt(($('#cxHue1') || {}).value || '214', 10);
+  const sa = parseInt(($('#cxSat1') || {}).value || '88', 10);
+  const h2 = parseInt(($('#cxHue2') || {}).value || '280', 10);
+  const sa2 = parseInt(($('#cxSat2') || {}).value || '70', 10);
+  return { single: hslHex(h, sa), grad: [hslHex(h, sa), hslHex(h2, sa2)] };
+}
+function cxPaint(){
+  const c = cxColour();
+  const a = $('#cxBubOut'), b = $('#cxBubOut2');
+  if(a) a.style.background = cxTab === 'grad' ? 'linear-gradient(135deg,' + c.grad[0] + ',' + c.grad[1] + ')' : c.single;
+  if(b) b.style.background = c.single;
+  document.querySelectorAll('#cxTabs .cxtab').forEach(t => t.classList.toggle('on', t.dataset.t === cxTab));
+  const s2 = $('#cxStop2'); if(s2) s2.classList.toggle('hidden', cxTab !== 'grad');
+}
+function openCustomColor(){
+  cxPaint();
+  show('customcolor');
+}
+window.__phCustomColor = openCustomColor;
+$('#cxBack') && $('#cxBack').addEventListener('click', () => { show('chatcolor'); });
+$('#cxTabs') && $('#cxTabs').addEventListener('click', e => {
+  const t = e.target.closest('.cxtab'); if(!t) return;
+  cxTab = t.dataset.t === 'grad' ? 'grad' : 'single';
+  cxPaint();
+});
+['cxHue1','cxSat1','cxHue2','cxSat2'].forEach(id => {
+  const el = $('#' + id);
+  if(el) el.addEventListener('input', cxPaint);
+});
+$('#cxSave') && $('#cxSave').addEventListener('click', () => {
+  const c = cxColour();
+  if(cxTab === 'grad') ccSet({k:'grad', stops: c.grad, rot: 180});
+  else ccSet({k:'solid', v: c.single});
+  show('chatcolor');
+  toast('تم حفظ اللون');
+});
+
 function openChatColor(){
   ccBuild(); ccWallBuild(); ccPaint(); wallApply();
   show('chatcolor');
