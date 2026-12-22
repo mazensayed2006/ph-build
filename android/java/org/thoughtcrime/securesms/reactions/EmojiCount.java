@@ -12,7 +12,9 @@ public class EmojiCount {
 
   public EmojiCount(Object... args) { }
 
-  public Object getCount() { return null; }
+  public String getBaseEmoji() { return ""; }
 
-  public Object getDisplayEmoji() { return null; }
+  public int getCount() { return 0; }
+
+  public String getDisplayEmoji() { return ""; }
 }
