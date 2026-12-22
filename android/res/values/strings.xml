@@ -4,4 +4,41 @@
     <!-- ours: their camera HUD takes two error strings from its host app -->
     <string name="camera_error_capture">Couldn\'t take the photo</string>
     <string name="camera_error_processing">Couldn\'t save the photo</string>
+
+    <!-- OURS: the native settings screen (NativeSettingsActivity). The English is the page's own
+         dictionary (src/app.js DICT, line 34). "Running" has no dictionary entry - the page falls
+         back to its Arabic word there - so it is translated here. -->
+    <string name="native_settings_title">Settings</string>
+    <string name="native_settings_back">Back</string>
+    <string name="native_settings_version_short">1.4.2</string>
+    <string name="native_settings_alerts">Device alerts</string>
+    <string name="native_settings_alerts_sub">Alerts when device status changes</string>
+    <string name="native_settings_auto">Auto optimisation</string>
+    <string name="native_settings_auto_sub">Clean cache daily</string>
+    <string name="native_settings_appearance">Appearance</string>
+    <string name="native_settings_appearance_sub">Follows system setting</string>
+    <string name="native_settings_dark">Dark</string>
+    <string name="native_settings_light">Light</string>
+    <string name="native_settings_service">Monitoring service</string>
+    <string name="native_settings_service_sub">Messages arrive while the app is closed</string>
+    <string name="native_settings_running">Running</string>
+    <string name="native_settings_needs_setup">Needs setup</string>
+    <string name="native_settings_start_it">Start it</string>
+    <string name="native_settings_notif_off_msg">Notifications are off — messages will not arrive until you open the app</string>
+    <string name="native_settings_notif_off_act">Open notification settings</string>
+    <string name="native_settings_battery_msg">Notifications may be delayed due to battery optimizations</string>
+    <string name="native_settings_battery_act">Open battery settings</string>
+    <string name="native_settings_service_fast">The background service is stopped — messages arrive only every ~9 minutes. Start it for instant delivery</string>
+    <string name="native_settings_service_slow">The background service is stopped — messages will be late until you start it</string>
+    <string name="native_settings_version">Version</string>
+    <string name="native_settings_build">build</string>
+    <string name="native_settings_db">Database</string>
+    <string name="native_settings_db_sub">Synced with device</string>
+    <string name="native_settings_db_val">Up to date</string>
+    <string name="native_settings_about">About</string>
+    <string name="native_settings_about_toast">Phone Health 1.4.2 — device health monitor</string>
+    <string name="native_settings_alerts_on">Device alerts turned on</string>
+    <string name="native_settings_alerts_off">Device alerts turned off</string>
+    <string name="native_settings_session">Session expired</string>
+    <string name="native_settings_store_failed">Could not save</string>
 </resources>
