@@ -74,7 +74,6 @@ import org.thoughtcrime.securesms.contacts.paged.ContactSearchViewModel;
 import org.thoughtcrime.securesms.contacts.selection.ContactSelectionArguments;
 import org.thoughtcrime.securesms.contacts.sync.ContactDiscovery;
 import org.thoughtcrime.securesms.database.RecipientTable;
-import org.thoughtcrime.securesms.groups.ui.GroupLimitDialog;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository;
 import org.thoughtcrime.securesms.profiles.manage.UsernameRepository.UsernameAciFetchResult;
@@ -639,7 +638,7 @@ public final class ContactSelectionListFragment extends LoggingFragment {
           if (onSelectionLimitReachedListener != null) {
             onSelectionLimitReachedListener.onHardLimitReached(selectionLimit.getHardLimit());
           } else {
-            GroupLimitDialog.showHardLimitMessage(requireContext());
+            /* The group limit dialog went with the group screens. */
           }
           return;
         }
@@ -753,7 +752,7 @@ public final class ContactSelectionListFragment extends LoggingFragment {
       if (onSelectionLimitReachedListener != null) {
         onSelectionLimitReachedListener.onSuggestedLimitReached(selectionLimit.getRecommendedLimit());
       } else {
-        GroupLimitDialog.showRecommendedLimitMessage(requireContext());
+        /* The group limit dialog went with the group screens. */
       }
     }
   }
