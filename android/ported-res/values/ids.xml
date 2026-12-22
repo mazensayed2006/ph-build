@@ -707,4 +707,8 @@
     <item name="toolbar_shadow" type="id" />
     <item name="unverified_text" type="id" />
     <item name="upgrade_to_improved_backups_card" type="id" />
+    <item name="myStorySettings" type="id" />
+    <item name="createStoryViewerSelection" type="id" />
+    <item name="privateStorySettings" type="id" />
+    <item name="storiesPrivacySettingsFragment" type="id" />
 </resources>
