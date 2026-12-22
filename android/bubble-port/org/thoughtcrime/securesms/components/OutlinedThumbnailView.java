@@ -19,4 +19,6 @@ public class OutlinedThumbnailView extends ThumbnailView {
   public OutlinedThumbnailView(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs, defStyleAttr); }
 
   @Override protected void onDraw(Canvas canvas) { super.onDraw(canvas); }
+
+  public Object setOutlineEnabled(boolean a0) { return null; }
 }

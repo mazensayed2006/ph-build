@@ -18,4 +18,20 @@ public class ConversationItemThumbnail extends ThumbnailView {
 
   /** Four corner radii, in the order their caller expects: top-left, top-right, bottom-right, bottom-left. */
   public float[] getCorners() { return new float[4]; }
+
+  public Object getFooter() { return null; }
+
+  public Object getSurfaceHost() { return null; }
+
+  public Object hideThumbnailView() { return null; }
+
+  public Object setBorderless(boolean a0) { return null; }
+
+  public Object setConversationColor(int a0) { return null; }
+
+  public Object setCorners(int a0, int a1, int a2, int a3) { return null; }
+
+  public Object showShade(boolean a0) { return null; }
+
+  public Object showThumbnailView() { return null; }
 }
