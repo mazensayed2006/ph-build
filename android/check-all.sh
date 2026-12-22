@@ -1,20 +1,43 @@
 #!/usr/bin/env bash
-# Everything that has to be true before a push to this repo. Four failures have each cost a
-# four-minute CI run: a duplicate resource, a class declared in two layers, a forwarder with no
-# resource, and a resource with no forwarder. None of them takes a second to check.
+# Everything that has to be true before a push to this repo. Each of these has cost a four-minute CI
+# run at least once: a duplicate resource, a class declared in two layers, a forwarder with no
+# resource, a resource with no forwarder, and a navigation destination naming a class that does not
+# exist. None of them takes a second to check.
+#
+# Runs from any working directory: every path is resolved against this script's own location.
 set -u
-cd "$(dirname "$0")" || exit 1
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$HERE" || exit 1
 fail=0
+
+need() {
+  if [ ! -f "$HERE/$1" ]; then
+    echo "MISSING $1 in $HERE"
+    echo "  This checkout is sparse: the guard scripts are in the repository but not on disk."
+    echo "  Run: git sparse-checkout disable   (or add android/ to the sparse set), then retry."
+    exit 2
+  fi
+}
+
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py; do
+  need "$f"
+done
+
 run() {
   echo "--- $*"
   "$@" || fail=1
 }
-python3 add-r-forwarders.py --apply >/tmp/arf.log 2>&1 || { echo "add-r-forwarders failed"; cat /tmp/arf.log; fail=1; }
+
+python3 "$HERE/add-r-forwarders.py" --apply >/tmp/arf.log 2>&1 || { echo "add-r-forwarders failed"; cat /tmp/arf.log; fail=1; }
 grep -q '^0 total' /tmp/arf.log || { echo "forwarders added; review them:"; cat /tmp/arf.log; }
-run python3 prune-r-forwarders.py glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/org/signal/appsettings/R.kt glue/org/signal/mediakeyboard/R.kt glue/org/signal/mediasend/R.kt glue/org/signal/mediaviewer/R.kt glue/org/signal/registration/R.kt glue/org/signal/signallogin/R.kt --apply
-run python3 check-nav-destinations.py
-run python3 check-res-dups.py
-run python3 check-dup-classes.py
+
+R_FILES="glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/org/signal/appsettings/R.kt glue/org/signal/mediakeyboard/R.kt glue/org/signal/mediasend/R.kt glue/org/signal/mediaviewer/R.kt glue/org/signal/registration/R.kt glue/org/signal/signallogin/R.kt"
+
+run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
+run python3 "$HERE/check-nav-destinations.py"
+run python3 "$HERE/check-res-dups.py"
+run python3 "$HERE/check-dup-classes.py"
+
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
   exit 1
