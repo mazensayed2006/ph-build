@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.logging.Log;
 import org.signal.remoteconfig.RemoteConfig;
-import com.devicehealth.app.BuildConfig;
+import org.thoughtcrime.securesms.BuildConfig;
 import com.devicehealth.app.R;
 import org.thoughtcrime.securesms.database.RecipientTable;
 import org.thoughtcrime.securesms.database.RecipientTable.VibrateState;

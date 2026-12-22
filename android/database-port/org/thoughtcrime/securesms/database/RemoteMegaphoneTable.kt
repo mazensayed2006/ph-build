@@ -17,7 +17,7 @@ import org.signal.core.util.requireInt
 import org.signal.core.util.requireLong
 import org.signal.core.util.requireNonNullString
 import org.signal.core.util.requireString
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.database.model.RemoteMegaphoneRecord
 import java.util.concurrent.TimeUnit
 

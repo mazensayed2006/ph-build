@@ -10,7 +10,7 @@ import org.signal.core.util.ThreadUtil
 import org.signal.core.util.UuidUtil
 import org.signal.core.util.logging.Log
 import org.signal.storage.keyvalue.PlainTextKeyValueStore
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.RemoteMegaphoneTable

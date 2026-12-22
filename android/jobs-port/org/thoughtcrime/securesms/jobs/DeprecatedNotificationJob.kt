@@ -11,7 +11,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import org.signal.core.util.ServiceUtil
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobmanager.Job

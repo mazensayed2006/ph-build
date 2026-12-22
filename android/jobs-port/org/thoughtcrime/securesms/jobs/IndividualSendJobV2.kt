@@ -22,7 +22,7 @@ import org.signal.network.service.MessageService
 import org.signal.network.service.SendRequest
 import org.signal.network.service.SentTranscripts
 import org.signal.remoteconfig.RemoteConfig
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.attachments.Attachment
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.crypto.SealedSenderAccessUtil
