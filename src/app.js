@@ -904,6 +904,9 @@ function paintDash(){
   })();
 }
 function openDash(){
+  /* the dashboard reads the account and the other phone, so it asks the session who is looking
+     instead of trusting the row that opened it: a non-owner gets a word, not the screen. */
+  if(!(state.me && state.me.isOwner)){ toast(L('الداشبورد للمالك بس','The dashboard is for the owner')); return; }
   try { show('dash'); paintDash(); } catch(e){}
 }
 window.__phDash = openDash;      /* the test hook: a screenshot harness opens the screen with it */
@@ -1818,7 +1821,7 @@ function renderHealth(h){
   setW('#cpuBar', h.cpuPct + '%');
   setTxt('#cpuSub', L('الحمل ','Load ') + h.cpuPct + L('٪','%'));
 
-  setTxt('#tmpVal', h.temp + '\u2066°C\u2069');
+  setTxt('#tmpVal', h.temp + '°C');
   setW('#tmpBar', clamp((h.temp - 25) / 25 * 100, 5, 100) + '%');
   setTxt('#tmpSub', h.temp < 38 ? L('ضمن المعدل الطبيعي','Within normal range') : L('مرتفعة قليلًا','Slightly high'));
 
