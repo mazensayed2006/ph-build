@@ -2013,6 +2013,20 @@ object R {
         val message_quotes_bottom_sheet = com.devicehealth.app.R.layout.message_quotes_bottom_sheet
         val pinned_messages_bottom_sheet = com.devicehealth.app.R.layout.pinned_messages_bottom_sheet
     }
+    object array {
+      val ConversationFragment__pinned_for_labels = com.devicehealth.app.R.array.ConversationFragment__pinned_for_labels
+      val ConversationFragment__pinned_for_values = com.devicehealth.app.R.array.ConversationFragment__pinned_for_values
+      val HelpFragment__categories_6 = com.devicehealth.app.R.array.HelpFragment__categories_6
+      val MediaOverviewActivity_Sort_by = com.devicehealth.app.R.array.MediaOverviewActivity_Sort_by
+      val PlaybackSpeedToggleTextView__speed_labels = com.devicehealth.app.R.array.PlaybackSpeedToggleTextView__speed_labels
+      val PlaybackSpeedToggleTextView__speeds = com.devicehealth.app.R.array.PlaybackSpeedToggleTextView__speeds
+      val pref_media_download_mobile_data_default = com.devicehealth.app.R.array.pref_media_download_mobile_data_default
+      val pref_media_download_roaming_default = com.devicehealth.app.R.array.pref_media_download_roaming_default
+      val pref_media_download_wifi_default = com.devicehealth.app.R.array.pref_media_download_wifi_default
+      val pref_message_font_quote_size_values = com.devicehealth.app.R.array.pref_message_font_quote_size_values
+      val recipient_vibrate_entries = com.devicehealth.app.R.array.recipient_vibrate_entries
+    }
+
     object raw {
         val lottie_15s_skip_back = com.devicehealth.app.R.raw.lottie_15s_skip_back
         val lottie_15s_skip_forward = com.devicehealth.app.R.raw.lottie_15s_skip_forward
