@@ -23,6 +23,12 @@ function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const CHUNK = 2 * 1024 * 1024;
 const MAX_MEDIA = 200 * 1024 * 1024;   /* the bucket carries the big files; KV alone stops at 24 */
+/* the size refusal is written from the ceiling itself. it used to be a typed number and the two
+   places disagreed with the guard: /api/up/init said 200, /api/upload still said 24 while both
+   compared against MAX_MEDIA. a user-facing number that drifts from the check is worse than none,
+   so there is one string here and both answers use it. */
+const MAX_MEDIA_MB = Math.round(MAX_MEDIA / (1024 * 1024));
+const TOO_BIG = 'الملف أكبر من ' + MAX_MEDIA_MB + ' ميجا';
 const KV_MEDIA_MAX = 24 * 1024 * 1024;  /* the hard ceiling of a single KV value, minus a little */
 const PART_MAX = 20 * 1024 * 1024;      /* one stored piece: under the 25 MB a single KV value holds */
 
@@ -1719,7 +1725,7 @@ async function api(req, env, url){
     const size = parseInt(b.size || 0, 10);
     const type = String(b.type || 'application/octet-stream').split(';')[0];
     if(!size || size < 1) return j({error: 'ملف فارغ', code: 'empty'}, 400);
-    if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 200 ميجا', code: 'size', max: MAX_MEDIA}, 413);
+    if(size > MAX_MEDIA) return j({error: TOO_BIG, code: 'size', max: MAX_MEDIA}, 413);
 
     return j({id: Date.now().toString(36) + rndHex(6), chunk: CHUNK, size: size, type: type});
   }
@@ -1788,7 +1794,7 @@ async function api(req, env, url){
     let buf;
     try { buf = await req.arrayBuffer(); } catch(e){ dT1 = Date.now(); await dNote('read_failed', String(e && e.message), 0); return j({error: 'read failed'}, 400); }
     dT1 = Date.now();
-    if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: 'الملف أكبر من 24 ميجا'}, 413); }
+    if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: TOO_BIG, code: 'size', max: MAX_MEDIA}, 413); }
     if(!buf.byteLength){ await dNote('empty', 'cl:' + dLen, 0); return j({error: 'ملف فارغ'}, 400); }
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
     try { await mStorePut(env, key, buf, type); }
