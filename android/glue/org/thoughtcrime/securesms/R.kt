@@ -1,7 +1,7 @@
 /* OURS, not theirs. Their modules each have their own R; this app is one module, so the names
    their ported code asks of org.thoughtcrime.securesms.R are forwarded to our own R. Generated from every resource name
-   our res dirs define - values, layouts and drawables alike - so a name that exists always
-   resolves. Style names carry their dots as underscores, the way the resource compiler writes them. */
+   our res dirs define, so a name that exists always resolves. Style names carry their dots as
+   underscores, the way the resource compiler writes them. */
 package org.thoughtcrime.securesms
 
 object R {
@@ -249,10 +249,14 @@ object R {
         val ic_bg = com.devicehealth.app.R.color.ic_bg
         val media_overview_toolbar_secondary_background = com.devicehealth.app.R.color.media_overview_toolbar_secondary_background
         val media_preview_bar_background = com.devicehealth.app.R.color.media_preview_bar_background
+        val message_request_bar_acceptForeground_normal = com.devicehealth.app.R.color.message_request_bar_acceptForeground_normal
+        val message_request_bar_acceptForeground_wallpaper = com.devicehealth.app.R.color.message_request_bar_acceptForeground_wallpaper
         val message_request_bar_background_normal = com.devicehealth.app.R.color.message_request_bar_background_normal
         val message_request_bar_background_wallpaper = com.devicehealth.app.R.color.message_request_bar_background_wallpaper
         val message_request_bar_container_background_normal = com.devicehealth.app.R.color.message_request_bar_container_background_normal
         val message_request_bar_container_background_wallpaper = com.devicehealth.app.R.color.message_request_bar_container_background_wallpaper
+        val message_request_bar_denyForeground_normal = com.devicehealth.app.R.color.message_request_bar_denyForeground_normal
+        val message_request_bar_denyForeground_wallpaper = com.devicehealth.app.R.color.message_request_bar_denyForeground_wallpaper
         val notification_background_ultramarine = com.devicehealth.app.R.color.notification_background_ultramarine
         val pink_500 = com.devicehealth.app.R.color.pink_500
         val pulse_incoming_message = com.devicehealth.app.R.color.pulse_incoming_message
@@ -3126,6 +3130,18 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val AboutSheet__about = com.devicehealth.app.R.string.AboutSheet__about
+        val AboutSheet__add_group_member_label = com.devicehealth.app.R.string.AboutSheet__add_group_member_label
+        val AboutSheet__no_direct_message = com.devicehealth.app.R.string.AboutSheet__no_direct_message
+        val AboutSheet__pending_message_request = com.devicehealth.app.R.string.AboutSheet__pending_message_request
+        val AboutSheet__profile_names_are_not_verified = com.devicehealth.app.R.string.AboutSheet__profile_names_are_not_verified
+        val AboutSheet__review_requests_carefully = com.devicehealth.app.R.string.AboutSheet__review_requests_carefully
+        val AboutSheet__s_is_in_your_system_contacts = com.devicehealth.app.R.string.AboutSheet__s_is_in_your_system_contacts
+        val AboutSheet__signal_connection = com.devicehealth.app.R.string.AboutSheet__signal_connection
+        val AboutSheet__user_set_display_name_and_profile_name = com.devicehealth.app.R.string.AboutSheet__user_set_display_name_and_profile_name
+        val AboutSheet__verified = com.devicehealth.app.R.string.AboutSheet__verified
+        val AboutSheet__you = com.devicehealth.app.R.string.AboutSheet__you
+        val AboutSheet__you_have_no_groups_in_common = com.devicehealth.app.R.string.AboutSheet__you_have_no_groups_in_common
         val AccountLockedFragment__account_locked = com.devicehealth.app.R.string.AccountLockedFragment__account_locked
         val AccountLockedFragment__learn_more = com.devicehealth.app.R.string.AccountLockedFragment__learn_more
         val AccountLockedFragment__next = com.devicehealth.app.R.string.AccountLockedFragment__next
@@ -4295,9 +4311,24 @@ object R {
         val FcmFetchManager__you_may_have_messages = com.devicehealth.app.R.string.FcmFetchManager__you_may_have_messages
         val FindAccountInfoSheet__find_your_account_information = com.devicehealth.app.R.string.FindAccountInfoSheet__find_your_account_information
         val FindAccountInfoSheet__look_for_your_iban_at = com.devicehealth.app.R.string.FindAccountInfoSheet__look_for_your_iban_at
+        val FindByActivity__enter_username_description = com.devicehealth.app.R.string.FindByActivity__enter_username_description
         val FindByActivity__find_by_phone_number = com.devicehealth.app.R.string.FindByActivity__find_by_phone_number
         val FindByActivity__find_by_username = com.devicehealth.app.R.string.FindByActivity__find_by_username
+        val FindByActivity__invalid_phone_number = com.devicehealth.app.R.string.FindByActivity__invalid_phone_number
+        val FindByActivity__invalid_username = com.devicehealth.app.R.string.FindByActivity__invalid_username
+        val FindByActivity__invite = com.devicehealth.app.R.string.FindByActivity__invite
+        val FindByActivity__invite_to_signal = com.devicehealth.app.R.string.FindByActivity__invite_to_signal
+        val FindByActivity__network_error_dialog = com.devicehealth.app.R.string.FindByActivity__network_error_dialog
         val FindByActivity__next = com.devicehealth.app.R.string.FindByActivity__next
+        val FindByActivity__phone_number = com.devicehealth.app.R.string.FindByActivity__phone_number
+        val FindByActivity__qr_scan_button = com.devicehealth.app.R.string.FindByActivity__qr_scan_button
+        val FindByActivity__s_is_not_a_signal_user = com.devicehealth.app.R.string.FindByActivity__s_is_not_a_signal_user
+        val FindByActivity__s_is_not_a_signal_user_would = com.devicehealth.app.R.string.FindByActivity__s_is_not_a_signal_user_would
+        val FindByActivity__s_is_not_a_valid_phone_number = com.devicehealth.app.R.string.FindByActivity__s_is_not_a_valid_phone_number
+        val FindByActivity__s_is_not_a_valid_username = com.devicehealth.app.R.string.FindByActivity__s_is_not_a_valid_username
+        val FindByActivity__select_country_code = com.devicehealth.app.R.string.FindByActivity__select_country_code
+        val FindByActivity__username = com.devicehealth.app.R.string.FindByActivity__username
+        val FindByActivity__username_not_found = com.devicehealth.app.R.string.FindByActivity__username_not_found
         val GatewaySelectorBottomSheet__bank_transfer = com.devicehealth.app.R.string.GatewaySelectorBottomSheet__bank_transfer
         val GatewaySelectorBottomSheet__credit_or_debit_card = com.devicehealth.app.R.string.GatewaySelectorBottomSheet__credit_or_debit_card
         val GatewaySelectorBottomSheet__donate_for_a_friend = com.devicehealth.app.R.string.GatewaySelectorBottomSheet__donate_for_a_friend
@@ -5540,7 +5571,6 @@ object R {
         val RemoteBackupsSettingsFragment__backup_deleted_and_turned_off = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_deleted_and_turned_off
         val RemoteBackupsSettingsFragment__backup_details = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_details
         val RemoteBackupsSettingsFragment__backup_frequency = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_frequency
-        val RemoteBackupsSettingsFragment__backup_frequency_dialog_body = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_frequency_dialog_body
         val RemoteBackupsSettingsFragment__backup_size = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_size
         val RemoteBackupsSettingsFragment__backup_type_changed_and_subcription_deleted = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_type_changed_and_subcription_deleted
         val RemoteBackupsSettingsFragment__backup_will_be_created_overnight = com.devicehealth.app.R.string.RemoteBackupsSettingsFragment__backup_will_be_created_overnight
@@ -5711,6 +5741,7 @@ object R {
         val ScreenLockSettingsFragment__use_screen_lock = com.devicehealth.app.R.string.ScreenLockSettingsFragment__use_screen_lock
         val ScreenLockSettingsFragment__use_signal_screen_lock = com.devicehealth.app.R.string.ScreenLockSettingsFragment__use_signal_screen_lock
         val ScreenLockSettingsFragment__your_android_device = com.devicehealth.app.R.string.ScreenLockSettingsFragment__your_android_device
+        val ScribbleStickersFragment__featured_stickers = com.devicehealth.app.R.string.ScribbleStickersFragment__featured_stickers
         val SearchFragment_no_results = com.devicehealth.app.R.string.SearchFragment_no_results
         val SearchFragment_no_results_empty = com.devicehealth.app.R.string.SearchFragment_no_results_empty
         val SearchToolbar_search = com.devicehealth.app.R.string.SearchToolbar_search
