@@ -32,6 +32,11 @@ interface RecoveryServer {
   fun claimTemp(codeId: String, nowSeconds: Long): Boolean
 
   fun delete(e164: String, purpose: Purpose)
+
+  /** The newest history snapshots for an account, newest first. Empty when there is none. */
+  fun history(aci: String): List<Pair<Long, ByteArray>> = emptyList()
+
+  fun putHistory(aci: String, seq: Long, blob: ByteArray) {}
 }
 
 class RecoveryService(
@@ -197,5 +202,18 @@ class InMemoryRecoveryServer : RecoveryServer {
 
   override fun delete(e164: String, purpose: Purpose) {
     rows.removeAll { it.e164 == e164 && it.envelope.purpose == purpose }
+  }
+
+  private val history = mutableMapOf<String, MutableList<Pair<Long, ByteArray>>>()
+
+  override fun history(aci: String): List<Pair<Long, ByteArray>> =
+    history[aci].orEmpty().sortedByDescending { it.first }
+
+  override fun putHistory(aci: String, seq: Long, blob: ByteArray) {
+    val slots = history.getOrPut(aci) { mutableListOf() }
+    slots.removeAll { it.first == seq }
+    slots.add(seq to blob)
+    // the worker keeps the newest two, so a torn upload never costs the history
+    while (slots.size > 2) slots.removeAt(slots.minByOrNull { it.first }!!.let { slots.indexOf(it) })
   }
 }

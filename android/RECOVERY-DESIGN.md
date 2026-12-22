@@ -144,6 +144,35 @@ old behaviour) and simply starts without history. That is the "does not freeze" 
    the account opens with chat and media.
 5. The code dies after one claim or after the hour, whichever comes first.
 
+## 6.5 History: what makes a restore feel like a restore
+
+Identity alone brings the account back and lets the new phone read everything sent after it arrives.
+The conversation before it exists only on the old phone, so the old phone keeps a copy
+(`glue/.../recovery/RecoveryHistory.kt`):
+
+- **Every stored message is appended** to the snapshot, and a background job calls `maybeFlush` on a
+  timer (60 s in the default). Nothing waits for the screen or for a backup button.
+- **Two layers of sealing.** The snapshot is sealed with `historyKey` (AES-256-GCM, AAD =
+  `ph/history/v1|aci|seq`), and inside it each body is sealed with the conversation key and each
+  attachment key rides inside its message. So a snapshot on the server is useless without the restored
+  identity, and the media path is genuinely "the key derives from the conversation".
+- **Full snapshot per flush, not a delta.** A few kilobytes at this size; the version byte is where a
+  delta format starts if a conversation ever outgrows that.
+- **The worker keeps the newest two** snapshots per account, so a torn upload never costs the history;
+  the restore path walks them newest first and takes the first that opens.
+- **Attachment bytes are not in the snapshot.** They stay in object storage by id; the snapshot holds
+  the id, the mime, the size and the sealed key, which is exactly what the live store holds.
+
+Endpoints this adds to §4:
+
+| Verb | Path | Body / answer |
+|---|---|---|
+| `PUT` | `/v1/recovery/history` | `{aci, seq, blob}`; auth: the account password. `200 {stored:true}` |
+| `GET` | `/v1/recovery/history?aci=` | `{snapshots:[{seq,blob}]}` newest first, at most two; auth: a verified registration session |
+
+Retention: two snapshots, no expiry. They are ciphertext, and the only thing they reveal is that an
+account has history.
+
 ## 7. Revoking a device
 
 `DELETE /v1/devices/{id}` plus a password rotation on the account is the whole mechanism: the revoked
@@ -173,7 +202,7 @@ not assumed to work. It needs one run on the real phone.
 ## 9. What the test proved, and what it did not
 
 `glue/.../recovery/RecoverySelfTest.kt` is a JVM `main`, compiled with `kotlinc` 2.0.21 and run here.
-29 checks, all passing, in 1.8 s:
+39 checks, all passing, in ~1.8 s:
 
 ```
 PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)    3/3
@@ -181,9 +210,11 @@ HKDF is HKDF (RFC 5869 test case 1)                          1/1
 the written code (24 words, checksum, messy typing)          4/4
 the temporary code (alphabet, O->0, dashes)                  3/3
 device A enrols, is wiped, comes back from the passkey alone 8/8
-the same device comes back from the paper code alone         2/2   (123 ms for 600k PBKDF2)
+the same device comes back from the paper code alone         2/2   (117 ms for 600k PBKDF2)
 a wrong passkey opens nothing                                1/1
 the owner re-provisions a peer from far away                 6/6
+history comes back on a new device                           7/7
+the snapshot is written on a timer, not on demand            3/3
 an envelope cannot be re-labelled                            1/1
 ```
 
@@ -193,6 +224,14 @@ calls `restoreWithPasskey` with only the 32-byte PRF output; the identity finger
 conversation key re-derives, the message decrypts to the original Arabic text, and the attachment key
 carried in that message decrypts the 4 KiB back byte for byte. The same runs again with only the 24
 words.
+
+The history run, in order: device A stores two messages, one of them with a 2 KiB attachment whose
+key rides inside the message, and the attachment ciphertext sits in an object store by id; the
+snapshot reaches the server; a stranger account's key cannot open it; `device = null`; device B
+restores from the passkey alone; both message ids come back in order, the Arabic text decrypts, the
+attachment key comes back inside the message, and the media decrypts out of object storage byte for
+byte. A second run shows the timer: nothing is uploaded at append time or at 59 s, and the snapshot
+lands at 60 s.
 
 **What it did not prove.** No Kotlin/Android build here (no JDK toolchain in this environment): the
 recovery package compiles and runs on a plain JVM 11, but it has not been compiled inside the app
@@ -213,6 +252,7 @@ key over the message, attachment key inside it), not the app's real `AttachmentS
 | `glue/.../recovery/RecoveryCodes.kt` | the 24-word code and the 8-character code |
 | `glue/.../recovery/RecoveryWords.kt` | the 2048-word list, generated from `src/wordlist.js` |
 | `glue/.../recovery/RecoveryService.kt` | enrol, restore, owner escrow, temporary codes, server interface |
+| `glue/.../recovery/RecoveryHistory.kt` | the sealed history snapshot, the writer job and the restore path |
 | `glue/.../recovery/RecoverySelfTest.kt` | the proof above |
 | `recovery-android/.../RecoveryPasskey.kt` | the Android passkey half; outside `srcDirs`, see below |
 | `recovery-android/.../RecoveryStoreBridge.kt` | reads and writes `AccountValues`; outside `srcDirs` |
@@ -235,6 +275,8 @@ java -jar /tmp/recovery.jar
 1. The four endpoints in §4 need an owner (the worker agent), plus the rate limit and the burn rule.
 2. One run on the real phone to settle whether Android Credential Manager returns PRF in-app, or the
    Custom Tab path is the one that ships.
-3. History: `historyKey` is sealed, but nothing writes the encrypted history snapshot yet. Until it
-   does, a restore returns the account and future messages, not the old conversation.
+3. History is written and restored, but two things are still app wiring: calling `HistorySync.append`
+   where the store writes a message, and scheduling `maybeFlush` from a background job. Neither is in
+   this branch, because both touch the message store and the job manager rather than the recovery
+   package.
 4. Revoke (§7) is contract only.

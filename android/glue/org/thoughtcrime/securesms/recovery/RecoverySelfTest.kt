@@ -234,6 +234,81 @@ fun main() {
     check("an expired code is refused", expiredRefused)
   }
 
+  section("history comes back on a new device")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val prf = ByteArray(32) { 11 }
+    var device: RecoveryMaterial? = RecoveryMaterial.sample(random, "aci-hist", "+201005613470")
+    val e164 = device!!.e164
+    service.enroll(device!!, prf, PaperCode.generate(random))
+
+    val peer = "+201000000009"
+    val mediaStore = HashMap<String, ByteArray>() // the object store the worker fronts (B2)
+    val attachmentKey = ByteArray(32).also { random.nextBytes(it) }
+    val media = ByteArray(2048).also { random.nextBytes(it) }
+    mediaStore["att-1"] = gcmSeal(attachmentKey, media, random)
+
+    // the app appends on every stored message; the background job flushes on its timer
+    val sync = HistorySync(server, random, flushIntervalMillis = 0)
+    val first = HistoryRecord.create(
+      device!!, "m1", peer, 1_700_000_000, outgoing = true,
+      body = "أول رسالة، ومعاها صورة".toByteArray(Charsets.UTF_8),
+      attachments = listOf(HistoryAttachmentSeed("att-1", "image/jpeg", media.size) to attachmentKey),
+      random = random
+    )
+    val second = HistoryRecord.create(
+      device!!, "m2", peer, 1_700_000_060, outgoing = false,
+      body = "وصلت".toByteArray(Charsets.UTF_8), attachments = emptyList(), random = random
+    )
+    sync.append(device!!, first)
+    sync.append(device!!, second)
+    check("the snapshot reached the server", server.history("aci-hist").isNotEmpty(), "seq ${server.history("aci-hist").first().first}")
+
+    // a snapshot is not readable without the material: another account's key must fail
+    val stranger = RecoveryMaterial.sample(random, "aci-stranger", "+201005613471")
+    var refused = false
+    try {
+      HistorySync.restore(server, stranger)
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("another account cannot open it", refused)
+
+    device = null // the phone is gone, with its local store
+
+    val restored = service.restoreWithPasskey(e164, prf)
+    val records = HistorySync.restore(server, restored)
+    check("both messages are back", records.map { it.id } == listOf("m1", "m2"), records.map { it.id }.joinToString(","))
+    check(
+      "the old text is back",
+      String(records[0].body(restored), Charsets.UTF_8) == "أول رسالة، ومعاها صورة",
+      String(records[0].body(restored), Charsets.UTF_8)
+    )
+    check("the reply is back", String(records[1].body(restored), Charsets.UTF_8) == "وصلت")
+
+    val keyBack = records[0].attachmentKey(restored, records[0].attachments[0])
+    check("the attachment key came back inside the message", same(keyBack, attachmentKey))
+    check("the media decrypts from object storage", same(gcmOpen(keyBack, mediaStore["att-1"]!!), media), "${media.size} bytes")
+  }
+
+  section("the snapshot is written on a timer, not on demand")
+  run {
+    val server = InMemoryRecoveryServer()
+    val material = RecoveryMaterial.sample(random, "aci-timer", "+201005613472")
+    val sync = HistorySync(server, random, flushIntervalMillis = 60_000)
+    val record = HistoryRecord.create(
+      material, "t1", "+201000000009", 1_700_000_000, true, "x".toByteArray(), emptyList(), random
+    )
+
+    sync.append(material, record, nowMillis = 1_000_000)
+    check("nothing uploaded before the interval", server.history("aci-timer").isEmpty(), "buffered ${sync.size()}")
+    sync.maybeFlush(material, nowMillis = 1_000_000 + 59_000)
+    check("still nothing at 59 s", server.history("aci-timer").isEmpty())
+    sync.maybeFlush(material, nowMillis = 1_000_000 + 60_000)
+    check("uploaded at 60 s", server.history("aci-timer").size == 1)
+  }
+
   section("an envelope cannot be re-labelled")
   run {
     val server = InMemoryRecoveryServer()
