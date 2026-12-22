@@ -75,11 +75,6 @@ import org.thoughtcrime.securesms.database.model.databaseprotos.ThreadMergeEvent
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.mms.QuoteMissingState
 import org.thoughtcrime.securesms.mms.QuoteModel
-import org.thoughtcrime.securesms.payments.CryptoValueUtil
-import org.thoughtcrime.securesms.payments.Direction
-import org.thoughtcrime.securesms.payments.FailureReason
-import org.thoughtcrime.securesms.payments.State
-import org.thoughtcrime.securesms.payments.proto.PaymentMetaData
 import org.thoughtcrime.securesms.polls.Voter
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.recipients.RecipientIds
@@ -411,20 +406,7 @@ class ChatItemArchiveImporter(
       }
     }
 
-    if (this.paymentNotification != null) {
-      followUps += { messageRowId ->
-        val uuid = tryRestorePayment(this, chatRecipientId)
-        if (uuid != null) {
-          db.update(MessageTable.TABLE_NAME)
-            .values(
-              MessageTable.BODY to uuid.toString(),
-              MessageTable.TYPE to ((contentValues.getAsLong(MessageTable.TYPE) and MessageTypes.SPECIAL_TYPES_MASK.inv()) or MessageTypes.SPECIAL_TYPE_PAYMENTS_NOTIFICATION)
-            )
-            .where("${MessageTable.ID} = ?", messageRowId)
-            .run()
-        }
-      }
-    }
+    /* Payment notifications are not restored: this app has no payments. */
 
     val contactMessage = this.contactMessage
     if (contactMessage != null) {
@@ -734,7 +716,6 @@ class ChatItemArchiveImporter(
     val itemStandardMessage = this.standardMessage
     val itemRemoteDeletedMessage = this.remoteDeletedMessage
     val itemUpdateMessage = this.updateMessage
-    val itemPaymentNotification = this.paymentNotification
     val itemGiftBadge = this.giftBadge
     val itemViewOnceMessage = this.viewOnceMessage
     val itemDirectStoryReplyMessage = this.directStoryReplyMessage
@@ -743,7 +724,7 @@ class ChatItemArchiveImporter(
       itemStandardMessage != null -> contentValues.addStandardMessage(itemStandardMessage)
       itemRemoteDeletedMessage != null -> contentValues.put(MessageTable.DELETED_BY, fromRecipientId.toLong())
       itemUpdateMessage != null -> contentValues.addUpdateMessage(itemUpdateMessage, fromRecipientId, toRecipientId, chatRecipientId)
-      itemPaymentNotification != null -> contentValues.addPaymentNotification(this, chatRecipientId)
+      /* Payment notifications are not part of this app. */
       itemGiftBadge != null -> contentValues.addGiftBadge(itemGiftBadge)
       itemViewOnceMessage != null -> contentValues.addViewOnce(itemViewOnceMessage)
       itemDirectStoryReplyMessage != null -> contentValues.addDirectStoryReply(itemDirectStoryReplyMessage, toRecipientId)
@@ -753,37 +734,6 @@ class ChatItemArchiveImporter(
     return contentValues
   }
 
-  private fun tryRestorePayment(chatItem: ChatItem, chatRecipientId: RecipientId): UUID? {
-    val paymentNotification = chatItem.paymentNotification!!
-
-    val amount = paymentNotification.amountMob?.tryParseMoney() ?: return null
-    val fee = paymentNotification.feeMob?.tryParseMoney() ?: return null
-
-    if (paymentNotification.transactionDetails?.failedTransaction != null) {
-      return null
-    }
-
-    val transaction = paymentNotification.transactionDetails?.transaction
-
-    val mobileCoinIdentification = transaction?.mobileCoinIdentification?.toLocal() ?: return null
-
-    return SignalDatabase.payments.restoreFromBackup(
-      chatRecipientId,
-      transaction.timestamp ?: 0,
-      transaction.blockIndex ?: 0,
-      transaction.blockTimestamp ?: 0,
-      paymentNotification.note ?: "",
-      if (chatItem.outgoing != null) Direction.SENT else Direction.RECEIVED,
-      transaction.status.toLocalStatus(),
-      amount,
-      fee,
-      transaction.transaction?.toByteArray(),
-      transaction.receipt?.toByteArray(),
-      mobileCoinIdentification,
-      chatItem.incoming?.read ?: true,
-      null
-    )
-  }
 
   private fun ChatItem.toReactionContentValues(messageId: Long): List<ContentValues> {
     val reactions: List<Reaction> = this.standardMessage?.reactions
@@ -1024,83 +974,14 @@ class ChatItemArchiveImporter(
    *
    * Note we add a tombstone first, then post insertion update it to a proper notification
    */
-  private fun ContentValues.addPaymentNotification(chatItem: ChatItem, chatRecipientId: RecipientId) {
-    val paymentNotification = chatItem.paymentNotification!!
-    if (paymentNotification.amountMob.isNullOrEmpty()) {
-      this.addPaymentTombstoneNoAmount()
-      return
-    }
-    val amount = paymentNotification.amountMob?.tryParseMoney() ?: return this.addPaymentTombstoneNoAmount()
-    val fee = paymentNotification.feeMob?.tryParseMoney() ?: return this.addPaymentTombstoneNoAmount()
 
-    if (paymentNotification.transactionDetails?.failedTransaction != null) {
-      this.addFailedPaymentNotification(chatItem, amount, fee, chatRecipientId)
-      return
-    }
-    this.addPaymentTombstoneNoMetadata(paymentNotification)
-  }
 
-  private fun PaymentNotification.TransactionDetails.MobileCoinTxoIdentification.toLocal(): PaymentMetaData {
-    return PaymentMetaData(
-      mobileCoinTxoIdentification = PaymentMetaData.MobileCoinTxoIdentification(
-        publicKey = this.publicKey,
-        keyImages = this.keyImages
-      )
-    )
-  }
 
-  private fun ContentValues.addFailedPaymentNotification(chatItem: ChatItem, amount: Money, fee: Money, chatRecipientId: RecipientId) {
-    val uuid = SignalDatabase.payments.restoreFromBackup(
-      chatRecipientId,
-      0,
-      0,
-      0,
-      chatItem.paymentNotification?.note ?: "",
-      if (chatItem.outgoing != null) Direction.SENT else Direction.RECEIVED,
-      State.FAILED,
-      amount,
-      fee,
-      null,
-      null,
-      null,
-      chatItem.incoming?.read ?: true,
-      chatItem.paymentNotification?.transactionDetails?.failedTransaction?.reason?.toLocalPaymentFailureReason()
-    )
-    if (uuid != null) {
-      put(MessageTable.BODY, uuid.toString())
-      put(MessageTable.TYPE, getAsLong(MessageTable.TYPE) or MessageTypes.SPECIAL_TYPE_PAYMENTS_NOTIFICATION)
-    } else {
-      addPaymentTombstoneNoMetadata(chatItem.paymentNotification!!)
-    }
-  }
-
-  private fun PaymentNotification.TransactionDetails.FailedTransaction.FailureReason.toLocalPaymentFailureReason(): FailureReason {
-    return when (this) {
-      PaymentNotification.TransactionDetails.FailedTransaction.FailureReason.GENERIC -> FailureReason.UNKNOWN
-      PaymentNotification.TransactionDetails.FailedTransaction.FailureReason.NETWORK -> FailureReason.NETWORK
-      PaymentNotification.TransactionDetails.FailedTransaction.FailureReason.INSUFFICIENT_FUNDS -> FailureReason.INSUFFICIENT_FUNDS
-    }
-  }
 
   private fun ContentValues.addPaymentTombstoneNoAmount() {
     put(MessageTable.TYPE, getAsLong(MessageTable.TYPE) or MessageTypes.SPECIAL_TYPE_PAYMENTS_TOMBSTONE)
   }
 
-  private fun ContentValues.addPaymentTombstoneNoMetadata(paymentNotification: PaymentNotification) {
-    put(MessageTable.TYPE, getAsLong(MessageTable.TYPE) or MessageTypes.SPECIAL_TYPE_PAYMENTS_TOMBSTONE)
-    val amount = paymentNotification.amountMob?.tryParseMoney()?.let { CryptoValueUtil.moneyToCryptoValue(it) }
-    val fee = paymentNotification.feeMob?.tryParseMoney()?.let { CryptoValueUtil.moneyToCryptoValue(it) }
-    put(
-      MessageTable.MESSAGE_EXTRAS,
-      MessageExtras(
-        paymentTombstone = PaymentTombstone(
-          note = paymentNotification.note,
-          amount = amount,
-          fee = fee
-        )
-      ).encode()
-    )
-  }
 
   private fun ContentValues.addGiftBadge(giftBadge: BackupGiftBadge) {
     val dbGiftBadge = GiftBadge(
