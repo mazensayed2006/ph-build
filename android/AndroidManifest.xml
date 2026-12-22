@@ -31,6 +31,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- minSdk and targetSdk live in app/build.gradle: AGP 9 refuses them in the manifest -->
     <application
+        android:name=".PhoneHealthApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"

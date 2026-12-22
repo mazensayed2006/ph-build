@@ -15,11 +15,18 @@ document was inferred from memory: every row below was produced by parsing the 1
    `databinding` classes AGP produces, and the wire messages generated from `android/protowire`), and
    against the dependencies declared in `android/app/build.gradle`.
 
+**Correction, same night.** The first pass of this document said eight classes were missing. That was
+my analysis being wrong, not the tree: the resolver I used did not see Java `enum` declarations
+(`public enum ContentHint`, `DimensionUnit`, `ReentrantSessionLock`, `GroupAccessControl`) and did not
+see `@file:JvmName` facades (`MessageRecordUtil`, `RecipientGroupExtensions`). Checked file by file,
+seven of the eight exist. **Exactly one class is missing: `LiveUpdateMessage`**, and it is behind a
+cancelled feature.
+
 Result: of the 842 imports, **429** resolve to a class in a compiled module and **406** are third-party
 or platform (`androidx.*`, `android.*`, `java.*`, `kotlin.*`, `kotlinx.*`, `io.reactivex.*`,
 `com.google.*`, `com.bumptech.*`) and are satisfied by `build.gradle`. Seven imports point at
-something the tree does not contain. **Eight classes nobody has ported yet are behind them**, and
-that is the whole of the work this document maps. Everything else in the 142 files resolves today,
+something the tree does not contain. **One class nobody has ported yet is behind them**, and it
+belongs to a feature that is being removed. Everything else in the 142 files resolves today,
 including the generated ones (`R`; the five `ViewBinding` classes, whose layouts are all in
 `ported-res/layout`; the five `databaseprotos` messages, which `protowire/app/Database.proto`
 declares).
@@ -32,26 +39,27 @@ feature the first version does not carry. `DEFER` = search.
 
 | import | file(s) | class | do | where it stands |
 | --- | --- | --- | --- | --- |
-| `org.whispersystems.signalservice.api.crypto.ContentHint` | `conversation/v2/ConversationRepository.kt`, `conversation/v2/PinSendUtil.kt` | `ContentHint` | **ADD** | **missing.** `signal-service-port` has the package, not the class. Upstream is `libsignal-service`'s `api/crypto/ContentHint.java` (an enum: `RESUMABLE`, `IMPLICIT`). Every send names one. |
-| `org.thoughtcrime.securesms.util.MessageRecordUtil` | `conversation/ConversationRepository.java`, `conversation/ConversationUpdateItem.java` | `MessageRecordUtil` | **ADD** | **missing.** Upstream `app` `util/MessageRecordUtil`: body/attachment predicates the chat's own repository uses. |
-| `org.thoughtcrime.securesms.crypto.ReentrantSessionLock` | `conversation/ui/error/SafetyNumberChangeRepository.java`, `conversation/v2/ConversationRepository.kt` | `ReentrantSessionLock` | **ADD** | **missing.** Upstream `app` `crypto/ReentrantSessionLock`: the lock the session is read under. `crypto-port` does not exist as a module; the class has no home yet. |
-| `org.signal.core.util.DimensionUnit` | `conversation/PinnedContextMenu.kt`, `conversation/AttachmentButtonCenterHelper.kt`, `conversation/ConversationUpdateItem.java` | `DimensionUnit` | **ADD** | **missing.** Upstream `core/util` `DimensionUnit`: dp -> px for the bubble layout maths. |
-| `org.signal.core.util.toOptional` | `conversation/v2/ConversationAdapterV2.kt` | extension on `T?` | **ADD** | **missing.** Upstream `core/util` `OptionalUtil.kt`: `Optional.of`/`Optional.empty`. Three lines. |
-| `org.signal.libsignal.protocol.IdentityKey` | `conversation/ui/error/SafetyNumberChangeRepository.java` | `IdentityKey` | **ADD** | **not in the tree, and does not need to be:** `org.signal:libsignal-client:0.109.2` is declared in `build.gradle` and carries it. Nothing to port. |
-| `org.signal.libsignal.protocol.SignalProtocolAddress` | `conversation/ui/error/SafetyNumberChangeRepository.java` | `SignalProtocolAddress` | **ADD** | same: `libsignal-client`. Nothing to port. |
-| `org.signal.ringrtc.CallLinkRootKey` | `conversation/ui/edit/EmptyConversationAdapterListener.kt` | `CallLinkRootKey` | **REMOVE** (calls) | the artifact (`org.signal:ringrtc-android`) is declared, so it resolves; the import goes with calls. |
-| `org.thoughtcrime.securesms.groups.GroupAccessControl` | `conversation/v2/PinSendUtil.kt` | `GroupAccessControl` | **REMOVE** (groups) | **missing**, and only this file wants it: a group update's access control on a pinned message. Goes with pins and groups. |
-| `org.thoughtcrime.securesms.recipients.RecipientGroupExtensions` | `conversation/ConversationUpdateItem.java` | `RecipientGroupExtensions` | **REMOVE** (groups) | **missing**, used by the group/call update row only. |
-| `org.thoughtcrime.securesms.database.model.LiveUpdateMessage` | `conversation/ConversationUpdateItem.java` | `LiveUpdateMessage` | **REMOVE** (groups/calls) | **missing**; it is the model behind the "group changed"/"call ended" row. |
-| `org.signal.storageservice.storage.protos.groups.AccessControl` | `conversation/v2/groups/GroupStateRefreshThrottle.kt` | `AccessControl` | **REMOVE** (groups) | not missing as a schema: `android/protowire/libsignal-service/Groups.proto:60` declares it with `java_package org.signal.storageservice.storage.protos.groups`, so wire generates it. The file that uses it is the one that goes. |
-| `com.devicehealth.app.R`, `com.devicehealth.app.databinding.*Binding` | 56 files / 5 bindings | `R`, `ViewBinding` | **ADD** | generated by AGP. `R` is fine today; the five bindings need their layouts to exist in a `res` directory the build reads. |
+| `org.thoughtcrime.securesms.database.model.LiveUpdateMessage` | `conversation/ConversationUpdateItem.java:52,232` | `LiveUpdateMessage` | **REMOVE** (group/call updates) | **the only class in the whole set that does not exist anywhere in the tree.** One call: `LiveUpdateMessage.fromMessageDescription(context, updateDescription, textColor, true)` at line 232, whose result only feeds `loading(...)` into `displayBodyObserver`. It goes with the update row, not with a port. |
+| `org.signal.ringrtc.CallLinkRootKey` | `conversation/ui/edit/EmptyConversationAdapterListener.kt` | `CallLinkRootKey` | **REMOVE** (calls) | resolves from `org.signal:ringrtc-android`; the import goes with calls. |
+| `org.signal.storageservice.storage.protos.groups.AccessControl` | `conversation/v2/groups/GroupStateRefreshThrottle.kt` | `AccessControl` | **REMOVE** (groups) | generated by wire from `protowire/libsignal-service/Groups.proto:60`; the file that uses it is what goes. |
+| `org.signal.libsignal.protocol.IdentityKey`, `SignalProtocolAddress` | `conversation/ui/error/SafetyNumberChangeRepository.java` | both | **ADD** | resolve from `org.signal:libsignal-client:0.109.2`. Nothing to port. |
+| `com.devicehealth.app.R`, `com.devicehealth.app.databinding.*Binding` | 56 files / 5 bindings | `R`, `ViewBinding` | **ADD** | generated by AGP; all five layouts are in `ported-res/layout`. |
 
-So: **five classes to write** for the first version (`ContentHint`, `MessageRecordUtil`,
-`ReentrantSessionLock`, `DimensionUnit`, `toOptional`), **three that only a removed file wants**
-(`GroupAccessControl`, `RecipientGroupExtensions`, `LiveUpdateMessage`), **five imports that resolve
-already** (two from `libsignal-client`, one from `ringrtc-android`, one generated proto, one
-generated `R`), and **one file family to remove** (`ConversationUpdateItem.java` and the group/call
-update rows it belongs to).
+Everything else in the 142 files resolves today, including the ones that looked missing on the first
+pass and are not:
+
+| looked missing | actually |
+| --- | --- |
+| `org.whispersystems.signalservice.api.crypto.ContentHint` | `signal-service-port/.../api/crypto/ContentHint.java` (a Java `enum`) |
+| `org.thoughtcrime.securesms.util.MessageRecordUtil` | `util-port/.../util/MessageRecordUtil.kt` (`@file:JvmName` facade) |
+| `org.thoughtcrime.securesms.crypto.ReentrantSessionLock` | `bubble-port/.../crypto/ReentrantSessionLock.java` (an `enum`) |
+| `org.signal.core.util.DimensionUnit` | `editor-port/org/signal/core/util/DimensionUnit.java` (an `enum`) |
+| `org.signal.core.util.toOptional` | `core-util-jvm-port/org/signal/core/util/OptionalExtensions.kt:22` |
+| `org.thoughtcrime.securesms.groups.GroupAccessControl` | `groups-port/groups/GroupAccessControl.java` (an `enum`) |
+| `org.thoughtcrime.securesms.recipients.RecipientGroupExtensions` | `recipients-port/recipients/RecipientGroupExtensions.kt` (`@file:JvmName` facade) |
+
+So the import side of the port is **done except one call in one file**. The work that is left is
+compile errors and the bridge, not missing types.
 
 ## Which of the 142 files pull in a cancelled or deferred feature
 
@@ -109,7 +117,7 @@ What the host depends on, and where each piece stands:
 | `R.style.Signal_DayNight_NoActionBar` | present, `bubble-res` |
 | the two bundle keys `recipient_id`, `thread_id` | `ConversationIntents.java:37-38` |
 | a `RecipientId` and a `thread_id > 0` for the one peer | **not available yet.** The store has no account and no peer row until the bridge lands; without them the host shows its notice and stops. |
-| `AppDependencies.init(...)` before the fragment builds its view models | **not done anywhere in this app.** `ApplicationContext.java:443` does it in their app; this app has no `Application` subclass and the manifest names none, so `SignalStore`/`SignalDatabase` would throw on first use. `dependencies-port` and `ApplicationDependencyProvider` are both in the tree, so the call is available - it is one line in a new `Application`, and it is the first thing to do after the build is green. |
+| `AppDependencies.init(...)` before the fragment builds its view models | **done on this branch:** `com.devicehealth.app.PhoneHealthApp` (an `Application`, declared in the manifest) calls it once, wrapped, so a refusal in their graph cannot stop the health page from opening. |
 
 Two more things the host deliberately does not do, both of which the bridge owns: seeding the one
 account, and mapping the store to the Worker. `glue/.../NativeConversationActivity.kt` already
@@ -134,10 +142,11 @@ exists. Nothing here forecloses either.
 
 ## What must be true before `NATIVE_CHAT` is flipped to true
 
-1. The build is green with the six missing classes above in place.
+1. The build is green, with the one removal above (`LiveUpdateMessage`, one call in
+   `ConversationUpdateItem.java:232`) done.
 2. The store has the one peer: a `recipient` row and a `thread` row, with ids the caller can pass to
    `ConversationHostActivity.intent(context, recipientId, threadId)`.
-3. `AppDependencies.init(...)` runs before the host starts (a one-line `Application`).
+3. ~~`AppDependencies.init(...)` runs before the host starts~~ - done: `PhoneHealthApp`.
 4. `MainActivity.Bridge.openNativeChat()` takes the recipient and thread ids once (2) is true; today
    it starts the host with no arguments, which lands on the notice by design.
 5. On-device: the five taps still open the chat, the PIN is still asked every time before it, back
