@@ -20,6 +20,7 @@ class AttachmentUploader(
     private val transport: AttachmentTransport,
     private val sink: MessageSink,
     private val cipher: AttachmentCipher,
+    private val index: AttachmentSealIndex? = null,
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
 ) {
 
@@ -67,12 +68,14 @@ class AttachmentUploader(
                         item.durationMs, item.replyTo, item.clientId)
                 }
                 val key = upload(job, sealed, item)
+                index?.put(MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
                 check(job)
                 if (!sink.attach(job.messageId, key, item.mime, item.size.toLong(), item.durationMs)) {
                     throw AttachmentException(AttachmentException.Reason.SERVER, "attach")
                 }
             } else {
                 val key = upload(job, sealed, item)
+                index?.put(MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
                 check(job)
                 emit(job, UploadState.State.SENDING)
                 job.messageId = sink.sendWithMedia(item.kind.wire, key, item.mime, item.size.toLong(),

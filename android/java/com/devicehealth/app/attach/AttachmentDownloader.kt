@@ -20,6 +20,7 @@ class AttachmentDownloader(
     context: Context,
     private val transport: AttachmentTransport,
     private val cipher: AttachmentCipher,
+    private val index: AttachmentSealIndex? = null,
     private val io: ExecutorService = Executors.newSingleThreadExecutor()
 ) {
 
@@ -46,6 +47,7 @@ class AttachmentDownloader(
                 val seal = transport.download(key, mime, { _, _ -> }, { false })
                 val plain = cipher.open(seal) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
                 out = write(key, mime, plain)
+                index?.put(MediaMeta(key, mime ?: "", plain.size.toLong(), seal.algorithm, seal.nonceB64(), seal.plainSize))
                 trim()
             } catch (e: AttachmentException) {
                 why = e.reason

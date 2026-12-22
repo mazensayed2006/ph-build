@@ -86,3 +86,31 @@ the worker. What it has to do to satisfy the contract above:
    `plainSize` beside the object (an object metadata header or a row keyed by the media key).
 3. `GET /api/media/<key>` returns the stored bytes unchanged with `x-media-alg`, `x-media-iv` and
    `x-media-plain-size`, keeps `Range` support, and never decrypts anything.
+
+## What a history snapshot carries for an attachment
+
+The store work builds an encrypted snapshot so a new phone gets the chat back, and it wants one entry
+per attachment: `(id, mime, size)` plus the key. The bytes stay on the worker; only the descriptor
+travels.
+
+There is **no per-attachment key** in this design, and this package does not hold one. `src/app.js`
+(`encBytes`) seals every file with the same key, chosen once per phone: the passphrase key, or the
+conversation key derived from the two identity keys (ECDH P-256, HKDF-SHA-256, info
+`ph-conv-media-v1`). What differs per file is the 12-byte nonce. So the descriptor a snapshot needs
+is exactly what `MediaMeta` holds:
+
+| field | from |
+| --- | --- |
+| `key` | the media key the worker returned (`m/...`) |
+| `mime` | the file's type |
+| `size` | the plaintext size |
+| `alg` | `AES-256-GCM/ek` or `AES-256-GCM/conv` |
+| `iv` | the 12-byte nonce, base64url |
+| `plainSize` | the plaintext size the cipher saw |
+
+`AttachmentSealIndex` keeps that list on the phone (a small JSON file, atomic writes), filled by the
+uploader after every upload and by the downloader after every download. `forSnapshot()` returns the
+rows; `put(MediaMeta)` is what a restored phone writes before its first download; `get(key)` and
+`all()` read it. The key material a restored phone needs is the same secret the rest of the restore
+already needs (the passphrase key, or the identity private key and the peer's public key); it is not
+carried per attachment and is not this package's to hold.
