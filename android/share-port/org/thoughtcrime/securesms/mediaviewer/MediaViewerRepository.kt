@@ -42,7 +42,6 @@ import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.jobs.MultiDeviceDeleteSyncJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.logsubmit.SubmitDebugLogActivity
-import org.thoughtcrime.securesms.longmessage.resolveBody
 import org.thoughtcrime.securesms.mediapreview.MediaIntentFactory
 import org.thoughtcrime.securesms.mms.PartUriParser
 import org.thoughtcrime.securesms.notifications.NotificationChannels
@@ -86,7 +85,7 @@ object MediaViewerRepository {
       SignalDatabase.messages.getMessages(messageIds).use { reader ->
         reader.toList().withAttachments()
           .filterIsInstance<MmsMessageRecord>()
-          .associate { it.id to it.resolveBody(context).getDisplayBody(context).toStyledString() }
+          .associate { it.id to it.getDisplayBody(context).toStyledString() }
       }
     }
   }

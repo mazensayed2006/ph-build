@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AttributeSet
 import android.widget.FrameLayout
 
+import com.devicehealth.app.R
+
 /**
  * Wraps the google pay button in a convenient frame layout.
  */
@@ -12,7 +14,7 @@ class GooglePayButton @JvmOverloads constructor(
   attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs) {
   init {
-    inflate(context, org.signal.donations.R.layout.donate_with_googlepay_button, this)
+    inflate(context, R.layout.donate_with_googlepay_button, this)
   }
 
   fun setOnGooglePayClickListener(action: () -> Unit) {
