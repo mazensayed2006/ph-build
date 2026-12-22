@@ -2065,11 +2065,6 @@
   <string name="StoryArchive__1_year">1 year</string>
   <string name="StoryArchive__6_months">6 months</string>
   <string name="StoryArchive__30_days">30 days</string>
-  <string name="arrays__always">Always</string>
-  <string name="arrays__mute_for_eight_hours">8 Hours</string>
-  <string name="arrays__mute_for_one_day">1 Day</string>
-  <string name="arrays__mute_for_one_hour">1 Hour</string>
-  <string name="arrays__mute_for_seven_days">1 Week</string>
   <string name="backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
   <string name="donate_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
   <string name="recovery_key_phishing_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
