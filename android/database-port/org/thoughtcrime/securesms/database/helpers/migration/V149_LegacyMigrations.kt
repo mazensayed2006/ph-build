@@ -663,7 +663,7 @@ object V149_LegacyMigrations : SignalDatabaseMigration {
           recipientId = if (cursor != null && cursor.moveToFirst()) {
             cursor.getString(cursor.getColumnIndexOrThrow("_id"))
           } else {
-            Log.w(TAG, "Couldn't find recipient for address: $address")
+            Log.w(TAG, "Couldn't find a recipient for the address")
             null
           }
         }

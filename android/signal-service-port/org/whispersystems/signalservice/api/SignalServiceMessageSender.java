@@ -2685,13 +2685,13 @@ public class SignalServiceMessageSender {
             try {
               handleMismatchedDevices(address, devices);
             } catch (InvalidPreKeyException e) {
-              Log.w(TAG, "[sendGroupMessage][" + timestamp + "] Invalid prekey for " + address.getIdentifier() + " during mismatch handling. Quarantining.");
+              Log.w(TAG, "[sendGroupMessage][" + timestamp + "] Invalid prekey for the recipient during mismatch handling. Quarantining.");
               if (quarantined.add(address.getServiceId())) {
                 deferredResults.add(SendMessageResult.invalidPreKeyFailure(address));
               }
               continue;
             } catch (RateLimitException e) {
-              Log.w(TAG, "[sendGroupMessage][" + timestamp + "] Rate limited fetching prekeys for " + address.getIdentifier() + " during mismatch handling. Quarantining.");
+              Log.w(TAG, "[sendGroupMessage][" + timestamp + "] Rate limited fetching prekeys for the recipient during mismatch handling. Quarantining.");
               if (quarantined.add(address.getServiceId())) {
                 deferredResults.add(SendMessageResult.rateLimitFailure(address, e));
               }

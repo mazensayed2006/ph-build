@@ -126,7 +126,7 @@ class NativeRegistrationActivity : PassphraseRequiredActivity() {
     lifecycleScope.launch {
       when (val step = BridgeRegistration.submitCode(this@NativeRegistrationActivity, activeSession, number, password, code)) {
         is BridgeRegistration.Step.Registered -> {
-          Log.i(TAG, "Registered ${step.e164} as ${step.aci}")
+          Log.i(TAG, "Registered the number as ${step.aci}")
           startActivity(NativeConversationActivity.intent(this@NativeRegistrationActivity))
           finish()
         }

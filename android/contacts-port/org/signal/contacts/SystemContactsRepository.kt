@@ -403,7 +403,7 @@ object SystemContactsRepository {
         if (!currentLinkedContacts.containsKey(target)) {
           val systemContactInfo: SystemContactInfo? = getSystemContactInfo(context, target, config.e164Formatter)
           if (systemContactInfo != null) {
-            Log.i(TAG, "Adding number: $target")
+            Log.i(TAG, "Adding a number")
             operations += buildAddRawContactOperations(
               operationIndex = operations.size,
               linkConfig = config,
@@ -422,11 +422,11 @@ object SystemContactsRepository {
     for ((e164, details) in currentLinkedContacts) {
       if (!targetE164s.contains(e164)) {
         if (removeIfMissing) {
-          Log.i(TAG, "Removing number: $e164")
+          Log.i(TAG, "Removing a number")
           removeLinkedContact(operations, config.account, details.id)
         }
       } else if (!Objects.equals(details.rawDisplayName, details.aggregateDisplayName)) {
-        Log.i(TAG, "Updating display name: $e164")
+        Log.i(TAG, "Updating a display name")
         operations += buildUpdateDisplayNameOperations(details.aggregateDisplayName, details.id, details.displayNameSource)
       }
     }

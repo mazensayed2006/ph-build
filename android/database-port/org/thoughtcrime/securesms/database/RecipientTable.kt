@@ -554,7 +554,7 @@ open class RecipientTable(context: Context, databaseHelper: SignalDatabase) : Da
       result = processPnpTuple(e164 = e164, pni = pni, aci = aci, pniVerified = pniVerified, changeSelf = changeSelf)
 
       if (result.operations.isNotEmpty() || result.requiredInsert) {
-        Log.i(TAG, "[getAndPossiblyMerge] ($aci, $pni, $e164) BreadCrumbs: ${result.breadCrumbs}, Operations: ${result.operations}, RequiredInsert: ${result.requiredInsert}, FinalId: ${result.finalId}")
+        Log.i(TAG, "[getAndPossiblyMerge] ($aci, $pni) BreadCrumbs: ${result.breadCrumbs}, Operations: ${result.operations}, RequiredInsert: ${result.requiredInsert}, FinalId: ${result.finalId}")
       }
 
       db.runPostSuccessfulTransaction {
@@ -3082,7 +3082,7 @@ open class RecipientTable(context: Context, databaseHelper: SignalDatabase) : Da
                 Log.e(TAG, "We know of ${allPnis.size} PNIs, and there are sessions with ${pnisWithSessions.size} of them.", true)
 
                 val record = getRecord(operation.recipientId)
-                Log.e(TAG, "ID: ${record.id}, E164: ${record.e164}, ACI: ${record.aci}, PNI: ${record.pni}, Registered: ${record.registered}", true)
+                Log.e(TAG, "ID: ${record.id}, ACI: ${record.aci}, PNI: ${record.pni}, Registered: ${record.registered}", true)
 
                 if (record.aci != null && record.aci == SignalStore.account.aci) {
                   if (pnisWithSessions.contains(SignalStore.account.pni!!)) {
@@ -4859,7 +4859,7 @@ open class RecipientTable(context: Context, databaseHelper: SignalDatabase) : Da
       } else if (contact.proto.signalAci != null) {
         put(REGISTERED, RegisteredState.REGISTERED.id)
       } else {
-        Log.w(TAG, "Contact is marked as registered, but has no serviceId! Can't locally mark registered. (Phone: ${contact.proto.e164.nullIfBlank()}, Username: ${username?.isNotEmpty()})")
+        Log.w(TAG, "Contact is marked as registered, but has no serviceId! Can't locally mark registered. (has phone: ${contact.proto.e164.nullIfBlank() != null}, Username: ${username?.isNotEmpty()})")
       }
 
       if (SignalStore.account.isLinkedDevice) {

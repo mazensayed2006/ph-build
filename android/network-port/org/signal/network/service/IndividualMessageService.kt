@@ -437,11 +437,11 @@ open class IndividualMessageService(
   } catch (e: InvalidKeyException) {
     raise(SendError.ApplicationError(e))
   } catch (e: NoSessionException) {
-    Log.w(TAG, "[$timestamp] Missing or corrupt session for $address. Archiving so the next attempt rebuilds it.", e)
+    Log.w(TAG, "[$timestamp] Missing or corrupt session for the recipient. Archiving so the next attempt rebuilds it.", e)
     protocolStore.archiveSession(address)
     raise(SendError.ApplicationError(e))
   } catch (e: InvalidSessionException) {
-    Log.w(TAG, "[$timestamp] Invalid session for $address. Archiving so the next attempt rebuilds it.", e)
+    Log.w(TAG, "[$timestamp] Invalid session for the recipient. Archiving so the next attempt rebuilds it.", e)
     protocolStore.archiveSession(address)
     raise(SendError.ApplicationError(e))
   }

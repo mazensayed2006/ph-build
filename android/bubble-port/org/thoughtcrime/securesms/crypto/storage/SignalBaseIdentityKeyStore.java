@@ -77,7 +77,7 @@ public class SignalBaseIdentityKeyStore {
       RecipientId         recipientId      = RecipientIds.from(ServiceId.fromLibSignal(address.getServiceId()));
 
       if (identityRecord == null) {
-        Log.i(TAG, "Saving new identity for " + address);
+        Log.i(TAG, "Saving new identity for the recipient");
         cache.save(address.getName(), recipientId, identityKey, VerifiedStatus.DEFAULT, true, System.currentTimeMillis(), nonBlockingApproval);
         return SaveResult.NEW;
       }
@@ -87,7 +87,7 @@ public class SignalBaseIdentityKeyStore {
       if (identityKeyChanged && Recipient.self().getId().equals(recipientId) && Objects.equals(SignalStore.account().getAci(), ServiceId.parseOrNull(address.getName()))) {
         Log.w(TAG, "Received different identity key for self, ignoring" + " | Existing: " + identityRecord.getIdentityKey().hashCode() + ", New: " + identityKey.hashCode());
       } else if (identityKeyChanged) {
-        Log.i(TAG, "Replacing existing identity for " + address + " | Existing: " + identityRecord.getIdentityKey().hashCode() + ", New: " + identityKey.hashCode());
+        Log.i(TAG, "Replacing existing identity for the recipient | Existing: " + identityRecord.getIdentityKey().hashCode() + ", New: " + identityKey.hashCode());
         VerifiedStatus verifiedStatus;
 
         if (identityRecord.getVerifiedStatus() == VerifiedStatus.VERIFIED ||
@@ -106,7 +106,7 @@ public class SignalBaseIdentityKeyStore {
       }
 
       if (isNonBlockingApprovalRequired(identityRecord)) {
-        Log.i(TAG, "Setting approval status for " + address);
+        Log.i(TAG, "Setting approval status for the recipient");
         cache.setApproval(address.getName(), recipientId, identityRecord, nonBlockingApproval);
         return SaveResult.NON_BLOCKING_APPROVAL_REQUIRED;
       }

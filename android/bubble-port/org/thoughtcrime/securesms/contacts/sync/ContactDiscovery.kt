@@ -218,7 +218,7 @@ object ContactDiscovery {
     Recipient.resolvedList(newUserIds)
       .filter { !it.isSelf && !it.isHidden && it.hasAUserSetDisplayName(context) && !hasSession(it.id) && it.hasE164 && !it.isBlocked }
       .map {
-        Log.i(TAG, "Inserting 'contact joined' message for ${it.id}. E164: ${it.e164}")
+        Log.i(TAG, "Inserting 'contact joined' message for ${it.id}")
         val message = IncomingMessage.contactJoined(it.id, System.currentTimeMillis())
         SignalDatabase.messages.insertMessageInbox(message)
       }

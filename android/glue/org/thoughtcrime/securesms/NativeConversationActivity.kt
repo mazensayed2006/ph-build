@@ -153,7 +153,7 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
 
     lifecycleScope.launch {
       when (val check = BridgeSession.verify(BuildConfig.SIGNAL_URL, account)) {
-        is BridgeSession.Check.Valid -> Log.i(TAG, "Bridge session is valid: ${check.aci} / ${check.e164}")
+        is BridgeSession.Check.Valid -> Log.i(TAG, "Bridge session is valid: ${check.aci}")
         is BridgeSession.Check.Unauthorized -> Log.w(TAG, "The Worker rejected the seeded password; every send will 401")
         is BridgeSession.Check.Failed -> Log.w(TAG, "Could not reach the Worker", check.error)
       }

@@ -86,7 +86,7 @@ object BridgeChatSeeder {
     val knownThreadId = knownRecipientId?.let { targets.threadIdFor(it) }
 
     if (targets.hasRealData(knownThreadId)) {
-      Log.w(TAG, "The store already holds a conversation; not seeding $e164 (recipient $knownRecipientId / thread $knownThreadId)")
+      Log.w(TAG, "The store already holds a conversation; not seeding it (recipient $knownRecipientId / thread $knownThreadId)")
       return Outcome.Refused("The store already holds a conversation")
     }
 
@@ -97,7 +97,7 @@ object BridgeChatSeeder {
     val resolvedThreadId = knownThreadId ?: targets.insertThread(resolvedRecipientId)
 
     if (resolvedRecipientId != recipientId || resolvedThreadId != threadId) {
-      Log.i(TAG, "The store holds recipient $resolvedRecipientId / thread $resolvedThreadId for $e164; the caller expected $recipientId / $threadId")
+      Log.i(TAG, "The store holds recipient $resolvedRecipientId / thread $resolvedThreadId for the number; the caller expected $recipientId / $threadId")
     }
 
     Log.i(TAG, "The one conversation is in the store: recipient $resolvedRecipientId (inserted=$insertedRecipient), thread $resolvedThreadId (inserted=$insertedThread)")

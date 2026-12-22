@@ -86,11 +86,11 @@ object RecipientRepository {
 
     val matchingFullRecipientId = SignalDatabase.recipients.getByE164IfRegisteredAndDiscoverable(e164)
     if (matchingFullRecipientId != null) {
-      Log.i(TAG, "Already have a full, discoverable recipient for $e164. $matchingFullRecipientId")
+      Log.i(TAG, "Already have a full, discoverable recipient for the number. $matchingFullRecipientId")
       return PhoneLookupResult.Found(recipient = Recipient.resolved(matchingFullRecipientId), phone = PhoneNumber(e164))
     }
 
-    Log.i(TAG, "Need to lookup up $e164 with CDSI.")
+    Log.i(TAG, "Need to lookup the number with CDSI.")
 
     return try {
       val result = ContactDiscovery.lookupE164(e164)

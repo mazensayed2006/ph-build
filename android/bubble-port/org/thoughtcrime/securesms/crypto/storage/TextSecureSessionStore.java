@@ -37,7 +37,7 @@ public class TextSecureSessionStore implements SignalServiceSessionStore {
       SessionRecord sessionRecord = SignalDatabase.sessions().load(accountId, address);
 
       if (sessionRecord == null) {
-        Log.w(TAG, "No existing session information found for " + address);
+        Log.w(TAG, "No existing session information found for the recipient");
         return new SessionRecord();
       }
 
@@ -83,7 +83,7 @@ public class TextSecureSessionStore implements SignalServiceSessionStore {
   @Override
   public void deleteSession(SignalProtocolAddress address) {
     try (SignalSessionLock.Lock unused = ReentrantSessionLock.INSTANCE.acquire()) {
-      Log.w(TAG, "Deleting session for " + address);
+      Log.w(TAG, "Deleting session for the recipient");
       SignalDatabase.sessions().delete(accountId, address);
     }
   }

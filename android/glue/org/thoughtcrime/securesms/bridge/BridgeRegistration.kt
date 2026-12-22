@@ -120,7 +120,7 @@ object BridgeRegistration {
 
     RegistrationRepository.registerAccountLocally(context, metadata)
 
-    Log.i(TAG, "Registered ${result.number} as ${result.uuid}")
+    Log.i(TAG, "Registered the number as ${result.uuid}")
     return Step.Registered(aci = result.uuid, pni = result.pni, e164 = result.number)
   }
 }

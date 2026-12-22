@@ -55,7 +55,7 @@ class SenderKeyTable internal constructor(context: Context?, databaseHelper: Sig
         .run()
 
       if (updateCount <= 0) {
-        Log.d(TAG, "New sender key $distributionId from $address")
+        Log.d(TAG, "New sender key $distributionId from the sender")
         val insertValues = contentValuesOf(
           ADDRESS to address.name,
           DEVICE to address.deviceId,

@@ -91,7 +91,7 @@ object RecoveryHistoryWiring : HistorySink {
    */
   fun installFor(context: Context, server: RecoveryServer, material: RecoveryMaterial): ChatStore {
     val self = SignalDatabase.recipients.getByE164(material.e164).orElse(null)
-      ?: throw IllegalStateException("No recipient row for ${material.e164}: write the account first")
+      ?: throw IllegalStateException("No recipient row for the account number: write the account first")
 
     val store = SignalStoreChatStore(self, this)
 

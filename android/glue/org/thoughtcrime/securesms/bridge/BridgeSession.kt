@@ -161,7 +161,7 @@ object BridgeAccountSeeder {
     target.setDeviceId(account.deviceId)
     target.setRegistered(true)
 
-    Log.i(TAG, "Seeded the bridge account ${account.aci} for ${account.e164}")
+    Log.i(TAG, "Seeded the bridge account ${account.aci}")
     return true
   }
 }

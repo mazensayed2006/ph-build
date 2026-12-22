@@ -61,6 +61,9 @@ run python3 "$HERE/check-hardcoded-colors.py"
 # desugaring is a flag and a dependency; one without the other is a build error
 run python3 "$HERE/check-desugaring.py"
 run python3 "$HERE/check-kotlin-comments.py"
+# a number in a log line or an exception message is a number in logcat and in every crash
+# report: it belongs in the store and on the screen, nowhere else
+run python3 "$HERE/check-phone-logs.py"
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 
