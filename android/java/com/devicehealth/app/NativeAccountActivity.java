@@ -44,6 +44,9 @@ public class NativeAccountActivity extends Activity {
 
     private int surface, surface2, surfaceVariant, onSurface, onSurfaceVariant;
 
+    /** null until the worker has told us; true = owner, false = the other side. */
+    private Boolean owner = null;
+
     public static void startIfEnabled(Activity from) {
         if (NativeAccount.ENABLED) {
             from.startActivity(new Intent(from, NativeAccountActivity.class));
@@ -54,6 +57,15 @@ public class NativeAccountActivity extends Activity {
         super.onCreate(b);
         readPalette();
         setContentView(build());
+        NativeAccount.checkRole(this, new NativeAccount.RoleCallback() {
+            @Override public void onRole(boolean isOwner, boolean known) {
+                if (!known) return;
+                Boolean next = isOwner ? Boolean.TRUE : Boolean.FALSE;
+                if (next.equals(owner)) return;
+                owner = next;
+                setContentView(build());
+            }
+        });
     }
 
     private void readPalette() {
@@ -86,12 +98,17 @@ public class NativeAccountActivity extends Activity {
         body.addView(nameRow());
         body.addView(footer(R.string.native_account_profile_footer, 8, 16));
         body.addView(divider());
-        body.addView(textRow(R.drawable.symbol_at_24, getString(R.string.native_account_username), new View.OnClickListener() {
-            @Override public void onClick(View v) { editUsername(); }
-        }));
-        body.addView(textRow(R.drawable.symbol_person_24, getString(R.string.native_account_change_password), new View.OnClickListener() {
-            @Override public void onClick(View v) { changePassword(); }
-        }));
+        // The other side sees the username but cannot change it, and has no password row at all:
+        // only the owner can change either, and the worker enforces that as well.
+        body.addView(textRow(R.drawable.symbol_at_24, getString(R.string.native_account_username),
+                Boolean.FALSE.equals(owner) ? null : new View.OnClickListener() {
+                    @Override public void onClick(View v) { editUsername(); }
+                }));
+        if (Boolean.TRUE.equals(owner)) {
+            body.addView(textRow(R.drawable.symbol_person_24, getString(R.string.native_account_change_password), new View.OnClickListener() {
+                @Override public void onClick(View v) { changePassword(); }
+            }));
+        }
         body.addView(footer(R.string.native_account_username_footer, 0, 24));
 
         sc.addView(body);
