@@ -568,7 +568,10 @@ async function pushToAccount(env, accountId, envelopeId) {
       message: {
         token: row.token,
         data: { type: 'message', envelopeId: String(envelopeId || '') },
-        android: { priority: 'high' }
+        /* normal, not high: a high-priority push makes Android wake the app harder, and it also
+           unlocks the client's "you may have messages" fallback notification, which a health app
+           must never show. Delivery still works; the queue long-poll is the safety net. */
+        android: { priority: 'normal' }
       }
     })
   });
