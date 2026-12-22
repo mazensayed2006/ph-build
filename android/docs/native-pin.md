@@ -74,6 +74,7 @@ key was invalidated. The settings row turns it on with `bioTurnOn()` and off wit
 | `android/java/com/devicehealth/app/PinStore.java` | The phone's record: PBKDF2-HMAC-SHA256, 120000 iterations, 256 bits, 16-byte random salt, the same `{"s","h"}` JSON, plus `normPin` and `check` → `MATCH` / `NO_MATCH` / `NONE`. |
 | `android/java/com/devicehealth/app/PinServer.java` | `/api/pin/verify`, `/api/pin/set`, `/api/pin/clear` with the stored token; returns the HTTP status, `0` when there was no answer. |
 | `android/java/com/devicehealth/app/BioUnlock.java` | The same keystore key and the same `bio` flag MainActivity uses, with a prompt whose result goes to the screen instead of to `window.__phBio`. |
+| `android/java/com/devicehealth/app/BioPrompt28.java` | The platform biometric prompt, in a class of its own so API 26/27 never load it. |
 | `android/java/com/devicehealth/app/PinWebMirror.java` | Copies the record between the native store and the WebView's `ph_pin_local`. |
 | `android/res/values/pin_strings.xml`, `android/res/values-ar/pin_strings.xml` | The screen's strings. The Arabic ones are the words the web lock screen already shows. |
 | `android/docs/native-pin.md` | This note. |
@@ -81,6 +82,27 @@ key was invalidated. The settings row turns it on with `bioTurnOn()` and off wit
 The screen repeats MainActivity's keystore code instead of calling it: those methods are private, and
 making them shared would mean editing a file this change is not supposed to touch. When the screen is
 wired in, `BioUnlock` is the natural home for them and MainActivity's copies can go.
+
+**The look is the app's, not the stylesheet's.** The web screen was the reference for what the screen
+does, not for how it looks: this one uses the app's green accent `#03CF78` with dark ink on it, the same
+light `#F7F7F7` / dark `#000` surfaces, a 22dp card and round buttons, a 88dp fingerprint button above
+the pad (drawn in code - three nested arcs and a line - so no image and no third-party icon set comes
+with it), a 72dp pad with 26sp digits, 14dp dots, a red flash plus a 30ms buzz on a wrong PIN, and the
+delete key drawn in code because `⌫` is missing from some device fonts. Light and dark follow the
+device's own mode.
+
+**The 120000 iterations never run on the UI thread.** `PinStore.save` and `PinStore.check` are called
+inside the worker thread that also makes the HTTP call (`PinActivity.verifyPin`, `saveOnServer`); while
+that is in flight the pad is dimmed and disabled and one quiet line (`pin_network_busy`) says it is
+working. A mid-range phone can take a second or two over the derivation, and none of it lands on the
+thread drawing the screen.
+
+**Below API 28 the screen is the PIN, and it cannot crash.** The platform `BiometricPrompt` lives in its
+own class, `BioPrompt28`, which is only loaded after the version check inside `BioUnlock.ask`; that call
+is wrapped in a `catch (Throwable)`, `NoClassDefFoundError` included, and answers "old", which leaves the
+PIN in place and hides the fingerprint button. `BioUnlock.canOpen` is checked before the prompt and is
+itself guarded in `PinActivity.askFinger`. So API 26 and 27 run the PIN alone by construction, not by
+assumption.
 
 **On every open.** `PinActivity.required(ctx)` is true whenever a record exists — there is no grace
 period and no "unlocked" flag kept anywhere, so the screen asks again on every open, not only the first.
@@ -100,6 +122,11 @@ app has a page loaded:
 
 - PIN set on the native screen → `PinStore.save` + `PinWebMirror.push` → the web lock screen accepts it.
 - PIN set in the web → `PinWebMirror.pull` → the native screen accepts it.
+
+**The mirror is a requirement, not a nicety.** Wiring this screen in without it leaves two independent
+records, and the user gets locked out of whichever side holds the other PIN. It has to run before the
+screen is turned on: `PinWebMirror.pull` once the WebView has finished loading, `PinWebMirror.push`
+after any native set-up, and `PinWebMirror.clear` wherever the lock is dropped.
 
 **The consequence, stated plainly:** until `PinWebMirror` runs, the two copies are independent. If a PIN
 is set on the native screen and the mirror never runs (the WebView was never loaded on this launch), the
@@ -141,12 +168,12 @@ The screen is built to these, not around them:
 There is no Android toolchain on this machine (no `javac`, no SDK, no Gradle), so none of this has been
 compiled or run. The points to check first on a real build:
 
-1. `PinStore.pbkdf2` — `PBKDF2WithHmacSHA256` is API 24+, fine at `minSdk 26`, but it must be confirmed
-   on the device that a 120000-iteration derivation is not too slow on the low end (the web runs the
-   same count in the page, so the cost is expected to be comparable).
-2. `BioUnlock.ask` — the platform `BiometricPrompt` classes are only referenced on API 28+ and are
-   reached through a runtime check, exactly like `MainActivity.bioShowPrompt`, but class verification on
-   API 26/27 has not been exercised here.
+1. `PinStore.pbkdf2` — `PBKDF2WithHmacSHA256` is API 24+, fine at `minSdk 26`, and it now runs off the
+   UI thread. What has not been measured is how long 120000 iterations take on a low-end phone; the
+   busy line covers it, but the number itself is unmeasured.
+2. `BioPrompt28` — the split class is what keeps API 26/27 away from a class that does not exist there,
+   and the prompt call is wrapped in `catch (Throwable)`. That is the code path; it has not been run on
+   an API 26 device here.
 3. The layout is built in code (`LinearLayout` rows for the pad, `dp()` sizes): the 290dp cap and the
    `min(width, screen - 96dp)` width have not been seen on a screen, and neither has the RTL direction
    of the dots and the pad (both are forced LTR, as on the web).
