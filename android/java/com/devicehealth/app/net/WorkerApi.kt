@@ -57,6 +57,12 @@ interface WorkerApi {
   /** `GET /api/me` -> the signed-in account, the owner flag, and the one peer it talks to. */
   suspend fun me(): Account
 
+  /**
+   * `POST /api/account/phone`: the number the chat account is created on, set once for the account
+   * this session belongs to. Returns the number the worker stored.
+   */
+  suspend fun setPhone(e164: String): String
+
   /** `POST /api/logout`: kills this token on the worker, then drops it locally. */
   suspend fun logout()
 

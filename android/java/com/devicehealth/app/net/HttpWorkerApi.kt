@@ -85,8 +85,15 @@ class HttpWorkerApi(
       isOwner = o.optJSONObject("user")?.optBoolean("isOwner", false) ?: false,
       hasPin = o.optBoolean("hasPin", false),
       avatar = o.stringOrNull("avatar"),
-      peer = PeerAccount.from(o.optJSONObject("peer"))
+      peer = PeerAccount.from(o.optJSONObject("peer")),
+      phone = o.stringOrNull("phone")
     )
+  }
+
+  override suspend fun setPhone(e164: String): String = io {
+    val payload = JSONObject().put("e164", e164)
+    val o = callJson("POST", "/api/account/phone", json = payload)
+    o.optString("phone", e164)
   }
 
   override suspend fun logout(): Unit = io {

@@ -414,7 +414,9 @@ data class Account(
   val isOwner: Boolean,
   val hasPin: Boolean,
   val avatar: String?,
-  val peer: PeerAccount?
+  val peer: PeerAccount?,
+  /** The number the chat account is created on; null until this phone has set it once. */
+  val phone: String? = null
 )
 
 /** What to send. One of these becomes one `POST /api/send` body. */

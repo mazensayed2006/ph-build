@@ -97,10 +97,12 @@ object ChatEntry {
         openPage(app)
       }
 
-      /* this app account has no number on the server, so there is nothing to link yet */
+      /* this app account has no number on the server: nothing can be linked until it has one, so
+         the number screen is what the tap opens. It stores the number and finishes; the next tap on
+         the hidden entry carries on from there. */
       Identity.PhoneMissing -> {
-        Log.w(TAG, "This account has no number on the server; the page's chat takes the tap")
-        openPage(app)
+        Log.i(TAG, "This account has no number yet; asking for it")
+        startPhone(app)
       }
 
       is Identity.Failed -> {
@@ -178,6 +180,19 @@ object ChatEntry {
       /* the screen could not even be started: the page's own chat takes its place, so the tap on
          the hidden entry leaves him with a chat rather than with nothing */
       Log.w(TAG, "the conversation screen did not start", t)
+      openPage(app)
+    }
+  }
+
+  /** The number the chat account is created on: one screen, once, before anything can be linked. */
+  private fun startPhone(app: Context) {
+    val intent = com.devicehealth.app.NativePhoneActivity.intent(app)
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    try {
+      app.startActivity(intent)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the number screen did not start; the page's chat takes the tap", t)
       openPage(app)
     }
   }
