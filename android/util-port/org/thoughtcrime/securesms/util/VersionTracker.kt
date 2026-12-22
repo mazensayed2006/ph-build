@@ -8,7 +8,6 @@ import com.devicehealth.app.BuildConfig
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.RefreshAttributesJob
 import org.thoughtcrime.securesms.jobs.RemoteConfigRefreshJob
-import org.thoughtcrime.securesms.jobs.RetrieveRemoteAnnouncementsJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import java.time.Duration
 
@@ -31,7 +30,6 @@ object VersionTracker {
       SignalStore.remoteConfig.eTag = ""
       val jobChain = listOf(RemoteConfigRefreshJob(), RefreshAttributesJob())
       AppDependencies.jobManager.startChain(jobChain).enqueue()
-      RetrieveRemoteAnnouncementsJob.enqueue(true)
       LocalMetrics.getInstance().clear()
     }
 

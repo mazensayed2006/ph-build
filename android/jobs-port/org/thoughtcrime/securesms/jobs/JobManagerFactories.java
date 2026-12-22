@@ -273,7 +273,6 @@ public final class JobManagerFactories {
       put(RetrieveProfileAvatarJob.KEY,                new RetrieveProfileAvatarJob.Factory());
       put(RetrieveProfileJob.KEY,                      new RetrieveProfileJob.Factory());
       put(RetrieveProfileJobV2.KEY,                    new RetrieveProfileJobV2.Factory());
-      put(RetrieveRemoteAnnouncementsJob.KEY,          new RetrieveRemoteAnnouncementsJob.Factory());
       put(RotateCertificateJob.KEY,                    new RotateCertificateJob.Factory());
       put(RotateProfileKeyJob.KEY,                     new RotateProfileKeyJob.Factory());
       put(SenderKeyDistributionSendJob.KEY,            new SenderKeyDistributionSendJob.Factory());
