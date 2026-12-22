@@ -415,3 +415,16 @@ Known open threads for whoever continues:
 - The settings agent's two items are still queued: the safe-args setters for
   `app_settings_with_change_number.xml`, and `CreateProfileFragment.java` (the activity implements its
   `Controller`).
+
+## Parked: the forward sheet (`parked/forward/`)
+
+`MultiselectForwardFragment` and the ten files around it came over verbatim from
+`conversation/mutiselect/forward`, and the port cost 26 compile errors: the sheet needs the
+conversation list adapters and the search layer, both of which are parked too. So the files moved to
+`android/parked/forward/` - inside the repository, outside `srcDirs` - and `MediaViewerActivity`'s
+forward action says "Forwarding isn't available yet" instead of opening a sheet that cannot pick a
+chat. Two of the package's files (`MultiselectForwardRepository`, `MultiselectForwardState`) already
+existed in `conversation-port` and were kept there; the copies brought in were dropped.
+
+Wiring order when the time comes: conversation list adapters -> `search-res/` + `search-port/` ->
+`parked/forward/` -> the viewer's action back to the real sheet.

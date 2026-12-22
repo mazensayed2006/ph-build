@@ -55,8 +55,6 @@ import org.thoughtcrime.securesms.attachments.AttachmentSaver
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
 import org.thoughtcrime.securesms.components.voice.VoiceNoteMediaController
 import org.thoughtcrime.securesms.components.voice.VoiceNoteMediaControllerOwner
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragment
-import org.thoughtcrime.securesms.conversation.mutiselect.forward.MultiselectForwardFragmentArgs
 import org.thoughtcrime.securesms.mediapreview.MediaIntentFactory
 import org.thoughtcrime.securesms.mediapreview.MediaPreviewCache
 import org.thoughtcrime.securesms.mediapreview.RecycledBitmapGuardDrawable
@@ -305,9 +303,9 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
         share(action.uri, action.contentType)
       }
       is MediaViewerAction.ShowForwardSheet -> {
-        MultiselectForwardFragmentArgs.create(this, action.threadId, action.uri, action.contentType) { forwardArgs ->
-          MultiselectForwardFragment.showBottomSheet(supportFragmentManager, forwardArgs)
-        }
+        /* The forward sheet is ported but parked: it needs the conversation list adapters first.
+           Nothing is shown rather than showing a sheet that cannot pick a chat. */
+        Toast.makeText(this, R.string.MediaViewerActivity__forward_not_available, Toast.LENGTH_SHORT).show()
       }
       is MediaViewerAction.SaveMedia -> {
         val saveAttachment = SaveAttachmentUtil.SaveAttachment(
