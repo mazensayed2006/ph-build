@@ -147,9 +147,15 @@ dependencies {
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 
-    /* mp4 parsing: the trimmer reads and writes the box structure of a video directly. Their
-       code imports org.mp4parser.*, and the artifact is the one that ships that package. */
-    implementation 'com.googlecode.mp4parser:isoparser:1.1.22'
+    /* mp4 parsing: the trimmer reads and writes the box structure of a video directly. Their code
+       imports org.mp4parser.*, and that package comes from the 1.9.x fork - the 1.1.x artifact
+       with a com.googlecode group ships com.googlecode.mp4parser, which is a different package. */
+    implementation 'org.mp4parser:isoparser:1.9.56'
+    implementation 'org.mp4parser:streaming:1.9.56'
+    /* their layout inflater, off the main thread, and the TLS provider their socket code builds on */
+    implementation 'androidx.asynclayoutinflater:asynclayoutinflater:1.1.0'
+    implementation 'org.conscrypt:conscrypt-android:2.5.2'
+    implementation 'androidx.lifecycle:lifecycle-reactivestreams:2.10.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0'
     implementation 'androidx.sqlite:sqlite:2.6.0'
     implementation 'androidx.work:work-runtime-ktx:2.10.5'

@@ -19,7 +19,7 @@ import org.whispersystems.signalservice.api.crypto.AttachmentCipherStreamUtil;
 import java.util.Arrays;
 import java.util.List;
 
-public class PushMediaConstraints extends MediaConstraints {
+public class PushMediaConstraints implements MediaConstraints {
 
   private static final int KB = 1024;
   private static final int MB = 1024 * KB;
