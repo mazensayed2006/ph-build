@@ -139,7 +139,7 @@ object AppDependencies {
     CoreUiDependencies.init(application, CoreUiDependenciesProvider)
     SignalGlideDependencies.init(application, SignalGlideDependenciesProvider)
     CameraDependencies.init(application, CameraDependenciesProvider)
-    MediaSendDependencies.init(application, MediaSendDependenciesProvider)
+    MediaSendDependencies.install(application)
     MediaKeyboardDependencies.init(application, MediaKeyboardDependenciesProvider)
     MediaViewerDependencies.init(MediaViewerDependenciesProvider)
     EmojiDependencies.init(application, EmojiDependenciesProvider)
@@ -372,9 +372,7 @@ object AppDependencies {
   val clientZkReceiptOperations
     get() = networkModule.clientZkReceiptOperations
 
-  @JvmStatic
   /* The wallet is not part of this app; there is no Payments provider. */
-    get() = networkModule.payments
 
   @JvmStatic
   val profileService: ProfileService
