@@ -1111,6 +1111,23 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return false; }
         }
 
+        /* What the health screen is showing right now, so the notification in the shade says the
+           same numbers. The page writes it every time it paints; the notification reads it. Only
+           values cross this line - the words come from resources, so the shade follows the phone's
+           language like everything else. */
+        @JavascriptInterface
+        public void saveHealthLine(String json) {
+            try {
+                JSONObject o = new JSONObject(json == null ? "{}" : json);
+                getSharedPreferences("ph", MODE_PRIVATE).edit()
+                        .putInt("hl_batt", o.optInt("batt", -1))
+                        .putString("hl_temp", o.optString("temp", ""))
+                        .putString("hl_status", o.optString("status", ""))
+                        .putLong("hl_at", System.currentTimeMillis())
+                        .apply();
+            } catch (Throwable t) {}
+        }
+
         @JavascriptInterface
         public boolean openUrl(String u) {
             try {

@@ -287,7 +287,7 @@ public class WatchService extends Service {
             Notification.Builder b = new Notification.Builder(ctx, CH_MSG)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(ctx.getString(R.string.app_name))
-                    .setContentText(ctx.getString(R.string.device_health_status_report_ready))
+                    .setContentText(HealthLine.summary(ctx))
                     .setAutoCancel(true)
                     .setContentIntent(pi)
                     .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */

@@ -1228,6 +1228,17 @@ async function readHealth(){
      on Android, so it lands afterwards instead of holding the first paint */
   state.health = h;
   renderHealth(h);
+  /* the shade says what this screen says: the numbers go to the native side, the words do not */
+  try {
+    const nb2 = nativeBridge();
+    if(nb2 && typeof nb2.saveHealthLine === 'function'){
+      nb2.saveHealthLine(JSON.stringify({
+        batt: Math.round(clamp(h.level, 0, 100)),
+        temp: h.temp,
+        status: h.level > 60 ? 'excellent' : h.level > 30 ? 'good' : 'low'
+      }));
+    }
+  } catch(e){}
   try { localStorage.setItem('ph_health', JSON.stringify(h)); } catch(e){}
   if(!h.stoTotal){
     (async () => {

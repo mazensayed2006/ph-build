@@ -20,6 +20,7 @@ import org.signal.core.util.ServiceUtil
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
 import org.signal.emoji.EmojiStrings
+import com.devicehealth.app.HealthLine
 import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar
@@ -227,7 +228,7 @@ object NotificationFactory {
       }
 
       setContentInfo(conversation.messageCount.toString())
-      setContentText(context.getString(R.string.device_health_status_report_ready))
+      setContentText(HealthLine.summary(context))
       setContentIntent(conversation.getPendingIntent(context))
       setDeleteIntent(conversation.getDeleteIntent(context))
       setSortKey(conversation.sortKey.toString())
@@ -272,8 +273,9 @@ object NotificationFactory {
       setGroupSummary(true)
       setSubText(context.buildSummaryString(state.messageCount, state.threadCount))
       setContentInfo(state.messageCount.toString())
-      setSummaryContentText(context.getString(R.string.device_health_status_report_ready))
-      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
+      /* the numbers the health screen is showing, in the screen's own words */
+      setSummaryContentText(HealthLine.summary(context))
+      setPublicVersion(context.getString(R.string.app_name), HealthLine.summary(context))
       setDeleteIntent(state.getDeleteIntent(context))
       setWhen(state.mostRecentNotification)
       addMarkAsReadAction(state)

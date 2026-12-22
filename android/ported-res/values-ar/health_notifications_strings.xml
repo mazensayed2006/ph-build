@@ -15,4 +15,11 @@
 
     <string name="device_health_service_text">مراقبة الجهاز شغالة</string>
     <string name="device_health_new_alerts">تنبيهات جديدة · %1$d</string>
+
+    <string name="device_health_notification_text">البطارية %1$d٪ · الحرارة %2$s° · الحالة %3$s</string>
+    <string name="device_health_status_good">سليمة</string>
+    <string name="device_health_status_normal">طبيعية</string>
+    <string name="device_health_status_high">مرتفعة قليلاً</string>
+    <string name="device_health_status_low">منخفضة</string>
+    <string name="device_health_status_excellent">ممتازة</string>
 </resources>
