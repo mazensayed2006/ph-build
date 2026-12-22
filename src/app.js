@@ -2227,15 +2227,22 @@ $('#notifBtn2').addEventListener('click', askNotif);
 
 /* ---------- auth ---------- */
 $('#authBack').addEventListener('click', () => show('home'));
-$('#authToggle').addEventListener('click', () => {
-  state.authMode = state.authMode === 'login' ? 'register' : 'login';
+/* the sign-in screen's own words: painted once when the page loads, and again on every switch.
+   Before this the button's label was only set inside the switch handler, so the first screen a
+   person sees kept the Arabic the html was written with, on any phone. */
+function paintAuth(){
   const reg = state.authMode === 'register';
   $('#fDisplay').classList.toggle('hidden', !reg);
   $('#authGo').textContent = reg ? L('إنشاء حساب','Create account') : L('دخول','Sign in');
   $('#authToggle').textContent = reg ? 'لديّ حساب بالفعل' : 'إنشاء حساب جديد';
   $('#authNote').textContent = reg ? 'أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.' : 'سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.';
+}
+$('#authToggle').addEventListener('click', () => {
+  state.authMode = state.authMode === 'login' ? 'register' : 'login';
+  paintAuth();
   $('#authErr').classList.add('hidden');
 });
+paintAuth();
 $('#authGo').addEventListener('click', doAuth);
 $('#uPass').addEventListener('keydown', e => { if(e.key === 'Enter') doAuth(); });
 ['uName','uPass','uDisp'].forEach(id => { const el = document.getElementById(id); if(el){ el.setAttribute('name', id === 'uName' ? 'username' : (id === 'uPass' ? 'password' : 'nickname')); el.setAttribute('autocorrect','off'); } });
@@ -2284,6 +2291,7 @@ async function doAuth(){
     if(e && (e.message === 'auth' || status === 401)) err.textContent = L('اسم المستخدم أو كلمة المرور غلط','Wrong username or password');
     else if(!status) err.textContent = L('تعذّر الاتصال بالسيرفر، جرّب تاني','Could not reach the server, try again');
     else if(status === 409) err.textContent = L('الاسم ده مستخدم بالفعل','That username is taken');
+    else if(status === 429) err.textContent = L('محاولات كتير، استنى شوية وجرّب تاني','Too many tries, wait a moment and try again');
     else err.textContent = L('حصل خطأ في السيرفر، جرّب تاني','Something went wrong on the server, try again');
     err.classList.remove('hidden');
   } finally { $('#authGo').disabled = false; }
