@@ -51,6 +51,8 @@ run python3 "$HERE/check-dup-classes.py"
 run python3 "$HERE/check-brand-urls.py"
 # a marker left in an xml or md file builds fine and ships
 run python3 "$HERE/check-conflict-markers.py"
+# an activity that exists and no <activity> names is a button that does nothing
+run python3 "$HERE/check-declared-activities.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

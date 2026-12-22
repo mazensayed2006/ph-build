@@ -49,7 +49,13 @@ final class NativeHealth {
 
     static void startIfEnabled(Activity from) {
         if (!ENABLED || from == null) return;
-        try { from.startActivity(new Intent(from, NativeHealthActivity.class)); } catch (Exception e) {}
+        try {
+            from.startActivity(new Intent(from, NativeHealthActivity.class));
+        } catch (Exception e) {
+            /* a screen that will not open has to say so: a catch that swallows this is a
+               button that does nothing, and nothing in the log to say why */
+            android.util.Log.e("NativeHealth", "NativeHealthActivity did not start", e);
+        }
     }
 
     /* the prefs the shade's one line is read from (HealthLine.summary) */

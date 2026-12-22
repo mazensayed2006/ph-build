@@ -863,3 +863,17 @@ in `src/app.js` and its dictionary entry, and the two notification titles in `sr
 
 **`feat/native-settings-screen` is a wrong second copy of the settings screen and must never be
 merged.** `feat/native-settings` is the one that landed.
+
+## Six screens that could not be opened (2026-12-22)
+
+`NativeHealthActivity`, `NativeLoginActivity`, `NativeProfileActivity` and `NativeSettingsActivity`
+were classes with no `<activity>` element. Their own bridge objects caught the failure and said
+nothing, so a tap on any of those entries did nothing at all - and a compile cannot see this,
+because an undeclared activity is a valid class.
+
+All four are declared now, `exported="false"`, portrait, the app's theme, and the four catches log
+with `Log.e` instead of swallowing. `check-declared-activities.py` refuses a new one.
+
+`PinActivity` and `ScanActivity` were in the same state and are declared too, but **nothing starts
+them** - the page paints the PIN gate and the scan screen itself. They are inert until something
+does, and they are the first candidates to delete if the page keeps both.

@@ -28,7 +28,13 @@ final class NativeSettings {
 
     static void startIfEnabled(Activity from) {
         if (!ENABLED || from == null) return;
-        try { from.startActivity(new Intent(from, NativeSettingsActivity.class)); } catch (Exception e) {}
+        try {
+            from.startActivity(new Intent(from, NativeSettingsActivity.class));
+        } catch (Exception e) {
+            /* a screen that will not open has to say so: a catch that swallows this is a
+               button that does nothing, and nothing in the log to say why */
+            android.util.Log.e("NativeSettings", "NativeSettingsActivity did not start", e);
+        }
     }
 
     /* the page's own keys (src/app.js lines 1616, 1621-1632) */

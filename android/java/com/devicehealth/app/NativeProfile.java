@@ -32,7 +32,13 @@ final class NativeProfile {
 
     static void startIfEnabled(Activity from) {
         if (!ENABLED || from == null) return;
-        try { from.startActivity(new Intent(from, NativeProfileActivity.class)); } catch (Exception e) {}
+        try {
+            from.startActivity(new Intent(from, NativeProfileActivity.class));
+        } catch (Exception e) {
+            /* a screen that will not open has to say so: a catch that swallows this is a
+               button that does nothing, and nothing in the log to say why */
+            android.util.Log.e("NativeProfile", "NativeProfileActivity did not start", e);
+        }
     }
 
     /* the page's own session keys (src/app.js lines 82, 1684, 1698-1701) */

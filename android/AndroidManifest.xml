@@ -81,6 +81,53 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Signal.DayNight.NoActionBar"/>
+        <!-- OURS: the four screens that replace the page's own. Each one is started by its bridge
+             object from the health page (NativeHealth, NativeLogin, NativeProfile, NativeSettings),
+             so none of them is exported and none has an intent filter. They are declared here so
+             that a tap opens them: an undeclared activity is a button that does nothing, and the
+             only way to find out whether these screens hold up is to let him open them. -->
+        <activity android:name=".NativeHealthActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".NativeLoginActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".NativeProfileActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".NativeSettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: the PIN gate and the scan screen. Nothing starts them today - the page paints both
+             itself - so declaring them changes nothing at runtime; it stops the guard below from
+             treating a screen that exists as a screen that cannot be opened. -->
+        <activity android:name=".PinActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".ScanActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
         <!-- their player and their trim bar, for a clip on its way out -->
         <activity android:name=".VideoEditActivity"
             android:theme="@style/Theme.PhoneHealth.TheirViews"
