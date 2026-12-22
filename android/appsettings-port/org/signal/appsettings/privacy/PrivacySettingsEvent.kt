@@ -25,7 +25,6 @@ sealed interface PrivacySettingsEvent {
   data object PhoneNumberClicked : PrivacySettingsEvent
 
   /** The user tapped the blocked row. */
-  data object BlockedClicked : PrivacySettingsEvent
 
   /** The user tapped the hidden contacts row. */
   data object HiddenContactsClicked : PrivacySettingsEvent

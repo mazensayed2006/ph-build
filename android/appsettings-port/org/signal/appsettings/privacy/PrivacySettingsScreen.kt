@@ -61,7 +61,6 @@ import org.signal.core.ui.R as CoreUiR
 object PrivacySettingsTestTags {
   const val SCROLLER = "scroller"
   const val ROW_PHONE_NUMBER = "row-phone-number"
-  const val ROW_BLOCKED = "row-blocked"
   const val ROW_HIDDEN = "row-hidden"
   const val ROW_READ_RECEIPTS = "row-read-receipts"
   const val ROW_TYPING_INDICATORS = "row-typing-indicators"
@@ -156,20 +155,6 @@ fun PrivacySettingsScreen(
             modifier = Modifier.testTag(PrivacySettingsTestTags.ROW_HIDDEN)
           )
         }
-      }
-
-      item {
-        Rows.TextRow(
-          text = stringResource(R.string.PrivacySettingsFragment__blocked),
-          label = if (state.showHiddenContacts && state.blockedCount == 0) {
-            stringResource(R.string.PrivacySettingsScreen__none)
-          } else {
-            pluralStringResource(R.plurals.PrivacySettingsFragment__d_contacts, state.blockedCount, state.blockedCount)
-          },
-          icon = if (state.showHiddenContacts) SignalIcons.Block.painter else null,
-          onClick = { onEvent(PrivacySettingsEvent.BlockedClicked) },
-          modifier = Modifier.testTag(PrivacySettingsTestTags.ROW_BLOCKED)
-        )
       }
 
       item {

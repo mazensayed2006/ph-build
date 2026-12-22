@@ -51,8 +51,6 @@ org.thoughtcrime.securesms.ringrtc.RingRtcLogger                      bubble-por
 org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity         bubble-port/org/thoughtcrime/securesms/stories/viewer/StoryViewerActivity.java
 org.signal.aesgcmprovider.AesGcmProvider                              bubble-port/org/signal/aesgcmprovider/AesGcmProvider.java
 org.signal.billing.BillingFactory                                     bubble-port/org/signal/billing/BillingFactory.java
-org.thoughtcrime.securesms.blocked.BlockedUsersFragment               bubble-port/org/thoughtcrime/securesms/blocked/BlockedUsersFragment.java
-org.thoughtcrime.securesms.blocked.BlockedUsersViewModel              bubble-port/org/thoughtcrime/securesms/blocked/BlockedUsersViewModel.java
 org.thoughtcrime.securesms.components.LabeledEditText                 bubble-port/org/thoughtcrime/securesms/components/LabeledEditText.java
 org.thoughtcrime.securesms.components.MicrophoneRecorderView          bubble-port/org/thoughtcrime/securesms/components/MicrophoneRecorderView.java
 org.thoughtcrime.securesms.components.TypingIndicatorView             bubble-port/org/thoughtcrime/securesms/components/TypingIndicatorView.java

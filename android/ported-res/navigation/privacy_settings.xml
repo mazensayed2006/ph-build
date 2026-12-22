@@ -15,13 +15,6 @@
             app:argType="boolean" />
 
         <action
-            android:id="@+id/action_privacySettingsFragment_to_blockedUsersActivity"
-            app:destination="@id/blockedUsersActivity"
-            app:enterAnim="@anim/fragment_open_enter"
-            app:exitAnim="@anim/fragment_open_exit"
-            app:popEnterAnim="@anim/fragment_close_enter"
-            app:popExitAnim="@anim/fragment_close_exit" />
-        <action
             android:id="@+id/action_privacySettingsFragment_to_hiddenContactsFragment"
             app:destination="@id/hiddenContactsFragment"
             app:enterAnim="@anim/fragment_open_enter"
@@ -58,11 +51,6 @@
             app:popExitAnim="@anim/fragment_close_exit" />
 
     </fragment>
-
-    <activity
-        android:id="@+id/blockedUsersActivity"
-        android:name="org.thoughtcrime.securesms.blocked.BlockedUsersActivity"
-        android:label="blocked_users_activity" />
 
     <fragment
         android:id="@+id/hiddenContactsFragment"

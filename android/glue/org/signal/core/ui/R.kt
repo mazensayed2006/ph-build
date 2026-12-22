@@ -2184,8 +2184,6 @@ object R {
         @JvmField
         val base_settings_header_item_text = com.devicehealth.app.R.id.base_settings_header_item_text
         @JvmField
-        val blockedUsersActivity = com.devicehealth.app.R.id.blockedUsersActivity
-        @JvmField
         val body_bubble = com.devicehealth.app.R.id.body_bubble
         @JvmField
         val boost1_animation = com.devicehealth.app.R.id.boost1_animation
@@ -4322,8 +4320,6 @@ object R {
         @JvmField
         val base_settings_progress_item = com.devicehealth.app.R.layout.base_settings_progress_item
         @JvmField
-        val blocked_users_activity = com.devicehealth.app.R.layout.blocked_users_activity
-        @JvmField
         val bold_selection_tab_item = com.devicehealth.app.R.layout.bold_selection_tab_item
         @JvmField
         val boost_loading_preference = com.devicehealth.app.R.layout.boost_loading_preference
@@ -6103,24 +6099,6 @@ object R {
         val BecomeASustainerFragment__get_badges = com.devicehealth.app.R.string.BecomeASustainerFragment__get_badges
         @JvmField
         val BecomeASustainerFragment__signal_is_a_non_profit = com.devicehealth.app.R.string.BecomeASustainerFragment__signal_is_a_non_profit
-        @JvmField
-        val BlockedUserActivity__s_will_not_be_able_to = com.devicehealth.app.R.string.BlockedUserActivity__s_will_not_be_able_to
-        @JvmField
-        val BlockedUsersActivity__add_blocked_user = com.devicehealth.app.R.string.BlockedUsersActivity__add_blocked_user
-        @JvmField
-        val BlockedUsersActivity__block = com.devicehealth.app.R.string.BlockedUsersActivity__block
-        @JvmField
-        val BlockedUsersActivity__block_user = com.devicehealth.app.R.string.BlockedUsersActivity__block_user
-        @JvmField
-        val BlockedUsersActivity__blocked_users = com.devicehealth.app.R.string.BlockedUsersActivity__blocked_users
-        @JvmField
-        val BlockedUsersActivity__cannot_block_yourself = com.devicehealth.app.R.string.BlockedUsersActivity__cannot_block_yourself
-        @JvmField
-        val BlockedUsersActivity__failed_to_block_s = com.devicehealth.app.R.string.BlockedUsersActivity__failed_to_block_s
-        @JvmField
-        val BlockedUsersActivity__s_has_been_blocked = com.devicehealth.app.R.string.BlockedUsersActivity__s_has_been_blocked
-        @JvmField
-        val BlockedUsersActivity__s_has_been_unblocked = com.devicehealth.app.R.string.BlockedUsersActivity__s_has_been_unblocked
         @JvmField
         val BlockUnblockDialog_block = com.devicehealth.app.R.string.BlockUnblockDialog_block
         @JvmField

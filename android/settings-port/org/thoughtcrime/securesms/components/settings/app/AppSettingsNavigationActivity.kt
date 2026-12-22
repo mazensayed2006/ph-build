@@ -22,7 +22,6 @@ import org.signal.core.util.getParcelableExtraCompat
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import org.thoughtcrime.securesms.avatar.picker.AvatarPickerResult
 import org.thoughtcrime.securesms.avatar.picker.registerAvatarPickerScreens
-import org.thoughtcrime.securesms.blocked.BlockedUsersActivity
 import org.thoughtcrime.securesms.components.enableSettingsEdgeToEdge
 import org.thoughtcrime.securesms.components.settings.app.account.registerAccountRoutes
 import org.thoughtcrime.securesms.components.settings.app.appearance.registerAppearanceRoutes
@@ -117,7 +116,6 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
   private fun tryLaunchActivity(route: AppSettingsRoute): Boolean {
     val intent = when (route) {
       AppSettingsRoute.AppearanceRoute.Wallpaper -> ChatWallpaperActivity.Contract().createIntent(this, null)
-      AppSettingsRoute.PrivacyRoute.BlockedUsers -> Intent(this, BlockedUsersActivity::class.java)
       AppSettingsRoute.HelpRoute.DebugLog -> Intent(this, SubmitDebugLogActivity::class.java)
       else -> return false
     }

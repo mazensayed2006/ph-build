@@ -65,7 +65,6 @@ class PrivacySettingsViewModel(
 
       PrivacySettingsEvent.PhoneNumberClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.PrivacyRoute.PhoneNumberPrivacy)
 
-      PrivacySettingsEvent.BlockedClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.PrivacyRoute.BlockedUsers)
 
       PrivacySettingsEvent.HiddenContactsClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.PrivacyRoute.HiddenContacts)
 

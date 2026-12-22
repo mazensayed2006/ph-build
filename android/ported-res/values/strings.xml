@@ -1948,14 +1948,6 @@
     <string name="BackupsPreferenceFragment__to_restore_a_backup">To restore a backup, install a new copy of Device Health. Open the app and tap "Restore backup", then locate a backup file. %1$s</string>
     <string name="BackupsPreferenceFragment__turn_off">Turn off</string>
     <string name="BackupsPreferenceFragment__verifying_backup">Verifying backup…</string>
-    <string name="BlockedUserActivity__s_will_not_be_able_to">\"%1$s\" will not be able to call you or send you messages.</string>
-    <string name="BlockedUsersActivity__add_blocked_user">Add blocked user</string>
-    <string name="BlockedUsersActivity__block">Block</string>
-    <string name="BlockedUsersActivity__block_user">Block user?</string>
-    <string name="BlockedUsersActivity__cannot_block_yourself">Cannot block yourself</string>
-    <string name="BlockedUsersActivity__failed_to_block_s">Failed to block \"%1$s\"</string>
-    <string name="BlockedUsersActivity__s_has_been_blocked">\"%1$s\" has been blocked.</string>
-    <string name="BlockedUsersActivity__s_has_been_unblocked">\"%1$s\" has been unblocked.</string>
     <string name="ContactSupportDialog_submit_debug_log">Submit debug log?</string>
     <string name="ContactSupportDialog_submit_with_debug">Submit with debug log</string>
     <string name="ContactSupportDialog_submit_without_debug">Submit without debug log</string>
@@ -2031,7 +2023,6 @@
     <string name="preferences_connection_failed">Connection failed</string>
     <string name="preferences_success">Success</string>
     <string name="preferences_you_are_connected_to_the_proxy">You are connected to the proxy. You can turn the proxy off at any time from Settings.</string>
-    <string name="BlockedUsersActivity__blocked_users">Blocked users</string>
     <string name="change_passphrase_activity__old_passphrase">Old passphrase</string>
     <string name="change_passphrase_activity__new_passphrase">New passphrase</string>
     <string name="change_passphrase_activity__repeat_new_passphrase">Repeat new passphrase</string>
