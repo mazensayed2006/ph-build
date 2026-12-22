@@ -1839,6 +1839,8 @@ object R {
         val ContactShareEditActivity_type_home = com.devicehealth.app.R.string.ContactShareEditActivity_type_home
         val ContactShareEditActivity_type_mobile = com.devicehealth.app.R.string.ContactShareEditActivity_type_mobile
         val ContactShareEditActivity_type_work = com.devicehealth.app.R.string.ContactShareEditActivity_type_work
+        val ContactShareEditActivity_type_missing = com.devicehealth.app.R.string.ContactShareEditActivity_type_missing
+        val ConversationActivity_quoted_contact_message = com.devicehealth.app.R.string.ConversationActivity_quoted_contact_message
     }
     object style {
         val Signal_Text_Body = com.devicehealth.app.R.style.Signal_Text_Body
