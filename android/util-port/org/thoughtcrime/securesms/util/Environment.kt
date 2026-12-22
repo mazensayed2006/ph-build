@@ -1,7 +1,5 @@
 package org.thoughtcrime.securesms.util
 
-import com.google.android.gms.wallet.WalletConstants
-import org.signal.donations.GooglePayApi
 import org.signal.donations.StripeApi
 import org.thoughtcrime.securesms.BuildConfig
 
@@ -45,11 +43,7 @@ object Environment {
   }
 
   object Donations {
-    @JvmStatic
-    @get:JvmName("getGooglePayConfiguration")
-    val GOOGLE_PAY_CONFIGURATION = GooglePayApi.Configuration(
-      walletEnvironment = if (IS_STAGING) WalletConstants.ENVIRONMENT_TEST else WalletConstants.ENVIRONMENT_PRODUCTION
-    )
+    /* There is no Google Pay configuration: this app has no Google Pay. */
 
     @JvmStatic
     @get:JvmName("getStripeConfiguration")

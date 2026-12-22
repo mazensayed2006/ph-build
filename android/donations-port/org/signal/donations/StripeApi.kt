@@ -561,23 +561,7 @@ class StripeApi(
     )
   }
 
-  class Gateway(private val configuration: Configuration) : GooglePayApi.Gateway {
-    override fun getTokenizationSpecificationParameters(): Map<String, String> {
-      return mapOf(
-        "gateway" to "stripe",
-        "stripe:version" to configuration.version,
-        "stripe:publishableKey" to configuration.publishableKey
-      )
-    }
-
-    override val allowedCardNetworks: List<String> = listOf(
-      "AMEX",
-      "DISCOVER",
-      "JCB",
-      "MASTERCARD",
-      "VISA"
-    )
-  }
+  /* The Google Pay gateway went with the Google Pay client: this app has neither. */
 
   data class Configuration(
     val publishableKey: String,

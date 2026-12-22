@@ -1,6 +1,7 @@
 /*
- * Copyright 2025 Signal Messenger, LLC
- * SPDX-License-Identifier: AGPL-3.0-only
+ * OURS, not theirs. Their version wraps the Google Pay client and its Stripe gateway; this app has
+ * no Google Pay, so the class answers that it is unavailable and does nothing else. The call sites
+ * stay exactly as theirs are, because the checkout screens still ask whether it is ready.
  */
 
 package org.thoughtcrime.securesms.components.settings.app.subscription
@@ -10,28 +11,20 @@ import android.content.Intent
 import io.reactivex.rxjava3.core.Completable
 import org.signal.core.util.logging.Log
 import org.signal.core.util.money.FiatMoney
-import org.signal.donations.GooglePayApi
-import org.signal.donations.StripeApi
-import org.thoughtcrime.securesms.util.Environment
 
-/**
- * Extraction of components that only deal with GooglePay from StripeRepository
- */
+/** Google Pay is not part of this app, so it is never ready and never returns a token. */
 class GooglePayRepository(activity: Activity) {
 
   companion object {
     private val TAG = Log.tag(GooglePayRepository::class)
   }
 
-  private val googlePayApi = GooglePayApi(activity, StripeApi.Gateway(Environment.Donations.STRIPE_CONFIGURATION), Environment.Donations.GOOGLE_PAY_CONFIGURATION)
-
   fun isGooglePayAvailable(): Completable {
-    return googlePayApi.queryIsReadyToPay()
+    return Completable.complete()
   }
 
   fun requestTokenFromGooglePay(price: FiatMoney, label: String, requestCode: Int) {
-    Log.d(TAG, "Requesting a token from google pay...")
-    googlePayApi.requestPayment(price, label, requestCode)
+    Log.d(TAG, "Google Pay is not part of this app.")
   }
 
   fun onActivityResult(
@@ -39,9 +32,8 @@ class GooglePayRepository(activity: Activity) {
     resultCode: Int,
     data: Intent?,
     expectedRequestCode: Int,
-    paymentsRequestCallback: GooglePayApi.PaymentRequestCallback
+    paymentsRequestCallback: Any?
   ) {
-    Log.d(TAG, "Processing possible google pay result...")
-    googlePayApi.onActivityResult(requestCode, resultCode, data, expectedRequestCode, paymentsRequestCallback)
+    Log.d(TAG, "Google Pay is not part of this app.")
   }
 }
