@@ -413,3 +413,10 @@ A button that opens nothing reads as a broken app, so the keyboard now offers on
 - `ConversationFragment` - the two matching `when` branches are gone.
 - `AttachmentKeyboardFragment` - `removePaymentFilter` and the call that applied it are gone with
   them; `updateButtonsAvailable` is emptied with a note, since nothing is restricted any more.
+
+## The contact card in a received message is no longer tappable
+
+The card used to open `SharedContactDetailsActivityV2`, which the ninth cut removed, so the tap went
+nowhere. `ConversationItem.SharedContactClickListener` now passes the tap through to the message
+itself, the way a tap on any other part of the bubble behaves. The card still draws, and the
+"add to contacts" and "message this contact" actions still work.
