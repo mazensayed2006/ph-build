@@ -293,38 +293,6 @@ public class PinActivity extends Activity {
         }
     }
 
-    /* the delete key's shape: a left-pointing rounded box with a cross inside */
-    private static class BackspaceGlyph extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-        BackspaceGlyph(Context c, int color) {
-            super(c);
-            p.setStyle(Paint.Style.STROKE);
-            p.setColor(color);
-            p.setStrokeWidth(c.getResources().getDisplayMetrics().density * 1.8f);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeJoin(Paint.Join.ROUND);
-        }
-
-        @Override
-        protected void onDraw(Canvas cv) {
-            float w = getWidth(), h = getHeight();
-            float pad = p.getStrokeWidth() / 2f;
-            float tip = w * 0.30f;
-            android.graphics.Path box = new android.graphics.Path();
-            box.moveTo(tip, pad);
-            box.lineTo(w - pad, pad);
-            box.lineTo(w - pad, h - pad);
-            box.lineTo(tip, h - pad);
-            box.lineTo(pad, h / 2f);
-            box.close();
-            cv.drawPath(box, p);
-            float cx = w * 0.58f, cy = h / 2f, d = Math.min(w, h) * 0.16f;
-            cv.drawLine(cx - d, cy - d, cx + d, cy + d, p);
-            cv.drawLine(cx + d, cy - d, cx - d, cy + d, p);
-        }
-    }
-
     private void buildDots() {
         dots.removeAllViews();
         for (int i = 0; i < 6; i++) {
@@ -370,7 +338,9 @@ public class PinActivity extends Activity {
                     /* drawn, not typed: the backspace character is missing from some device fonts */
                     FrameLayout holder = new FrameLayout(this);
                     holder.setBackground(round(cTrack, dp(999)));
-                    BackspaceGlyph g = new BackspaceGlyph(this, cMuted);
+                    ImageView g = new ImageView(this);
+                    g.setImageResource(R.drawable.ic_backspace_24);
+                    g.setColorFilter(cMuted);
                     FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(dp(26), dp(20));
                     gp.gravity = Gravity.CENTER;
                     holder.addView(g, gp);
