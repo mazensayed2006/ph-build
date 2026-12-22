@@ -20,6 +20,12 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyFailure;
+import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyText;
+import com.devicehealth.app.passkey.Passkeys;
+
 /* OURS: the native sign-in screen - username and password, the same two calls the web form makes
    (src/app.js doAuth), and the same place left behind for the rest of the app: the token in the
    page's localStorage, 'ph_t'.
@@ -49,6 +55,8 @@ public class NativeLoginActivity extends Activity {
     private View passRow;
     private Button go;
     private ProgressBar spinner;
+    private Button passkeyButton;
+    private boolean passkeySupported;
 
     private boolean register = false;
     private boolean busy = false;
@@ -197,6 +205,22 @@ public class NativeLoginActivity extends Activity {
         });
         cardBox.addView(toggle, gap(4));
 
+        /* OURS: the passkey door, beside the password one. It is built only where a ceremony can
+           run at all - below Android 9 there is no provider on the device, and a button that can
+           only fail is worse than no button. */
+        passkeySupported = Passkeys.isSupported(this);
+        passkeyButton = new Button(this);
+        passkeyButton.setAllCaps(false);
+        passkeyButton.setText(R.string.passkey_sign_in);
+        passkeyButton.setTextSize(15);
+        passkeyButton.setTextColor(accent);
+        passkeyButton.setBackground(round(Color.TRANSPARENT, dp(14), dp(1), borderColor));
+        passkeyButton.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { passkeySignIn(); }
+        });
+        passkeyButton.setVisibility(passkeySupported ? View.VISIBLE : View.GONE);
+        cardBox.addView(passkeyButton, gap(8));
+
         formError = new TextView(this);
         formError.setTextSize(13);
         formError.setTextColor(errorColor);
@@ -283,6 +307,7 @@ public class NativeLoginActivity extends Activity {
         displayBox.setVisibility(register ? View.VISIBLE : View.GONE);
         go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_login);
         note.setText(register ? R.string.native_login_note_register : R.string.native_login_note_login);
+        passkeyButton.setVisibility(!register && passkeySupported ? View.VISIBLE : View.GONE);
         markField(userRow, false);
         markField(passRow, false);
         formError.setVisibility(View.GONE);
@@ -343,6 +368,35 @@ public class NativeLoginActivity extends Activity {
         showFormError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_credentials));
     }
 
+    /* ---------- the passkey door ---------- */
+
+    /* The same landing the password sign-in has: the token goes where the page looks for it, and the
+       screen finishes with RESULT_OK. A dismissed sheet is not an error and says nothing. */
+    private void passkeySignIn() {
+        if (busy) return;
+        formError.setVisibility(View.GONE);
+        setBusy(true);
+        Passkeys.signIn(this, new PasskeyCallback() {
+            @Override public void onResult(final PasskeyOutcome outcome) {
+                if (outcome.getOk() && outcome.getSession() != null) {
+                    passField.setText("");
+                    NativeLogin.saveSession(NativeLoginActivity.this, NativeLogin.originOf(MainActivity.BASE), outcome.getSession(), new NativeLogin.Saved() {
+                        public void onSaved(boolean ok) {
+                            setBusy(false);
+                            if (!ok) { showFormError(getString(R.string.native_login_err_store)); return; }
+                            setResult(RESULT_OK);
+                            finish();
+                        }
+                    });
+                    return;
+                }
+                setBusy(false);
+                if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
+                showFormError(PasskeyText.message(NativeLoginActivity.this, outcome));
+            }
+        });
+    }
+
     private void markField(View row, boolean bad) {
         if (row == null) return;
         row.setBackground(round(fieldColor, dp(14), dp(1), bad ? errorColor : borderColor));
@@ -357,6 +411,7 @@ public class NativeLoginActivity extends Activity {
         busy = on;
         if (go == null) return;
         go.setEnabled(!on);
+        if (passkeyButton != null) passkeyButton.setEnabled(!on);
         go.setTextColor(on ? 0x00000000 : 0xFF06231A);
         spinner.setVisibility(on ? View.VISIBLE : View.GONE);
     }
@@ -365,3 +420,4 @@ public class NativeLoginActivity extends Activity {
         return Math.round(getResources().getDisplayMetrics().density * v);
     }
 }
+
