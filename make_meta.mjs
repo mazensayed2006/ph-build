@@ -44,6 +44,12 @@ if (maxAccounts) {
      and a deployment that names no cap does not have the route at all */
   meta.bindings.push({ type: 'plain_text', name: 'ALLOW_EXPORT', text: '1' });
 }
+/* a test deployment also arms the purge route: TEST_MODE is the only thing that makes
+   /api/admin/purge-test answer anything but 403, and it is bound only when the caller asks for it
+   by name, so a normal deploy cannot carry it by accident. */
+if (String(process.env.TEST_DEPLOY || '') === '1') {
+  meta.bindings.push({ type: 'plain_text', name: 'TEST_MODE', text: '1' });
+}
 /* the standby: its address is handed to the phone by /api/ping, and the session key is what
    lets a token signed by the worker be accepted there (and the other way round). Both are
    optional - without them the worker runs exactly as before. */

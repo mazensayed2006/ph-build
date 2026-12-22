@@ -1826,6 +1826,70 @@ async function api(req, env, url, ctx){
 
   /* final purge: owner only, hard-deletes every message, its media and every hidden row.
      Accounts, sessions, PINs, settings, push subscriptions and the owner pin are untouched. */
+  /* ---------- removing the throwaway test accounts ----------
+     A test run leaves two accounts behind. Deleting them by hand is how the owner's own account
+     gets deleted by mistake, so the removal is one route with three locks: it only runs on a
+     deployment with TEST_MODE set, it needs the admin key, and the only accounts it can see are
+     the ones whose name starts with "test_". The owner's account does not match that filter, so no
+     argument to this call can reach it.
+
+     Everything a user owns goes: the rows keyed by their id, the messages in either direction, the
+     index rows for those messages, the stored files those messages point at, and the four small
+     objects the ratchet keeps per account. */
+  if(p === '/api/admin/purge-test' && m === 'POST'){
+    if(!String(env.TEST_MODE || '') || String(env.TEST_MODE) === '0') return j({error: 'not a test deployment'}, 403);
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const b = await req.json().catch(() => ({}));
+    if(String(b.confirm || '') !== 'PURGE-TEST') return j({error: 'confirm required: {"confirm":"PURGE-TEST"}'}, 400);
+
+    const rows = await db(env).prepare("SELECT id, username FROM users WHERE substr(lower(username), 1, 5) = 'test_'").all();
+    const found = rows.results || [];
+    if(!found.length) return j({ok: true, deleted: [], users: 0});
+    if(b.dryRun === true) return j({ok: true, dryRun: true, wouldDelete: found.map(r => r.username), users: found.length});
+
+    const ids = found.map(r => Number(r.id)).filter(n => n > 0);
+    const marks = ids.map(() => '?').join(',');
+    const media = [];
+    try {
+      const mk = await db(env).prepare('SELECT media_key FROM messages WHERE from_user IN (' + marks + ') OR to_user IN (' + marks + ')').bind(...ids, ...ids).all();
+      for(const r of (mk.results || [])) if(r.media_key) media.push(r.media_key);
+    } catch(e){}
+
+    const counts = {};
+    const run = async (label, sql, args) => {
+      try { const r = await db(env).prepare(sql).bind(...args).run(); counts[label] = (r && r.meta && r.meta.changes) || 0; }
+      catch(e){ counts[label] = 0; }
+    };
+    /* the message-keyed tables first: once the messages are gone their ids are unreachable */
+    const msgFilter = 'msg_id IN (SELECT id FROM messages WHERE from_user IN (' + marks + ') OR to_user IN (' + marks + '))';
+    const msgArgs = [...ids, ...ids];
+    await run('reactions', 'DELETE FROM reactions WHERE ' + msgFilter + ' OR user_id IN (' + marks + ')', [...msgArgs, ...ids]);
+    await run('poll_picks', 'DELETE FROM poll_picks WHERE ' + msgFilter + ' OR user_id IN (' + marks + ')', [...msgArgs, ...ids]);
+    await run('poll_votes', 'DELETE FROM poll_votes WHERE ' + msgFilter + ' OR user_id IN (' + marks + ')', [...msgArgs, ...ids]);
+    await run('msg_hidden', 'DELETE FROM msg_hidden WHERE ' + msgFilter + ' OR user_id IN (' + marks + ')', [...msgArgs, ...ids]);
+    await run('attach_index', 'DELETE FROM attach_index WHERE from_user IN (' + marks + ') OR to_user IN (' + marks + ')', msgArgs);
+    await run('link_index', 'DELETE FROM link_index WHERE from_user IN (' + marks + ') OR to_user IN (' + marks + ')', msgArgs);
+    await run('messages', 'DELETE FROM messages WHERE from_user IN (' + marks + ') OR to_user IN (' + marks + ')', msgArgs);
+    await run('sessions', 'DELETE FROM sessions WHERE user_id IN (' + marks + ')', ids);
+    await run('devices', 'DELETE FROM devices WHERE user_id IN (' + marks + ')', ids);
+    await run('passkeys', 'DELETE FROM passkeys WHERE user_id IN (' + marks + ')', ids);
+    await run('push_subs', 'DELETE FROM push_subs WHERE user_id IN (' + marks + ')', ids);
+    await run('username_alias', 'DELETE FROM username_alias WHERE user_id IN (' + marks + ')', ids);
+    await run('users', 'DELETE FROM users WHERE id IN (' + marks + ')', ids);
+
+    let files = 0;
+    for(const key of media){
+      try { await mStoreDelete(env, key); files++; } catch(e){}
+    }
+    for(const id of ids){
+      for(const prefix of ['idk/', 'pb/', 'cap/', 'ver/', 'rs/']){
+        try { await mStoreDelete(env, prefix + id); } catch(e){}
+      }
+    }
+    return j({ok: true, deleted: found.map(r => r.username), users: found.length, messages: counts.messages || 0,
+              media: files, rows: counts});
+  }
+
   if(p === '/api/admin/purge' && m === 'POST'){
     /* the owner's own session, or the server admin key (used to run the final wipe) */
     const byKey = (req.headers.get('x-key') || '') === env.ADMIN_KEY;
