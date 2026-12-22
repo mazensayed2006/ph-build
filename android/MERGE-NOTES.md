@@ -627,3 +627,21 @@ Removing it cleanly means removing the activity, its destination, and the places
 A branch with unmerged commits is a measurement on an incomplete tree. Nineteen commits of the
 conversation branch were merged a round late; everything measured before that was measured on a tree
 missing them.
+
+## The rules for anyone fixing compile errors in a slice
+
+Three agents work in parallel, each on its own set of directories. The merge owner keeps the tree and
+is the only one who measures.
+
+1. Branch from the current `wire/stack` head. Never from `main`, never from another slice.
+2. **Touch only files inside your own directories.** Not `app/build.gradle`, not `check-all.sh`, not
+   the shared `ported-res/values/` files, not the `glue/` bridges, not `MERGE-NOTES.md`. If you need a
+   resource, an R forwarder or a build change, ask for it in your report and the merge owner adds it.
+3. Run `./check-all.sh` in `android/` before you push. If it stops on something you did not cause,
+   say so in the report instead of working around it.
+4. Push your branch **before** writing your report, and put the branch name and the head commit in it.
+5. **No fixing on faith.** Anything you cannot explain from the source, the reference checkout or the
+   compiler message stays untouched and goes in the report. A guessed fix that compiles is worse than
+   an error that is still there, because the next person cannot see it.
+6. If a screen is not part of this app, cutting it is the fix - but say what you cut and where, so the
+   nav destinations and the manifest can be checked against it.
