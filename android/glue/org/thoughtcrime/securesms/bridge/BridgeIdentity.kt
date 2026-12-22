@@ -71,7 +71,9 @@ data class IdentitySession(
   val account: IdentityAccount,
   val peer: IdentityPeer?,
   val link: IdentityLink,
-  val peerState: String
+  val peerState: String,
+  /** True only on the call that made the account: it has no device row and no keys yet (§3.1). */
+  val created: Boolean = false
 ) {
   /** The one condition the conversation may open on: an active link and a peer that is not us. */
   val isOpenable: Boolean
@@ -300,7 +302,8 @@ object BridgeIdentityClient {
         peer = peer,
         link = IdentityLink(id = link.optLong("id", -1L), state = state),
         /* a worker that predates the field answers without it: that is "no peer", not "ok" */
-        peerState = json.optString("peerState", "")
+        peerState = json.optString("peerState", ""),
+        created = json.optBoolean("created", false)
       )
     } catch (e: Exception) {
       null

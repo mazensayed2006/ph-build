@@ -35,6 +35,7 @@ import android.content.Intent
 import com.devicehealth.app.ConversationHostActivity
 import com.devicehealth.app.MainActivity
 import kotlinx.coroutines.runBlocking
+import org.thoughtcrime.securesms.BuildConfig
 import org.signal.core.util.logging.Log
 import java.util.concurrent.Executors
 
@@ -75,6 +76,10 @@ object ChatEntry {
         if (!identity.session.isOpenable) {
           Log.i(TAG, "No conversation to open: the server says ${identity.session.peerState}")
           openPage(app)
+        } else if (identity.session.created && !registerKeys(app, identity.session)) {
+          /* the account exists but has no device row yet: the chat cannot run as it, so the page
+             takes the tap and the next one carries on */
+          openPage(app)
         } else {
           openNative(app, identity.session)
         }
@@ -109,6 +114,23 @@ object ChatEntry {
         Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
         openPage(app)
       }
+    }
+  }
+
+  /** The keys, the store and one `whoami`: what a just-created account still needs (§3.1). */
+  private fun registerKeys(app: Context, session: IdentitySession): Boolean {
+    return try {
+      val result = runBlocking { BridgeOnboarding.complete(app, session, BuildConfig.SIGNAL_URL) }
+
+      if (result is BridgeOnboarding.Result.Ready) {
+        true
+      } else {
+        Log.w(TAG, "The account is not ready: ${(result as BridgeOnboarding.Result.NotReady).step}")
+        false
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "The account setup did not finish", t)
+      false
     }
   }
 

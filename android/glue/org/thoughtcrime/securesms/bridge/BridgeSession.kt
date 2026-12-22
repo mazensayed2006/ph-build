@@ -32,6 +32,29 @@ data class SeededAccount(
 
 object BridgeSession {
 
+  private const val WHOAMI_PATH = "/v1/accounts/whoami"
+
+  /**
+   * The transport's own check: `whoami` answers 200 only when the account has a device row, which is
+   * what registering the keys creates. An account a creation made answers 401 until then (§3.1), so
+   * this is the honest "is the chat ready to run" question, asked once and never retried.
+   */
+  suspend fun whoamiOk(baseUrl: String, account: SeededAccount): Boolean {
+    return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      val request = okhttp3.Request.Builder()
+        .url(baseUrl.trimEnd('/') + WHOAMI_PATH)
+        .header("Authorization", okhttp3.Credentials.basic(username(account), account.password))
+        .get()
+        .build()
+
+      try {
+        defaultClient().newCall(request).execute().use { response -> response.code == 200 }
+      } catch (t: Throwable) {
+        false
+      }
+    }
+  }
+
   /**
    * The Basic-auth username the Worker expects: `{aci}`, or `{aci}.{deviceId}` off device 1.
    * Same shape `CredentialsProvider.getUsername()` builds.
