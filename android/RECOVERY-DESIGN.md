@@ -98,6 +98,21 @@ blob and never parses the inside.
 | `POST` | `/v1/recovery/temp/claim` | `{e164, codeId}`; auth: a verified session for that number. `200 {envelope}` or `410` when expired or already used |
 | `DELETE` | `/v1/recovery/envelope?e164=&purpose=` | auth: the account password; `200 {deleted:n}` |
 
+**Authentication, as the worker implements it** (`RecoveryHttpServer.kt` matches it exactly):
+
+| Verb | Header |
+|---|---|
+| `PUT`, `DELETE` | `Authorization: Basic base64(aci:servicePassword)` |
+| `GET`, `POST /v1/recovery/temp/claim` | `Authorization: Bearer <verified session id>` |
+
+A new phone has no password yet, which is why the reads are session-bound and the writes are
+password-bound.
+
+**Worker limits**, mirrored on the device before the request goes out: 8 KiB per envelope, 1 MiB per
+snapshot, 5 reads per number per hour (`429` with `Retry-After`). The client turns `429` into
+`RecoveryRateLimited`, `413` into `RecoveryTooLarge`, and refuses an oversized snapshot locally rather
+than failing halfway through an upload.
+
 Rules the worker must enforce, because the client cannot:
 
 - a temporary envelope is handed out only before `expiresAt`, and `claim` burns the `codeId` so a
@@ -156,8 +171,11 @@ The conversation before it exists only on the old phone, so the old phone keeps 
   `ph/history/v1|aci|seq`), and inside it each body is sealed with the conversation key and each
   attachment key rides inside its message. So a snapshot on the server is useless without the restored
   identity, and the media path is genuinely "the key derives from the conversation".
-- **Full snapshot per flush, not a delta.** A few kilobytes at this size; the version byte is where a
-  delta format starts if a conversation ever outgrows that.
+- **Compressed before it is sealed.** The snapshot is deflated, then encrypted, so the server still
+  sees noise and the worker's 1 MiB cap goes a long way: **2000 messages with an attachment each seal
+  to 499 KiB**, measured by the test.
+- **Full snapshot per flush, not a delta.** Fine at the measured size; the version byte is where a
+  delta format starts if a conversation ever outgrows the cap.
 - **The worker keeps the newest two** snapshots per account, so a torn upload never costs the history;
   the restore path walks them newest first and takes the first that opens.
 - **Attachment bytes are not in the snapshot.** They stay in object storage by id; the snapshot holds
@@ -202,7 +220,7 @@ not assumed to work. It needs one run on the real phone.
 ## 9. What the test proved, and what it did not
 
 `glue/.../recovery/RecoverySelfTest.kt` is a JVM `main`, compiled with `kotlinc` 2.0.21 and run here.
-39 checks, all passing, in ~1.8 s:
+51 checks, all passing, in ~1.8 s:
 
 ```
 PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)    3/3
@@ -215,6 +233,8 @@ a wrong passkey opens nothing                                1/1
 the owner re-provisions a peer from far away                 6/6
 history comes back on a new device                           7/7
 the snapshot is written on a timer, not on demand            3/3
+the client speaks the worker's auth, and its limits          8/8
+size: envelope 528 B, 2000 messages 499 KiB sealed           4/4
 an envelope cannot be re-labelled                            1/1
 ```
 
@@ -253,6 +273,7 @@ key over the message, attachment key inside it), not the app's real `AttachmentS
 | `glue/.../recovery/RecoveryWords.kt` | the 2048-word list, generated from `src/wordlist.js` |
 | `glue/.../recovery/RecoveryService.kt` | enrol, restore, owner escrow, temporary codes, server interface |
 | `glue/.../recovery/RecoveryHistory.kt` | the sealed history snapshot, the writer job and the restore path |
+| `glue/.../recovery/RecoveryHttpServer.kt` | the worker client: Basic vs Bearer, limits, 429/413 handling |
 | `glue/.../recovery/RecoverySelfTest.kt` | the proof above |
 | `recovery-android/.../RecoveryPasskey.kt` | the Android passkey half; outside `srcDirs`, see below |
 | `recovery-android/.../RecoveryStoreBridge.kt` | reads and writes `AccountValues`; outside `srcDirs` |
@@ -272,7 +293,9 @@ java -jar /tmp/recovery.jar
 
 ## 11. Open items
 
-1. The four endpoints in §4 need an owner (the worker agent), plus the rate limit and the burn rule.
+1. The six endpoints in §4 are the worker's (`feat/recovery-api`, `0abdbc6b`); the client in
+   `RecoveryHttpServer.kt` matches its auth shapes and limits and was tested against a local server,
+   not against the deployed worker.
 2. One run on the real phone to settle whether Android Credential Manager returns PRF in-app, or the
    Custom Tab path is the one that ships.
 3. History is written and restored, but two things are still app wiring: calling `HistorySync.append`

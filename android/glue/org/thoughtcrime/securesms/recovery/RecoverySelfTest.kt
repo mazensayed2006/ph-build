@@ -309,6 +309,122 @@ fun main() {
     check("uploaded at 60 s", server.history("aci-timer").size == 1)
   }
 
+  section("the client speaks the worker's auth, and its limits")
+  run {
+    val seen = java.util.Collections.synchronizedList(ArrayList<Triple<String, String, String>>())
+    val server = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    server.createContext("/") { exchange ->
+      val method = exchange.requestMethod
+      val path = exchange.requestURI.path
+      val auth = exchange.requestHeaders.getFirst("Authorization").orEmpty()
+      seen.add(Triple(method, path, auth))
+      val (status, body) = when {
+        path == "/v1/recovery/envelope" && method == "GET" -> 200 to "{\"envelopes\":[]}"
+        path == "/v1/recovery/history" && method == "GET" -> 200 to "{\"snapshots\":[]}"
+        path == "/ratelimited" -> 429 to "{}"
+        else -> 200 to "{\"stored\":true}"
+      }
+      val bytes = body.toByteArray()
+      exchange.sendResponseHeaders(status, bytes.size.toLong())
+      exchange.responseBody.use { it.write(bytes) }
+    }
+    server.start()
+    val port = server.address.port
+    val client = RecoveryHttpServer(
+      baseUrl = "http://127.0.0.1:$port",
+      basicAuth = { "aci-1" to "pw-1" },
+      sessionId = { "session-42" }
+    )
+
+    val material = RecoveryMaterial.sample(random, "aci-http", "+201005613480")
+    val envelope = RecoveryEnvelope.seal(
+      suite = Suite.PASSKEY_PRF, purpose = Purpose.SELF, aci = material.aci,
+      salt = ByteArray(16) { 1 }, key = ByteArray(32) { 2 }, plaintext = material.serialize(), random = random
+    )
+    client.store(StoredRecovery(material.aci, material.e164, envelope))
+    client.envelopes(material.e164)
+    client.delete(material.e164, Purpose.SELF)
+    client.putHistory(material.aci, 1, ByteArray(64) { 3 })
+    client.history(material.aci)
+
+    fun auth(method: String, path: String): String =
+      seen.firstOrNull { it.first == method && it.second == path }?.third ?: ""
+
+    val expectedBasic = "Basic " + java.util.Base64.getEncoder().encodeToString("aci-1:pw-1".toByteArray())
+    check("PUT carries Basic", auth("PUT", "/v1/recovery/envelope") == expectedBasic, auth("PUT", "/v1/recovery/envelope").take(12))
+    check("DELETE carries Basic", auth("DELETE", "/v1/recovery/envelope") == expectedBasic)
+    check("PUT history carries Basic", auth("PUT", "/v1/recovery/history") == expectedBasic)
+    check("GET carries Bearer", auth("GET", "/v1/recovery/envelope") == "Bearer session-42", auth("GET", "/v1/recovery/envelope"))
+    check("GET history carries Bearer", auth("GET", "/v1/recovery/history") == "Bearer session-42")
+
+    val claimSeen = java.util.concurrent.atomic.AtomicReference<String>()
+    val claimServer = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    claimServer.createContext("/v1/recovery/temp/claim") { exchange ->
+      claimSeen.set(exchange.requestHeaders.getFirst("Authorization").orEmpty())
+      val bytes = "{\"aci\":\"aci-http\",\"envelope\":\"${envelope.base64()}\"}".toByteArray()
+      exchange.sendResponseHeaders(200, bytes.size.toLong())
+      exchange.responseBody.use { it.write(bytes) }
+    }
+    claimServer.start()
+    RecoveryHttpServer("http://127.0.0.1:${claimServer.address.port}", { "aci-1" to "pw-1" }, { "session-42" })
+      .claim(material.e164, "code-1")
+    check("POST claim carries Bearer", claimSeen.get() == "Bearer session-42", claimSeen.get())
+
+    val rateServer = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+    rateServer.createContext("/") { exchange ->
+      exchange.responseHeaders.add("Retry-After", "1800")
+      exchange.sendResponseHeaders(429, -1)
+      exchange.close()
+    }
+    rateServer.start()
+    var rateLimited = false
+    try {
+      RecoveryHttpServer("http://127.0.0.1:${rateServer.address.port}", { "a" to "b" }, { "s" }).envelopes("+1")
+    } catch (e: Exception) {
+      rateLimited = e is RecoveryRateLimited && e.retryAfterSeconds == 1800
+    }
+    check("429 becomes RecoveryRateLimited with Retry-After", rateLimited)
+    rateServer.stop(0)
+
+    var tooLarge = false
+    try {
+      client.putHistory(material.aci, 2, ByteArray((1 shl 20) + 1))
+    } catch (e: Exception) {
+      tooLarge = e is RecoveryTooLarge
+    }
+    check("a snapshot over 1 MiB is refused before upload", tooLarge)
+
+    claimServer.stop(0)
+    server.stop(0)
+  }
+
+  section("size: an envelope fits 8 KiB, a long conversation fits 1 MiB")
+  run {
+    val material = RecoveryMaterial.sample(random, "aci-size", "+201005613481")
+    val envelope = RecoveryEnvelope.seal(
+      suite = Suite.PAPER_CODE, purpose = Purpose.SELF, aci = material.aci,
+      salt = ByteArray(16) { 1 }, key = ByteArray(32) { 2 }, plaintext = material.serialize(),
+      random = random, params = KdfParams.DEFAULT
+    )
+    check("envelope is ${envelope.encode().size} bytes", envelope.encode().size < 8 * 1024, "limit 8192")
+
+    val peer = "+201000000009"
+    val key = ByteArray(32) { 5 }
+    val records = (0 until 2000).map { i ->
+      HistoryRecord.create(
+        material, "m$i", peer, 1_700_000_000L + i, i % 2 == 0,
+        ("رسالة رقم $i، نص عادي بطول معقول للاختبار ".repeat(2)).toByteArray(Charsets.UTF_8),
+        listOf(HistoryAttachmentSeed("att-$i", "image/jpeg", 120_000) to key),
+        random
+      )
+    }
+    val sealed = HistorySnapshot.seal(material, records, 1, random)
+    val reopened = HistorySnapshot.open(material, sealed, 1)
+    check("2000 messages, ${sealed.size / 1024} KiB sealed", sealed.size < (1 shl 20), "cap 1024 KiB")
+    check("all 2000 come back", reopened.size == 2000 && reopened.last().id == "m1999")
+    check("the last body still decrypts", String(reopened.last().body(material), Charsets.UTF_8).contains("1999"))
+  }
+
   section("an envelope cannot be re-labelled")
   run {
     val server = InMemoryRecoveryServer()

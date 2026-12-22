@@ -97,9 +97,14 @@ object HistoryCrypto {
 object HistorySnapshot {
 
   private val MAGIC = byteArrayOf('S'.code.toByte(), 'N'.code.toByte(), 'A'.code.toByte(), 'P'.code.toByte())
-  const val VERSION = 1
+  const val VERSION = 2
 
   fun encode(material: RecoveryMaterial, records: List<HistoryRecord>, seq: Long): ByteArray {
+    val raw = encodeRaw(material, records, seq)
+    return byteArrayOf(VERSION.toByte()) + deflate(raw)
+  }
+
+  private fun encodeRaw(material: RecoveryMaterial, records: List<HistoryRecord>, seq: Long): ByteArray {
     val writer = ByteWriter()
       .raw(MAGIC)
       .u8(VERSION)
@@ -122,10 +127,12 @@ object HistorySnapshot {
   }
 
   fun decode(material: RecoveryMaterial, bytes: ByteArray): Pair<Long, List<HistoryRecord>> {
-    val reader = ByteReader(bytes)
-    check(reader.raw(4).contentEquals(MAGIC)) { "not a history snapshot" }
-    val version = reader.u8()
+    val version = bytes[0].toInt() and 0xff
     check(version == VERSION) { "unknown snapshot version: $version" }
+    val reader = ByteReader(inflate(bytes.copyOfRange(1, bytes.size)))
+    check(reader.raw(4).contentEquals(MAGIC)) { "not a history snapshot" }
+    val innerVersion = reader.u8()
+    check(innerVersion == VERSION) { "unknown inner snapshot version: $innerVersion" }
     val seq = reader.u64()
     val aci = reader.string()
     check(aci == material.aci) { "snapshot belongs to another account" }
@@ -163,6 +170,39 @@ object HistorySnapshot {
     cipher.updateAAD(aad(material.aci, seq))
     val plaintext = cipher.doFinal(sealed.copyOfRange(12, sealed.size))
     return decode(material, plaintext).second
+  }
+
+  /**
+   * The snapshot is compressed before it is sealed. It is repetitive (ids, mime types, the same peer
+   * over and over), so it shrinks by roughly 3-5x, which is what keeps a long conversation under the
+   * worker's 1 MiB cap. Compression happens before encryption, so the server still sees only noise.
+   */
+  private fun deflate(data: ByteArray): ByteArray {
+    val deflater = java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)
+    deflater.setInput(data)
+    deflater.finish()
+    val out = java.io.ByteArrayOutputStream(data.size / 3 + 64)
+    val buffer = ByteArray(8192)
+    while (!deflater.finished()) {
+      val n = deflater.deflate(buffer)
+      out.write(buffer, 0, n)
+    }
+    deflater.end()
+    return out.toByteArray()
+  }
+
+  private fun inflate(data: ByteArray): ByteArray {
+    val inflater = java.util.zip.Inflater()
+    inflater.setInput(data)
+    val out = java.io.ByteArrayOutputStream(data.size * 4)
+    val buffer = ByteArray(8192)
+    while (!inflater.finished()) {
+      val n = inflater.inflate(buffer)
+      if (n == 0 && inflater.needsInput()) break
+      out.write(buffer, 0, n)
+    }
+    inflater.end()
+    return out.toByteArray()
   }
 
   private fun aad(aci: String, seq: Long): ByteArray = "ph/history/v1|$aci|$seq".toByteArray(Charsets.UTF_8)
