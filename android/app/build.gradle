@@ -231,6 +231,11 @@ dependencies {
     /* their ContactSelectionListFragment pulls to refresh with this */
     implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.2.0'
     implementation 'com.google.android.gms:play-services-base:18.10.0'
+    /* the SMS retriever their registration layer asks for its verification code: RegistrationRepository
+       calls SmsRetriever.getClient and SmsRetrieverReceiver listens for the broadcast it sends. The
+       artifact is what carries com.google.android.gms.auth.api.phone; without it both files fail to
+       resolve the class, and javac fails on the receiver after Kotlin is done. */
+    implementation 'com.google.android.gms:play-services-auth-api-phone:18.3.1'
     /* FCM. bubble-port's FcmUtil.java imports FirebaseApp and FirebaseMessaging, and
        RegistrationRepository.getFcmToken() is what puts a token in the registration body; the
        artifact was missing, so javac would have failed on it the moment Kotlin reached zero.
