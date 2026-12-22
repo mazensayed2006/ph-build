@@ -22,37 +22,34 @@ const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
 function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const CHUNK = 2 * 1024 * 1024;
-const MAX_MEDIA = 200 * 1024 * 1024;   /* R2 carries the big files; KV alone stops at 24 */
+const MAX_MEDIA = 200 * 1024 * 1024;   /* the bucket carries the big files; KV alone stops at 24 */
 const KV_MEDIA_MAX = 24 * 1024 * 1024;  /* the hard ceiling of a single KV value, minus a little */
 const PART_MAX = 20 * 1024 * 1024;      /* one stored piece: under the 25 MB a single KV value holds */
 
 /* ---------- one door to the store ----------
-   Pictures, voice notes, video, files and the APK live in an R2 bucket when the Worker has one
-   bound, and in the KV namespace until then. Everything here keeps the shape the KV calls had, so
+   Pictures, voice notes, video, files and the APK live in a bucket - Backblaze B2 when the Worker
+   has its four keys, the R2 binding when one is bound, the KV namespace until either - and the KV
+   namespace stays the fallback behind them. Everything here keeps the shape the KV calls had, so
    the fifty call sites did not have to change, and every path falls back to KV rather than losing
    a file: a bucket that is missing, misnamed or refusing writes is a slow store, not a lost one.
 
+   `bucketFor` itself lives in store.js, next to the S3 signer, and answers the same three methods
+   the R2 binding has (get / put / delete). Nothing below has to know which backend answered.
+
    Config values (who owns the Worker, the purge stamp, backups, the verification bundle) stay in
    KV. They are small, they are read on every request, and KV answers them faster than a bucket. */
-const R2_PREFIXES = ['m/', 'p/', 'dl/'];
-function r2For(env, key){
-  const bucket = env && env.MEDIA_BUCKET;
-  if(!bucket) return null;
-  for(const p of R2_PREFIXES){ if(String(key).indexOf(p) === 0) return bucket; }
-  return null;
-}
 async function mStoreGet(env, key){
-  const r2 = r2For(env, key);
-  if(r2){
-    try { const o = await r2.get(key); if(o) return await o.text(); } catch(e){}
+  const bucket = bucketFor(env, key);
+  if(bucket){
+    try { const o = await bucket.get(key); if(o) return await o.text(); } catch(e){}
   }
   return env.MEDIA.get(key);
 }
 async function mStoreGetMeta(env, key){
-  const r2 = r2For(env, key);
-  if(r2){
+  const bucket = bucketFor(env, key);
+  if(bucket){
     try {
-      const o = await r2.get(key);
+      const o = await bucket.get(key);
       if(o){
         const buf = await o.arrayBuffer();
         return {value: buf, metadata: {ct: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream'}};
@@ -73,10 +70,10 @@ async function mStoreGetMeta(env, key){
   return env.MEDIA.getWithMetadata(key, 'arrayBuffer');
 }
 async function mStorePut(env, key, value, ct){
-  const r2 = r2For(env, key);
-  if(r2){
+  const bucket = bucketFor(env, key);
+  if(bucket){
     try {
-      await r2.put(key, value, {httpMetadata: {contentType: ct || 'application/octet-stream'}});
+      await bucket.put(key, value, {httpMetadata: {contentType: ct || 'application/octet-stream'}});
       return;
     } catch(e){ /* a refusing bucket must not lose the file: fall through to KV */ }
   }
@@ -164,8 +161,8 @@ async function mStoreRead(env, key, start, end){
 }
 
 async function mStoreDelete(env, key){
-  const r2 = r2For(env, key);
-  if(r2){ try { await r2.delete(key); } catch(e){} }
+  const bucket = bucketFor(env, key);
+  if(bucket){ try { await bucket.delete(key); } catch(e){} }
   try { return await env.MEDIA.delete(key); } catch(e){}
 }
 function rndHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n)).buffer); }
