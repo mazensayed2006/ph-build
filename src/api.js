@@ -22,7 +22,71 @@ const AR_D = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
 function normPin(v){ return String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, d => String(AR_D.indexOf(d))).replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).trim(); }
 function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join(''); }
 const CHUNK = 2 * 1024 * 1024;
-const MAX_MEDIA = 24 * 1024 * 1024;
+const MAX_MEDIA = 200 * 1024 * 1024;   /* R2 carries the big files; KV alone stops at 24 */
+const KV_MEDIA_MAX = 24 * 1024 * 1024;  /* the hard ceiling of a single KV value, minus a little */
+
+/* ---------- one door to the store ----------
+   Pictures, voice notes, video, files and the APK live in an R2 bucket when the Worker has one
+   bound, and in the KV namespace until then. Everything here keeps the shape the KV calls had, so
+   the fifty call sites did not have to change, and every path falls back to KV rather than losing
+   a file: a bucket that is missing, misnamed or refusing writes is a slow store, not a lost one.
+
+   Config values (who owns the Worker, the purge stamp, backups, the verification bundle) stay in
+   KV. They are small, they are read on every request, and KV answers them faster than a bucket. */
+const R2_PREFIXES = ['m/', 'p/', 'dl/'];
+function r2For(env, key){
+  const bucket = env && env.MEDIA_BUCKET;
+  if(!bucket) return null;
+  for(const p of R2_PREFIXES){ if(String(key).indexOf(p) === 0) return bucket; }
+  return null;
+}
+async function mStoreGet(env, key){
+  const r2 = r2For(env, key);
+  if(r2){
+    try { const o = await r2.get(key); if(o) return await o.text(); } catch(e){}
+  }
+  return env.MEDIA.get(key);
+}
+async function mStoreGetMeta(env, key){
+  const r2 = r2For(env, key);
+  if(r2){
+    try {
+      const o = await r2.get(key);
+      if(o){
+        const buf = await o.arrayBuffer();
+        return {value: buf, metadata: {ct: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream'}};
+      }
+    } catch(e){}
+    /* the file is still in KV: read it there, put it in the bucket once, and the next read is a
+       hit. This is the whole of the migration - no job, no downtime, no key renamed. */
+    try {
+      const old = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+      if(old && old.value){
+        const ct = (old.metadata && old.metadata.ct) || 'application/octet-stream';
+        await mStorePut(env, key, old.value, ct);
+        return old;
+      }
+    } catch(e){}
+    return null;
+  }
+  return env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+}
+async function mStorePut(env, key, value, ct){
+  const r2 = r2For(env, key);
+  if(r2){
+    try {
+      await r2.put(key, value, {httpMetadata: {contentType: ct || 'application/octet-stream'}});
+      return;
+    } catch(e){ /* a refusing bucket must not lose the file: fall through to KV */ }
+  }
+  if(ct) return env.MEDIA.put(key, value, {metadata: {ct: ct}});
+  return env.MEDIA.put(key, value);
+}
+async function mStoreDelete(env, key){
+  const r2 = r2For(env, key);
+  if(r2){ try { await r2.delete(key); } catch(e){} }
+  try { return await env.MEDIA.delete(key); } catch(e){}
+}
 function rndHex(n){ return hex(crypto.getRandomValues(new Uint8Array(n)).buffer); }
 function cat(...arrs){
   const total = arrs.reduce((a, b) => a + b.length, 0);
@@ -119,11 +183,11 @@ async function pwOpen(env, sealed){
 
 /* ---------- ownership: the first account is the owner; can be pinned in KV ---------- */
 async function purgeAt(env){
-  try { const v = await env.MEDIA.get('cfg/purge'); return Number(v) || 0; } catch(e){ return 0; }
+  try { const v = await mStoreGet(env, 'cfg/purge'); return Number(v) || 0; } catch(e){ return 0; }
 }
 
 async function ownerName(env){
-  try { const k = await env.MEDIA.get('cfg/owner'); if(k && String(k).trim()) return String(k).trim().toLowerCase(); } catch(e){}
+  try { const k = await mStoreGet(env, 'cfg/owner'); if(k && String(k).trim()) return String(k).trim().toLowerCase(); } catch(e){}
   const r = await db(env).prepare('SELECT username FROM users ORDER BY id LIMIT 1').first();
   return r ? String(r.username).toLowerCase() : null;
 }
@@ -357,7 +421,7 @@ function ensureSchema(env){
     'ALTER TABLE messages ADD COLUMN muted INTEGER'
   ];
   schemaPromise = (async () => {
-    try { const done = await env.MEDIA.get('cfg/schema_v'); if(done === '11') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '11') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -366,7 +430,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await env.MEDIA.put('cfg/schema_v', '11'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '11'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -429,7 +493,7 @@ async function reindexMessage(env, id){
 }
 /* one pass over what is already there, then only new messages are added */
 async function backfillIndex(env){
-  try { if(await env.MEDIA.get('cfg/idx_v1')){ await reindexAttachments(env); return true; } } catch(e){}
+  try { if(await mStoreGet(env, 'cfg/idx_v1')){ await reindexAttachments(env); return true; } } catch(e){}
   try {
     const rows = await db(env).prepare('SELECT id, from_user, to_user, kind, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL ORDER BY id ASC LIMIT 5000').all();
     const att = [], lnk = [];
@@ -450,7 +514,7 @@ async function backfillIndex(env){
       const ph = part.map(() => '(?,?,?,?,?)').join(',');
       await db(env).prepare('INSERT INTO link_index (msg_id, from_user, to_user, url, created_at) VALUES ' + ph).bind(...part.flat()).run();
     }
-    await env.MEDIA.put('cfg/idx_v1', '1');
+    await mStorePut(env, 'cfg/idx_v1', '1');
   } catch(e){}
   await reindexAttachments(env);
   return true;
@@ -459,7 +523,7 @@ async function backfillIndex(env){
 /* what was indexed before the rule above is re-filed once: a video that was stored as a document
    moves into the media list it belongs to, so it shows up without anything being re-uploaded */
 async function reindexAttachments(env){
-  try { if(await env.MEDIA.get('cfg/idx_v3')) return; } catch(e){}
+  try { if(await mStoreGet(env, 'cfg/idx_v3')) return; } catch(e){}
   try {
     const rows = await db(env).prepare("SELECT id, from_user, to_user, kind, body, media_key, media_type, media_size, created_at FROM messages WHERE deleted_at IS NULL AND media_key IS NOT NULL AND media_key <> '' LIMIT 5000").all();
     const have = {};
@@ -479,7 +543,7 @@ async function reindexAttachments(env){
           .bind(r.id, r.from_user, r.to_user, kind, mime, r.body || '', r.media_size || 0, r.media_key, r.created_at).run();
       }
     }
-    await env.MEDIA.put('cfg/idx_v3', '1');
+    await mStorePut(env, 'cfg/idx_v3', '1');
   } catch(e){}
 }
 function mapMsgRow(r, meId){
@@ -665,7 +729,7 @@ async function api(req, env, url){
     let key = 'dl/' + decodeURIComponent(p.slice(4));
     key = key.replace(/\/+$/, '');
     if(!/\/phone-health\.apk$/.test(key)) key = key + '/phone-health.apk';
-    const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+    const obj = await mStoreGetMeta(env, key);
     if(!obj || !obj.value) return new Response('Not found', {status: 404, headers: {'content-type': 'text/plain'}});
     return new Response(m === 'HEAD' ? null : obj.value, {status: 200, headers: {
       'content-type': 'application/vnd.android.package-archive',
@@ -681,7 +745,7 @@ async function api(req, env, url){
     if(!/^[a-z0-9]{16,64}$/.test(token)) return j({error: 'bad token'}, 400);
     const buf = await req.arrayBuffer();
     if(!buf.byteLength || buf.byteLength > 60 * 1024 * 1024) return j({error: 'bad size'}, 400);
-    await env.MEDIA.put('dl/' + token + '/phone-health.apk', buf, {metadata: {ct: 'application/vnd.android.package-archive'}});
+    await mStorePut(env, 'dl/' + token + '/phone-health.apk', buf, 'application/vnd.android.package-archive');
     return j({ok: true, size: buf.byteLength, path: '/dl/' + token + '/phone-health.apk'});
   }
 
@@ -693,7 +757,7 @@ async function api(req, env, url){
     const out = [];
     for(const u of (rows.results || [])){
       let has = false;
-      try { has = !!(await env.MEDIA.get('idk/' + u.id)); } catch(e){}
+      try { has = !!(await mStoreGet(env, 'idk/' + u.id)); } catch(e){}
       out.push({id: u.id, username: u.username, key: has});
     }
     return j({users: out});
@@ -738,7 +802,7 @@ async function api(req, env, url){
       if(taken) return j({error: 'username taken'}, 409);
       await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, row.id).run();
       if(await ownerName(env) === String(row.username).toLowerCase()){
-        try { await env.MEDIA.put('cfg/owner', nu); } catch(e){}
+        try { await mStorePut(env, 'cfg/owner', nu); } catch(e){}
       }
       out.username = nu;
     }
@@ -767,7 +831,7 @@ async function api(req, env, url){
     if(!uname) return j({error: 'username required'}, 400);
     const row = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(uname).first();
     if(!row) return j({error: 'no such user'}, 404);
-    await env.MEDIA.put('cfg/owner', uname);
+    await mStorePut(env, 'cfg/owner', uname);
     return j({ok: true, owner: uname});
   }
 
@@ -879,7 +943,7 @@ async function api(req, env, url){
     const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(uname, me.id).first();
     if(taken) return j({error: 'الاسم مستخدم بالفعل'}, 409);
     await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(uname, me.id).run();
-    try { await env.MEDIA.put('cfg/owner', uname); } catch(e){}
+    try { await mStorePut(env, 'cfg/owner', uname); } catch(e){}
     return j({ok: true, username: uname});
   }
 
@@ -1014,12 +1078,12 @@ async function api(req, env, url){
     let media = 0;
     for(const r of (rows.results || [])){
       if(!r.media_key) continue;
-      try { await env.MEDIA.delete(r.media_key); media++; } catch(e){}
+      try { await mStoreDelete(env, r.media_key); media++; } catch(e){}
     }
     const del = await db(env).prepare('DELETE FROM messages').run();
     await db(env).prepare('DELETE FROM msg_hidden').run();
     const at = Date.now();
-    await env.MEDIA.put('cfg/purge', String(at));
+    await mStorePut(env, 'cfg/purge', String(at));
     return j({ok: true, messages: (del.meta && del.meta.changes) || 0, media: media, purgeAt: at});
   }
 
@@ -1131,10 +1195,10 @@ async function api(req, env, url){
   if(p === '/api/ek' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
     let salt = null;
-    try { salt = await env.MEDIA.get('cfg/ek_salt'); } catch(e){}
+    try { salt = await mStoreGet(env, 'cfg/ek_salt'); } catch(e){}
     if(!salt){
       salt = rndHex(16);
-      try { await env.MEDIA.put('cfg/ek_salt', salt); } catch(e){}
+      try { await mStorePut(env, 'cfg/ek_salt', salt); } catch(e){}
     }
     return j({salt: salt, v: 1});
   }
@@ -1176,28 +1240,28 @@ async function api(req, env, url){
     if(!peer) return j({error: 'no peer'}, 400);
     if(m === 'GET'){
       let list = [];
-      try { const raw = await env.MEDIA.get('rs/' + me.id); list = raw ? JSON.parse(raw) : []; } catch(e){}
+      try { const raw = await mStoreGet(env, 'rs/' + me.id); list = raw ? JSON.parse(raw) : []; } catch(e){}
       return j({list: list});
     }
     if(m === 'POST'){
       const b = await req.json().catch(() => ({}));
       if(b.ack){
         try {
-          const raw = await env.MEDIA.get('rs/' + me.id);
+          const raw = await mStoreGet(env, 'rs/' + me.id);
           let list = raw ? JSON.parse(raw) : [];
           list = list.filter(x => String(x.id) !== String(b.ack));
-          await env.MEDIA.put('rs/' + me.id, JSON.stringify(list));
+          await mStorePut(env, 'rs/' + me.id, JSON.stringify(list));
         } catch(e){}
         return j({ok: true});
       }
       const id = Number(b.msgId || 0);
       if(!id) return j({error: 'bad'}, 400);
       try {
-        const raw = await env.MEDIA.get('rs/' + peer.id);
+        const raw = await mStoreGet(env, 'rs/' + peer.id);
         let list = raw ? JSON.parse(raw) : [];
         if(!list.some(x => String(x.id) === String(id))) list.push({id: id, at: Date.now()});
         while(list.length > 20) list.shift();
-        await env.MEDIA.put('rs/' + peer.id, JSON.stringify(list));
+        await mStorePut(env, 'rs/' + peer.id, JSON.stringify(list));
       } catch(e){ return j({error: 'store failed'}, 500); }
       return j({ok: true});
     }
@@ -1211,14 +1275,14 @@ async function api(req, env, url){
       const b = await req.json().catch(() => ({}));
       const box = String(b.box || '');
       if(!box || box.length > 4000) return j({error: 'bad'}, 400);
-      try { await env.MEDIA.put('rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
-      try { await env.MEDIA.put('rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
+      try { await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { await mStorePut(env, 'rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
       return j({ok: true});
     }
     if(m === 'GET'){
       let box = null, at = 0;
-      try { box = await env.MEDIA.get('rec/for/' + me.id); } catch(e){}
-      try { at = Number(await env.MEDIA.get('rec/at/' + me.id)) || 0; } catch(e){}
+      try { box = await mStoreGet(env, 'rec/for/' + me.id); } catch(e){}
+      try { at = Number(await mStoreGet(env, 'rec/at/' + me.id)) || 0; } catch(e){}
       return j({box: box || null, at: at || null});
     }
   }
@@ -1229,23 +1293,23 @@ async function api(req, env, url){
       const body = await req.text();
       if(!body || body.length > 24 * 1024 * 1024) return j({error: 'bad size'}, 400);
       const at = Date.now();
-      try { await env.MEDIA.put('bak/' + me.id + '/' + at, body); } catch(e){ return j({error: 'store failed'}, 500); }
-      try { await env.MEDIA.put('bak/' + me.id + '/latest', String(at)); } catch(e){}
+      try { await mStorePut(env, 'bak/' + me.id + '/' + at, body); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { await mStorePut(env, 'bak/' + me.id + '/latest', String(at)); } catch(e){}
       try {
-        const idxRaw = await env.MEDIA.get('bak/' + me.id + '/index');
+        const idxRaw = await mStoreGet(env, 'bak/' + me.id + '/index');
         const idx = idxRaw ? JSON.parse(idxRaw) : [];
         idx.unshift(at);
-        while(idx.length > 7){ try { await env.MEDIA.delete('bak/' + me.id + '/' + idx.pop()); } catch(e){} }
-        await env.MEDIA.put('bak/' + me.id + '/index', JSON.stringify(idx));
+        while(idx.length > 7){ try { await mStoreDelete(env, 'bak/' + me.id + '/' + idx.pop()); } catch(e){} }
+        await mStorePut(env, 'bak/' + me.id + '/index', JSON.stringify(idx));
       } catch(e){}
       return j({ok: true, at: at});
     }
     if(m === 'GET'){
       let at = url.searchParams.get('at') || '';
-      if(!at){ try { at = await env.MEDIA.get('bak/' + me.id + '/latest'); } catch(e){} }
+      if(!at){ try { at = await mStoreGet(env, 'bak/' + me.id + '/latest'); } catch(e){} }
       if(!at) return j({error: 'none'}, 404);
       let blob = null;
-      try { blob = await env.MEDIA.get('bak/' + me.id + '/' + at); } catch(e){}
+      try { blob = await mStoreGet(env, 'bak/' + me.id + '/' + at); } catch(e){}
       if(!blob) return j({error: 'none'}, 404);
       return new Response(blob, {status: 200, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
     }
@@ -1255,7 +1319,7 @@ async function api(req, env, url){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     if(!b || !b.ok) return j({error: 'bad'}, 400);
-    try { await env.MEDIA.put('ver/' + me.id, String(Date.now())); } catch(e){ return j({error: 'store failed'}, 500); }
+    try { await mStorePut(env, 'ver/' + me.id, String(Date.now())); } catch(e){ return j({error: 'store failed'}, 500); }
     return j({ok: true});
   }
 
@@ -1265,10 +1329,10 @@ async function api(req, env, url){
     if(m === 'GET'){
       if(!peer) return j({pub: null});
       let pub = null, verified = 0, bundle = null, cap = 0;
-      try { pub = await env.MEDIA.get('idk/' + peer.id); } catch(e){}
-      try { verified = Number(await env.MEDIA.get('ver/' + peer.id)) || 0; } catch(e){}
-      try { bundle = await env.MEDIA.get('pb/' + peer.id); } catch(e){}
-      try { cap = Number(await env.MEDIA.get('cap/' + peer.id)) || 0; } catch(e){}
+      try { pub = await mStoreGet(env, 'idk/' + peer.id); } catch(e){}
+      try { verified = Number(await mStoreGet(env, 'ver/' + peer.id)) || 0; } catch(e){}
+      try { bundle = await mStoreGet(env, 'pb/' + peer.id); } catch(e){}
+      try { cap = Number(await mStoreGet(env, 'cap/' + peer.id)) || 0; } catch(e){}
       return j({pub: pub || null, username: peer.username || null, verified: verified || null,
                 bundle: bundle || null, cap: cap || null});
     }
@@ -1276,12 +1340,12 @@ async function api(req, env, url){
       const b = await req.json().catch(() => ({}));
       const pub = String(b.pub || '');
       if(!/^[A-Za-z0-9+/=]{40,200}$/.test(pub)) return j({error: 'bad key'}, 400);
-      try { await env.MEDIA.put('idk/' + me.id, pub); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { await mStorePut(env, 'idk/' + me.id, pub); } catch(e){ return j({error: 'store failed'}, 500); }
       /* the prekey bundle a session starts from, and the capability number: 2 means the phone
          understands the ratchet. both are public keys only; the private halves never leave */
       const bundle = b.bundle ? JSON.stringify(b.bundle).slice(0, 4000) : '';
-      if(bundle) { try { await env.MEDIA.put('pb/' + me.id, bundle); } catch(e){} }
-      if(b.cap) { try { await env.MEDIA.put('cap/' + me.id, String(Number(b.cap) || 0)); } catch(e){} }
+      if(bundle) { try { await mStorePut(env, 'pb/' + me.id, bundle); } catch(e){} }
+      if(b.cap) { try { await mStorePut(env, 'cap/' + me.id, String(Number(b.cap) || 0)); } catch(e){} }
       return j({ok: true});
     }
   }
@@ -1562,7 +1626,7 @@ async function api(req, env, url){
     const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
     const buf = await req.arrayBuffer();
     if(!buf.byteLength || buf.byteLength > 40 * 1024 * 1024) return j({error: 'bad size'}, 400);
-    await env.MEDIA.put(key, buf, {metadata: {ct: type}});
+    await mStorePut(env, key, buf, type);
     return j({ok: true, key: key, size: buf.byteLength});
   }
 
@@ -1576,7 +1640,9 @@ async function api(req, env, url){
     const size = parseInt(b.size || 0, 10);
     const type = String(b.type || 'application/octet-stream').split(';')[0];
     if(!size || size < 1) return j({error: 'ملف فارغ', code: 'empty'}, 400);
-    if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 24 ميجا', code: 'size', max: MAX_MEDIA}, 413);
+    if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 200 ميجا', code: 'size', max: MAX_MEDIA}, 413);
+    /* with no bucket bound the pieces are joined in KV, which holds 25 MB and no more */
+    if(!env.MEDIA_BUCKET && size > KV_MEDIA_MAX) return j({error: 'الملفات الكبيرة محتاجة التخزين الجديد', code: 'size', max: KV_MEDIA_MAX}, 413);
     return j({id: Date.now().toString(36) + rndHex(6), chunk: CHUNK, size: size, type: type});
   }
 
@@ -1587,7 +1653,7 @@ async function api(req, env, url){
     if(!/^[a-z0-9]{8,40}$/.test(id) || n < 0 || n > 64) return j({error: 'bad part'}, 400);
     const buf = await req.arrayBuffer();
     if(!buf.byteLength || buf.byteLength > CHUNK + 4096) return j({error: 'bad chunk'}, 400);
-    await env.MEDIA.put('p/' + id + '/' + n, buf, {metadata: {ct: 'application/octet-stream'}});
+    await mStorePut(env, 'p/' + id + '/' + n, buf, 'application/octet-stream');
     return j({ok: true, n: n, got: buf.byteLength});
   }
 
@@ -1598,7 +1664,7 @@ async function api(req, env, url){
     const count = parseInt(url.searchParams.get('n') || '0', 10);
     const have = [];
     for(let i = 0; i < Math.min(count, 64); i++){
-      const o = await env.MEDIA.getWithMetadata('p/' + id + '/' + i, 'arrayBuffer');
+      const o = await mStoreGetMeta(env, 'p/' + id + '/' + i);
       if(o && o.value) have.push(i);
     }
     return j({id: id, have: have});
@@ -1614,7 +1680,7 @@ async function api(req, env, url){
     const pieces = [];
     let total = 0;
     for(let i = 0; i < count; i++){
-      const o = await env.MEDIA.getWithMetadata('p/' + id + '/' + i, 'arrayBuffer');
+      const o = await mStoreGetMeta(env, 'p/' + id + '/' + i);
       if(!o || !o.value) return j({error: 'missing part ' + i, code: 'part', n: i}, 409);
       pieces.push(new Uint8Array(o.value));
       total += o.value.byteLength;
@@ -1624,8 +1690,8 @@ async function api(req, env, url){
     let at = 0;
     for(const piece of pieces){ whole.set(piece, at); at += piece.byteLength; }
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
-    await env.MEDIA.put(key, whole, {metadata: {ct: type}});
-    for(let i = 0; i < count; i++){ try { await env.MEDIA.delete('p/' + id + '/' + i); } catch(e){} }
+    await mStorePut(env, key, whole, type);
+    for(let i = 0; i < count; i++){ try { await mStoreDelete(env, 'p/' + id + '/' + i); } catch(e){} }
     return j({key: key, type: type, size: total});
   }
 
@@ -1649,7 +1715,7 @@ async function api(req, env, url){
     if(buf.byteLength > MAX_MEDIA){ await dNote('too_big', 'cl:' + dLen, buf.byteLength); return j({error: 'الملف أكبر من 24 ميجا'}, 413); }
     if(!buf.byteLength){ await dNote('empty', 'cl:' + dLen, 0); return j({error: 'ملف فارغ'}, 400); }
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
-    try { await env.MEDIA.put(key, buf, {metadata: {ct: type}}); }
+    try { await mStorePut(env, key, buf, type); }
     catch(e){ dT2 = Date.now(); await dNote('kv_failed', String(e && e.message), buf.byteLength); return j({error: 'store failed'}, 500); }
     dT2 = Date.now();
     const out = j({key: key, type: type, size: buf.byteLength});
@@ -1684,7 +1750,7 @@ async function api(req, env, url){
     const who = me || await sessionUser(env, t);
     if(!who) return new Response('Unauthorized', {status: 401});
     if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
-    const obj = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+    const obj = await mStoreGetMeta(env, key);
     if(!obj || !obj.value) return new Response('Not found', {status: 404});
     const ct = (obj.metadata && obj.metadata.ct) || 'application/octet-stream';
     let buf = obj.value;
