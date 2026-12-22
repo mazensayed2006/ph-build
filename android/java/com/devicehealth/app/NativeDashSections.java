@@ -552,7 +552,7 @@ final class NativeDashSections {
                         if (code.length() == 0) { toastText(message(r)); return; }
                         long until = r.json.optLong("expiresAt", System.currentTimeMillis() + 3600000L);
                         SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
-                        showCode(host.getString(R.string.native_dash_reprovision_title), code,
+                        showCode(R.string.native_dash_reprovision_title, code,
                                 host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until))));
                     }
                 });
