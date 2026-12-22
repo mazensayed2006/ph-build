@@ -281,7 +281,6 @@ public class ApplicationContext extends Application implements AppForegroundObse
     BatterySnapshotTracker.emit(this, "foreground");
 
     AppDependencies.getFrameRateTracker().start();
-    AppDependencies.getMegaphoneRepository().onAppForegrounded();
     AppDependencies.getDeadlockDetector().start();
     /* In-app payment keep-alive went with the donation flow. */
     FcmFetchManager.onForeground(this);

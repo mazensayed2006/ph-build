@@ -21,7 +21,6 @@ import org.thoughtcrime.securesms.database.helpers.migration.V159_ThreadUnreadSe
 import org.thoughtcrime.securesms.database.helpers.migration.V160_SmsMmsExportedIndexMigration
 import org.thoughtcrime.securesms.database.helpers.migration.V161_StorySendMessageIdIndex
 import org.thoughtcrime.securesms.database.helpers.migration.V162_ThreadUnreadSelfMentionCountFixup
-import org.thoughtcrime.securesms.database.helpers.migration.V163_RemoteMegaphoneSnoozeSupportMigration
 import org.thoughtcrime.securesms.database.helpers.migration.V164_ThreadDatabaseReadIndexMigration
 import org.thoughtcrime.securesms.database.helpers.migration.V165_MmsMessageBoxPaymentTransactionIndexMigration
 import org.thoughtcrime.securesms.database.helpers.migration.V166_ThreadAndMessageForeignKeys
@@ -219,7 +218,6 @@ object SignalDatabaseMigrations {
     160 to V160_SmsMmsExportedIndexMigration,
     161 to V161_StorySendMessageIdIndex,
     162 to V162_ThreadUnreadSelfMentionCountFixup,
-    163 to V163_RemoteMegaphoneSnoozeSupportMigration,
     164 to V164_ThreadDatabaseReadIndexMigration,
     165 to V165_MmsMessageBoxPaymentTransactionIndexMigration,
     166 to V166_ThreadAndMessageForeignKeys,

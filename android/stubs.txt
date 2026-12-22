@@ -24,7 +24,6 @@ org.thoughtcrime.securesms.components.CornerMask                     bubble-port
 org.thoughtcrime.securesms.components.LinkPreviewViewThumbnailState bubble-port/org/thoughtcrime/securesms/components/LinkPreviewViewThumbnailState.java
 org.thoughtcrime.securesms.components.OutlinedThumbnailView          bubble-port/org/thoughtcrime/securesms/components/OutlinedThumbnailView.java
 org.thoughtcrime.securesms.components.ConversationItemThumbnail      bubble-port/org/thoughtcrime/securesms/components/ConversationItemThumbnail.java
-org.thoughtcrime.securesms.megaphone.MegaphoneText                   bubble-port/org/thoughtcrime/securesms/megaphone/MegaphoneText.java
 org.thoughtcrime.securesms.groups.ui.GroupMemberEntry                bubble-port/org/thoughtcrime/securesms/groups/ui/GroupMemberEntry.java
 org.thoughtcrime.securesms.profiles.spoofing.ReviewCardDialogFragment bubble-port/org/thoughtcrime/securesms/profiles/spoofing/ReviewCardDialogFragment.java
 org.thoughtcrime.securesms.profiles.edit.EditProfileRepository      bubble-port/org/thoughtcrime/securesms/profiles/edit/EditProfileRepository.java

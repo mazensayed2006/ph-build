@@ -40,7 +40,6 @@ import org.thoughtcrime.securesms.database.PendingRetryReceiptTable;
 import org.thoughtcrime.securesms.database.PollTables;
 import org.thoughtcrime.securesms.database.ReactionTable;
 import org.thoughtcrime.securesms.database.RemappedRecordTables;
-import org.thoughtcrime.securesms.database.RemoteMegaphoneTable;
 import org.thoughtcrime.securesms.database.SearchTable;
 import org.thoughtcrime.securesms.database.SenderKeySharedTable;
 import org.thoughtcrime.securesms.database.SenderKeyTable;
@@ -104,7 +103,6 @@ public class FullBackupExporter extends FullBackupBase {
       AvatarPickerDatabase.TABLE_NAME,
       RemappedRecordTables.Recipients.TABLE_NAME,
       RemappedRecordTables.Threads.TABLE_NAME,
-      RemoteMegaphoneTable.TABLE_NAME,
       BackupMediaSnapshotTable.TABLE_NAME
   );
 

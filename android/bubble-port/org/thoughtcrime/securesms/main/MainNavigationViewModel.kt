@@ -43,8 +43,6 @@ import org.thoughtcrime.securesms.components.snackbars.SnackbarStateConsumerRegi
 import org.thoughtcrime.securesms.conversation.ConversationArgs
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.megaphone.Megaphone
-import org.thoughtcrime.securesms.megaphone.Megaphones
 import org.thoughtcrime.securesms.notifications.profiles.NotificationProfile
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.thoughtcrime.securesms.stories.Stories
@@ -72,7 +70,6 @@ class MainNavigationViewModel(
     }
   }
 
-  private val megaphoneRepository = AppDependencies.megaphoneRepository
 
   /**
    * The stacks behind the main window, one per tab. The archive gets no stack of its own: it is a list
@@ -100,9 +97,6 @@ class MainNavigationViewModel(
     navigator.snapshotsOf(MainListRoute.Chats) { activeRecipientId }
       .combine(isFullScreenPane) { id, expanded -> if (expanded) Optional.ofNullable(null) else Optional.ofNullable(id) }
       .asObservable()
-
-  private val internalMegaphone = MutableStateFlow(Megaphone.NONE)
-  val megaphone: StateFlow<Megaphone> = internalMegaphone
 
   private val internalNavigationEvents = MutableSharedFlow<NavigationEvent>()
   val navigationEvents: Flow<NavigationEvent> = internalNavigationEvents
@@ -188,10 +182,6 @@ class MainNavigationViewModel(
       MainNavigationEvents.ExitDetail -> navigator.processEvent(ListDetailEvents.ExitDetail)
       MainNavigationEvents.GoToCameraFirstStoryCapture -> internalNavigationEvents.emit(NavigationEvent.STORY_CAMERA_FIRST)
       MainNavigationEvents.RefreshNavigationBar -> refreshNavigationBarState()
-      MainNavigationEvents.RequestNextMegaphone -> requestNextMegaphone()
-      is MainNavigationEvents.MegaphoneVisible -> megaphoneRepository.markVisible(event.megaphone.event)
-      is MainNavigationEvents.MegaphoneSnoozed -> onMegaphoneSnoozed(event.event)
-      is MainNavigationEvents.MegaphoneCompleted -> onMegaphoneCompleted(event.event)
       is MainNavigationEvents.ListDetailEvent -> navigator.processEvent(event.event)
     }
   }
@@ -281,22 +271,6 @@ class MainNavigationViewModel(
 
   private fun pushChatsDetailLocation(location: MainDetailRoute) {
     navigator.processEvent(ListDetailEvents.Push(location, MainListRoute.Chats))
-  }
-
-  private fun requestNextMegaphone() {
-    megaphoneRepository.getNextMegaphone { next ->
-      internalMegaphone.update { next ?: Megaphone.NONE }
-    }
-  }
-
-  private fun onMegaphoneSnoozed(event: Megaphones.Event) {
-    megaphoneRepository.markInteractedWith(event)
-    internalMegaphone.update { Megaphone.NONE }
-  }
-
-  private fun onMegaphoneCompleted(event: Megaphones.Event) {
-    internalMegaphone.update { Megaphone.NONE }
-    megaphoneRepository.markFinished(event)
   }
 
   private fun refreshNavigationBarState() {

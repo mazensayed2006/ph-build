@@ -103,7 +103,6 @@ import org.thoughtcrime.securesms.jobs.ReactionSendJob;
 import org.thoughtcrime.securesms.jobs.SendDeliveryReceiptJob;
 import org.thoughtcrime.securesms.jobs.TypingSendJob;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
-import org.thoughtcrime.securesms.megaphone.MegaphoneRepository;
 import org.thoughtcrime.securesms.messages.AppMessageSendDependencies;
 import org.thoughtcrime.securesms.messages.AuthWebSocketGate;
 import org.thoughtcrime.securesms.messages.IncomingMessageObserver;
@@ -315,11 +314,6 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
   @Override
   public @NonNull FrameRateTracker provideFrameRateTracker() {
     return new FrameRateTracker(context);
-  }
-
-  @SuppressLint("DiscouragedApi")
-  public @NonNull MegaphoneRepository provideMegaphoneRepository() {
-    return new MegaphoneRepository(context);
   }
 
   @Override

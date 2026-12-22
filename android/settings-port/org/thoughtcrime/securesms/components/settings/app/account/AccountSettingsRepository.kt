@@ -14,7 +14,6 @@ import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.keyvalue.keyboardType
 import org.thoughtcrime.securesms.lock.v2.PinKeyboardType
-import org.thoughtcrime.securesms.megaphone.TwoFactorReminderSchedule
 import org.thoughtcrime.securesms.pin.SvrRepository
 import java.io.IOException
 
@@ -92,6 +91,5 @@ class AccountSettingsRepository(
 
   /** Lets the two-factor reminder know whether there's anything to remind the user about. */
   fun setHasTwoFactorMethods(hasMethods: Boolean) {
-    TwoFactorReminderSchedule.onMethodsObserved(hasMethods)
   }
 }

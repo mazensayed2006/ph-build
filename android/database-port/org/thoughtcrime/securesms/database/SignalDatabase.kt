@@ -65,7 +65,6 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
   val distributionListTables: DistributionListTables = DistributionListTables(context, this)
   val storySendTable: StorySendTable = StorySendTable(context, this)
   val cdsTable: CdsTable = CdsTable(context, this)
-  val remoteMegaphoneTable: RemoteMegaphoneTable = RemoteMegaphoneTable(context, this)
   val pendingPniSignatureMessageTable: PendingPniSignatureMessageTable = PendingPniSignatureMessageTable(context, this)
   val callTable: CallTable = CallTable(context, this)
   val kyberPreKeyTable: KyberPreKeyTable = KyberPreKeyTable(context, this)
@@ -118,7 +117,6 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     db.execSQL(DonationReceiptTable.CREATE_TABLE)
     db.execSQL(StorySendTable.CREATE_TABLE)
     db.execSQL(CdsTable.CREATE_TABLE)
-    db.execSQL(RemoteMegaphoneTable.CREATE_TABLE)
     db.execSQL(PendingPniSignatureMessageTable.CREATE_TABLE)
     db.execSQL(CallLinkTable.CREATE_TABLE)
     db.execSQL(CallTable.CREATE_TABLE)
@@ -511,11 +509,6 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
     @get:JvmName("unknownStorageIds")
     val unknownStorageIds: UnknownStorageIdTable
       get() = instance!!.storageIdDatabase
-
-    @get:JvmStatic
-    @get:JvmName("remoteMegaphones")
-    val remoteMegaphones: RemoteMegaphoneTable
-      get() = instance!!.remoteMegaphoneTable
 
     @get:JvmStatic
     @get:JvmName("calls")

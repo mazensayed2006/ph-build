@@ -12,7 +12,6 @@ import org.signal.libsignal.net.MfaVerificationCredential
 import org.signal.libsignal.net.RequestResult
 import org.signal.network.api.AccountApiV2
 import org.thoughtcrime.securesms.BuildConfig
-import org.thoughtcrime.securesms.megaphone.TwoFactorReminderSchedule
 import org.thoughtcrime.securesms.net.SignalNetwork
 
 /**
@@ -77,12 +76,10 @@ class TwoFactorVerifyRepository(
 
   /** Records that the user proved they still hold a method, which pushes the next reminder out. */
   fun markVerified() {
-    TwoFactorReminderSchedule.onVerified()
   }
 
   /** Records that the account turned out to have no methods after all, so the reminder stops showing. */
   fun markNoMethods() {
-    TwoFactorReminderSchedule.onMethodsObserved(false)
   }
 
   private suspend fun finishVerification(credential: MfaVerificationCredential): VerifyResult {

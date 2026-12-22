@@ -207,10 +207,9 @@ public class FullBackupImporter extends FullBackupBase {
     boolean isForMmsFtsSecretTable    = statement.statement.contains(SearchTable.FTS_TABLE_NAME + "_");
     boolean isForEmojiSecretTable     = statement.statement.contains(EmojiSearchTable.TABLE_NAME + "_");
     boolean isForSqliteSecretTable    = statement.statement.toLowerCase(Locale.ROOT).startsWith("create table sqlite_");
-    boolean isForRemoteMegaphoneTable = statement.statement.toLowerCase(Locale.ROOT).startsWith("insert into remote_megaphone");
     boolean isForExcludedKeyTable     = excludeKeyTables && KEY_TABLES.stream().anyMatch(table -> statement.statement.toLowerCase(Locale.ROOT).contains(table));
 
-    if (isForMmsFtsSecretTable || isForEmojiSecretTable || isForSqliteSecretTable || isForRemoteMegaphoneTable || isForExcludedKeyTable) {
+    if (isForMmsFtsSecretTable || isForEmojiSecretTable || isForSqliteSecretTable || isForExcludedKeyTable) {
       Log.i(TAG, "Ignoring import for statement: " + statement.statement);
       return;
     }

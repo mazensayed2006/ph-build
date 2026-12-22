@@ -24,7 +24,6 @@ import org.thoughtcrime.securesms.jobs.ResetSvrGuessCountJob
 import org.thoughtcrime.securesms.jobs.StorageForcePushJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.keyvalue.resetPinReminders
-import org.thoughtcrime.securesms.megaphone.Megaphones
 import org.thoughtcrime.securesms.net.SignalNetwork
 import org.thoughtcrime.securesms.registration.ui.restore.StorageServiceRestore
 import org.thoughtcrime.securesms.registration.viewmodel.SvrAuthCredentialSet
@@ -230,7 +229,6 @@ object SvrRepository {
 
         SignalStore.pin.resetPinReminders()
 
-        AppDependencies.megaphoneRepository.markFinished(Megaphones.Event.PINS_FOR_ALL)
 
         AppDependencies.jobManager.add(RefreshAttributesJob())
       } else {
@@ -323,7 +321,6 @@ object SvrRepository {
         AppDependencies.jobManager.add(MultiDeviceKeysUpdateJob())
       }
 
-      AppDependencies.megaphoneRepository.markFinished(Megaphones.Event.PINS_FOR_ALL)
 
       // Clear any backed up SVR auth credentials
       BackupManager(AppDependencies.application).dataChanged()

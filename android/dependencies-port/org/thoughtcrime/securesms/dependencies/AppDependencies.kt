@@ -62,7 +62,6 @@ import org.thoughtcrime.securesms.database.PendingRetryReceiptCache
 import org.thoughtcrime.securesms.dependencies.AppDependencies.authWebSocket
 import org.thoughtcrime.securesms.groups.GroupsV2Authorization
 import org.thoughtcrime.securesms.jobmanager.JobManager
-import org.thoughtcrime.securesms.megaphone.MegaphoneRepository
 import org.thoughtcrime.securesms.messages.IncomingMessageObserver
 import org.thoughtcrime.securesms.notifications.MessageNotifier
 import org.thoughtcrime.securesms.push.SignalServiceNetworkAccess
@@ -166,11 +165,6 @@ object AppDependencies {
   @JvmStatic
   val frameRateTracker: FrameRateTracker by lazy {
     provider.provideFrameRateTracker()
-  }
-
-  @JvmStatic
-  val megaphoneRepository: MegaphoneRepository by lazy {
-    provider.provideMegaphoneRepository()
   }
 
   @JvmStatic
@@ -548,7 +542,6 @@ object AppDependencies {
     fun provideJobManager(configurationBuilder: JobManager.Configuration.Builder): JobManager
     fun provideJobManagerConfigurationBuilder(): JobManager.Configuration.Builder
     fun provideFrameRateTracker(): FrameRateTracker
-    fun provideMegaphoneRepository(): MegaphoneRepository
     fun provideEarlyMessageCache(): EarlyMessageCache
     fun provideMessageNotifier(): MessageNotifier
     fun provideIncomingMessageObserver(webSocket: SignalWebSocket.AuthenticatedWebSocket, unauthWebSocket: SignalWebSocket.UnauthenticatedWebSocket): IncomingMessageObserver

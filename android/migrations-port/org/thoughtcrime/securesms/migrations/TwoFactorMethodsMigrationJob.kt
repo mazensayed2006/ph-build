@@ -10,7 +10,6 @@ import org.signal.core.util.logging.Log
 import org.signal.libsignal.net.RequestResult
 import org.thoughtcrime.securesms.jobmanager.Job
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.megaphone.TwoFactorReminderSchedule
 import org.thoughtcrime.securesms.net.SignalNetwork
 import java.io.IOException
 
@@ -46,7 +45,6 @@ internal class TwoFactorMethodsMigrationJob private constructor(parameters: Para
     when (val result = runBlocking { SignalNetwork.accountApiV2.listMfaKeys(SignalStore.svr.masterKey) }) {
       is RequestResult.Success -> {
         Log.i(TAG, "Account has ${result.result.size} two-factor method(s).")
-        TwoFactorReminderSchedule.onMethodsObserved(result.result.isNotEmpty())
       }
       is RequestResult.NonSuccess -> {
         error("Code branch is unreachable")
