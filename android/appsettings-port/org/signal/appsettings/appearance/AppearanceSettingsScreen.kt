@@ -81,16 +81,7 @@ fun AppearanceSettingsScreen(
       scaffoldPadding = paddingValues,
       modifier = Modifier.testTag(AppearanceSettingsTestTags.SCROLLER)
     ) {
-      item {
-        Rows.RadioListRow(
-          text = stringResource(R.string.preferences__language),
-          labels = stringArrayResource(R.array.language_entries),
-          values = stringArrayResource(R.array.language_values),
-          selectedValue = state.language,
-          onSelected = { onEvent(AppearanceSettingsEvent.LanguageSelected(it)) },
-          modifier = Modifier.testTag(AppearanceSettingsTestTags.ROW_LANGUAGE)
-        )
-      }
+      /* No language row: this app ships one language, so a picker would list choices it cannot honour. */
 
       item {
         val themes = state.availableThemes

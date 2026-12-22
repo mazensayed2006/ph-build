@@ -37,6 +37,8 @@ object R {
         val text_entry_exit = com.devicehealth.app.R.anim.text_entry_exit
     }
     object array {
+        val pref_message_font_size_entries = com.devicehealth.app.R.array.pref_message_font_size_entries
+        val pref_message_font_size_values = com.devicehealth.app.R.array.pref_message_font_size_values
         val pref_led_color_entries = com.devicehealth.app.R.array.pref_led_color_entries
         val pref_led_color_values = com.devicehealth.app.R.array.pref_led_color_values
         val pref_notification_priority_entries = com.devicehealth.app.R.array.pref_notification_priority_entries
