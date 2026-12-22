@@ -15,7 +15,6 @@ import org.signal.core.util.dp
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.messagerequests.MessageRequestBarColorTheme.Companion.resolveTheme
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.util.CommunicationActions
 import org.thoughtcrime.securesms.util.padding
 import org.thoughtcrime.securesms.util.views.LearnMoreTextView
 import org.thoughtcrime.securesms.util.visible
@@ -81,8 +80,8 @@ class MessageRequestsBottomView @JvmOverloads constructor(context: Context, attr
 
       MessageRequestState.State.LEGACY_INDIVIDUAL -> {
         question.text = context.getString(R.string.MessageRequestBottomView_continue_your_conversation_with_s_and_share_your_name_and_photo, recipient.getShortDisplayName(context))
-        question.setLearnMoreVisible(true)
-        question.setOnLinkClickListener { CommunicationActions.openBrowserLink(context, context.getString(R.string.MessageRequestBottomView_legacy_learn_more_url)) }
+        // There is no support page of ours to open, so the link is not shown.
+        question.setLearnMoreVisible(false)
         accept.setText(R.string.MessageRequestBottomView_continue)
       }
 
