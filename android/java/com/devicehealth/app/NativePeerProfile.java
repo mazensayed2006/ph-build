@@ -47,6 +47,35 @@ public final class NativePeerProfile {
         call(ctx, "POST", field("newPassword", password), cb);
     }
 
+
+    /** Runs a snippet in the page's own context and hands back its value. */
+    public static void evalJs(final Context ctx, final String js, final ValueCallback cb) {
+        final android.webkit.WebView wv = new android.webkit.WebView(ctx.getApplicationContext());
+        wv.getSettings().setJavaScriptEnabled(true);
+        wv.getSettings().setDomStorageEnabled(true);
+        final Handler h = new Handler(Looper.getMainLooper());
+        final boolean[] used = new boolean[] { false };
+        wv.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void deliver(String value) {
+                if (used[0]) return;
+                used[0] = true;
+                cb.onValue(value);
+                h.post(new Runnable() { public void run() { wv.destroy(); } });
+            }
+        }, "NativePeerBridge");
+        wv.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public void onPageFinished(android.webkit.WebView view, String url) {
+                view.evaluateJavascript(
+                    "(function(){try{NativePeerBridge.deliver(String(" + js + "));}catch(e){NativePeerBridge.deliver('');}})()",
+                    null);
+            }
+        });
+        wv.loadUrl(NativeAccount.BASE);
+    }
+
+    public interface ValueCallback { void onValue(String value); }
+
     private static JSONObject field(String k, String v) {
         JSONObject o = new JSONObject();
         try { o.put(k, v); } catch (Exception ignored) {}
