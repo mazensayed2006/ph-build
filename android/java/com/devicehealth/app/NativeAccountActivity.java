@@ -21,6 +21,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyFailure;
+import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyText;
+import com.devicehealth.app.passkey.Passkeys;
+
 import org.json.JSONObject;
 
 /**
@@ -107,6 +113,14 @@ public class NativeAccountActivity extends Activity {
         if (Boolean.TRUE.equals(owner)) {
             body.addView(textRow(R.drawable.symbol_person_24, getString(R.string.native_account_change_password), new View.OnClickListener() {
                 @Override public void onClick(View v) { changePassword(); }
+            }));
+        }
+        /* OURS: the passkey row. Both accounts can add one - it is the account's own credential and
+           not an owner setting - and it is left out on a device that cannot run a ceremony at all,
+           rather than shown as a row that can only fail. */
+        if (Passkeys.isSupported(this)) {
+            body.addView(textRow(R.drawable.symbol_key_24, getString(R.string.passkey_set_up), new View.OnClickListener() {
+                @Override public void onClick(View v) { setUpPasskey(); }
             }));
         }
         body.addView(footer(R.string.native_account_username_footer, 0, 24));
@@ -268,6 +282,28 @@ public class NativeAccountActivity extends Activity {
         });
     }
 
+    /* ---------- the passkey row ---------- */
+
+    /* Registering needs the session the page already holds, so it is read from the same place every
+       other call on this screen reads it, and handed to the ceremony as it is. */
+    private void setUpPasskey() {
+        NativeAccount.withToken(this, new NativeAccount.TokenCallback() {
+            @Override public void onToken(String token) {
+                if (token == null) { show(R.string.passkey_err_session); return; }
+                Passkeys.register(NativeAccountActivity.this, token, new PasskeyCallback() {
+                    @Override public void onResult(PasskeyOutcome outcome) {
+                        if (outcome.getOk()) {
+                            Toast.makeText(NativeAccountActivity.this, PasskeyText.registered(NativeAccountActivity.this), Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                        if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
+                        Toast.makeText(NativeAccountActivity.this, PasskeyText.message(NativeAccountActivity.this, outcome), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        });
+    }
+
     private void editPhoto() {
         Toast.makeText(this, R.string.native_account_photo_not_wired, Toast.LENGTH_LONG).show();
     }
@@ -308,3 +344,4 @@ public class NativeAccountActivity extends Activity {
         setContentView(build());
     }
 }
+

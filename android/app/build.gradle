@@ -274,6 +274,11 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+
+    /* the passkey client's own tests: base64url, the two JSON documents, and the CBOR wrapper.
+       Pure JVM, no device and no provider - which is the only way they can run before the ceremony
+       is ever opened on a phone. */
+    testImplementation 'junit:junit:4.13.2'
 }
 
 wire {
@@ -293,3 +298,4 @@ wire {
         srcDir('../protowire/core-util-jvm')
     }
 }
+

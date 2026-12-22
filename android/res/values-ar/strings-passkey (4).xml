@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: النسخة العربية من نصوص الباسكي، ومفاتيحها هي نفس مفاتيح
+     res/values/strings-passkey.xml واحد بواحد. -->
+<resources>
+  <string name="passkey_sign_in">الدخول بالباسكي</string>
+  <string name="passkey_set_up">إعداد باسكي</string>
+  <string name="passkey_ok_signed_in">تم الدخول بالباسكي</string>
+  <string name="passkey_ok_registered">تمت إضافة الباسكي</string>
+  <string name="passkey_err_unsupported">مش مدعوم على الجهاز ده</string>
+  <string name="passkey_err_no_credential">مفيش باسكي للحساب ده على الجهاز. سجّله الأول.</string>
+  <string name="passkey_err_unauthorized">الباسكي ده ماشتغلش. جرّب تاني.</string>
+  <string name="passkey_err_expired">خد وقت أكتر من اللازم. ابدأ من جديد.</string>
+  <string name="passkey_err_already_registered">فيه باسكي متسجل بالفعل على الحساب ده.</string>
+  <string name="passkey_err_bad_request">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_counter_regression">الباسكي ده شكله منسوخ. ادخل بطريقة تانية وبعدين سجّله من جديد.</string>
+  <string name="passkey_err_unknown_credential">الباسكي ده مش متسجل هنا. سجّله من جديد.</string>
+  <string name="passkey_err_network">تعذّر الاتصال</string>
+  <string name="passkey_err_malformed">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_session">انتهت الجلسة</string>
+  <string name="passkey_err_origin">الجهاز ده مش قادر يسجّل باسكي على السيرفر ده لسه.</string>
+  <string name="passkey_err_ceremony">حصلت مشكلة. جرّب تاني.</string>
+</resources>

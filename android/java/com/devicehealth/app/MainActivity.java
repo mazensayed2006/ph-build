@@ -1,5 +1,11 @@
 package com.devicehealth.app;
 
+import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyState;
+import com.devicehealth.app.passkey.PasskeyStateCallback;
+import com.devicehealth.app.passkey.Passkeys;
+
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -1202,6 +1208,94 @@ public class MainActivity extends Activity {
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native account screen did not start", t);
             }
+        }
+
+        /* OURS: the passkey row on the account screen. The page has painted that row with a software
+           key of its own until now (WebCrypto, then POST /api/passkey); a passkey is the Credential
+           Manager's, and the routes it talks to live on the bridge, so every call is made here and
+           the page only shows the answer. That also keeps the page's own origin out of it: the
+           routes and the page are not the same origin, and a session is not passed around twice.
+
+           The token the page holds is the session a registration proves itself with, so it is
+           handed over as it is; nothing here reads, keeps or writes it. */
+        @JavascriptInterface
+        public void passkeyRegister(String token) {
+            final String session = token == null ? "" : token;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Passkeys.register(MainActivity.this, session, new PasskeyCallback() {
+                        @Override public void onResult(PasskeyOutcome outcome) {
+                            passkeyAnswer("register", outcome);
+                        }
+                    });
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void passkeySignIn() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Passkeys.signIn(MainActivity.this, new PasskeyCallback() {
+                        @Override public void onResult(PasskeyOutcome outcome) {
+                            passkeyAnswer("signIn", outcome);
+                        }
+                    });
+                }
+            });
+        }
+
+        /* What the row says before anyone taps it: whether this account holds a passkey, and whether
+           this device can run a ceremony at all. A device that cannot says so instead of hiding the
+           row, so the row does not appear and disappear between phones. */
+        @JavascriptInterface
+        public void passkeyStatus(String token) {
+            final String session = token == null ? "" : token;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    Passkeys.status(MainActivity.this, session, new PasskeyStateCallback() {
+                        @Override public void onState(PasskeyState state) {
+                            try {
+                                org.json.JSONObject o = new org.json.JSONObject();
+                                o.put("registered", state.getRegistered());
+                                o.put("supported", state.getSupported());
+                                runPage("window.__phPasskeyState && window.__phPasskeyState(" + o.toString() + ");");
+                            } catch (Throwable t) {
+                                android.util.Log.w("MainActivity", "the passkey state did not reach the page", t);
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean passkeySupported() {
+            return Passkeys.isSupported(MainActivity.this);
+        }
+
+        /* The one line back to the page: ok, which failure, the server's own code, and the session a
+           sign-in produced. The screen turns those into words, so no sentence is built here. */
+        private void passkeyAnswer(String action, PasskeyOutcome outcome) {
+            try {
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("action", action);
+                o.put("ok", outcome.getOk());
+                o.put("failure", outcome.getFailure() == null ? "" : outcome.getFailure().name());
+                o.put("code", outcome.getCode() == null ? "" : outcome.getCode());
+                o.put("session", outcome.getSession() == null ? "" : outcome.getSession());
+                runPage("window.__phPasskey && window.__phPasskey(" + o.toString() + ");");
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the passkey answer did not reach the page", t);
+            }
+        }
+
+        private void runPage(final String js) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (web != null) web.evaluateJavascript(js, null);
+                }
+            });
         }
 
         /* is this phone on Wi-Fi right now: the chat only pulls media on Wi-Fi when asked to */
@@ -2843,3 +2937,4 @@ public class MainActivity extends Activity {
         } catch (Exception e) {}
     }
 }
+
