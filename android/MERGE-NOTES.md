@@ -359,6 +359,11 @@ pre-push hook so a push cannot skip them.
 directory, and it names a missing script instead of letting python fail: a guard that reports a false
 STOP is worse than no guard, because people learn to ignore the STOP and then the real one walks past.
 
+- `python3 android/check-databinding-namespace.py` - fails when a file imports a view binding from
+  `org.thoughtcrime.securesms.databinding` or a module's own namespace. Bindings are generated under
+  `com.devicehealth.app.databinding`, so such an import never resolves. It reports only; rewriting is a
+  deliberate step, because a blanket rewrite can erase an import that was right and a guard that fixes
+  things silently hides the pattern it exists to reveal.
 - `python3 android/check-res-dups.py` — fails when one resource name is defined twice in the same values folder. The resource merger rejects that with "Duplicate resources" and the build never reaches Kotlin. It has already happened once: twenty strings added for the message request bar that `conversation_strings.xml` already carried.
 - `python3 android/check-dup-classes.py` — fails when one package+class is declared in two source layers. Both layers are in `srcDirs`, so the class is a redeclaration. Fifteen pairs were live at once. When you remove one, remove the copy whose layer does not match its own package, and check afterwards that no class lost its last copy (the groups dedupe did exactly that to `GroupChangeResult`, `GroupMemberOrder` and `MemberLabelPillView`, and they had to be put back under `groups-port/org/thoughtcrime/securesms/`).
 - `python3 android/add-r-forwarders.py` — adds the forwarders the compiled code asks for and the bridge is missing (`--apply` writes). A name that exists in res but not in the bridge is one compile error per use, which is how the media keyboard and the message request bar each cost ten. Then `python3 android/prune-r-forwarders.py <R files>` — lists forwarders whose resource does not exist in any res dir; `--apply` removes them. Run it after any res edit or any R conflict; a forwarder for a name the resource compiler never generates is a compile error.
