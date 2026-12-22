@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: Arabic wording for the native PIN screen. The words are the ones the web lock screen
+     already shows (src/index.html, src/app.js), kept as they are so a PIN screen that moves from the
+     WebView to the native side does not read like a different app. -->
+<resources>
+    <string name="pin_title">قفل الجهاز</string>
+    <string name="pin_state_locked">مقفل</string>
+    <string name="pin_enter">أدخل رقم PIN</string>
+    <string name="pin_setup">اختر رقم سري (٤-٦ أرقام)</string>
+    <string name="pin_confirm">أعد كتابة الرقم</string>
+    <string name="pin_bio">افتح ببصمة الصباع</string>
+    <string name="pin_forgot">نسيت الرقم؟</string>
+    <string name="pin_wrong">الرقم غير صحيح</string>
+    <string name="pin_short">٤ أرقام على الأقل</string>
+    <string name="pin_mismatch">التأكيد لا يطابق</string>
+    <string name="pin_session_ended">انتهت الجلسة، سجّل الدخول من جديد</string>
+    <string name="pin_offline_ok">فتحت من غير نت</string>
+    <string name="pin_offline_open">مفيش نت — فتحت، والقفل هيتأكد أول ما النت يرجع</string>
+    <string name="pin_bio_new">ضفت بصمة جديدة، اكتب الرقم السري الأول</string>
+    <string name="pin_bio_failed">تعذّر فتح البصمة</string>
+    <string name="pin_bio_old">البصمة محتاجة تحديث التطبيق</string>
+    <string name="pin_opened_bio">فتحت بالبصمة</string>
+    <string name="pin_set_done">تم تفعيل قفل الدردشة</string>
+    <string name="pin_cleared">تم إلغاء القفل</string>
+    <string name="pin_forgot_title">استرجاع القفل</string>
+    <string name="pin_forgot_password">كلمة مرور الحساب</string>
+    <string name="pin_forgot_wrong_password">كلمة المرور غير صحيحة</string>
+    <string name="pin_forgot_no_connection">مفيش اتصال</string>
+    <string name="pin_confirm_action">تأكيد</string>
+    <string name="pin_cancel">إلغاء</string>
+    <string name="pin_network_busy">جارٍ…</string>
+</resources>
