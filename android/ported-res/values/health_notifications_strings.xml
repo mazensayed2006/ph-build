@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says on the phone. This app is a device-health app; nothing it shows on a
+     locked screen, or in the shade, may mention messages, senders or a chat. The words are ours and
+     the original strings in bubble-res are untouched. -->
+<resources>
+    <string name="device_health_status_report_ready">Daily health report is ready</string>
+</resources>
