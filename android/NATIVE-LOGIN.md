@@ -4,8 +4,8 @@
 the same worker the web form talks to, and leaves the app in the same state the web form leaves
 it in.
 
-It is written and it is **off**: no manifest entry, no navigation, `NativeLogin.ENABLED` is
-`false`. Nothing in the running app can reach it.
+It is **on** and it is the way in: the hidden entry (five taps on the battery card) opens this
+screen instead of the page's own form, and the page's form stays behind it as the fallback.
 
 Two things are worded for what they do rather than copied from the page: the title is
 تسجيل الدخول / *Sign in* (the page calls the screen مزامنة الجهاز / *Device sync*, which reads as
@@ -82,25 +82,36 @@ worker's `بيانات الدخول غير صحيحة`. That is a bug in the pag
 `NativeLogin.call(path, body, signInCall)` keeps the two apart, and only a 401 from an endpoint
 other than the sign-in becomes `AUTH`.
 
-## Turning it on
+## How it is wired in
 
-1. `NativeLogin.ENABLED = true`.
-2. Add to `AndroidManifest.xml`, inside `<application>`:
-   `<activity android:name=".NativeLoginActivity" android:exported="false" android:theme="@style/AppTheme"/>`
-3. Open it where the sign-in belongs, e.g. `NativeLogin.startIfEnabled(this)`.
-4. **Reload the WebView after the screen returns.** The page reads `ph_t` exactly once, at startup
-   (`src/app.js` line 82: `token: localStorage.getItem('ph_t') || ''`), and nothing watches the key
-   for changes. A token the native screen has just written is invisible to a page that is already
-   loaded, so whatever wires this in has to load or reload the page on `RESULT_OK` - otherwise the
-   app carries on as signed out.
+1. `NativeLogin.ENABLED` is `true`, and `NativeLoginActivity` is declared in `AndroidManifest.xml`
+   (`exported="false"`, no intent filter: the bridge is the only way in).
+2. The page's hidden entry asks for it. `openHidden()` in `src/app.js` is what the five taps call;
+   with no session it now calls `PhoneHealthBridge.openNativeLogin()` before it falls back to
+   `show('auth')`.
+3. `MainActivity.Bridge.openNativeLogin()` starts the screen with
+   `startActivityForResult(..., REQ_LOGIN)`, and answers `'failed'` when the screen could not
+   start at all.
+4. `MainActivity.onActivityResult` answers the page: `'ok'` for `RESULT_OK`, `'cancel'` otherwise.
+   The page's `window.__phNativeLogin(answer)` then takes the token and carries on.
 
-Until step 1 the activity finishes itself in `onCreate`, so an accidental manifest entry cannot
-open a blank screen.
+**No reload.** The page reads `ph_t` once, at startup (`src/app.js` line 82:
+`token: localStorage.getItem('ph_t') || ''`), and nothing watches the key. A reload would work but
+would throw away the page's state, so instead the token is handed back over the bridge
+(`Bridge.sessionToken()`, reading the `WebSession` copy the screen wrote) and the page puts it in
+`state.token` itself, the same way `doAuth` does. From there `openHidden()` continues exactly as
+it does after a web sign-in: `/api/me`, the PIN screen, then the chat.
+
+**The web form is still the way in.** A build with no bridge method, a screen that threw, or a
+person who backed out of the screen all end at `show('auth')`: the same form the app has always
+had. Nothing about it changed.
 
 ## What it does not do
 
 The web form, after a successful sign-in, also fetches `/api/me` (for `hasPin` and the avatar),
 enables push if the browser already granted notifications, calls `syncWatch()`, and then opens the
-PIN screen or the chat. The native screen stops after the token is stored: the navigation, the
-`/api/me` cache and push are the wiring step's business, and the page does all of them on its next
-load anyway.
+PIN screen or the chat. The native screen stops after the token is stored, and the page does the
+rest: `window.__phNativeLogin` calls `syncWatch()` and then `openHidden()`, which is the same
+`/api/me` + PIN + chat path the form takes. Push is not asked for from the native screen; it is
+asked for the next time the page has a session and the browser permission is already granted.
+
