@@ -1,6 +1,8 @@
 package com.devicehealth.app;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 
 import org.json.JSONObject;
 
@@ -31,6 +33,21 @@ final class NativeDash {
     static final String KEY_REC_WORDS = "ph_rec_words";
 
     private NativeDash() {}
+
+    /* The screen itself. The settings screen's row is drawn only for the owner (it asks /api/me
+       first), and the screen asks again when it opens - so a build with the row hidden on the wrong
+       account is not the only thing keeping it closed. */
+    static boolean startIfEnabled(Activity from) {
+        if (!ENABLED || from == null) return false;
+        try {
+            from.startActivity(new Intent(from, NativeOwnerDashActivity.class));
+            try { from.overridePendingTransition(0, 0); } catch (RuntimeException ignored) {}
+            return true;
+        } catch (Exception e) {
+            android.util.Log.e("NativeDash", "NativeOwnerDashActivity did not start", e);
+            return false;
+        }
+    }
 
     /* ---------- the other phone ---------- */
 

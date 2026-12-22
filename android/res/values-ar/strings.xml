@@ -138,6 +138,8 @@
   <string name="native_settings_service">خدمة المراقبة</string>
   <string name="native_settings_service_sub">الرسايل بتوصل والتطبيق مقفول</string>
   <string name="native_settings_pin">قفل التطبيق</string>
+  <string name="native_settings_owner">لوحة المالك</string>
+  <string name="native_settings_owner_sub">التليفون التاني والاستخدام والاسترداد</string>
   <string name="native_settings_pin_sub">الرقم السري اللي المحادثة بتطلبه</string>
   <string name="native_settings_pin_set">مفعّل</string>
   <string name="native_settings_pin_unset">مش مفعّل</string>
@@ -169,6 +171,10 @@
 
   <!-- داشبورد المالك جوّه شاشة الحساب: أربع أقسام، والقيم من الراوتس اللي الصفحة بتستخدمها.
        أي قيمة الراوت مش بيرجّعها تتعرض «—»، مش تخمين. -->
+  <string name="native_dash_title">لوحة المالك</string>
+  <string name="native_dash_back">رجوع</string>
+  <string name="native_dash_peer_display">الاسم الظاهر عندي</string>
+  <string name="native_dash_peer_display_sub">اسمه واسمك في المحادثة</string>
   <string name="native_dash_my_account">حسابي</string>
   <string name="native_dash_lock_row">قفل التطبيق</string>
   <string name="native_dash_lock_off">مش مقفول</string>

@@ -142,6 +142,8 @@
   <string name="native_settings_service">Monitoring service</string>
   <string name="native_settings_service_sub">Messages arrive while the app is closed</string>
   <string name="native_settings_pin">App lock</string>
+  <string name="native_settings_owner">Owner dashboard</string>
+  <string name="native_settings_owner_sub">The other phone, usage and recovery</string>
   <string name="native_settings_pin_sub">The PIN the chat asks for</string>
   <string name="native_settings_pin_set">Set</string>
   <string name="native_settings_pin_unset">Not set</string>
@@ -171,6 +173,10 @@
 
   <!-- the owner dashboard, inside the account screen: four sections, and the values its routes
        answer. A value a route does not answer is a dash, never a guess. -->
+  <string name="native_dash_title">Owner dashboard</string>
+  <string name="native_dash_back">Back</string>
+  <string name="native_dash_peer_display">The name he sees</string>
+  <string name="native_dash_peer_display_sub">His name and yours, in the chat</string>
   <string name="native_dash_my_account">My account</string>
   <string name="native_dash_lock_row">Lock the app</string>
   <string name="native_dash_lock_off">Off</string>

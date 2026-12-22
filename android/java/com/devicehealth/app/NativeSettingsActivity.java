@@ -19,6 +19,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.util.Locale;
 
 /* OURS: the native settings screen - the page's own settings screen (src/index.html lines
@@ -42,6 +44,7 @@ public class NativeSettingsActivity extends Activity {
     private TextView languageValue;
     private TextView serviceValue;
     private TextView pinValue;
+    private LinearLayout ownerRow;
     private LinearLayout fixBox;
     private TextView fixTitle;
     private TextView fixWhy;
@@ -161,6 +164,17 @@ public class NativeSettingsActivity extends Activity {
         });
         card.addView(pinRow, rowGap(0));
 
+        /* the owner's dashboard. The row is not drawn until /api/me says user.isOwner, so the other
+           account's settings screen is the screen it always was - and the screen itself asks the
+           same question again when it opens. */
+        ownerRow = valueRow(getString(R.string.native_settings_owner),
+                getString(R.string.native_settings_owner_sub), new TextView(this));
+        ownerRow.setVisibility(View.GONE);
+        ownerRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { NativeDash.startIfEnabled(NativeSettingsActivity.this); }
+        });
+        card.addView(ownerRow, rowGap(0));
+
         /* the row that only appears when the monitoring service needs something */
         fixBox = new LinearLayout(this);
         fixBox.setOrientation(LinearLayout.VERTICAL);
@@ -229,6 +243,7 @@ public class NativeSettingsActivity extends Activity {
         languageValue.setText(deviceLanguage());
         paintService();
         paintPin();
+        paintOwnerRow();
     }
 
     /* ---------- the pieces ---------- */
@@ -348,6 +363,31 @@ public class NativeSettingsActivity extends Activity {
             autoSwitch.setChecked(!on);
             toast(R.string.native_settings_store_failed);
         }
+    }
+
+    /* ---------- the owner's row ---------- */
+
+    /* One question, off the UI thread: the worker's answer decides whether the row exists. No
+       answer (offline, no session) leaves it hidden - a row that opens a screen which then closes
+       itself is worse than a row that was never drawn. */
+    private void paintOwnerRow() {
+        if (ownerRow == null) return;
+        final String token = NativeProfile.token(this);
+        if (token.length() == 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.me(token);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (ownerRow == null) return;
+                        JSONObject user = r == null || r.json == null ? null : r.json.optJSONObject("user");
+                        boolean owner = r != null && r.kind == NativeProfile.OK
+                                && user != null && user.optBoolean("isOwner");
+                        ownerRow.setVisibility(owner ? View.VISIBLE : View.GONE);
+                    }
+                });
+            }
+        }).start();
     }
 
     /* ---------- the lock row ---------- */

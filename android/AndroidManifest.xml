@@ -112,6 +112,15 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme"/>
+        <!-- OURS: the owner's dashboard, a screen of its own. The settings row that opens it is
+             drawn only after /api/me says user.isOwner, and the screen asks again on open. -->
+        <activity android:name=".NativeOwnerDashActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
         <activity android:name=".NativePeerProfileActivity"
             android:exported="false"
             android:launchMode="singleTop"

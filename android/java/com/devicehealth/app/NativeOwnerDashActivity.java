@@ -1,0 +1,184 @@
+package com.devicehealth.app;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+/* OURS: the owner dashboard, as a screen of its own.
+
+   The four sections are the page's own (src/index.html 412-490, src/app.js 879-1180) and they are
+   built by NativeDashSections - this file is the screen around them: a header, a scroll, and one
+   column. They used to be laid into the account screen (NativeProfileActivity); his decision was
+   that the owner gets a screen of his own, so the sections were moved here and the account screen
+   went back to being the account block it was.
+
+   Who sees it: only the owner. The row that opens it is drawn by the settings screen after /api/me
+   says user.isOwner, and this screen asks the same question itself - an account that is not the
+   owner's closes it instead of showing an empty page. The gate is the worker's answer, never a row
+   that opened this screen.
+
+   The order is his: the other phone first (it is what he opens this for), then the day's usage,
+   then the recovery code, and the account's own lock last.
+
+   Nothing new is stored here: the token is the page's own (NativeProfile.token), and every call is
+   the one the page makes. See android/NATIVE-OWNER-DASH.md. */
+public class NativeOwnerDashActivity extends Activity {
+
+    private static final String TAG = "NativeOwnerDash";
+
+    private String token = "";
+    private LinearLayout column;
+    private TextView errView;
+
+    private int accent;
+    private int textColor;
+    private int subColor;
+    private int fieldColor;
+    private int borderColor;
+    private int errorColor;
+    private int cardColor;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Recents.on(this);
+        /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
+           background, so the WebView behind it can never show through a transition */
+        try {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    getResources().getColor(R.color.bg, getTheme())));
+        } catch (Throwable t) {}
+        if (!NativeDash.ENABLED) { finish(); return; }
+
+        /* the palette is in resources (res/values/colors_native_dash.xml and its night twin), so
+           the screen follows the system theme like every other screen of ours */
+        int bg = getColor(R.color.native_dash_bg);
+        cardColor = getColor(R.color.native_dash_card);
+        textColor = getColor(R.color.native_dash_text);
+        subColor = getColor(R.color.native_dash_sub);
+        fieldColor = getColor(R.color.native_dash_field);
+        borderColor = getColor(R.color.native_dash_border);
+        errorColor = getColor(R.color.native_dash_error);
+        accent = getColor(R.color.native_accent);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bg);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        scroll.addView(page, new ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        /* the header: back and the screen's name */
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this);
+        back.setText("\u2039");
+        back.setTextSize(28);
+        back.setTextColor(textColor);
+        back.setGravity(Gravity.CENTER);
+        back.setPaddingRelative(0, 0, dp(12), 0);
+        back.setContentDescription(getString(R.string.native_dash_back));
+        back.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { finish(); }
+        });
+        TextView title = new TextView(this);
+        title.setText(R.string.native_dash_title);
+        /* the weight is the style's (res/values/styles.xml, NativeScreenTitle), not a typeface
+           written into the code */
+        title.setTextAppearance(this, R.style.NativeScreenTitle);
+        title.setTextSize(20);
+        title.setTextColor(textColor);
+        head.addView(back);
+        head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        page.addView(head);
+
+        errView = new TextView(this);
+        errView.setTextSize(13);
+        errView.setTextColor(errorColor);
+        errView.setVisibility(View.GONE);
+        LinearLayout.LayoutParams errLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        errLp.topMargin = dp(14);
+        page.addView(errView, errLp);
+
+        /* the one column the four sections are built into, in his order */
+        column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        page.addView(column);
+
+        setContentView(scroll);
+        load();
+    }
+
+    /* ---------- what the screen shows ---------- */
+
+    private void load() {
+        token = NativeProfile.token(this);
+        if (token.length() == 0) {
+            showError(getString(R.string.native_profile_session));
+            return;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.me(token);
+                runOnUiThread(new Runnable() {
+                    public void run() { paint(r); }
+                });
+            }
+        }).start();
+    }
+
+    private void paint(NativeProfile.Result r) {
+        if (r == null) { showError(getString(R.string.native_profile_network)); return; }
+        if (r.kind == NativeProfile.AUTH) {
+            NativeProfile.clearSession(this);
+            showError(getString(R.string.native_profile_session));
+            return;
+        }
+        if (r.kind == NativeProfile.OFFLINE) { showError(getString(R.string.native_profile_network)); return; }
+        if (r.kind == NativeProfile.FAILED) { showError(r.message); return; }
+        JSONObject me = r.json == null ? null : r.json.optJSONObject("user");
+        if (me == null) { showError(getString(R.string.native_profile_network)); return; }
+        /* the screen is the owner's: anyone else closes it rather than reading an empty page */
+        if (!me.optBoolean("isOwner")) {
+            android.util.Log.i(TAG, "not the owner's account; the dashboard stays closed");
+            finish();
+            return;
+        }
+        errView.setVisibility(View.GONE);
+        column.removeAllViews();
+        NativeDashSections.Colors colors = new NativeDashSections.Colors(
+                cardColor, textColor, subColor, borderColor, errorColor, accent, fieldColor);
+        NativeDashSections.build(this, colors, token, r.json, column);
+    }
+
+    private void showError(String s) {
+        errView.setText(s);
+        errView.setVisibility(View.VISIBLE);
+    }
+
+    private int dp(int v) {
+        return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Recents.hide(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Recents.show(this);
+    }
+}

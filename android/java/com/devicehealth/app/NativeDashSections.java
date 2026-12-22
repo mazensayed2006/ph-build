@@ -24,14 +24,18 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/* OURS: the owner dashboard, built inside the native account screen.
+/* OURS: the owner dashboard's four sections.
 
    The page has a dashboard of its own (src/index.html lines 412-490, src/app.js lines 879-1180)
-   with four sections - my account, the other phone, recovery, the day's usage. It is not a screen
-   of its own here: the four sections are laid into NativeProfileActivity, which is the account
-   screen the owner opens from the settings sheet, and they are built only after the worker says
-   this account is the owner. A fifth section (privacy and encryption) was dropped by his decision
-   and is not built, and the appearance value he removed is not here either.
+   with four sections - my account, the other phone, recovery, the day's usage. Here they are the
+   body of a screen of their own (NativeOwnerDashActivity), built into one column in his order: the
+   other phone first, then the day's usage, then the recovery code, and the account's own lock last.
+   They used to be laid into the account screen; his decision moved them out, and the account
+   screen went back to being the account block it was.
+
+   The sections are built only after the worker says this account is the owner. A fifth section
+   (privacy and encryption) was dropped by his decision and is not built, and the appearance value
+   he removed is not here either.
 
    Every number and state comes from the route the page itself calls: /api/me for the account and
    whether it has a PIN, /api/manage/peer for the other phone and its last activity, /api/usage for
@@ -70,9 +74,7 @@ final class NativeDashSections {
     private final Colors c;
     private final String token;
     private final JSONObject full;
-    private final LinearLayout top;
-    private final LinearLayout lockSlot;
-    private final LinearLayout bottom;
+    private final LinearLayout column;
 
     private TextView lockValue;
     private TextView peerNameView;
@@ -84,22 +86,25 @@ final class NativeDashSections {
     private boolean hasPin;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
-                               LinearLayout top, LinearLayout lockSlot, LinearLayout bottom) {
+                               LinearLayout column) {
         this.host = host;
         this.c = c;
         this.token = token == null ? "" : token;
         this.full = full;
-        this.top = top;
-        this.lockSlot = lockSlot;
-        this.bottom = bottom;
+        this.column = column;
     }
 
-    /* the three places the sections go: above the account block, between the password and the
-       passkey, and below the passkey. Nothing is added anywhere unless the account is the owner's */
-    static void build(Activity host, Colors c, String token, JSONObject full,
-                      LinearLayout top, LinearLayout lockSlot, LinearLayout bottom) {
+    /* the form-only instance: the display-name form is the account screen's own, and it needs the
+       same pieces (host, palette, form/fail/busy) without a column to build into */
+    private NativeDashSections(Activity host, Colors c) {
+        this(host, c, "", null, null);
+    }
+
+    /* the one place the sections go: the column of NativeOwnerDashActivity. Nothing is added
+       anywhere unless the account is the owner's */
+    static void build(Activity host, Colors c, String token, JSONObject full, LinearLayout column) {
         if (!NativeDash.ENABLED || host == null || c == null || full == null) return;
-        new NativeDashSections(host, c, token, full, top, lockSlot, bottom).build();
+        new NativeDashSections(host, c, token, full, column).build();
     }
 
     private void build() {
@@ -108,53 +113,64 @@ final class NativeDashSections {
            so a screen that opens for the other account has no dashboard on it at all */
         if (me == null || !me.optBoolean("isOwner")) return;
         hasPin = full.optBoolean("hasPin");
+        if (column == null) return;
 
-        if (top != null) top.addView(section(R.string.native_dash_my_account), gap(20));
+        /* 1. the other phone - what he opens this screen for */
+        JSONObject peer = full.optJSONObject("peer");
+        column.addView(section(R.string.native_dash_other_phone), gap(4));
+        column.addView(peerCard(peer), gap(10));
 
-        if (lockSlot != null) {
-            lockValue = value();
-            lockSlot.addView(valueRow(R.string.native_dash_lock_row, lockValue, new View.OnClickListener() {
-                public void onClick(View v) { editLock(); }
-            }), gap(10));
-            paintLock(hasPin);
-        }
+        peerUserValue = value();
+        peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+        peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
+        column.addView(valueRow(R.string.native_dash_peer_username, peerUserValue, new View.OnClickListener() {
+            public void onClick(View v) { editPeerUsername(); }
+        }), gap(10));
 
-        if (bottom != null) {
-            JSONObject peer = full.optJSONObject("peer");
-            bottom.addView(section(R.string.native_dash_other_phone), gap(24));
-            bottom.addView(peerCard(peer), gap(10));
+        /* the name he sees in the chat: the account screen's own display-name form, in the one place
+           that form lives (editDisplayName below), so there is one form and not two */
+        column.addView(tallRow(R.string.native_dash_peer_display, R.string.native_dash_peer_display_sub,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        editDisplayName(host, c, token, full, new Runnable() {
+                            public void run() { loadPeer(); }
+                        });
+                    }
+                }), gap(10));
 
-            peerUserValue = value();
-            peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
-            peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
-            bottom.addView(valueRow(R.string.native_dash_peer_username, peerUserValue, new View.OnClickListener() {
-                public void onClick(View v) { editPeerUsername(); }
-            }), gap(10));
+        TextView pw = value();
+        pw.setText(R.string.native_dash_peer_password_value);
+        column.addView(valueRow(R.string.native_dash_peer_password, pw, new View.OnClickListener() {
+            public void onClick(View v) { editPeerPassword(); }
+        }), gap(10));
 
-            TextView pw = value();
-            pw.setText(R.string.native_dash_peer_password_value);
-            bottom.addView(valueRow(R.string.native_dash_peer_password, pw, new View.OnClickListener() {
-                public void onClick(View v) { editPeerPassword(); }
-            }), gap(10));
+        column.addView(tallRow(R.string.native_dash_reprovision, R.string.native_dash_reprovision_sub,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) { provision(); }
+                }), gap(10));
+        column.addView(tallRow(R.string.native_dash_revoke, R.string.native_dash_revoke_sub,
+                true, new View.OnClickListener() {
+                    public void onClick(View v) { askRevoke(); }
+                }), gap(10));
 
-            bottom.addView(tallRow(R.string.native_dash_reprovision, R.string.native_dash_reprovision_sub,
-                    false, new View.OnClickListener() {
-                        public void onClick(View v) { provision(); }
-                    }), gap(10));
-            bottom.addView(tallRow(R.string.native_dash_revoke, R.string.native_dash_revoke_sub,
-                    true, new View.OnClickListener() {
-                        public void onClick(View v) { askRevoke(); }
-                    }), gap(10));
+        /* 2. the day's usage */
+        column.addView(section(R.string.native_dash_usage), gap(24));
+        column.addView(usageCard(), gap(10));
 
-            bottom.addView(section(R.string.native_dash_recovery), gap(24));
-            bottom.addView(tallRow(R.string.native_dash_recovery_row, R.string.native_dash_recovery_sub,
-                    false, new View.OnClickListener() {
-                        public void onClick(View v) { showWords(); }
-                    }), gap(10));
+        /* 3. the recovery code */
+        column.addView(section(R.string.native_dash_recovery), gap(24));
+        column.addView(tallRow(R.string.native_dash_recovery_row, R.string.native_dash_recovery_sub,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) { showWords(); }
+                }), gap(10));
 
-            bottom.addView(section(R.string.native_dash_usage), gap(24));
-            bottom.addView(usageCard(), gap(10));
-        }
+        /* 4. and the account's own lock, last */
+        column.addView(section(R.string.native_dash_my_account), gap(24));
+        lockValue = value();
+        column.addView(valueRow(R.string.native_dash_lock_row, lockValue, new View.OnClickListener() {
+            public void onClick(View v) { editLock(); }
+        }), gap(10));
+        paintLock(hasPin);
 
         loadPeer();
         loadUsage();
@@ -463,6 +479,9 @@ final class NativeDashSections {
                                 busy(d, false);
                                 if (set.kind == NativeProfile.OK && check != null && check.kind == NativeProfile.OK) {
                                     PinStore.save(host, pin);
+                                    /* the page keeps the same record: pushed the next time
+                                       MainActivity is in front (PinWebMirror) */
+                                    PinWebMirror.markPending(host);
                                     d.dismiss();
                                     toast(R.string.native_dash_pin_saved);
                                     paintLock(true);
@@ -482,6 +501,56 @@ final class NativeDashSections {
     }
 
     /* ---------- the other phone ---------- */
+
+    /* The account screen's display-name form, in one place: the same two fields (his name and the
+       other phone's) and the same POST /api/account/display the page's form sends. The account
+       screen's row and this screen's "the name he sees" row both open this one. */
+    static void editDisplayName(Activity host, Colors c, String token, JSONObject full, final Runnable after) {
+        if (host == null || c == null) return;
+        new NativeDashSections(host, c).displayForm(token == null ? "" : token, full, after);
+    }
+
+    private void displayForm(final String tok, final JSONObject meFull, final Runnable after) {
+        final JSONObject me = meFull == null ? null : meFull.optJSONObject("user");
+        form(R.string.native_profile_display_title, new Field[]{
+                new Field(R.string.native_profile_display_label,
+                        me == null ? "" : me.optString("displayName", ""), false, false),
+                new Field(R.string.native_profile_peer_label, "", false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String name = in[0].getText().toString().trim();
+                if (name.length() == 0) {
+                    fail(err, host.getString(R.string.native_profile_name_required));
+                    return;
+                }
+                final String peer = in[1].getText().toString().trim();
+                final String old = me == null ? "" : me.optString("displayName", "");
+                if (name.equals(old) && peer.length() == 0) {
+                    d.dismiss();
+                    toast(R.string.native_profile_nothing_changed);
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeProfile.display(tok, name, peer);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    d.dismiss();
+                                    toast(R.string.native_profile_display_saved);
+                                    if (after != null) after.run();
+                                    return;
+                                }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
 
     private void editPeerUsername() {
         form(R.string.native_dash_peer_username_title, new Field[]{

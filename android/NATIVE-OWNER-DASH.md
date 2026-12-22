@@ -1,11 +1,19 @@
-# The owner dashboard, inside the account screen
+# The owner dashboard, a screen of its own
 
 The page has an owner dashboard of its own (`src/index.html` lines 412-490, `src/app.js` lines
-879-1180): four sections - my account, the other phone, recovery, the day's usage. It is **not a
-screen of its own here**. His decision was that it lives inside the native account screen, so the
-four sections are laid into `NativeProfileActivity`, the screen the settings sheet's account block
-opens (`#acctRow` -> `openNativeProfile`), and they are built only after the worker says the account
-is the owner's.
+879-1180): four sections - my account, the other phone, recovery, the day's usage. His decision was
+that the app gets a screen for it: `NativeOwnerDashActivity`, opened from a row in the settings
+screen that exists only for the owner. The four sections are built by `NativeDashSections` into that
+screen's one column, in his order: **the other phone first** (the card and its rows), then **the
+day's usage**, then **the recovery code**, and **the account's own lock last**.
+
+It used to be laid into the account screen (`NativeProfileActivity`). That screen is the account
+block again - picture, name, username, password, passkey, sign-out - with nothing of the dashboard
+on it, so the two are no longer the same screen.
+
+The one row the dashboard adds to the other-phone section is **"the name he sees"**
+(`native_dash_peer_display`): it opens the account screen's own display-name form, which lives in
+one place (`NativeDashSections.editDisplayName`) and is what both rows call.
 
 Nothing new is stored and nothing is a second session: every call goes through
 `NativeProfile.call`, which sends the same `ph_t` token the page signed in with.
@@ -23,13 +31,18 @@ A fifth section - privacy and encryption - was dropped by his decision and is no
 appearance row is not here either, and it has no value: the settings screen's row describes the
 policy ("follows the system setting") and shows no result beside it.
 
-## The gate
+## The gate, in two places
 
-`NativeDashSections.build()` reads `user.isOwner` from the worker's own answer
-(`GET api/me` -> `{user:{...}, hasPin, avatar, peer}`). An account that is not the owner's gets the
-account screen it has always had, with **nothing** of the dashboard on it: no section names, no
-rows, no calls. The flag is never taken from a row that opened the screen, and it is never cached
-on the phone.
+1. **The row.** `NativeSettingsActivity` asks `GET api/me` off the UI thread when it opens and draws
+   the "owner dashboard" row only when `user.isOwner` is true. No answer (offline, no session)
+   leaves the row hidden: a row that opens a screen which then closes itself is worse than a row
+   that was never drawn.
+2. **The screen.** `NativeOwnerDashActivity` asks the same question when it opens and closes itself
+   if the answer is no, so a row that somehow opened it still cannot show an empty page.
+
+`NativeDashSections.build()` checks the same flag a third time, so no section is built and no route
+is called for an account that is not the owner's. The flag is never taken from a row that opened the
+screen, and it is never cached on the phone.
 
 `/api/manage/peer`, `/api/manage/peer/provision`, `/api/manage/peer/revoke` and
 `/api/account/username` answer `403` to anyone else on the server as well, so a screen that
@@ -62,9 +75,9 @@ already has one the server refuses it. That is why the change goes through this 
 ## Turning it off
 
 One constant: `NativeDash.ENABLED` (`java/com/devicehealth/app/NativeDash.java`). Set it to `false`
-and the four sections are not built, none of their routes is called, and the account screen is the
-screen it was before this work - no other file has to change. It is the same shape as
-`NativeProfile.ENABLED` and `NativeSettings.ENABLED`, so the next person looking for the switch
+and the settings row is not drawn, `NativeDash.startIfEnabled` opens nothing, the screen closes
+itself if it is started anyway, and no section is built and no route is called. It is the same shape
+as `NativeProfile.ENABLED` and `NativeSettings.ENABLED`, so the next person looking for the switch
 finds it in the same place as the others.
 
 The passkey row's state is not part of the dashboard: it belongs to the account screen's own row
@@ -72,13 +85,18 @@ and stays whatever the switch says.
 
 ## Files
 
+* `java/com/devicehealth/app/NativeOwnerDashActivity.java` - the screen: header, scroll, one column,
+  the `/api/me` read, and the owner gate.
 * `java/com/devicehealth/app/NativeDash.java` - the calls: peer, provision, revoke, usage, pin set
-  and verify, and the page's recovery words.
-* `java/com/devicehealth/app/NativeDashSections.java` - the four sections, the gate, the rows, the
-  forms and the sheets.
-* `java/com/devicehealth/app/NativeProfileActivity.java` - three empty slots in the account screen
-  (above the account block, between the password and the passkey, below the passkey), filled only
-  for the owner; and the passkey row now shows its state.
+  and verify, the page's recovery words, and `startIfEnabled` for the settings row.
+* `java/com/devicehealth/app/NativeDashSections.java` - the four sections in his order, the gate,
+  the rows, the forms and the sheets, and the one display-name form both screens open.
+* `java/com/devicehealth/app/NativeSettingsActivity.java` - the "owner dashboard" row, drawn only
+  for the owner.
+* `java/com/devicehealth/app/NativeProfileActivity.java` - the account block, unchanged; its
+  display-name row now opens the shared form.
+* `res/values/colors_native_dash.xml`, `res/values-night/colors_native_dash.xml` - the screen's
+  palette, so it follows the system theme from resources.
 * `java/com/devicehealth/app/NativeProfile.java` - `call` is package-private and has a JSON
   overload, so both halves of the screen send one header set and one timeout.
 * `res/values/strings.xml`, `res/values-ar/strings.xml` - 53 strings, English and Arabic.
@@ -101,5 +119,5 @@ and stays whatever the switch says.
 ## If he wants it somewhere else
 
 The four sections are one class with one call site: `NativeDashSections.build(activity, colours,
-token, meJson, topSlot, lockSlot, bottomSlot)`. Moving them to another screen is that one call and
-three empty containers; nothing in the class reads `NativeProfileActivity`.
+token, meJson, column)`. Moving them to another screen is that one call and one container; nothing
+in the class reads `NativeOwnerDashActivity`.

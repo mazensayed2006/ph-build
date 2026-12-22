@@ -76,6 +76,11 @@ This is now the only account screen the app opens. `NativeAccountActivity` was r
 tree and from the manifest; `openNativeAccount()` stays on the bridge for the page that predates
 this screen (its "manage account" row calls it), and it opens this screen too.
 
+The owner dashboard is **not** on this screen any more: it is a screen of its own
+(`NativeOwnerDashActivity`, `NATIVE-OWNER-DASH.md`), opened from the settings screen's row that
+exists only for the owner. This screen is the account block - picture, name, username, password,
+passkey, sign-out - for both accounts.
+
 The passkey row was moved here from that screen: `Passkeys.isSupported()` decides whether it is
 drawn at all, and the ceremony takes the session this screen already read - no second WebView, no
 second read of the same key.

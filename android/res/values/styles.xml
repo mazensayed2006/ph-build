@@ -22,6 +22,12 @@
         <item name="android:windowLightStatusBar">false</item>
     </style>
     <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
+
+    <!-- OURS: the header title of a screen we draw ourselves (NativeOwnerDashActivity): the weight
+         the other native screens set with a typeface in code, in a resource instead. -->
+    <style name="NativeScreenTitle">
+        <item name="android:textStyle">bold</item>
+    </style>
   <!-- Their two gallery shape overlays, verbatim from their app/src/main/res/values/themes.xml
        (8.40.2, c05596c): 18dp on a folder tile, 10dp on a selected item. -->
   <style name="ShapeAppearanceOverlay.Signal.MediaSelection" parent="">

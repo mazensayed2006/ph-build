@@ -71,13 +71,11 @@ public class NativeProfileActivity extends Activity {
     private TextView errView;
     private View signOutRow;
 
-    /* the owner dashboard's three slots: above the account block, between the password and the
-       passkey, and below the passkey. They stay empty unless the worker says this is the owner's
-       account, so the other account's screen is the screen it was. */
-    private LinearLayout dashTop;
-    private LinearLayout dashLock;
-    private LinearLayout dashBottom;
     private TextView passkeyValue;
+
+    /* the palette, in the one shape the shared forms take (NativeDashSections.Colors): the
+       display-name form lives there, so this screen and the owner dashboard open the same one */
+    private NativeDashSections.Colors colors;
 
     private int accent;
     private int textColor;
@@ -111,6 +109,8 @@ public class NativeProfileActivity extends Activity {
         borderColor = night ? 0xFF26323C : 0xFFE2E8EB;
         errorColor = night ? 0xFFFF6B6B : 0xFFE5484D;
         accent = getColor(R.color.native_accent);
+        colors = new NativeDashSections.Colors(
+                cardColor, textColor, subColor, borderColor, errorColor, accent, fieldColor);
 
         origin = NativeProfile.originOf(MainActivity.BASE);
 
@@ -143,11 +143,6 @@ public class NativeProfileActivity extends Activity {
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         page.addView(head);
-
-        /* where the dashboard's own section name goes, once the worker says this is the owner */
-        dashTop = new LinearLayout(this);
-        dashTop.setOrientation(LinearLayout.VERTICAL);
-        page.addView(dashTop);
 
         /* the account block: the picture, the name, @username, and "الحساب المرتبط" under it */
         LinearLayout acct = new LinearLayout(this);
@@ -221,12 +216,6 @@ public class NativeProfileActivity extends Activity {
         page.addView(row(R.string.native_profile_password_row, false, new View.OnClickListener() {
             public void onClick(View v) { editPassword(); }
         }), gap(10));
-        /* where the dashboard's app-lock row goes: it belongs to the account block, next to the
-           password, exactly where the page puts it */
-        dashLock = new LinearLayout(this);
-        dashLock.setOrientation(LinearLayout.VERTICAL);
-        page.addView(dashLock);
-
         /* the passkey row, moved here from the account screen this replaces: the account's own
            credential and not an owner setting, so both accounts get it - and it is left out on a
            phone that cannot run the ceremony at all, rather than shown as a row that can only fail */
@@ -239,11 +228,6 @@ public class NativeProfileActivity extends Activity {
                 public void onClick(View v) { setUpPasskey(); }
             }), gap(10));
         }
-
-        /* and where the dashboard's other three sections go: the other phone, recovery, usage */
-        dashBottom = new LinearLayout(this);
-        dashBottom.setOrientation(LinearLayout.VERTICAL);
-        page.addView(dashBottom);
 
         signOutRow = row(R.string.native_profile_signout_row, true, new View.OnClickListener() {
             public void onClick(View v) { signOut(); }
@@ -347,7 +331,6 @@ public class NativeProfileActivity extends Activity {
         errView.setVisibility(View.GONE);
         me = r.json == null ? null : r.json.optJSONObject("user");
         if (me == null) return;
-        paintOwner(r.json);
         paintPasskey();
         final String name = me.optString("displayName", "");
         final String user = me.optString("username", "");
@@ -376,18 +359,15 @@ public class NativeProfileActivity extends Activity {
         }).start();
     }
 
-    /* The owner dashboard's four sections, and the one gate that decides whether they exist at all:
-       the worker's own answer (/api/me -> user.isOwner), never a row that opened this screen. An
-       account that is not the owner's gets the account screen it has always had, with nothing of
-       the dashboard on it. Rebuilt on every load, so a change made here is shown without leaving. */
-    private void paintOwner(JSONObject full) {
-        if (!NativeDash.ENABLED || dashTop == null || full == null) return;
-        dashTop.removeAllViews();
-        dashLock.removeAllViews();
-        dashBottom.removeAllViews();
-        NativeDashSections.Colors colors = new NativeDashSections.Colors(
-                cardColor, textColor, subColor, borderColor, errorColor, accent, fieldColor);
-        NativeDashSections.build(this, colors, token, full, dashTop, dashLock, dashBottom);
+    /* The account's own name, and the name the other phone sees: one form, in NativeDashSections,
+       which the owner dashboard's "the name he sees" row opens as well. The dashboard itself is a
+       screen of its own now (NativeOwnerDashActivity); this screen is the account block it was. */
+    private void editDisplay() {
+        JSONObject body = new JSONObject();
+        try { if (me != null) body.put("user", me); } catch (Throwable t) {}
+        NativeDashSections.editDisplayName(this, colors, token, body, new Runnable() {
+            public void run() { load(); }
+        });
     }
 
     /* whether this account holds a passkey, asked of the app: the credential is the phone's and the
@@ -419,34 +399,6 @@ public class NativeProfileActivity extends Activity {
     }
 
     /* ---------- the four edits ---------- */
-
-    private void editDisplay() {
-        form(R.string.native_profile_display_title, new Field[]{
-                new Field(R.string.native_profile_display_label, me == null ? "" : me.optString("displayName", ""), false),
-                new Field(R.string.native_profile_peer_label, "", false)
-        }, new FormSubmit() {
-            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                final String name = in[0].getText().toString().trim();
-                if (name.length() == 0) { fail(err, getString(R.string.native_profile_name_required)); return; }
-                final String peer = in[1].getText().toString().trim();
-                final String old = me == null ? "" : me.optString("displayName", "");
-                if (name.equals(old) && peer.length() == 0) { d.dismiss(); toast(R.string.native_profile_nothing_changed); return; }
-                busy(d, true);
-                new Thread(new Runnable() {
-                    public void run() {
-                        final NativeProfile.Result r = NativeProfile.display(token, name, peer);
-                        runOnUiThread(new Runnable() {
-                            public void run() {
-                                busy(d, false);
-                                if (r.kind == NativeProfile.OK) { d.dismiss(); toast(R.string.native_profile_display_saved); load(); }
-                                else fail(err, message(r));
-                            }
-                        });
-                    }
-                }).start();
-            }
-        });
-    }
 
     private void editUsername() {
         form(R.string.native_profile_username_title, new Field[]{
