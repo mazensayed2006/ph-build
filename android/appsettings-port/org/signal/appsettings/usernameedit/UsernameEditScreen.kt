@@ -66,11 +66,9 @@ import org.signal.core.ui.compose.Scaffolds
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.SignalPreviewWrapper
 import org.signal.core.ui.compose.Snackbars
-import org.signal.core.ui.compose.Texts
 import org.signal.core.ui.compose.horizontalGutters
 import org.signal.core.ui.compose.requestFocusWhenReady
 import org.signal.core.ui.compose.theme.SignalTheme
-import org.signal.core.ui.util.SpanUtil
 import org.signal.core.util.UsernameUtil
 
 @VisibleForTesting
@@ -165,9 +163,9 @@ fun UsernameEditScreen(
 
         val learnMore = stringResource(R.string.UsernameEditScreen__learn_more)
         val description = stringResource(R.string.UsernameEditScreen__usernames_let_others_message, learnMore)
-        Texts.LinkifiedText(
-          textWithUrlSpans = SpanUtil.urlSubsequence(description, learnMore, stringResource(R.string.username_support_url)),
-          onUrlClick = { url -> onEvent(UsernameEditEvent.LearnMoreClicked(url)) },
+        // The support article is not this app's, so the description is plain text with nothing to open.
+        Text(
+          text = description,
           style = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
           modifier = Modifier
             .fillMaxWidth()

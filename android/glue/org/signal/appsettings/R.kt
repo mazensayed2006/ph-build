@@ -37,6 +37,8 @@ object R {
         val text_entry_exit = com.devicehealth.app.R.anim.text_entry_exit
     }
     object array {
+        val pref_led_blink_pattern_entries = com.devicehealth.app.R.array.pref_led_blink_pattern_entries
+        val pref_led_blink_pattern_values = com.devicehealth.app.R.array.pref_led_blink_pattern_values
         val pref_message_font_size_entries = com.devicehealth.app.R.array.pref_message_font_size_entries
         val pref_message_font_size_values = com.devicehealth.app.R.array.pref_message_font_size_values
         val pref_led_color_entries = com.devicehealth.app.R.array.pref_led_color_entries
@@ -3055,6 +3057,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val UsernameLinkSettings_link_not_set_label = com.devicehealth.app.R.string.UsernameLinkSettings_link_not_set_label
         val ok = com.devicehealth.app.R.string.ok
         val AccountSettingsRepository__passkey = com.devicehealth.app.R.string.AccountSettingsRepository__passkey
         val HiddenContactsScreen__search = com.devicehealth.app.R.string.HiddenContactsScreen__search

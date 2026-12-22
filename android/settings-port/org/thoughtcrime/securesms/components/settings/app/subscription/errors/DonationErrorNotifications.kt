@@ -13,7 +13,6 @@ import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.logging.Log
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.help.HelpFragment
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
 
@@ -86,7 +85,8 @@ object DonationErrorNotifications {
       return createAction(
         context = context,
         label = R.string.Subscription__contact_support,
-        actionIntent = AppSettingsActivity.help(context, HelpFragment.DONATION_INDEX)
+        // The help screen was removed on purpose: the button opens this app's settings instead.
+        actionIntent = Intent(context, AppSettingsActivity::class.java)
       )
     }
 

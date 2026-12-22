@@ -2147,4 +2147,5 @@
   <string name="EditProfileFragment__edit_group">Edit group</string>
   <string name="EditProfileFragment__group_description">Group description</string>
   <string name="EditProfileFragment__group_name">Group name</string>
+  <string name="UsernameLinkSettings_link_not_set_label">No link set</string>
 </resources>

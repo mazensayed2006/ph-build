@@ -30,8 +30,6 @@ import org.signal.core.ui.compose.Rows
 import org.signal.core.ui.compose.Scaffolds
 import org.signal.core.ui.compose.SignalIcons
 import org.signal.core.ui.compose.SignalPreviewWrapper
-import org.signal.core.ui.compose.Texts
-import org.signal.core.ui.util.SpanUtil
 import org.signal.core.ui.R as CoreUiR
 
 object ExportAccountDataTestTags {
@@ -80,9 +78,9 @@ fun ExportAccountDataScreen(
       item {
         val learnMore = stringResource(R.string.ExportAccountDataFragment__learn_more)
         val explanation = stringResource(R.string.ExportAccountDataFragment__export_explanation, learnMore)
-        Texts.LinkifiedText(
-          textWithUrlSpans = SpanUtil.urlSubsequence(explanation, learnMore, stringResource(R.string.export_account_data_url)),
-          onUrlClick = { url -> onEvent(ExportAccountDataEvent.LearnMoreClicked(url)) },
+        // The support article is not this app's, so the explanation is plain text with nothing to open.
+        Text(
+          text = explanation,
           modifier = Modifier.padding(top = 12.dp, start = 32.dp, end = 32.dp, bottom = 20.dp),
           style = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         )
