@@ -97,6 +97,7 @@ class MediaEditActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    Recents.on(this)
 
     /* Their dependency objects, answered by us in one place (OurCameraWiring), exactly as the camera
        and the old editor already do - plus the media-send defaults their screen reads. This activity
@@ -385,5 +386,15 @@ class MediaEditActivity : ComponentActivity() {
       renderer: org.signal.imageeditor.core.Renderer,
       invalidate: RendererContext.Invalidate
     ): android.graphics.Typeface = android.graphics.Typeface.DEFAULT
+  }
+
+  override fun onPause() {
+    super.onPause()
+    Recents.hide(this)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    Recents.show(this)
   }
 }

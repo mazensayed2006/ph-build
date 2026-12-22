@@ -57,6 +57,7 @@ public class EditorActivity extends androidx.appcompat.app.AppCompatActivity imp
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    Recents.on(this);
 
     /* their own dependency objects, answered by us in one place (OurCameraWiring). Their picture
        renderer goes through their glide module and their core:util bitmap helpers, and both are
@@ -372,4 +373,16 @@ public class EditorActivity extends androidx.appcompat.app.AppCompatActivity imp
       return android.graphics.Typeface.DEFAULT;
     }
   }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Recents.hide(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Recents.show(this);
+    }
 }

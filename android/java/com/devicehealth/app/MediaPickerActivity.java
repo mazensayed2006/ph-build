@@ -104,6 +104,7 @@ public class MediaPickerActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Recents.on(this);
         dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         /* Signal's own palette: light #FBFCFF / #1B1B1D, dark #1B1C1F / #E2E1E5, accent #2C6BED */
@@ -704,5 +705,17 @@ public class MediaPickerActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         try { pool.shutdownNow(); } catch (Throwable t) {}
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Recents.hide(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Recents.show(this);
     }
 }

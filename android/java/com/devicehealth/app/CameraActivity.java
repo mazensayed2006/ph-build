@@ -44,6 +44,7 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Recents.on(this);
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF000000);
@@ -113,6 +114,7 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
     @Override
     protected void onResume() {
         super.onResume();
+        Recents.show(this);
         /* back from a real leave: the health page goes up over the camera first, and the camera is
            handed back only after that page is passed */
         if (wentBackground) { wentBackground = false; raiseCover(); return; }
@@ -141,6 +143,7 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
     @Override
     protected void onPause() {
         super.onPause();
+        Recents.hide(this);
         if (isFinishing()) alive = false;
     }
 

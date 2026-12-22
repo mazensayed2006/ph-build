@@ -74,6 +74,7 @@ public class VideoEditActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    Recents.on(this);
     path = getIntent() != null ? getIntent().getStringExtra("path") : null;
     if (path == null) { finish(); return; }
 
@@ -438,6 +439,7 @@ public class VideoEditActivity extends Activity {
 
   @Override protected void onPause() {
     super.onPause();
+    Recents.hide(this);
     try { player.pause(); } catch (Throwable t) {}
     showBadge(true);
   }
@@ -672,4 +674,10 @@ public class VideoEditActivity extends Activity {
       invalidate();
     }
   }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Recents.show(this);
+    }
 }
