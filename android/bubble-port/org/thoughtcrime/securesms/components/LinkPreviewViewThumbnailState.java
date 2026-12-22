@@ -12,4 +12,5 @@ public class LinkPreviewViewThumbnailState {
   public boolean hasThumbnail;
   public int     width;
   public int     height;
+  public LinkPreviewViewThumbnailState(Object... args) { }
 }

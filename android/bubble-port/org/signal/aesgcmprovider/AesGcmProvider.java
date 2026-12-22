@@ -7,4 +7,5 @@ package org.signal.aesgcmprovider;
  * members yet: the next build names the ones the call sites use.
  */
 public class AesGcmProvider {
+  public AesGcmProvider(Object... args) { }
 }

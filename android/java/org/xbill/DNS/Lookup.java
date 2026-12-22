@@ -20,4 +20,5 @@ public class Lookup {
   public Record[] run() {
     return null;
   }
+  public Lookup(Object... args) { }
 }

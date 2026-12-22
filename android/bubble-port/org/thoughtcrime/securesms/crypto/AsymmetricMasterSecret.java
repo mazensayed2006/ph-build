@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.crypto;
  * members yet: the next build names the ones the call sites use.
  */
 public class AsymmetricMasterSecret {
+  public AsymmetricMasterSecret(Object... args) { }
 }

@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.migrations;
  * members yet: the next build names the ones the call sites use.
  */
 public class SignalLoginReminderMigrationJob {
+  public static Object KEY;
+  public static <T> T Factory(Object... args) { return null; }
 }

@@ -16,4 +16,6 @@ public class PendingMemberInvitesFragment extends Fragment {
   public static PendingMemberInvitesFragment newInstance(@NonNull GroupId groupId) {
     return new PendingMemberInvitesFragment();
   }
+  public static <T> T newInstance(Object... args) { return null; }
+  public PendingMemberInvitesFragment(Object... args) { }
 }

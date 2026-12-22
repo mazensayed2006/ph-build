@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.reactions;
  * members yet: the next build names the ones the call sites use.
  */
 public class ReactionViewPagerAdapter {
+  public ReactionViewPagerAdapter(Object... args) { }
 }

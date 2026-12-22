@@ -42,4 +42,5 @@ public class CornerMask {
   /** The shape is drawn square; this keeps the call sites honest without pretending to mask. */
   public void mask(Canvas canvas) {}
   public void mask(Canvas canvas, RectF bounds) {}
+  public CornerMask(Object... args) { }
 }

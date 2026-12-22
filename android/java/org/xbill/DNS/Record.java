@@ -12,4 +12,5 @@ public class Record {
   public int getType() {
     return type;
   }
+  public static Object route;
 }

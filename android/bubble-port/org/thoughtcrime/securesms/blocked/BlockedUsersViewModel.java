@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.blocked;
  * members yet: the next build names the ones the call sites use.
  */
 public class BlockedUsersViewModel {
+  public static Object Event;
+  public static <T> T Factory(Object... args) { return null; }
 }

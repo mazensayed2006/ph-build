@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.components.webrtc.v2;
  * members yet: the next build names the ones the call sites use.
  */
 public class CallIntent {
+  public static Object getActivityClass;
+  public static <T> T Builder(Object... args) { return null; }
 }

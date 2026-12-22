@@ -21,4 +21,5 @@ public final class LatLng {
   public double getLongitude() { return longitude; }
 
   @Override public String toString() { return "lat/lng: (" + latitude + "," + longitude + ")"; }
+  public LatLng(Object... args) { }
 }

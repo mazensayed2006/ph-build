@@ -10,4 +10,5 @@ public final class MarkerOptions {
   public MarkerOptions snippet(String snippet) { return this; }
   public MarkerOptions draggable(boolean draggable) { return this; }
   public LatLng getPosition() { return position; }
+  public MarkerOptions(Object... args) { }
 }

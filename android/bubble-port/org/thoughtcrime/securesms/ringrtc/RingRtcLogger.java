@@ -35,4 +35,5 @@ public class RingRtcLogger implements org.signal.ringrtc.Log.Logger {
   public void e(String tag, String message, Throwable t) {
     Log.e(tag, message, t);
   }
+  public RingRtcLogger(Object... args) { }
 }

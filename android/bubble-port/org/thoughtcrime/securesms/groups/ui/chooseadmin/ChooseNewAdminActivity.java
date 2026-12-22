@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.groups.ui.chooseadmin;
  * members yet: the next build names the ones the call sites use.
  */
 public class ChooseNewAdminActivity {
+  public static <T> T createIntent(Object... args) { return null; }
 }

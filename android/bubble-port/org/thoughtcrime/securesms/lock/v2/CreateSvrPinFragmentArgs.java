@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.lock.v2;
  * members yet: the next build names the ones the call sites use.
  */
 public class CreateSvrPinFragmentArgs {
+  public static <T> T Builder(Object... args) { return null; }
+  public static <T> T fromBundle(Object... args) { return null; }
 }

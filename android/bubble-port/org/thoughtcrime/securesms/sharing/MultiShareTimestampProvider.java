@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.sharing;
  * members yet: the next build names the ones the call sites use.
  */
 public class MultiShareTimestampProvider {
+  public static <T> T create(Object... args) { return null; }
 }

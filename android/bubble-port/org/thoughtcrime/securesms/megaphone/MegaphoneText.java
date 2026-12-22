@@ -15,4 +15,5 @@ public class MegaphoneText {
   public boolean hasText() { return text != null && !text.isEmpty(); }
   public String getText() { return text; }
   @Override public String toString() { return String.valueOf(text); }
+  public static <T> T from(Object... args) { return null; }
 }

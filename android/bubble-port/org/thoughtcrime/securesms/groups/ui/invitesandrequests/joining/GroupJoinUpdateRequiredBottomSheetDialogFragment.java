@@ -12,4 +12,5 @@ public class GroupJoinUpdateRequiredBottomSheetDialogFragment {
 
   public static void show(@NonNull FragmentManager fragmentManager) {
   }
+  public static <T> T show(Object... args) { return null; }
 }

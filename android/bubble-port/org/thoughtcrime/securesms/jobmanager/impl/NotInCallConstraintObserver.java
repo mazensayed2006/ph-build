@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.jobmanager.impl;
  * members yet: the next build names the ones the call sites use.
  */
 public class NotInCallConstraintObserver {
+  public NotInCallConstraintObserver(Object... args) { }
 }

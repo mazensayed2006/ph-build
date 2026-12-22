@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.giph.mp4;
  * members yet: the next build names the ones the call sites use.
  */
 public class GiphyMp4Fragment {
+  public GiphyMp4Fragment(Object... args) { }
 }

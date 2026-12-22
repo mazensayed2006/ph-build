@@ -44,4 +44,6 @@ public abstract class GroupMemberEntry {
       super(member, admin, null, null);
     }
   }
+  public static <T> T FullMember(Object... args) { return null; }
+  public static <T> T RequestingMember(Object... args) { return null; }
 }

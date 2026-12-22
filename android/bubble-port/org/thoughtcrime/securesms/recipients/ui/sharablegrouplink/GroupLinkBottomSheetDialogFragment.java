@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.recipients.ui.sharablegrouplink;
  * members yet: the next build names the ones the call sites use.
  */
 public class GroupLinkBottomSheetDialogFragment {
+  public static <T> T show(Object... args) { return null; }
 }

@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.webrtc.locks;
  * members yet: the next build names the ones the call sites use.
  */
 public class ProximityLock {
+  public ProximityLock(Object... args) { }
 }

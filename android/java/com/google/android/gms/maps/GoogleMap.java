@@ -50,4 +50,5 @@ public interface GoogleMap {
     public void setZoomControlsEnabled(boolean enabled) {}
     public void setMyLocationButtonEnabled(boolean enabled) {}
   }
+  public static Object MAP_TYPE_NORMAL;
 }

@@ -8,4 +8,6 @@ public final class MapStyleOptions {
   public static MapStyleOptions loadRawResourceStyle(Context context, int resourceId) {
     return new MapStyleOptions();
   }
+  public static <T> T loadRawResourceStyle(Object... args) { return null; }
+  public MapStyleOptions(Object... args) { }
 }

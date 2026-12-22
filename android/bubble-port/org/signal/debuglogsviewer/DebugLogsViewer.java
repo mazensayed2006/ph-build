@@ -39,4 +39,19 @@ public final class DebugLogsViewer {
   public static void getSearchPosition(WebView webView, Consumer<String> callback) {
     callback.accept("");
   }
+  public static <T> T appendLines(Object... args) { return null; }
+  public static <T> T getSearchPosition(Object... args) { return null; }
+  public static <T> T initWebView(Object... args) { return null; }
+  public static <T> T onFilter(Object... args) { return null; }
+  public static <T> T onFilterClose(Object... args) { return null; }
+  public static <T> T onFilterLevel(Object... args) { return null; }
+  public static <T> T onSearch(Object... args) { return null; }
+  public static <T> T onSearchClose(Object... args) { return null; }
+  public static <T> T onSearchDown(Object... args) { return null; }
+  public static <T> T onSearchInput(Object... args) { return null; }
+  public static <T> T onSearchUp(Object... args) { return null; }
+  public static <T> T onToggleCaseSensitive(Object... args) { return null; }
+  public static <T> T readLogs(Object... args) { return null; }
+  public static <T> T scrollToBottom(Object... args) { return null; }
+  public static <T> T scrollToTop(Object... args) { return null; }
 }

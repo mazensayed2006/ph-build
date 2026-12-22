@@ -26,4 +26,7 @@ public class ReviewCardDialogFragment extends DialogFragment {
   public static ReviewCardDialogFragment createForReviewName(RecipientId recipientId) {
     return new ReviewCardDialogFragment();
   }
+  public static <T> T createForReviewMembers(Object... args) { return null; }
+  public static <T> T createForReviewRequest(Object... args) { return null; }
+  public ReviewCardDialogFragment(Object... args) { }
 }

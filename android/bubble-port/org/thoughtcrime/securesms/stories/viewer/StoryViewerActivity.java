@@ -20,4 +20,5 @@ public class StoryViewerActivity {
   public static Intent createIntent(@NonNull Context context, @NonNull StoryViewerArgs args) {
     return new Intent();
   }
+  public static <T> T createIntent(Object... args) { return null; }
 }

@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.service;
  * members yet: the next build names the ones the call sites use.
  */
 public class VerificationCodeParser {
+  public static <T> T parse(Object... args) { return null; }
 }

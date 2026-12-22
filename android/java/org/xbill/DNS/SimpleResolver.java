@@ -5,4 +5,5 @@ public class SimpleResolver implements Resolver {
 
   public SimpleResolver(String hostname) {
   }
+  public SimpleResolver(Object... args) { }
 }

@@ -49,4 +49,6 @@ public final class Tracer {
   public @Nullable ByteBuffer serialize() { return null; }
 
   public void dump(@NonNull java.io.PrintStream out) {}
+  public static <T> T getInstance(Object... args) { return null; }
+  public Tracer(Object... args) { }
 }

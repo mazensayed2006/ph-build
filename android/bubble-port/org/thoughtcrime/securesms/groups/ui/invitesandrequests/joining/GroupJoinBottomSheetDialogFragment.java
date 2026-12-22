@@ -20,4 +20,5 @@ public class GroupJoinBottomSheetDialogFragment {
 
   public static void show(@NonNull FragmentManager fragmentManager, @NonNull GroupId.V2 groupId) {
   }
+  public static <T> T show(Object... args) { return null; }
 }

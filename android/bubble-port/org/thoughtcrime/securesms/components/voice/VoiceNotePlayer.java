@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.components.voice;
  * members yet: the next build names the ones the call sites use.
  */
 public class VoiceNotePlayer {
+  public VoiceNotePlayer(Object... args) { }
 }

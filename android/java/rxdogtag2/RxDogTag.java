@@ -12,4 +12,5 @@ public final class RxDogTag {
 
   public static void install() {
   }
+  public static <T> T install(Object... args) { return null; }
 }

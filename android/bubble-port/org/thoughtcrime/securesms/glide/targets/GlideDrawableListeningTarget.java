@@ -37,4 +37,5 @@ public class GlideDrawableListeningTarget extends CustomViewTarget<ImageView, Dr
     getView().setImageDrawable(resource);
     loaded.cancel(false);
   }
+  public GlideDrawableListeningTarget(Object... args) { }
 }

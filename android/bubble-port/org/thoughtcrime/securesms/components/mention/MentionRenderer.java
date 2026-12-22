@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.components.mention;
  * members yet: the next build names the ones the call sites use.
  */
 public class MentionRenderer {
+  public static <T> T MultiLineMentionRenderer(Object... args) { return null; }
+  public static <T> T SingleLineMentionRenderer(Object... args) { return null; }
 }

@@ -9,4 +9,5 @@ public final class CameraUpdateFactory {
 
   public static CameraUpdate newLatLngZoom(LatLng latLng, float zoom) { return new CameraUpdate() {}; }
   public static CameraUpdate newLatLng(LatLng latLng) { return new CameraUpdate() {}; }
+  public static <T> T newLatLngZoom(Object... args) { return null; }
 }

@@ -17,4 +17,6 @@ public class RequestingMembersFragment extends Fragment {
   public static RequestingMembersFragment newInstance(@NonNull GroupId groupId) {
     return new RequestingMembersFragment();
   }
+  public static <T> T newInstance(Object... args) { return null; }
+  public RequestingMembersFragment(Object... args) { }
 }

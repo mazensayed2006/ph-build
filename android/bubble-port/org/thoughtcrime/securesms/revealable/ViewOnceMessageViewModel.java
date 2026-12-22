@@ -7,4 +7,5 @@ package org.thoughtcrime.securesms.revealable;
  * members yet: the next build names the ones the call sites use.
  */
 public class ViewOnceMessageViewModel {
+  public static <T> T Factory(Object... args) { return null; }
 }

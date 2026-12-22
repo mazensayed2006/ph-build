@@ -7,4 +7,5 @@ package org.signal.billing;
  * members yet: the next build names the ones the call sites use.
  */
 public class BillingFactory {
+  public static <T> T create(Object... args) { return null; }
 }
