@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-java-braces.py; do
   need "$f"
 done
 
@@ -36,6 +36,7 @@ R_FILES="glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/
 run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
 run python3 "$HERE/check-nav-destinations.py"
 run python3 "$HERE/check-databinding-namespace.py"
+run python3 "$HERE/check-java-braces.py"
 run python3 "$HERE/check-res-dups.py"
 run python3 "$HERE/check-dup-classes.py"
 

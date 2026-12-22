@@ -359,6 +359,10 @@ pre-push hook so a push cannot skip them.
 directory, and it names a missing script instead of letting python fail: a guard that reports a false
 STOP is worse than no guard, because people learn to ignore the STOP and then the real one walks past.
 
+- `python3 android/check-java-braces.py` - fails when a `.java` file's braces do not balance, after
+  stripping strings, char literals and comments first. A broken Java file reports its errors in *other*
+  files: a getter that is plainly in the source reads as "unresolved reference" in five Kotlin files.
+  Read such an error as pointing at the class, not at the file it names.
 - `python3 android/check-databinding-namespace.py` - fails when a file imports a view binding from
   `org.thoughtcrime.securesms.databinding` or a module's own namespace. Bindings are generated under
   `com.devicehealth.app.databinding`, so such an import never resolves. It reports only; rewriting is a
