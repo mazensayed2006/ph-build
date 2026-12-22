@@ -37,9 +37,9 @@ android {
     compileSdk 37
 
     defaultConfig {
-        /* The wiring build installs beside the live app, never over it: a different install identity, the same
-           namespace, so the R class every ported file imports is untouched. */
-        applicationId 'com.devicehealth.wiring'
+        /* The app's own identity, decided: it installs as this app, not beside it. The namespace below is the
+           same string, so the R class every ported file imports is untouched either way. */
+        applicationId 'com.devicehealth.app'
         minSdk 26
         targetSdk 34
         versionCode vp.VERSION_CODE as int

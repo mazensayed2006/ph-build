@@ -385,8 +385,13 @@ function assetLinkFingerprints(raw){
   return out;
 }
 
+/* the app's applicationId. It is a constant here because the package and the namespace are the same
+   string, and a deploy that sets the fingerprints but forgets the package should still publish the
+   right statement rather than none. A value in the environment still wins. */
+const ANDROID_PACKAGE_DEFAULT = 'com.devicehealth.app';
+
 function assetLinks(env){
-  const pkg = String((env && env.ANDROID_PACKAGE) || '').trim();
+  const pkg = String((env && env.ANDROID_PACKAGE) || ANDROID_PACKAGE_DEFAULT).trim();
   if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
   const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE);
   const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG);

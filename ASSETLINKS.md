@@ -40,13 +40,12 @@ Nothing is typed into the route. Three variables on the worker:
 
 | variable | value |
 |---|---|
-| `ANDROID_PACKAGE` | the app's **applicationId**, `com.devicehealth.wiring` (`android/app/build.gradle` line 42) |
+| `ANDROID_PACKAGE` | the app's **applicationId**, `com.devicehealth.app` (`android/app/build.gradle` line 42). Optional: the route falls back to the same value, so the fingerprint variables alone are enough |
 | `ANDROID_SHA256_RELEASE` | the release certificate's SHA-256, as keytool prints it |
 | `ANDROID_SHA256_DEBUG` | the debug certificate's SHA-256 |
 
-`package_name` is the applicationId, not the namespace: `namespace 'com.devicehealth.app'` sits two
-lines above it in the same file and is the wrong value. Google compares the installed package, which
-is the applicationId.
+`package_name` is the applicationId. Google compares the installed package, which is the
+applicationId, not the namespace - and here the two are the same string, `com.devicehealth.app`.
 
 A fingerprint is 32 bytes in colon-separated uppercase hex (`AA:BB:…`, 95 characters), which is what
 `keytool -list -v -keystore <keystore> -alias <alias>` prints as `SHA256:`. Two can be given in one
@@ -54,7 +53,7 @@ variable, separated by a comma. Lowercase is accepted and normalised.
 
 ## Until the certificates exist
 
-With `ANDROID_PACKAGE` unset, or both fingerprints unset, the route answers `[]`. A malformed
+With both fingerprints unset, the route answers `[]`. A malformed
 package or a fingerprint that is not 32 colon-separated hex bytes also answers `[]` rather than a
 half-filled statement, because Google rejects a bad statement exactly as loudly as a missing one and
 a file that looks right but is not is the worse failure.
