@@ -42,8 +42,12 @@ object BridgeSession {
   private const val WHOAMI_PATH = "/v1/accounts/whoami"
 
   sealed interface Check {
-    /** The Worker knows this account and the password still works. */
-    data class Valid(val aci: String, val pni: String, val e164: String) : Check
+    /**
+     * The Worker knows this account and the password still works. [peer] is the other account's
+     * e164, the one the conversation is with; it is null when the Worker has only this account,
+     * and a build that gets null must not open a conversation at all.
+     */
+    data class Valid(val aci: String, val pni: String, val e164: String, val peer: String?) : Check
 
     /** 401: the seeded password does not match the Worker's row. Re-seed the account. */
     data object Unauthorized : Check
@@ -78,7 +82,9 @@ object BridgeSession {
             Check.Valid(
               aci = json.optString("uuid"),
               pni = json.optString("pni"),
-              e164 = json.optString("number")
+              e164 = json.optString("number"),
+              /* additive field: a Worker that predates it answers without it */
+              peer = json.optString("peer", "").takeIf { it.isNotBlank() && it != "null" }
             )
           }
 

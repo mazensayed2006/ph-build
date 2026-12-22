@@ -31,6 +31,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- minSdk and targetSdk live in app/build.gradle: AGP 9 refuses them in the manifest -->
     <application
+        android:name=".PhoneHealthApp"
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -70,6 +71,16 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
+        <!-- OURS: hosts the ported conversation. Not exported, no intent filter, not a launcher -
+             the hidden entry on the health page is the only way in, through
+             MainActivity.Bridge.openNativeChat(). Their no-action-bar theme is the one their own
+             conversation activity sets, so the ported layouts resolve the attributes they expect. -->
+        <activity android:name=".ConversationHostActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Signal.DayNight.NoActionBar"/>
         <!-- their player and their trim bar, for a clip on its way out -->
         <activity android:name=".VideoEditActivity"
             android:theme="@style/Theme.PhoneHealth.TheirViews"

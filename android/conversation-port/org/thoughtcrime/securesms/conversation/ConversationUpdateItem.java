@@ -8,6 +8,8 @@ import android.os.Looper;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.text.method.LinkMovementMethod;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
@@ -49,7 +51,6 @@ import org.thoughtcrime.securesms.database.CollapsibleEvents;
 import org.thoughtcrime.securesms.database.model.GroupCallUpdateDetailsUtil;
 import org.thoughtcrime.securesms.database.model.IdentityRecord;
 import org.thoughtcrime.securesms.database.model.InMemoryMessageRecord;
-import org.thoughtcrime.securesms.database.model.LiveUpdateMessage;
 import org.thoughtcrime.securesms.database.model.MessageRecord;
 import org.thoughtcrime.securesms.database.model.UpdateDescription;
 import org.thoughtcrime.securesms.database.model.databaseprotos.GroupCallUpdateDetails;
@@ -229,8 +230,15 @@ public final class ConversationUpdateItem extends FrameLayout
     }
 
     UpdateDescription         updateDescription = Objects.requireNonNull(messageRecord.getUpdateDisplayBody(getContext(), eventListener::onRecipientNameClicked, () -> RecipientGroupExtensions.isSelfGroupAdmin(conversationRecipient)));
-    LiveData<SpannableString> liveUpdateMessage = LiveUpdateMessage.fromMessageDescription(getContext(), updateDescription, textColor, true);
-    LiveData<SpannableString> spannableMessage  = loading(liveUpdateMessage);
+    /* OURS: `LiveUpdateMessage` is not ported (it belongs to the group/call update row, which is
+       cancelled). Their description already carries its own spans, and a static one carries the
+       tint it was built with; the only thing their helper added on top is the body colour, which
+       is applied here for the static case. */
+    SpannableString           updateBody     = new SpannableString(updateDescription.getSpannable());
+    if (updateDescription.isStringStatic() && updateBody.length() > 0) {
+      updateBody.setSpan(new ForegroundColorSpan(textColor), 0, updateBody.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+    LiveData<SpannableString> spannableMessage = loading(new MutableLiveData<>(updateBody));
 
     displayBodyObserver.observe(lifecycleOwner, spannableMessage);
     displayBodyWithTimerObserver.observe(lifecycleOwner, displayBodyWithTimer);
