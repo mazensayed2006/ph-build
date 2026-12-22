@@ -4413,7 +4413,6 @@ class ConversationFragment :
       when (action) {
         "username_edit" -> startActivity(EditProfileActivity.getIntentForUsernameEdit(requireContext()))
         "calls_tab" -> startActivity(MainActivity.clearTop(requireContext()))
-        "chat_folder" -> startActivity(AppSettingsActivity.chatFolders(requireContext()))
         "remote_backups" -> {
           if (SignalStore.backup.areBackupsEnabled) {
             startActivity(AppSettingsActivity.remoteBackups(requireContext()))
@@ -5082,6 +5081,8 @@ class ConversationFragment :
         ReactionAction.STAR_MESSAGE -> handleStarMessages(setOf(conversationMessage.messageRecord.id))
         ReactionAction.UNSTAR_MESSAGE -> handleUnstarMessages(setOf(conversationMessage.messageRecord.id))
         ReactionAction.VIEW_STICKER_PACK -> handleViewStickerPack(conversationMessage)
+        // Message details and the folder screens are gone; nothing is left for the info action.
+        else -> Unit
       }
     }
   }

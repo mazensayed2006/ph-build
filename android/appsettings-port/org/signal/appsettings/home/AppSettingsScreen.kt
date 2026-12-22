@@ -205,7 +205,7 @@ fun AppSettingsScreen(
             onClick = { onEvent(AppSettingsEvent.ChatsClicked) },
             enabled = state.isRegisteredAndUpToDate,
             modifier = Modifier
-              .selectionHighlight(selectedRoute is AppSettingsRoute.ChatsRoute || selectedRoute is AppSettingsRoute.ChatFoldersRoute)
+              .selectionHighlight(selectedRoute is AppSettingsRoute.ChatsRoute)
               .testTag(AppSettingsTestTags.ROW_CHATS)
           )
         }

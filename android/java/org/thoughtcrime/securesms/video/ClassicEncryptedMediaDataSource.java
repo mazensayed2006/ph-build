@@ -1,14 +1,29 @@
 package org.thoughtcrime.securesms.video;
 
+import android.media.MediaDataSource;
+
 /**
  * OURS. A stand-in for ClassicEncryptedMediaDataSource, which this tree does not carry.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. Members are
- * added as the call sites name them; nothing here does any work.
+ * The player reads an encrypted clip through this, so it has to be a MediaDataSource. Nothing is
+ * decrypted here yet: every read reports end of stream.
  */
-public class ClassicEncryptedMediaDataSource {
+public class ClassicEncryptedMediaDataSource extends MediaDataSource {
 
   public ClassicEncryptedMediaDataSource() { }
 
   public ClassicEncryptedMediaDataSource(Object... args) { }
+
+  @Override
+  public int readAt(long position, byte[] buffer, int offset, int size) {
+    return -1;
+  }
+
+  @Override
+  public long getSize() {
+    return 0;
+  }
+
+  @Override
+  public void close() { }
 }

@@ -1,11 +1,32 @@
 package org.thoughtcrime.securesms.video.exo;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.media3.datasource.BaseDataSource;
+import androidx.media3.datasource.DataSpec;
+
 /**
  * OURS. A stand-in for PartDataSource, which this tree does not carry.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * The video player's data source picks between these by URI and reads through them, so each one has
+ * to be a media3 DataSource. None of them opens anything here yet.
  */
-public class PartDataSource {
-  public PartDataSource(Object... args) { }
+public class PartDataSource extends BaseDataSource {
+
+  public PartDataSource(Object... args) {
+    super(true);
+  }
+
+  @Override
+  public long open(@NonNull DataSpec dataSpec) {
+    return 0;
+  }
+
+  @Override
+  public void close() { }
+
+  @Override
+  public @Nullable android.net.Uri getUri() {
+    return null;
+  }
 }

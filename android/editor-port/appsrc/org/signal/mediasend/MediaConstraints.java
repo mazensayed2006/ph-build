@@ -56,6 +56,15 @@ public interface MediaConstraints {
 
   int getImageCompressionQualitySetting();
 
+  /* The remaining ceilings the push constraints answer: an audio clip, a clip their transcoder
+     squeezes before sending, and the largest attachment the upload job will take. Defaulted so the
+     two constraint sets that only answer the editor's question stay untouched. */
+  default long getAudioMaxSize() { return DOCUMENT_MAX_SIZE; }
+
+  default long getCompressedVideoMaxSize() { return VIDEO_MAX_SIZE; }
+
+  default long getMaxAttachmentSize() { return VIDEO_MAX_SIZE; }
+
   List<org.thoughtcrime.securesms.video.TranscodingConfig.QualityTier> getVideoTranscodingSettings();
 
   default boolean isSatisfied(Object a0, Object a1, String a2, long a3) { return false; }
