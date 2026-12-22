@@ -151,3 +151,44 @@ exists. Nothing here forecloses either.
    it starts the host with no arguments, which lands on the notice by design.
 5. On-device: the five taps still open the chat, the PIN is still asked every time before it, back
    leaves the app, and the recents thumbnail shows no conversation.
+
+## Flipped: the chat is the native screen (2026-12-22, `feat/native-chat-launch`)
+
+`NATIVE_CHAT` in `src/app.js` is `true`. The five taps on the battery card now end in
+`ConversationHostActivity`. The page's own chat is still there, and it is what opens whenever the
+native screen cannot show a conversation.
+
+What changed, and why each piece is there:
+
+- **`src/app.js`** - the switch. `openChat()` keeps its one job and takes `forceWeb`, which only the
+  fallback uses. `window.__phOpenWebChat()` is the page's half of that fallback: it answers only a
+  call the page itself made in the last ten minutes, so it is never a second way into the chat past
+  the lock. The unlock's
+  "put the chat back" branch is off while the switch is on: the place belongs to the native screen
+  now, and painting the page's thread behind it would put two chats in one task.
+- **`MainActivity`** - `EXTRA_OPEN_WEB_CHAT` and `openWebChat(Context)`, the one way to ask the page
+  for its own chat. This activity is `singleTask`, so a warm request arrives in `onNewIntent`; a
+  cold start that is already a fallback waits for `onPageFinished`, because the page's script does
+  not exist before that.
+- **`ConversationHostActivity`** - everything it builds is inside a `try`. A screen that will not
+  build, or that has no recipient and thread to show yet, hands the chat back to the page and
+  finishes, instead of leaving a dead notice or taking the app down with it. It also marks the chat
+  open for `WatchService` while it is in front, so the message he is reading does not arrive as a
+  notification.
+- **`PhoneHealthApp`** - counts this app's started activities. When the count reaches zero with the
+  conversation on top, the conversation closes: the health page is what the app comes back to, and
+  the PIN is asked again on the way in. A screen of ours opening on top of the chat (the camera, the
+  profile, the picker) starts before the chat stops, so the count never reaches zero and the chat
+  stays.
+
+Where the five conditions above stand:
+
+1. **Not met, and not this branch's.** The build is still unmeasured on this head; `LiveUpdateMessage`
+   and the rest of the compile work belong to the deployer.
+2. **Not met.** The store still has no account and no peer, so `ChatEntry` passes no ids and the host
+   falls back to the page. The day the bridge seeds the account, the same tap lands on the native
+   screen with no further change here.
+3. Done.
+4. `Bridge.openNativeChat()` still takes no arguments: the ids are resolved by `ChatEntry` from the
+   Worker and the store, which is the design that survived. Nothing in the page names a recipient.
+5. On-device checks are still owed, on a build, by a person.

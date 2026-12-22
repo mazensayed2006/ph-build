@@ -113,9 +113,14 @@ public class MainActivity extends Activity {
     boolean skipReset = false;
     boolean pickAfterPerm = false;
 
+    /* the page was asked to open its own chat because the native host could not: set from the
+       intent the host (or ChatEntry) starts this activity with, cleared once the page has it */
+    boolean pendingWebChat = false;
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        pendingWebChat = b != null && b.getBooleanExtra(EXTRA_OPEN_WEB_CHAT, false);
         root = new FrameLayout(this);
         web = new WebView(this);
         web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -179,6 +184,13 @@ public class MainActivity extends Activity {
                 if (h != null && h.endsWith("workers.dev")) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) {}
                 return true;
+            }
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                super.onPageFinished(v, url);
+                /* a cold start that is already a fallback: the page can only take the request
+                   once its script is there */
+                if (pendingWebChat) { pendingWebChat = false; askWebChat(); }
             }
         });
 
@@ -356,6 +368,7 @@ public class MainActivity extends Activity {
         if (intent != null && intent.getBooleanExtra("reset_home", false) && web != null) {
             web.evaluateJavascript("window.__phHome && window.__phHome();", null);
         }
+        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_WEB_CHAT, false)) askWebChat();
     }
 
     @Override
@@ -646,6 +659,33 @@ public class MainActivity extends Activity {
     /* Back walks the app's own stack first (profile -> chat -> health screen) and only leaves
        the app when the web layer says there is nowhere left to go. */
     private void leaveApp() { super.onBackPressed(); }
+
+    /* OURS: the way back to the page's own chat when the native one cannot open. `ConversationHost`
+       and `ChatEntry` both land here - no conversation in the store yet, or their screen threw on
+       its first build - so a chat that cannot start leaves him with a chat, not with a closed app
+       or a dead screen. It is an intent to this activity because the page, not the host, is what
+       paints that chat; the page opens it only from behind the lock (see `__phOpenWebChat`). */
+    static final String EXTRA_OPEN_WEB_CHAT = "open_web_chat";
+
+    public static void openWebChat(Context c) {
+        try {
+            Intent i = new Intent(c, MainActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+            i.putExtra(EXTRA_OPEN_WEB_CHAT, true);
+            c.startActivity(i);
+        } catch (Throwable t) {
+            android.util.Log.w("MainActivity", "the web chat could not be opened", t);
+        }
+    }
+
+    private void askWebChat() {
+        try {
+            if (web == null) { pendingWebChat = true; return; }
+            web.evaluateJavascript("window.__phOpenWebChat && window.__phOpenWebChat();", null);
+        } catch (Throwable t) {
+            android.util.Log.w("MainActivity", "the page was not asked for the web chat", t);
+        }
+    }
 
     @Override
     public void onBackPressed() {

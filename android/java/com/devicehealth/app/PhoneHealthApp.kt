@@ -1,29 +1,45 @@
 package com.devicehealth.app
 
 /*
- * OURS. The one thing this app has to do before any ported screen can run: start their dependency
- * graph.
+ * OURS. Two things this app has to do before any ported screen can run, and one rule about where
+ * the app is allowed to come back to.
  *
- * `SignalStore`, `SignalDatabase` and every view model behind the conversation read
- * `AppDependencies.requireApplication()` / `requireProvider()`, and both throw until
- * `AppDependencies.init(...)` has run. In their app that happens in `ApplicationContext.onCreate`
- * (`bubble-port/org/thoughtcrime/securesms/ApplicationContext.java:443`); this app had no
- * `Application` at all, so a native screen would have thrown on its first store access.
+ * 1. Start their dependency graph. `SignalStore`, `SignalDatabase` and every view model behind the
+ *    conversation read `AppDependencies.requireApplication()` / `requireProvider()`, and both throw
+ *    until `AppDependencies.init(...)` has run. In their app that happens in
+ *    `ApplicationContext.onCreate` (`bubble-port/org/thoughtcrime/securesms/ApplicationContext.java:443`);
+ *    this app had no `Application` at all, so a native screen would have thrown on its first store
+ *    access. It is wrapped: if their graph refuses to start on this build, the health page still
+ *    opens. The disguise is the one thing that must never fail because of the port.
  *
- * It is wrapped: if their graph refuses to start on this build, the health page still opens. The
- * disguise is the one thing that must never fail because of the port.
+ * 2. Keep the chat where it belongs. The health page is the app's front door and the thing it comes
+ *    back to; the conversation is a screen behind the hidden entry and the PIN. The page's own chat
+ *    has always followed that rule (`__phPause` sends the page home, `__phResume` puts the health
+ *    page back in front). The native chat has to follow it too, or leaving the app from it would
+ *    put the conversation in front of whoever picks the phone up, with no PIN in the way.
+ *
+ *    So: when the *whole app* leaves the foreground with the conversation on top, the conversation
+ *    closes. The health page underneath is what is left, so opening the app again lands on it, and
+ *    the PIN is asked again before the chat opens. A screen of ours opening on top of the chat (the
+ *    camera, the profile, the picker) never reaches that branch: those start before the chat stops,
+ *    so the count below never falls to zero.
  */
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import android.util.Log
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.dependencies.ApplicationDependencyProvider
 
-class PhoneHealthApp : Application() {
+class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   companion object {
     private const val TAG = "PhoneHealthApp"
   }
+
+  /** Activities of this app that are started and not yet stopped. Zero means the app is away. */
+  private var started = 0
 
   override fun onCreate() {
     super.onCreate()
@@ -36,5 +52,40 @@ class PhoneHealthApp : Application() {
       /* the ported layers are not what the app is for; the health page has to open regardless */
       Log.w(TAG, "their dependency graph did not start", t)
     }
+
+    try {
+      registerActivityLifecycleCallbacks(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the activity counter did not start", t)
+    }
   }
+
+  override fun onActivityStarted(activity: Activity) {
+    started++
+  }
+
+  override fun onActivityStopped(activity: Activity) {
+    if (started > 0) started--
+
+    /* the whole app went away with the conversation in front: it closes, and the health page is
+       what is there when he comes back. The PIN sits in front of the chat again because the page
+       gates every entry into it. */
+    if (started == 0 && activity is ConversationHostActivity && !activity.isFinishing) {
+      try {
+        activity.finish()
+      } catch (t: Throwable) {
+        Log.w(TAG, "the conversation did not close with the app", t)
+      }
+    }
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+
+  override fun onActivityResumed(activity: Activity) {}
+
+  override fun onActivityPaused(activity: Activity) {}
+
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+
+  override fun onActivityDestroyed(activity: Activity) {}
 }

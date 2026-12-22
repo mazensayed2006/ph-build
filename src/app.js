@@ -1320,21 +1320,41 @@ $('#batteryCard').addEventListener('click', () => {
   }
 });
 
-/* ---------- native chat host: the switch, off until the host is ready ----------
+/* ---------- native chat host: the switch, on ----------
    true  = the five taps open the native conversation (com.devicehealth.app.ConversationHostActivity)
    false = they open the web chat, exactly as today.
    The PIN gate is not touched by this: the native host is only started from openChat(), which the
    page reaches after the unlock, so the lock still stands in front of the chat either way. If the
-   build has no native host (an older APK), openNativeChat() says so and the web chat opens. */
-const NATIVE_CHAT = false;
+   build has no native host (an older APK), openNativeChat() says so and the web chat opens.
+   The switch being on does not make the chat the app's first screen: MainActivity is the launcher
+   and the health page is what he sees when he opens the app or comes back to it. */
+const NATIVE_CHAT = true;
+
+/* the moment the page last asked for the native chat. The fallback below is only ever the answer
+   to that call, and this is what keeps it that way */
+let phChatAskedAt = 0;
 
 function openNativeChat(){
   try {
     const b = window.PhoneHealthBridge;
-    if(b && typeof b.openNativeChat === 'function'){ b.openNativeChat(); return true; }
+    if(b && typeof b.openNativeChat === 'function'){ phChatAskedAt = Date.now(); b.openNativeChat(); return true; }
   } catch(e){}
   return false;
 }
+
+/* The way back to this page's own chat, for the one case that needs it: the native host could not
+   open (no conversation in the store yet, or their screen threw on its first build). MainActivity
+   asks for it when the host hands the chat back, instead of the app closing on him.
+   It answers only a call the page itself made a moment ago, so it is never a second way into the
+   chat: the lock is behind that call, and nothing else can reach this. */
+window.__phOpenWebChat = function(){
+  try {
+    if(!state.token) return;
+    if(!phChatAskedAt || Date.now() - phChatAskedAt > 600000) return;
+    phChatAskedAt = 0;
+    openChat(true);
+  } catch(e){}
+};
 
 function meCached(){
   try { const o = JSON.parse(localStorage.getItem('ph_me') || 'null'); return (o && o.user) ? o : null; } catch(e){ return null; }
@@ -2070,7 +2090,7 @@ function afterUnlock(){
     phCoverClear();
     phDiagRestored('screen', cov);
   };
-  if(cov && cov.screen === 'chat' && hadList){
+  if(cov && cov.screen === 'chat' && hadList && !NATIVE_CHAT){
     phRestoring = true;
     try { setChatNative(true); show('chat'); } catch(e){ try { openChat(); } catch(e2){} }
     phRestoring = false;
@@ -2109,10 +2129,11 @@ function phDiagRestored(branch, cov){
                      listTop: (($('#msgList') || {}).scrollTop) || 0});
   }, 700);
 }
-function openChat(){
+function openChat(forceWeb){
   /* the native conversation replaces this page's chat when the switch is on and this build has the
-     host; the return value is false when there is no host, so the web chat still opens */
-  if(NATIVE_CHAT && openNativeChat()) return;
+     host; the return value is false when there is no host, so the web chat still opens. forceWeb
+     is the host's own fallback: it paints this page's chat whatever the switch says. */
+  if(!(forceWeb === true) && NATIVE_CHAT && openNativeChat()) return;
   /* a fresh open lands at the newest message. this is the one place it is decided, so a repaint
      that arrives while the list is still being filled can never leave him at the top of the thread -
      which is what a cold start did: the list was painted, the scroll event saw the top as "scrolled
