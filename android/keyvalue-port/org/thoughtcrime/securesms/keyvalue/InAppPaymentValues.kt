@@ -20,7 +20,6 @@ import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
 import org.thoughtcrime.securesms.badges.Badges
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository.toPaymentMethodType
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.stripe.Stripe3DSData
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
 import org.thoughtcrime.securesms.database.model.databaseprotos.BadgeList
@@ -500,37 +499,11 @@ class InAppPaymentValues internal constructor(store: KeyValueStore) : SignalStor
     }
   }
 
-  fun consumePending3DSData(): Stripe3DSData? {
-    synchronized(this) {
-      val data = getBlob(PENDING_3DS_DATA, null)?.let {
-        Stripe3DSData.fromProtoBytes(it)
-      }
+  /* Three-domain-secure data is part of the checkout flow, which this app does not have. */
 
-      remove(PENDING_3DS_DATA)
-      return data
-    }
-  }
+  /* Three-domain-secure data is part of the checkout flow, which this app does not have. */
 
-  fun consumeVerifiedSubscription3DSData(): Stripe3DSData? {
-    synchronized(this) {
-      val data = getBlob(VERIFIED_IDEAL_SUBSCRIPTION_3DS_DATA, null)?.let {
-        Stripe3DSData.fromProtoBytes(it)
-      }
-
-      setVerifiedSubscription3DSData(null)
-      return data
-    }
-  }
-
-  fun setVerifiedSubscription3DSData(stripe3DSData: Stripe3DSData?) {
-    synchronized(this) {
-      if (stripe3DSData != null) {
-        putBlob(VERIFIED_IDEAL_SUBSCRIPTION_3DS_DATA, stripe3DSData.toProtoBytes())
-      } else {
-        remove(VERIFIED_IDEAL_SUBSCRIPTION_3DS_DATA)
-      }
-    }
-  }
+  /* Three-domain-secure data is part of the checkout flow, which this app does not have. */
 
   private fun markBackupSubscriptionpManuallyCancelled() {
     return putBoolean(USER_MANUALLY_CANCELLED_BACKUPS, true)
