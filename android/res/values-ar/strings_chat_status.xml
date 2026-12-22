@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_quote_photo">صورة</string>
+    <string name="chat_quote_video">فيديو</string>
+    <string name="chat_quote_voice">رسالة صوتية</string>
+    <string name="chat_quote_file">ملف</string>
+    <string name="chat_quote_location">موقع</string>
+    <string name="chat_quote_contact">جهة اتصال</string>
+    <string name="chat_quote_poll">استطلاع</string>
+    <string name="chat_quote_deleted">الرسالة اتمسحت</string>
+    <string name="chat_quote_missing">الرسالة الأصلية مش موجودة</string>
+</resources>
