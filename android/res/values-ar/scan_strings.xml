@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- OURS: Arabic wording for the native device-care screen. -->
 <resources>
-    <string name="scan_title">فحص الجهاز</string>
+    <string name="scan_title">عناية بالجهاز</string>
     <string name="scan_in_use">قيد الاستخدام</string>
     <string name="scan_left">متبقي %1$s</string>
     <string name="scan_charging">بيتشحن</string>
