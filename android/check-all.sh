@@ -36,6 +36,7 @@ R_FILES="glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/
 run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
 # a bridge that is behind its call sites is a compile error the next build pays for
 run python3 "$HERE/gen-r-bridges.py"
+run python3 "$HERE/check-sourcedirs.py"
 run python3 "$HERE/check-nav-destinations.py"
 run python3 "$HERE/check-skip-worktree.py"
 run python3 "$HERE/check-phantom-deletions.py"
