@@ -57,9 +57,7 @@ class AttachmentKeyboardFragment : LoggingFragment(R.layout.attachment_keyboard_
     attachmentKeyboardView = view.findViewById(R.id.attachment_keyboard)
     attachmentKeyboardView.apply {
       setCallback(this@AttachmentKeyboardFragment)
-      if (!SignalStore.payments.paymentsAvailability.isSendAllowed) {
-        filterAttachmentKeyboardButtons(removePaymentFilter)
-      }
+      // Payments are not part of this app, so there is no payment button to filter out.
     }
 
     viewModel.getRecentMedia()
@@ -127,13 +125,7 @@ class AttachmentKeyboardFragment : LoggingFragment(R.layout.attachment_keyboard_
   }
 
   private fun updateButtonsAvailable(recipient: Recipient) {
-    val paymentsValues = SignalStore.payments
-    val isPaymentsAvailable = paymentsValues.paymentsAvailability.isSendAllowed && !recipient.isSelf && !recipient.isGroup && recipient.isRegistered && SignalStore.account.isPrimaryDevice
-
-    if (!isPaymentsAvailable) {
-      attachmentKeyboardView.filterAttachmentKeyboardButtons(removePaymentFilter)
-    } else {
-      attachmentKeyboardView.filterAttachmentKeyboardButtons(null)
-    }
+    // Payments are not part of this app, so the payment button is always filtered out.
+    attachmentKeyboardView.filterAttachmentKeyboardButtons(removePaymentFilter)
   }
 }
