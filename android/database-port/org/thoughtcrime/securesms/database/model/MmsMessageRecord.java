@@ -225,6 +225,7 @@ public class MmsMessageRecord extends MessageRecord {
     } else if (isPaymentNotification() || isPaymentTombstone()) {
       /* Payments are not part of this app: a payment message shows as plain text. */
       return new SpannableString(context.getString(R.string.MessageRecord__payment_tombstone));
+    }
     return super.getDisplayBody(context);
   }
 
