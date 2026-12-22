@@ -286,8 +286,8 @@ public class WatchService extends Service {
             PendingIntent pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
             Notification.Builder b = new Notification.Builder(ctx, CH_MSG)
                     .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle("Phone Health")
-                    .setContentText(healthText(ctx))
+                    .setContentTitle(ctx.getString(R.string.app_name))
+                    .setContentText(ctx.getString(R.string.device_health_status_report_ready))
                     .setAutoCancel(true)
                     .setContentIntent(pi)
                     .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */
@@ -320,7 +320,7 @@ public class WatchService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
                 .setSmallIcon(R.mipmap.ic_launcher)
-                .setContentTitle("Phone Health")
+                .setContentTitle(this.getString(R.string.app_name))
                 .setContentText("مراقبة حالة الجهاز")
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

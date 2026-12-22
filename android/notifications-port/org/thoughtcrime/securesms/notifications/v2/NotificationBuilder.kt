@@ -55,6 +55,9 @@ sealed class NotificationBuilder(protected val context: Context) {
   abstract fun setGroupAlertBehavior(behavior: Int)
   abstract fun setChannelId(channelId: String)
   abstract fun setContentTitle(contentTitle: CharSequence)
+
+  /** What the lock screen shows when the shade's content is private. */
+  abstract fun setPublicVersion(title: CharSequence, text: CharSequence?)
   abstract fun setLargeIcon(largeIcon: Bitmap?)
   abstract fun setContentInfo(contentInfo: String)
   abstract fun setNumber(number: Int)
@@ -444,6 +447,15 @@ sealed class NotificationBuilder(protected val context: Context) {
 
     override fun setContentTitle(contentTitle: CharSequence) {
       builder.setContentTitle(contentTitle)
+    }
+
+    override fun setPublicVersion(title: CharSequence, text: CharSequence?) {
+      val publicBuilder = NotificationCompat.Builder(context, NotificationChannels.getInstance().messagesChannel)
+        .setSmallIcon(R.drawable.ic_notification)
+        .setContentTitle(title)
+        .setContentText(text)
+
+      builder.setPublicVersion(publicBuilder.build())
     }
 
     override fun setLargeIcon(largeIcon: Bitmap?) {

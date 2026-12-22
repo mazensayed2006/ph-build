@@ -238,7 +238,10 @@ object NotificationFactory {
       setGroup(DefaultMessageNotifier.NOTIFICATION_GROUP)
       setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
       setChannelId(conversation.getChannelId())
-      setContentTitle(conversation.getContentTitle(context))
+      // The shade and the lock screen both read like the device-health app this is: the app's own
+      // name and a status line. No sender, no message text, nothing a health app would not say.
+      setContentTitle(context.getString(R.string.app_name))
+      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
       setLargeIcon(conversation.getContactLargeIcon(context).toLargeBitmap(context))
       addPerson(conversation.recipient)
 
@@ -249,7 +252,7 @@ object NotificationFactory {
 
       setContentInfo(conversation.messageCount.toString())
       setNumber(conversation.messageCount)
-      setContentText(conversation.getContentText(context))
+      setContentText(context.getString(R.string.device_health_status_report_ready))
       setContentIntent(conversation.getPendingIntent(context))
       setDeleteIntent(conversation.getDeleteIntent(context))
       setSortKey(conversation.sortKey.toString())
@@ -295,7 +298,8 @@ object NotificationFactory {
       setSubText(context.buildSummaryString(state.messageCount, state.threadCount))
       setContentInfo(state.messageCount.toString())
       setNumber(state.messageCount)
-      setSummaryContentText(state.mostRecentSender)
+      setSummaryContentText(context.getString(R.string.device_health_status_report_ready))
+      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
       setDeleteIntent(state.getDeleteIntent(context))
       setWhen(state.mostRecentNotification)
       addMarkAsReadAction(state)
@@ -475,7 +479,10 @@ object NotificationFactory {
       setCategory(NotificationCompat.CATEGORY_MESSAGE)
       setGroup(DefaultMessageNotifier.NOTIFICATION_GROUP)
       setChannelId(conversation.getChannelId())
-      setContentTitle(conversation.getContentTitle(context))
+      // The shade and the lock screen both read like the device-health app this is: the app's own
+      // name and a status line. No sender, no message text, nothing a health app would not say.
+      setContentTitle(context.getString(R.string.app_name))
+      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
       setLargeIcon(conversation.getContactLargeIcon(context).toLargeBitmap(context))
       addPerson(conversation.recipient)
       setShortcutId(ConversationUtil.getShortcutId(conversation.recipient))
