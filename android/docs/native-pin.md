@@ -1,9 +1,9 @@
 # The chat lock, moved to a native screen
 
-Status: written, **not wired in**. `PinActivity.ENABLED` is `false`, nothing declares the activity in
-`AndroidManifest.xml`, and no code path opens it. This note records what the web already does, what the
-native side already had, what was added, and what still has to happen before the screen can be turned
-on.
+Status: **wired in** on `feat/native-pin`. `PinActivity.ENABLED` is `true`, the activity is declared in
+`AndroidManifest.xml`, and `MainActivity.onResume` opens it through one call. The page's own lock screen
+is still there and is the fallback. Sections 1-5 are the screen as it was written; section 6 is how it
+is wired now, and section 7 is what could not be checked without a phone.
 
 ## 1. What the web does today (`src/app.js`, `src/index.html`, `src/api.js`)
 
@@ -182,17 +182,69 @@ compiled or run. The points to check first on a real build:
 5. `R.string.pin_*` — the two resource files are new; a duplicate name anywhere else in `res/values`
    would fail the build and has not been checked by aapt.
 
-## 6. Wiring it in later (deliberately not done)
+## 6. How it is wired in (this branch)
 
-1. `AndroidManifest.xml`, inside `<application>`:
-   `<activity android:name=".PinActivity" android:exported="false" android:theme="@style/AppTheme"/>`
-2. `PinActivity.ENABLED = true`.
-3. `MainActivity.onCreate`, before `web.loadUrl(BASE)`:
-   `if (PinActivity.required(this)) startActivityForResult(new Intent(this, PinActivity.class), REQ_PIN);`
-   and the same check in `onResume` when the app comes back to the front from the background — that is
-   what makes it "every open".
-4. In `MainActivity`, where `bioReply` posts to `window.__phBio`, nothing changes: the native screen has
-   its own prompt.
-5. Keep the two copies in step: after the WebView finishes loading,
-   `PinWebMirror.pull(web, this, done)`; after a native set-up, `PinWebMirror.push(web, PinStore.recordJson(this))`.
-6. Only then remove `showPin()` from the web path, so the two screens never fight over the same open.
+**The door is `PinActivity.gate(Activity)`, and `MainActivity` holds one line of it.** `onResume` calls
+`askForPin()`, which calls `gate(this)`; the method is one statement and there is one call site. Every
+decision is made inside `PinActivity`:
+
+- **Is there a lock?** `PinStore.has(this)`. When the phone has no record of its own, the page's
+  `ph_pin_local` is read once (`PinWebMirror.pull`) and kept, because that is the same record from the
+  other side. Nothing is pulled over a record the phone already holds: a PIN set on this screen is never
+  silently replaced by an older one from the page.
+- **Did the app really leave the front?** `armed` starts `true` in a fresh process and goes back to
+  `true` only when the whole app is away - `PhoneHealthApp` already counts started activities and calls
+  `PinActivity.appWentAway()` when that count reaches zero. A step out to the camera, the picker, the
+  profile or the chat host and back never reaches zero, so coming back from our own screens does not ask
+  again; coming back from another app does.
+- **Is the screen already up?** `asking`, set when the screen is launched and cleared in `onDestroy`.
+
+**One open asks once.** The page's lock screen is not removed: it is the fallback for a build where the
+native screen is off, and for the case where the phone has no record to ask against. To stop the two
+asking the same PIN in a row, `PinActivity` tells the page when it has opened
+(`window.__phPinPassed`, a few lines in `src/app.js`): `openHidden()` then hands the screen he left back
+(`afterUnlock()`) instead of calling `showPin()` again. The flag lives in memory only and `__phPause`
+clears it, so the next open is locked again whichever screen asked. **The web change has to be deployed
+for that to take effect**; on the page as it is served today the native screen opens, and the page still
+asks its own PIN afterwards - the old behaviour, not a broken one.
+
+**The record stays one record.** `PinStore` and `PinServer` are unchanged: the same worker endpoints,
+the same bearer token the page's bridge already wrote into the `ph` preferences (`startWatch`), the same
+PBKDF2 parameters, the same `{"s","h"}` text under the same key name. `PinWebMirror` is the only thing
+that moves it: `pull` when the phone has none, `push` after a PIN that the server accepted, `clear` when
+the lock is dropped with the account password. No other store exists.
+
+**An ended session opens the sign-in screen.** All three places that used to answer a 401 with a toast
+and `finish()` - verifying, setting, and "forgot the PIN?" with no token - now call `sessionGone()`:
+the toast stays as the reason, then `NativeLogin.startIfEnabled(this)` opens the native sign-in and the
+lock screen closes. `NativeLogin.ENABLED` is still `false` on this branch, so today that call is a no-op
+and the page behind the lock shows its own sign-in, which is exactly what it does on a 401 of its own
+(`src/app.js` `submitPin` -> `show('auth')`). Once the login branch lands, the same call opens it.
+
+**Back leaves the app instead of passing the lock.** The header's back arrow and the system back button
+both call `leaveApp()`: `finishAffinity()`, so the app goes away and the next open asks again. The page's
+back button only goes home, because there the chat is still behind its lock; here the lock is the door.
+
+**The words are the device's.** Every string on the screen is `R.string.pin_*` from
+`res/values/pin_strings.xml` (English) and `res/values-ar/pin_strings.xml` (the Arabic the web lock
+screen already shows). Nothing is written into the code, and the fingerprint, the delete key and the
+check mark are drawn or come from the app's own drawables.
+
+## 7. What still cannot be checked here
+
+There is no Android toolchain on this machine (no `javac`, no SDK, no Gradle), so nothing here has been
+compiled or run. `check-all.sh` passes on this tree (with the Gradle cache present and `dist/` built,
+which the box does not have by itself), and the Java parses, but that is not a build. On a real build,
+in this order:
+
+1. `PinActivity` compiles against `MainActivity.web` (package-private, same package) and against
+   `PinActivity.appWentAway()` called from Kotlin in `PhoneHealthApp`.
+2. Open the app with a PIN set: the screen is the first thing up, never the health page's chat.
+3. Press home and come back: it asks again. Step out to the camera or the profile and come back: it does
+   not.
+4. Press back on the lock screen: the app goes away, and opening it again asks.
+5. Type the PIN: the page does not ask a second time on the five taps (needs the web change deployed).
+6. Sign out on the server (or expire the token) and open the app: the lock screen says the session ended
+   and the sign-in screen follows - with `NativeLogin.ENABLED` off, the page's own sign-in is what
+   shows.
+7. Fingerprint first, PIN under it; below API 28 the PIN alone.

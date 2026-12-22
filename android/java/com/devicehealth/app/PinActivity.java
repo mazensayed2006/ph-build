@@ -19,6 +19,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -35,7 +36,8 @@ import android.widget.Toast;
      - a right PIN is checked with the server first (POST /api/pin/verify) and, when there is no
        answer, against the record kept on this phone (PinStore, the web's ph_pin_local: PBKDF2-HMAC-
        SHA256, 120000 iterations, 256 bits, a random 16-byte salt);
-     - a wrong PIN says so and buzzes once; an ended session (401) says the session is over;
+     - a wrong PIN says so and buzzes once; an ended session (401) opens the sign-in screen instead
+       of closing the app on a toast;
      - the fingerprint is offered first and prominently: one big button above the pad, and the prompt
        opens by itself a moment after the screen appears, exactly as the web lock screen does it. The
        PIN is the fallback underneath it;
@@ -44,14 +46,18 @@ import android.widget.Toast;
    The look is the app's own: the green accent, the light/dark background, the rounded shapes, and a
    pad that is comfortable to hit. Nothing is copied from the WebView's stylesheet.
 
-   Nothing calls this activity yet and nothing is declared for it in AndroidManifest.xml: ENABLED is
-   false, an accidental launch finishes at once, and the wiring (manifest entry, the gate in
-   MainActivity, the bridge call from the web) is written down in android/docs/native-pin.md. */
+   It is the app's door. MainActivity.onResume calls gate() once and gate() decides the rest: is a
+   PIN set on this phone, did the app really leave the front (rather than stepping from one of our
+   screens back into it), is the screen already up. The page's own lock screen is still there and is
+   what asks when this one is off or has nothing to ask against; the page is told when this screen
+   has opened (window.__phPinPassed), so one open asks once, not twice. */
 public class PinActivity extends Activity {
 
-    /* THE FLAG. Off: the screen exists, compiles and does nothing until it is turned on with the
-       wiring in android/docs/native-pin.md. */
-    public static final boolean ENABLED = false;
+    /* THE FLAG. On: the screen is the app's door. Off: everything below is inert and the page's own
+       lock screen is the only lock, exactly as before this was wired in. */
+    public static final boolean ENABLED = true;
+
+    private static final String TAG = "PinActivity";
 
     public static final String EXTRA_MODE = "pin_mode";
     public static final String MODE_VERIFY = "verify";
@@ -61,6 +67,75 @@ public class PinActivity extends Activity {
        period after a good unlock: that is what "required on every open" means here */
     public static boolean required(Context c) {
         return PinStore.has(c);
+    }
+
+    /* ---------- the door ---------- */
+
+    /* Locked until this screen opens on a good PIN. A fresh process is locked; the moment the whole
+       app leaves the foreground it is locked again (PhoneHealthApp counts the started activities and
+       calls appWentAway), which is what makes it "every open" and not "every launch". */
+    private static boolean armed = true;
+    /* the screen is already on its way: a second gate call must not open a second one */
+    private static boolean asking = false;
+    /* the page, held weakly: the record and the "already asked" signal go to it */
+    private static java.lang.ref.WeakReference<WebView> page;
+
+    /* the whole app left the foreground: the next open asks again */
+    static void appWentAway() {
+        armed = true;
+    }
+
+    /* One call from MainActivity.onResume, and every decision is made here: a real return to the app
+       asks, a step back from one of our own screens does not, and the page's record is read when the
+       phone has none of its own. */
+    static void gate(Activity a) {
+        if (!ENABLED || a == null) return;
+        if (asking || !armed) return;
+        final WebView web = webOf(a);
+        if (PinStore.has(a)) {
+            open(a, web);
+            return;
+        }
+        if (web == null) return;
+        /* nothing on this phone yet: the page may hold the record from a web unlock, and that is the
+           same record - read it before deciding the app has no lock */
+        PinWebMirror.pull(web, a, new PinWebMirror.Done() {
+            public void onRecord(String json) {
+                open(a, web);
+            }
+        });
+    }
+
+    private static void open(Activity a, WebView web) {
+        if (!ENABLED || a == null) return;
+        if (asking || !armed) return;
+        if (!PinStore.has(a)) return;
+        asking = true;
+        armed = false;
+        if (web != null) page = new java.lang.ref.WeakReference<WebView>(web);
+        try {
+            a.startActivity(new Intent(a, PinActivity.class));
+        } catch (Throwable t) {
+            /* a screen that will not open must not leave the app open */
+            asking = false;
+            armed = true;
+            android.util.Log.e(TAG, "the lock screen did not open", t);
+        }
+    }
+
+    private static WebView webOf(Activity a) {
+        try {
+            if (a instanceof MainActivity) return ((MainActivity) a).web;
+        } catch (Throwable t) {}
+        return null;
+    }
+
+    private static WebView page() {
+        try {
+            return page == null ? null : page.get();
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private int cBg, cCard, cText, cMuted, cTrack, cAccent, cOnAccent, cRed;
@@ -92,6 +167,8 @@ public class PinActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* opened by gate() or by hand: either way it is on its way now */
+        asking = true;
         /* screenshots work inside the app: nothing on this screen puts FLAG_SECURE on the window */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable t) {}
         if (!ENABLED) {
@@ -131,8 +208,7 @@ public class PinActivity extends Activity {
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                setResult(RESULT_CANCELED);
-                finish();
+                leaveApp();
             }
         });
         head.addView(back);
@@ -245,6 +321,29 @@ public class PinActivity extends Activity {
                 }
             }, 220);
         }
+    }
+
+    /* Back from the lock screen is leaving the app, not passing it: the app goes away and the next
+       open asks again. The page's own back button only goes home, because there the chat is still
+       behind its lock; here the lock is the door, so the door stays shut. */
+    @Override
+    public void onBackPressed() {
+        leaveApp();
+    }
+
+    private void leaveApp() {
+        setResult(RESULT_CANCELED);
+        try {
+            finishAffinity();
+        } catch (Throwable t) {
+            finish();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        asking = false;
     }
 
     private static int withAlpha(int color, int alpha) {
@@ -482,10 +581,7 @@ public class PinActivity extends Activity {
                         }
                         if (code == 401) {
                             /* the session is gone: there is nothing to verify against */
-                            Toast.makeText(PinActivity.this, R.string.pin_session_ended,
-                                    Toast.LENGTH_LONG).show();
-                            setResult(RESULT_CANCELED);
-                            finish();
+                            sessionGone();
                             return;
                         }
                         /* no answer from the server: the answer came back from the phone's copy */
@@ -527,10 +623,7 @@ public class PinActivity extends Activity {
                             return;
                         }
                         if (result == 401) {
-                            Toast.makeText(PinActivity.this, R.string.pin_session_ended,
-                                    Toast.LENGTH_LONG).show();
-                            setResult(RESULT_CANCELED);
-                            finish();
+                            sessionGone();
                             return;
                         }
                         if (result == 400) {
@@ -546,7 +639,32 @@ public class PinActivity extends Activity {
 
     private void done(int result, int toastRes) {
         if (toastRes != 0) Toast.makeText(this, toastRes, Toast.LENGTH_SHORT).show();
+        if (result == RESULT_OK) {
+            /* the app is open for this visit: the door asks again only once the whole app has left
+               the front, which is what PhoneHealthApp counts */
+            armed = false;
+            WebView web = page();
+            if (web != null) {
+                /* the same record on the page's side, and the signal that keeps the page from asking
+                   for the same PIN a second time in this open */
+                PinWebMirror.push(web, PinStore.recordJson(this));
+                try {
+                    web.evaluateJavascript("window.__phPinPassed && window.__phPinPassed();", null);
+                } catch (Throwable t) {}
+            }
+        }
         setResult(result);
+        finish();
+    }
+
+    /* The session is over: the sign-in screen, not a toast and a dead end. The page does the same
+       (src/app.js submitPin: 401 -> show('auth')). The native sign-in opens when it is on; when it
+       is not, the page behind this screen shows its own sign-in, which is the fallback the web lock
+       has always been. */
+    private void sessionGone() {
+        Toast.makeText(this, R.string.pin_session_ended, Toast.LENGTH_SHORT).show();
+        NativeLogin.startIfEnabled(this);
+        setResult(RESULT_CANCELED);
         finish();
     }
 
@@ -595,7 +713,7 @@ public class PinActivity extends Activity {
        POST /api/pin/clear (src/app.js:1529) */
     private void askPassword() {
         if (!PinServer.hasSession(this)) {
-            showError(R.string.pin_session_ended);
+            sessionGone();
             return;
         }
         final EditText pw = new EditText(this);
@@ -623,6 +741,9 @@ public class PinActivity extends Activity {
                         setBusy(false);
                         if (code == 200) {
                             PinStore.clear(PinActivity.this);
+                            /* the page holds the same record: dropping one side and not the other
+                               would leave the old PIN locking the page */
+                            PinWebMirror.clear(page());
                             done(RESULT_OK, R.string.pin_cleared);
                             return;
                         }
