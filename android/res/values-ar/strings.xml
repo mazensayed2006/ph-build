@@ -20,4 +20,76 @@
     <string name="native_login_err_session">انتهت الجلسة</string>
     <string name="native_login_err_network">تعذّر الاتصال</string>
     <string name="native_login_err_store">تعذّر الحفظ</string>
+
+    <!-- OURS: the native health screen (NativeHealthActivity). The wording is the page's own,
+         copied from src/index.html 52-153 and src/app.js 1296-1310 / 1552-1612, so the two
+         screens read the same. -->
+    <string name="native_health_dash">—</string>
+    <string name="native_health_number">%1$d</string>
+    <string name="native_health_percent">%1$d٪</string>
+    <string name="native_health_percent_sign" formatted="false">٪</string>
+    <string name="native_health_title">العناية بالجهاز</string>
+    <string name="native_health_more">خيارات</string>
+    <string name="native_health_back">رجوع</string>
+    <string name="native_health_overall">الحالة العامة</string>
+    <string name="native_health_excellent">ممتازة</string>
+    <string name="native_health_good">جيدة</string>
+    <string name="native_health_low">منخفضة</string>
+    <string name="native_health_charging">قيد الشحن</string>
+    <string name="native_health_in_use">قيد الاستخدام</string>
+    <string name="native_health_charging_soon">يكتمل الشحن قريبًا</string>
+    <string name="native_health_left">متبقي %1$s</string>
+    <string name="native_health_storage">التخزين</string>
+    <string name="native_health_storage_total">من أصل %1$s جيجا</string>
+    <string name="native_health_memory">الذاكرة</string>
+    <string name="native_health_memory_value">%1$s جيجا</string>
+    <string name="native_health_memory_sub">من أصل %1$s جيجا · متاح %2$s جيجا</string>
+    <string name="native_health_processor">المعالج</string>
+    <string name="native_health_cores">%1$d أنوية</string>
+    <string name="native_health_load">الحمل %1$d٪</string>
+    <string name="native_health_temperature">الحرارة</string>
+    <string name="native_health_temp_value">\u2066%1$s°C\u2069</string>
+    <string name="native_health_temp_normal">ضمن المعدل الطبيعي</string>
+    <string name="native_health_temp_high">مرتفعة قليلًا</string>
+    <string name="native_health_network">الشبكة</string>
+    <string name="native_health_net_speed">%1$d ميجابت/ث</string>
+    <string name="native_health_uptime">وقت التشغيل</string>
+    <string name="native_health_uptime_value">%1$d س %2$d د</string>
+    <string name="native_health_uptime_sub">منذ آخر إعادة تشغيل</string>
+    <string name="native_health_security">الأمان</string>
+    <string name="native_health_protected">محمي</string>
+    <string name="native_health_no_threats">لا توجد تهديدات</string>
+    <string name="native_health_scan">فحص الجهاز</string>
+    <string name="native_health_optimise">تحسين الجهاز</string>
+    <string name="native_health_last_scan">آخر فحص: %1$s</string>
+    <string name="native_health_not_scanned">لم يتم الفحص بعد</string>
+    <string name="native_health_working">يعمل</string>
+    <string name="native_health_scan_running">جارٍ فحص النظام</string>
+    <string name="native_health_scan_analysing">يتم تحليل مكونات الجهاز…</string>
+    <string name="native_health_scan_checking">جارٍ الفحص…</string>
+    <string name="native_health_scan_complete">اكتمل</string>
+    <string name="native_health_scan_healthy">الجهاز سليم</string>
+    <string name="native_health_scan_no_problems">لم يتم العثور على مشاكل</string>
+    <string name="native_health_done">تم</string>
+    <string name="native_health_check_battery">البطارية</string>
+    <string name="native_health_check_apps">التطبيقات</string>
+    <string name="native_health_check_system_files">ملفات النظام</string>
+    <string name="native_health_ok">سليمة</string>
+    <string name="native_health_needs_charge">تحتاج شحن</string>
+    <string name="native_health_high_pressure">ضغط عالٍ</string>
+    <string name="native_health_almost_full">شبه ممتلئ</string>
+    <string name="native_health_normal">طبيعية</string>
+    <string name="native_health_high">مرتفعة</string>
+    <string name="native_health_connected">متصلة</string>
+    <string name="native_health_no_connection">من غير نت</string>
+    <string name="native_health_no_errors">لا أخطاء</string>
+    <string name="native_health_complete">مكتملة</string>
+    <string name="native_health_optimising">جارٍ تحسين الجهاز…</string>
+    <string name="native_health_opt_close_apps">إغلاق التطبيقات غير الضرورية</string>
+    <string name="native_health_opt_clear_cache">مسح الملفات المؤقتة</string>
+    <string name="native_health_opt_battery">تحسين استهلاك البطارية</string>
+    <string name="native_health_opt_memory">إعادة ترتيب الذاكرة</string>
+    <string name="native_health_opt_done">تم تحسين الجهاز · تحرير %1$s من الملفات المؤقتة</string>
+    <string name="native_health_opt_none">مفيش تغيير</string>
+    <string name="native_health_size_mb">%1$d ميجا</string>
 </resources>
