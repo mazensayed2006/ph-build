@@ -1735,7 +1735,6 @@ object R {
         val number_table = com.devicehealth.app.R.id.number_table
         val ok_button = com.devicehealth.app.R.id.ok_button
         val okay = com.devicehealth.app.R.id.okay
-        val oldDeviceTransferActivity = com.devicehealth.app.R.id.oldDeviceTransferActivity
         val old_passphrase = com.devicehealth.app.R.id.old_passphrase
         val one_time = com.devicehealth.app.R.id.one_time
         val one_time_start_invisible = com.devicehealth.app.R.id.one_time_start_invisible

@@ -25,7 +25,6 @@ import org.thoughtcrime.securesms.clockskew.ClockSkewActivity;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
 import org.thoughtcrime.securesms.crypto.MasterSecretUtil;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
-import org.thoughtcrime.securesms.devicetransfer.olddevice.OldDeviceTransferActivity;
 import org.signal.storage.keyvalue.RestoreDecisionStateUtil;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.lock.v2.CreateSvrPinActivity;
@@ -188,7 +187,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
       return STATE_CREATE_PROFILE_NAME;
     } else if (userMustCreateSignalPin() && getClass() != CreateSvrPinActivity.class) {
       return STATE_CREATE_SIGNAL_PIN;
-    } else if (EventBus.getDefault().getStickyEvent(TransferStatus.class) != null && getClass() != OldDeviceTransferActivity.class) {
+    } else if (EventBus.getDefault().getStickyEvent(TransferStatus.class) != null) {
       return STATE_TRANSFER_ONGOING;
     } else if (SignalStore.misc().isOldDeviceTransferLocked()) {
       return STATE_TRANSFER_LOCKED;
@@ -292,9 +291,10 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   private Intent getOldDeviceTransferIntent() {
-    Intent intent = new Intent(this, OldDeviceTransferActivity.class);
-    intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-    return intent;
+    // Device transfer was removed on purpose: this app does not move an account between phones, so
+    // there is no transfer screen to open. A device that still reports a transfer in progress is
+    // taken to the app itself.
+    return MainActivity.clearTop(this);
   }
 
   private @Nullable Intent getOldDeviceTransferLockedIntent() {

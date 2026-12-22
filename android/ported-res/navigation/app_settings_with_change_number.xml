@@ -301,12 +301,6 @@
         android:name="org.thoughtcrime.securesms.components.settings.app.account.export.ExportAccountDataFragment"
         android:label="export_account_data_fragment" />
 
-    <activity
-        android:id="@+id/oldDeviceTransferActivity"
-        android:name="org.thoughtcrime.securesms.devicetransfer.olddevice.OldDeviceTransferActivity"
-        android:label="old_device_transfer_Activity"
-        tools:layout="@layout/old_device_transfer_activity" />
-
     <!-- CreateKbsPinActivity -->
 
     <!-- endregion -->

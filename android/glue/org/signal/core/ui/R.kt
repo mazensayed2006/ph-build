@@ -1725,7 +1725,6 @@ object R {
         val ok_button = com.devicehealth.app.R.id.ok_button
         val okay = com.devicehealth.app.R.id.okay
         val old_passphrase = com.devicehealth.app.R.id.old_passphrase
-        val oldDeviceTransferActivity = com.devicehealth.app.R.id.oldDeviceTransferActivity
         val one_time = com.devicehealth.app.R.id.one_time
         val one_time_start_invisible = com.devicehealth.app.R.id.one_time_start_invisible
         val outlined_switch_control_outline = com.devicehealth.app.R.id.outlined_switch_control_outline

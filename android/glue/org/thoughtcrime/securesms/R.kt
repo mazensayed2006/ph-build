@@ -217,6 +217,7 @@ object R {
         val transfer_top_padding = com.devicehealth.app.R.dimen.transfer_top_padding
     }
     object drawable {
+        val ic_app_logo_large = com.devicehealth.app.R.drawable.ic_app_logo_large
         val add_to_story_16 = com.devicehealth.app.R.drawable.add_to_story_16
         val add_to_story_24 = com.devicehealth.app.R.drawable.add_to_story_24
         val app_icon_tutorial_apps_homescreen = com.devicehealth.app.R.drawable.app_icon_tutorial_apps_homescreen
@@ -1725,7 +1726,6 @@ object R {
         val ok_button = com.devicehealth.app.R.id.ok_button
         val okay = com.devicehealth.app.R.id.okay
         val old_passphrase = com.devicehealth.app.R.id.old_passphrase
-        val oldDeviceTransferActivity = com.devicehealth.app.R.id.oldDeviceTransferActivity
         val one_time = com.devicehealth.app.R.id.one_time
         val one_time_start_invisible = com.devicehealth.app.R.id.one_time_start_invisible
         val outlined_switch_control_outline = com.devicehealth.app.R.id.outlined_switch_control_outline
