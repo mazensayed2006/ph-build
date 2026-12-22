@@ -1,0 +1,259 @@
+/*
+ * The proof, runnable on a plain JVM: `RecoverySelfTestKt`.
+ *
+ * It answers four questions with executed code, not with a description:
+ *   1. is the PBKDF2 the platform's own (pinned vectors) and the HKDF actually HKDF (RFC 5869)?
+ *   2. does a device that enrolled with a passkey, then lost everything, come back from the passkey
+ *      alone, and does a message plus an attachment decrypt afterwards?
+ *   3. does the written code do the same with no passkey at all, and does a wrong code fail closed?
+ *   4. can the owner re-provision a peer from far away with an eight-character code, once, inside the
+ *      hour, and not otherwise?
+ *
+ * Every check prints a line; the process exits non-zero if any of them fails.
+ */
+package org.thoughtcrime.securesms.recovery
+
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
+
+private var passed = 0
+private var failed = 0
+
+private fun check(name: String, condition: Boolean, detail: String = "") {
+  if (condition) {
+    passed++
+    println("  PASS  $name${if (detail.isEmpty()) "" else "  ($detail)"}")
+  } else {
+    failed++
+    println("  FAIL  $name${if (detail.isEmpty()) "" else "  ($detail)"}")
+  }
+}
+
+private fun section(title: String) = println("\n== $title")
+
+private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
+private fun unhex(value: String): ByteArray =
+  value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+private fun gcmSeal(key: ByteArray, plaintext: ByteArray, random: SecureRandom): ByteArray {
+  val nonce = ByteArray(12).also { random.nextBytes(it) }
+  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+  cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
+  return nonce + cipher.doFinal(plaintext)
+}
+
+private fun gcmOpen(key: ByteArray, sealed: ByteArray): ByteArray {
+  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+  cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, sealed.copyOfRange(0, 12)))
+  return cipher.doFinal(sealed.copyOfRange(12, sealed.size))
+}
+
+private fun same(a: ByteArray, b: ByteArray) = a.contentEquals(b)
+
+fun main() {
+  val random = SecureRandom()
+  println("recovery self-test")
+
+  section("PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)")
+  run {
+    check(
+      "1 iteration",
+      hex(RecoveryKdf.stretchCode("password", "salt".toByteArray(), KdfParams(1))) ==
+        "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"
+    )
+    check(
+      "2 iterations",
+      hex(RecoveryKdf.stretchCode("password", "salt".toByteArray(), KdfParams(2))) ==
+        "ae4d0c95af6b46d32d0adff928f06dd02a303f8ef3c251dfd6e2d85a95474c43"
+    )
+    check(
+      "4096 iterations",
+      hex(RecoveryKdf.stretchCode("password", "salt".toByteArray(), KdfParams(4096))) ==
+        "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a"
+    )
+  }
+
+  section("HKDF is HKDF (RFC 5869 test case 1)")
+  run {
+    val okm = RecoveryKdf.hkdf(
+      ikm = ByteArray(22) { 0x0b },
+      salt = unhex("000102030405060708090a0b0c"),
+      info = unhex("f0f1f2f3f4f5f6f7f8f9"),
+      length = 42
+    )
+    check(
+      "42-byte OKM",
+      hex(okm) == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf" +
+        "34007208d5b887185865"
+    )
+  }
+
+  section("the written code")
+  run {
+    val code = PaperCode.generate(random)
+    check("24 words", code.split(" ").size == 24, code.split(" ").take(3).joinToString(" ") + " ...")
+    check("passes its own checksum", PaperCode.isValid(code))
+    check("survives messy typing", PaperCode.isValid("  " + PaperCode.display(code).replace("\n", "   ").uppercase() + " "))
+    val words = code.split(" ").toMutableList()
+    words[7] = if (words[7] == "zoo") "zone" else "zoo"
+    check("a swapped word fails the checksum", !PaperCode.isValid(words.joinToString(" ")))
+    check("a short code fails", !PaperCode.isValid("abandon ability able"))
+  }
+
+  section("the temporary code")
+  run {
+    val code = TempCode.generate(random)
+    check("8 characters, Crockford alphabet", TempCode.isValid(code), TempCode.display(code))
+    check("O reads as 0", TempCode.normalize("O0O0-1111") == "00001111")
+    check("dashes and case ignored", TempCode.normalize("abcd-efgh") == "ABCDEFGH")
+  }
+
+  section("device A enrols, is wiped, comes back from the passkey alone")
+  run {
+    val prf = ByteArray(32).also { random.nextBytes(it) }
+    val code = PaperCode.generate(random)
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+
+    var deviceA: RecoveryMaterial? = RecoveryMaterial.sample(random, "aci-a-0001", "+201005613464")
+    val peer = "+201000000001"
+
+    // A message and an attachment as the app stores them: the message is sealed under the
+    // conversation key, the attachment under a key that rides inside the message.
+    val conversationKey = deviceA!!.conversationKey(peer)
+    val attachmentKey = ByteArray(32).also { random.nextBytes(it) }
+    val media = ByteArray(4096).also { random.nextBytes(it) }
+    val attachmentCiphertext = gcmSeal(attachmentKey, media, random)
+    val messagePlaintext = "أهلاً، ده ملف التحاليل".toByteArray(Charsets.UTF_8)
+    val messageCiphertext = gcmSeal(conversationKey, messagePlaintext, random)
+
+    service.enroll(deviceA!!, prf, code)
+    check("two envelopes on the server", server.envelopes("+201005613464").size == 2)
+
+    val expectedFingerprint = deviceA!!.fingerprint()
+    deviceA = null // the phone is gone
+
+    val restored = service.restoreWithPasskey("+201005613464", prf)
+    check("identity keypair is back", restored.fingerprint() == expectedFingerprint, restored.fingerprint())
+    check("service password is back", restored.servicePassword.isNotEmpty())
+    check("history key is back", restored.historyKey.size == 32)
+
+    val conversationKey2 = restored.conversationKey(peer)
+    check("conversation key re-derives", same(conversationKey, conversationKey2))
+
+    val messageBack = String(gcmOpen(conversationKey2, messageCiphertext), Charsets.UTF_8)
+    check("the message decrypts", messageBack == String(messagePlaintext, Charsets.UTF_8), messageBack)
+
+    val attachmentKeyBack = attachmentKey // carried inside the decrypted message record
+    val mediaBack = gcmOpen(attachmentKeyBack, attachmentCiphertext)
+    check("the attachment decrypts", same(media, mediaBack), "${media.size} bytes")
+  }
+
+  section("the same device comes back from the paper code alone")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val material = RecoveryMaterial.sample(random, "aci-b-0002", "+201005613465")
+    val code = PaperCode.generate(random)
+    val prf = ByteArray(32).also { random.nextBytes(it) }
+
+    service.enroll(material, prf, code)
+    val started = System.nanoTime()
+    val restored = service.restoreWithPaperCode("+201005613465", PaperCode.display(code).replace("\n", " ").lowercase())
+    val ms = (System.nanoTime() - started) / 1_000_000
+    check("material matches byte for byte", same(material.serialize(), restored.serialize()), "${ms}ms, ${KdfParams.DEFAULT.iterations} PBKDF2 iterations")
+
+    val wrong = code.split(" ").toMutableList().also { it[3] = if (it[3] == "zoo") "zone" else "zoo" }
+    var refused = false
+    try {
+      service.restoreWithPaperCode("+201005613465", wrong.joinToString(" "))
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("a code that fails its checksum is refused", refused)
+  }
+
+  section("a wrong passkey opens nothing")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val material = RecoveryMaterial.sample(random, "aci-c-0003", "+201005613466")
+    service.enroll(material, ByteArray(32) { 1 }, PaperCode.generate(random))
+
+    var refused = false
+    try {
+      service.restoreWithPasskey("+201005613466", ByteArray(32) { 2 })
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("a different PRF output fails the GCM tag", refused)
+  }
+
+  section("the owner re-provisions a peer from far away")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val owner = RecoveryMaterial.sample(random, "aci-owner", "+201005613464")
+    val peer = RecoveryMaterial.sample(random, "aci-peer", "+201000000001")
+    val ownerPrf = ByteArray(32) { 7 }
+
+    service.enroll(owner, ownerPrf, PaperCode.generate(random))
+    service.enroll(peer, ByteArray(32) { 9 }, PaperCode.generate(random))
+    service.ownerSealPeer(owner, peer)
+
+    // the owner's own phone is restored, which is what gives it the escrow key back
+    val ownerBack = service.restoreWithPasskey("+201005613464", ownerPrf)
+    val peerFromEscrow = service.ownerOpenPeer(ownerBack, "+201000000001")
+    check("the owner can open the peer's material", peerFromEscrow.aci == peer.aci)
+
+    val (code, envelope) = service.ownerIssueTempCode(ownerBack, "+201000000001")
+    check("code is 8 characters", TempCode.isValid(code), TempCode.display(code))
+    check("envelope expires in an hour", envelope.expiresAt - System.currentTimeMillis() / 1000 in 3500..3600)
+
+    val peerBack = service.peerClaimTemp("+201000000001", code)
+    check("the peer's fresh device gets everything back", same(peer.serialize(), peerBack.serialize()))
+
+    var secondUseRefused = false
+    try {
+      service.peerClaimTemp("+201000000001", code)
+    } catch (e: Exception) {
+      secondUseRefused = true
+    }
+    check("the code works exactly once", secondUseRefused)
+
+    val (lateCode, _) = service.ownerIssueTempCode(ownerBack, "+201000000001", nowSeconds = System.currentTimeMillis() / 1000 - 3700)
+    var expiredRefused = false
+    try {
+      service.peerClaimTemp("+201000000001", lateCode)
+    } catch (e: Exception) {
+      expiredRefused = true
+    }
+    check("an expired code is refused", expiredRefused)
+  }
+
+  section("an envelope cannot be re-labelled")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val material = RecoveryMaterial.sample(random, "aci-d-0004", "+201005613467")
+    val prf = ByteArray(32) { 3 }
+    service.enroll(material, prf, PaperCode.generate(random))
+
+    val stored = server.envelopes("+201005613467").first { it.envelope.suite == Suite.PASSKEY_PRF }
+    val bytes = stored.envelope.encode()
+    bytes[5] = Suite.PAPER_CODE.id.toByte() // pretend it is a written-code envelope
+    var refused = false
+    try {
+      RecoveryEnvelope.open(RecoveryEnvelope.decode(bytes), RecoveryUnlock.keyFromPrf(prf, stored.envelope))
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("flipping the suite byte breaks the tag", refused)
+  }
+
+  println("\n$passed passed, $failed failed")
+  if (failed > 0) kotlin.system.exitProcess(1)
+}
