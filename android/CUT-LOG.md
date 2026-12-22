@@ -433,3 +433,13 @@ worse than a button that is not there.
   compiles; they simply never appear.
 - `ConversationFragment` - `presentGroupCallJoinButton()` is no longer called, with a note where the
   call was. The view model and the view are untouched.
+
+## Sixteenth cut: the forward action in the selection bar and the reaction bar
+
+Forwarding was cut in the seventh cut, but two entry points survived it: the forward action in the
+multiselect bar and the forward chip in the long-press reaction row. Both called
+`handleForwardMessageParts`, whose body is empty.
+
+- `ConversationFragment` - the `shouldShowForwardAction()` block in the selection bar is gone.
+- `ReactionMenu.kt` - the `ReactionAction.FORWARD` chip is gone. `ReactionAction.FORWARD` itself and
+  the branch that handles it stay, because the enum is a type we keep and nothing reaches it now.

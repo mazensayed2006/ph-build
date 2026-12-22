@@ -62,9 +62,7 @@ object ReactionMenu {
       add(CoreUiR.drawable.symbol_edit_24, R.string.conversation_selection__menu_edit, ReactionAction.EDIT)
     }
 
-    if (menuState.shouldShowForwardAction()) {
-      add(CoreUiR.drawable.symbol_forward_24, R.string.conversation_selection__menu_forward, ReactionAction.FORWARD)
-    }
+    // Forwarding was removed on purpose: this app has one chat to send into.
 
     if (menuState.shouldShowResendAction()) {
       add(CoreUiR.drawable.symbol_refresh_24, R.string.conversation_selection__menu_resend_message, ReactionAction.RESEND)

@@ -3196,13 +3196,8 @@ class ConversationFragment :
       )
     }
 
-    if (menuState.shouldShowForwardAction()) {
-      items.add(
-        ActionItem(CoreUiR.drawable.symbol_forward_24, resources.getString(R.string.conversation_selection__menu_forward)) {
-          handleForwardMessageParts(selectedParts)
-        }
-      )
-    }
+    // Forwarding was removed on purpose: this app has one chat to send into, so the selection bar
+    // carries no forward action.
 
     if (menuState.shouldShowSaveAttachmentAction()) {
       items.add(
