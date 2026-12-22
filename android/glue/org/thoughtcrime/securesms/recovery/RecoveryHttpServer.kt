@@ -21,6 +21,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
 
+/** The name the store side uses for the worker-backed [RecoveryServer]. */
+typealias WorkerRecoveryServer = RecoveryHttpServer
+
 class RecoveryHttpException(val status: Int, val body: String) : IOException("recovery worker answered $status: $body")
 
 class RecoveryRateLimited(val retryAfterSeconds: Int) : IOException("recovery worker rate limited; retry after ${retryAfterSeconds}s")
