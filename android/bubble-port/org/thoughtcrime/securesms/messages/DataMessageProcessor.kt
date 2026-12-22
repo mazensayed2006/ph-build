@@ -612,15 +612,6 @@ object DataMessageProcessor {
     }
   }
 
-  /**
-   * @param isActivatePaymentsRequest True if payments activation request message.
-   * @param isPaymentsActivated       True if payments activated message.
-   * @throws StorageFailedException
-   */
-  @Throws(StorageFailedException::class)
-
-  @Throws(StorageFailedException::class)
-
   @Throws(StorageFailedException::class)
   private fun handleStoryReply(
     context: Context,
