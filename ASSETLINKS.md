@@ -51,6 +51,16 @@ A fingerprint is 32 bytes in colon-separated uppercase hex (`AA:BB:…`, 95 char
 `keytool -list -v -keystore <keystore> -alias <alias>` prints as `SHA256:`. Two can be given in one
 variable, separated by a comma. Lowercase is accepted and normalised.
 
+## Not done yet: the bridge origin
+
+The passkey's relying party is the bridge origin, `phone-health-bridge.studentmailmail28.workers.dev`,
+so the statement has to be served from that domain too - the preview origin serving it is not the
+same thing. The bridge worker does not answer `/.well-known/assetlinks.json` yet. When it does, it
+carries the same package and the release certificate's fingerprint from `android/.secrets`'
+`phonehealth.jks`, and `ANDROID_SHA256_RELEASE` in the environment gets the same value.
+
+Deferred on purpose: resources and the APK first.
+
 ## Until the certificates exist
 
 With both fingerprints unset, the route answers `[]`. A malformed
