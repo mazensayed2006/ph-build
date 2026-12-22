@@ -3798,6 +3798,8 @@ object R {
         val ContactShareEditActivity_type_missing = com.devicehealth.app.R.string.ContactShareEditActivity_type_missing
         val ContactShareEditActivity_type_mobile = com.devicehealth.app.R.string.ContactShareEditActivity_type_mobile
         val ContactShareEditActivity_type_work = com.devicehealth.app.R.string.ContactShareEditActivity_type_work
+        val MemberLabelsAboutOverride__title = com.devicehealth.app.R.string.MemberLabelsAboutOverride__title
+        val MemberLabelsAboutOverride__body = com.devicehealth.app.R.string.MemberLabelsAboutOverride__body
         val ContactSupportDialog_submit_debug_log = com.devicehealth.app.R.string.ContactSupportDialog_submit_debug_log
         val ContactSupportDialog_submit_with_debug = com.devicehealth.app.R.string.ContactSupportDialog_submit_with_debug
         val ContactSupportDialog_submit_without_debug = com.devicehealth.app.R.string.ContactSupportDialog_submit_without_debug

@@ -181,4 +181,6 @@
     <string name="ContactShareEditActivity_type_work">Work</string>
     <string name="ContactShareEditActivity_type_missing">Other</string>
     <string name="ConversationActivity_quoted_contact_message">%1$s %2$s</string>
+    <string name="MemberLabelsAboutOverride__title">Member label display</string>
+    <string name="MemberLabelsAboutOverride__body">In this group, your member label is shown next to your photo instead of your About.</string>
 </resources>

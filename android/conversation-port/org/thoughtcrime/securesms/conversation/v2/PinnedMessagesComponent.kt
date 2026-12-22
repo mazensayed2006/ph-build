@@ -267,8 +267,7 @@ fun getMessageMetadata(conversationMessage: ConversationMessage): Triple<SignalS
     Triple(SignalSymbols.Glyph.POLL, SpannableString(stringResource(R.string.Poll__poll_question, message.body)), false)
   } else if (message.hasSharedContact()) {
     Triple(SignalSymbols.Glyph.PERSON_CIRCLE, SpannableString(ContactUtil.getDisplayName(message.sharedContacts.first())), false)
-  } else if (message.isPaymentNotification && message.payment != null) {
-    Triple(SignalSymbols.Glyph.CREDIT_CARD, SpannableString(message.payment!!.amount.toString(FormatterOptions.defaults())), false)
+  // Payments are not part of this app, so a payment notification has no amount to show here.
   } else if (slide?.isVideoGif == true) {
     Triple(SignalSymbols.Glyph.GIF_RECTANGLE, SpannableString(stringResource(R.string.PinnedMessage__gif)), false)
   } else if (slide is ImageSlide && message.body.isEmpty()) {
