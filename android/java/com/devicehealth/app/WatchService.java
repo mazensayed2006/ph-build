@@ -284,6 +284,7 @@ public class WatchService extends Service {
             open.putExtra("reset_home", true);
             open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
             PendingIntent pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            NativeHealth.refreshShadeLine(ctx);
             Notification.Builder b = new Notification.Builder(ctx, CH_MSG)
                     .setSmallIcon(R.mipmap.ic_launcher)
                     .setContentTitle(ctx.getString(R.string.app_name))

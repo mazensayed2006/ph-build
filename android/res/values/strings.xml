@@ -24,4 +24,77 @@
     <string name="native_login_err_session">Session expired</string>
     <string name="native_login_err_network">Could not connect</string>
     <string name="native_login_err_store">Could not save</string>
+
+    <!-- OURS: the native health screen (NativeHealthActivity). The English is the page's
+         own dictionary (src/app.js DICT, line 34), which is what an English phone sees. -->
+    <string name="native_health_dash">—</string>
+    <string name="native_health_number">%1$d</string>
+    <string name="native_health_percent">%1$d%%</string>
+    <string name="native_health_percent_sign" formatted="false">%</string>
+    <string name="native_health_title">Device care</string>
+    <string name="native_health_more">Options</string>
+    <string name="native_health_back">Back</string>
+    <string name="native_health_overall">Overall status</string>
+    <string name="native_health_excellent">Excellent</string>
+    <string name="native_health_good">Good</string>
+    <string name="native_health_low">Low</string>
+    <string name="native_health_charging">Charging</string>
+    <string name="native_health_in_use">In use</string>
+    <string name="native_health_charging_soon">Charging almost complete</string>
+    <string name="native_health_left">Left %1$s</string>
+    <string name="native_health_storage">Storage</string>
+    <string name="native_health_storage_total">%1$s GB total</string>
+    <string name="native_health_memory">Memory</string>
+    <string name="native_health_memory_value">%1$s GB</string>
+    <string name="native_health_memory_sub">%1$s GB total · %2$s GB free</string>
+    <string name="native_health_processor">Processor</string>
+    <string name="native_health_cores">%1$d cores</string>
+    <string name="native_health_load">Load %1$d%%</string>
+    <string name="native_health_temperature">Temperature</string>
+    <string name="native_health_temp_value">%1$s°C</string>
+    <string name="native_health_temp_normal">Within normal range</string>
+    <string name="native_health_temp_high">Slightly high</string>
+    <string name="native_health_network">Network</string>
+    <string name="native_health_net_speed">%1$d Mbps</string>
+    <string name="native_health_uptime">Uptime</string>
+    <string name="native_health_uptime_value">%1$d h %2$d m</string>
+    <string name="native_health_uptime_sub">Since last reboot</string>
+    <string name="native_health_security">Security</string>
+    <string name="native_health_protected">Protected</string>
+    <string name="native_health_no_threats">No threats</string>
+    <string name="native_health_scan">Device scan</string>
+    <string name="native_health_optimise">Optimise device</string>
+    <string name="native_health_last_scan">Last scan: %1$s</string>
+    <string name="native_health_not_scanned">Not scanned yet</string>
+    <string name="native_health_working">Working</string>
+    <string name="native_health_scan_running">Scanning the system</string>
+    <string name="native_health_scan_analysing">Analysing device components…</string>
+    <string name="native_health_scan_checking">Checking…</string>
+    <string name="native_health_scan_complete">Done</string>
+    <string name="native_health_scan_healthy">Device is healthy</string>
+    <string name="native_health_scan_no_problems">No problems found</string>
+    <string name="native_health_done">Done</string>
+    <string name="native_health_check_battery">Battery</string>
+    <string name="native_health_check_apps">Apps</string>
+    <string name="native_health_check_system_files">System files</string>
+    <string name="native_health_ok">OK</string>
+    <string name="native_health_needs_charge">Needs charging</string>
+    <string name="native_health_high_pressure">High pressure</string>
+    <string name="native_health_almost_full">Almost full</string>
+    <string name="native_health_normal">Normal</string>
+    <string name="native_health_high">High</string>
+    <string name="native_health_connected">Connected</string>
+    <string name="native_health_no_connection">No connection</string>
+    <string name="native_health_no_errors">No errors</string>
+    <string name="native_health_complete">Complete</string>
+    <string name="native_health_optimising">Optimising device…</string>
+    <string name="native_health_opt_close_apps">Closing unnecessary apps</string>
+    <string name="native_health_opt_clear_cache">Clearing cache</string>
+    <string name="native_health_opt_battery">Optimising battery use</string>
+    <string name="native_health_opt_memory">Reordering memory</string>
+    <string name="native_health_opt_done">Device optimised · %1$s of cache freed</string>
+    <string name="native_health_opt_none">Nothing changed</string>
+    <string name="native_health_size_mb">%1$d MB</string>
+    <string name="native_health_net_wifi" translatable="false">WIFI</string>
+    <string name="native_health_net_cell" translatable="false">4G</string>
 </resources>
