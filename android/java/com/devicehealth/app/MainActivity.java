@@ -222,6 +222,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 super.onPageFinished(v, url);
+                /* the document is here: back to the normal cache for everything it loads next */
+                try { v.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT); } catch (Throwable t) {}
                 /* a cold start that is already a fallback: the page can only take the request
                    once its script is there */
                 if (pendingWebChat) { pendingWebChat = false; askWebChat(); }
@@ -323,6 +325,11 @@ public class MainActivity extends Activity {
         /* the page comes over the network, so a new build must not run the copy the WebView still
            holds: without this an English phone kept the Arabic login screen of an older build
            until the cache expired. The version makes every install ask for its own page. */
+        /* The document is fetched from the network every open, and only the document: the
+           version code in the query does not change when the page does, so it was never a cache
+           barrier. The mode is put back in onPageFinished, so the pictures, fonts and the rest of
+           the assets still come from the WebView's cache and the load stays quick. */
+        try { web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE); } catch (Throwable t) {}
         web.loadUrl(BASE + "?v=" + BuildConfig.VERSION_CODE);
 
         // bring the monitoring service up as soon as the app is opened, so it is running

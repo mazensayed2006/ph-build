@@ -12602,7 +12602,13 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
       if(window.caches) jobs.push(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('ph-media') !== 0).map(k => caches.delete(k)))));
       if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations) jobs.push(navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))));
       await Promise.all(jobs).catch(() => {});
-      location.reload();
+      /* the build id is the barrier: the reload asks for that build by name, so a cache that
+         answers with the copy it already has cannot hand back the old page again */
+      try {
+        const u = new URL(location.href);
+        u.searchParams.set('v', String(PH_BUILD));
+        location.replace(u.toString());
+      } catch(e){ location.reload(); }
       return;
     }
   } catch(e){}
