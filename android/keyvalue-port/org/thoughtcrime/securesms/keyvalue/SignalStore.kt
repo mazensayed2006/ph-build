@@ -175,22 +175,18 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
     }
 
     @JvmStatic
-    @get:JvmName("account")
     val account: AccountValues
       get() = instance!!.accountValues
 
     @JvmStatic
-    @get:JvmName("svr")
     val svr: SvrValues
       get() = instance!!.svrValues
 
     @JvmStatic
-    @get:JvmName("registration")
     val registration: RegistrationValues
       get() = instance!!.registrationValues
 
     @JvmStatic
-    @get:JvmName("pin")
     val pin: PinValues
       get() = instance!!.pinValues
 
@@ -200,57 +196,46 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.remoteConfigValues
 
     @JvmStatic
-    @get:JvmName("storageService")
     val storageService: StorageServiceValues
       get() = instance!!.storageServiceValues
 
     @JvmStatic
-    @get:JvmName("uiHints")
     val uiHints: UiHintValues
       get() = instance!!.uiHintValues
 
     @JvmStatic
-    @get:JvmName("tooltips")
     val tooltips: TooltipValues
       get() = instance!!.tooltipValues
 
     @JvmStatic
-    @get:JvmName("misc")
     val misc: MiscellaneousValues
       get() = instance!!.miscValues
 
     @JvmStatic
-    @get:JvmName("internal")
     val internal: InternalValues
       get() = instance!!.internalValues
 
     @JvmStatic
-    @get:JvmName("emoji")
     val emoji: EmojiValues
       get() = instance!!.emojiValues
 
     @JvmStatic
-    @get:JvmName("settings")
     val settings: SettingsValues
       get() = instance!!.settingsValues
 
     @JvmStatic
-    @get:JvmName("certificate")
     val certificate: CertificateValues
       get() = instance!!.certificateValues
 
     @JvmStatic
-    @get:JvmName("phoneNumberPrivacy")
     val phoneNumberPrivacy: PhoneNumberPrivacyValues
       get() = instance!!.phoneNumberPrivacyValues
 
     @JvmStatic
-    @get:JvmName("onboarding")
     val onboarding: OnboardingValues
       get() = instance!!.onboardingValues
 
     @JvmStatic
-    @get:JvmName("wallpaper")
     val wallpaper: WallpaperValues
       get() = instance!!.wallpaperValues
 
@@ -260,12 +245,10 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.inAppPaymentValues
 
     @JvmStatic
-    @get:JvmName("proxy")
     val proxy: ProxyValues
       get() = instance!!.proxyValues
 
     @JvmStatic
-    @get:JvmName("rateLimit")
     val rateLimit: RateLimitValues
       get() = instance!!.rateLimitValues
 
@@ -283,12 +266,10 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.notificationProfileValues
 
     @JvmStatic
-    @get:JvmName("releaseChannel")
     val releaseChannel: ReleaseChannelValues
       get() = instance!!.releaseChannelValues
 
     @JvmStatic
-    @get:JvmName("story")
     val story: StoryValues
       get() = instance!!.storyValues
 
@@ -298,7 +279,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.apkUpdateValues
 
     @JvmStatic
-    @get:JvmName("backup")
     val backup: BackupValues
       get() = instance!!.backupValues
 
@@ -308,7 +288,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.callQualityValues
 
     @JvmStatic
-    @get:JvmName("labs")
     val labs: LabsValues
       get() = instance!!.labsValues
 
