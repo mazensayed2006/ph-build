@@ -1,5 +1,12 @@
 import fs from 'node:fs';
 const acc = process.argv[2], d1 = process.argv[3], kv = process.argv[4];
+/* Without these three the file still gets written, and the deploy that follows fails at the API
+   with a validation error that names a binding rather than a missing argument. Refuse here. */
+if (!acc || !d1 || !kv) {
+  console.error('usage: node make_meta.mjs <account-id> <d1-database-id> <kv-namespace-id>');
+  console.error('  the two ids are the ones the worker already runs on; a meta without them cannot deploy');
+  process.exit(2);
+}
 const sec = JSON.parse(fs.readFileSync('/downloads/phone-health/.secrets/vapid.json','utf8'));
 const meta = {
   main_module: 'worker.js',
