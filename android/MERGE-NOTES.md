@@ -877,3 +877,18 @@ with `Log.e` instead of swallowing. `check-declared-activities.py` refuses a new
 `PinActivity` and `ScanActivity` were in the same state and are declared too, but **nothing starts
 them** - the page paints the PIN gate and the scan screen itself. They are inert until something
 does, and they are the first candidates to delete if the page keeps both.
+
+## The app could not go dark (2026-12-22)
+
+`values/material3_colors.xml` maps every `signal_color*` alias onto a `signal_light_*` value, and
+upstream switches all of them in `values-night/material3_colors.xml`. This tree never had that
+file, so the dark palette - 46 colours, already present and already identical to upstream - was
+never reached: the app was light in both modes.
+
+`android/res/values-night/material3_colors.xml` is upstream's file at
+`c05596c69b6af86bd7383ff32c30090f6d80d0d2` (v8.40.2), copied with a header naming that commit.
+
+Everything else the account screen needs was already here and already theirs: `core_colors.xml`
+matches upstream byte for byte, the light palette matches value for value, and the @ icon, the
+person icon, the person-in-a-circle and the abstract avatar 01 are byte-identical vectors.
+`/downloads/signal-assets.md` has the table with every value and the upstream path.
