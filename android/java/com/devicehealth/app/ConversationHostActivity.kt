@@ -45,11 +45,18 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsNavHostFragment
+import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsNavHostFragment.Companion.setConversationSettingsAnimations
 import org.thoughtcrime.securesms.conversation.v2.ConversationFragment
+import org.thoughtcrime.securesms.main.MainDetailRoute
+import org.thoughtcrime.securesms.main.MainNavigationEventSink
+import org.thoughtcrime.securesms.main.MainNavigationEvents
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import java.util.Locale
 
-class ConversationHostActivity : AppCompatActivity() {
+class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
 
   companion object {
     private const val TAG = "ConversationHost"
@@ -285,6 +292,54 @@ class ConversationHostActivity : AppCompatActivity() {
     })
 
     setContentView(layout)
+  }
+
+  /**
+   * What the conversation asks its host to do (BRIDGE plan C1).
+   *
+   * `ConversationFragment.onAttach` casts its context to [MainNavigationEventSink] without checking,
+   * because in their app the conversation only ever lives inside their main window. Here it lives in
+   * this activity, so this activity answers the two events that still mean something without that
+   * window: leaving a detail screen, and opening the conversation's own settings. Everything else is
+   * logged and ignored, which is what their own standalone host does.
+   */
+  override fun onEvent(event: MainNavigationEvents) {
+    when (event) {
+      MainNavigationEvents.ExitDetail -> {
+        if (!supportFragmentManager.popBackStackImmediate()) finish()
+      }
+
+      is MainNavigationEvents.GoToDetail -> {
+        val route = event.route
+        if (route is MainDetailRoute.Chats) {
+          openConversationSettings(route)
+        } else {
+          Log.w(TAG, "That destination needs the main window; ignoring it here")
+        }
+      }
+
+      else -> Log.w(TAG, "Unsupported in this host; ignoring it")
+    }
+  }
+
+  /**
+   * The conversation's settings, over the conversation in the same container and on the back stack,
+   * so back returns to the chat - exactly the transaction their standalone host makes.
+   */
+  private fun openConversationSettings(location: MainDetailRoute.Chats) {
+    when (location) {
+      is MainDetailRoute.Chats.ConversationSettings -> {
+        lifecycleScope.launch {
+          val args = ConversationSettingsNavHostFragment.createArgs(location.recipientId)
+          supportFragmentManager
+            .beginTransaction()
+            .setConversationSettingsAnimations()
+            .replace(R.id.fragment_container, ConversationSettingsNavHostFragment::class.java, args)
+            .addToBackStack(null)
+            .commit()
+        }
+      }
+    }
   }
 
   /** The last resort, when even the page cannot be opened: say it in the phone's language. */
