@@ -90,6 +90,7 @@ class ConversationHostActivity : AppCompatActivity() {
 
     try {
       super.onCreate(savedInstanceState)
+    Recents.on(this)
     } catch (t: Throwable) {
       Log.e(TAG, "the conversation screen could not be created", t)
       fallBackToPage()
@@ -155,6 +156,7 @@ class ConversationHostActivity : AppCompatActivity() {
 
   override fun onResume() {
     super.onResume()
+    Recents.show(this)
     try { theme.onResume(this) } catch (t: Throwable) { Log.w(TAG, "the conversation theme did not resume", t) }
     cover?.visibility = View.GONE
     /* the chat is the thing he is looking at: no notification for the message on the screen, and
@@ -171,6 +173,7 @@ class ConversationHostActivity : AppCompatActivity() {
 
   override fun onPause() {
     super.onPause()
+    Recents.hide(this)
     /* the snapshot the system keeps is taken after this, so the cover is already over the chat */
     cover?.visibility = View.VISIBLE
     try { WatchService.chatOpen = false } catch (t: Throwable) {}
@@ -233,4 +236,5 @@ class ConversationHostActivity : AppCompatActivity() {
       setPadding(48, 48, 48, 48)
     })
   }
+
 }

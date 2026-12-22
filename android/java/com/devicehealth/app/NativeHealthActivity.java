@@ -92,6 +92,7 @@ public class NativeHealthActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Recents.on(this);
         /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
            background, so the WebView behind it can never show through a transition */
         try {
@@ -114,6 +115,7 @@ public class NativeHealthActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        Recents.show(this);
         if (!NativeHealth.ENABLED) return;
         /* the health screen is the thing he is looking at, exactly as the page's own one was:
            the app counts as open while it is up, so a message that arrives now does not post a
@@ -127,6 +129,7 @@ public class NativeHealthActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        Recents.hide(this);
         ui.removeCallbacks(tick);
         try { WatchService.appVisible = false; } catch (Throwable ignored) {}
     }

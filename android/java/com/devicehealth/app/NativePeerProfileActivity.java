@@ -54,6 +54,7 @@ public class NativePeerProfileActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Recents.on(this);
         readPalette();
         setContentView(build());
         load();
@@ -472,4 +473,16 @@ public class NativePeerProfileActivity extends Activity {
     private void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
+
+        @Override
+        protected void onPause() {
+            super.onPause();
+            Recents.hide(this);
+        }
+
+        @Override
+        protected void onResume() {
+            super.onResume();
+            Recents.show(this);
+        }
 }

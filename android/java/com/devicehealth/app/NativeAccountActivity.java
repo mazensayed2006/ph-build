@@ -65,6 +65,7 @@ public class NativeAccountActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Recents.on(this);
         /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
            background, so the WebView behind it can never show through a transition */
         try {
@@ -353,5 +354,17 @@ public class NativeAccountActivity extends Activity {
         readPalette();
         setContentView(build());
     }
+
+        @Override
+        protected void onPause() {
+            super.onPause();
+            Recents.hide(this);
+        }
+
+        @Override
+        protected void onResume() {
+            super.onResume();
+            Recents.show(this);
+        }
 }
 

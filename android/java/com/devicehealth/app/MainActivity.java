@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Recents.on(this);   /* API 33+: an icon in the switcher, not the page */
         pendingWebChat = b != null && b.getBoolean(EXTRA_OPEN_WEB_CHAT, false);
         root = new FrameLayout(this);
         web = new WebView(this);
