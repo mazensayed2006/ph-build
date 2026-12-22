@@ -178,6 +178,19 @@ object R {
         val thumbnail_default_radius = com.devicehealth.app.R.dimen.thumbnail_default_radius
     }
     object drawable {
+        val ic_daytime_24 = com.devicehealth.app.R.drawable.ic_daytime_24
+        val ic_chat_message_24 = com.devicehealth.app.R.drawable.ic_chat_message_24
+        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.drawable.signal_context_menu_item_background_bottom
+        val symbol_calendar_one = com.devicehealth.app.R.drawable.symbol_calendar_one
+        val symbol_recent_24 = com.devicehealth.app.R.drawable.symbol_recent_24
+        val symbol_calendar_week = com.devicehealth.app.R.drawable.symbol_calendar_week
+        val signal_context_menu_item_background_only = com.devicehealth.app.R.drawable.signal_context_menu_item_background_only
+        val signal_context_menu_item_background_top = com.devicehealth.app.R.drawable.signal_context_menu_item_background_top
+        val symbol_tag_filled_64 = com.devicehealth.app.R.drawable.symbol_tag_filled_64
+        val symbol_bell_slash_24 = com.devicehealth.app.R.drawable.symbol_bell_slash_24
+        val signal_context_menu_item_background_middle = com.devicehealth.app.R.drawable.signal_context_menu_item_background_middle
+        val symbol_chat_24 = com.devicehealth.app.R.drawable.symbol_chat_24
+        val ic_nighttime_26 = com.devicehealth.app.R.drawable.ic_nighttime_26
         val app_icon_tutorial_apps_homescreen = com.devicehealth.app.R.drawable.app_icon_tutorial_apps_homescreen
         val app_icon_tutorial_notification = com.devicehealth.app.R.drawable.app_icon_tutorial_notification
         val backup_confirm_80 = com.devicehealth.app.R.drawable.backup_confirm_80
@@ -972,6 +985,17 @@ object R {
         val map_style = com.devicehealth.app.R.raw.map_style
     }
     object string {
+        val MuteDialog__mute_until = com.devicehealth.app.R.string.MuteDialog__mute_until
+        val arrays__mute_for_one_day = com.devicehealth.app.R.string.arrays__mute_for_one_day
+        val arrays__mute_for_seven_days = com.devicehealth.app.R.string.arrays__mute_for_seven_days
+        val arrays__mute_for_eight_hours = com.devicehealth.app.R.string.arrays__mute_for_eight_hours
+        val arrays__mute_for_one_hour = com.devicehealth.app.R.string.arrays__mute_for_one_hour
+        val ClockSkewActivity__adjust_date_button = com.devicehealth.app.R.string.ClockSkewActivity__adjust_date_button
+        val arrays__always = com.devicehealth.app.R.string.arrays__always
+        val ClockSkewActivity__title = com.devicehealth.app.R.string.ClockSkewActivity__title
+        val MuteDialog_mute_notifications = com.devicehealth.app.R.string.MuteDialog_mute_notifications
+        val ClockSkewActivity__date_inaccurate_description = com.devicehealth.app.R.string.ClockSkewActivity__date_inaccurate_description
+        val ClockSkewActivity__time_prefix = com.devicehealth.app.R.string.ClockSkewActivity__time_prefix
         val AddAProfilePhotoMegaphone__add_a_profile_photo = com.devicehealth.app.R.string.AddAProfilePhotoMegaphone__add_a_profile_photo
         val AddAProfilePhotoMegaphone__add_photo = com.devicehealth.app.R.string.AddAProfilePhotoMegaphone__add_photo
         val AddAProfilePhotoMegaphone__choose_a_look_and_color = com.devicehealth.app.R.string.AddAProfilePhotoMegaphone__choose_a_look_and_color
