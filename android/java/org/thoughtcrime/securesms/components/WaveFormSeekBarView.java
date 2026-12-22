@@ -13,4 +13,10 @@ public class WaveFormSeekBarView extends android.widget.FrameLayout {
   public WaveFormSeekBarView(android.content.Context context, android.util.AttributeSet attrs) { super(context, attrs); }
 
   public WaveFormSeekBarView(android.content.Context context, android.util.AttributeSet attrs, int defStyleAttr) { super(context, attrs, defStyleAttr); }
+
+  public void setColors(int a0, int a1, int a2) { }
+
+  public void setWaveData(Object a0) { }
+
+  public void setWaveMode(boolean a0) { }
 }

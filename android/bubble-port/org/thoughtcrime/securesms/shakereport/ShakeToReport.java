@@ -75,4 +75,6 @@ public final class ShakeToReport implements ShakeDetector.Listener {
       enable();
     }
   }
+
+  public static Object ShakeToReportDialogFragment = null;
 }

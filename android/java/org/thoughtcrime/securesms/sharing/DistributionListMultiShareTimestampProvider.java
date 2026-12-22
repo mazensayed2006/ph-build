@@ -11,4 +11,6 @@ public class DistributionListMultiShareTimestampProvider {
   public DistributionListMultiShareTimestampProvider() { }
 
   public DistributionListMultiShareTimestampProvider(Object... args) { }
+
+  public Object create() { return null; }
 }

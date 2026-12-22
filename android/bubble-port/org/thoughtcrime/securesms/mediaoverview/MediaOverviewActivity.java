@@ -308,4 +308,6 @@ public final class MediaOverviewActivity extends PassphraseRequiredActivity {
       return pages.get(position).getSecond();
     }
   }
+
+  public static Object MediaOverviewPageFragment = null;
 }

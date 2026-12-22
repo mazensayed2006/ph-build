@@ -11,4 +11,6 @@ public class CalleeMustAcceptMessageRequestViewModel {
   public CalleeMustAcceptMessageRequestViewModel() { }
 
   public CalleeMustAcceptMessageRequestViewModel(Object... args) { }
+
+  public Object getRecipient() { return null; }
 }

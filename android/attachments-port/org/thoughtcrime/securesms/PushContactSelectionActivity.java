@@ -69,4 +69,6 @@ public class PushContactSelectionActivity extends ContactSelectionActivity {
   @Override
   public void onSelectionChanged() {
   }
+
+  public static Object contactsFragment = null;
 }

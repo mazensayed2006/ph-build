@@ -7,4 +7,14 @@ package org.thoughtcrime.securesms.components;
  * members yet: the next build names the ones the call sites use.
  */
 public class LabeledEditText {
+
+  public Object getInput() { return null; }
+
+  public Object getText() { return null; }
+
+  public void requestFocus() { }
+
+  public void setOnFocusChangeListener(Object a0, Object a1) { }
+
+  public void setText(String a0) { }
 }

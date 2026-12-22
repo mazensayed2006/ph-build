@@ -8,4 +8,12 @@ package org.thoughtcrime.securesms.mediaoverview;
  */
 public class MediaOverviewViewModel {
   public static <T> T getMediaOverviewViewModel(Object... args) { return null; }
+
+  public Object getDetailLayout() { return null; }
+
+  public Object getSortOrder() { return null; }
+
+  public void setDetailLayout(Object a0) { }
+
+  public void setSortOrder(Object a0) { }
 }

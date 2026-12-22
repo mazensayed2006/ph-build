@@ -14,4 +14,6 @@ public class LongMessageViewModel {
     public Factory() { }
     public Factory(Object... args) { }
   }
+
+  public Object getMessage() { return null; }
 }

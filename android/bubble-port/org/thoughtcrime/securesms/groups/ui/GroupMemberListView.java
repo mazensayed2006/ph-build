@@ -7,4 +7,12 @@ package org.thoughtcrime.securesms.groups.ui;
  * members yet: the next build names the ones the call sites use.
  */
 public class GroupMemberListView {
+
+  public Object initializeAdapter(Object a0) { return null; }
+
+  public void setDisplayOnlyMembers() { }
+
+  public void setMembers() { }
+
+  public void setRecipientClickListener(Object a0) { }
 }

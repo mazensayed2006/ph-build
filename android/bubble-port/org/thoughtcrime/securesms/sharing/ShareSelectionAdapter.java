@@ -8,4 +8,6 @@ public class ShareSelectionAdapter extends MappingAdapter {
     registerFactory(ShareSelectionMappingModel.class,
                     ShareSelectionViewHolder.createFactory(R.layout.share_contact_selection_item));
   }
+
+  public static Object ShareSelectionViewHolder = null;
 }

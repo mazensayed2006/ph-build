@@ -27,4 +27,8 @@ public enum AttachmentKeyboardButton {
   public @DrawableRes int getIconRes() {
     return iconRes;
   }
+
+  public static Object CONTACT = null;
+
+  public static Object PAYMENT = null;
 }

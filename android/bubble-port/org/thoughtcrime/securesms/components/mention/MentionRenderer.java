@@ -9,4 +9,18 @@ package org.thoughtcrime.securesms.components.mention;
 public class MentionRenderer {
   public static <T> T MultiLineMentionRenderer(Object... args) { return null; }
   public static <T> T SingleLineMentionRenderer(Object... args) { return null; }
+
+  public void draw(Object a0, Object a1, int a2, int a3, int a4, int a5) { }
+
+  /** OURS: the multi-line renderer a ported call site builds */
+  public static class MultiLineMentionRenderer {
+    public MultiLineMentionRenderer() { }
+    public MultiLineMentionRenderer(Object... args) { }
+  }
+
+  /** OURS: the single-line renderer a ported call site builds */
+  public static class SingleLineMentionRenderer {
+    public SingleLineMentionRenderer() { }
+    public SingleLineMentionRenderer(Object... args) { }
+  }
 }

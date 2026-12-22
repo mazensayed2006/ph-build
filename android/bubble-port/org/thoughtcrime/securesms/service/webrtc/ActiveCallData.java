@@ -8,4 +8,6 @@ package org.thoughtcrime.securesms.service.webrtc;
  */
 public class ActiveCallData {
   public static <T> T fromBundle(Object... args) { return null; }
+
+  public Object getRecipientId() { return null; }
 }

@@ -7,4 +7,8 @@ package org.thoughtcrime.securesms.preferences;
  * members yet: the next build names the ones the call sites use.
  */
 public class BackupsPreferenceViewModel {
+
+  public Object getBackupsEnabled() { return null; }
+
+  public Object refreshBackupStatus() { return null; }
 }

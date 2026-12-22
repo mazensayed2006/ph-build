@@ -11,4 +11,8 @@ public class EmojiCount {
   public EmojiCount() { }
 
   public EmojiCount(Object... args) { }
+
+  public Object getCount() { return null; }
+
+  public Object getDisplayEmoji() { return null; }
 }

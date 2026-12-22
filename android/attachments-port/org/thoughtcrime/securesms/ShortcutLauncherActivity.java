@@ -56,4 +56,6 @@ public class ShortcutLauncherActivity extends AppCompatActivity {
     CommunicationActions.startConversation(this, recipient, null);
     finish();
   }
+
+  public static Object MainActivity = null;
 }

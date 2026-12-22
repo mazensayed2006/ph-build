@@ -8,4 +8,6 @@ package org.thoughtcrime.securesms.components.voice;
  */
 public class VoiceNotePlayerCallback {
   public VoiceNotePlayerCallback(Object... args) { }
+
+  public Object loadMoreVoiceNotes() { return null; }
 }

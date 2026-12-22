@@ -7,4 +7,12 @@ package org.thoughtcrime.securesms.components;
  * members yet: the next build names the ones the call sites use.
  */
 public class TypingIndicatorView {
+
+  public boolean isActive() { return false; }
+
+  public void setDotTint(int a0) { }
+
+  public void startAnimation() { }
+
+  public void stopAnimation() { }
 }

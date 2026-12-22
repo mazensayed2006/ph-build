@@ -11,4 +11,18 @@ public class GroupLinkInviteFriendsViewModel {
   public GroupLinkInviteFriendsViewModel() { }
 
   public GroupLinkInviteFriendsViewModel(Object... args) { }
+
+  public void enable() { }
+
+  public Object getEnableErrors() { return null; }
+
+  public Object getEnableSuccess() { return null; }
+
+  public Object getGroupInviteLinkAndStatus() { return null; }
+
+  public Object getMemberApproval() { return null; }
+
+  public boolean isBusy() { return false; }
+
+  public Object toggleMemberApproval() { return null; }
 }

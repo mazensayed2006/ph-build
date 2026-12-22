@@ -89,4 +89,11 @@ class MessageSender(
             return guid.substring(GUID_PREFIX.length).toLongOrNull()?.let(::MessageId)
         }
     }
+
+
+  /** OURS: the dependency graph the sender builds before an upload. It carries nothing yet. */
+  class UploadDependencyGraph {
+    constructor()
+    constructor(vararg args: Any?)
+  }
 }

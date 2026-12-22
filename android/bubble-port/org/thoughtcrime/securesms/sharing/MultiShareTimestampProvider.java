@@ -8,4 +8,6 @@ package org.thoughtcrime.securesms.sharing;
  */
 public class MultiShareTimestampProvider {
   public static <T> T create(Object... args) { return null; }
+
+  public Object getMillis(int a0) { return null; }
 }

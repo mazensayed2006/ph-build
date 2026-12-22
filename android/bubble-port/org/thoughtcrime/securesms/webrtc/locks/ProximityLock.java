@@ -8,4 +8,8 @@ package org.thoughtcrime.securesms.webrtc.locks;
  */
 public class ProximityLock {
   public ProximityLock(Object... args) { }
+
+  public void acquire() { }
+
+  public void release() { }
 }

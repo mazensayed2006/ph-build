@@ -14,4 +14,8 @@ public class ReactionsViewModel {
     public Factory() { }
     public Factory(Object... args) { }
   }
+
+  public Object getEmojiCounts() { return null; }
+
+  public void removeReactionEmoji() { }
 }

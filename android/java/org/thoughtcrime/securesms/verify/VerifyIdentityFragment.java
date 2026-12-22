@@ -11,4 +11,6 @@ public class VerifyIdentityFragment {
   public VerifyIdentityFragment() { }
 
   public VerifyIdentityFragment(Object... args) { }
+
+  public Object create(Object a0, Object a1, boolean a2) { return null; }
 }

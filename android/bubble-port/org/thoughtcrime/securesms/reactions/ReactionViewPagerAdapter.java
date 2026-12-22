@@ -8,4 +8,8 @@ package org.thoughtcrime.securesms.reactions;
  */
 public class ReactionViewPagerAdapter {
   public ReactionViewPagerAdapter(Object... args) { }
+
+  public void enableNestedScrollingForPosition(int a0) { }
+
+  public Object getEmojiCount(int a0) { return null; }
 }

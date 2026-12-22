@@ -1033,4 +1033,6 @@ public final class ContactSelectionListFragment extends LoggingFragment {
   public interface OnItemLongClickListener {
     boolean onLongClick(View anchorView, ContactSearchKey contactSearchKey, Consumer<Boolean> setIsDisplayingContextMenu);
   }
+
+  public static Object ContactSelectionListModels = null;
 }

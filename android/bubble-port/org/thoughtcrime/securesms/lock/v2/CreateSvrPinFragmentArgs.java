@@ -15,4 +15,6 @@ public class CreateSvrPinFragmentArgs {
     public Builder() { }
     public Builder(Object... args) { }
   }
+
+  public Object toBundle() { return null; }
 }

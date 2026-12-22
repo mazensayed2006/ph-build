@@ -14,4 +14,12 @@ public class SingleAddressBottomSheet {
   public void show(FragmentManager fragmentManager) {}
   public void dismiss() {}
   public void setAddress(String address) {}
+
+  public void hide() { }
+
+  public void setPadding(int a0, int a1, int a2, int a3) { }
+
+  public void showLoading() { }
+
+  public void showResult(double a0, double a1, String a2, String a3) { }
 }

@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.service.webrtc;
  * members yet: the next build names the ones the call sites use.
  */
 public class AndroidTelecomUtil {
+
+  public Object registerPhoneAccount() { return null; }
 }

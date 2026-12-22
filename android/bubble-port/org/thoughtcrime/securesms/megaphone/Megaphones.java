@@ -777,4 +777,6 @@ public final class Megaphones {
       return false;
     }
   }
+
+  public static Object PinsForAllSchedule = null;
 }

@@ -8,4 +8,6 @@ package org.thoughtcrime.securesms.giph.mp4;
  */
 public class GiphyMp4Repository {
   public GiphyMp4Repository(Object... args) { }
+
+  public void saveToBlob(Object a0, Object a1) { }
 }

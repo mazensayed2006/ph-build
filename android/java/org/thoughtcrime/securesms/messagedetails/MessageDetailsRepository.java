@@ -11,4 +11,8 @@ public class MessageDetailsRepository {
   public MessageDetailsRepository() { }
 
   public MessageDetailsRepository(Object... args) { }
+
+  public Object getMessageDetails() { return null; }
+
+  public Object getMessageRecord(Object a0) { return null; }
 }

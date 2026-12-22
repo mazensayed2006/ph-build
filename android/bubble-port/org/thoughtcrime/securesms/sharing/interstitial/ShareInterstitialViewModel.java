@@ -14,4 +14,14 @@ public class ShareInterstitialViewModel {
     public Factory() { }
     public Factory(Object... args) { }
   }
+
+  public Object getRecipients() { return null; }
+
+  public boolean hasDraftText() { return false; }
+
+  public Object onDraftTextChanged(String a0) { return null; }
+
+  public Object onLinkPreviewChanged(Object a0) { return null; }
+
+  public Object send(Object a0) { return null; }
 }

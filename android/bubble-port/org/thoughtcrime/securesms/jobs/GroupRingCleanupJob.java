@@ -7,4 +7,6 @@ package org.thoughtcrime.securesms.jobs;
  * members yet: the next build names the ones the call sites use.
  */
 public class GroupRingCleanupJob {
+
+  public void enqueue() { }
 }

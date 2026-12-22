@@ -417,4 +417,6 @@ public abstract class AudioManagerCompat {
       }
     }
   }
+
+  public static Object AudioDeviceMapping = null;
 }

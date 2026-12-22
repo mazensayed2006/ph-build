@@ -343,4 +343,6 @@ public class AttachmentManager {
     void onLocationRemoved();
   }
 
+
+  public static Object CanNotSendPaymentDialog = null;
 }

@@ -177,4 +177,6 @@ public class ExpiringMessageManager {
     }
   }
 
+
+  public static Object ExpirationListener = null;
 }

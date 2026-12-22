@@ -13,4 +13,10 @@ public class LinkPreviewViewThumbnailState {
   public int     width;
   public int     height;
   public LinkPreviewViewThumbnailState(Object... args) { }
+
+  public void applyState(Object a0) { }
+
+  public Object getDownloadListener() { return null; }
+
+  public Object withDownloadListener(Object a0) { return null; }
 }

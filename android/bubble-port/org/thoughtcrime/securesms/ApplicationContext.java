@@ -664,4 +664,8 @@ public class ApplicationContext extends Application implements AppForegroundObse
 
   private static class ProviderInitializationException extends RuntimeException {
   }
+
+  public static Object AppInitialization = null;
+
+  public static Object InAppPaymentAuthCheckJob = null;
 }
