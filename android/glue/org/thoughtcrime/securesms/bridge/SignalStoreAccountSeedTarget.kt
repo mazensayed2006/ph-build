@@ -7,7 +7,7 @@
  * `var deviceId`, `setRegistered(Boolean)` and the `isRegistered` flag.
  *
  * These are the same values `ApplicationDependencyProvider.DynamicCredentialsProvider` reads back
- * (`SignalStore.account().getAci()/getPni()/getE164()/getServicePassword()/getDeviceId()`), so seeding
+ * (`SignalStore.account.getAci()/getPni()/getE164()/getServicePassword()/getDeviceId()`), so seeding
  * here is what makes the transport authenticate as the bridge account.
  */
 
@@ -18,29 +18,29 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 
 class SignalStoreAccountSeedTarget : AccountSeedTarget {
 
-  override fun isRegistered(): Boolean = SignalStore.account().isRegistered
+  override fun isRegistered(): Boolean = SignalStore.account.isRegistered
 
   override fun setAci(aci: String) {
-    SignalStore.account().setAci(ServiceId.ACI.parseOrThrow(aci))
+    SignalStore.account.setAci(ServiceId.ACI.parseOrThrow(aci))
   }
 
   override fun setPni(pni: String) {
-    SignalStore.account().setPni(ServiceId.PNI.parseOrThrow(pni))
+    SignalStore.account.setPni(ServiceId.PNI.parseOrThrow(pni))
   }
 
   override fun setE164(e164: String) {
-    SignalStore.account().setE164(e164)
+    SignalStore.account.setE164(e164)
   }
 
   override fun setServicePassword(password: String) {
-    SignalStore.account().setServicePassword(password)
+    SignalStore.account.setServicePassword(password)
   }
 
   override fun setDeviceId(deviceId: Int) {
-    SignalStore.account().deviceId = deviceId
+    SignalStore.account.deviceId = deviceId
   }
 
   override fun setRegistered(registered: Boolean) {
-    SignalStore.account().setRegistered(registered)
+    SignalStore.account.setRegistered(registered)
   }
 }

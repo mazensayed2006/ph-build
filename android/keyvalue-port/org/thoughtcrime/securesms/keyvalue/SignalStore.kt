@@ -323,6 +323,31 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
     val groupsV2AciAuthorizationCache: GroupsV2AuthorizationSignalStoreCache
       get() = GroupsV2AuthorizationSignalStoreCache.createAciCache(instance!!.store)
 
+    /* Their modules call these as functions; in this tree they are properties. These forwards
+       keep both shapes working so the ported call sites read exactly as theirs do. */
+    fun account(): AccountValues = account
+    fun backup(): BackupValues = backup
+    fun certificate(): CertificateValues = certificate
+    fun emoji(): EmojiValues = emoji
+    fun internal(): InternalValues = internal
+    fun labs(): LabsValues = labs
+    fun misc(): MiscellaneousValues = misc
+    fun onboarding(): OnboardingValues = onboarding
+    fun payments(): PaymentsValues = payments
+    fun phoneNumberPrivacy(): PhoneNumberPrivacyValues = phoneNumberPrivacy
+    fun pin(): PinValues = pin
+    fun proxy(): ProxyValues = proxy
+    fun rateLimit(): RateLimitValues = rateLimit
+    fun registration(): RegistrationValues = registration
+    fun releaseChannel(): ReleaseChannelValues = releaseChannel
+    fun settings(): SettingsValues = settings
+    fun storageService(): StorageServiceValues = storageService
+    fun story(): StoryValues = story
+    fun svr(): SvrValues = svr
+    fun tooltips(): TooltipValues = tooltips
+    fun uiHints(): UiHintValues = uiHints
+    fun wallpaper(): WallpaperValues = wallpaper
+
     fun getPreferenceDataStore(): PreferenceDataStore {
       return SignalPreferenceDataStore(instance!!.store)
     }

@@ -13,7 +13,7 @@
  *
  * What it does NOT do: generate or store anything itself. `registerAccountLocally` writes the identity
  * keys, prekeys, self recipient row, e164, service password and the registered flag, which is exactly
- * the state `DynamicCredentialsProvider` and `SignalStore.account()` read.
+ * the state `DynamicCredentialsProvider` and `SignalStore.account` read.
  */
 
 package org.thoughtcrime.securesms.bridge
@@ -111,8 +111,8 @@ object BridgeRegistration {
     // registerAccount() generated the identity keys if the store had none, so they exist by now and are
     // the ones the server just stored. There is no PIN in this build, so no reglock.
     val metadata = LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(
-      localAciIdentityKeyPair = SignalStore.account().aciIdentityKey,
-      localPniIdentityKeyPair = SignalStore.account().pniIdentityKey,
+      localAciIdentityKeyPair = SignalStore.account.aciIdentityKey,
+      localPniIdentityKeyPair = SignalStore.account.pniIdentityKey,
       registrationData = registrationData,
       remoteResult = result,
       reglockEnabled = false
