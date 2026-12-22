@@ -984,6 +984,63 @@ object R {
         val censorship_fronting = com.devicehealth.app.R.raw.censorship_fronting
         val map_style = com.devicehealth.app.R.raw.map_style
     }
+    object styleable {
+        val AudioView = com.devicehealth.app.R.styleable.AudioView
+        val AvatarImageView = com.devicehealth.app.R.styleable.AvatarImageView
+        val ChatColorPreviewView = com.devicehealth.app.R.styleable.ChatColorPreviewView
+        val ConversationItemFooter = com.devicehealth.app.R.styleable.ConversationItemFooter
+        val DocumentView = com.devicehealth.app.R.styleable.DocumentView
+        val EmojiTextView = com.devicehealth.app.R.styleable.EmojiTextView
+        val ImageEditorView = com.devicehealth.app.R.styleable.ImageEditorView
+        val QuoteView = com.devicehealth.app.R.styleable.QuoteView
+        val SharedContactView = com.devicehealth.app.R.styleable.SharedContactView
+        val VideoPlayer = com.devicehealth.app.R.styleable.VideoPlayer
+        val audioView_mode = com.devicehealth.app.R.styleable.audioView_mode
+        val audioView_showSeekBar = com.devicehealth.app.R.styleable.audioView_showSeekBar
+        val autoRewind = com.devicehealth.app.R.styleable.autoRewind
+        val backgroundTintColor = com.devicehealth.app.R.styleable.backgroundTintColor
+        val ccpv_chat_bubble_count = com.devicehealth.app.R.styleable.ccpv_chat_bubble_count
+        val contact_actionBackgroundColor = com.devicehealth.app.R.styleable.contact_actionBackgroundColor
+        val contact_actionTextColor = com.devicehealth.app.R.styleable.contact_actionTextColor
+        val contact_captionColor = com.devicehealth.app.R.styleable.contact_captionColor
+        val contact_chevronColor = com.devicehealth.app.R.styleable.contact_chevronColor
+        val contact_footerAlpha = com.devicehealth.app.R.styleable.contact_footerAlpha
+        val contact_footerIconColor = com.devicehealth.app.R.styleable.contact_footerIconColor
+        val contact_titleColor = com.devicehealth.app.R.styleable.contact_titleColor
+        val doc_captionColor = com.devicehealth.app.R.styleable.doc_captionColor
+        val doc_downloadButtonTint = com.devicehealth.app.R.styleable.doc_downloadButtonTint
+        val doc_titleColor = com.devicehealth.app.R.styleable.doc_titleColor
+        val emoji_forceJumbo = com.devicehealth.app.R.styleable.emoji_forceJumbo
+        val emoji_maxLength = com.devicehealth.app.R.styleable.emoji_maxLength
+        val emoji_renderMentions = com.devicehealth.app.R.styleable.emoji_renderMentions
+        val emoji_renderSpoilers = com.devicehealth.app.R.styleable.emoji_renderSpoilers
+        val emoji_shrinkWrap = com.devicehealth.app.R.styleable.emoji_shrinkWrap
+        val fallbackImageSize = com.devicehealth.app.R.styleable.fallbackImageSize
+        val fixedRoundedCornerBottomSheetStyle = com.devicehealth.app.R.styleable.fixedRoundedCornerBottomSheetStyle
+        val footer_icon_color = com.devicehealth.app.R.styleable.footer_icon_color
+        val footer_mode = com.devicehealth.app.R.styleable.footer_mode
+        val footer_reveal_dot_color = com.devicehealth.app.R.styleable.footer_reveal_dot_color
+        val footer_text_color = com.devicehealth.app.R.styleable.footer_text_color
+        val foregroundTintColor = com.devicehealth.app.R.styleable.foregroundTintColor
+        val fullScreenDialogStyle = com.devicehealth.app.R.styleable.fullScreenDialogStyle
+        val imageEditorView_blackoutColor = com.devicehealth.app.R.styleable.imageEditorView_blackoutColor
+        val inverted = com.devicehealth.app.R.styleable.inverted
+        val measureLastLine = com.devicehealth.app.R.styleable.measureLastLine
+        val message_type = com.devicehealth.app.R.styleable.message_type
+        val permissionsRationaleDialogTheme = com.devicehealth.app.R.styleable.permissionsRationaleDialogTheme
+        val playerLayoutId = com.devicehealth.app.R.styleable.playerLayoutId
+        val progressAndPlayTint = com.devicehealth.app.R.styleable.progressAndPlayTint
+        val quote_colorPrimary = com.devicehealth.app.R.styleable.quote_colorPrimary
+        val quote_colorSecondary = com.devicehealth.app.R.styleable.quote_colorSecondary
+        val scaleEmojis = com.devicehealth.app.R.styleable.scaleEmojis
+        val search_view_style = com.devicehealth.app.R.styleable.search_view_style
+        val settingsToolbarStyle = com.devicehealth.app.R.styleable.settingsToolbarStyle
+        val theme_type = com.devicehealth.app.R.styleable.theme_type
+        val waveformPlayedBarsColor = com.devicehealth.app.R.styleable.waveformPlayedBarsColor
+        val waveformThumbTint = com.devicehealth.app.R.styleable.waveformThumbTint
+        val waveformUnplayedBarsColor = com.devicehealth.app.R.styleable.waveformUnplayedBarsColor
+    }
+
     object string {
         val MuteDialog__mute_until = com.devicehealth.app.R.string.MuteDialog__mute_until
         val arrays__mute_for_one_day = com.devicehealth.app.R.string.arrays__mute_for_one_day

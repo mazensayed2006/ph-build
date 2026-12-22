@@ -1,6 +1,6 @@
 package org.thoughtcrime.securesms.util
 
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import androidx.tracing.Trace as AndroidTrace
 
 object SignalTrace {
