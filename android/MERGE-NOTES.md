@@ -500,3 +500,27 @@ destination too, and that is the one thing a later reader cannot recover from th
   `recipients.ui.sharablegrouplink.ShareableGroupLinkFragment`
 - `badges.self.overview.BadgesOverviewFragment`, `badges.self.featured.SelectFeaturedBadgeFragment`
 - `wallpaper.ChatWallpaperFragment`, `wallpaper.ChatWallpaperSelectionFragment`
+
+## The video transcoder is in the build, not parked
+
+`staged/video/` held the other half of `org.thoughtcrime.securesms.video`: the transcoder itself
+(`StreamingTranscoder`, `MediaConverter`, the track converters, the mp4 muxer, `SourceVideoRepository`,
+`MediaDataSourceMediaInput`, `Mp4FaststartPostProcessor`). The other half - `TranscodingConfig`,
+`TranscodingQuality`, `MediaInput`, `MediaInputFactory`, the videoconverter utils - was already wired
+through `editor-port`, because the editor needs the types.
+
+It cannot stay parked. `AttachmentCompressionJob` (jobs-port, in the build) constructs a
+`StreamingTranscoder` and an `Mp4FaststartPostProcessor`, and `DecryptableUriMediaInput` (bubble-port)
+constructs a `MediaDataSourceMediaInput`. Those are the outgoing attachment path, so leaving the
+implementation out means no attachment can be compressed at all - photos as well as video. The 30
+missing files now live in `video-transcode-port/` and are in `java.srcDirs`/`kotlin.srcDirs`.
+
+Note the split: 44 files in `staged/video`, 13 of them byte-identical to files already in the tree,
+so only 30 were added. `staged/video` is gone. `staged/editor/` (the photo editor) is still parked and
+is a separate decision.
+
+Also: `VideoConstants.kt` declared `package org.thoughtcrime.securesms.video.videoconverter.utils` while
+sitting at `video/VideoConstants.kt`. Identical file, wrong directory. Moved to the path its package
+names. `check-dup-classes.py` is what caught it, once the guards started reading `srcDirs` from
+`app/build.gradle` instead of a hardcoded list - a hardcoded list silently skips a newly wired layer,
+which is a false pass.
