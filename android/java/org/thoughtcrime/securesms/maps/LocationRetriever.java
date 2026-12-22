@@ -11,4 +11,19 @@ public class LocationRetriever {
   public LocationRetriever() { }
 
   public LocationRetriever(Object... args) { }
+
+  /** Theirs: where a fix lands. */
+  public interface Listener {
+    void onLocationReceived(android.location.Location location);
+  }
+
+  /** Theirs: what happens when no fix arrives. */
+  public interface FailureListener {
+    void onFailure();
+  }
+
+  public LocationRetriever(android.content.Context context,
+                           Object permissionAwareActivity,
+                           @androidx.annotation.NonNull Listener listener,
+                           @androidx.annotation.NonNull FailureListener failureListener) { }
 }

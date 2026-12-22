@@ -9,7 +9,12 @@ import androidx.fragment.app.FragmentManager;
  * first version, so this never opens; the type is here because PlacePickerActivity keeps a field
  * of it and a missing class stops the build.
  */
-public class SingleAddressBottomSheet {
+public class SingleAddressBottomSheet extends android.widget.FrameLayout {
+
+  public SingleAddressBottomSheet(android.content.Context context) { super(context); }
+
+  public SingleAddressBottomSheet(android.content.Context context, android.util.AttributeSet attrs) { super(context, attrs); }
+
 
   public void show(FragmentManager fragmentManager) {}
   public void dismiss() {}

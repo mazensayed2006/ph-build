@@ -130,11 +130,7 @@ public final class PlacePickerActivity extends AppCompatActivity {
       setMap(googleMap);
       if (DynamicTheme.isDarkTheme(this)) {
         try {
-          boolean success = googleMap.setMapStyle(MapStyleOptions.loadRawResourceStyle(this, R.raw.map_style));
-
-          if (!success) {
-            Log.e(TAG, "Style parsing failed.");
-          }
+          googleMap.setMapStyle(MapStyleOptions.loadRawResourceStyle(this, R.raw.map_style));
         } catch (Resources.NotFoundException e) {
           Log.e(TAG, "Can't find style. Error: ", e);
         }
