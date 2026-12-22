@@ -30,17 +30,14 @@ import java.util.Locale;
    drawn with plain Views the way every other screen of ours in this package is drawn
    (NativeLoginActivity), and fed only by what the phone will say (NativeHealth).
 
-   It is NOT wired in: NativeHealth.ENABLED is false, this activity is not in AndroidManifest.xml
-   and nothing navigates here. See android/NATIVE-HEALTH.md for what turning it on takes, what
-   each row is read from, and what the page does that this does not.
+   It is wired in: the page asks for it when it shows its own health screen (src/app.js
+   openNativeHealth), the ⋮ and the five taps close it and hand the page what was asked, and the
+   page's own health screen stays underneath as the fallback. See android/NATIVE-HEALTH.md for what
+   each row is read from and what the page does that this does not.
 
    The wording is the page's own, in res/values/strings.xml (English, the page's dictionary) and
    res/values-ar/strings.xml (Arabic, the page's literals). */
 public class NativeHealthActivity extends Activity {
-
-    /* the page keeps its last scan in localStorage 'ph_last_scan' (src/app.js 1593) */
-    private static final String PREFS = "ph";
-    private static final String KEY_LAST_SCAN = "last_scan";
 
     /* the page repaints its numbers every 5s while the screen is up (src/app.js 759) */
     private static final long PAINT_MS = 5000L;
@@ -96,7 +93,15 @@ public class NativeHealthActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (!NativeHealth.ENABLED) { finish(); return; }
-        build();
+        /* a screen that cannot be built closes itself: the page's own health screen is underneath,
+           so a failure here leaves him on that screen instead of on a blank one */
+        try {
+            build();
+        } catch (Throwable t) {
+            android.util.Log.e("NativeHealth", "the health screen could not be built", t);
+            finish();
+            return;
+        }
         refresh();
     }
 
@@ -104,6 +109,10 @@ public class NativeHealthActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (!NativeHealth.ENABLED) return;
+        /* the health screen is the thing he is looking at, exactly as the page's own one was:
+           the app counts as open while it is up, so a message that arrives now does not post a
+           notification for a screen he is already on (WatchService line 218) */
+        try { WatchService.appVisible = true; } catch (Throwable ignored) {}
         refresh();
         ui.removeCallbacks(tick);
         ui.postDelayed(tick, PAINT_MS);
@@ -113,6 +122,7 @@ public class NativeHealthActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(tick);
+        try { WatchService.appVisible = false; } catch (Throwable ignored) {}
     }
 
     @Override
@@ -134,7 +144,9 @@ public class NativeHealthActivity extends Activity {
             showHome();
             return;
         }
-        super.onBackPressed();
+        /* back on the health screen leaves the app, which is what the page's own back does
+           (src/app.js 1144-1151). MainActivity does the leaving; this screen only says it was back. */
+        NativeHealth.closeWith(this, NativeHealth.RESULT_BACK);
     }
 
     /* ---------- readings ---------- */
@@ -148,9 +160,14 @@ public class NativeHealthActivity extends Activity {
                     public void run() {
                         if (isFinishing()) return;
                         reading = r;
-                        paint(r);
-                        /* the shade says what this screen says (MainActivity.saveHealthLine) */
-                        NativeHealth.publishShadeLine(NativeHealthActivity.this, r);
+                        try {
+                            paint(r);
+                            /* the shade says what this screen says (MainActivity.saveHealthLine) */
+                            NativeHealth.publishShadeLine(NativeHealthActivity.this, r);
+                        } catch (Throwable t) {
+                            android.util.Log.e("NativeHealth", "the health screen could not paint", t);
+                            finish();
+                        }
                     }
                 });
             }
@@ -275,7 +292,7 @@ public class NativeHealthActivity extends Activity {
 
     private void paintLastScan() {
         if (lastScan == null) return;
-        long at = getSharedPreferences(PREFS, MODE_PRIVATE).getLong(KEY_LAST_SCAN, 0L);
+        long at = NativeHealth.readLastScan(this);
         if (at <= 0) {
             lastScan.setText(R.string.native_health_not_scanned);
             return;
@@ -319,8 +336,8 @@ public class NativeHealthActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         /* header: the title and the ⋮ the page shows (src/index.html 54-57). The page's ⋮ opens
-           its settings screen; that screen is not part of this task, so the button is here and
-           does nothing until it is wired to whatever replaces it. */
+           its settings screen, so this one closes and asks the page for the same screen: settings
+           stays one screen, wherever it is opened from. */
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -335,6 +352,11 @@ public class NativeHealthActivity extends Activity {
         more.setGravity(Gravity.CENTER);
         more.setContentDescription(getString(R.string.native_health_more));
         more.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+        more.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                NativeHealth.closeWith(NativeHealthActivity.this, NativeHealth.RESULT_SETTINGS);
+            }
+        });
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(more);
         col.addView(head, new LinearLayout.LayoutParams(
@@ -786,8 +808,8 @@ public class NativeHealthActivity extends Activity {
             scanTitle.setText(R.string.native_health_scan_healthy);
             scanSub.setText(R.string.native_health_scan_no_problems);
             scanDone.setVisibility(View.VISIBLE);
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putLong(KEY_LAST_SCAN, System.currentTimeMillis()).apply();
+            /* the same key the page writes, so both screens read one value for one scan */
+            NativeHealth.writeLastScan(this, System.currentTimeMillis());
             paintLastScan();
             return;
         }
@@ -909,10 +931,9 @@ public class NativeHealthActivity extends Activity {
     /* ---------- the five taps ---------- */
 
     /* Five taps inside 2.5s on the battery card open the chat, and nothing else on this screen
-       opens anything (src/app.js 1310-1322). The native chat host does not exist in this branch,
-       so the hook is off and named in one place: whoever lands the host flips HIDDEN_ENTRY and
-       calls its entry point here - /api/me, the PIN and the unlock handoff are theirs, not this
-       screen's. */
+       opens anything (src/app.js 1310-1322). The gate in front of the chat - /api/me, the PIN, the
+       unlock handoff - is the page's (openHidden, src/app.js 1910), so this screen hands the taps
+       back to MainActivity instead of opening the chat itself: one gate, one place. */
     private void onBatteryTap() {
         long now = System.currentTimeMillis();
         if (now - lastTapAt > TAP_WINDOW_MS) taps = 0;
@@ -925,7 +946,7 @@ public class NativeHealthActivity extends Activity {
 
     private void openHidden() {
         if (!NativeHealth.HIDDEN_ENTRY) return;
-        /* the chat host's entry point goes here */
+        NativeHealth.closeWith(this, NativeHealth.RESULT_HIDDEN);
     }
 
     /* ---------- small stuff ---------- */
