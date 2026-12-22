@@ -25,6 +25,9 @@ const b = await call(worker, h, '/api/register', {body: {username: 'friend', pas
 ok(a.status === 200 && a.data && a.data.token, 'first account registers');
 ok(b.status === 200 && b.data && b.data.token, 'second account registers');
 
+/* the two are paired before anything is sent: an account with no pairing has no one to send to */
+await call(worker, h, '/api/manage/peer/pair', {token: a.data.token, body: {confirm: 'PAIR', username: 'friend'}});
+
 /* a sign-in, and how long the password hash takes on this machine */
 h.reset();
 const login = await call(worker, h, '/api/login', {body: {username: 'mazen', password: 'correct horse 1'}});

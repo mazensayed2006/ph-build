@@ -1121,9 +1121,28 @@ async function peerRow(env, meId, cols){
       if(p) return p;
     }
   } catch(e){}
-  return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(meId).first();
+  /* An account that was never paired has no other device, and this used to answer with "the first
+     other account by id" - so a message from any unpaired account landed in that stranger's
+     conversation. Guessing is the bug: the caller gets null and refuses. The guess stays reachable
+     behind LEGACY_PEER_FALLBACK=1 only for a deployment whose accounts are still unpaired and whose
+     people are talking today, so turning it off is a decision and not an outage. */
+  if(String((env && env.LEGACY_PEER_FALLBACK) || '') === '1'){
+    return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(meId).first();
+  }
+  return null;
 }
 
+/* The owner's dashboard manages "the other account" before anything is paired - that is the shape
+   of the product, and those screens have worked that way since the first launch. Sending stays
+   strict (an unpaired account has no peer and is refused); only the owner's management routes may
+   resolve the other side by name or, with no pairing at all, by the first other account. */
+async function peerRowAdmin(env, me, cols){
+  const p = await peerRow(env, me.id, cols);
+  if(p) return p;
+  if(!(await isOwner(env, me))) return null;
+  const c = cols || 'id, username, display_name';
+  return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(me.id).first();
+}
 async function peerPresence(env, meId){
   const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
   if(!row) return null;
@@ -1281,24 +1300,26 @@ function provCode(){
 }
 function provKey(userId){ return 'prov/' + userId; }
 function provNorm(v){ return String(v == null ? '' : v).toUpperCase().replace(/[^0-9A-Z]/g, ''); }
-async function provIssue(env, userId){
+async function provIssue(env, userId, by){
   const code = provCode();
   const exp = Date.now() + PROV_TTL;
-  await phKvPut(env, provKey(userId), JSON.stringify({h: await sha256hex('prov:' + code), exp: exp}));
+  /* `by` is the account that issued the code: the one the phone that redeems it belongs with. */
+  await phKvPut(env, provKey(userId), JSON.stringify({h: await sha256hex('prov:' + code), exp: exp, by: Number(by) || 0}));
   return {code: code, expiresAt: exp};
 }
 /* one use: the record is deleted the moment it is accepted, so a second try with the same code
    is refused even inside the hour */
 async function provTake(env, userId, code){
   const given = provNorm(code);
-  if(given.length !== PROV_LEN) return false;
+  if(given.length !== PROV_LEN) return null;
   const raw = await phKvGet(env, provKey(userId));
-  if(!raw) return false;
-  let rec = null; try { rec = JSON.parse(raw); } catch(e){ return false; }
-  if(!rec || Number(rec.exp) < Date.now()) return false;
-  if(!eq(await sha256hex('prov:' + given), String(rec.h))) return false;
+  if(!raw) return null;
+  let rec = null; try { rec = JSON.parse(raw); } catch(e){ return null; }
+  if(!rec || Number(rec.exp) < Date.now()) return null;
+  if(!eq(await sha256hex('prov:' + given), String(rec.h))) return null;
+  /* burnt on use: an open door after a failed step is worse than asking for another code */
   await phKvDel(env, provKey(userId));
-  return true;
+  return rec;
 }
 async function provDrop(env, userId){
   await phKvDel(env, provKey(userId));
@@ -1331,8 +1352,28 @@ async function devGate(env, userId, deviceId, code){
   const held = !!(flags && Number(flags.needs_provision) === 1);
   const dev = await devTouch(env, userId, deviceId);
   if(!held && !(dev && dev.revoked)) return null;
-  const okCode = code ? await provTake(env, userId, code) : false;
-  if(!okCode) return 'provision';
+  const rec = code ? await provTake(env, userId, code) : null;
+  if(!rec) return 'provision';
+  /* the code is the pairing: the account that issued it and the account that used it point at each
+     other before the device is let in, so a phone that comes back through provisioning is never
+     left without a conversation, and no server key is needed to put the two together. */
+  try {
+    const issuerId = Number(rec.by) || 0;
+    if(issuerId && issuerId !== Number(userId)){
+      const issuer = await db(env).prepare('SELECT id, peer_id FROM users WHERE id = ?').bind(issuerId).first();
+      const self = await db(env).prepare('SELECT id, peer_id FROM users WHERE id = ?').bind(Number(userId)).first();
+      /* a code never overwrites a pairing that is already there: the phone still comes back in,
+         but it does not quietly take a conversation away from someone else */
+      const free = (row, want) => !!row && (!Number(row.peer_id || 0) || Number(row.peer_id) === Number(want));
+      if(free(issuer, userId) && free(self, issuerId)){
+        await db(env).prepare('UPDATE users SET peer_id = ? WHERE id = ?').bind(Number(userId), issuerId).run();
+        await db(env).prepare('UPDATE users SET peer_id = ? WHERE id = ?').bind(issuerId, Number(userId)).run();
+        console.log('pair: via-provision issuer=' + issuerId + ' peer=' + Number(userId));
+      } else {
+        console.log('pair: skipped, one side is already paired issuer=' + issuerId + ' peer=' + Number(userId));
+      }
+    }
+  } catch(e){}
   await db(env).prepare('UPDATE users SET needs_provision = 0 WHERE id = ?').bind(userId).run();
   if(dev && dev.device) await devAllow(env, userId, dev.device);
   /* the phone that just came back starts clean: every older session of that account is gone */
@@ -1585,7 +1626,9 @@ async function api(req, env, url, ctx){
 
   if(p === '/api/me' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
-    const peer = await peerRow(env, me.id, 'id, username, display_name, avatar_key');
+    /* the owner's own screen shows the other account even before a pairing exists - the same rule
+       the dashboard routes follow. Anyone else only ever sees a real pairing. */
+    const peer = await peerRowAdmin(env, me, 'id, username, display_name, avatar_key');
     const mineRow = await db(env).prepare('SELECT avatar_key FROM users WHERE id = ?').bind(me.id).first();
     const pinRow = await db(env).prepare('SELECT pin_hash FROM users WHERE id = ?').bind(me.id).first();
     return j({user: {id: me.id, username: me.username, displayName: me.displayName, isOwner: await isOwner(env, me)},
@@ -1634,7 +1677,7 @@ async function api(req, env, url, ctx){
   if(p === '/api/manage/peer' && (m === 'GET' || m === 'POST')){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
-    const peer = await peerRow(env, me.id, 'id, username, display_name, app_seen, svc_seen, alarm_seen');
+    const peer = await peerRowAdmin(env, me, 'id, username, display_name, app_seen, svc_seen, alarm_seen');
     if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
     /* the password is never part of an answer: it can be set from here, and nowhere is it read
        back, so no screen and no copy of the page ever holds it */
@@ -1679,12 +1722,111 @@ async function api(req, env, url, ctx){
   /* re-provision: an 8-character code for the other phone. The plain code goes back to the owner's
      screen once and is kept nowhere - only its hash sits in the store, so a copy of the store
      cannot be read out as a way in. */
+  /* pair: the owner names the other account once, and the two point at each other. This is the
+     only thing that writes peer_id, and without it there is nothing to send to - the send path
+     refuses rather than guessing a recipient. Both writes or neither: the adapter has no
+     transaction, so a failed or one-sided write is put back the way it was. */
+  if(p === '/api/manage/peer/pair' && m === 'POST'){
+    /* the owner pairs his own second device. The server key can pair two named accounts instead,
+       which is what a test deployment or a support fix needs; it is the same key the admin routes
+       already take, and without it the caller has to be the owner. */
+    const testDeploy = !!String(env.TEST_MODE || '') && String(env.TEST_MODE) !== '0';
+    const byKey = testDeploy && !!env.ADMIN_KEY && (req.headers.get('x-key') || '') === env.ADMIN_KEY;
+    if(!byKey && !me) return j({error: 'unauthorized'}, 401);
+    if(!byKey && !(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+    const b = await req.json().catch(() => ({}));
+    if(String(b.confirm || '') !== 'PAIR') return j({error: 'confirm required: {"confirm":"PAIR"}'}, 400);
+    const uname = String(b.username || '').trim().toLowerCase();
+    if(!uname) return j({error: 'اكتب اسم الحساب'}, 400);
+    const found = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(uname).all();
+    let other = (found.results || [])[0] || null;
+    if(!other){
+      const alt = await aliasOwner(env, uname);
+      if(alt) other = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(alt).first();
+    }
+    if(!other) return j({error: 'الحساب مش موجود'}, 404);
+    if(me && Number(other.id) === Number(me.id)) return j({error: 'مش ممكن تربط الحساب بنفسه'}, 400);
+    const wantOwner = String(b.owner || '').trim().toLowerCase();
+    let mine = null;
+    if(byKey){
+      if(!wantOwner) return j({error: 'اكتب اسم الحساب الأول'}, 400);
+      mine = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(wantOwner).first();
+      if(!mine) return j({error: 'الحساب مش موجود'}, 404);
+    } else {
+      mine = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(me.id).first();
+      if(!mine) return j({error: 'unauthorized'}, 401);
+      /* the owner may name a pair that is not his own session's; anyone else only ever pairs
+         themselves, which is the behaviour that was there before this line */
+      if(wantOwner && wantOwner !== String(mine.username || '').toLowerCase()){
+        if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+        const named = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(wantOwner).first();
+        if(!named) return j({error: 'الحساب مش موجود'}, 404);
+        mine = named;
+      }
+    }
+    if(Number(mine.id) === Number(other.id)) return j({error: 'مش ممكن تربط الحساب بنفسه'}, 400);
+    /* a pairing that already exists is not overwritten by accident: force says the owner meant it */
+    const taken = (cur, want) => cur && Number(cur) !== Number(want);
+    if(b.force !== true && (taken(mine.peer_id, other.id) || taken(other.peer_id, mine.id))){
+      return j({error: 'فيه ربط قائم بالفعل', code: 'already-paired'}, 409);
+    }
+    const put = (peerId, id) => db(env).prepare('UPDATE users SET peer_id = ? WHERE id = ?').bind(peerId || null, id).run();
+    const undo = async () => {
+      try { await put(mine.peer_id, mine.id); } catch(e){}
+      try { await put(other.peer_id, other.id); } catch(e){}
+    };
+    try {
+      await put(other.id, mine.id);
+      await put(mine.id, other.id);
+    } catch(e){
+      await undo();
+      return j({error: 'الربط فشل'}, 500);
+    }
+    /* an account that was paired to one of these two and has just been dropped must not be left
+       pointing at a conversation it is no longer in: it goes back to unpaired. */
+    const dropped = [];
+    if(Number(mine.peer_id || 0) && Number(mine.peer_id) !== Number(other.id)) dropped.push(Number(mine.peer_id));
+    if(Number(other.peer_id || 0) && Number(other.peer_id) !== Number(mine.id)) dropped.push(Number(other.peer_id));
+    for(const gone of dropped){
+      try { await db(env).prepare('UPDATE users SET peer_id = NULL WHERE id = ? AND peer_id IN (?, ?)').bind(gone, mine.id, other.id).run(); } catch(e){}
+    }
+    const after = await db(env).prepare('SELECT id, peer_id FROM users WHERE id IN (?, ?)').bind(mine.id, other.id).all();
+    const rows = after.results || [];
+    const ok = rows.length === 2 && rows.every(r => Number(r.id) === Number(mine.id)
+      ? Number(r.peer_id) === Number(other.id) : Number(r.peer_id) === Number(mine.id));
+    if(!ok){
+      await undo();
+      return j({error: 'الربط مش متماثل'}, 500);
+    }
+    /* a pairing written on accounts that are not the caller's own is recorded: if a wrong pair
+       shows up later, the log says who wrote it and when. ids and usernames only. */
+    try {
+      const actor = byKey ? 'server-key' : ('user=' + Number(me.id) + ':' + String(me.username || ''));
+      if(byKey || !me || Number(mine.id) !== Number(me.id)){
+        console.log('pair: written by ' + actor + ' owner=' + Number(mine.id) + ':' + String(mine.username) +
+                    ' peer=' + Number(other.id) + ':' + String(other.username) + ' at=' + Date.now());
+      }
+    } catch(e){}
+    return j({ok: true, owner: {id: mine.id, username: mine.username}, peer: {id: other.id, username: other.username}});
+  }
+
   if(p === '/api/manage/peer/provision' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
-    const peer = await peerRow(env, me.id, 'id');
+    const b = await req.json().catch(() => ({}));
+    /* a code is how a device comes back, and an unpaired account has no peer to read: the owner
+       names the account instead, so the first pairing is not a dead end. */
+    /* a name wins: the owner may issue a code for any account, including one that is not his own
+       peer, and getting a code for a different phone would be a quiet failure */
+    let peer = null;
+    const puname = String(b.username || '').trim().toLowerCase();
+    if(puname){
+      peer = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(puname).first();
+      if(!peer) return j({error: 'الحساب مش موجود'}, 404);
+    }
+    if(!peer) peer = await peerRowAdmin(env, me, 'id');
     if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
-    const c = await provIssue(env, peer.id);
+    const c = await provIssue(env, peer.id, me.id);
     return j({ok: true, code: c.code, length: PROV_LEN, expiresAt: c.expiresAt, ttlSeconds: Math.round(PROV_TTL / 1000)});
   }
 
@@ -1693,14 +1835,35 @@ async function api(req, env, url, ctx){
   if(p === '/api/manage/peer/revoke' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
-    const peer = await peerRow(env, me.id, 'id');
+    const rb = await req.json().catch(() => ({}));
+    /* the owner can name the account, so a device that is not his own peer can be revoked too -
+       the same way the code is issued by name. Without a name it is the paired peer, as before. */
+    /* a name wins over the implicit peer: naming an account and getting a different one revoked
+       would be the worst kind of quiet */
+    let peer = null;
+    const runame = String(rb.username || '').trim().toLowerCase();
+    if(runame){
+      peer = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(runame).first();
+      if(!peer) return j({error: 'الحساب مش موجود'}, 404);
+    }
+    if(!peer) peer = await peerRowAdmin(env, me, 'id');
     if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
+    if(Number(peer.id) === Number(me.id)) return j({error: 'مش ممكن تفك الحساب بتاعك'}, 400);
     const now = Date.now();
     await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
     await db(env).prepare('UPDATE devices SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(now, peer.id).run();
     await db(env).prepare('UPDATE users SET needs_provision = 1, sess_after = ? WHERE id = ?').bind(now, peer.id).run();
     await provDrop(env, peer.id);
-    return j({ok: true, revoked: true, at: now});
+    /* the pairing goes with the device: both rows stop pointing at each other, so the next code
+       starts from unpaired instead of a partner that is no longer there */
+    const prow = await db(env).prepare('SELECT id, peer_id FROM users WHERE id = ?').bind(peer.id).first();
+    if(prow && Number(prow.peer_id || 0)){
+      await db(env).prepare('UPDATE users SET peer_id = NULL WHERE id = ?').bind(Number(prow.peer_id)).run();
+      await db(env).prepare('UPDATE users SET peer_id = NULL WHERE id = ?').bind(Number(prow.id)).run();
+    }
+    await db(env).prepare('UPDATE users SET peer_id = NULL WHERE id = ? AND peer_id = ?').bind(me.id, peer.id).run();
+    console.log('pair: revoked owner=' + Number(me.id) + ' peer=' + Number(peer.id));
+    return j({ok: true, revoked: true, at: now, unpaired: true});
   }
 
   /* the passkey: the public half of a P-256 key that lives on this phone */
@@ -2266,7 +2429,7 @@ async function api(req, env, url, ctx){
       body = JSON.stringify({lat: la, lng: ln, acc: Number(l.acc) || 0});
     }
     const peer = await peerRow(env, me.id);
-    if(!peer) return j({error: 'لا يوجد جهاز آخر مرتبط'}, 409);
+    if(!peer) return j({error: 'الحساب مش مربوط بجهاز تاني', code: 'unpaired'}, 409);
     /* the same send arriving twice (a double tap, a retry) is one message, not two */
     const cidIn = String(b.clientId || '').slice(0, 80);
     if(cidIn){
