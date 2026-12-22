@@ -12,6 +12,7 @@ package org.thoughtcrime.securesms.video
 
 import org.thoughtcrime.securesms.video.TranscodingConfig.QualityTier
 import org.thoughtcrime.securesms.video.TranscodingConfig.getQualityTier
+import org.thoughtcrime.securesms.video.SourceVideoLimits
 import org.thoughtcrime.securesms.video.videoconverter.utils.VideoConstants
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -32,6 +33,22 @@ class TranscodingQuality private constructor(
       return ((sizeBytes * 8) / (durationMs / 1000.0)).toInt()
     }
 
+    /**
+     * Their testing entry point: the caller states the rates it wants, nothing is chosen. The codec
+     * and the short edge are part of their signature and of nothing this reduced form carries - this
+     * app has no transcoder, so the two rates are the whole of a quality here.
+     */
+    @JvmStatic
+    fun createManuallyForTesting(
+      @Suppress("UNUSED_PARAMETER") codec: String,
+      @Suppress("UNUSED_PARAMETER") shortEdge: Int,
+      videoBitRate: Int,
+      audioBitRate: Int,
+      durationMs: Long
+    ): TranscodingQuality {
+      return TranscodingQuality(videoBitRate, audioBitRate, durationMs)
+    }
+
     @JvmStatic
     fun createFromQualityTiers(transcodingConfig: List<QualityTier>, durationMs: Long): TranscodingQuality {
       val config = getQualityTier(transcodingConfig, durationMs.milliseconds)
@@ -41,6 +58,17 @@ class TranscodingQuality private constructor(
         durationMs = durationMs
       )
     }
+  }
+
+  /**
+   * The same quality, no higher than what the source can actually give. Their file caps resolution
+   * and both rates; this reduced form carries no codec or short edge, so the two rates are what can
+   * be capped - and nothing here encodes, because this app has no transcoder.
+   */
+  fun cappedTo(limits: SourceVideoLimits): TranscodingQuality {
+    val video = limits.videoBitRate?.let { minOf(targetVideoBitRate, it) } ?: targetVideoBitRate
+    val audio = limits.audioBitRate?.let { minOf(targetAudioBitRate, it) } ?: targetAudioBitRate
+    return TranscodingQuality(video, audio, durationMs)
   }
 
   val targetTotalBitRate = targetVideoBitRate + targetAudioBitRate

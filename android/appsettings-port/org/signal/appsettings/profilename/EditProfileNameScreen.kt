@@ -40,6 +40,15 @@ import org.signal.core.ui.compose.TextFields
 import org.signal.core.ui.compose.requestFocusWhenReady
 import org.signal.emoji.EmojiTextField
 
+/**
+ * The autofill hints for the two halves of a name, by their wire value. Their constants are
+ * `androidx.autofill.HintConstants.AUTOFILL_HINT_PERSON_NAME_GIVEN` and `..._FAMILY`, which this app
+ * does not carry as a dependency, and `android.view.View` has no such constants; [EmojiTextField]
+ * takes the hint as the string the autofill framework matches on, so the values live here.
+ */
+private const val AUTOFILL_HINT_PERSON_NAME_GIVEN = "personGivenName"
+private const val AUTOFILL_HINT_PERSON_NAME_FAMILY = "personFamilyName"
+
 @VisibleForTesting
 object EditProfileNameTestTags {
   const val SCROLLER = "scroller"
@@ -95,9 +104,7 @@ fun EditProfileNameScreen(
           label = stringResource(R.string.EditProfileNameFragment_first_name),
           enabled = !state.saving,
           imeAction = ImeAction.Next,
-          /* the platform constants these name do not exist in every compileSdk; the strings are
-             what autofill matches on, and they are the ones androidx.autofill.AutofillHints uses */
-          autofillHint = "personGivenName",
+          autofillHint = AUTOFILL_HINT_PERSON_NAME_GIVEN,
           onValueChange = { onEvent(EditProfileNameEvent.GivenNameChanged(it)) },
           onImeAction = null,
           focusRequester = focusRequester,
@@ -111,7 +118,7 @@ fun EditProfileNameScreen(
           label = stringResource(R.string.EditProfileNameFragment_last_name_optional),
           enabled = !state.saving,
           imeAction = ImeAction.Done,
-          autofillHint = "personFamilyName",
+          autofillHint = AUTOFILL_HINT_PERSON_NAME_FAMILY,
           onValueChange = { onEvent(EditProfileNameEvent.FamilyNameChanged(it)) },
           onImeAction = { if (state.canSave) onEvent(EditProfileNameEvent.SaveClicked) },
           modifier = Modifier.testTag(EditProfileNameTestTags.FAMILY_NAME_INPUT)

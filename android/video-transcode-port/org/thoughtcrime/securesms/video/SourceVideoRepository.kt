@@ -38,7 +38,7 @@ object SourceVideoRepository {
         videoTrackBitRate = videoFormat?.positiveInt(MediaFormat.KEY_BIT_RATE),
         audioTrackBitRate = audioFormat?.positiveInt(MediaFormat.KEY_BIT_RATE),
         hasAudioTrack = audioFormat != null,
-        totalBitRate = TranscodingQuality.bitRate(sizeBytes, durationMs)
+        totalBitRate = bitsPerSecond(sizeBytes, durationMs)
       )
     } catch (e: IOException) {
       Log.w(TAG, "Unable to read source video properties", e)
@@ -63,6 +63,20 @@ object SourceVideoRepository {
       videoBitRate = videoTrackBitRate ?: estimatedVideoBitRate,
       audioBitRate = if (hasAudioTrack) audioTrackBitRate else 0
     )
+  }
+
+  /**
+   * The source's total bit rate, in bits per second, from its size and duration. Their
+   * TranscodingQuality answered this with a `bitRate(byteCount, durationMs)`; the reduced one this
+   * app carries does not, so the same arithmetic lives here. Zero when the duration is unknown,
+   * which leaves [createLimits] with no estimate to work from.
+   */
+  private fun bitsPerSecond(byteCount: Long, durationMs: Long): Int {
+    if (durationMs <= 0) {
+      return 0
+    }
+
+    return ((byteCount * 8) / (durationMs / 1000.0)).toInt()
   }
 
   private fun MediaFormat.positiveInt(key: String): Int? {

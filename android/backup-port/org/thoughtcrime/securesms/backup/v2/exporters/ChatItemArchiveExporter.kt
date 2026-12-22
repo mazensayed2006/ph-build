@@ -1086,6 +1086,17 @@ private fun BackupMessageRecord.toRemoteContactMessage(reactionRecords: List<Rea
   )
 }
 
+private fun Contact.Name.toRemote(): ContactAttachment.Name {
+  return ContactAttachment.Name(
+    givenName = this.givenName ?: "",
+    familyName = this.familyName ?: "",
+    prefix = this.prefix ?: "",
+    suffix = this.suffix ?: "",
+    middleName = this.middleName ?: "",
+    nickname = this.nickname ?: ""
+  )
+}
+
 private fun Contact.SignalNickname?.toRemote(): ContactAttachment.SignalNickname? {
   if (this == null || this.isEmpty) {
     return null
