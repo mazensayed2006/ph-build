@@ -959,10 +959,12 @@ function ensureSchema(env){
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_dev_one ON devices (user_id, device_id)',
     'CREATE TABLE IF NOT EXISTS passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, spki TEXT NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER)',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_user ON passkeys (user_id)',
-    /* the bridge identity link (docs/bridge-identity-contract.md §1). The bridge worker creates the
-       same table from schema-bridge.sql; this copy exists so the app-facing read and revoke routes
-       work on a database the api worker reaches first. Nothing here inserts a link: a link needs the
-       bridge account's password, and only the phone holds it. */
+    /* the bridge identity link (docs/bridge-identity-contract.md §1). These five statements are for
+       a deployment where the api worker is the only database in play - a standby, or the tests -
+       NOT for the production split, where bridge_links lives in Turso and the bridge worker creates
+       it there. Authorization never reads this copy: the bridge reads the link from Turso, and the
+       api-facing routes here reach the same Turso rows through bridgeDb(). Nothing in this file
+       inserts a link: a link needs the bridge account's password, and only the phone holds it. */
     'CREATE TABLE IF NOT EXISTS bridge_links (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, account_id INTEGER NOT NULL REFERENCES bridge_accounts(id), device_id INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT \'active\', created_at INTEGER NOT NULL, created_via TEXT NOT NULL DEFAULT \'app-bearer\', last_verified_at INTEGER, revoked_at INTEGER, revoked_reason TEXT)',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = \'active\'',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = \'active\'',
@@ -2936,9 +2938,11 @@ async function api(req, env, url, ctx){
  *     registration session* for that number, sent as `Authorization: Bearer <session id>`
  *     (a row in bridge_registration_sessions with verified = 1).
  *
- * Both account tables live in the same database the bridge writes (same TURSO_URL/TURSO_TOKEN), so
- * these routes read them directly instead of asking the bridge worker. Nothing here writes to a
- * bridge table.
+ * Both account tables live in the bridge's own database (Turso), not in this worker's D1: sessions
+ * and users are here, bridge_accounts and bridge_registration_sessions are there. These routes read
+ * them through bridgeDb(env), never through db() - db() is D1-first, and reading a bridge table
+ * through it either throws (no such table) or, worse, authenticates against a stale copy. Nothing
+ * here writes to a bridge table.
  */
 
 const REC_PURPOSES = [1, 2, 3];        /* SELF, OWNER_ESCROW, TEMP_PROVISION */
@@ -2979,7 +2983,7 @@ async function recBasicAccount(req, env){
   const pass = decoded.slice(cut + 1);
   if(!user || !pass) return null;
   const base = user.split('.')[0];
-  const row = await db(env).prepare('SELECT id, e164, aci, pni, password FROM bridge_accounts WHERE aci = ? OR pni = ? OR e164 = ? LIMIT 1')
+  const row = await bridgeDb(env).prepare('SELECT id, e164, aci, pni, password FROM bridge_accounts WHERE aci = ? OR pni = ? OR e164 = ? LIMIT 1')
     .bind(base, base, base).first();
   if(!row) return null;
   if(!recSameText(String(row.password), pass)) return null;
@@ -2994,7 +2998,7 @@ async function recSessionAny(req, env){
   const h = req.headers.get('Authorization') || '';
   const m = /^Bearer\s+([A-Za-z0-9-]{8,64})$/i.exec(h);
   if(!m) return null;
-  const row = await db(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
+  const row = await bridgeDb(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
     .bind(m[1]).first();
   if(!row) return null;
   if(!Number(row.verified)) return null;
@@ -3226,7 +3230,7 @@ async function recoveryApi(req, env, url){
     if(!aci) return j({error: 'aci required'}, 400);
 
     /* the session is for a number, and the number has to be the one this aci belongs to */
-    const acc = await db(env).prepare('SELECT e164 FROM bridge_accounts WHERE aci = ? LIMIT 1').bind(aci).first();
+    const acc = await bridgeDb(env).prepare('SELECT e164 FROM bridge_accounts WHERE aci = ? LIMIT 1').bind(aci).first();
     if(!acc) return j({error: 'no such account'}, 404);
     const session = await recVerifiedSession(req, env, acc.e164);
     if(!session) return j({error: 'unauthorized'}, 401);
@@ -3264,7 +3268,7 @@ async function recoveryApi(req, env, url){
     if(!item || !item.envelope) return new Response(null, {status: 204});
     if(!item.expiresAt || item.expiresAt <= Date.now()) return new Response(null, {status: 204});
 
-    const acc = await db(env).prepare('SELECT aci FROM bridge_accounts WHERE e164 = ? LIMIT 1').bind(e164).first();
+    const acc = await bridgeDb(env).prepare('SELECT aci FROM bridge_accounts WHERE e164 = ? LIMIT 1').bind(e164).first();
     if(!acc) return j({error: 'no such account'}, 404);
 
     return j({aci: String(acc.aci), envelope: item.envelope, expiresAt: item.expiresAt});

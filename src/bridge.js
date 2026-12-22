@@ -369,6 +369,7 @@ async function registration(req, env) {
      session. Nothing is deleted; the account keeps its keys, devices and envelopes. */
   if (reregistration) {
     try {
+      await ensureLinks(env);
       await q(env, "UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE account_id = ? AND state = 'active'", [now(), 'reregistration', acc.id]);
     } catch (e) {
       if (!/no such table/i.test(String(e && e.message || ''))) throw e;
@@ -483,9 +484,42 @@ async function appRow(env, sql, args) {
 /* a link read that survives a database the migration has not reached yet: a missing table means
    "nothing is linked", which is exactly what the old worker answered, so whoami keeps working
    through a deploy that lands the worker before the migration. */
+/* ---------- the link table creates itself ----------
+   Nobody can be asked to run a migration by hand: the deployer has no Turso token, and a bridge
+   whose first request 500s because a table is missing is worse than one that creates it. This is
+   the same pattern the passkey module uses (bridge/webauthn.mjs ensureSchema): CREATE ... IF NOT
+   EXISTS on first use, cached per isolate, retried on the next request if it failed.
+
+   It is additive only. IF NOT EXISTS means an existing table is left exactly as it is - no drop, no
+   column change, no data touched - so a database that already has bridge_links from the migration
+   file (migrations/2026-12-22-bridge-links.sql, kept as the reference DDL) takes the same path. */
+const LINK_SCHEMA = [
+  'CREATE TABLE IF NOT EXISTS bridge_links (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, account_id INTEGER NOT NULL REFERENCES bridge_accounts(id), device_id INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT \'active\', created_at INTEGER NOT NULL, created_via TEXT NOT NULL DEFAULT \'app-bearer\', last_verified_at INTEGER, revoked_at INTEGER, revoked_reason TEXT)',
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = 'active'",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = 'active'",
+  'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
+  'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)'
+];
+
+async function ensureLinks(env) {
+  if (!env) return false;
+  if (env.__links) return env.__links;
+  env.__links = (async () => {
+    for (const stmt of LINK_SCHEMA) await q(env, stmt, []);
+    return true;
+  })().catch(() => { env.__links = null; return false; });
+  return env.__links;
+}
+
+/* a link read that survives a database the table has not reached yet: the first read creates it, and
+   a database whose bridge_links has a shape this code does not recognise answers "nothing is
+   linked" rather than 500. A whoami that 500s takes the whole native chat down; "no peer" keeps it
+   closed, which is the safe answer, and the deployer still sees it in the identity routes. Writes
+   are not covered by this: an explicit link that cannot be written fails loudly. */
 async function linkRead(env, sql, args) {
+  await ensureLinks(env);
   try { return await one(env, sql, args); } catch (e) {
-    if (/no such table/i.test(String(e && e.message || ''))) return null;
+    if (/no such table|no such column/i.test(String(e && e.message || ''))) return null;
     throw e;
   }
 }
@@ -665,6 +699,7 @@ async function identityLink(req, env) {
 
   let linkId = 0;
   try {
+    await ensureLinks(env);
     const r = await q(env,
       'INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via, last_verified_at) VALUES (?,?,?,?,?,?,?)',
       [user.id, acc.id, deviceId, 'active', now(), 'app-bearer', now()]);
@@ -706,6 +741,7 @@ async function identityRevoke(req, env) {
   const user = who.user;
   const active = await activeLinkForUser(env, user.id);
   if (!active) return j({ ok: true, revoked: false });
+  await ensureLinks(env);
   const r = await q(env, "UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE id = ? AND state = 'active'", [now(), 'app-revoke', active.link_id]);
   const after = await one(env, 'SELECT id, state, created_at, last_verified_at, revoked_at FROM bridge_links WHERE id = ?', [active.link_id]);
   return j({ ok: true, revoked: r.changes === 1, link: after ? linkJson({ link_id: after.id, state: after.state, created_at: after.created_at, last_verified_at: after.last_verified_at, revoked_at: after.revoked_at }) : null });

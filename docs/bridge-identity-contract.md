@@ -3,9 +3,11 @@
 The server-proven join between an app account (`users.id`, the id `/api/me` returns) and a bridge
 account (`bridge_accounts`: ACI / PNI / E164). It is the contract the Android side builds against.
 
-Status: **drafted, not deployed.** The code in `src/bridge.js` and `src/api.js` implements it; the
-tables are created by `migrations/2026-12-22-bridge-links.sql` (also folded into
-`schema-bridge.sql`). Nothing on the live workers has been touched.
+Status: **drafted, not deployed.** The code in `src/bridge.js` and `src/api.js` implements it. The
+table creates itself on the bridge's first link read or write (`ensureLinks`, `CREATE ... IF NOT
+EXISTS` only, so an existing table is never altered); `migrations/2026-12-22-bridge-links.sql` and
+`schema-bridge.sql` carry the same DDL for anyone who prefers to apply it ahead of time. Nothing on
+the live workers has been touched.
 
 ---
 
@@ -345,9 +347,10 @@ unknown path, 422 for a malformed registration).
   deploy built from source would have removed them. `bridge/deploy.mjs` uploads both modules and
   binds `DB`, and `test/bridge-passkey-source.test.mjs` fails if the two copies of `webauthn.mjs`
   drift apart or the mount moves.
-- **Deploy order when it happens:** migration first, then the bridge worker, then the api worker.
-  The old bridge answers `whoami` without `link`/`peerState`; the new Android build treats missing
-  fields as `none` and does not open the chat.
+- **Deploy order when it happens:** the bridge worker, then the api worker. The link table creates
+  itself on the bridge's first use, so there is no migration step to forget and no Turso token to
+  hold. The old bridge answers `whoami` without `link`/`peerState`; the new Android build treats
+  missing fields as `none` and does not open the chat.
 
 ---
 
