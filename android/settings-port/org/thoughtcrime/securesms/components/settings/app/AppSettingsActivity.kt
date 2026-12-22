@@ -60,6 +60,7 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       }
       is AppSettingsRoute.DonationsRoute.Donations -> {
         // The donation screen was removed on purpose: this app takes no payments.
+        null
       }
       AppSettingsRoute.NotificationsRoute.MutedNotifications -> AppSettingsFragmentDirections.actionDirectToChatsSettingsFragment()
       AppSettingsRoute.NotificationsRoute.NotificationProfiles -> AppSettingsFragmentDirections.actionDirectToNotificationProfiles()

@@ -73,7 +73,7 @@ object DataAndStorageSettingsRepository {
 
   fun setCallDataMode(mode: CallDataMode) {
     SignalStore.settings.callDataMode = mode
-    AppDependencies.signalCallManager.dataModeUpdate()
+    // Calls are cut from this app, so there is no call manager to tell about the new mode.
   }
 
   fun isStayConnectedInBackgroundEnabled(): Boolean = SignalStore.settings.shouldStayConnectedInBackground()

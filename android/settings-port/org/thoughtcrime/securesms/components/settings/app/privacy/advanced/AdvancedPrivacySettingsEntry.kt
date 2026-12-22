@@ -27,12 +27,12 @@ fun AdvancedPrivacySettingsEntry(parentEventEmitter: (AppSettingsNavigationEvent
   val viewModel: AdvancedPrivacySettingsViewModel = viewModel { AdvancedPrivacySettingsViewModel(parentEventEmitter) }
   val state by viewModel.state.collectAsStateWithLifecycle()
 
-  val sealedSenderUrl = stringResource(R.string.AdvancedPrivacySettingsFragment__sealed_sender_link)
   val keyVerificationUrl = stringResource(R.string.verify_display_fragment__link)
 
   CollectActions(viewModel.actions) { action ->
     when (action) {
-      AdvancedPrivacySettingsAction.OpenSealedSenderLearnMore -> CommunicationActions.openBrowserLink(context, sealedSenderUrl)
+      // The sealed-sender blog post is not this app's, so there is nowhere to send the user.
+      AdvancedPrivacySettingsAction.OpenSealedSenderLearnMore -> Unit
       AdvancedPrivacySettingsAction.OpenAutomaticKeyVerificationLearnMore -> CommunicationActions.openBrowserLink(context, keyVerificationUrl)
     }
   }

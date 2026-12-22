@@ -359,3 +359,17 @@ Backups here are free; nothing is sold, so the flow that sold a plan is gone.
 
 - `backup-port/.../backup/v2/ui/subscription/`: `MessageBackupsFlowFragment`, `MessageBackupsFlowViewModel`, `MessageBackupsFlowState`, `MessageBackupsTypeSelectionScreen` - removed. They were reachable only from each other, and the view model was the last place still asking `RecurringInAppPaymentRepository` for a subscription.
 - Kept: `MessageBackupsType` (the state model names it), the recovery-key screens, `BackupUpgradeAvailabilityChecker` and `GooglePlayServicesAvailability` (the storage settings read them).
+
+## the profile creation screen
+
+`profiles/edit/CreateProfileFragment.java` and its `profiles/edit/pnp/` page come over verbatim with
+`layout/create_profile_fragment.xml`, `layout/who_can_find_me_by_phone_number_fragment.xml`, the
+`ic_group_24` drawable, `camera_icon_background_tint` (light and night), and the strings they read.
+
+The nav graph is untouched: `navigation/create_profile.xml` already matches the source byte for byte,
+with the `createProfileFragment` destination and its two actions (`_to_avatar_picker`,
+`_to_phoneNumberPrivacy`). No other graph includes it upstream either - `CreateProfileActivity`
+inflates it directly - so it is not an orphan destination.
+
+One line is cut inside the fragment: the description field's link opened the source project's support
+article, which is not this app's, so the click listener is empty and says so.

@@ -50,11 +50,11 @@ fun PrivacySettingsEntry(
   val context = LocalContext.current
   val activity = LocalActivity.current
 
-  val incognitoLearnMore = stringResource(AppSettingsR.string.preferences__incognito_keyboard_learn_more)
   CollectActions(viewModel.actions) { action ->
     when (action) {
       PrivacySettingsAction.LaunchChangePassphrase -> context.startActivity(Intent(context, PassphraseChangeActivity::class.java))
-      PrivacySettingsAction.OpenIncognitoKeyboardLearnMore -> CommunicationActions.openBrowserLink(context, incognitoLearnMore)
+      // The incognito-keyboard help page is not this app's, so there is nowhere to send the user.
+      PrivacySettingsAction.OpenIncognitoKeyboardLearnMore -> Unit
       PrivacySettingsAction.OpenDeviceSecuritySettings -> {
         if (!openDeviceSecuritySettings(context)) {
           viewModel.onEvent(PrivacySettingsEvent.DeviceSecuritySettingsUnavailable)

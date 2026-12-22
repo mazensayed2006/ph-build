@@ -63,7 +63,8 @@ object AppSettingsRepository {
 
   fun showInternalPreferences(): Boolean = RemoteConfig.internalUser
 
-  fun showPayments(): Boolean = SignalStore.payments.paymentsAvailability.showPaymentsMenu()
+  /** Payments are cut from this app, so there is no payments menu to show. */
+  fun showPayments(): Boolean = false
 
   fun showAppUpdates(): Boolean = Environment.IS_NIGHTLY
 

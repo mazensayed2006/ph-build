@@ -80,11 +80,11 @@ object PrivacySettingsRepository {
     SignalStore.settings.isIncognitoKeyboardEnabled = enabled
   }
 
-  fun isPaymentLockEnabled(): Boolean = SignalStore.payments.paymentLock
+  /** Payments are cut from this app, so there is no payment lock to read. */
+  fun isPaymentLockEnabled(): Boolean = false
 
-  fun setPaymentLockEnabled(enabled: Boolean) {
-    SignalStore.payments.paymentLock = enabled
-  }
+  /** Payments are cut from this app, so there is no payment lock to set. */
+  fun setPaymentLockEnabled(enabled: Boolean) = Unit
 
   fun isObsoletePassphraseEnabled(): Boolean = !SignalStore.settings.passphraseDisabled
 
