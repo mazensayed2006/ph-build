@@ -311,7 +311,8 @@ async function phFetch(path, opts){
 }
 
 async function api(path, opts){
-  const _p = perfStart(L('طلب: ','req: ') + String(path).replace(/^\/api\//, ''));
+  const route = String(path).replace(/^\/api\//, '');
+  const _p = perfStart(L('طلب: ','req: ') + route, 'request', route);
   try { return await apiInner(path, opts); } finally { perfEnd(_p); }
 }
 async function apiInner(path, opts){
@@ -1770,7 +1771,7 @@ const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', aut
 const navStack = [];
 let navSilent = false;
 function show(name){
-  const _p = perfStart(L('فتح: ','open: ') + name);
+  const _p = perfStart(L('فتح: ','open: ') + name, 'open', name);
   requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   const prev = state.screen;
   if(!navSilent && prev && prev !== name) navStack.push(prev);
@@ -2898,7 +2899,7 @@ function phDiagRestored(branch, cov){
   }, 700);
 }
 function openChat(forceWeb){
-  const _p = perfStart(L('فتح الشات','open chat'));
+  const _p = perfStart(L('فتح الشات','open chat'), 'chat');
   requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   /* the native conversation replaces this page's chat when the switch is on and this build has the
      host; the return value is false when there is no host, so the web chat still opens. forceWeb
@@ -11357,9 +11358,8 @@ $('#fsOk').addEventListener('click', async () => {
 /* He wants to see where the app feels slow, not be told it is fast. Every action is timed from the
    tap to the moment its result is on screen: a screen opening, a chat loading, a message leaving,
    a sheet, a colour change, a picture. The overlay and the two lists exist only when the switch is
-   on - `?perf=1` on the address, or the row in settings - so the shipping app carries none of it
-   on screen and pays almost nothing for it. */
-const PERF = { on:false, last:null, log:[], open:{} };
+   on (`?perf=1` or the test hook), and a build without the native bridge uses the browser view. */
+const PERF = { on:false, last:null, log:[] };
 try { PERF.on = /[?&]perf=1/.test(location.search) || localStorage.getItem('ph_perf') === '1'; } catch(e){}
 function perfOn(v){
   PERF.on = !!v;
@@ -11368,15 +11368,15 @@ function perfOn(v){
   if(bar) bar.classList.toggle('hidden', !PERF.on);
   if(PERF.on) perfPaint();
 }
-function perfStart(name){
+function perfStart(name, kind, detail){
   if(!PERF.on) return null;
-  return { name: name, t0: (window.performance && performance.now) ? performance.now() : Date.now() };
+  return { name, kind, detail, t0: (window.performance && performance.now) ? performance.now() : Date.now() };
 }
 function perfEnd(tok, extra){
   if(!tok) return;
   const t1 = (window.performance && performance.now) ? performance.now() : Date.now();
   const ms = Math.round((t1 - tok.t0) * 10) / 10;
-  const rec = { name: tok.name, ms: ms, at: Date.now(), extra: extra || '' };
+  const rec = { name: tok.name, ms: ms, at: Date.now(), extra: extra || '', kind: tok.kind, detail: tok.detail };
   PERF.last = rec;
   PERF.log.push(rec);
   if(PERF.log.length > 400) PERF.log.shift();
@@ -11389,18 +11389,44 @@ function perfPaint(){
   if(!PERF.on) return;
   const bar = $('#perfBar');
   if(bar && PERF.last){
-    bar.textContent = PERF.last.name + ' · ' + PERF.last.ms + ' ms';
+    bar.textContent = PERF.last.name + ' · ' + PERF.last.ms + L(' مللي ثانية', ' ms');
   }
-  const list = $('#perfList');
-  if(list && !list.classList.contains('hidden')) perfPaintList();
 }
 function perfPaintList(){
   const top = $('#perfTop'), all = $('#perfAll');
   const slow = perfSlowest(10);
-  if(top) top.innerHTML = slow.map(r => '<div class="perfrow"><span>' + r.name + '</span><b>' + r.ms + ' ms</b></div>').join('') || '<div class="perfrow"><span>لسه مفيش قياس</span><b></b></div>';
-  if(all) all.innerHTML = PERF.log.slice().reverse().map(r => '<div class="perfrow"><span>' + r.name + (r.extra ? ' · ' + r.extra : '') + '</span><b>' + r.ms + ' ms</b></div>').join('') || '<div class="perfrow"><span>لسه مفيش قياس</span><b></b></div>';
+  perfRows(top, slow, false);
+  perfRows(all, PERF.log.slice().reverse(), true);
+}
+function perfRows(target, records, showExtra){
+  if(!target) return;
+  const rows = document.createDocumentFragment();
+  for(const r of records.length ? records : [null]){
+    const row = document.createElement('div');
+    row.className = 'perfrow';
+    const name = document.createElement('span');
+    name.textContent = r ? r.name + (showExtra && r.extra ? ' · ' + r.extra : '') : L('لسه مفيش قياس', 'No measurements yet');
+    row.appendChild(name);
+    if(r){
+      const time = document.createElement('b');
+      time.textContent = r.ms + L(' مللي ثانية', ' ms');
+      row.appendChild(time);
+    }
+    rows.appendChild(row);
+  }
+  target.replaceChildren(rows);
 }
 function perfOpen(){
+  const b = nativeBridge();
+  if(b && typeof b.openNativePerf === 'function'){
+    // Send just the stopwatch snapshot. The Android dialog owns ordering, display and language.
+    const records = PERF.log.map(r => ({
+      kind: r.kind, detail: String(r.detail || '').slice(0, 256),
+      ms: r.ms, extra: String(r.extra || '').slice(0, 128)
+    }));
+    b.openNativePerf(JSON.stringify(records));
+    return;
+  }
   const el = $('#scrPerf');
   if(el){ el.classList.remove('hidden'); perfPaintList(); }
 }
@@ -11487,7 +11513,7 @@ function hexToSoft(hex){
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.14)';
 }
 function ccSet(c){
-  const _p = perfStart(L('تغيير اللون','change colour'));
+  const _p = perfStart(L('تغيير اللون','change colour'), 'colour');
   try { localStorage.setItem('ph_cc', JSON.stringify(c)); } catch(e){}
   ccApply();
   requestAnimationFrame(() => perfEnd(_p));

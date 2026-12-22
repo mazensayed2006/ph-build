@@ -1390,6 +1390,7 @@ public class MainActivity extends Activity {
             }
         }
 
+        @JavascriptInterface public void openNativePerf(String snapshot) { NativePerfDialog.open(MainActivity.this, snapshot); }
         /* The page asked the server and learned this account has no PIN: the phone's copy of the old
            record must go with it, or the door keeps asking for a PIN that belongs to nobody. */
         @JavascriptInterface

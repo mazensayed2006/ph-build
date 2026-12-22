@@ -341,9 +341,7 @@ public class NativeHealthActivity extends Activity {
         scroll.addView(col, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        /* header: the title and the ⋮ the page shows (src/index.html 54-57). The page's ⋮ opens
-           its settings screen, so this one closes and asks the page for the same screen: settings
-           stays one screen, wherever it is opened from. */
+        /* The settings activity sits on top of this screen. The page is only a launch fallback. */
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -360,7 +358,9 @@ public class NativeHealthActivity extends Activity {
         more.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                NativeHealth.closeWith(NativeHealthActivity.this, NativeHealth.RESULT_SETTINGS);
+                if (!NativeSettings.startIfEnabled(NativeHealthActivity.this)) {
+                    NativeHealth.closeWith(NativeHealthActivity.this, NativeHealth.RESULT_SETTINGS);
+                }
             }
         });
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
