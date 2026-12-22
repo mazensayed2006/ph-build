@@ -53,10 +53,6 @@ object Environment {
     )
   }
 
-  object Calling {
-    @JvmStatic
-    fun defaultSfuUrl(): String {
-      return if (IS_STAGING) BuildConfig.SIGNAL_STAGING_SFU_URL else BuildConfig.SIGNAL_SFU_URL
-    }
-  }
+  /* No Calling object: this app has no calls, so there is no SFU URL to point at and no staging
+     variant of one. Removing it is the honest form of "calls are cancelled". */
 }

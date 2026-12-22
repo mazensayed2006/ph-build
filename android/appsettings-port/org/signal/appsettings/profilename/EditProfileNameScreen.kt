@@ -6,7 +6,6 @@
 package org.signal.appsettings.profilename
 
 import androidx.annotation.VisibleForTesting
-import android.view.View
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -96,7 +95,9 @@ fun EditProfileNameScreen(
           label = stringResource(R.string.EditProfileNameFragment_first_name),
           enabled = !state.saving,
           imeAction = ImeAction.Next,
-          autofillHint = View.AUTOFILL_HINT_PERSON_NAME_GIVEN,
+          /* the platform constants these name do not exist in every compileSdk; the strings are
+             what autofill matches on, and they are the ones androidx.autofill.AutofillHints uses */
+          autofillHint = "personGivenName",
           onValueChange = { onEvent(EditProfileNameEvent.GivenNameChanged(it)) },
           onImeAction = null,
           focusRequester = focusRequester,
@@ -110,7 +111,7 @@ fun EditProfileNameScreen(
           label = stringResource(R.string.EditProfileNameFragment_last_name_optional),
           enabled = !state.saving,
           imeAction = ImeAction.Done,
-          autofillHint = View.AUTOFILL_HINT_PERSON_NAME_FAMILY,
+          autofillHint = "personFamilyName",
           onValueChange = { onEvent(EditProfileNameEvent.FamilyNameChanged(it)) },
           onImeAction = { if (state.canSave) onEvent(EditProfileNameEvent.SaveClicked) },
           modifier = Modifier.testTag(EditProfileNameTestTags.FAMILY_NAME_INPUT)

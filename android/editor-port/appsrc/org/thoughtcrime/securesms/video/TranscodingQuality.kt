@@ -21,6 +21,17 @@ class TranscodingQuality private constructor(
   private val durationMs: Long
 ) {
   companion object {
+    /**
+     * The bit rate a file already carries, from its size and duration. Nothing is chosen here - the
+     * source video's own rate is what the reader reports, and that is what the transcoder would have
+     * to match.
+     */
+    @JvmStatic
+    fun bitRate(sizeBytes: Long, durationMs: Long): Int {
+      if (durationMs <= 0L || sizeBytes <= 0L) return 0
+      return ((sizeBytes * 8) / (durationMs / 1000.0)).toInt()
+    }
+
     @JvmStatic
     fun createFromQualityTiers(transcodingConfig: List<QualityTier>, durationMs: Long): TranscodingQuality {
       val config = getQualityTier(transcodingConfig, durationMs.milliseconds)

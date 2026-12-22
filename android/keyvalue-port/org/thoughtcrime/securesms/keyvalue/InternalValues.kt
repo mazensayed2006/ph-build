@@ -14,7 +14,6 @@ import org.signal.storage.keyvalue.withPrecondition
 import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.database.model.IssuePriority
 import org.thoughtcrime.securesms.keyvalue.protos.IssueNotifyTimes
-import org.thoughtcrime.securesms.util.Environment.Calling.defaultSfuUrl
 
 class InternalValues internal constructor(store: KeyValueStore) : SignalStoreValues(store) {
   companion object {
@@ -118,7 +117,7 @@ class InternalValues internal constructor(store: KeyValueStore) : SignalStoreVal
    */
   var groupCallingServer: String
     get() {
-      var internalServer = if (RemoteConfig.internalUser) getString(CALLING_SERVER, defaultSfuUrl()) else null
+      var internalServer = if (RemoteConfig.internalUser) getString(CALLING_SERVER, "") else null
       if (internalServer != null && !listOf(*BuildConfig.SIGNAL_SFU_INTERNAL_URLS).contains(internalServer)) {
         internalServer = null
       }

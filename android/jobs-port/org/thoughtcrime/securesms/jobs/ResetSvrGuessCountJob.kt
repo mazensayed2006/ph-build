@@ -6,7 +6,7 @@ package org.thoughtcrime.securesms.jobs
 
 import org.signal.core.models.MasterKey
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobmanager.Job
 import org.thoughtcrime.securesms.jobmanager.Job.Result

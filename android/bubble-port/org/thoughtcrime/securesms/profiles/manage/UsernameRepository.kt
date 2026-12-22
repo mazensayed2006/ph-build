@@ -332,6 +332,15 @@ object UsernameRepository {
     return parseLink(url) != null
   }
 
+  /**
+   * A consistency check needs a storage sync to compare against, and a linked device only gets one
+   * after its own sync has run. The caller has both facts, so the rule lives here and nowhere else.
+   */
+  @JvmStatic
+  fun canCheckUsernameConsistency(isLinkedDevice: Boolean, lastStorageSyncTime: Long): Boolean {
+    return !isLinkedDevice && lastStorageSyncTime > 0
+  }
+
   @JvmStatic
   fun onUsernameConsistencyValidated() {
     SignalStore.account.usernameSyncState = AccountValues.UsernameSyncState.IN_SYNC
