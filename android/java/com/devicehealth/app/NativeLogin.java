@@ -24,10 +24,14 @@ import java.net.URL;
    where the page looks for it - this app's WebView localStorage for the site MainActivity loads,
    under 'ph_t', exactly where localStorage.setItem('ph_t', token) puts it (src/app.js line 1684).
 
+   It reads the worker's answers the way they mean them, not the way the page folds them: a 401
+   from the sign-in itself is the credentials being refused (the worker's own words), and only a
+   401 from another endpoint is a session that ended. See call().
+
    Nothing here runs yet: NativeLogin.ENABLED is false, nothing calls startIfEnabled(), and
    NativeLoginActivity is not declared in AndroidManifest.xml. Turning it on is three things:
    flip ENABLED, add the activity to the manifest, and call startIfEnabled() where the sign-in
-   is meant to open. */
+   is meant to open, then reload the WebView so the page reads the token. */
 final class NativeLogin {
 
     /* the screen is off until someone wires it in */
@@ -47,7 +51,7 @@ final class NativeLogin {
     /* ---------- the two calls ---------- */
 
     static final int OK = 0;        /* a token came back */
-    static final int AUTH = 1;      /* the page's "session ended" answer, see signIn() */
+    static final int AUTH = 1;      /* a 401 from an endpoint that is not the sign-in itself */
     static final int FAILED = 2;    /* the worker's own error text, shown as it sends it */
     static final int OFFLINE = 3;   /* nothing came back at all */
 
@@ -66,9 +70,29 @@ final class NativeLogin {
        POST api/register {username, password, displayName}
        both answer {token, user:{id, username, displayName}} or {error} with 400/401/403/409 */
     static Result signIn(String username, String password, boolean register, String displayName) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("username", username);
+            b.put("password", password);
+            if (register) b.put("displayName", displayName.length() == 0 ? username : displayName);
+        } catch (Exception e) {
+            return new Result(OFFLINE, null, "");
+        }
+        return call(register ? "api/register" : "api/login", b, true);
+    }
+
+    /* every call to the worker goes through here.
+
+       signInCall says which kind of call this is, because a 401 does not mean the same thing in
+       both: from api/login or api/register it is the credentials being refused, and the worker
+       says why in its own words ("بيانات الدخول غير صحيحة"); from any other endpoint it is a
+       session that ended. The page's api() (src/app.js lines 124-127) folds both into "session
+       expired", which reads as a lie next to a wrong password - this screen does not copy that,
+       and the page is being fixed on its own side. */
+    static Result call(String path, JSONObject body, boolean signInCall) {
         HttpURLConnection c = null;
         try {
-            URL u = new URL(MainActivity.BASE + (register ? "api/register" : "api/login"));
+            URL u = new URL(MainActivity.BASE + path);
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(20000);
@@ -76,29 +100,22 @@ final class NativeLogin {
             c.setDoOutput(true);
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             c.setRequestProperty("Accept", "application/json");
-            JSONObject b = new JSONObject();
-            b.put("username", username);
-            b.put("password", password);
-            if (register) b.put("displayName", displayName.length() == 0 ? username : displayName);
-            byte[] body = b.toString().getBytes("UTF-8");
-            c.setFixedLengthStreamingMode(body.length);
+            byte[] out = body.toString().getBytes("UTF-8");
+            c.setFixedLengthStreamingMode(out.length);
             OutputStream os = c.getOutputStream();
-            try { os.write(body); os.flush(); } finally { try { os.close(); } catch (Exception e) {} }
+            try { os.write(out); os.flush(); } finally { try { os.close(); } catch (Exception e) {} }
             int code = c.getResponseCode();
             String txt = read(code >= 200 && code < 300 ? c.getInputStream() : c.getErrorStream());
             JSONObject j = txt.length() == 0 ? new JSONObject() : new JSONObject(txt);
             if (code >= 200 && code < 300) {
                 String token = j.optString("token", "");
+                /* a 2xx without a token is a sign-in that did not happen */
                 if (token.length() == 0) return new Result(FAILED, null, "");
                 return new Result(OK, token, "");
             }
-            /* the page's api() answers every 401 with "the session ended" (src/app.js lines
-               124-127): it asks /api/me who it is and only a session that is really over gets
-               that message - on a sign-in there is no other kind of 401, so the wrong password
-               reads "session expired" in the web form too, and this screen says the same */
-            if (code == 401) return new Result(AUTH, null, "");
             String msg = j.optString("error", "");
             if (msg.length() == 0) msg = j.optString("message", "");
+            if (!signInCall && code == 401) return new Result(AUTH, null, "");
             if (msg.length() == 0) msg = "HTTP " + code;
             return new Result(FAILED, null, msg);
         } catch (Exception e) {
