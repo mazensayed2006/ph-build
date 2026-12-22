@@ -2097,6 +2097,11 @@ object R {
         val wallpaper_message_decoration_background = com.devicehealth.app.R.drawable.wallpaper_message_decoration_background
     }
     object id {
+        val reactions_bottom_view_recipient_avatar = com.devicehealth.app.R.id.reactions_bottom_view_recipient_avatar
+        val reactions_bottom_view_recipient_badge = com.devicehealth.app.R.id.reactions_bottom_view_recipient_badge
+        val reactions_bottom_view_recipient_emoji = com.devicehealth.app.R.id.reactions_bottom_view_recipient_emoji
+        val reactions_bottom_view_recipient_name = com.devicehealth.app.R.id.reactions_bottom_view_recipient_name
+        val reactions_bottom_view_recipient_tap_to_remove_action_text = com.devicehealth.app.R.id.reactions_bottom_view_recipient_tap_to_remove_action_text
         @JvmField
         val application_migration_root = com.devicehealth.app.R.id.application_migration_root
         @JvmField
@@ -4615,6 +4620,8 @@ object R {
         val text_entry_exit_duration = com.devicehealth.app.R.integer.text_entry_exit_duration
     }
     object layout {
+        val reactions_bottom_sheet_dialog_fragment_recipient_item = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recipient_item
+        val reactions_bottom_sheet_dialog_fragment_recycler = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recycler
         @JvmField
         val application_migration_activity = com.devicehealth.app.R.layout.application_migration_activity
         @JvmField
@@ -5707,6 +5714,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val ReactionsRecipientAdapter_you = com.devicehealth.app.R.string.ReactionsRecipientAdapter_you
         val VoiceNotePlaybackPreparer__failed_to_play_voice_message = com.devicehealth.app.R.string.VoiceNotePlaybackPreparer__failed_to_play_voice_message
         val AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information = com.devicehealth.app.R.string.AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information
         val AttachmentManager_requires_location_information_in_order_to_attach_a_location = com.devicehealth.app.R.string.AttachmentManager_requires_location_information_in_order_to_attach_a_location

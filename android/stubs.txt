@@ -76,8 +76,6 @@ org.thoughtcrime.securesms.migrations.SignalLoginReminderMigrationJob bubble-por
 org.thoughtcrime.securesms.pin.PinRestoreActivity                     bubble-port/org/thoughtcrime/securesms/pin/PinRestoreActivity.java
 org.thoughtcrime.securesms.preferences.BackupsPreferenceViewModel     bubble-port/org/thoughtcrime/securesms/preferences/BackupsPreferenceViewModel.java
 org.thoughtcrime.securesms.preferences.widgets.UpgradeLocalBackupCard bubble-port/org/thoughtcrime/securesms/preferences/widgets/UpgradeLocalBackupCard.java
-org.thoughtcrime.securesms.reactions.ReactionViewPagerAdapter         bubble-port/org/thoughtcrime/securesms/reactions/ReactionViewPagerAdapter.java
-org.thoughtcrime.securesms.reactions.ReactionsViewModel               bubble-port/org/thoughtcrime/securesms/reactions/ReactionsViewModel.java
 org.thoughtcrime.securesms.recipients.ui.sharablegrouplink.GroupLinkBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/recipients/ui/sharablegrouplink/GroupLinkBottomSheetDialogFragment.java
 org.thoughtcrime.securesms.revealable.ViewOnceMessageViewModel        bubble-port/org/thoughtcrime/securesms/revealable/ViewOnceMessageViewModel.java
 org.thoughtcrime.securesms.service.VerificationCodeParser             bubble-port/org/thoughtcrime/securesms/service/VerificationCodeParser.java

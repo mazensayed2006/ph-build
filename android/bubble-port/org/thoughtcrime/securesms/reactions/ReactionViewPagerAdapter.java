@@ -1,43 +1,101 @@
 package org.thoughtcrime.securesms.reactions;
 
+import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+
+import org.thoughtcrime.securesms.R;
+import org.thoughtcrime.securesms.util.adapter.AlwaysChangedDiffUtil;
 
 import java.util.List;
 
 /**
- * OURS. A stand-in for ReactionViewPagerAdapter, which this tree does not carry.
- *
- * It is a real adapter so the pager accepts it, and it answers the four calls the reactions sheet
- * makes: one count per tab, a list to show, the position that may scroll, and the click that removes
- * the reaction. Their own adapter draws a recipient list per tab from layouts this tree has not
- * ported; nothing here draws anything yet.
+ * ReactionViewPagerAdapter provides pages to a ViewPager2 which contains the reactions on a given message.
  */
-public class ReactionViewPagerAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+class ReactionViewPagerAdapter extends ListAdapter<EmojiCount, ReactionViewPagerAdapter.ViewHolder> {
 
-  /** Theirs: the click that takes the reaction off the message. */
-  public interface EventListener {
+  private       int           selectedPosition = 0;
+  private final EventListener listener;
+  private final boolean       isGroupTerminated;
+
+  protected ReactionViewPagerAdapter(@NonNull EventListener listener, boolean isGroupTerminated) {
+    super(new AlwaysChangedDiffUtil<>());
+    this.listener          = listener;
+    this.isGroupTerminated = isGroupTerminated;
+  }
+
+  @NonNull EmojiCount getEmojiCount(int position) {
+    return getItem(position);
+  }
+
+  void enableNestedScrollingForPosition(int position) {
+    selectedPosition = position;
+
+    notifyItemRangeChanged(0, getItemCount(), new Object());
+  }
+
+  @Override
+  public @NonNull ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+    return new ViewHolder(LayoutInflater.from(parent.getContext()).inflate(R.layout.reactions_bottom_sheet_dialog_fragment_recycler, parent, false), isGroupTerminated);
+  }
+
+  @Override
+  public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
+    if (payloads.isEmpty()) {
+      onBindViewHolder(holder, position);
+    } else {
+      holder.setSelected(selectedPosition);
+    }
+  }
+
+  @Override
+  public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+    holder.onBind(getItem(position),listener);
+    holder.setSelected(selectedPosition);
+  }
+
+  @Override
+  public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+    recyclerView.setNestedScrollingEnabled(false);
+    ViewGroup.LayoutParams params = recyclerView.getLayoutParams();
+    params.height = (int) (recyclerView.getResources().getDisplayMetrics().heightPixels * 0.80);
+    recyclerView.setLayoutParams(params);
+    recyclerView.setHasFixedSize(true);
+  }
+
+  static class ViewHolder extends RecyclerView.ViewHolder {
+
+    private final RecyclerView              recycler;
+    private final ReactionRecipientsAdapter adapter;
+
+    public ViewHolder(@NonNull View itemView, boolean isGroupTerminated) {
+      super(itemView);
+
+      recycler = (RecyclerView) itemView;
+      adapter  = new ReactionRecipientsAdapter(isGroupTerminated);
+
+      ViewGroup.LayoutParams params = new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                                                                 ViewGroup.LayoutParams.MATCH_PARENT);
+
+      recycler.setLayoutParams(params);
+      recycler.setAdapter(adapter);
+    }
+
+    public void onBind(@NonNull EmojiCount emojiCount, EventListener listener) {
+      adapter.setListener(listener);
+      adapter.updateData(emojiCount.getReactions());
+    }
+
+    public void setSelected(int position) {
+      recycler.setNestedScrollingEnabled(getAdapterPosition() == position);
+    }
+  }
+
+  interface EventListener {
     void onClick();
   }
-
-  public ReactionViewPagerAdapter(@NonNull EventListener listener, boolean isGroupTerminated) { }
-
-  public EmojiCount getEmojiCount(int position) { return null; }
-
-  public void enableNestedScrollingForPosition(int position) { }
-
-  public void submitList(List<EmojiCount> counts) { }
-
-  @Override
-  public @NonNull RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-    throw new UnsupportedOperationException("the reactions sheet has no rows of its own yet");
-  }
-
-  @Override
-  public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) { }
-
-  @Override
-  public int getItemCount() { return 0; }
 }

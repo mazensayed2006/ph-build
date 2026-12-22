@@ -1183,6 +1183,8 @@
     <string name="RatingManager_rate_this_app">تقييم التطبيق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ReactionsBottomSheetDialogFragment_all">الكل · %1$d</string>
+    <string name="ReactionsBottomSheetDialogFragment_tap_to_remove">اضغط للإزالة</string>
+    <string name="ReactionsRecipientAdapter_you">أنت</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ReactionsConversationView_plus">+%1$d</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
