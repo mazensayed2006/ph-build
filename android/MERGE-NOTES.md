@@ -377,3 +377,19 @@ layer is wired, add both to `app/build.gradle` in the same commit.
 
 `check-res-dups.py` now scans every res dir we merge (not just `ported-res`), so a branch that brings
 res files can be checked in a second instead of a four-minute run.
+
+## A hypothesis that was checked and disproved: the two `MessageId`s
+
+`MessageTable` reports `Cannot access field latestRevisionId: it is private in MmsMessageRecord`, which
+reads like a type mismatch, and the first theory was that two `MessageId` types had drifted apart
+(`org.thoughtcrime.securesms.database.model.MessageId` versus `org.signal.core.models.MessageId`).
+
+That theory is wrong, and it was checked against the reference checkout rather than argued:
+**`org.signal.core.models.MessageId` does not exist anywhere** - not in the tree, not in a dependency.
+The only `MessageId` is `org.thoughtcrime.securesms.database.model.MessageId`, and our copy of it is
+byte-identical to theirs. `MmsMessageRecord.java` has no import for it because it sits in the same
+package. So the forty-nine files that use our copy are right, and there is nothing to migrate.
+
+Whoever picks this up next: do not re-open the type question. The remaining difference between our
+`MmsMessageRecord` and theirs is the payment block we removed (`Payment payment`, `getPayment()`, the
+payment branch in `getDisplayBody`), and the getter `getLatestRevisionId()` is present in both.
