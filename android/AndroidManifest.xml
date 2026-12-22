@@ -126,15 +126,6 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- OURS: a second settings screen, from the native-settings branch. Nothing starts it yet -
-             NativeSettings.open() opens NativeSettingsActivity - but the class exists, so it is
-             declared here rather than left as a screen a later tap would crash on. -->
-        <activity android:name=".SettingsActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/AppTheme"/>
         <!-- OURS: the PIN gate and the scan screen. Nothing starts them today - the page paints both
              itself - so declaring them changes nothing at runtime; it stops the guard below from
              treating a screen that exists as a screen that cannot be opened. -->
