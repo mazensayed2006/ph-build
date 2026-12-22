@@ -703,7 +703,7 @@
     <string name="AddAProfilePhotoMegaphone__not_now">Not now</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">Device care needs permission to show your photos and videos</string>
+    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">Device Health needs permission to show your photos and videos</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="AttachmentKeyboard_allow_access">Allow Access</string>
@@ -757,16 +757,16 @@
     <string name="AttachmentManager_signal_allow_storage">Allow access to storage</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="AttachmentManager_signal_needs_storage_access">Device care needs access to show your photos and videos.</string>
+    <string name="AttachmentManager_signal_needs_storage_access">Device Health needs access to show your photos and videos.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">Device care requires Contacts permission in order to attach contact information, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Contacts\".</string>
+    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">Device Health requires Contacts permission in order to attach contact information, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Contacts\".</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">Device care requires Location permission in order to attach a location, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Location\".</string>
+    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">Device Health requires Location permission in order to attach a location, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Location\".</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">Device care requires the Storage permission in order to attach photos, videos, or audio, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Storage\".</string>
+    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">Device Health requires the Storage permission in order to attach photos, videos, or audio, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Storage\".</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="AttachmentManager_signal_to_show_photos">To show photos and videos:</string>
@@ -787,7 +787,7 @@
     <string name="BackupAlertBottomSheet__learn_more">Learn more</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BackupMediaUpsell__body">Paid Device care Secure Backup plans keep all your media, up to 100GB.</string>
+    <string name="BackupMediaUpsell__body">Paid Device Health Secure Backup plans keep all your media, up to 100GB.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BackupMediaUpsell__not_now">Not now</string>
@@ -799,7 +799,7 @@
     <string name="BackupMediaUpsell__upgrade">Upgrade</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BackupMessagesUpsell__body">Turn on Device care Secure Backups to preserve your messages and media.</string>
+    <string name="BackupMessagesUpsell__body">Turn on Device Health Secure Backups to preserve your messages and media.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BackupMessagesUpsell__not_now">Not now</string>
@@ -850,7 +850,7 @@
     <string name="BackupStorageUpsell__upgrade">Upgrade</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BackupUpsellBottomSheet__body">Paid Device care Secure Backup plans save all media you send and receive, up to a maximum of 100GB. Never lose a photo or video when you get a new phone or reinstall Device care.</string>
+    <string name="BackupUpsellBottomSheet__body">Paid Device Health Secure Backup plans save all media you send and receive, up to a maximum of 100GB. Never lose a photo or video when you get a new phone or reinstall Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BackupUpsellBottomSheet__full_text_media_backup">Full text + media backup</string>
@@ -874,7 +874,7 @@
     <string name="BackupUpsellBottomSheet__text_and_all_media">Text + all your media</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BackupUpsellBottomSheet__thanks_for_supporting">Thanks for supporting Device care</string>
+    <string name="BackupUpsellBottomSheet__thanks_for_supporting">Thanks for supporting Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BackupUpsellBottomSheet__title">Upgrade to back up all media</string>
@@ -901,7 +901,7 @@
     <string name="BlockUnblockDialog_block_and_leave_s">Block and leave %1$s?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">Block getting Device care updates and news.</string>
+    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">Block getting Device Health updates and news.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BlockUnblockDialog_block_s">Block %1$s?</string>
@@ -925,19 +925,19 @@
     <string name="BlockUnblockDialog_report_spam_and_block">Report and block</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_description">Device care will be notified that this person may be sending spam. Device care can’t see the content of any chats.</string>
+    <string name="BlockUnblockDialog_report_spam_description">Device Health will be notified that this person may be sending spam. Device Health can’t see the content of any chats.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_group_named_adder">Device care will be notified that %1$s, who invited you to this group, may be sending spam. Device care can’t see the content of any chats.</string>
+    <string name="BlockUnblockDialog_report_spam_group_named_adder">Device Health will be notified that %1$s, who invited you to this group, may be sending spam. Device Health can’t see the content of any chats.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">Device care will be notified that the person who invited you to this group may be sending spam. Device care can’t see the content of any chats.</string>
+    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">Device Health will be notified that the person who invited you to this group may be sending spam. Device Health can’t see the content of any chats.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BlockUnblockDialog_report_spam_title">Report spam?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">Resume getting Device care updates and news.</string>
+    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">Resume getting Device Health updates and news.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BlockUnblockDialog_unblock_s">Unblock %1$s?</string>
@@ -952,7 +952,7 @@
     <string name="BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates">You will no longer receive messages or updates from this group, and members won\'t be able to add you to this group again.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="BubbleOptOutTooltip__description">Bubbles are an Android feature that you can turn off for Device care chats.</string>
+    <string name="BubbleOptOutTooltip__description">Bubbles are an Android feature that you can turn off for Device Health chats.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="BubbleOptOutTooltip__not_now">Not now</string>
@@ -964,28 +964,28 @@
     <string name="CallLogFragment__cant_start_call_no_longer_a_member">You\'re no longer a member of this group.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_group_call">Incoming Device care group call</string>
+    <string name="CallNotificationBuilder__incoming_signal_group_call">Incoming Device Health group call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_video_call">Incoming Device care video call</string>
+    <string name="CallNotificationBuilder__incoming_signal_video_call">Incoming Device Health video call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__incoming_signal_voice_call">Incoming Device care voice call</string>
+    <string name="CallNotificationBuilder__incoming_signal_voice_call">Incoming Device Health voice call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_group_call">Ongoing Device care group call</string>
+    <string name="CallNotificationBuilder__ongoing_signal_group_call">Ongoing Device Health group call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_video_call">Ongoing Device care video call</string>
+    <string name="CallNotificationBuilder__ongoing_signal_video_call">Ongoing Device Health video call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__ongoing_signal_voice_call">Ongoing Device care voice call</string>
+    <string name="CallNotificationBuilder__ongoing_signal_voice_call">Ongoing Device Health voice call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__open_signal">Open Device care</string>
+    <string name="CallNotificationBuilder__open_signal">Open Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">The other person can\'t hear you until you open Device care.</string>
+    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">The other person can\'t hear you until you open Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="CallNotificationBuilder_connecting">Connecting…</string>
@@ -1012,7 +1012,7 @@
     <string name="CensorshipCircumventionMegaphone_turn_off_censorship_circumvention">Turn off censorship circumvention?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">You can now connect to the Device care service directly for a better experience.</string>
+    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">You can now connect to the Device Health service directly for a better experience.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ChatStickerConfirmation__reply_to_s">Reply to %1$s</string>
@@ -1027,7 +1027,7 @@
     <string name="CommunicationActions__dont_transfer">Don\'t transfer</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CommunicationActions__transfer_dialog_message">To transfer this account to a new device, tap \"Continue\" and scan the QR code again with the Device care camera. Make sure you only scan QR codes that come directly from Device care.</string>
+    <string name="CommunicationActions__transfer_dialog_message">To transfer this account to a new device, tap \"Continue\" and scan the QR code again with the Device Health camera. Make sure you only scan QR codes that come directly from Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="CommunicationActions__transfer_dialog_title">Transfer account to new device?</string>
@@ -1048,7 +1048,7 @@
     <string name="CommunicationActions_cant_join_call">Can\'t join call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="CommunicationActions_carrier_charges_may_apply">Carrier charges may apply. The number you are calling is not registered with Device care. This call will be placed through your mobile carrier, not over the internet.</string>
+    <string name="CommunicationActions_carrier_charges_may_apply">Carrier charges may apply. The number you are calling is not registered with Device Health. This call will be placed through your mobile carrier, not over the internet.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="CommunicationActions_insecure_call">Insecure call</string>
@@ -1072,7 +1072,7 @@
     <string name="CommunicationActions_this_is_not_a_valid_call_link">This is not a valid call link. Make sure the entire link is intact and correct before attempting to join.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConnectivityWarningBottomSheet_body">Restarting your device may help solve the message delivery issue. If this problem continues, contact Device care support.</string>
+    <string name="ConnectivityWarningBottomSheet_body">Restarting your device may help solve the message delivery issue. If this problem continues, contact Device Health support.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConnectivityWarningBottomSheet_dismiss_button">Got it</string>
@@ -1087,13 +1087,13 @@
     <string name="ContactsDatabase_message_s">Message %s</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ContactsDatabase_signal_call_s">Device care Voice Call %s</string>
+    <string name="ContactsDatabase_signal_call_s">Device Health Voice Call %s</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ContactsDatabase_signal_video_call_s">Device care Video Call %s</string>
+    <string name="ContactsDatabase_signal_video_call_s">Device Health Video Call %s</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">To start a call, allow Device care access to your microphone.</string>
+    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">To start a call, allow Device Health access to your microphone.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationActivity__to_start_call">To start a call:</string>
@@ -1153,13 +1153,13 @@
     <string name="ConversationActivity_send_message_content_description">Send message</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">Device care needs microphone access to start a call.</string>
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">Device Health needs microphone access to start a call.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">Device care needs microphone access to record a voice message.</string>
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">Device Health needs microphone access to record a voice message.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">Device care requires the Microphone permission in order to send audio messages, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Microphone\".</string>
+    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">Device Health requires the Microphone permission in order to send audio messages, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Microphone\".</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationActivity_signal_to_send_audio_messages">To send voice messages:</string>
@@ -1174,7 +1174,7 @@
     <string name="ConversationActivity_this_device_does_not_appear_to_support_dial_actions">This device does not appear to support dial actions.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">To send voice messages, allow Device care access to your microphone.</string>
+    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">To send voice messages, allow Device Health access to your microphone.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationActivity_you_will_leave_this_group_and_it_will_be_deleted_from_all_of_your_devices">You will leave this group, and it will be deleted from all your devices.</string>
@@ -1195,7 +1195,7 @@
     <string name="ConversationFragment__content_description_back_button">Navigate back.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">Open Device care</string>
+    <string name="ConversationFragment__content_description_launch_signal_button">Open Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">Deleted for me</string>
@@ -1228,7 +1228,7 @@
     <string name="ConversationFragment_attachment_backfill_not_found">This media is no longer available on your phone and can\'t be downloaded.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment_attachment_backfill_timeout">Check this device and your phone\'s internet connection. Open Device care on your phone, then try downloading again.</string>
+    <string name="ConversationFragment_attachment_backfill_timeout">Check this device and your phone\'s internet connection. Open Device Health on your phone, then try downloading again.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment_block">Block</string>
@@ -1282,7 +1282,7 @@
     <string name="ConversationFragment_quoted_message_not_found">Original message not found</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment_reply_directly_not_supported">This person is on a version of Device care that does not support direct replies</string>
+    <string name="ConversationFragment_reply_directly_not_supported">This person is on a version of Device Health that does not support direct replies</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment_report_spam">Report spam</string>
@@ -1297,7 +1297,7 @@
     <string name="ConversationFragment_reported_spam">Reported spam</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment_reported_spam_message">Device care has been notified that this person may be sending spam. Device care can’t see the content of any chats.</string>
+    <string name="ConversationFragment_reported_spam_message">Device Health has been notified that this person may be sending spam. Device Health can’t see the content of any chats.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation">This message will be deleted for everyone in the chat. They will be able to see that you deleted a message.</string>
@@ -1324,7 +1324,7 @@
     <string name="ConversationFragment_your_safety_number_with_s_changed">Your safety number with %s changed</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">Your safety number with %s changed, likely because they reinstalled Device care or changed devices. Tap Verify to confirm the new safety number. This is optional.</string>
+    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">Your safety number with %s changed, likely because they reinstalled Device Health or changed devices. Tap Verify to confirm the new safety number. This is optional.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationItem__join_call">Join call</string>
@@ -1465,7 +1465,7 @@
     <string name="DateUtils_yesterday">Yesterday</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">Device care Android Debug Log Submission</string>
+    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">Device Health Android Debug Log Submission</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="DefaultBanner__cancel">Cancel</string>
@@ -1480,7 +1480,7 @@
     <string name="DeviceSpecificNotificationBottomSheet__continue">Continue</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">Disable battery optimizations for Device care to ensure that message notifications will not be delayed. Tap “Continue” to see device-specific instructions.</string>
+    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">Disable battery optimizations for Device Health to ensure that message notifications will not be delayed. Tap “Continue” to see device-specific instructions.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="DeviceSpecificNotificationBottomSheet__no_thanks">No thanks</string>
@@ -1561,7 +1561,7 @@
     <string name="GiftMessageView__redeeming">Redeeming…</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GiftMessageView__s_donated_to_signal_on">%1$s donated to Device care on your behalf</string>
+    <string name="GiftMessageView__s_donated_to_signal_on">%1$s donated to Device Health on your behalf</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="GiftMessageView__view">View</string>
@@ -1609,10 +1609,10 @@
     <string name="GroupErrors__failed_to_update_the_group_please_retry_later">Failed to update the group please retry later</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GroupErrors__not_announcement_capable">Someone you added does not support announcement groups and needs to update Device care</string>
+    <string name="GroupErrors__not_announcement_capable">Someone you added does not support announcement groups and needs to update Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GroupErrors__not_capable">Someone you added does not support new groups and needs to update Device care</string>
+    <string name="GroupErrors__not_capable">Someone you added does not support new groups and needs to update Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="GroupErrors__the_group_was_terminated">The group ended.</string>
@@ -1684,13 +1684,13 @@
     <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_group_link_is_not_valid">Group link is not valid</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">The version of Device care you’re using does not support this group link. Update to the latest version to join this group via link.</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">The version of Device Health you’re using does not support this group link. Update to the latest version to join this group via link.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">Update Device care</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">Update Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">Update Device care to use group links</string>
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">Update Device Health to use group links</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="GroupManagement_access_level_all_members">All members</string>
@@ -1747,16 +1747,16 @@
     <string name="IdentityUtil_unverified_banner_two">Your safety numbers with %1$s and %2$s are no longer verified</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_many">Your safety numbers with %1$s, %2$s, and %3$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device care.</string>
+    <string name="IdentityUtil_unverified_dialog_many">Your safety numbers with %1$s, %2$s, and %3$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_one">Your safety number with %1$s has changed and is no longer verified. This could either mean that someone is trying to intercept your communication, or that %1$s simply reinstalled Device care.</string>
+    <string name="IdentityUtil_unverified_dialog_one">Your safety number with %1$s has changed and is no longer verified. This could either mean that someone is trying to intercept your communication, or that %1$s simply reinstalled Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="IdentityUtil_unverified_dialog_two">Your safety numbers with %1$s and %2$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device care.</string>
+    <string name="IdentityUtil_unverified_dialog_two">Your safety numbers with %1$s and %2$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="InactivePrimary__body">To keep your account active, open Device care on your primary device.</string>
+    <string name="InactivePrimary__body">To keep your account active, open Device Health on your primary device.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="InactivePrimary__got_it">Got it</string>
@@ -1765,7 +1765,7 @@
     <string name="InactivePrimary__learn_more">Learn more</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="InactivePrimary__title">Open Device care on your phone</string>
+    <string name="InactivePrimary__title">Open Device Health on your phone</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="InputPanel__discard">Discard</string>
@@ -1786,7 +1786,7 @@
     <string name="KbsMegaphone__create_pin">Create PIN</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">PINs keep information that’s stored with Device care encrypted.</string>
+    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">PINs keep information that’s stored with Device Health encrypted.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="KbsReminderDialog__forgot_pin">Forgot PIN?</string>
@@ -1798,10 +1798,10 @@
     <string name="KbsReminderDialog__to_help_you_memorize_your_pin">To help you memorize your PIN, we\'ll ask you to enter it periodically. We ask you less over time.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="KeyCachingService_lock">Lock Device care</string>
+    <string name="KeyCachingService_lock">Lock Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="KeyCachingService_passphrase_cached">Device care is unlocked</string>
+    <string name="KeyCachingService_passphrase_cached">Device Health is unlocked</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="KeyCachingService_signal_passphrase_cached">Touch to open.</string>
@@ -1831,7 +1831,7 @@
     <string name="LinkPreviewRepository_sticker_pack_by_s">Sticker pack by %1$s</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">Use this link to join a Device care Call</string>
+    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">Use this link to join a Device Health Call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="LinkPreviewView_domain_date">%1$s · %2$s</string>
@@ -1873,13 +1873,13 @@
     <string name="LocalBackupJobApi29_your_backup_file_is_too_large">Your backup file is too large to store on this volume.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="LocalBackupJob_creating_signal_backup">Creating Device care backup…</string>
+    <string name="LocalBackupJob_creating_signal_backup">Creating Device Health backup…</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="LocalBackupJob_verifying_signal_backup">Verifying Device care backup…</string>
+    <string name="LocalBackupJob_verifying_signal_backup">Verifying Device Health backup…</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="LoggedOutNotification_you_have_been_logged_out">You have been logged out of Device care on this device.</string>
+    <string name="LoggedOutNotification_you_have_been_logged_out">You have been logged out of Device Health on this device.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="LongMessageActivity_message_from_s">Message from %1$s</string>
@@ -1906,7 +1906,7 @@
     <string name="Megaphones_verify_pin">Verify PIN</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="Megaphones_verify_your_signal_pin">Verify your Device care PIN</string>
+    <string name="Megaphones_verify_your_signal_pin">Verify your Device Health PIN</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="Megaphones_well_occasionally_ask_you_to_verify_your_pin">We\'ll occasionally ask you to verify your PIN so that you remember it.</string>
@@ -1960,7 +1960,7 @@
     <string name="MessageNotifier_unknown_contact_message">Contact</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="MessageNotifier_verify_to_continue_messaging_on_signal">Verify to continue messaging on Device care.</string>
+    <string name="MessageNotifier_verify_to_continue_messaging_on_signal">Verify to continue messaging on Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="MessageQuotesBottomSheet_replies">Replies</string>
@@ -1981,7 +1981,7 @@
     <string name="MessageRetrievalService_background_connection_enabled">Background connection enabled</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="MessageRetrievalService_signal">Device care</string>
+    <string name="MessageRetrievalService_signal">Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="MultiShareDialogs__failed_to_send_to_some_users">Failed to send to some users</string>
@@ -2119,7 +2119,7 @@
     <string name="NicknameActivity__nickname">Nickname</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="NicknameActivity__nicknames_amp_notes">Nicknames &amp; notes are stored with Device care and end-to-end encrypted. They are only visible to you.</string>
+    <string name="NicknameActivity__nicknames_amp_notes">Nicknames &amp; notes are stored with Device Health and end-to-end encrypted. They are only visible to you.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NicknameActivity__note">Note</string>
@@ -2134,13 +2134,13 @@
     <string name="NotificationBarManager__cancel_call">Cancel call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="NotificationBarManager__establishing_signal_call">Establishing Device care call</string>
+    <string name="NotificationBarManager__establishing_signal_call">Establishing Device Health call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="NotificationBarManager__starting_signal_call_service">Starting Device care call service</string>
+    <string name="NotificationBarManager__starting_signal_call_service">Starting Device Health call service</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="NotificationBarManager__stopping_signal_call_service">Stopping Device care call service</string>
+    <string name="NotificationBarManager__stopping_signal_call_service">Stopping Device Health call service</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NotificationChannel_additional_message_notifications">Additional message notifications</string>
@@ -2164,7 +2164,7 @@
     <string name="NotificationChannel_channel_messages">Messages</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="NotificationChannel_contact_joined_signal">Contact joined Device care</string>
+    <string name="NotificationChannel_contact_joined_signal">Contact joined Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NotificationChannel_critical_app_alerts">Critical app alerts</string>
@@ -2215,7 +2215,7 @@
     <string name="Notification_backup_storage_full">Backup storage full</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device care to continue backing up chats and media.</string>
+    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up chats and media.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NotificationsMegaphone_never_miss_a_message">Never miss a message from your contacts and groups.</string>
@@ -2230,7 +2230,7 @@
     <string name="NotificationsMegaphone_turn_on_notifications">Turn on Notifications?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">This version of Device care will expire today. Update to the most recent version.</string>
+    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">This version of Device Health will expire today. Update to the most recent version.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="PassphrasePromptActivity_enter_passphrase">Enter passphrase</string>
@@ -2239,10 +2239,10 @@
     <string name="PassphrasePromptActivity_invalid_passphrase_exclamation">Invalid passphrase!</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="PassphrasePromptActivity_signal_android_lock_screen">Device care Android - Lock Screen</string>
+    <string name="PassphrasePromptActivity_signal_android_lock_screen">Device Health Android - Lock Screen</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="PassphrasePromptActivity_unlock_signal">Unlock Device care</string>
+    <string name="PassphrasePromptActivity_unlock_signal">Unlock Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="PaymentMessageView_s_sent_you">%1$s sent you</string>
@@ -2368,13 +2368,13 @@
     <string name="ProfileNameBottomSheet__group_names_on_signal">%1$s are chosen by members of the group.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ProfileNameBottomSheet__profile_names_on_signal">%s on Device care are chosen by their account holder.</string>
+    <string name="ProfileNameBottomSheet__profile_names_on_signal">%s on Device Health are chosen by their account holder.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ProfileNameBottomSheet__signal_cant_verify">Device care can\'t verify names and photos</string>
+    <string name="ProfileNameBottomSheet__signal_cant_verify">Device Health can\'t verify names and photos</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ProfileNameBottomSheet__signal_will_never_contact">Device care will never contact you for your registration code, PIN, or recovery key</string>
+    <string name="ProfileNameBottomSheet__signal_will_never_contact">Device Health will never contact you for your registration code, PIN, or recovery key</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false"></string>
@@ -2386,7 +2386,7 @@
     <string name="PromptLogsSlowNotificationsDialog__title_connectivity_warning">You may not be receiving messages. Submit debug log?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="PromptLogsSlowNotificationsDialog__title_crash">Device care encountered a problem. Submit debug log?</string>
+    <string name="PromptLogsSlowNotificationsDialog__title_crash">Device Health encountered a problem. Submit debug log?</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ProxyBottomSheetFragment_successfully_connected_to_proxy">Successfully connected to proxy.</string>
@@ -2467,7 +2467,7 @@
     <string name="ReactionsConversationView_plus">+%1$d</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="RecipientLookup_error__s_is_not_a_signal_user">%1$s is not a Device care user</string>
+    <string name="RecipientLookup_error__s_is_not_a_signal_user">%1$s is not a Device Health user</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="RecipientPreferenceActivity_block">Block</string>
@@ -2491,7 +2491,7 @@
     <string name="Recipient_my_story">My Story</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="Recipient_signal_call">Device care call</string>
+    <string name="Recipient_signal_call">Device Health call</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="Recipient_you">You</string>
@@ -2512,7 +2512,7 @@
     <string name="ReregisterSignalDialog__cancel_action">Cancel</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ReregisterSignalDialog__message">This device is no longer registered. Re-register to continue using Device care on this device.</string>
+    <string name="ReregisterSignalDialog__message">This device is no longer registered. Re-register to continue using Device Health on this device.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ReregisterSignalDialog__reregister_action">Re-register</string>
@@ -2608,7 +2608,7 @@
     <string name="ShareActivity__could_not_get_share_data_from_intent">Could not get share data from intent.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SharedContactDetailsScreen__join_me_on_signal">Join me on Device care</string>
+    <string name="SharedContactDetailsScreen__join_me_on_signal">Join me on Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SharedContactView_add_s_to_s">Add %1$s to “%2$s”?</string>
@@ -2620,7 +2620,7 @@
     <string name="SharedContactView_add_to_group">Add to group</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SharedContactView_invite_to_signal">Invite to Device care</string>
+    <string name="SharedContactView_invite_to_signal">Invite to Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SharedContactView_message_button">Message</string>
@@ -2635,7 +2635,7 @@
     <string name="SignalLoginReminderMegaphone__verify">Verify</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">Verify your Device care Login</string>
+    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">Verify your Device Health Login</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify">We\'ll occasionally ask you to verify your login info to ensure you still know it.</string>
@@ -2677,7 +2677,7 @@
     <string name="SignalPinReminders_well_remind_you_again_tomorrow">PIN verified successfully. We\'ll remind you again tomorrow.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SingleRecipientNotificationBuilder_signal">Device care</string>
+    <string name="SingleRecipientNotificationBuilder_signal">Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SingleRecipientNotificationBuilder_you">You</string>
@@ -2809,7 +2809,7 @@
     <string name="StickerManagement_menu_send_pack">Send</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="StickerManagement_menu_send_signal_pack">Send via Device care</string>
+    <string name="StickerManagement_menu_send_signal_pack">Send via Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="StickerManagement_menu_share_pack">Share</string>
@@ -2830,7 +2830,7 @@
     <string name="StickerManagement_shared_with_you_header">Shared with you</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="StickerManagement_signal_artist_series_header">Device care artist series</string>
+    <string name="StickerManagement_signal_artist_series_header">Device Health artist series</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="StickerManagement_title_stickers">Stickers</string>
@@ -2914,10 +2914,10 @@
     <string name="SupportEmailUtil_registration_lock">Registration lock:</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SupportEmailUtil_signal_package" translatable="false">Device care package:</string>
+    <string name="SupportEmailUtil_signal_package" translatable="false">Device Health package:</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="SupportEmailUtil_signal_version" translatable="false">Device care version:</string>
+    <string name="SupportEmailUtil_signal_version" translatable="false">Device Health version:</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="SupportEmailUtil_support_email" translatable="false"></string>
@@ -2968,13 +2968,13 @@
     <string name="TurnOnNotificationsBottomSheet__turn_on_notifications">Turn on notifications</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="TurnOnSignalBackups__body">Never lose a message when you get a new phone or reinstall Device care.</string>
+    <string name="TurnOnSignalBackups__body">Never lose a message when you get a new phone or reinstall Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="TurnOnSignalBackups__not_now">Not now</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="TurnOnSignalBackups__title">Turn on Device care Secure Backups</string>
+    <string name="TurnOnSignalBackups__title">Turn on Device Health Secure Backups</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="TurnOnSignalBackups__toast_not_now">You can enable backups in \"Settings\"</string>
@@ -3001,10 +3001,10 @@
     <string name="UnauthorizedReminder_reregister_action">Re-register device</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">This device is no longer linked. Re-link Device care with your phone to continue messaging.</string>
+    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">This device is no longer linked. Re-link Device Health with your phone to continue messaging.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">This device is no longer registered. This is likely because you registered your phone number with Device care on a different device.</string>
+    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">This device is no longer registered. This is likely because you registered your phone number with Device Health on a different device.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="UnreadReminderJob__authors_many">%1$s and others</string>
@@ -3037,10 +3037,10 @@
     <string name="UpdateSignalExpiredDialog__cancel_action">Cancel</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="UpdateSignalExpiredDialog__message">This version of Device care has expired. Update now to continue using Device care.</string>
+    <string name="UpdateSignalExpiredDialog__message">This version of Device Health has expired. Update now to continue using Device Health.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="UpdateSignalExpiredDialog__title">Update Device care</string>
+    <string name="UpdateSignalExpiredDialog__title">Update Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="UpdateSignalExpiredDialog__update_action">Update</string>
@@ -3061,7 +3061,7 @@
     <string name="UsernameLinkSettings_qr_result_not_found_no_username">This user could not be found.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="VerificationCodeRequestedBottomSheet__body_1">Do not give your verification code to anyone. Device care will never message you for it. If you received a message from someone pretending to be Device care, it is a scam.</string>
+    <string name="VerificationCodeRequestedBottomSheet__body_1">Do not give your verification code to anyone. Device Health will never message you for it. If you received a message from someone pretending to be Device Health, it is a scam.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="VerificationCodeRequestedBottomSheet__body_2">You can safely ignore this message if you requested the code yourself.</string>
@@ -3118,7 +3118,7 @@
     <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_for_you">%1$s made a donation for you</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">%1$s made a donation to Device care on your behalf! Show your support for Device care on your profile.</string>
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">%1$s made a donation to Device Health on your behalf! Show your support for Device Health on your profile.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ViewReceivedGiftSheet__not_now">Not now</string>
@@ -3130,7 +3130,7 @@
     <string name="ViewSentGiftBottomSheet__thanks_for_your_support">Thanks for your support!</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">You\'ve made a donation to Device care on behalf of %1$s. They\'ll be given the option to show their support on their profile.</string>
+    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">You\'ve made a donation to Device Health on behalf of %1$s. They\'ll be given the option to show their support on their profile.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="VoiceNotePlayerView__dot_s">· %1$s</string>
@@ -3187,7 +3187,7 @@
     <string name="conversation_activity__sim_n">SIM %1$d</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="conversation_activity__type_message_push">Device care message</string>
+    <string name="conversation_activity__type_message_push">Device Health message</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="conversation_export__export_cancelled" translatable="false">Export cancelled</string>
@@ -3279,7 +3279,7 @@
     <string name="prompt_passphrase_activity__contact_support">Contact support</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="prompt_passphrase_activity__screen_lock_is_on">Screen lock is on and Device care is safely secured with your device lock settings. Unlock Device care the same way as you would normally unlock your phone, this could be with Face Unlock, Fingerprint Unlock, a PIN, password or pattern.</string>
+    <string name="prompt_passphrase_activity__screen_lock_is_on">Screen lock is on and Device Health is safely secured with your device lock settings. Unlock Device Health the same way as you would normally unlock your phone, this could be with Face Unlock, Fingerprint Unlock, a PIN, password or pattern.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="prompt_passphrase_activity__try_again">Try again</string>
@@ -3288,10 +3288,10 @@
     <string name="prompt_passphrase_activity__unlock">Unlock</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="prompt_passphrase_activity__unlock_signal">Unlock Device care</string>
+    <string name="prompt_passphrase_activity__unlock_signal">Unlock Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="reminder_header_service_outage_text">Device care is experiencing technical difficulties. We are working hard to restore service as quickly as possible.</string>
+    <string name="reminder_header_service_outage_text">Device Health is experiencing technical difficulties. We are working hard to restore service as quickly as possible.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>

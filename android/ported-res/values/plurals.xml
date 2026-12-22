@@ -56,8 +56,8 @@
         <item quantity="other">%d unread messages</item>
     </plurals>
 <plurals name="ConversationFragment_delete_for_everyone_body">
-        <item quantity="one">Group members on the latest versions of Device care will see that you deleted this message.</item>
-        <item quantity="other">Group members on the latest versions of Device care will see that you deleted these messages.</item>
+        <item quantity="one">Group members on the latest versions of Device Health will see that you deleted this message.</item>
+        <item quantity="other">Group members on the latest versions of Device Health will see that you deleted these messages.</item>
     </plurals>
 <plurals name="ConversationFragment_delete_selected_body">
         <item quantity="one">Who would you like to delete this message for?</item>
@@ -160,8 +160,8 @@
         <item quantity="other">%1$d members</item>
     </plurals>
 <plurals name="LinkedDeviceInactiveMegaphone_body">
-        <item quantity="one">To keep \"%1$s\" linked, open Device care on that device within %2$d day.</item>
-        <item quantity="other">To keep \"%1$s\" linked, open Device care on that device within %2$d days.</item>
+        <item quantity="one">To keep \"%1$s\" linked, open Device Health on that device within %2$d day.</item>
+        <item quantity="other">To keep \"%1$s\" linked, open Device Health on that device within %2$d days.</item>
     </plurals>
 <plurals name="ManageGroupActivity_added">
         <item quantity="one">%d member added.</item>
@@ -268,8 +268,8 @@
         <item quantity="other">You haven\'t completed a backup for %1$d days. To ensure your messages and media are preserved, create a backup now.</item>
     </plurals>
 <plurals name="OutdatedBuildReminder_your_version_of_signal_will_expire_in_n_days">
-        <item quantity="one">This version of Device care will expire tomorrow. Update to the most recent version.</item>
-        <item quantity="other">This version of Device care will expire in %d days. Update to the most recent version.</item>
+        <item quantity="one">This version of Device Health will expire tomorrow. Update to the most recent version.</item>
+        <item quantity="other">This version of Device Health will expire in %d days. Update to the most recent version.</item>
     </plurals>
 <plurals name="PendingGroupJoinRequestsReminder_d_pending_member_requests">
         <item quantity="one">%d pending member request.</item>
@@ -384,8 +384,8 @@
         <item quantity="other">Your current backup plan includes your most recent %1$d days of media. To start backing up all your media, upgrade now.</item>
     </plurals>
 <plurals name="UserNotificationMigrationJob_d_contacts_are_on_signal">
-        <item quantity="one">%d contact is on Device care!</item>
-        <item quantity="other">%d contacts are on Device care!</item>
+        <item quantity="one">%d contact is on Device Health!</item>
+        <item quantity="other">%d contacts are on Device Health!</item>
     </plurals>
 <plurals name="conversation_context__s_selected">
         <item quantity="one">%d selected</item>
@@ -437,8 +437,8 @@
     </plurals>
   <!-- Ported with the settings screens. -->
   <plurals name="RecipientLookup_error__not_signal_users">
-    <item quantity="one">%1$s is not a Device care user</item>
-    <item quantity="other">%1$s are not Device care users</item>
+    <item quantity="one">%1$s is not a Device Health user</item>
+    <item quantity="other">%1$s are not Device Health users</item>
   </plurals>
   <plurals name="AboutSheet__d_groups_in">
     <item quantity="one">%1$d group in common</item>

@@ -11,7 +11,7 @@
 
 <string name="save">Save</string>
 <string name="AttachmentSaver__save_to_phone">Save to phone?</string>
-<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">Device care needs the Storage permission in order to save to external storage, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Storage\".</string>
+<string name="AttachmentSaver__signal_needs_the_storage_permission_in_order_to_write_to_external_storage_but_it_has_been_permanently_denied">Device Health needs the Storage permission in order to save to external storage, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Storage\".</string>
 <string name="AttachmentSaver__unable_to_write_to_external_storage_without_permission">Unable to save to external storage without permissions</string>
 <string name="AttachmentSaver__media_no_longer_available">This media is no longer available</string>
 <string name="SaveAttachment_unable_to_write_to_sd_card_exclamation">Unable to write to storage!</string>

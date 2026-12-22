@@ -7,7 +7,7 @@
 
     <!-- the three channels the app has, and nothing else: every name here is read in the system's
          notification settings -->
-    <string name="NotificationChannel_group_device">Device</string>
+    <string name="NotificationChannel_group_device" translatable="false">Device</string>
     <string name="NotificationChannel_device_alerts">Device alerts</string>
     <string name="NotificationChannel_device_alerts_description">Device status alerts</string>
     <string name="NotificationChannel_device_service">Device service</string>
@@ -15,7 +15,7 @@
     <string name="NotificationChannel_device_backup">Device backup</string>
     <string name="NotificationChannel_device_backup_description">Backup and restore progress</string>
 
-    <string name="FcmFetchManager__device_care">Device care</string>
+    <string name="FcmFetchManager__device_care">Device Health</string>
     <string name="FcmFetchManager__battery_check_complete">Battery check complete</string>
 
     <string name="device_health_service_text">Device monitoring is on</string>

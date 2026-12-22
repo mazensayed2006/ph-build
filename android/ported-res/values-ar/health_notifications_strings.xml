@@ -2,7 +2,7 @@
 <!-- Arabic for the words this app shows outside its own screens: the shade, the lock screen and the
      system's notification settings. Same keys as values/health_notifications_strings.xml. -->
 <resources>
-    <string name="NotificationChannel_group_device">الجهاز</string>
+    <string name="NotificationChannel_group_device" translatable="false">Device</string>
     <string name="NotificationChannel_device_alerts">تنبيهات الجهاز</string>
     <string name="NotificationChannel_device_alerts_description">تنبيهات حالة الجهاز</string>
     <string name="NotificationChannel_device_service">خدمة الجهاز</string>

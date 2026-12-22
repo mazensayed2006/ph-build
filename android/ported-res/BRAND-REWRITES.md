@@ -1067,12 +1067,12 @@ The whole body is their link. Left unported so no Signal URL ships; supply our o
 
 The key is theirs and stays; the body was their organisation's tax status, which has no equivalent here.
 
-## The name changed: Device Health is Device care (2026-12-22)
+## The name is Device Health, in every language (2026-12-22)
 
-The app's name is `Device care` (`عناية بالجهاز` in Arabic), so every body that had been rewritten to
-say Device Health says Device care now. In the same pass, 183 bodies across ten values files that
-still said "Signal" were rewritten: English bodies say Device care, Arabic bodies say التطبيق (the
-app), and every placeholder and escape is unchanged.
+`app_name` is `Device Health` with `translatable="false"` and there is no copy in `values-ar`: one
+name, the same on every phone. 183 bodies across ten values files that still said "Signal" were
+rewritten to say Device Health (Arabic bodies say التطبيق, "the app", where the name would not fit a
+sentence), and every placeholder and escape is unchanged.
 
 Six bodies pointed at `signal.org` and were emptied rather than reworded - a learn-more link, a
 support address, an inactive-account link, a battery-saver article and two copies of the same. An
