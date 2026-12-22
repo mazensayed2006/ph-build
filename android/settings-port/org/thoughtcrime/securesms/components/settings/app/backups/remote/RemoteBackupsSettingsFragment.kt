@@ -101,7 +101,6 @@ import org.thoughtcrime.securesms.backup.v2.ui.subscription.MessageBackupsType
 import org.thoughtcrime.securesms.components.settings.app.appSettingsRouter
 import org.thoughtcrime.securesms.components.settings.app.backups.BackupState
 import org.thoughtcrime.securesms.keyvalue.protos.ArchiveUploadProgressState
-import org.thoughtcrime.securesms.payments.FiatMoneyUtil
 import org.thoughtcrime.securesms.util.DateUtils
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 import java.math.BigDecimal
@@ -902,7 +901,7 @@ private fun BackupCard(
         when (backupState) {
           is BackupState.ActivePaid -> {
             Text(
-              text = stringResource(R.string.RemoteBackupsSettingsFragment__s_per_month, FiatMoneyUtil.format(LocalContext.current.resources, backupState.price)),
+              text = stringResource(R.string.RemoteBackupsSettingsFragment__s_per_month, backupState.price.toString()),
               modifier = Modifier.padding(top = 12.dp)
             )
           }
@@ -1160,7 +1159,7 @@ private fun PendingCard(
         modifier = Modifier.weight(1f)
       ) {
         Text(
-          text = stringResource(R.string.RemoteBackupsSettingsFragment__s_per_month, FiatMoneyUtil.format(LocalContext.current.resources, price))
+          text = stringResource(R.string.RemoteBackupsSettingsFragment__s_per_month, price.toString())
         )
         Text(
           text = stringResource(R.string.RemoteBackupsSettingsFragment__payment_pending)

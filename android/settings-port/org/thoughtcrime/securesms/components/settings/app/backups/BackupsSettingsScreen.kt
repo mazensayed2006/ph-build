@@ -55,7 +55,6 @@ import org.thoughtcrime.securesms.backup.DeletionState
 import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
 import org.thoughtcrime.securesms.backup.v2.ui.subscription.MessageBackupsType
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.payments.FiatMoneyUtil
 import org.thoughtcrime.securesms.util.DateUtils
 import java.math.BigDecimal
 import java.util.Currency
@@ -538,7 +537,7 @@ private fun ActiveBackupsRow(
             } else {
               stringResource(
                 R.string.BackupsSettingsFragment_s_month_renews_s,
-                FiatMoneyUtil.format(LocalContext.current.resources, type.pricePerMonth),
+                type.pricePerMonth.toString(),
                 DateUtils.formatDateWithYear(locale, backupState.renewalTime.inWholeMilliseconds)
               )
             }

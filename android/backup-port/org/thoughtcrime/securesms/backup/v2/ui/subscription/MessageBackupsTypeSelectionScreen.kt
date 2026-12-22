@@ -61,7 +61,6 @@ import org.signal.core.util.bytes
 import org.signal.core.util.money.FiatMoney
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.backup.v2.MessageBackupTier
-import org.thoughtcrime.securesms.payments.FiatMoneyUtil
 import java.math.BigDecimal
 import java.util.Currency
 import kotlin.time.Duration.Companion.days
@@ -202,7 +201,7 @@ fun MessageBackupsTypeSelectionScreen(
             val context = LocalContext.current
 
             val price = remember(paidTier) {
-              FiatMoneyUtil.format(context.resources, paidTier.pricePerMonth, FiatMoneyUtil.formatOptions().trimZerosAfterDecimal())
+              paidTier.pricePerMonth.toString()
             }
 
             stringResource(R.string.MessageBackupsTypeSelectionScreen__subscribe_for_x_month, price)
@@ -415,7 +414,7 @@ private fun getFormattedPricePerMonth(messageBackupsType: MessageBackupsType): S
       if (messageBackupsType.pricePerMonth.amount == BigDecimal.ZERO) {
         stringResource(R.string.MessageBackupsTypeSelectionScreen__paid)
       } else {
-        val formattedAmount = FiatMoneyUtil.format(LocalContext.current.resources, messageBackupsType.pricePerMonth, FiatMoneyUtil.formatOptions().trimZerosAfterDecimal())
+        val formattedAmount = messageBackupsType.pricePerMonth.toString()
         stringResource(id = R.string.MessageBackupsTypeSelectionScreen__s_month, formattedAmount)
       }
     }
