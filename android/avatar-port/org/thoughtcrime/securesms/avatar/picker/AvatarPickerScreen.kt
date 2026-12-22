@@ -195,13 +195,6 @@ private fun AvatarPickerHeader(
         .horizontalGutters()
     ) {
       Buttons.ActionButton(
-        imageVector = SignalIcons.Camera.imageVector,
-        label = stringResource(R.string.AvatarPickerFragment__camera),
-        onClick = { onEvent(AvatarPickerEvents.CapturePhoto) },
-        modifier = Modifier.testTag(AvatarPickerTestTags.CAMERA_BUTTON)
-      )
-
-      Buttons.ActionButton(
         imageVector = SignalIcons.Photo.imageVector,
         label = stringResource(R.string.AvatarPickerFragment__photo),
         onClick = { onEvent(AvatarPickerEvents.SelectPhoto) },

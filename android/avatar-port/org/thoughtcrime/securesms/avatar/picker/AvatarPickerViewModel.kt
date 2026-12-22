@@ -46,7 +46,6 @@ sealed class AvatarPickerViewModel : EventDrivenViewModel<AvatarPickerEvents>(TA
       is AvatarPickerEvents.PhotoSelected -> onAvatarPhotoSelectionCompleted(event.media)
       is AvatarPickerEvents.EditAvatar -> internalActions.send(AvatarPickerActions.LaunchAvatarEditor(event.avatar))
       AvatarPickerEvents.Close -> internalActions.send(AvatarPickerActions.Close)
-      AvatarPickerEvents.CapturePhoto -> internalActions.send(AvatarPickerActions.LaunchCameraCapture)
       AvatarPickerEvents.SelectPhoto -> internalActions.send(AvatarPickerActions.LaunchPhotoSelection)
       AvatarPickerEvents.SelectText -> internalActions.send(AvatarPickerActions.LaunchTextAvatarCreation)
     }

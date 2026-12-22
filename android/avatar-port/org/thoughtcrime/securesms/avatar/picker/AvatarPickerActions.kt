@@ -22,7 +22,6 @@ sealed interface AvatarPickerActions {
   data object FinishWithClearedAvatar : AvatarPickerActions
 
   /** Open the camera to take a new avatar photo. */
-  data object LaunchCameraCapture : AvatarPickerActions
 
   /** Open the gallery to choose an avatar photo. */
   data object LaunchPhotoSelection : AvatarPickerActions

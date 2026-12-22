@@ -17,8 +17,6 @@ import androidx.fragment.app.FragmentTransaction;
 import org.signal.core.models.media.Media;
 import org.signal.imageeditor.core.model.EditorModel;
 import org.signal.mediasend.MediaConstraints;
-import org.signal.mediasend.screens.capture.CameraFragment;
-import org.signal.mediasend.screens.capture.CameraXFragment;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.mediasend.v2.gallery.MediaGalleryFragment;
@@ -31,7 +29,7 @@ import org.thoughtcrime.securesms.util.MediaUtil;
 import org.signal.core.util.SeekableFileDescriptor;
 import java.util.Collections;
 
-public class AvatarSelectionActivity extends AppCompatActivity implements CameraFragment.Controller, ImageEditorFragment.Controller, MediaGalleryFragment.Callbacks {
+public class AvatarSelectionActivity extends AppCompatActivity implements ImageEditorFragment.Controller, MediaGalleryFragment.Callbacks {
 
   private static final Point AVATAR_DIMENSIONS = new Point(AvatarHelper.AVATAR_DIMENSIONS, AvatarHelper.AVATAR_DIMENSIONS);
 
@@ -43,12 +41,8 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
 
   private Media currentMedia;
 
-  public static Intent getIntentForCameraCapture(@NonNull Context context) {
-    return new Intent(context, AvatarSelectionActivity.class);
-  }
-
   public static Intent getIntentForGallery(@NonNull Context context) {
-    Intent intent = getIntentForCameraCapture(context);
+    Intent intent = new Intent(context, AvatarSelectionActivity.class);
 
     intent.putExtra(ARG_GALLERY, true);
 
@@ -68,73 +62,24 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
 
     setContentView(R.layout.avatar_selection_activity);
 
-    if (isGalleryFirst()) {
-      onGalleryClicked();
-    } else {
-      onNavigateToCamera();
-    }
+    onGalleryClicked();
   }
 
-  @Override
-  public void onImageCaptured(@NonNull byte[] data, int width, int height) {
-    Uri blobUri = AppDependencies.getBlobs()
-                                 .forData(data)
-                                 .withMimeType(MediaUtil.IMAGE_JPEG)
-                                 .createForSingleSessionInMemory();
-
-    onMediaSelected(new Media(blobUri,
-                              MediaUtil.IMAGE_JPEG,
-                              System.currentTimeMillis(),
-                              width,
-                              height,
-                              data.length,
-                              0,
-                              false,
-                              false,
-                              Media.ALL_MEDIA_BUCKET_ID,
-                              null,
-                              null,
-                              null));
-  }
-
-  @Override
-  public void onVideoCaptured(@NonNull SeekableFileDescriptor fd, long durationMs) {
-    throw new UnsupportedOperationException("Cannot set profile as video");
-  }
-
-  @Override
-  public void onVideoCaptureError() {
-    throw new AssertionError("This should never happen");
-  }
-
-  @Override
   public void onGalleryClicked() {
-    if (isGalleryFirst() && popToRoot()) {
-      return;
-    }
-
     MediaGalleryFragment fragment    = new MediaGalleryFragment();
     FragmentTransaction  transaction = getSupportFragmentManager().beginTransaction()
                                                                   .replace(R.id.fragment_container, fragment);
-
-    if (isCameraFirst()) {
-      transaction.addToBackStack(null);
-    }
-
     transaction.commit();
   }
 
-  @Override
   public void onCameraCloseClicked() {
     finish();
   }
 
-  @Override
   public @NonNull MediaConstraints getMediaConstraints() {
     return new PushMediaConstraints(null);
   }
 
-  @Override
   public int getMaxVideoDuration() {
     return -1;
   }
@@ -179,7 +124,6 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
   public void restoreState() {
   }
 
-  @Override
   public void onQrCodeFound(@NonNull String data) {
   }
 
@@ -198,10 +142,6 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
 
   private boolean isGalleryFirst() {
     return getIntent().getBooleanExtra(ARG_GALLERY, false);
-  }
-
-  private boolean isCameraFirst() {
-    return !isGalleryFirst();
   }
 
   private void handleSave() {
@@ -245,21 +185,10 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
     throw new UnsupportedOperationException();
   }
 
+  /* the camera is cut from this picker: a private messenger needs a profile picture, not a second
+     camera app inside its own avatar flow. The gallery is the whole flow now. */
   @Override
   public void onNavigateToCamera() {
-    if (isCameraFirst() && popToRoot()) {
-      return;
-    }
-
-    Fragment            fragment    = CameraXFragment.newInstanceForAvatarCapture();
-    FragmentTransaction transaction = getSupportFragmentManager().beginTransaction()
-                                                                 .replace(R.id.fragment_container, fragment, IMAGE_CAPTURE);
-
-    if (isGalleryFirst()) {
-      transaction.addToBackStack(null);
-    }
-
-    transaction.commit();
   }
 
   @Override
@@ -274,6 +203,6 @@ public class AvatarSelectionActivity extends AppCompatActivity implements Camera
 
   @Override
   public boolean isCameraEnabled() {
-    return true;
+    return false;
   }
 }

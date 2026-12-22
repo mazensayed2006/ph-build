@@ -25,7 +25,6 @@ sealed interface AvatarPickerEvents {
   data class DeleteAvatar(val avatar: Avatar) : AvatarPickerEvents
 
   /** User wants to take a photo */
-  data object CapturePhoto : AvatarPickerEvents
 
   /** User wants to select a photo */
   data object SelectPhoto : AvatarPickerEvents

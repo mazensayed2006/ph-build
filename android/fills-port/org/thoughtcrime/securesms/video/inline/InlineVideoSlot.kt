@@ -19,7 +19,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import org.thoughtcrime.securesms.video.exo.configureForGifPlayback
+import org.signal.video.exo.configureForVideoPlayback
 
 /**
  * A player paired with its own [textureView]. Cells borrow the whole slot, so the player's surface never changes when
@@ -66,7 +66,7 @@ class InlineVideoSlot(context: Context) : Player.Listener, RetainedTextureView.C
   fun bindPlayer(player: ExoPlayer) {
     check(this.player == null) { "Slot already has a player." }
 
-    player.configureForGifPlayback()
+    player.configureForVideoPlayback()
     player.playWhenReady = false
     player.addListener(this)
     player.addAnalyticsListener(firstFrameListener)

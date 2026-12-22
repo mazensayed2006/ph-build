@@ -92,7 +92,6 @@ fun AvatarPickerEntry(
     when (action) {
       AvatarPickerActions.Close -> parentEventEmitter(AppSettingsNavigationEvent.NavigateBack())
       AvatarPickerActions.ShowSaveFailed -> scope.launch { snackbarHostState.showSnackbar(saveFailedMessage) }
-      AvatarPickerActions.LaunchCameraCapture -> photoSelectionLauncher.launch(AvatarSelectionActivity.getIntentForCameraCapture(context))
       AvatarPickerActions.LaunchPhotoSelection -> photoSelectionLauncher.launch(AvatarSelectionActivity.getIntentForGallery(context))
       AvatarPickerActions.LaunchTextAvatarCreation -> parentEventEmitter(AppSettingsNavigationEvent.NavigateToScreen(textAvatarEditorRoute(null)))
       is AvatarPickerActions.LaunchAvatarEditor -> when (val avatar = action.avatar) {
