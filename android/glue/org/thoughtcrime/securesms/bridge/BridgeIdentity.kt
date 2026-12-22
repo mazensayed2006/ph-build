@@ -1,0 +1,362 @@
+/*
+ * OURS. Who the native chat is, as the server proved it - not as the APK was built.
+ *
+ * BRIDGE-IDENTITY-CONTRACT.md §1 and §6: an app account and a bridge account are the same person only
+ * when a link row says so, and the link is written when two proofs arrive in one request - the app's
+ * bearer session, and the bridge account's own password. So the phone asks the bridge worker
+ * (`/v1/identity/session`, the same origin `BuildConfig.SIGNAL_URL` already names) and takes the
+ * account and the peer out of the answer.
+ *
+ * The three rules this file exists to keep:
+ *
+ * - the account comes from the session. `BuildConfig` has no ACI, PNI or e164 any more, and an empty
+ *   constant is not a fallback: it is the bug the contract replaces (§0).
+ * - the peer is the server's. `peer` is null unless the link chain resolves, and a null peer means
+ *   "there is no conversation to open", never "use our own number" (§1, §6.6).
+ * - the password is a proof, not a payload. It is sent once, in a POST body, and it is never logged,
+ *   never stored here, and never returned by any endpoint (§5.3).
+ *
+ * A first launch links (POST, with the account's own password as the second proof); every launch
+ * after that only reads (GET), which costs one query and sends no secret (§3.2, §6.3). A revoked
+ * link is not re-linked by asking again: it closes the chat and says so (§6.5).
+ */
+
+package org.thoughtcrime.securesms.bridge
+
+import android.content.Context
+import com.devicehealth.app.net.PrefsTokenStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.BuildConfig
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+import java.io.IOException
+
+/** The bridge account the link names: what the chat runs as (§2, `Identity`). */
+data class IdentityAccount(
+  val aci: String,
+  val pni: String,
+  val e164: String,
+  val deviceId: Int
+)
+
+/** The other person's account, derived by the server from the pairing (§2, `Peer`). */
+data class IdentityPeer(
+  val e164: String,
+  val aci: String,
+  val deviceId: Int,
+  val appUserId: Long?
+)
+
+/** The link row behind the answer (§2, `Link`). Only [state] decides anything here. */
+data class IdentityLink(
+  val id: Long,
+  val state: String
+)
+
+/**
+ * A 200 answer: the account, the link, and the peer when there is one.
+ *
+ * [peerState] is the server's word for why a peer is missing: `unpaired` (this app user has no
+ * pairing yet), `peer_not_linked` (the other phone has not linked yet), `self` (the pairing points
+ * back at this same account). None of them is a conversation, and none of them is an error to retry.
+ */
+data class IdentitySession(
+  val account: IdentityAccount,
+  val peer: IdentityPeer?,
+  val link: IdentityLink,
+  val peerState: String
+) {
+  /** The one condition the conversation may open on: an active link and a peer that is not us. */
+  val isOpenable: Boolean
+    get() = link.state == BridgeIdentity.LINK_ACTIVE && peer != null && peerState == BridgeIdentity.PEER_OK
+}
+
+/** Everything the identity endpoints can say, in the shapes the caller acts on. */
+sealed interface Identity {
+
+  /** 200: a link exists (or was just made) and the account is known. */
+  data class Linked(val session: IdentitySession) : Identity
+
+  /** 409 `identity_not_linked`: the bearer is fine, nothing is linked yet. A proof may link it. */
+  data object NotLinked : Identity
+
+  /** 409 `identity_link_revoked`: there was a link and it was revoked. The chat closes; it does not retry. */
+  data object Revoked : Identity
+
+  /** 401 `app_session_invalid`: no bearer, expired, signed out. The page's sign-in is the way back. */
+  data object NoSession : Identity
+
+  /** Any other answer, or a transport failure. [code] is the contract's stable code, never a body. */
+  data class Failed(val code: String) : Identity
+
+  companion object {
+    const val LINK_ACTIVE = "active"
+    const val LINK_REVOKED = "revoked"
+    const val PEER_OK = "ok"
+    const val PEER_UNPAIRED = "unpaired"
+    const val PEER_NOT_LINKED = "peer_not_linked"
+    const val PEER_SELF = "self"
+
+    const val CODE_NO_SESSION = "app_session_invalid"
+    const val CODE_NOT_LINKED = "identity_not_linked"
+    const val CODE_REVOKED = "identity_link_revoked"
+  }
+}
+
+/**
+ * The two calls in §3.1 and §3.2, and the parsing they share.
+ *
+ * Both are one-shot: nothing here retries, waits or loops. A caller that gets [Identity.Revoked] or
+ * [Identity.Failed] has an answer, and acting on it twice in a row would only produce the same one.
+ */
+object BridgeIdentityClient {
+
+  private val TAG = Log.tag(BridgeIdentityClient::class)
+
+  private const val PATH = "/v1/identity/session"
+  private val JSON = "application/json; charset=utf-8".toMediaType()
+
+  /** `GET /v1/identity/session` - the launch path. No proof, no password, one query (§3.2). */
+  suspend fun read(
+    baseUrl: String,
+    token: String,
+    client: OkHttpClient = BridgeSession.defaultClient()
+  ): Identity = withContext(Dispatchers.IO) {
+    val request = Request.Builder()
+      .url(url(baseUrl))
+      .header("Authorization", "Bearer $token")
+      .get()
+      .build()
+
+    call(client, request, "read")
+  }
+
+  /**
+   * `POST /v1/identity/session` - the first launch, and only the first (§3.1).
+   *
+   * [proof] is the account the phone already registered and the password it generated; the pair is
+   * the second proof the contract requires. The password travels in this body and nowhere else.
+   */
+  suspend fun link(
+    baseUrl: String,
+    token: String,
+    proof: SeededAccount,
+    client: OkHttpClient = BridgeSession.defaultClient()
+  ): Identity = withContext(Dispatchers.IO) {
+    val body = JSONObject()
+      .put("e164", proof.e164)
+      .put("password", proof.password)
+      .put("deviceId", proof.deviceId)
+      .toString()
+
+    val request = Request.Builder()
+      .url(url(baseUrl))
+      .header("Authorization", "Bearer $token")
+      .post(body.toRequestBody(JSON))
+      .build()
+
+    call(client, request, "link")
+  }
+
+  private fun url(baseUrl: String): String = baseUrl.trimEnd('/') + PATH
+
+  private fun call(client: OkHttpClient, request: Request, what: String): Identity {
+    return try {
+      client.newCall(request).execute().use { response ->
+        val body = response.body?.string().orEmpty()
+        parse(response.code, body)
+      }
+    } catch (e: IOException) {
+      /* the reason is the whole message: a body or an id in it would be a body or an id in logcat */
+      Log.w(TAG, "The identity $what could not reach the worker", e)
+      Identity.Failed("transport")
+    }
+  }
+
+  /**
+   * One answer, in the contract's own terms (§3, §4).
+   *
+   * The status decides first, then the stable `code` in the body; nothing else in the body is read
+   * for an error, and no message from the server ever reaches a screen.
+   */
+  private fun parse(status: Int, body: String): Identity {
+    if (status == 200) {
+      val session = parseSession(body)
+      return if (session == null) Identity.Failed("bad_answer") else Identity.Linked(session)
+    }
+
+    val code = code(body)
+
+    return when {
+      status == 401 -> Identity.NoSession
+      status == 409 && code == Identity.CODE_NOT_LINKED -> Identity.NotLinked
+      status == 409 && code == Identity.CODE_REVOKED -> Identity.Revoked
+      code.isNotEmpty() -> Identity.Failed(code)
+      else -> Identity.Failed("http")
+    }
+  }
+
+  /** The contract's `code` field, or "" when the body is not the JSON shape this file expects. */
+  private fun code(body: String): String {
+    return try {
+      JSONObject(body).optString("code", "")
+    } catch (e: Exception) {
+      ""
+    }
+  }
+
+  /**
+   * A 200 body (§3.1). Null when it is not one: a chat that cannot be named is not opened, and the
+   * page's own chat stays the answer.
+   */
+  private fun parseSession(body: String): IdentitySession? {
+    return try {
+      val json = JSONObject(body)
+
+      val account = json.optJSONObject("account") ?: return null
+      val link = json.optJSONObject("link") ?: return null
+
+      val aci = account.optString("aci", "")
+      val e164 = account.optString("e164", "")
+      val state = link.optString("state", "")
+
+      if (aci.isEmpty() || e164.isEmpty() || state.isEmpty()) return null
+
+      val peer = json.optJSONObject("peer")?.let { p ->
+        val peerE164 = p.optString("e164", "")
+        if (peerE164.isEmpty()) {
+          null
+        } else {
+          IdentityPeer(
+            e164 = peerE164,
+            aci = p.optString("aci", ""),
+            deviceId = p.optInt("deviceId", 1),
+            appUserId = if (p.has("appUserId") && !p.isNull("appUserId")) p.optLong("appUserId") else null
+          )
+        }
+      }
+
+      IdentitySession(
+        account = IdentityAccount(
+          aci = aci,
+          pni = account.optString("pni", ""),
+          e164 = e164,
+          deviceId = account.optInt("deviceId", 1)
+        ),
+        peer = peer,
+        link = IdentityLink(id = link.optLong("id", -1L), state = state),
+        /* a worker that predates the field answers without it: that is "no peer", not "ok" */
+        peerState = json.optString("peerState", "")
+      )
+    } catch (e: Exception) {
+      null
+    }
+  }
+}
+
+/**
+ * The account the store already holds, read the same way the transport reads it.
+ *
+ * `SignalStore.account` throws before the store is open (the first touch of the database runs the
+ * migrations), so every read here is wrapped: an unreadable store is "no account", never a crash on
+ * the thread that is trying to open a chat.
+ */
+object StoreAccount {
+
+  /** The stored identity, or null when this install has no account yet. */
+  fun read(): IdentityAccount? {
+    return try {
+      val account = SignalStore.account
+      /* the raw uuid, not `toString()`: a PNI prints as "PNI:<uuid>", and the server sends plain uuids */
+      val aci = account.aci?.rawUuid?.toString().orEmpty()
+      val e164 = account.e164.orEmpty()
+
+      if (aci.isEmpty() || e164.isEmpty()) {
+        null
+      } else {
+        IdentityAccount(
+          aci = aci,
+          pni = account.pni?.rawUuid?.toString().orEmpty(),
+          e164 = e164,
+          deviceId = account.deviceId
+        )
+      }
+    } catch (t: Throwable) {
+      null
+    }
+  }
+
+  /**
+   * The account's own password, as the proof a first link needs. It lives in the store, where
+   * registration wrote it, and it is handed straight to the request: nothing logs it, nothing copies
+   * it, nothing writes it anywhere else.
+   */
+  fun password(): String? {
+    return try {
+      SignalStore.account.servicePassword?.takeIf { it.isNotBlank() }
+    } catch (t: Throwable) {
+      null
+    }
+  }
+
+  /** The account and its password together, or null when either is missing. */
+  fun proof(): SeededAccount? {
+    val account = read() ?: return null
+    val password = password() ?: return null
+
+    return SeededAccount(
+      aci = account.aci,
+      pni = account.pni,
+      e164 = account.e164,
+      password = password,
+      deviceId = account.deviceId
+    )
+  }
+}
+
+/**
+ * The launch path: one answer, from the server, about who this chat is.
+ *
+ * GET first - it is what every launch after the first does, and it sends no secret. Only when the
+ * server says nothing is linked yet does this send the proof, once. A revoked link is returned as it
+ * is: the contract makes re-linking a user decision, so this never quietly re-proves (§6.5).
+ */
+object BridgeIdentityFlow {
+
+  private val TAG = Log.tag(BridgeIdentityFlow::class)
+
+  suspend fun resolve(context: Context, baseUrl: String = BuildConfig.SIGNAL_URL): Identity {
+    val token = try {
+      PrefsTokenStore(context).token()
+    } catch (t: Throwable) {
+      null
+    }
+
+    if (token == null) {
+      Log.i(TAG, "No app session on this phone; the chat stays on the page")
+      return Identity.NoSession
+    }
+
+    return when (val first = BridgeIdentityClient.read(baseUrl, token)) {
+      is Identity.NotLinked -> {
+        val proof = StoreAccount.proof()
+
+        if (proof == null) {
+          Log.w(TAG, "Nothing is linked and the store has no account to prove")
+          Identity.NotLinked
+        } else {
+          Log.i(TAG, "Nothing is linked yet; proving the stored account once")
+          BridgeIdentityClient.link(baseUrl, token, proof)
+        }
+      }
+
+      else -> first
+    }
+  }
+}

@@ -27,11 +27,14 @@ import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
 import com.devicehealth.app.R
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.bridge.AccountSeedTarget
 import org.thoughtcrime.securesms.bridge.BridgeAccountSeeder
-import org.thoughtcrime.securesms.bridge.BridgeSession
-import org.thoughtcrime.securesms.bridge.SeededAccount
+import org.thoughtcrime.securesms.bridge.BridgeIdentityFlow
+import org.thoughtcrime.securesms.bridge.Identity
+import org.thoughtcrime.securesms.bridge.SeedResult
+import org.thoughtcrime.securesms.bridge.StoreAccount
 import org.thoughtcrime.securesms.conversation.v2.ConversationFragment
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 
@@ -71,19 +74,6 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
   data class ChatTarget(val recipientId: String, val threadId: Long)
 
   private val theme = DynamicNoActionBarTheme()
-
-  /**
-   * The seeded account this build runs as. The password is never in a committed file: it arrives as a
-   * generated string resource from `local.properties` (patch 5), which is not in the repository.
-   */
-  private fun seededAccount(): SeededAccount {
-    return SeededAccount(
-      aci = BuildConfig.BRIDGE_ACI,
-      pni = BuildConfig.BRIDGE_PNI,
-      e164 = BuildConfig.BRIDGE_E164,
-      password = getString(R.string.bridge_password)
-    )
-  }
 
   override fun onPreCreate() {
     theme.onCreate(this)
@@ -134,6 +124,11 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     theme.onResume(this)
   }
 
+  /**
+   * The account the store runs as, checked against the one the server linked - never against this
+   * build. BRIDGE-IDENTITY-CONTRACT.md §6.1 and §6.4: a store holding a different account is a
+   * mismatch, and nothing is written.
+   */
   private fun seedIfNeeded() {
     val target = seedTarget
     if (target == null) {
@@ -141,21 +136,34 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
       return
     }
 
+    val identity = runBlocking { BridgeIdentityFlow.resolve(this) }
+    val session = (identity as? Identity.Linked)?.session
+
+    if (session == null) {
+      Log.w(TAG, "There is no link to seed from; the store is left as it is")
+      return
+    }
+
     try {
-      BridgeAccountSeeder.seed(seededAccount(), target)
+      when (BridgeAccountSeeder.seed(session.account, StoreAccount.password(), target)) {
+        SeedResult.IdentityMismatch -> Log.w(TAG, "The store holds a different account than the link; nothing was written")
+        SeedResult.NoProof -> Log.w(TAG, "The store has no password to run as; nothing was written")
+        SeedResult.Seeded -> Log.i(TAG, "The linked account was written into the store")
+        SeedResult.AlreadyMatches -> Log.i(TAG, "The store already holds the linked account")
+      }
     } catch (e: RuntimeException) {
-      Log.w(TAG, "Could not seed the bridge account", e)
+      Log.w(TAG, "Could not seed the linked account", e)
     }
   }
 
   private fun verifySession() {
-    val account = seededAccount()
-
     lifecycleScope.launch {
-      when (val check = BridgeSession.verify(BuildConfig.SIGNAL_URL, account)) {
-        is BridgeSession.Check.Valid -> Log.i(TAG, "Bridge session is valid: ${check.aci}")
-        is BridgeSession.Check.Unauthorized -> Log.w(TAG, "The Worker rejected the seeded password; every send will 401")
-        is BridgeSession.Check.Failed -> Log.w(TAG, "Could not reach the Worker", check.error)
+      when (val identity = BridgeIdentityFlow.resolve(this@NativeConversationActivity)) {
+        is Identity.Linked -> Log.i(TAG, "The identity is linked; the peer is ${if (identity.session.peer != null) "named" else "missing"}")
+        Identity.Revoked -> Log.w(TAG, "The link was revoked; the chat stays closed")
+        Identity.NotLinked -> Log.w(TAG, "Nothing is linked for this account yet")
+        Identity.NoSession -> Log.w(TAG, "No app session on this phone")
+        is Identity.Failed -> Log.w(TAG, "The identity answered ${identity.code}")
       }
     }
   }

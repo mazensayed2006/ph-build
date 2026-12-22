@@ -39,7 +39,9 @@ import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -58,6 +60,16 @@ class ConversationHostActivity : AppCompatActivity() {
 
     /* The same colour the health page uses behind its cover. */
     private const val COVER_COLOR = 0xFF0B0F14.toInt()
+
+    /* A screen that is not a conversation: the chat is closed and says why. One extra, one value -
+       the reason is a key, and the words for it live in this file, never in an intent. */
+    private const val EXTRA_NOTICE = "notice"
+    const val NOTICE_LINK_REVOKED = "link_revoked"
+
+    /** The closed chat, with the reason on it. Started by `ChatEntry` when the server revoked the link. */
+    fun noticeIntent(context: Context, notice: String): Intent {
+      return Intent(context, ConversationHostActivity::class.java).putExtra(EXTRA_NOTICE, notice)
+    }
 
     /**
      * The only supported way to start this screen. There is no recipient yet that a caller could
@@ -99,6 +111,13 @@ class ConversationHostActivity : AppCompatActivity() {
 
     if (!themed) {
       fallBackToPage()
+      return
+    }
+
+    val notice = intent.getStringExtra(EXTRA_NOTICE)
+
+    if (notice != null) {
+      if (notice == NOTICE_LINK_REVOKED) showClosedChat() else fallBackToPage()
       return
     }
 
@@ -220,6 +239,52 @@ class ConversationHostActivity : AppCompatActivity() {
       Log.w(TAG, "the page could not be asked for its chat", t)
       try { showNotice() } catch (t2: Throwable) {}
     }
+  }
+
+  /**
+   * The chat is closed because the server revoked the link - not because anything failed. It says so
+   * and offers the page's own chat, which still works: a message with no way on is a dead end.
+   */
+  private fun showClosedChat() {
+    val arabic = Locale.getDefault().language == "ar"
+
+    val title = if (arabic) "المحادثة مقفولة" else "The chat is closed"
+    val body = if (arabic) {
+      "الربط بين حسابك وجهاز المحادثة اتلغى، والمحادثة الـnative مش هتفتح تاني غير لما يتعمل ربط جديد."
+    } else {
+      "The link between your account and this device was revoked. The native chat opens again only after a new link."
+    }
+    val open = if (arabic) "افتح المحادثة العادية" else "Open the app chat"
+
+    val layout = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setPadding(48, 48, 48, 48)
+    }
+
+    layout.addView(TextView(this).apply {
+      text = title
+      textSize = 18f
+      gravity = Gravity.CENTER
+    })
+
+    layout.addView(TextView(this).apply {
+      text = body
+      gravity = Gravity.CENTER
+      setPadding(0, 24, 0, 24)
+    })
+
+    layout.addView(Button(this).apply {
+      text = open
+      setOnClickListener {
+        try { MainActivity.openWebChat(this@ConversationHostActivity) } catch (t: Throwable) {
+          Log.w(TAG, "the page could not be asked for its chat", t)
+        }
+        finish()
+      }
+    })
+
+    setContentView(layout)
   }
 
   /** The last resort, when even the page cannot be opened: say it in the phone's language. */

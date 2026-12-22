@@ -20,6 +20,13 @@ class SignalStoreAccountSeedTarget : AccountSeedTarget {
 
   override fun isRegistered(): Boolean = SignalStore.account.isRegistered
 
+  /* the raw uuid, not `toString()`: a PNI prints as "PNI:<uuid>", and the link names plain uuids */
+  override fun aci(): String? = SignalStore.account.aci?.rawUuid?.toString()
+
+  override fun pni(): String? = SignalStore.account.pni?.rawUuid?.toString()
+
+  override fun e164(): String? = SignalStore.account.e164
+
   override fun setAci(aci: String) {
     SignalStore.account.setAci(ServiceId.ACI.parseOrThrow(aci))
   }

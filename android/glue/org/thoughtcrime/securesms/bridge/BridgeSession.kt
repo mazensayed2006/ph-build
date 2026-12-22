@@ -1,31 +1,26 @@
 /*
- * The app half of the bridge session: the account the chat runs as.
+ * The bridge account, as data: the proof shape, the Basic username the transport builds, the HTTP
+ * client both identity calls share, and the one write into the store.
  *
- * `android/BRIDGE-DESIGN.md` §3.3 (account creation, whoami) and §9 B6. Registration proper is
- * deferred, so this build runs on one account seeded into `bridge_accounts` on the Worker. The values
- * that seed is made of come from `BuildConfig` (see `PATCHES.md`, patch 5) and are written into the
- * app's own store before the chat opens, which is what `DynamicCredentialsProvider` reads back:
- * `SignalStore.account()` → aci, pni, e164, servicePassword, deviceId.
+ * This file no longer decides who the chat is. That answer comes from the server
+ * (BRIDGE-IDENTITY-CONTRACT.md, and `BridgeIdentity.kt` next door): the account is the one the link
+ * names, the peer is the one the link resolves, and `BuildConfig` carries neither. What is left here
+ * is what the transport and the store need once that answer exists.
  *
- * Nothing here depends on the ported store: the store's account API (`AccountValues`) is not in the
- * tree yet, so [BridgeAccountSeeder] writes through [AccountSeedTarget] and the binding to
- * `SignalStore.account()` is a patch applied once that class lands.
+ * `SignalStore.account()` is what `DynamicCredentialsProvider` reads back - aci, pni, e164,
+ * servicePassword, deviceId - and [BridgeAccountSeeder] is the only writer of it, through
+ * [AccountSeedTarget] so a test can pass an in-memory store.
  */
 
 package org.thoughtcrime.securesms.bridge
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Credentials
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
 import org.signal.core.util.logging.Log
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
- * The single bridge account this build runs as. One device, so `deviceId` is always 1.
+ * The account the chat runs as, in the shape the transport authenticates with. One device, so
+ * `deviceId` is 1.
  */
 data class SeededAccount(
   val aci: String,
@@ -36,74 +31,6 @@ data class SeededAccount(
 )
 
 object BridgeSession {
-
-  private val TAG = Log.tag(BridgeSession::class)
-
-  private const val WHOAMI_PATH = "/v1/accounts/whoami"
-
-  sealed interface Check {
-    /**
-     * The Worker knows this account and the password still works. [peer] is the other account's
-     * e164, the one the conversation is with; it is null when the Worker has only this account,
-     * and a build that gets null must not open a conversation at all.
-     */
-    data class Valid(val aci: String, val pni: String, val e164: String, val peer: String?) : Check
-
-    /** 401: the seeded password does not match the Worker's row. Re-seed the account. */
-    data object Unauthorized : Check
-
-    /** The Worker could not be reached, or answered something we do not understand. */
-    data class Failed(val error: IOException) : Check
-  }
-
-  /**
-   * Asks the Worker who we are, with the credentials the app is about to run as. Called once before
-   * the chat opens: it is the cheapest way to tell "the account is seeded correctly" from "the chat
-   * is about to fail every send with 401".
-   */
-  suspend fun verify(
-    baseUrl: String,
-    account: SeededAccount,
-    client: OkHttpClient = defaultClient()
-  ): Check = withContext(Dispatchers.IO) {
-    val request = Request.Builder()
-      .url(baseUrl.trimEnd('/') + WHOAMI_PATH)
-      .header("Authorization", Credentials.basic(username(account), account.password))
-      .get()
-      .build()
-
-    try {
-      client.newCall(request).execute().use { response ->
-        val body = response.body?.string().orEmpty()
-
-        when (response.code) {
-          200 -> {
-            val json = JSONObject(body)
-            Check.Valid(
-              aci = json.optString("uuid"),
-              pni = json.optString("pni"),
-              e164 = json.optString("number"),
-              /* additive field: a Worker that predates it answers without it */
-              peer = json.optString("peer", "").takeIf { it.isNotBlank() && it != "null" }
-            )
-          }
-
-          401 -> {
-            Log.w(TAG, "The Worker rejected the seeded credentials")
-            Check.Unauthorized
-          }
-
-          else -> {
-            Log.w(TAG, "whoami failed with status ${response.code}")
-            Check.Failed(IOException("whoami failed with status ${response.code}"))
-          }
-        }
-      }
-    } catch (e: IOException) {
-      Log.w(TAG, "whoami failed in transport", e)
-      Check.Failed(e)
-    }
-  }
 
   /**
    * The Basic-auth username the Worker expects: `{aci}`, or `{aci}.{deviceId}` off device 1.
@@ -127,6 +54,10 @@ object BridgeSession {
  */
 interface AccountSeedTarget {
   fun isRegistered(): Boolean
+  /** The stored aci, or null when the store has no account. Read only: the seed compares, it never guesses. */
+  fun aci(): String?
+  fun pni(): String?
+  fun e164(): String?
   fun setAci(aci: String)
   fun setPni(pni: String)
   fun setE164(e164: String)
@@ -136,32 +67,68 @@ interface AccountSeedTarget {
 }
 
 /**
- * Writes the seeded account into the store exactly once, in the order the store expects: identity,
- * then the password the transport authenticates with, then the flag the app reads to decide whether
- * it has an account at all.
+ * What a seed did, or refused to do (BRIDGE-IDENTITY-CONTRACT.md §6.4).
  *
- * Idempotent: an account already registered is left alone, so a reinstall that has a real
- * registration (B6) is never overwritten by the seed.
+ * [IdentityMismatch] is the one that matters: the store holds an account that is not the one the
+ * server links this person to. Nothing is written, nothing is cleared, and `setRegistered(false)` is
+ * never called - that flag clears the credentials in the store, which is the wipe this result exists
+ * to prevent. Getting out of a mismatch is a person's decision (sign out of the native chat).
+ */
+sealed interface SeedResult {
+  /** The store was empty and the account was written. */
+  data object Seeded : SeedResult
+
+  /** The store already holds exactly this account. Nothing was written. */
+  data object AlreadyMatches : SeedResult
+
+  /** The store holds a different account. Nothing was written, nothing was cleared. */
+  data object IdentityMismatch : SeedResult
+
+  /** The store is empty and there is no password to run as, so there is nothing honest to write. */
+  data object NoProof : SeedResult
+}
+
+/**
+ * Writes the account the server linked into the store, once, and only when the store agrees with it.
+ *
+ * [account] comes from the identity endpoint, never from this build; [password] is the credential the
+ * phone generated at registration, and it is the only secret this writes. An account already
+ * registered is compared field by field: the same one is left alone, a different one is a mismatch
+ * and the store is not touched.
  */
 object BridgeAccountSeeder {
 
   private val TAG = Log.tag(BridgeAccountSeeder::class)
 
-  /** @return true if the seed was written, false if the store already had an account. */
-  fun seed(account: SeededAccount, target: AccountSeedTarget): Boolean {
+  fun seed(account: IdentityAccount, password: String?, target: AccountSeedTarget): SeedResult {
     if (target.isRegistered()) {
-      Log.i(TAG, "The store already has an account; not seeding")
-      return false
+      val same = target.aci() == account.aci &&
+        target.pni() == account.pni &&
+        target.e164() == account.e164
+
+      if (same) {
+        Log.i(TAG, "The store already holds the linked account")
+        return SeedResult.AlreadyMatches
+      }
+
+      /* the fact, never the values: a mismatch in logcat is a fact, an aci in logcat is a leak */
+      Log.w(TAG, "The store holds an account that is not the linked one; nothing was written")
+      return SeedResult.IdentityMismatch
+    }
+
+    if (password.isNullOrBlank()) {
+      Log.w(TAG, "The store is empty and there is no password to run as; nothing was written")
+      return SeedResult.NoProof
     }
 
     target.setAci(account.aci)
     target.setPni(account.pni)
     target.setE164(account.e164)
-    target.setServicePassword(account.password)
+    target.setServicePassword(password)
     target.setDeviceId(account.deviceId)
     target.setRegistered(true)
 
-    Log.i(TAG, "Seeded the bridge account ${account.aci}")
-    return true
+    Log.i(TAG, "Seeded the linked account into the store")
+    return SeedResult.Seeded
   }
 }

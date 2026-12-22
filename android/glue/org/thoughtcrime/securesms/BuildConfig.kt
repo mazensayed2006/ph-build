@@ -35,14 +35,10 @@ object BuildConfig {
     const val APK_UPDATE_MANIFEST_URL = ""
     const val BADGE_STATIC_ROOT = ""
     const val GIPHY_API_KEY = ""
-    /* The seeded account the native conversation runs as. There is no such file anywhere: the
-       bridge mints an account's ACI/PNI/e164 at registration (POST /v1/registration,
-       bridge_accounts), so these can only be filled from that row or from a finished login. They
-       stay empty until the sign-in path writes them, and an empty value means "no seeded account",
-       not "a value we forgot to copy". */
-    const val BRIDGE_ACI = ""
-    const val BRIDGE_PNI = ""
-    const val BRIDGE_E164 = ""
+    /* There is deliberately no ACI, PNI or e164 here. The chat's identity is the account the server
+       linked to this person's session (BRIDGE-IDENTITY-CONTRACT.md §6.1), read at launch from
+       /v1/identity/session; a constant in the APK could only ever be one person's, and an empty one
+       was the bug that made the native chat open as nobody. `check-identity.py` refuses a return. */
 
     const val MOBILE_COIN_ENVIRONMENT = ""
     const val SIGNAL_AGENT = ""

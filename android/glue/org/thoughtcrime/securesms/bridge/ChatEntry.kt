@@ -2,19 +2,25 @@
  * OURS, not theirs. The one path from the hidden entry to the native conversation.
  *
  * The entry is the health page (MainActivity), the bridge holds the account, and the ported store
- * holds the rows the conversation screen opens on. This object is the join: it asks the Worker who
- * the other person is, turns that number into the two ids `ConversationFragment` reads
- * (`recipient_id`, `thread_id`) through the ported tables, and starts
- * `ConversationHostActivity` with them.
+ * holds the rows the conversation screen opens on. This object is the join - and the only place that
+ * decides whether a conversation may open at all.
  *
- * The number comes from the Worker, never from this build: `BuildConfig.BRIDGE_E164` is the
- * account's own e164, and a conversation with ourselves is not a conversation. When the Worker
- * names no peer (one account on the server), the host still opens - and, having nothing to paint,
- * hands the chat back to the page, which is the one that works until the account is seeded.
+ * Who the chat is comes from the server, never from this build: `BridgeIdentityFlow` asks
+ * `/v1/identity/session` with the app's own session, and BRIDGE-IDENTITY-CONTRACT.md §6 is the rule
+ * this file follows to the letter.
  *
- * `SignalStoreChatTargets` is the same wrapper the bridge already uses, so there is no second
- * opinion about how a recipient row is made: `getOrInsertFromE164` and
- * `getOrCreateThreadIdFor(recipientId, isGroup = false)` are the tables' own entry points.
+ * - The conversation opens only when the link is `active` and the server named a peer (§6.2). Every
+ *   other answer - `unpaired`, `peer_not_linked`, `self`, `identity_not_linked`, no session, a failed
+ *   call - hands the chat back to the page, which is the chat that works today.
+ * - A revoked link closes the chat and says so in words (§6.5). It is not retried: asking again can
+ *   only produce the same answer, so a retry would be a loop with nothing at the end of it.
+ * - The store is compared against the link before anything opens. A store holding a different account
+ *   is an `IdentityMismatch`: the chat stays closed, and nothing is overwritten or cleared (§6.4).
+ * - No peer is invented here. There is no "the other account" heuristic on the phone either (§6.6).
+ *
+ * `SignalStoreChatTargets` is the same wrapper the bridge already uses, so there is no second opinion
+ * about how a recipient row is made: `getOrInsertFromE164` and `getOrCreateThreadIdFor(recipientId,
+ * isGroup = false)` are the tables' own entry points.
  *
  * The work is off the main thread because both the HTTP call and the first touch of
  * `SignalDatabase` (which opens the database and runs the migrations) are too slow for it.
@@ -30,7 +36,6 @@ import com.devicehealth.app.ConversationHostActivity
 import com.devicehealth.app.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
-import org.thoughtcrime.securesms.BuildConfig
 import java.util.concurrent.Executors
 
 object ChatEntry {
@@ -44,52 +49,103 @@ object ChatEntry {
   @JvmStatic
   fun open(context: Context) {
     val app = context.applicationContext
+    worker.execute { attempt(app) }
+  }
 
-    worker.execute {
-      var recipientId: String? = null
-      var threadId = -1L
+  /**
+   * One attempt per tap, and one answer: open the native conversation, close it with a message, or
+   * hand the chat back to the page. Nothing in here loops, waits or tries again.
+   */
+  private fun attempt(app: Context) {
+    val identity = try {
+      runBlocking { BridgeIdentityFlow.resolve(app) }
+    } catch (t: Throwable) {
+      Log.w(TAG, "The identity could not be resolved", t)
+      Identity.Failed("resolve")
+    }
 
-      try {
-        val peer = peerE164(app)
-
-        if (peer == null) {
-          Log.w(TAG, "The Worker named no peer; the host opens on its notice and hands back to the page")
-        } else {
-          val targets = SignalStoreChatTargets()
-          recipientId = targets.recipientIdFor(peer) ?: targets.insertRecipient(peer)
-          threadId = targets.threadIdFor(recipientId) ?: targets.insertThread(recipientId)
-        }
-      } catch (t: Throwable) {
-        /* the store may refuse (migrations, no account): the host still opens and says so */
-        Log.w(TAG, "Could not resolve the conversation from the store", t)
+    when (identity) {
+      is Identity.Revoked -> {
+        /* the link existed and was revoked: a closed chat with a reason, not a page that pretends */
+        Log.w(TAG, "The link was revoked; the chat stays closed")
+        startNotice(app)
       }
 
-      start(app, recipientId, threadId)
+      is Identity.Linked -> {
+        if (!identity.session.isOpenable) {
+          Log.i(TAG, "No conversation to open: the server says ${identity.session.peerState}")
+          openPage(app)
+        } else {
+          openNative(app, identity.session)
+        }
+      }
+
+      Identity.NotLinked -> {
+        Log.i(TAG, "Nothing is linked yet; the page's chat takes the tap")
+        openPage(app)
+      }
+
+      Identity.NoSession -> {
+        Log.i(TAG, "No app session on this phone; the page's chat takes the tap")
+        openPage(app)
+      }
+
+      is Identity.Failed -> {
+        Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
+        openPage(app)
+      }
     }
   }
 
   /**
-   * The other account's e164, as the Worker names it in `whoami`. Null when this build has no
-   * seeded account, when the Worker cannot be reached, or when it knows only this account - all
-   * three mean "there is no conversation to open yet", not "use our own number".
+   * The store is the chat's credential, so it is checked before anything opens: the account the
+   * server linked must be the account the store already holds.
    */
-  private fun peerE164(context: Context): String? {
-    val account = SeededAccount(
-      aci = BuildConfig.BRIDGE_ACI,
-      pni = BuildConfig.BRIDGE_PNI,
-      e164 = BuildConfig.BRIDGE_E164,
-      password = context.getString(com.devicehealth.app.R.string.bridge_password)
-    )
-
-    if (account.aci.isBlank() || account.password.isBlank()) {
-      Log.w(TAG, "No seeded account in this build")
-      return null
+  private fun openNative(app: Context, session: IdentitySession) {
+    val seeded = try {
+      BridgeAccountSeeder.seed(session.account, StoreAccount.password(), SignalStoreAccountSeedTarget())
+    } catch (t: Throwable) {
+      /* an unopened store is "no account", not a crash on the way to a chat */
+      Log.w(TAG, "The store could not be read for the seed", t)
+      SeedResult.NoProof
     }
 
-    return when (val check = runBlocking { BridgeSession.verify(BuildConfig.SIGNAL_URL, account) }) {
-      is BridgeSession.Check.Valid -> check.peer
-      else -> null
+    when (seeded) {
+      SeedResult.IdentityMismatch -> {
+        Log.w(TAG, "The store holds a different account than the link; the chat stays closed")
+        openPage(app)
+        return
+      }
+
+      SeedResult.NoProof -> {
+        Log.w(TAG, "The store has no account to run as; the chat stays closed")
+        openPage(app)
+        return
+      }
+
+      SeedResult.Seeded, SeedResult.AlreadyMatches -> Unit
     }
+
+    val peer = session.peer?.e164
+
+    if (peer.isNullOrBlank()) {
+      openPage(app)
+      return
+    }
+
+    var recipientId: String? = null
+    var threadId = -1L
+
+    try {
+      val targets = SignalStoreChatTargets()
+      recipientId = targets.recipientIdFor(peer) ?: targets.insertRecipient(peer)
+      threadId = targets.threadIdFor(recipientId) ?: targets.insertThread(recipientId)
+    } catch (t: Throwable) {
+      /* the store may refuse (migrations, no account): the host still opens and says so */
+      Log.w(TAG, "Could not resolve the conversation from the store", t)
+    }
+
+    start(app, recipientId, threadId)
   }
 
   private fun start(app: Context, recipientId: String?, threadId: Long) {
@@ -107,7 +163,29 @@ object ChatEntry {
       /* the screen could not even be started: the page's own chat takes its place, so the tap on
          the hidden entry leaves him with a chat rather than with nothing */
       Log.w(TAG, "the conversation screen did not start", t)
-      try { MainActivity.openWebChat(app) } catch (t2: Throwable) { Log.w(TAG, "the page did not take it either", t2) }
+      openPage(app)
+    }
+  }
+
+  /** The closed chat: the host paints the reason, with the way to the page's chat on it. */
+  private fun startNotice(app: Context) {
+    val intent = ConversationHostActivity.noticeIntent(app, ConversationHostActivity.NOTICE_LINK_REVOKED)
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    try {
+      app.startActivity(intent)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the closed-chat screen did not start", t)
+      openPage(app)
+    }
+  }
+
+  /** The page's own chat, the one that works today, whenever the native one must not open. */
+  private fun openPage(app: Context) {
+    try {
+      MainActivity.openWebChat(app)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the page did not take the chat either", t)
     }
   }
 }
