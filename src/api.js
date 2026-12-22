@@ -360,7 +360,49 @@ async function usageAnswer(req, env, degraded){
   });
 }
 
-/* the limit itself: D1 answers every query past its daily allowance with an error, so this
+/* ---------- Digital Asset Links (/.well-known/assetlinks.json) ----------
+   Google will not hand a passkey to an Android app until the web origin it is used on publishes
+   this file and the fingerprint in it matches the app's signing certificate. It is fetched from
+   the origin, cached by Google, and re-read when the certificate changes.
+
+   Nothing here is typed into the code: the package and the two fingerprints come from the worker's
+   environment (ANDROID_PACKAGE, ANDROID_SHA256_RELEASE, ANDROID_SHA256_DEBUG), so the day the
+   release certificate exists the answer changes with a deploy and no source edit. Until they are
+   set the file is `[]`, which is what an unenrolled origin serves - never a half-filled entry,
+   because a malformed statement is rejected by Google exactly as loudly as a missing one.
+
+   A fingerprint is the SHA-256 of the signing certificate in the colon-separated uppercase hex
+   keytool prints. Anything else is treated as not configured rather than served. */
+function assetLinkFingerprints(raw){
+  const out = [];
+  for(const piece of String(raw || '').split(/[,\s]+/)){
+    const value = piece.trim().toUpperCase();
+    if(!value) continue;
+    /* 32 bytes as AA:BB:... - 95 characters, colons every third */
+    if(!/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(value)) return null;
+    out.push(value);
+  }
+  return out;
+}
+
+function assetLinks(env){
+  const pkg = String((env && env.ANDROID_PACKAGE) || '').trim();
+  if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
+  const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE);
+  const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG);
+  if(release === null || debug === null) return [];
+  const out = [];
+  for(const prints of [release, debug]){
+    if(!prints.length) continue;
+    out.push({
+      relation: ['delegate_permission/common.get_login_creds'],
+      target: {namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: prints}
+    });
+  }
+  return out;
+}
+
+/* ---------- what the day has cost ----------
    is where that error stops being a 500 that looks like a broken server */
 function qIsLimit(msg){
   const m = String(msg || '');
@@ -2974,6 +3016,16 @@ export default {
     if(url.pathname === '/api/usage' && req.method === 'GET'){
       try { return qStamp(await usageAnswer(req, env), qGovernor()); }
       catch(e){ return qStamp(await usageAnswer(req, env, true), qGovernor()); }
+    }
+    /* Digital Asset Links: Google fetches this from the origin before it will hand a passkey to
+       the app, and it is a plain file, so it is answered here and never touches the database. */
+    if(url.pathname === '/.well-known/assetlinks.json' && (req.method === 'GET' || req.method === 'HEAD')){
+      const body = JSON.stringify(assetLinks(env));
+      return new Response(req.method === 'HEAD' ? null : body, {status: 200, headers: {
+        'content-type': 'application/json',
+        'content-length': String(new TextEncoder().encode(body).byteLength),
+        'cache-control': 'public, max-age=300'
+      }});
     }
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       /* the limit was reached within the last minute: answer without touching the database
