@@ -1337,14 +1337,16 @@ public class MainActivity extends Activity {
             }
         }
 
-        /* The sheet's "linked account" row. The page has painted that row itself until now; it
-           now asks the app to open the native screen behind it, the same way the hidden entry asks
-           for the chat. The token stays where it is, in the page's own storage. */
+        /* The sheet's "linked account" row, and the page's "manage account" row, which still calls
+           this method on a page built before openNativeProfile existed (src/app.js openManage:
+           `b.openNativeAccount()`). NativeAccountActivity is retired, so this opens the screen that
+           replaced it - NativeProfileActivity, which carries the same rows and the owner dashboard -
+           instead of a screen nothing declares any more. */
         @JavascriptInterface
         public void openNativeAccount() {
             try {
-                NativeAccount.startIfEnabled(MainActivity.this);
-                noteNative("account");
+                NativeProfile.startIfEnabled(MainActivity.this);
+                noteNative("profile");
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native account screen did not start", t);
             }
@@ -1454,7 +1456,8 @@ public class MainActivity extends Activity {
                 if ("health".equals(which)) { openNativeHealth(); return; }
                 if ("settings".equals(which)) { NativeSettings.startIfEnabled(MainActivity.this); return; }
                 if ("profile".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
-                if ("account".equals(which)) { NativeAccount.startIfEnabled(MainActivity.this); return; }
+                /* the tag an older build wrote; the screen it opened is the profile screen now */
+                if ("account".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
                 if ("peerProfile".equals(which)) { NativePeerProfile.startIfEnabled(MainActivity.this); return; }
                 if ("scan".equals(which)) { NativeHealth.start(MainActivity.this, true); return; }
             } catch (Throwable t) {

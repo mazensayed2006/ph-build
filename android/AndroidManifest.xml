@@ -119,13 +119,6 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme"/>
-        <activity android:name=".NativeAccountActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/AppTheme"/>
         <!-- OURS: the number the chat account is created on, asked once before the native chat -->
         <activity android:name=".NativePhoneActivity"
             android:exported="false"

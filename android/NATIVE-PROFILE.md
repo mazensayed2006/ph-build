@@ -72,9 +72,9 @@ upload and waits for a yes (`native_profile_picture_confirm`) before a byte leav
    sheet before it opens the screen, so the screen is not sitting behind an open sheet when it
    comes back.
 
-This is now the only account screen the app opens. `NativeAccountActivity` stays in the tree, and
-`openNativeAccount()` stays on the bridge for the page that predates this screen, but nothing else
-reaches it.
+This is now the only account screen the app opens. `NativeAccountActivity` was removed from the
+tree and from the manifest; `openNativeAccount()` stays on the bridge for the page that predates
+this screen (its "manage account" row calls it), and it opens this screen too.
 
 The passkey row was moved here from that screen: `Passkeys.isSupported()` decides whether it is
 drawn at all, and the ceremony takes the session this screen already read - no second WebView, no

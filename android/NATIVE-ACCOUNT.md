@@ -1,18 +1,20 @@
 # Native account screen (retired)
 
-**This screen is no longer the account screen the app opens.** The settings sheet's account block
-now opens `NativeProfileActivity` (see `NATIVE-PROFILE.md`), which carries the same rows plus a
-working picture and the sign-out. `NativeAccountActivity` and `NativeAccount` stay in the tree, and
-`MainActivity`'s `openNativeAccount()` stays on the bridge, only so a page deployed before
-`openNativeProfile` existed still opens something instead of a dead block. Nothing else reaches it.
+**This screen is gone.** `NativeAccountActivity` was deleted, and its `<activity>` with it: the
+app's account screen is `NativeProfileActivity` (see `NATIVE-PROFILE.md`), which carries the same
+rows plus a working picture, the sign-out and the owner dashboard. `MainActivity`'s
+`openNativeAccount()` stays on the bridge - the page's "manage account" row still calls it
+(`src/app.js` openManage) - and it now opens the profile screen, so an older page gets a live screen
+instead of a dead tap. `NativeAccount` stays as the data layer: `NativePeerProfile` reads the
+page's token through `withToken()` and posts to `BASE`.
 
 ---
 
 A framework-views transfer of their profile screen (`EditProfileScreen`), with About, Badges and the
 QR/link row removed, plus one row that is ours: Change password.
 
-**Not wired in.** `NativeAccount.ENABLED` is `false`, `NativeAccountActivity` is not in the manifest,
-and no navigation points at it. Nothing here runs today.
+**Not in the tree any more.** The class and its manifest entry were removed; the rows below are
+kept as the record of what the screen was, and of what the profile screen now carries.
 
 ## Rows, in order
 

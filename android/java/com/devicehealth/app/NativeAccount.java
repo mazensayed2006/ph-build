@@ -19,32 +19,18 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Data layer for the retired account screen.
+ * The account data layer: the calls, and the token the screen's callers send with them.
  *
- * Retired: the page's account block opens NativeProfileActivity now (NATIVE-PROFILE.md). This is
- * kept for one case only - a page deployed before that screen existed still calls
- * MainActivity's openNativeAccount() bridge, which reaches startIfEnabled() here. ENABLED is the
- * switch that decides whether that call opens the screen or does nothing.
+ * The screen it was written for - NativeAccountActivity - is gone: the app's account screen is
+ * NativeProfileActivity (NATIVE-PROFILE.md), which the page's account block and its "manage" row
+ * both reach. This file stays because two live callers use it: NativePeerProfile reads the page's
+ * token through withToken() and posts to BASE, and the retired screen's routes are the same ones
+ * the dashboard uses.
  *
  * The session token is the same one the page keeps in localStorage under "ph_t"; it is read from
  * the WebView store, never written, and the password is never stored on the device.
  */
 public final class NativeAccount {
-
-    public static final boolean ENABLED = true;
-
-    /** The old page's "linked account" row still reaches this; the new one opens NativeProfile. */
-    static void startIfEnabled(android.app.Activity from) {
-        if (!ENABLED || from == null) return;
-        try {
-            from.startActivity(new android.content.Intent(from, NativeAccountActivity.class));
-            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
-        } catch (Exception e) {
-            /* a screen that will not open has to say so: a catch that swallows this is a
-               button that does nothing, and nothing in the log to say why */
-            android.util.Log.e("NativeAccount", "NativeAccountActivity did not start", e);
-        }
-    }
 
     /** Same origin the WebView loads. */
     static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
