@@ -13,7 +13,6 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.jobs.ArchiveBackupIdReservationJob;
 import org.thoughtcrime.securesms.jobs.DirectoryRefreshJob;
 import org.thoughtcrime.securesms.jobs.EmojiSearchIndexDownloadJob;
-import org.thoughtcrime.securesms.jobs.PostRegistrationBackupRedemptionJob;
 import org.thoughtcrime.securesms.jobs.RefreshAttributesJob;
 import org.thoughtcrime.securesms.jobs.StorageSyncJob;
 import org.signal.storage.keyvalue.PhoneNumberPrivacyValues.PhoneNumberDiscoverabilityMode;
@@ -60,7 +59,7 @@ public final class RegistrationUtil {
 
       BackupRepository.INSTANCE.resetInitializedStateAndAuthCredentials();
       AppDependencies.getJobManager().add(new ArchiveBackupIdReservationJob());
-      AppDependencies.getJobManager().add(new PostRegistrationBackupRedemptionJob());
+      /* Backup redemption after registration went with the subscription feature. */
 
     } else if (!SignalStore.registration().isRegistrationComplete()) {
       Log.i(TAG, "Registration is not yet complete.", new Throwable());
