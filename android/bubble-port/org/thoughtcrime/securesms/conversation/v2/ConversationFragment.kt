@@ -1737,7 +1737,7 @@ class ConversationFragment :
     binding.conversationInputPanel.attachButton.setOnClickListener(attachListener)
     binding.conversationInputPanel.inlineAttachmentButton.setOnClickListener(attachListener)
 
-    presentGroupCallJoinButton()
+    // Calls are not part of this app, so the group call join button is never shown.
 
     binding.scrollToBottom.setOnClickListener {
       binding.conversationItemRecycler.stopScroll()

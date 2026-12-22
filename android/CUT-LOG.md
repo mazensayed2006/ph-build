@@ -420,3 +420,16 @@ The card used to open `SharedContactDetailsActivityV2`, which the ninth cut remo
 nowhere. `ConversationItem.SharedContactClickListener` now passes the tap through to the message
 itself, the way a tap on any other part of the bubble behaves. The card still draws, and the
 "add to contacts" and "message this contact" actions still work.
+
+## Fifteenth cut: the call buttons in the conversation toolbar
+
+The conversation's three-dot menu carried two always-visible icons - video call and call - and both
+led to a no-op, because calls are not part of this app. A button that does nothing when tapped is
+worse than a button that is not there.
+
+- `bubble-res/menu/conversation_first_render.xml`, `conversation_callable_secure.xml`,
+  `conversation_callable_groupv2.xml` - the `menu_video_secure` and `menu_call_secure` items are
+  gone. The ids stay declared in `ported-res/values/ids.xml`, so the menu code that still names them
+  compiles; they simply never appear.
+- `ConversationFragment` - `presentGroupCallJoinButton()` is no longer called, with a note where the
+  call was. The view model and the view are untouched.
