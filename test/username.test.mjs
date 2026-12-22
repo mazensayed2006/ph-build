@@ -9,7 +9,7 @@
 
    run: node test/username.test.mjs */
 import { DatabaseSync } from 'node:sqlite';
-import worker from '/workspace/phone-health/src/api.js';
+import worker from '../src/api.js';   /* relative: the file moves with the repo */
 
 class Stmt {
   constructor(db, sql, args){ this.db = db; this.sql = sql; this.args = args || []; }
