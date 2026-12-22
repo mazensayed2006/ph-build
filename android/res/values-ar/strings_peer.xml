@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_peer_back">رجوع</string>
+    <string name="native_peer_username">اسم المستخدم</string>
+    <string name="native_peer_change_password">تغيير كلمة المرور</string>
+    <string name="native_peer_new_password">كلمة المرور الجديدة</string>
+    <string name="native_peer_write_name">اكتب الاسم</string>
+    <string name="native_peer_saved">تم الحفظ</string>
+    <string name="native_peer_session_expired">انتهت الجلسة، سجّل الدخول من جديد</string>
+    <string name="native_peer_generic_error">حصل خطأ</string>
+    <string name="native_peer_none">مفيش حساب تاني</string>
+    <string name="native_peer_disappearing">الرسائل المؤقتة</string>
+    <string name="native_peer_off">مقفول</string>
+    <string name="native_peer_nickname">الاسم المستعار</string>
+    <string name="native_peer_chat_color">لون الدردشة والخلفية</string>
+    <string name="native_peer_sounds">الأصوات والإشعارات</string>
+    <string name="native_peer_safety">عرض رقم الأمان</string>
+    <string name="native_peer_mute">كتم</string>
+    <string name="native_peer_search">بحث</string>
+    <string name="native_peer_shared_media">الوسائط المشتركة</string>
+    <string name="native_peer_shared_media_empty">مفيش وسائط مشتركة لسه</string>
+    <string name="native_peer_show_password">كلمة المرور الحالية</string>
+    <string name="native_peer_show">إظهار</string>
+    <string name="native_peer_hide">إخفاء</string>
+    <string name="native_peer_not_wired">لسه مش موصول</string>
+</resources>
