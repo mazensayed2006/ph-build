@@ -175,7 +175,9 @@ import org.signal.mediakeyboard.data.KeyboardSticker
 import org.signal.remoteconfig.RemoteConfig
 import org.signal.ringrtc.CallLinkRootKey
 import org.thoughtcrime.securesms.BlockUnblockDialog
+import com.devicehealth.app.ConversationHostActivity
 import com.devicehealth.app.MainActivity
+import com.devicehealth.app.NativeChatColors
 import org.thoughtcrime.securesms.MuteDialog
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.attachments.AttachmentSaver
@@ -1240,6 +1242,7 @@ class ConversationFragment :
 
   override fun onResume() {
     super.onResume()
+    refreshChatAppearance()
 
     // Reselects which gifs play, since a gif whose tapped playback was dropped on pause may now autoplay.
     binding.conversationItemRecycler.requestLayout()
@@ -2204,11 +2207,10 @@ class ConversationFragment :
   private fun onRecipientChanged(recipient: Recipient) {
     presentWallpaper(recipient)
     presentConversationTitle(recipient)
-    presentChatColors(recipient.chatColors)
+    presentChatColors(viewModel.effectiveChatColors(recipient))
     invalidateOptionsMenu()
     updateMessageRequestAcceptedState(!viewModel.hasMessageRequestState)
 
-    recyclerViewColorizer.setChatColors(recipient.chatColors)
   }
 
   @MainThread
@@ -2434,6 +2436,12 @@ class ConversationFragment :
         if (hasWallpaper) R.color.wallpaper_compose_background else R.color.signal_background_primary
       )
     )
+  }
+
+  private fun refreshChatAppearance() {
+    viewModel.refreshChatAppearance()
+    viewModel.recipientSnapshot?.let { presentChatColors(viewModel.effectiveChatColors(it)) }
+    binding.conversationItemRecycler.invalidate()
   }
 
   private fun presentChatColors(chatColors: ChatColors) {
@@ -2729,7 +2737,7 @@ class ConversationFragment :
     adapter.setPagingController(viewModel.pagingController)
 
     recyclerViewColorizer = RecyclerViewColorizer(binding.conversationItemRecycler)
-    viewModel.recipientSnapshot?.chatColors?.let { recyclerViewColorizer.setChatColors(it) }
+    viewModel.recipientSnapshot?.let { recyclerViewColorizer.setChatColors(viewModel.effectiveChatColors(it)) }
 
     binding.conversationItemRecycler.adapter = ConcatAdapter(typingIndicatorAdapter, adapter)
     multiselectItemDecoration = MultiselectItemDecoration(
@@ -4823,6 +4831,14 @@ class ConversationFragment :
     }
 
     override fun onOptionsMenuCreated(menu: Menu) {
+      val host = activity as? ConversationHostActivity
+      val peer = viewModel.recipientSnapshot
+      if (host != null && peer?.isIndividual == true && !peer.isSelf) {
+        menu.add(R.string.native_cc_title).setOnMenuItemClickListener {
+          NativeChatColors.show(host) { refreshChatAppearance() }
+          true
+        }
+      }
       searchMenuItem = menu.findItem(R.id.menu_search)
 
       val searchView: SearchView = searchMenuItem!!.actionView as SearchView

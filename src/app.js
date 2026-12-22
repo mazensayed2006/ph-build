@@ -1781,7 +1781,7 @@ function show(name){
   if(tabbar) tabbar.classList.add('hidden');
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
-  if(name === 'chat') startPolling();
+  if(name === 'chat'){ try { ccApply(); } catch(e){} startPolling(); }
   if(name === 'settings'){ try { paintDashRow(); } catch(e){} try { paintHealth(); } catch(e){} }
   try { trAll(document.body); } catch(e){}
   /* coming back from the cover restores where he was, so the page is not sent to the top */
@@ -11432,15 +11432,37 @@ function ccGrad(id){
 function ccCss(g){ return 'linear-gradient(' + g[1] + 'deg,' + g[2].join(',') + ')'; }
 
 /* the chosen colour: a solid, a gradient, or nothing at all (the app's own theme) */
-function ccGet(){
+function ccParse(raw){
   try {
-    const v = JSON.parse(localStorage.getItem('ph_cc') || 'null');
+    const v = JSON.parse(raw || 'null');
+    if(v && v.k === 'auto') return v;
     if(v && v.k === 'grad' && ccGrad(v.id)) return v;
-    if(v && v.k === 'grad' && Array.isArray(v.stops) && v.stops.length >= 2
+    if(v && v.k === 'grad' && Array.isArray(v.stops) && v.stops.length >= 2 && v.stops.length <= 32
        && v.stops.every(x => /^#[0-9a-f]{6}$/i.test(String(x)))) return v;
     if(v && v.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(v.v || ''))) return v;
   } catch(e){}
-  return { k: 'auto' };
+  return null;
+}
+function ccGet(){
+  let shared = null;
+  let hasBridge = false;
+  try {
+    const b = nativeBridge();
+    hasBridge = !!(b && typeof b.getPref === 'function');
+    if(hasBridge) shared = ccParse(String(b.getPref('ph_cc') || ''));
+  } catch(e){}
+  if(shared){
+    try {
+      const raw = JSON.stringify(shared);
+      if(localStorage.getItem('ph_cc') !== raw) localStorage.setItem('ph_cc', raw);
+    } catch(e){}
+    return shared;
+  }
+  let local = null;
+  try { local = ccParse(localStorage.getItem('ph_cc')); } catch(e){}
+  // Import older WebView choices once. Auto is a real selection so a stale page cannot undo it.
+  if(local && hasBridge) nativePrefPush('ph_cc', JSON.stringify(local));
+  return local || { k: 'auto' };
 }
 function ccGradCss(c){
   if(c.k !== 'grad') return '';
@@ -11488,7 +11510,9 @@ function hexToSoft(hex){
 }
 function ccSet(c){
   const _p = perfStart(L('تغيير اللون','change colour'));
-  try { localStorage.setItem('ph_cc', JSON.stringify(c)); } catch(e){}
+  const raw = JSON.stringify(c);
+  try { localStorage.setItem('ph_cc', raw); } catch(e){}
+  nativePrefPush('ph_cc', raw);
   ccApply();
   requestAnimationFrame(() => perfEnd(_p));
 }
@@ -11627,7 +11651,7 @@ function ccWallBuild(){
   }));
 }
 function openChatColor(){
-  ccBuild(); ccWallBuild(); ccPaint(); wallApply();
+  ccBuild(); ccWallBuild(); ccApply(); wallApply();
   show('chatcolor');
 }
 window.__phChatColor = openChatColor;   /* the test hook: a render harness opens the screen with it */

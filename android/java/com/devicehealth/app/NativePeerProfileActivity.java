@@ -92,8 +92,8 @@ public class NativePeerProfileActivity extends Activity {
         body.addView(textRow(R.drawable.symbol_edit_24, getString(R.string.native_peer_nickname), displayName, new View.OnClickListener() {
             @Override public void onClick(View v) { editNickname(); }
         }));
-        body.addView(textRow(R.drawable.symbol_color_24, getString(R.string.native_peer_chat_color), null, new View.OnClickListener() {
-            @Override public void onClick(View v) { toast(getString(R.string.native_peer_chat_color)); }
+        body.addView(textRow(R.drawable.symbol_color_24, getString(R.string.native_cc_title), null, new View.OnClickListener() {
+            @Override public void onClick(View v) { NativeChatColors.show(NativePeerProfileActivity.this); }
         }));
         body.addView(textRow(R.drawable.symbol_bell_24, getString(R.string.native_peer_sounds), getString(R.string.native_peer_on), null));
         body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), safetyNumber, new View.OnClickListener() {

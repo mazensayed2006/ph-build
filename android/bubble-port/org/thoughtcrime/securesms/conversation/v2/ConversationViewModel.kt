@@ -57,6 +57,7 @@ import org.signal.core.util.concurrent.SignalDispatchers
 import org.signal.core.util.logging.Log
 import org.signal.core.util.orNull
 import org.signal.paging.ProxyPagingController
+import com.devicehealth.app.NativeChatAppearance
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.banner.Banner
 import org.thoughtcrime.securesms.banner.banners.BubbleOptOutBanner
@@ -71,6 +72,8 @@ import org.thoughtcrime.securesms.conversation.ScheduledMessagesRepository
 import org.thoughtcrime.securesms.conversation.mutiselect.MultiselectPart
 import org.thoughtcrime.securesms.conversation.plaintext.PlaintextExportRepository
 import org.thoughtcrime.securesms.conversation.v2.data.ConversationElementKey
+import org.thoughtcrime.securesms.conversation.colors.ChatColors
+import org.thoughtcrime.securesms.conversation.colors.ChatColorsPalette
 import org.thoughtcrime.securesms.conversation.v2.items.ChatColorsDrawable
 import org.thoughtcrime.securesms.database.DatabaseObserver
 import org.thoughtcrime.securesms.database.MessageTable
@@ -173,8 +176,21 @@ class ConversationViewModel(
     .observeOn(AndroidSchedulers.mainThread())
 
   private val chatBounds: BehaviorSubject<Rect> = BehaviorSubject.create()
+  private val chatAppearanceChanged = BehaviorSubject.createDefault(Unit)
   private val chatColors: RxStore<ChatColorsDrawable.ChatColorsData> = RxStore(ChatColorsDrawable.ChatColorsData(null, null))
   val chatColorsSnapshot: ChatColorsDrawable.ChatColorsData get() = chatColors.state
+
+  fun refreshChatAppearance() { chatAppearanceChanged.onNext(Unit) }
+
+  fun effectiveChatColors(recipient: Recipient): ChatColors {
+    val existing = recipient.chatColors
+    if (!recipient.isIndividual || recipient.isSelf) return existing
+    return NativeChatAppearance.resolve(
+      AppDependencies.application,
+      existing,
+      recipient.wallpaper?.autoChatColors ?: ChatColorsPalette.Bubbles.default.withId(ChatColors.Id.Auto)
+    )
+  }
 
   val recipientId = recipientRepository.recipientId
 
@@ -250,7 +266,7 @@ class ConversationViewModel(
       }
 
     val chatColorsDataObservable: Observable<ChatColorsDrawable.ChatColorsData> = Observable.combineLatest(
-      recipient.map { it.chatColors }.distinctUntilChanged(),
+      Observable.combineLatest(recipient, chatAppearanceChanged) { who, _ -> effectiveChatColors(who) },
       chatBounds.distinctUntilChanged()
     ) { chatColors, bounds ->
       val chatMask = chatColors.chatBubbleMask
