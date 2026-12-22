@@ -6,6 +6,7 @@
     <string name="pin_title">Device lock</string>
     <string name="pin_state_locked">Locked</string>
     <string name="pin_enter">Enter your PIN</string>
+    <string name="pin_current">Enter your current PIN</string>
     <string name="pin_setup">Choose a PIN (4-6 digits)</string>
     <string name="pin_confirm">Enter the PIN again</string>
     <string name="pin_bio">Unlock with your fingerprint</string>

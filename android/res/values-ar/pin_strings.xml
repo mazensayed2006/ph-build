@@ -6,6 +6,7 @@
     <string name="pin_title">قفل الجهاز</string>
     <string name="pin_state_locked">مقفل</string>
     <string name="pin_enter">أدخل رقم PIN</string>
+    <string name="pin_current">اكتب الرقم السري الحالي</string>
     <string name="pin_setup">اختر رقم سري (٤-٦ أرقام)</string>
     <string name="pin_confirm">أعد كتابة الرقم</string>
     <string name="pin_bio">افتح ببصمة الصباع</string>

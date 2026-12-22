@@ -141,6 +141,10 @@
   <string name="native_settings_light">Light</string>
   <string name="native_settings_service">Monitoring service</string>
   <string name="native_settings_service_sub">Messages arrive while the app is closed</string>
+  <string name="native_settings_pin">App lock</string>
+  <string name="native_settings_pin_sub">The PIN the chat asks for</string>
+  <string name="native_settings_pin_set">Set</string>
+  <string name="native_settings_pin_unset">Not set</string>
   <string name="native_settings_running">Running</string>
   <string name="native_settings_needs_setup">Needs setup</string>
   <string name="native_settings_start_it">Start it</string>

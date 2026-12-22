@@ -137,6 +137,10 @@
   <string name="native_settings_light">فاتح</string>
   <string name="native_settings_service">خدمة المراقبة</string>
   <string name="native_settings_service_sub">الرسايل بتوصل والتطبيق مقفول</string>
+  <string name="native_settings_pin">قفل التطبيق</string>
+  <string name="native_settings_pin_sub">الرقم السري اللي المحادثة بتطلبه</string>
+  <string name="native_settings_pin_set">مفعّل</string>
+  <string name="native_settings_pin_unset">مش مفعّل</string>
   <string name="native_settings_running">شغالة</string>
   <string name="native_settings_needs_setup">محتاجة ضبط</string>
   <string name="native_settings_start_it">شغّلها</string>

@@ -39,6 +39,20 @@ final class NativeSettings {
         }
     }
 
+    /* The lock row: the app's own PIN screen, in its setup mode. The page set and changed the PIN
+       from its own sheet until now (src/app.js pinSetupForm); this opens the native one, and the
+       two keep one record (PinStore on the phone, the page's copy pushed by MainActivity). */
+    static boolean startPin(Activity from) {
+        if (!ENABLED || from == null) return false;
+        try {
+            PinActivity.startSetup(from);
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.e("NativeSettings", "the PIN screen did not start", t);
+            return false;
+        }
+    }
+
     /* the page's own keys (src/app.js lines 1616, 1621-1632) */
     static final String KEY_NOTIF = "ph_notif";
     static final String KEY_AUTO = "ph_auto";

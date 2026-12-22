@@ -383,6 +383,9 @@ public class MainActivity extends Activity {
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);
         try { if (web != null) web.setVisibility(View.VISIBLE); } catch (Exception e) {}
+        /* a PIN set from the settings screen (no page behind it) is pushed into the page's own
+           storage here, the first time the page is in front again */
+        try { PinWebMirror.pushPending(this, web); } catch (Throwable t) {}
         /* back from our own picker / permission dialog: the screen he was on has to come back,
            never the health screen. skipReset only suppresses the reset, not the restore. */
         boolean returning = skipReset;

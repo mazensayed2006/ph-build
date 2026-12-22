@@ -131,6 +131,21 @@ public class PinActivity extends Activity {
         }
     }
 
+    /* The settings screen's own row: the same screen, in its setup mode. The page has set and
+       changed the PIN from its own sheet until now (src/app.js pinSetupForm); this is the same
+       thing, drawn by the app. */
+    static void startSetup(Activity a) {
+        if (!ENABLED || a == null) return;
+        try {
+            Intent i = new Intent(a, PinActivity.class);
+            i.putExtra(EXTRA_MODE, MODE_SETUP);
+            a.startActivity(i);
+            try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "the PIN screen did not open", t);
+        }
+    }
+
     private static void open(Activity a, WebView web) {
         if (!ENABLED || a == null) return;
         if (asking || !armed) return;
@@ -172,6 +187,10 @@ public class PinActivity extends Activity {
     private String firstEntry = null;   /* setup: the digits of the first step */
     private boolean busy = false;
     private boolean wrong = false;      /* the dots go red for a moment after a wrong PIN */
+    /* setup mode on an account that already has a PIN: the current one is asked for first, the way
+       the page's form asks for it (src/app.js pinSetupForm), and sent as old_pin */
+    private String oldPin = null;
+    private boolean needOld = false;
 
     private TextView label, error, busyLabel;
     private LinearLayout dots;
@@ -247,6 +266,7 @@ public class PinActivity extends Activity {
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                if (MODE_SETUP.equals(mode)) { finish(); return; }
                 leaveApp();
             }
         });
@@ -264,6 +284,8 @@ public class PinActivity extends Activity {
 
         TextView pill = new TextView(this);
         pill.setText(R.string.pin_state_locked);
+        /* "Locked" is the door's state; the setup screen is not a locked door */
+        if (MODE_SETUP.equals(mode)) pill.setVisibility(View.GONE);
         pill.setTextSize(12);
         pill.setTextColor(cMuted);
         head.addView(pill);
@@ -360,6 +382,16 @@ public class PinActivity extends Activity {
                 }
             }, 220);
         }
+
+        /* setup: a PIN that already exists is changed, not replaced - the server wants the current
+           one (src/app.js pinSetupForm sends old_pin), so this screen asks for it first. The phone
+           knows when it holds the record; when it does not, the account is asked once, off the UI
+           thread, because the server's answer is the one that decides. */
+        if (MODE_SETUP.equals(mode)) {
+            needOld = PinStore.has(this);
+            if (needOld) label.setText(R.string.pin_current);
+            else checkAccountPin();
+        }
     }
 
     /* Back from the lock screen is leaving the app, not passing it: the app goes away and the next
@@ -367,6 +399,11 @@ public class PinActivity extends Activity {
        behind its lock; here the lock is the door, so the door stays shut. */
     @Override
     public void onBackPressed() {
+        /* setup was opened from the settings screen, not as the door: back goes there, not out */
+        if (MODE_SETUP.equals(mode)) {
+            finish();
+            return;
+        }
         leaveApp();
     }
 
@@ -494,7 +531,9 @@ public class PinActivity extends Activity {
     }
 
     private void refreshBio() {
-        bioBtn.setVisibility(BioUnlock.canOpen(this) ? View.VISIBLE : View.GONE);
+        /* setup is not an unlock: the fingerprint would answer "the door is open" for a screen
+           that is only choosing a PIN, so it is not offered there */
+        bioBtn.setVisibility(BioUnlock.canOpen(this) && MODE_VERIFY.equals(mode) ? View.VISIBLE : View.GONE);
         /* without a sensor there is nothing to offer first: the PIN is the whole screen */
         if (!BioUnlock.canOpen(this) && label != null) label.setPadding(0, dp(4), 0, 0);
     }
@@ -560,6 +599,10 @@ public class PinActivity extends Activity {
         }
         final String pin = buf;
         if (MODE_SETUP.equals(mode)) {
+            if (needOld && oldPin == null) {
+                verifyOldPin(pin);
+                return;
+            }
             if (firstEntry == null) {
                 firstEntry = pin;
                 buf = "";
@@ -576,10 +619,42 @@ public class PinActivity extends Activity {
                 buzz();
                 return;
             }
-            saveOnServer(pin);
+            saveOnServer(pin, oldPin == null ? "" : oldPin);
             return;
         }
         verifyPin(pin);
+    }
+
+    /* The current PIN, before a new one: the same server call the door makes, and the phone's own
+       record answers when the server cannot be reached. Nothing is written here. A server that
+       refuses it stops at this step; one that says nothing lets the set call below decide, since
+       that is the call the server finally judges. */
+    private void verifyOldPin(final String pin) {
+        setBusy(true);
+        new Thread(new Runnable() {
+            public void run() {
+                final int code = PinServer.verify(PinActivity.this, pin);
+                final int local = (code == 200 || code == 403 || code == 401)
+                        ? PinStore.NONE : PinStore.check(PinActivity.this, pin);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        setBusy(false);
+                        if (code == 403 || local == PinStore.NO_MATCH) {
+                            wrongPin();
+                            return;
+                        }
+                        if (code == 401) {
+                            sessionGone();
+                            return;
+                        }
+                        oldPin = pin;
+                        buf = "";
+                        buildDots();
+                        label.setText(R.string.pin_setup);
+                    }
+                });
+            }
+        }).start();
     }
 
     /* the web's order: the server first, the phone's own record when the server cannot be reached */
@@ -650,11 +725,36 @@ public class PinActivity extends Activity {
         }).start();
     }
 
-    private void saveOnServer(final String pin) {
+    /* The account's PIN is the server's, and a phone that never mirrored the record does not know
+       about it: one question, off the UI thread, and only a TRUE answer changes the first step.
+       NULL (no answer) leaves the screen as it is, and the set call below is what decides. */
+    private void checkAccountPin() {
+        if (!PinServer.hasSession(this)) return;
         setBusy(true);
         new Thread(new Runnable() {
             public void run() {
-                final int set = PinServer.set(PinActivity.this, pin, "");
+                final Boolean has = PinServer.hasPinOnAccount(PinActivity.this);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        setBusy(false);
+                        if (has != null && has.booleanValue()) {
+                            needOld = true;
+                            firstEntry = null;
+                            buf = "";
+                            buildDots();
+                            label.setText(R.string.pin_current);
+                        }
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void saveOnServer(final String pin, final String oldPinSent) {
+        setBusy(true);
+        new Thread(new Runnable() {
+            public void run() {
+                final int set = PinServer.set(PinActivity.this, pin, oldPinSent);
                 int code = set;
                 if (set == 200) code = PinServer.verify(PinActivity.this, pin);
                 if (code == 200) PinStore.save(PinActivity.this, pin);
@@ -668,6 +768,14 @@ public class PinActivity extends Activity {
                             return;
                         }
                         if (result == 403) {
+                            /* the current PIN was refused: back to that step, not to the new one */
+                            if (oldPinSent.length() > 0) {
+                                oldPin = null;
+                                firstEntry = null;
+                                buf = "";
+                                buildDots();
+                                label.setText(R.string.pin_current);
+                            }
                             wrongPin();
                             return;
                         }
@@ -696,6 +804,10 @@ public class PinActivity extends Activity {
             if (web != null) {
                 /* the same record on the page's side, so a later web unlock is the same record */
                 PinWebMirror.push(web, PinStore.recordJson(this));
+            } else {
+                /* no page was on screen (the settings screen set it): the page's copy is pushed the
+                   next time MainActivity is in front, so the web lock accepts the same PIN */
+                PinWebMirror.markPending(this);
             }
 
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
@@ -740,7 +852,7 @@ public class PinActivity extends Activity {
     }
 
     private void askFinger() {
-        if (busy) return;
+        if (busy || MODE_SETUP.equals(mode)) return;
         try {
             if (!BioUnlock.canOpen(this)) return;
         } catch (Throwable t) {
