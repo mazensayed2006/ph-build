@@ -564,7 +564,7 @@ object DataMessageProcessor {
       return null
     }
 
-    val targetMessageId = (targetMessage as? MmsMessageRecord)?.latestRevisionId ?: MessageId(targetMessage.id)
+    val targetMessageId = (targetMessage as? MmsMessageRecord)?.getLatestRevisionId() ?: MessageId(targetMessage.id)
 
     if (isRemove) {
       SignalDatabase.reactions.deleteReaction(targetMessageId, senderRecipientId)
@@ -1246,7 +1246,7 @@ object DataMessageProcessor {
       return null
     }
 
-    val targetMessageId = targetMessage.latestRevisionId?.id ?: targetMessage.id
+    val targetMessageId = targetMessage.getLatestRevisionId()?.id ?: targetMessage.id
     val duration = if (pinMessage.pinDurationForever == true) MessageTable.PIN_FOREVER else pinMessage.pinDurationSeconds!!.toLong()
     val pinnedMessage = IncomingMessage(
       type = MessageType.PINNED_MESSAGE,
@@ -1339,7 +1339,7 @@ object DataMessageProcessor {
       return null
     }
 
-    val targetMessageId = targetMessage.latestRevisionId?.id ?: targetMessage.id
+    val targetMessageId = targetMessage.getLatestRevisionId()?.id ?: targetMessage.id
     SignalDatabase.messages.unpinMessage(targetMessageId, targetMessage.threadId)
 
     return MessageId(targetMessageId)

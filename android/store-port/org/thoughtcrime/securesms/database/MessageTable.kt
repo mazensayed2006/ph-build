@@ -2449,9 +2449,9 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
 
   fun markAsRemoteDelete(targetMessage: MessageRecord, deletedBy: RecipientId) {
     writableDatabase.withinTransaction { db ->
-      val hasRevision = (targetMessage as? MmsMessageRecord)?.latestRevisionId?.id != null
+      val hasRevision = (targetMessage as? MmsMessageRecord)?.getLatestRevisionId()?.id != null
       if (hasRevision || targetMessage.isEditMessage) {
-        val latestRevisionId = (targetMessage as? MmsMessageRecord)?.latestRevisionId?.id ?: targetMessage.id
+        val latestRevisionId = (targetMessage as? MmsMessageRecord)?.getLatestRevisionId()?.id ?: targetMessage.id
         markAsRemoteDeleteInternal(latestRevisionId, deletedBy)
         getPreviousEditIds(latestRevisionId).map { id ->
           db.update(TABLE_NAME)

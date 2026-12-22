@@ -482,15 +482,15 @@ class ChatItemArchiveExporter(
         }
       }
 
-      if (record.latestRevisionId == null) {
+      if (record.getLatestRevisionId() == null) {
         builder.revisions = revisionMap.remove(record.id)?.repairRevisions(builder) ?: emptyList()
         val chatItem = builder.build().validateChatItem(exportState, selfRecipientId) ?: continue
         buffer += chatItem
       } else {
-        var previousEdits = revisionMap[record.latestRevisionId]
+        var previousEdits = revisionMap[record.getLatestRevisionId()]
         if (previousEdits == null) {
           previousEdits = ArrayList()
-          revisionMap[record.latestRevisionId] = previousEdits
+          revisionMap[record.getLatestRevisionId()] = previousEdits
         }
         previousEdits += builder.build()
       }
