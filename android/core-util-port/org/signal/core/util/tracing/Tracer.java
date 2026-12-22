@@ -37,9 +37,12 @@ public final class Tracer {
   public void start(@NonNull String name) {}
   public void start(@NonNull Class<?> clazz) {}
   public void start(@NonNull String name, @Nullable Map<String, String> values) {}
+  public void start(@NonNull String name, @NonNull String key, @NonNull String value) {}
+  public void start(@NonNull String name, @NonNull TrackId trackId, String... keysAndValues) {}
   public void start(@NonNull Class<?> clazz, @Nullable Map<String, String> values) {}
 
   public void end(@NonNull String name) {}
+  public void end(@NonNull String name, @NonNull TrackId trackId) {}
   public void end(@NonNull Class<?> clazz) {}
 
   public void cancel() {}
@@ -52,5 +55,8 @@ public final class Tracer {
   public static <T> T getInstance(Object... args) { return null; }
   public Tracer(Object... args) { }
 
-  public static Object TrackId = null;
+  /** Theirs: the long-running track a slice belongs to. Only the database lock names one here. */
+  public enum TrackId {
+    DB_LOCK
+  }
 }

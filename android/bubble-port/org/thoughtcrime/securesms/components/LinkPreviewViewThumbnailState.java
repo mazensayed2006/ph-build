@@ -16,7 +16,16 @@ public class LinkPreviewViewThumbnailState {
 
   public void applyState(Object a0) { }
 
-  public Object getDownloadListener() { return null; }
+  public org.thoughtcrime.securesms.mms.SlidesClickedListener getDownloadListener() { return null; }
 
-  public Object withDownloadListener(Object a0) { return null; }
+  public LinkPreviewViewThumbnailState withDownloadListener(org.thoughtcrime.securesms.mms.SlidesClickedListener a0) { return this; }
+
+  /** Theirs: the same state with the four corner radii replaced. */
+  public LinkPreviewViewThumbnailState copy(int topLeft,
+                                            int topRight,
+                                            int bottomRight,
+                                            int bottomLeft,
+                                            org.thoughtcrime.securesms.mms.SlidesClickedListener downloadListener) {
+    return this;
+  }
 }
