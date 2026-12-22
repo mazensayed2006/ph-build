@@ -23,7 +23,9 @@ import android.widget.TextView;
    and nothing navigates here. See android/NATIVE-LOGIN.md for what turning it on takes.
 
    The wording is the web form's own, in res/values/strings.xml (English, the page's dictionary)
-   and res/values-ar/strings.xml (Arabic, the page's literals). */
+   and res/values-ar/strings.xml (Arabic, the page's literals), with one deliberate difference:
+   the button reads دخول / Sign in rather than the page's مزامنة / Sync, which changes meaning
+   once the form has been toggled. */
 public class NativeLoginActivity extends Activity {
 
     private EditText userField;
@@ -35,10 +37,7 @@ public class NativeLoginActivity extends Activity {
     private Button go;
     private Button toggle;
 
-    /* the web form starts on 'login' and its button says مزامنة / Sync until the form is toggled
-       at least once; after a toggle it is ربط الجهاز / Link device. Kept the same on purpose. */
     private boolean register = false;
-    private boolean toggled = false;
     private boolean busy = false;
 
     @Override
@@ -112,7 +111,7 @@ public class NativeLoginActivity extends Activity {
 
         go = new Button(this);
         go.setAllCaps(false);
-        go.setText(R.string.native_login_action_sync);
+        go.setText(R.string.native_login_action_login);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { submit(); }
         });
@@ -161,9 +160,8 @@ public class NativeLoginActivity extends Activity {
        error cleared */
     private void switchMode() {
         register = !register;
-        toggled = true;
         displayBox.setVisibility(register ? View.VISIBLE : View.GONE);
-        go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_link);
+        go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_login);
         toggle.setText(register ? R.string.native_login_toggle_login : R.string.native_login_toggle_register);
         note.setText(register ? R.string.native_login_note_register : R.string.native_login_note_login);
         err.setVisibility(View.GONE);
@@ -210,13 +208,15 @@ public class NativeLoginActivity extends Activity {
         }
         setBusy(false);
         if (r.kind == NativeLogin.AUTH) {
-            /* the page signs the phone out of whatever session it had and says the session ended */
+            /* a 401 from an endpoint that is not the sign-in: a session that ended. The sign-in
+               itself never lands here - a wrong password is FAILED, in the worker's own words */
             NativeLogin.clearSession(NativeLogin.originOf(MainActivity.BASE));
             showError(getString(R.string.native_login_err_session));
             return;
         }
         if (r.kind == NativeLogin.OFFLINE) { showError(getString(R.string.native_login_err_network)); return; }
-        showError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_network));
+        /* a refusal with no text from the worker: say what a refusal means */
+        showError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_credentials));
     }
 
     private void showError(String s) {
