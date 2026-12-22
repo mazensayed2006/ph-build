@@ -650,9 +650,12 @@ is the only one who measures.
 
 - **A** (`agent-01MADZFMK0Q9M0KA3BXSA8H75M`): `bubble-port`, `avatar-port`, `editor-port`, `fills-port`.
 - **B** (`agent-01MADZFNHZR1CV6A6VEGDD55R`): `jobs-port`, `settings-port`, `appsettings-port`, `util-port`.
-- **C** (`agent-01MAD8SRQRCEF5KPDX4459XY08`): `notifications-port`, `badges-port`, `database-port`,
-  `registration-port`, `conversation-port`, `share-port`, `singles-port`, `signal-service-port`,
-  `recipients-port`, `keyvalue-port`, `backup-port`.
+- **C** (`agent-01MAD8SRQRCEF5KPDX4459XY08`): `notifications-port`, `badges-port`, `conversation-port`,
+  `share-port`, `singles-port`, `signal-service-port`, `recipients-port`.
+- **D** (`agent-01MADZH3RBJ6RQV2T0HAAM3GQ4`): `database-port`, `keyvalue-port`, `backup-port`,
+  `registration-port`.
+- **E** (`agent-01MADZH4M1J9W24BJDAYV7B2Y5`): `share-port`, `singles-port`, `recipients-port`,
+  `badges-port`, `avatar-port`, `editor-port`, `fills-port`.
 - **Merge owner**: `glue/`, `dependencies-port`, the merges, the measurement, and
   `navigation/old_device_transfer`.
 
@@ -693,3 +696,10 @@ attribute this app never declares - got forwarded to nothing. It is per type now
 the bridge from a file's package when the file has no `R` import, so a missing forwarder can no longer
 hide behind a missing import. That inference found **466** forwarders the old version had silently
 skipped.
+
+## The only compiler is a codespace now
+
+Every GitHub Actions run since the billing problem fails in about seven seconds with zero steps, so
+Actions is not a measurement path any more. The codespace builds it instead, and that means one shared
+session: stop it between builds to keep the hours, and never quote a number that did not come from a
+build.
