@@ -79,10 +79,4 @@
         <item name="android:windowEnterAnimation">@anim/delay_fade_in</item>
         <item name="android:windowExitAnimation">@anim/shrink_fade_out</item>
     </style>
-    <!-- Their core/ui style of this name parents TextAppearance.Material3.BodyMedium, which this
-         app does not ship; the metrics are copied and the parent line dropped. -->
-    <style name="Signal_Text_BodyMedium">
-        <item name="android:textSize">14sp</item>
-        <item name="android:lineSpacingExtra">6sp</item>
-    </style>
 </resources>

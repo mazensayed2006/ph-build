@@ -279,3 +279,15 @@ Sharing a contact is not part of this app; the `ContactShare` contracts were cut
 - `ConversationFragment` - edited, not cut: `onSharedContactDetailsClicked` is emptied with a
   one-line note, and the import goes. The contact card in a received message still renders, and
   "message this contact" / "add to contacts" stay.
+
+## Not definable here: the two core-ui styles the bottom sheets ask for
+
+`Signal_Text_BodyMedium` and `Widget_Signal_FixedRoundedCorners_Messages` are referenced by the
+ported bottom sheets, and neither exists in this app. Both were tried the way the merge agent did
+`Signal_Text_BodyMedium` elsewhere: no `parent` line, the source's own attributes copied, only
+framework attributes. Either one alone still makes `packageReleaseResources` write a `values.xml`
+that `parseReleaseLocalResources` refuses to parse ("Failed to parse XML resource file
+.../values/values.xml"), so this is not about a missing parent - adding a style of that name to
+`ported-res/values/styles.xml` breaks the merge. `ConversationContextMenuAnimation`, added the same
+way with `parent="@android:style/Animation"`, parses fine, so styles as such are not the problem.
+They stay out until someone with the build config can look at the merge.

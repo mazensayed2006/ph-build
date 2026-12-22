@@ -1947,11 +1947,6 @@ object R {
         val voice_note_player_play_pause_toggle = com.devicehealth.app.R.id.voice_note_player_play_pause_toggle
         val voice_note_player_speed = com.devicehealth.app.R.id.voice_note_player_speed
         val voice_note_player_speed_touch_target = com.devicehealth.app.R.id.voice_note_player_speed_touch_target
-        val signal_context_menu_item = com.devicehealth.app.R.id.signal_context_menu_item
-        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.id.signal_context_menu_item_background_bottom
-        val signal_context_menu_item_background_middle = com.devicehealth.app.R.id.signal_context_menu_item_background_middle
-        val signal_context_menu_item_background_only = com.devicehealth.app.R.id.signal_context_menu_item_background_only
-        val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
         val pinned_list = com.devicehealth.app.R.id.pinned_list

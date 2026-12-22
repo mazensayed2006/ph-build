@@ -751,11 +751,6 @@ object R {
         val view_once_image = com.devicehealth.app.R.id.view_once_image
         val view_once_video = com.devicehealth.app.R.id.view_once_video
         val voice_note_draft_view_stub = com.devicehealth.app.R.id.voice_note_draft_view_stub
-        val signal_context_menu_item = com.devicehealth.app.R.id.signal_context_menu_item
-        val signal_context_menu_item_background_bottom = com.devicehealth.app.R.id.signal_context_menu_item_background_bottom
-        val signal_context_menu_item_background_middle = com.devicehealth.app.R.id.signal_context_menu_item_background_middle
-        val signal_context_menu_item_background_only = com.devicehealth.app.R.id.signal_context_menu_item_background_only
-        val signal_context_menu_item_background_top = com.devicehealth.app.R.id.signal_context_menu_item_background_top
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
         val pinned_list = com.devicehealth.app.R.id.pinned_list
