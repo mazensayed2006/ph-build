@@ -17,7 +17,6 @@ import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.SetUtil;
 import org.signal.core.util.logging.Log;
 import com.devicehealth.app.R;
-import org.thoughtcrime.securesms.conversation.NewConversationActivity;
 import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.database.ThreadTable;
@@ -106,12 +105,10 @@ public class UserNotificationMigrationJob extends MigrationJob {
                                                               registeredSystemContacts.size(),
                                                               registeredSystemContacts.size());
 
-    Intent        mainActivityIntent    = new Intent(context, MainActivity.class);
-    Intent        newConversationIntent = NewConversationActivity.createIntent(context);
-    PendingIntent pendingIntent         = TaskStackBuilder.create(context)
-                                                          .addNextIntent(mainActivityIntent)
-                                                          .addNextIntent(newConversationIntent)
-                                                          .getPendingIntent(0, 0);
+    Intent        mainActivityIntent = new Intent(context, MainActivity.class);
+    PendingIntent pendingIntent      = TaskStackBuilder.create(context)
+                                                       .addNextIntent(mainActivityIntent)
+                                                       .getPendingIntent(0, 0);
 
     Notification notification = new NotificationCompat.Builder(context, NotificationChannels.getInstance().getMessagesChannel())
                                                       .setSmallIcon(R.drawable.ic_notification)

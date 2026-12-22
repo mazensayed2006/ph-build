@@ -30,7 +30,6 @@ org.thoughtcrime.securesms.profiles.edit.EditProfileRepository      bubble-port/
 org.thoughtcrime.securesms.logsubmit.SubmitDebugLogRepository       bubble-port/org/thoughtcrime/securesms/logsubmit/SubmitDebugLogRepository.java
 org.thoughtcrime.securesms.maps.SingleAddressBottomSheet             bubble-port/org/thoughtcrime/securesms/maps/SingleAddressBottomSheet.java
 org.thoughtcrime.securesms.PassphraseActivity                        bubble-port/org/thoughtcrime/securesms/PassphraseActivity.java
-org.thoughtcrime.securesms.ContactSelectionActivity                  bubble-port/org/thoughtcrime/securesms/ContactSelectionActivity.java
 org.thoughtcrime.securesms.PinRestoreActivity                        bubble-port/org/thoughtcrime/securesms/PinRestoreActivity.java
 org.xbill.DNS.Resolver                                                java/org/xbill/DNS/Resolver.java
 org.xbill.DNS.SimpleResolver                                          java/org/xbill/DNS/SimpleResolver.java

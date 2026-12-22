@@ -2,7 +2,6 @@ package org.thoughtcrime.securesms.components.settings.conversation
 
 import org.signal.core.models.recipients.RecipientId
 import org.signal.remoteconfig.SelectionLimits
-import org.thoughtcrime.securesms.ContactSelectionListFragment
 
 class GroupCapacityResult(
   private val selfId: RecipientId,
@@ -10,13 +9,16 @@ class GroupCapacityResult(
   private val selectionLimits: SelectionLimits,
   val isAnnouncementGroup: Boolean
 ) {
+  /** Their picker said "no limit" with this number; it stays here now that the picker is gone. */
+  private val NO_LIMIT = Int.MAX_VALUE
+
   fun getMembers(): List<RecipientId?> {
     return members
   }
 
   fun getSelectionLimit(): Int {
     if (!selectionLimits.hasHardLimit()) {
-      return ContactSelectionListFragment.NO_LIMIT
+      return NO_LIMIT
     }
     val containsSelf = members.indexOf(selfId) != -1
     return selectionLimits.hardLimit - if (containsSelf) 1 else 0
@@ -24,7 +26,7 @@ class GroupCapacityResult(
 
   fun getSelectionWarning(): Int {
     if (!selectionLimits.hasRecommendedLimit()) {
-      return ContactSelectionListFragment.NO_LIMIT
+      return NO_LIMIT
     }
 
     val containsSelf = members.indexOf(selfId) != -1

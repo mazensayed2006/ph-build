@@ -36,7 +36,6 @@ import org.signal.uicomponents.recentmediarail.RecentMediaRailEvents
 import org.thoughtcrime.securesms.AvatarPreviewActivity
 import org.thoughtcrime.securesms.BlockUnblockDialog
 import com.devicehealth.app.MainActivity
-import org.thoughtcrime.securesms.PushContactSelectionActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.calls.YouAreAlreadyInACallSnackbar
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity

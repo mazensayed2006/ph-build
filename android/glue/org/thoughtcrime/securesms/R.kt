@@ -4735,8 +4735,6 @@ object R {
         @JvmField
         val chat_colors_preview_view = com.devicehealth.app.R.layout.chat_colors_preview_view
         @JvmField
-        val choose_chats_fragment = com.devicehealth.app.R.layout.choose_chats_fragment
-        @JvmField
         val choose_initial_my_story_membership_fragment = com.devicehealth.app.R.layout.choose_initial_my_story_membership_fragment
         @JvmField
         val choose_new_admin_activity = com.devicehealth.app.R.layout.choose_new_admin_activity
