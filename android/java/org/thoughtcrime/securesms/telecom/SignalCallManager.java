@@ -17,5 +17,5 @@ public class SignalCallManager {
 
   public void startPreJoinCall(Object... args) { }
 
-  public Object getCallLinkManager() { return null; }
+  public SignalCallLinkManager getCallLinkManager() { return new SignalCallLinkManager(); }
 }

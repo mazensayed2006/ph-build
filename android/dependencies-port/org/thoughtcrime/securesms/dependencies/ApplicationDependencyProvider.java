@@ -782,7 +782,12 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
   }
 
   private static @NonNull Network createLibsignalNetwork(@NonNull SignalServiceConfiguration config, @NonNull ProxyConfig proxyConfig) {
-    Network network = new Network(BuildConfig.LIBSIGNAL_NET_ENV, StandardUserAgentInterceptor.USER_AGENT, RemoteConfig.getLibsignalConfigs(), Network.BuildVariant.PRODUCTION);
+    /* the constructor takes the environment itself, not the name of it: "production" and "staging"
+       are the only two it knows, and anything else is production */
+    Network.Environment environment = "staging".equalsIgnoreCase(BuildConfig.LIBSIGNAL_NET_ENV)
+                                      ? Network.Environment.STAGING
+                                      : Network.Environment.PRODUCTION;
+    Network network = new Network(environment, StandardUserAgentInterceptor.USER_AGENT, RemoteConfig.getLibsignalConfigs(), Network.BuildVariant.PRODUCTION);
     LibSignalNetworkExtensions.applyConfiguration(network, config);
     LibSignalNetworkExtensions.configureProxy(network, proxyConfig);
     return network;

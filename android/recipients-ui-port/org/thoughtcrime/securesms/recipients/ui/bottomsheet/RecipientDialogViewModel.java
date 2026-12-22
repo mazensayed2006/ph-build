@@ -55,7 +55,6 @@ import java.util.Optional;
 
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.disposables.Disposable;
-import kotlin.Unit;
 
 final class RecipientDialogViewModel extends ViewModel {
 
@@ -310,7 +309,6 @@ final class RecipientDialogViewModel extends ViewModel {
                                                                           }
                                                                         },
                                                                         this::showErrorToast);
-                                 return Unit.INSTANCE;
                                });
   }
 

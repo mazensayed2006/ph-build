@@ -2,6 +2,7 @@ package org.thoughtcrime.securesms.sms
 
 import org.signal.core.models.database.AttachmentId
 import org.thoughtcrime.securesms.attachments.Attachment
+import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.jobmanager.JobManager
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import java.util.function.Function
@@ -40,14 +41,14 @@ class UploadDependencyGraph private constructor(
     fun create(
       messages: List<OutgoingMessage>,
       jobManager: JobManager,
-      inserter: Function<Attachment, AttachmentId>
+      inserter: Function<Attachment, DatabaseAttachment>
     ): UploadDependencyGraph {
       val map = LinkedHashMap<OutgoingMessage, List<Node>>()
 
       for (message in messages) {
         val nodes = message.attachments.map { attachment ->
-          val attachmentId = inserter.apply(attachment)
-          Node(jobId = "upload-" + attachmentId.serialize(), attachmentId = attachmentId)
+          val attachment = inserter.apply(attachment)
+          Node(jobId = "upload-" + attachment.attachmentId.serialize(), attachmentId = attachment.attachmentId)
         }
         map[message] = nodes
       }
