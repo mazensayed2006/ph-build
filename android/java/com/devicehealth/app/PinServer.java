@@ -71,6 +71,35 @@ final class PinServer {
         }
     }
 
+    /* Whether this account has a lock, which is the only thing that decides it: the phone's own
+       record survives a sign-out and a new account on the same phone, and that is how a brand-new
+       account was asked for a PIN it never set. TRUE/FALSE from GET /api/me, null when the server
+       could not answer (the phone's record then stands). */
+    static Boolean hasPinOnAccount(Context c) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(base(c) + "api/me");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(10000);
+            conn.setRequestProperty("Authorization", "Bearer " + token(c));
+            if (conn.getResponseCode() != 200) return null;
+            InputStream in = conn.getInputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            in.close();
+            JSONObject o = new JSONObject(bos.toString("UTF-8"));
+            return o.optBoolean("hasPin", false) ? Boolean.TRUE : Boolean.FALSE;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) try { conn.disconnect(); } catch (Throwable t) {}
+        }
+    }
+
     private static String body(String pinKey, String pin, String oldPin) {
         try {
             JSONObject o = new JSONObject();

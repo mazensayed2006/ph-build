@@ -177,6 +177,7 @@ public class PinActivity extends Activity {
         }
         Intent it = getIntent();
         if (it != null && MODE_SETUP.equals(it.getStringExtra(EXTRA_MODE))) mode = MODE_SETUP;
+        if (MODE_VERIFY.equals(mode)) reconcileWithServer();
 
         dark = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
@@ -595,6 +596,27 @@ public class PinActivity extends Activity {
                             return;
                         }
                         done(RESULT_OK, R.string.pin_offline_open);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /* The server decides whether this account has a lock. A new account on a phone that was locked
+       before must not be asked for a PIN it never set: when the server says there is no PIN, both
+       copies go and this screen closes itself. A server that cannot answer leaves the phone's
+       record standing, which is the safe way round. */
+    private void reconcileWithServer() {
+        if (!PinServer.hasSession(this)) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final Boolean has = PinServer.hasPinOnAccount(PinActivity.this);
+                if (has == null || has.booleanValue()) return;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try { PinStore.clear(PinActivity.this); } catch (Throwable t) {}
+                        try { PinWebMirror.clear(page()); } catch (Throwable t) {}
+                        done(RESULT_OK, R.string.pin_no_lock_on_account);
                     }
                 });
             }
