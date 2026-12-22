@@ -1348,9 +1348,9 @@ async function openHidden(){
     if(!cached) { openChat(); return; }
   }
   if(state.hasPin || phPinOnPhone()){ showPin(); return; }
-  /* no lock on this phone: the way in is the same hand-back the unlock does - the screen, the place
-     in the thread and the draft he left - instead of a fresh open at the newest message */
-  afterUnlock();
+  /* no PIN on this phone: the chat does not open. The five taps are not a secret worth betting the
+     conversation on, and an account without a PIN is one anybody who knows the taps can read. */
+  pinSetupForm(() => afterUnlock());
 }
 
 /* ---------- last scan time ---------- */
@@ -1698,7 +1698,7 @@ async function doAuth(){
     $('#uPass').value = '';
     if(('Notification' in window) && Notification.permission === 'granted') ensurePush().catch(()=>{});
     syncWatch();
-    if(state.hasPin){ showPin(); } else { openChat(); }
+    if(state.hasPin){ showPin(); } else { pinSetupForm(() => openChat()); }
   } catch(e){
     err.textContent = e.message === 'auth' ? 'انتهت الجلسة' : (e.message || 'تعذّر الاتصال');
     err.classList.remove('hidden');
@@ -10568,15 +10568,16 @@ $('#wallFile').addEventListener('change', async e => {
   } catch(err){ toast('تعذر قراءة الصورة'); }
 });
 
-/* chat pin */
-$('#pinBtn').addEventListener('click', async () => {
+/* chat pin: the same sheet sets one and changes one, and it can carry a callback for the case
+   where there is no PIN yet and the chat must not open without it */
+async function pinSetupForm(after){
   try { const m = await api('/api/me'); state.hasPin = !!m.hasPin; state.me = m.user || state.me; state.peer = m.peer || state.peer; } catch(e){}
   const fields = [
     {key:'pin', label:'الرقم السري (٤-٦ أرقام)', type:'password', numeric:true},
     {key:'confirm', label:'تأكيد الرقم', type:'password', numeric:true}
   ];
   if(state.hasPin) fields.unshift({key:'old_pin', label:'الرقم الحالي', type:'password', numeric:true});
-  openForm(state.hasPin ? 'تغيير رقم قفل الدردشة' : 'تحديد رقم سري للدردشة', fields, async (v) => {
+  openForm(state.hasPin ? 'تغيير رقم قفل الدردشة' : L('لازم تحدد PIN قبل ما تفتح المحادثة','Set a PIN before the chat opens'), fields, async (v) => {
     if(!/^[0-9]{4,6}$/.test(v.pin || '')) throw new Error('الرقم لازم ٤-٦ أرقام');
     if(v.pin !== v.confirm) throw new Error('التأكيد لا يطابق');
     await api('/api/pin/set', {method:'POST', json:true, body:{pin: v.pin, old_pin: v.old_pin || ''}});
@@ -10586,8 +10587,11 @@ $('#pinBtn').addEventListener('click', async () => {
     pinLocalSave(v.pin);
     $('#sheet').classList.add('hidden');
     toast('تم تفعيل قفل الدردشة');
+    if(typeof after === 'function'){ try { after(); } catch(e){} }
   });
-});
+}
+
+$('#pinBtn').addEventListener('click', () => { pinSetupForm(); });
 
 /* fingerprint row in the settings sheet */
 $('#bioBtn') && $('#bioBtn').addEventListener('click', () => {
