@@ -1,12 +1,3 @@
 # resource names that were already missing when this check was written
 # work the list down; a name that is not here stops the push
-id/coordinator
-id/menu_leave
-id/place_chosen_button
-id/reminder_action_gv1_suggestion_add_members
-id/reminder_action_gv1_suggestion_no_thanks
 navigation/old_device_transfer
-raw/whisper
-style/AppTheme_LightTheme
-style/Theme_Signal_DayNight_NoActionBar_DarkSplash
-style/Theme_Signal_DayNight_NoActionBar_LightSplash

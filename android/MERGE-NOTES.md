@@ -602,3 +602,28 @@ Thirty seconds is an inference, not a copied value: the reference checkout has n
 `libsignal-service` module, so the real constant could not be read. If it turns up in the reference
 and differs, that single number is the only thing to change - nothing else in the monitor depends on
 it. Realtime delivery does not depend on the absent class in any other way.
+
+## The resource baseline reaches one name
+
+319 names at the start, **1** now. What closed it: eight declare-styleables and 24 colours ported from
+the reference, 77 strings and plurals and dimens defined, twenty layouts and twenty drawables copied,
+the brand-named ids given our own wording in `ported_gaps_brand_strings.xml`, three theme aliases
+pointing at `@style/AppTheme` instead of carrying their theme, `raw/whisper` copied, and the two
+`reminder_action_gv1_*` ids declared in `ids.xml` because the code compares them as menu action ids.
+
+Three false-positive classes in the guard itself had to be fixed before any of that counted, and they
+are the reason the first number looked so bad: **a guard that reports a big number the first time it
+runs should be doubted before the number is believed.** They were `android.R.x` and
+`material.R.x` read as our own `R.x`, names mentioned in KDoc comments counted as uses, and
+`color/` selector files (file-backed, no `name=` attribute) not indexed at all.
+
+The one left is `navigation/old_device_transfer`. The graph names four fragments that do not exist in
+this tree, and the activity that would load it is not in the manifest, so the screen is already cut.
+Removing it cleanly means removing the activity, its destination, and the places that offer
+"transfer account" - a real cut, not a resource definition, and it is the next piece of work.
+
+## Before any merge: `git log wire/stack..<branch>` must be empty
+
+A branch with unmerged commits is a measurement on an incomplete tree. Nineteen commits of the
+conversation branch were merged a round late; everything measured before that was measured on a tree
+missing them.

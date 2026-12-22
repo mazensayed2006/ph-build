@@ -89,15 +89,8 @@ internal object ConversationOptionsMenu {
 
         menuInflater.inflate(R.menu.conversation_first_render, menu)
 
-        if (recipient.isGroup) {
-          hideMenuItem(menu, R.id.menu_call_secure)
-          if (!isActiveV2Group) {
-            hideMenuItem(menu, R.id.menu_video_secure)
-          }
-        } else if (!isPushAvailable) {
-          hideMenuItem(menu, R.id.menu_call_secure)
-          hideMenuItem(menu, R.id.menu_video_secure)
-        }
+        // The call and video items are not in this menu: voice and video calls are not part of this
+        // app, so there is nothing to hide and nothing that would open a call screen.
 
         return
       }
@@ -116,17 +109,9 @@ internal object ConversationOptionsMenu {
         }
       }
 
-      if (!recipient.isGroup) {
-        if (isPushAvailable) {
-          menuInflater.inflate(R.menu.conversation_callable_secure, menu)
-        }
-      } else if (recipient.isGroup) {
-        if (isActiveV2Group) {
-          menuInflater.inflate(R.menu.conversation_callable_groupv2, menu)
-          if (hasActiveGroupCall) {
-            hideMenuItem(menu, R.id.menu_video_secure)
-          }
-        }
+      // The callable menus are not carried: voice and video calls are not part of this app, so the
+      // conversation menu never offers a call item for a one-to-one chat or a group.
+      if (recipient.isGroup) {
         menuInflater.inflate(R.menu.conversation_active_group_options, menu)
       }
 
@@ -143,10 +128,6 @@ internal object ConversationOptionsMenu {
       }
 
       if (recipient.isSelf) {
-        if (isPushAvailable) {
-          hideMenuItem(menu, R.id.menu_call_secure)
-          hideMenuItem(menu, R.id.menu_video_secure)
-        }
         hideMenuItem(menu, R.id.menu_mute_notifications)
       }
 
@@ -157,8 +138,6 @@ internal object ConversationOptionsMenu {
 
       if (recipient.isBlocked) {
         if (isPushAvailable) {
-          hideMenuItem(menu, R.id.menu_call_secure)
-          hideMenuItem(menu, R.id.menu_video_secure)
           hideMenuItem(menu, R.id.menu_expiring_messages)
           hideMenuItem(menu, R.id.menu_expiring_messages_off)
         }
@@ -215,8 +194,7 @@ internal object ConversationOptionsMenu {
 
     override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
       when (menuItem.itemId) {
-        R.id.menu_call_secure -> callback.handleDial()
-        R.id.menu_video_secure -> callback.handleVideo()
+        // No call items: this app does not place calls, and the menus that carried them are not here.
         R.id.menu_view_media -> callback.handleViewMedia()
         R.id.menu_add_shortcut -> callback.handleAddShortcut()
         R.id.menu_search -> callback.handleSearch()

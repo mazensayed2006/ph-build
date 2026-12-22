@@ -18,7 +18,8 @@ FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'r
               'mipmap', 'font', 'interpolator', 'transition', 'color')
 VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
               'dimen': ('dimen',), 'style': ('style',), 'integer': ('integer',),
-              'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array')}
+              'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array'),
+              'id': ('item',)}
 GENERATED = ('action_',)  # the navigation plugin writes these ids at build time
 
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr', 'styleable']}

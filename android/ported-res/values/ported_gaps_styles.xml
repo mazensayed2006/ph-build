@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aliases for the theme names the ported code asks for. They point at this app's own theme rather
+     than carrying another product's theme, so a notification or a splash uses the same colours as
+     every other screen. -->
+<resources>
+    <style name="AppTheme_LightTheme" parent="@style/AppTheme" />
+    <style name="Theme_Signal_DayNight_NoActionBar_DarkSplash" parent="@style/AppTheme" />
+    <style name="Theme_Signal_DayNight_NoActionBar_LightSplash" parent="@style/AppTheme" />
+</resources>
