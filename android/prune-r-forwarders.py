@@ -106,7 +106,7 @@ def prune(path, apply):
             dropped.append(f'{m.group(3)}/{m.group(4)}')
             # the @JvmField above belongs to this entry: drop it too, or it lands on the next one
             # and Kotlin refuses the file for a repeated annotation
-            while out and out[-1].strip() == '@JvmField':
+            while out and out[-1].strip() in ('@JvmField', ''):
                 out.pop()
             continue
         out.append(line)

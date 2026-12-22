@@ -33,6 +33,7 @@ grep -q '^0 total' /tmp/arf.log || { echo "forwarders added; review them:"; cat 
 
 R_FILES="glue/org/thoughtcrime/securesms/R.kt glue/org/signal/core/ui/R.kt glue/org/signal/appsettings/R.kt glue/org/signal/mediakeyboard/R.kt glue/org/signal/mediasend/R.kt glue/org/signal/mediaviewer/R.kt glue/org/signal/registration/R.kt glue/org/signal/signallogin/R.kt"
 
+run python3 "$HERE/normalize-r-forwarders.py" --apply
 run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
 # a bridge that is behind its call sites is a compile error the next build pays for
 run python3 "$HERE/gen-r-bridges.py"
