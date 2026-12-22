@@ -14,7 +14,7 @@ html[data-skin="hyperos"]{
   --red:#E94634; --red-soft:#FDECEA; --track:#EDEDED; --press:rgba(0,0,0,.05);
   --bub-me:#3482FF; --bub-me-txt:#FFFFFF; --bub-them:#F0F0F0; --bub-me-wa:#E1EBFF; --dots:rgba(0,0,0,.07);
   color-scheme:light;
-}
+;--skin-acc:#3482FF;--skin-acc-soft:#EAF2FF}
 html[data-skin="hyperos"][data-theme="dark"]{
   --bg:#000000; --card:#242424; --card2:#242424; --line:#393939; --outline:#404040;
   --txt:#F2F2F2; --muted:rgba(255,255,255,.6); --muted2:rgba(255,255,255,.4);
@@ -23,7 +23,7 @@ html[data-skin="hyperos"][data-theme="dark"]{
   --red:#FF6B5E; --red-soft:#2A1715; --track:#2D2D2D; --press:rgba(255,255,255,.06);
   --bub-me:#3482FF; --bub-me-txt:#FFFFFF; --bub-them:#2D2D2D; --bub-me-wa:#1B3A63; --dots:rgba(255,255,255,.08);
   color-scheme:dark;
-}
+;--skin-acc:#3482FF;--skin-acc-soft:#17253D}
 html[data-skin="funtouch"]{
   --bg:#E9E9EA; --card:#FFFFFF; --card2:#FFFFFF; --line:rgba(0,0,0,.07); --outline:rgba(0,0,0,.06);
   --txt:#14161A; --muted:rgba(20,22,26,.58); --muted2:rgba(20,22,26,.38);
@@ -33,7 +33,7 @@ html[data-skin="funtouch"]{
   --bub-me:#4674FE; --bub-me-txt:#FFFFFF; --bub-them:#FFFFFF; --bub-me-wa:#E3EDFF; --dots:rgba(0,0,0,.06);
   --r:24px; --r-row:16px; --r-sheet:30px; --tile:36px; --tile-r:12px; --hair:1;
   --title-size:21px; --title-w:600; color-scheme:light;
-}
+;--skin-acc:#4674FE;--skin-acc-soft:#E9EEFF}
 html[data-skin="funtouch"][data-theme="dark"]{
   --bg:#000000; --card:#242424; --card2:#242424; --line:rgba(255,255,255,.09); --outline:rgba(255,255,255,.10);
   --txt:#F2F2F4; --muted:rgba(242,242,244,.60); --muted2:rgba(242,242,244,.38);
@@ -42,7 +42,7 @@ html[data-skin="funtouch"][data-theme="dark"]{
   --red:#FF6B6E; --red-soft:#2A1618; --track:rgba(255,255,255,.12); --press:rgba(255,255,255,.06);
   --bub-me:#5C82FF; --bub-me-txt:#FFFFFF; --bub-them:#2C2C2E; --bub-me-wa:#1B3A63; --dots:rgba(255,255,255,.045);
   color-scheme:dark;
-}
+;--skin-acc:#5C82FF;--skin-acc-soft:#1B2450}
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 *{scrollbar-width:none;-ms-overflow-style:none}
@@ -151,11 +151,18 @@ html[data-skin="hyperos"] .ring::after{background:var(--card)}
 .err{color:var(--red);font-size:13px;margin:0;text-align:center}
 
 #scrChat{display:flex;flex-direction:column;position:fixed;inset:0;height:100%;max-width:520px;margin:0 auto;padding-bottom:0;background:var(--bg);overflow:hidden;z-index:2}
+/* ---------- the two pages that keep the web look ---------- */
+/* The colour chosen in "chat colour & wallpaper" is the app's accent, everywhere - except the
+   health page and the settings page, which keep the web theme they had. Custom properties
+   inherit, so pinning the skin's accent on the section is enough: every rule inside it resolves
+   --acc to the skin again, and nothing outside it changes. */
+#scrHome,#scrSettings{--acc:var(--skin-acc);--acc-soft:var(--skin-acc-soft)}
+
 /* ---------- chat: WhatsApp pattern, own doodle wallpaper ---------- */
 html[data-theme="dark"]{--sg-surface:#1B1C1F;--sg-doodle:rgba(255,255,255,.05);--sg-surfaceVariant:#303133;--sg-chatOut:#1851B4;--sg-onSurface:#E2E1E5;--sg-onSurfaceVariant:#BEBFC5;--sg-surface1:#272A31;--sg-chatTick:#9FB6F0;--sg-chatAccent:#2C6BED;--sg-chatAccentText:#fff;--sg-background:#1B1C1F;--sg-surface2:#272A31;--sg-surface3:#2C2F37;--sg-outline:#5C5E65;--sg-primaryContainer:#464B5C;--sg-onPrimary:#1E2438;--sg-error:#FFB4A9;--sg-errorContainer:#930006}
 html[data-theme="light"]{--sg-surface:#FBFCFF;--sg-doodle:rgba(0,0,0,.05);--sg-surfaceVariant:#E7EBF3;--sg-chatOut:#2C6BED;--sg-onSurface:#1B1B1D;--sg-onSurfaceVariant:#545863;--sg-surface1:#F1F3F8;--sg-chatTick:#C6D6F9;--sg-chatAccent:#2C6BED;--sg-chatAccentText:#fff;--sg-background:#FBFCFF;--sg-surface2:#EDF0F6;--sg-surface3:#E8ECF4;--sg-outline:#808389;--sg-primaryContainer:#D2DFFB;--sg-onPrimary:#FFFFFF;--sg-error:#BA1B1B;--sg-errorContainer:#FFDAD4}
-html[data-theme="light"][data-acc="green"]{--sg-chatAccent:#1F8A4C;--sg-chatAccentText:#fff;--sg-chatOut:#1F8A4C;--sg-chatAccent:#1F8A4C}
-html[data-theme="dark"][data-acc="green"]{--sg-chatAccent:#9FD9B7;--sg-chatAccentText:#12291C;--sg-chatOut:#1B6B41;--sg-chatAccent:#9FD9B7}
+html[data-theme="light"][data-acc="green"]{--acc:#1F8A4C;--acc-soft:#E6F7EE;--bub-me:#1F8A4C;--sg-primary:#1F8A4C;--sg-chatAccent:#1F8A4C;--sg-chatAccentText:#fff;--sg-chatOut:#1F8A4C;--sg-chatAccent:#1F8A4C}
+html[data-theme="dark"][data-acc="green"]{--acc:#9FD9B7;--acc-soft:#122A1E;--bub-me:#1B6B41;--sg-primary:#9FD9B7;--sg-chatAccent:#9FD9B7;--sg-chatAccentText:#12291C;--sg-chatOut:#1B6B41;--sg-chatAccent:#9FD9B7}
 #scrChat{background:var(--sg-surface)}
 #scrChat::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--sg-doodle);display:none;
   -webkit-mask-image:url(/doodle.svg);mask-image:url(/doodle.svg);
@@ -1204,7 +1211,7 @@ html[data-theme="dark"]{--sg-surface:#1B1C1F;--sg-surface1:#23242A;--sg-surfaceV
 /* user, 21 Dec: in the green theme the circle takes the green theme's own green, #1F8A4C, in both
    light and dark - in dark, --sg-chatAccent resolves to the pale #9FD9B7, which is the send tint, not the
    theme's green. blue theme is untouched and still takes --sg-chatAccent (#2C6BED). */
-html[data-acc="green"] .plusbtn{background:#1F8A4C;color:#fff}
+html[data-acc="green"] .plusbtn{background:var(--acc);color:#fff}
 /* their reactions sheet, from reactions_bottom_sheet_dialog_fragment.xml: the sheet is at least
    340dp tall, the handle is 48x2dp (drawable/bottom_sheet_handle.xml, signal_text_primary_disabled),
    the emoji tabs are 48dp tall on signal_colorSurface1 with 8dp side padding and each tab is a

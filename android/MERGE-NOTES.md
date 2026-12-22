@@ -994,3 +994,19 @@ So the two skins (`hyperos`, `funtouch`) are back to the exact colours they had 
 colours; the pages' names are the skin variables because they are ours. That split is the design,
 not an accident: a screen that should follow their theme reads `--sg-*`, and a screen that should
 keep the web look reads the skin variables.
+
+## One colour, every screen - except the two that keep the web look (2026-12-22)
+
+The colour picked in "chat colour & wallpaper" is the app's accent now, not the chat's: `data-acc`
+on `<html>` sets `--acc`, `--acc-soft`, `--bub-me` and `--sg-primary`, so every screen that reads
+the accent follows it. The health page and the settings page are the exception, and they are the
+exception **by scope, not by rule**: `#scrHome,#scrSettings{--acc:var(--skin-acc)}` pins the skin's
+accent on the section, and because custom properties inherit, everything inside those two sections
+resolves back to the skin while everything outside follows the choice. No other rule changed.
+
+Sheets and dialogs follow the choice, because they are siblings of the sections rather than
+children: they are the chat's tools, not part of the settings page.
+
+The audit for literal colours: of the 382 hex literals in the stylesheet, **three** rules touch
+those two pages and none of them is a brand colour - a white button label, a white switch knob and
+a neutral grey tint. Nothing needed converting.
