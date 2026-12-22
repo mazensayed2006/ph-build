@@ -62,12 +62,6 @@ import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.maps.PlacePickerActivity;
 import org.thoughtcrime.securesms.mediasend.MediaSendLauncher;
-import org.thoughtcrime.securesms.payments.CanNotSendPaymentDialog;
-import org.thoughtcrime.securesms.payments.PaymentsAddressException;
-import org.thoughtcrime.securesms.payments.create.CreatePaymentFragmentArgs;
-import org.thoughtcrime.securesms.payments.preferences.PaymentsActivity;
-import org.thoughtcrime.securesms.payments.preferences.RecipientHasNotEnabledPaymentsDialog;
-import org.thoughtcrime.securesms.payments.preferences.model.PayeeParcelable;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.sms.MessageSender;
 import org.thoughtcrime.securesms.util.MediaUtil;
@@ -293,39 +287,7 @@ public class AttachmentManager {
       return;
     }
 
-    SimpleTask.run(fragment.getViewLifecycleOwner().getLifecycle(),
-                   () -> {
-                     try {
-                       return ProfileUtil.getAddressForRecipient(recipient);
-                     } catch (IOException | PaymentsAddressException e) {
-                       Log.w(TAG, "Could not get address for recipient: ", e);
-                       return null;
-                     }
-                   },
-                   (address) -> {
-                     if (address != null) {
-                       Intent intent = new Intent(fragment.requireContext(), PaymentsActivity.class);
-                       intent.putExtra(PaymentsActivity.EXTRA_PAYMENTS_STARTING_ACTION, R.id.action_directly_to_createPayment);
-                       intent.putExtra(PaymentsActivity.EXTRA_STARTING_ARGUMENTS, new CreatePaymentFragmentArgs.Builder(new PayeeParcelable(recipient.getId())).setFinishOnConfirm(true).build().toBundle());
-                       fragment.startActivity(intent);
-                     } else if (RemoteConfig.paymentsRequestActivateFlow()) {
-                       showRequestToActivatePayments(fragment.requireContext(), recipient);
-                     } else {
-                       RecipientHasNotEnabledPaymentsDialog.show(fragment.requireContext());
-                     }
-                   });
-  }
-
-  public static void showRequestToActivatePayments(@NonNull Context context, @NonNull Recipient recipient) {
-    new MaterialAlertDialogBuilder(context)
-        .setTitle(context.getString(R.string.AttachmentManager__not_activated_payments, recipient.getShortDisplayName(context)))
-        .setMessage(context.getString(R.string.AttachmentManager__request_to_activate_payments))
-        .setPositiveButton(context.getString(R.string.AttachmentManager__send_request), (dialog, which) -> {
-          OutgoingMessage outgoingMessage = OutgoingMessage.requestToActivatePaymentsMessage(recipient, System.currentTimeMillis(), 0);
-          MessageSender.send(context, outgoingMessage, SignalDatabase.threads().getOrCreateThreadIdFor(recipient), MessageSender.SendType.SIGNAL, null, null);
-        })
-        .setNegativeButton(context.getString(R.string.AttachmentManager__cancel), null)
-        .show();
+    /* Sending money is not part of this app: the wallet and its request flow are gone. */
   }
 
   private @Nullable Uri getSlideUri() {

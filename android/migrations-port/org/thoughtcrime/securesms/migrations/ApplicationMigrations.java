@@ -720,7 +720,6 @@ public class ApplicationMigrations {
     }
 
     if (lastSeenVersion < Version.RECHECK_PAYMENTS) {
-      jobs.put(Version.RECHECK_PAYMENTS, new RecheckPaymentsMigrationJob());
     }
 
     if (lastSeenVersion < Version.THREAD_COUNT_DB_MIGRATION) {

@@ -50,7 +50,6 @@ import org.thoughtcrime.securesms.groups.GroupsV2AuthorizationMemoryValueCache
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.messages.ConnectionCooldown
 import org.thoughtcrime.securesms.messages.IncomingMessageObserver
-import org.thoughtcrime.securesms.payments.Payments
 import org.thoughtcrime.securesms.push.SignalServiceNetworkAccess
 import org.thoughtcrime.securesms.push.SignalServiceTrustStore
 import org.whispersystems.signalservice.api.SignalServiceAccountManager
@@ -157,9 +156,7 @@ class NetworkDependenciesModule(
     provider.provideSignalServiceMessageReceiver(pushServiceSocket)
   }
 
-  val payments: Payments by lazy {
-    provider.providePayments(paymentsApi)
-  }
+  /* The wallet is not part of this app. */
 
   val profileService: ProfileService by lazy {
     provider.provideProfileService(groupsV2Operations.profileOperations, authWebSocket, unauthWebSocket)
