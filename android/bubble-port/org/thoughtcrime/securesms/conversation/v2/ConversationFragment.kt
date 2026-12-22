@@ -1456,8 +1456,6 @@ class ConversationFragment :
     sendMessage(scheduledDate = scheduledDate)
   }
 
-  override fun onCanceled() = Unit
-
   override fun onCallNotificationSettingsDialogDismissed() {
     adapter.notifyDataSetChanged()
   }
