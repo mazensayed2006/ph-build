@@ -33,7 +33,6 @@ import org.signal.core.util.requireString
 import org.signal.donations.InAppPaymentType
 import org.thoughtcrime.securesms.database.model.databaseprotos.InAppPaymentData
 import org.thoughtcrime.securesms.dependencies.AppDependencies
-import org.thoughtcrime.securesms.jobs.InAppPaymentKeepAliveJob
 import org.thoughtcrime.securesms.util.parcelers.MillisecondDurationParceler
 import org.thoughtcrime.securesms.util.parcelers.NullableSubscriberIdParceler
 import org.whispersystems.signalservice.api.subscriptions.SubscriberId
@@ -394,9 +393,8 @@ class InAppPaymentTable(context: Context, databaseHelper: SignalDatabase) : Data
     state: State,
     inAppPaymentData: InAppPaymentData
   ) {
-    if (inAppPaymentData.error?.data_ == InAppPaymentKeepAliveJob.KEEP_ALIVE) {
-      check(state == State.PENDING) { "Data has keep-alive error: Expected PENDING state but was $state." }
-    } else if (inAppPaymentData.error != null) {
+    /* The keep-alive error came from the in-app payment jobs, which this app does not have. */
+    if (inAppPaymentData.error != null) {
       check(state == State.END) { "Data has error: Expected END state but was $state" }
     }
   }
