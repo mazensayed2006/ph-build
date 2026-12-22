@@ -19,7 +19,6 @@ import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.databaseprotos.GiftBadge
 import org.thoughtcrime.securesms.dependencies.AppDependencies
-import org.thoughtcrime.securesms.jobs.InAppPaymentRedemptionJob
 import org.thoughtcrime.securesms.jobs.MultiDeviceProfileContentUpdateJob
 import org.thoughtcrime.securesms.jobs.RefreshOwnProfileJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -120,11 +119,8 @@ class ViewReceivedGiftViewModel(
         }
       }
 
-      AppDependencies.jobManager
-        .startChain(InAppPaymentRedemptionJob.create(MessageId(messageId), setAsPrimary))
-        .then(RefreshOwnProfileJob())
-        .then(MultiDeviceProfileContentUpdateJob())
-        .enqueue()
+      /* Redeeming a gift badge moves money, which this app does not do. */
+      emitter.onError(DonationError.genericBadgeRedemptionFailure(DonationErrorSource.GIFT_REDEMPTION))
       AppDependencies.databaseObserver.registerMessageUpdateObserver(messageObserver)
       emitter.setCancellable {
         AppDependencies.databaseObserver.unregisterObserver(messageObserver)

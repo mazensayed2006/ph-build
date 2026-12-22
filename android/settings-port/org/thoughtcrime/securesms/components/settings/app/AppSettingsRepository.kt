@@ -19,7 +19,6 @@ import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppDonations
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository
-import org.thoughtcrime.securesms.components.settings.app.subscription.RecurringInAppPaymentRepository
 import org.thoughtcrime.securesms.database.model.InAppPaymentSubscriberRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -71,14 +70,11 @@ object AppSettingsRepository {
   /** A quick guess at whether the user can manage donations in the app, before [canManageDonations] has an answer. */
   fun likelyCanManageDonations(): Boolean = SignalStore.inAppPayments.isLikelyASustainer() || InAppDonations.hasAtLeastOnePaymentMethodAvailable()
 
-  /** Whether the user can manage donations in the app, or null if their subscription couldn't be fetched. */
-  suspend fun canManageDonations(): Boolean? {
-    return withContext(SignalDispatchers.IO) {
-      RecurringInAppPaymentRepository.getActiveSubscriptionSync(InAppPaymentSubscriberRecord.Type.DONATION).successOrNull()?.let { activeSubscription ->
-        SignalStore.account.isRegistered && (activeSubscription.isActive || InAppDonations.hasAtLeastOnePaymentMethodAvailable())
-      }
-    }
-  }
+  /**
+   * This app takes no donations and sells no subscription, so there is never anything to manage.
+   * Kept as a function because the settings screens ask the question.
+   */
+  suspend fun canManageDonations(): Boolean? = false
 
   fun getBackupFailureState(): BackupFailureState {
     return when {

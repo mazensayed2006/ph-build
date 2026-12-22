@@ -108,7 +108,6 @@ import org.thoughtcrime.securesms.backup.v2.processor.RecipientArchiveProcessor
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlert
 import org.thoughtcrime.securesms.backup.v2.ui.subscription.MessageBackupsType
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
-import org.thoughtcrime.securesms.components.settings.app.subscription.RecurringInAppPaymentRepository
 import org.thoughtcrime.securesms.crypto.AppAttachmentSecretStore
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.BackupMediaSnapshotTable.ArchiveMediaItem
@@ -1790,23 +1789,12 @@ object BackupRepository {
       }
   }
 
+  /**
+   * This app has no paid backup tier and sells nothing, so there is no price to look up: the
+   * configuration still answers with the storage allowance and media TTL, priced at zero.
+   */
   suspend fun getPaidType(): NetworkResult<MessageBackupsType.Paid> {
-    val productPrice: FiatMoney? = if (SignalStore.backup.backupTierInternalOverride == MessageBackupTier.PAID) {
-      Log.d(TAG, "Accessing price via mock subscription.")
-      RecurringInAppPaymentRepository.getActiveSubscriptionSync(InAppPaymentSubscriberRecord.Type.BACKUP).successOrNull()?.activeSubscription?.let {
-        FiatMoney.fromSignalNetworkAmount(it.amount, Currency.getInstance(it.currency))
-      }
-    } else if (AppDependencies.billingApi.getApiAvailability().isSuccess) {
-      Log.d(TAG, "Accessing price via billing api.")
-      AppDependencies.billingApi.queryProduct()?.price
-    } else {
-      FiatMoney(BigDecimal.ZERO, SignalStore.inAppPayments.getRecurringDonationCurrency())
-    }
-
-    if (productPrice == null) {
-      Log.w(TAG, "No pricing available. Exiting.")
-      return NetworkResult.StatusCodeError(NonSuccessfulResponseCodeException(404))
-    }
+    val productPrice: FiatMoney = FiatMoney(BigDecimal.ZERO, Currency.getInstance(Locale.getDefault()))
 
     return getBackupLevelConfiguration()
       .map {
