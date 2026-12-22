@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the native account screen (NativeProfileActivity). The wording is the page's own:
+         the settings sheet's account block and rows (src/index.html lines 501-521) and the forms
+         it opens (src/app.js lines 10581-10626). -->
+    <string name="native_profile_title">إدارة الحساب</string>
+    <string name="native_profile_back">رجوع</string>
+    <string name="native_profile_linked">الحساب المرتبط</string>
+    <string name="native_profile_picture">صورة البروفايل</string>
+    <string name="native_profile_display_row">تغيير الاسم الظاهر</string>
+    <string name="native_profile_username_row">تغيير اسم المستخدم</string>
+    <string name="native_profile_password_row">تغيير كلمة المرور</string>
+    <string name="native_profile_signout_row">تسجيل الخروج</string>
+    <string name="native_profile_display_title">تغيير الاسم الظاهر</string>
+    <string name="native_profile_display_label">اسمك</string>
+    <string name="native_profile_peer_label">اسم الطرف الآخر</string>
+    <string name="native_profile_name_required">اكتب اسمك</string>
+    <string name="native_profile_username_title">تغيير اسم المستخدم</string>
+    <string name="native_profile_new_username">اسم المستخدم الجديد</string>
+    <string name="native_profile_current_password">كلمة المرور الحالية</string>
+    <string name="native_profile_username_required">اكتب اسم المستخدم الجديد</string>
+    <string name="native_profile_username_changed">تم تغيير اسم المستخدم إلى\u0020</string>
+    <string name="native_profile_password_title">تغيير كلمة المرور</string>
+    <string name="native_profile_new_password">كلمة المرور الجديدة (٨ أحرف على الأقل)</string>
+    <string name="native_profile_confirm_password">تأكيد كلمة المرور الجديدة</string>
+    <string name="native_profile_password_short">كلمة المرور الجديدة قصيرة</string>
+    <string name="native_profile_password_mismatch">التأكيد لا يطابق</string>
+    <string name="native_profile_password_changed">تم تغيير كلمة المرور</string>
+    <string name="native_profile_save">حفظ</string>
+    <string name="native_profile_cancel">إلغاء</string>
+    <string name="native_profile_nothing_changed">مفيش تغيير</string>
+    <string name="native_profile_display_saved">تم تغيير الاسم الظاهر</string>
+    <string name="native_profile_save_failed">تعذّر الحفظ</string>
+    <string name="native_profile_session">انتهت الجلسة</string>
+    <string name="native_profile_network">تعذّر الاتصال</string>
+    <string name="native_profile_picture_saved">اتغيرت صورة البروفايل</string>
+    <string name="native_profile_picture_failed">تعذّر تغيير الصورة</string>
+</resources>
