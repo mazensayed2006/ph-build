@@ -22,6 +22,7 @@ LAYOUT_TAGS = ('layout', 'drawable', 'mipmap', 'anim', 'animator', 'menu', 'navi
                'font', 'color', 'interpolator', 'transition')
 
 seen = collections.defaultdict(list)
+in_file = collections.Counter()
 for base in RES_DIRS:
     root = pathlib.Path(base)
     if not root.is_dir():
@@ -37,6 +38,7 @@ for base in RES_DIRS:
                 continue
             for m in NAME_RE.finditer(txt):
                 seen[(m.group(1), m.group(2), qual)].append(str(f))
+                in_file[(m.group(1), m.group(2), qual, str(f))] += 1
             for m in ATTR_RE.finditer(txt):
                 seen[('attr', m.group(1), qual)].append(str(f))
             for m in STYLEABLE_RE.finditer(txt):
@@ -58,6 +60,10 @@ for k, v in seen.items():
             bad[k] = files
     elif len(files) > 1:
         bad[k] = files
+# the same name twice in one file is the same duplicate, and the merge step stops on it first
+for (tag, name, qual, path), count in sorted(in_file.items()):
+    if count > 1 and (tag, name, qual) not in bad:
+        bad[(tag, name, qual)] = [path + ' (defined ' + str(count) + ' times in this file)']
 for (tag, name, qual), files in sorted(bad.items()):
     print(f'DUP {tag}/{name} [{qual}]: {", ".join(files)}')
 print(f'{len(bad)} duplicate resource names' + ('' if not bad else ' -- FIX BEFORE PUSH'))

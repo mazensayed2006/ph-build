@@ -29,10 +29,6 @@
     </style>
 
     <!-- app/src/main/res/values/themes.xml -->
-    <style name="Signal.Light.NoActionBar.Invite" parent="Base.Signal.Light.NoActionBar.Invite">
-        <!-- Empty for override -->
-    </style>
-
     <style name="Base.Signal.Light.NoActionBar.Invite" parent="@style/TextSecure.LightNoActionBar">
         <item name="contact_filter_toolbar_icon_tint">@color/signal_text_toolbar_subtitle</item>
     </style>
