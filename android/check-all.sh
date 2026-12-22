@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py; do
   need "$f"
 done
 
@@ -37,6 +37,7 @@ run python3 "$HERE/prune-r-forwarders.py" $R_FILES --apply
 run python3 "$HERE/check-nav-destinations.py"
 run python3 "$HERE/check-skip-worktree.py"
 run python3 "$HERE/check-phantom-deletions.py"
+run python3 "$HERE/check-res-references.py"
 run python3 "$HERE/check-databinding-namespace.py"
 run python3 "$HERE/check-java-braces.py"
 run python3 "$HERE/check-res-dups.py"

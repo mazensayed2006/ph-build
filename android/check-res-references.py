@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Refuse when code reads `R.<type>.<name>` and no res dir defines that name.
+
+`add-r-forwarders.py` adds the bridge line when the resource exists. This is the other half: the
+resource itself does not exist. The brand-strip renamed ids as well as values
+(`Recipient_signal_call` -> `Recipient_call`), which leaves a name in the code with nothing behind it,
+and the compiler reports it at the use site as a plain unresolved reference.
+
+Names that are generated at build time are not in res and are listed in GENERATED below. Everything
+else has to exist, and the report names the file and line that reads it.
+"""
+import os, re, sys
+
+SRC = """java store-port-next glide-port net-port appsettings-port archive-port attachments-port audio-port avatar-port backup-port badges-port bubble-port camera-port core-network-port core-util-jvm-port core-util-port database-model-port database-port dependencies-port donations-port editor-port emoji-port groups-port jobmanager-port jobs-port keyvalue-port migrations-port mms-port network-port notifications-port payments-port providers-port recipients-port registration-port remote-config-port settings-port share-port stories-port mediakeyboard-port uicomponents-port passwordmanager-port conversation-port contacts-port paging-port fills-port stickers-media-port singles-port recipients-ui-port signal-service-port storage-port store-port tail-port ui-port util-port video-port video-transcode-port viewer-port""".split()
+RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
+            'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
+FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
+              'mipmap', 'font', 'interpolator', 'transition')
+VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
+              'dimen': ('dimen',), 'style': ('style',), 'integer': ('integer',),
+              'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array')}
+GENERATED = ('action_',)  # the navigation plugin writes these ids at build time
+
+defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr', 'styleable']}
+name_re = re.compile(r'<(string|plurals|color|dimen|style|integer|bool|string-array|integer-array|array|item|attr)\b[^>]*\bname="([^"]+)"')
+styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
+id_use_re = re.compile(r'@\+id/(\w+)')
+
+for base in RES_DIRS:
+    if not os.path.isdir(base):
+        continue
+    for dp, _, fns in os.walk(base):
+        qual = os.path.basename(dp).split('-')[0]
+        for fn in fns:
+            path = os.path.join(dp, fn)
+            if qual in FILE_TYPES and fn.endswith(('.xml', '.png', '.webp', '.jpg', '.ttf', '.otf', '.json')):
+                defined[qual].add(fn.rsplit('.', 1)[0])
+            if not fn.endswith('.xml'):
+                continue
+            try:
+                text = open(path, encoding='utf-8', errors='ignore').read()
+            except OSError:
+                continue
+            for tag, name in name_re.findall(text):
+                for vtype, tags in VALUE_TAGS.items():
+                    if tag in tags:
+                        defined[vtype].add(name)
+                if tag == 'attr':
+                    defined['attr'].add(name)
+            for name in styleable_re.findall(text):
+                defined['styleable'].add(name)
+            for name in id_use_re.findall(text):
+                defined['id'].add(name)
+
+use_re = re.compile(r'\bR\.(\w+)\.(\w+)')
+bad = []
+for base in SRC:
+    for dp, _, fns in os.walk(base):
+        if '/build/' in dp:
+            continue
+        for fn in fns:
+            if not fn.endswith(('.kt', '.java')):
+                continue
+            path = os.path.join(dp, fn)
+            try:
+                text = open(path, encoding='utf-8', errors='ignore').read()
+            except OSError:
+                continue
+            for lineno, line in enumerate(text.splitlines(), 1):
+                if 'com.devicehealth.app.R' in line or line.lstrip().startswith('import'):
+                    continue
+                for vtype, name in use_re.findall(line):
+                    pool = defined.get(vtype)
+                    if pool is None or name.startswith(GENERATED):
+                        continue
+                    if name not in pool:
+                        bad.append((vtype, name, path, lineno))
+
+BASELINE = 'res-references-baseline.txt'
+if '--write-baseline' in sys.argv:
+    names = sorted({f"{v}/{n}" for v, n, _, _ in bad})
+    with open(BASELINE, 'w', encoding='utf-8') as fh:
+        fh.write("# resource names that were already missing when this check was written\n")
+        fh.write("# work the list down; a name that is not here stops the push\n")
+        fh.write("\n".join(names) + "\n")
+    print(f"baseline written: {len(names)} names")
+    sys.exit(0)
+
+known = set()
+if os.path.exists(BASELINE):
+    for line in open(BASELINE, encoding='utf-8'):
+        line = line.strip()
+        if line and not line.startswith('#'):
+            known.add(line)
+
+bad = [b for b in bad if f"{b[0]}/{b[1]}" not in known]
+uniq = sorted(set((v, n) for v, n, _, _ in bad))
+first = {}
+for vtype, name, path, lineno in bad:
+    first.setdefault((vtype, name), f"{path}:{lineno}")
+for vtype, name in uniq[:40]:
+    print(f"MISSING {vtype}/{name}  <- {first[(vtype, name)]}")
+if len(uniq) > 40:
+    print(f"... and {len(uniq) - 40} more names")
+print(f"{len(uniq)} new resource name(s) used but never defined ({len(bad)} use site(s)); {len(known)} already on the baseline")
+sys.exit(1 if uniq else 0)

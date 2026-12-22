@@ -564,3 +564,12 @@ build needs a runner with 7 GB (what CI used) or a bigger machine. Do not spend 
 a false STOP is worse than no guard. The next pass is to work the list down (the `Signal_DayNight_*`
 styles are the largest single group, and they may be defined under a brand-stripped name), then wire it
 with `--strict` once the number is zero.
+
+`android/check-res-references.py` is the gate the parent asked for, and it is wired into
+`check-all.sh` right after `add-r-forwarders.py`: it reads every `R.<type>.<name>` in the compiled
+sources and compares it with the definitions in every res dir, refusing on a name used but never
+defined. On the day it was written it found **319 such names at 502 use sites** - colors such as
+`conversation_typing_indicator_foreground_tint_wallpaper`, which sit in Java files that javac has not
+reached yet, so the Kotlin count never showed them. Those 319 are recorded in
+`android/res-references-baseline.txt` so the gate does not stop every push on day one; **the baseline
+is a debt list, not an allowance** - a name that is not on it refuses, and the work is to empty it.
