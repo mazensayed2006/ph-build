@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the native account screen. Kept in their own file so nothing else is touched. -->
+<resources>
+    <string name="native_account_title">Account</string>
+    <string name="native_account_back">Back</string>
+    <string name="native_account_profile_name">Profile name</string>
+    <string name="native_account_username">Username</string>
+    <string name="native_account_change_password">Change password</string>
+    <string name="native_account_edit_photo">Edit photo</string>
+    <string name="native_account_set_avatar">Set avatar</string>
+    <string name="native_account_profile_footer">Your profile and changes to it will be visible to people you message, contacts, and groups.</string>
+    <string name="native_account_username_footer">People can message you using an optional username instead of a phone number.</string>
+    <string name="native_account_current_password">Current password</string>
+    <string name="native_account_new_password">New password</string>
+    <string name="native_account_saved">Saved</string>
+    <string name="native_account_write_name">Write the name</string>
+    <string name="native_account_session_expired">Session expired, sign in again</string>
+    <string name="native_account_generic_error">Something went wrong</string>
+    <string name="native_account_photo_not_wired">The picture uploader is not connected in this screen yet</string>
+</resources>
