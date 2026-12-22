@@ -10,7 +10,6 @@ import org.signal.ringrtc.CallManager
 import org.thoughtcrime.securesms.components.settings.DividerPreference
 import org.thoughtcrime.securesms.components.settings.PreferenceModel
 import org.thoughtcrime.securesms.components.settings.SectionHeaderPreference
-import org.thoughtcrime.securesms.database.model.RemoteMegaphoneRecord
 import org.thoughtcrime.securesms.jobs.StoryOnboardingDownloadJob
 import org.thoughtcrime.securesms.keyvalue.InternalValues
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -199,14 +198,6 @@ class InternalSettingsViewModel(private val repository: InternalSettingsReposito
 
   fun addSampleReleaseNote(callToAction: String = "action") {
     repository.addSampleReleaseNote(callToAction)
-  }
-
-  fun addRemoteDonateMegaphone() {
-    repository.addRemoteMegaphone(RemoteMegaphoneRecord.ActionId.DONATE)
-  }
-
-  fun addRemoteDonateFriendMegaphone() {
-    repository.addRemoteMegaphone(RemoteMegaphoneRecord.ActionId.DONATE_FOR_FRIEND)
   }
 
   fun enqueueSubscriptionRedemption() {

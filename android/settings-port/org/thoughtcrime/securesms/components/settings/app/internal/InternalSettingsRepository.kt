@@ -7,7 +7,6 @@ import org.signal.donations.InAppPaymentType
 import org.signal.emoji.EmojiFiles
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
-import org.thoughtcrime.securesms.database.model.RemoteMegaphoneRecord
 import org.thoughtcrime.securesms.database.model.addButton
 import org.thoughtcrime.securesms.database.model.addLink
 import org.thoughtcrime.securesms.database.model.addStyle
@@ -15,7 +14,6 @@ import org.thoughtcrime.securesms.database.model.databaseprotos.BodyRangeList
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.jobs.CreateReleaseChannelJob
-import org.thoughtcrime.securesms.jobs.FetchRemoteMegaphoneImageJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.v2.ConversationId
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -72,36 +70,6 @@ class InternalSettingsRepository(context: Context) {
           .forEach { AppDependencies.jobManager.add(AttachmentDownloadJob(insertResult.messageId, it.attachmentId, false)) }
 
         AppDependencies.messageNotifier.updateNotification(context, ConversationId.forConversation(insertResult.threadId))
-      }
-    }
-  }
-
-  fun addRemoteMegaphone(actionId: RemoteMegaphoneRecord.ActionId) {
-    SignalExecutors.UNBOUNDED.execute {
-      val record = RemoteMegaphoneRecord(
-        uuid = UUID.randomUUID().toString(),
-        priority = 100,
-        countries = "*:1000000",
-        minimumVersion = 1,
-        doNotShowBefore = System.currentTimeMillis() - 2.days.inWholeMilliseconds,
-        doNotShowAfter = System.currentTimeMillis() + 28.days.inWholeMilliseconds,
-        showForNumberOfDays = 30,
-        conditionalId = null,
-        primaryActionId = actionId,
-        secondaryActionId = RemoteMegaphoneRecord.ActionId.SNOOZE,
-        imageUrl = "/static/release-notes/donate-heart.png",
-        title = "Donate Test",
-        body = "Donate body test.",
-        primaryActionText = "Donate",
-        secondaryActionText = "Snooze",
-        primaryActionData = null,
-        secondaryActionData = JSONObject("{ \"snoozeDurationDays\": [5, 7, 100] }")
-      )
-
-      SignalDatabase.remoteMegaphones.insert(record)
-
-      if (record.imageUrl != null) {
-        AppDependencies.jobManager.add(FetchRemoteMegaphoneImageJob(record.uuid, record.imageUrl))
       }
     }
   }
