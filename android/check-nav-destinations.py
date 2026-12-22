@@ -120,7 +120,43 @@ for path, start in dangling:
     print(f'MISSING {path}: startDestination @id/{start} is not a destination of this graph')
 print(f'{len(dangling)} graphs whose start destination does not exist')
 
+
+# An action whose destination id is declared nowhere is a dead control: safeargs still generates the
+# method, it compiles, and the first tap throws IllegalArgumentException at navigation time. Nothing
+# else in the build looks at the pair (action, destination), so it is checked here.
+ACTION_DEST = re.compile(r'<action\b[^>]*?app:destination="@id/([A-Za-z0-9_]+)"', re.S)
+DECLARED = re.compile(r'<(?:fragment|activity|dialog)\b[^>]*?android:id="@\+id/([A-Za-z0-9_]+)"|<include\b[^>]*?android:id="@\+id/([A-Za-z0-9_]+)"', re.S)
+
+graph_texts = []
+for base in res_dirs():
+    nav = os.path.join(base, 'navigation')
+    if not os.path.isdir(nav):
+        continue
+    for fn in sorted(os.listdir(nav)):
+        if fn.endswith('.xml'):
+            path = os.path.join(nav, fn)
+            graph_texts.append((path, open(path, encoding='utf-8', errors='ignore').read()))
+
+GRAPH_ID = re.compile(r'<navigation\b[^>]*?android:id="@\+id/([A-Za-z0-9_]+)"', re.S)
+
+declared_ids = set()
+for _path, txt in graph_texts:
+    for a, b in DECLARED.findall(txt):
+        declared_ids.add(a or b)
+    # an action may target an included graph, whose id is the graph's own android:id
+    declared_ids |= set(GRAPH_ID.findall(txt))
+
+dead_actions = []
+for path, txt in graph_texts:
+    for dest in ACTION_DEST.findall(txt):
+        if dest not in declared_ids:
+            dead_actions.append((path, dest))
+
+for path, dest in dead_actions:
+    print(f'MISSING {path}: <action app:destination="@id/{dest}"> points at a destination no graph declares')
+print(f'{len(dead_actions)} actions pointing at nothing')
+
 for path, tag, fqcn in missing:
     print(f'MISSING {path}: <{tag} android:name="{fqcn}"> has no class in this tree')
 print(f'{len(missing)} missing destinations of {checked} checked' + ('' if not missing else ' -- FIX BEFORE PUSH'))
-sys.exit(1 if (missing or dangling) else 0)
+sys.exit(1 if (missing or dangling or dead_actions) else 0)

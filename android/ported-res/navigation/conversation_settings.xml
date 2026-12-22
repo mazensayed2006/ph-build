@@ -70,19 +70,6 @@
 
         </action>
 
-        <action
-            android:id="@+id/action_conversationSettingsFragment_to_groupPermissionsFragment"
-            app:destination="@id/groupPermissionsFragment"
-            app:enterAnim="@anim/fragment_open_enter"
-            app:exitAnim="@anim/fragment_open_exit"
-            app:popEnterAnim="@anim/fragment_close_enter"
-            app:popExitAnim="@anim/fragment_close_exit">
-
-            <argument
-                android:name="group_id"
-                app:argType="org.thoughtcrime.securesms.groups.GroupId"
-                app:nullable="true" />
-        </action>
 
         <action
             android:id="@+id/action_conversationSettingsFragment_to_internalDetailsSettingsFragment"
@@ -112,27 +99,6 @@
                 app:nullable="false" />
         </action>
 
-        <action
-            android:id="@+id/action_conversationSettingsFragment_to_memberSearchFragment"
-            app:destination="@id/memberSearchFragment"
-            app:enterAnim="@anim/fragment_open_enter"
-            app:exitAnim="@anim/fragment_open_exit"
-            app:popEnterAnim="@anim/fragment_close_enter"
-            app:popExitAnim="@anim/fragment_close_exit">
-
-            <argument
-                android:name="group_id"
-                app:argType="org.thoughtcrime.securesms.groups.GroupId"
-                app:nullable="false" />
-
-            <argument
-                android:name="can_add"
-                app:argType="boolean" />
-
-            <argument
-                android:name="has_group_link"
-                app:argType="boolean" />
-        </action>
 
     </fragment>
 

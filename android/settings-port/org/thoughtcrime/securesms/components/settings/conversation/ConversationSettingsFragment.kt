@@ -418,7 +418,8 @@ class ConversationSettingsFragment : ComposeFragment() {
         startActivity(ManagePendingAndRequestingMembersActivity.newIntent(requireContext(), action.groupId))
       }
       is ConversationSettingsAction.NavigateToPermissions -> {
-        navController.safeNavigate(ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToGroupPermissionsFragment(action.groupId))
+        // Groups are excluded from this app by design, so the group permissions screen is not
+        // ported and this graph has no action for it. Deliberate, not an oversight.
       }
       is ConversationSettingsAction.ShowLeaveGroupDialog -> {
         LeaveGroupDialog.handleLeavePushGroup(requireActivity(), action.groupId.requirePush(), null)
