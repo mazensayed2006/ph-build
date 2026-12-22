@@ -1579,3 +1579,10 @@ html[data-theme="dark"] .ccbar{background:var(--sg-surface2)}
 .cxlabel{min-height:40px;display:flex;align-items:center;font-size:13px;font-weight:700;color:var(--muted)}
 .cxrange{width:100%;accent-color:var(--sg-primary);height:32px}
 .cxsave{align-self:flex-end;margin:8px 0 16px;height:48px;padding:0 28px;border:0;border-radius:68px;background:var(--sg-primary);color:var(--sg-onPrimary,#fff);font-size:15px;font-weight:600;font-family:inherit;cursor:pointer;box-shadow:0 4px 10px rgba(0,0,0,.18)}
+/* ============ THE STOPWATCH (test builds only) ============ */
+#perfBar{position:fixed;top:0;left:0;right:0;z-index:9999;height:22px;line-height:22px;padding:0 10px;font-size:11px;font-weight:600;color:#fff;background:rgba(20,20,24,.82);text-align:center;letter-spacing:.2px;cursor:pointer}
+#scrPerf{position:fixed;inset:0;z-index:10000;overflow:auto;background:var(--sg-surface)}
+.perfwrap{padding:8px 16px 40px}
+.perfsec{font-size:13px;font-weight:700;color:var(--muted);padding:14px 0 6px}
+.perfrow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--txt)}
+.perfrow b{font-variant-numeric:tabular-nums;color:var(--muted)}

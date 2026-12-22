@@ -540,6 +540,23 @@
       <div class="profempty hidden" id="profEmpty">لا توجد عناصر</div>
     </main>
   </section>
+  <!-- ============ THE STOPWATCH (test builds only) ============
+       One thin bar with the last action and how long it took, and a screen behind it with the ten
+       slowest actions and every action in order. It exists only while the switch is on. -->
+  <div id="perfBar" class="hidden"></div>
+  <section id="scrPerf" class="screen hidden">
+    <header class="ccbar">
+      <button class="iconbtn" id="perfBack" aria-label="رجوع">✕</button>
+      <div class="cctitle">القياسات</div>
+    </header>
+    <div class="perfwrap">
+      <div class="perfsec">أبطأ ١٠ حاجات</div>
+      <div id="perfTop"></div>
+      <div class="perfsec">كل حاجة بالترتيب</div>
+      <div id="perfAll"></div>
+    </div>
+  </section>
+
   <div class="viewer hidden" id="viewer">
     <button class="iconbtn vclose" id="viewerClose" aria-label="إغلاق">✕</button>
     <button class="vsave" id="viewerSave">حفظ</button>

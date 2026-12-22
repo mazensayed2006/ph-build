@@ -183,6 +183,10 @@ async function phFetch(path, opts){
 }
 
 async function api(path, opts){
+  const _p = perfStart('طلب: ' + String(path).replace(/^\/api\//, ''));
+  try { return await apiInner(path, opts); } finally { perfEnd(_p); }
+}
+async function apiInner(path, opts){
   opts = opts || {};
   const headers = Object.assign({'Authorization': 'Bearer ' + state.token}, opts.headers || {});
   if(opts.body && !(opts.body instanceof Blob) && typeof opts.body !== 'string'){ opts.body = JSON.stringify(opts.body); }
@@ -1278,6 +1282,8 @@ const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', aut
 const navStack = [];
 let navSilent = false;
 function show(name){
+  const _p = perfStart('فتح: ' + name);
+  requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   const prev = state.screen;
   if(!navSilent && prev && prev !== name) navStack.push(prev);
   state.screen = name;
@@ -2238,6 +2244,8 @@ function phDiagRestored(branch, cov){
   }, 700);
 }
 function openChat(forceWeb){
+  const _p = perfStart('فتح الشات');
+  requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   /* the native conversation replaces this page's chat when the switch is on and this build has the
      host; the return value is false when there is no host, so the web chat still opens. forceWeb
      is the host's own fallback: it paints this page's chat whatever the switch says. */
@@ -10680,6 +10688,63 @@ $('#fsOk').addEventListener('click', async () => {
   catch(e){ err.textContent = e.message || 'تعذّر الحفظ'; err.classList.remove('hidden'); }
 });
 
+
+/* ---------- the stopwatch: how long every tap takes ---------- */
+/* He wants to see where the app feels slow, not be told it is fast. Every action is timed from the
+   tap to the moment its result is on screen: a screen opening, a chat loading, a message leaving,
+   a sheet, a colour change, a picture. The overlay and the two lists exist only when the switch is
+   on - `?perf=1` on the address, or the row in settings - so the shipping app carries none of it
+   on screen and pays almost nothing for it. */
+const PERF = { on:false, last:null, log:[], open:{} };
+try { PERF.on = /[?&]perf=1/.test(location.search) || localStorage.getItem('ph_perf') === '1'; } catch(e){}
+function perfOn(v){
+  PERF.on = !!v;
+  try { localStorage.setItem('ph_perf', PERF.on ? '1' : '0'); } catch(e){}
+  const bar = $('#perfBar');
+  if(bar) bar.classList.toggle('hidden', !PERF.on);
+  if(PERF.on) perfPaint();
+}
+function perfStart(name){
+  if(!PERF.on) return null;
+  return { name: name, t0: (window.performance && performance.now) ? performance.now() : Date.now() };
+}
+function perfEnd(tok, extra){
+  if(!tok) return;
+  const t1 = (window.performance && performance.now) ? performance.now() : Date.now();
+  const ms = Math.round((t1 - tok.t0) * 10) / 10;
+  const rec = { name: tok.name, ms: ms, at: Date.now(), extra: extra || '' };
+  PERF.last = rec;
+  PERF.log.push(rec);
+  if(PERF.log.length > 400) PERF.log.shift();
+  perfPaint();
+}
+function perfSlowest(n){
+  return PERF.log.slice().sort((a,b) => b.ms - a.ms).slice(0, n || 10);
+}
+function perfPaint(){
+  if(!PERF.on) return;
+  const bar = $('#perfBar');
+  if(bar && PERF.last){
+    bar.textContent = PERF.last.name + ' · ' + PERF.last.ms + ' ms';
+  }
+  const list = $('#perfList');
+  if(list && !list.classList.contains('hidden')) perfPaintList();
+}
+function perfPaintList(){
+  const top = $('#perfTop'), all = $('#perfAll');
+  const slow = perfSlowest(10);
+  if(top) top.innerHTML = slow.map(r => '<div class="perfrow"><span>' + r.name + '</span><b>' + r.ms + ' ms</b></div>').join('') || '<div class="perfrow"><span>لسه مفيش قياس</span><b></b></div>';
+  if(all) all.innerHTML = PERF.log.slice().reverse().map(r => '<div class="perfrow"><span>' + r.name + (r.extra ? ' · ' + r.extra : '') + '</span><b>' + r.ms + ' ms</b></div>').join('') || '<div class="perfrow"><span>لسه مفيش قياس</span><b></b></div>';
+}
+function perfOpen(){
+  const el = $('#scrPerf');
+  if(el){ el.classList.remove('hidden'); perfPaintList(); }
+}
+window.__phPerf = { on: perfOn, open: perfOpen, log: () => PERF.log, slowest: perfSlowest };
+$('#perfBar') && $('#perfBar').addEventListener('click', () => perfOpen());
+$('#perfBack') && $('#perfBack').addEventListener('click', () => $('#scrPerf').classList.add('hidden'));
+try { if(PERF.on){ const b = $('#perfBar'); if(b) b.classList.remove('hidden'); } } catch(e){}
+
 /* ---------- chat appearance: their palette, their screen ---------- */
 /* ChatColorsPalette, in their order. Thirteen solids, then nine gradients, exactly as written in
    conversation/colors/ChatColorsPalette.kt - nothing here is our own colour. */
@@ -10758,8 +10823,10 @@ function hexToSoft(hex){
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.14)';
 }
 function ccSet(c){
+  const _p = perfStart('تغيير اللون');
   try { localStorage.setItem('ph_cc', JSON.stringify(c)); } catch(e){}
   ccApply();
+  requestAnimationFrame(() => perfEnd(_p));
 }
 function ccPaint(){
   const c = ccGet();
