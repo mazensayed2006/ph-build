@@ -27,7 +27,6 @@ import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.mediasend.v2.stories.ChooseStoryTypeBottomSheet
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.mms.VideoSlide
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -66,19 +65,7 @@ object Stories {
     return !SignalStore.story.isFeatureDisabled
   }
 
-  fun getHeaderAction(onClick: () -> Unit): HeaderAction {
-    return HeaderAction(
-      R.string.ContactsCursorLoader_new,
-      R.drawable.ic_plus_12,
-      onClick
-    )
-  }
-
-  fun getHeaderAction(fragmentManager: FragmentManager): HeaderAction {
-    return getHeaderAction {
-      ChooseStoryTypeBottomSheet().show(fragmentManager, BottomSheetUtil.STANDARD_BOTTOM_SHEET_FRAGMENT_TAG)
-    }
-  }
+  /* The story composer is not part of this app, so the header action that opened it is gone too. */
 
   fun sendTextStories(messages: List<OutgoingMessage>): Completable {
     return Completable.create { emitter ->

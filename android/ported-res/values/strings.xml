@@ -2059,4 +2059,10 @@
   <string name="ClockSkewActivity__date_inaccurate_description">Your device date is inaccurate.\nAdjust your clock and try again.</string>
   <string name="ClockSkewActivity__time_prefix">Your device date and time is:\n%1$s</string>
   <string name="ClockSkewActivity__adjust_date_button">Adjust date</string>
+
+  <!-- How long an archived story is kept. Our own wording. -->
+  <string name="StoryArchive__forever">Keep forever</string>
+  <string name="StoryArchive__1_year">1 year</string>
+  <string name="StoryArchive__6_months">6 months</string>
+  <string name="StoryArchive__30_days">30 days</string>
 </resources>
