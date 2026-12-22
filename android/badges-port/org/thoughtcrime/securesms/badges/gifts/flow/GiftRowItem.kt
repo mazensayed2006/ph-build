@@ -4,7 +4,6 @@ import org.signal.core.models.badges.Badge
 import org.signal.core.util.money.FiatMoney
 import com.devicehealth.app.R
 import com.devicehealth.app.databinding.SubscriptionPreferenceBinding
-import org.thoughtcrime.securesms.payments.FiatMoneyUtil
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingFactory
 import org.thoughtcrime.securesms.util.adapter.mapping.BindingViewHolder
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingAdapter
@@ -36,13 +35,8 @@ object GiftRowItem {
       binding.badge.setBadge(model.giftBadge)
       binding.tagline.visible = true
 
-      val price = FiatMoneyUtil.format(
-        context.resources,
-        model.price,
-        FiatMoneyUtil.formatOptions()
-          .trimZerosAfterDecimal()
-          .withDisplayTime(false)
-      )
+      /* The wallet's money formatter went with the wallet; a gift's price is shown as its own currency string. */
+      val price = model.price.toString()
 
       val duration = TimeUnit.MILLISECONDS.toDays(model.giftBadge.duration)
 

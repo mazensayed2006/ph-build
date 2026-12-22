@@ -43,7 +43,6 @@ import org.thoughtcrime.securesms.database.GroupTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTable.MarkedMessageInfo
 import org.thoughtcrime.securesms.database.NoSuchMessageException
-import org.thoughtcrime.securesms.database.PaymentMetaDataUtil
 import org.thoughtcrime.securesms.database.RecipientTable
 import org.thoughtcrime.securesms.database.SentStorySyncManifest
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -113,7 +112,6 @@ import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.mms.QuoteMissingState
 import org.thoughtcrime.securesms.mms.QuoteModel
 import org.thoughtcrime.securesms.notifications.MarkReadReceiver
-import org.thoughtcrime.securesms.payments.MobileCoinPublicAddress
 import org.thoughtcrime.securesms.polls.Poll
 import org.thoughtcrime.securesms.ratelimit.RateLimitUtil
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -191,7 +189,7 @@ object SyncMessageProcessor {
       syncMessage.blocked != null -> handleSynchronizeBlockedListMessage(syncMessage.blocked!!, envelope.clientTimestamp!!)
       syncMessage.fetchLatest?.type != null -> handleSynchronizeFetchMessage(syncMessage.fetchLatest!!.type!!, envelope.clientTimestamp!!)
       syncMessage.messageRequestResponse != null -> handleSynchronizeMessageRequestResponse(syncMessage.messageRequestResponse!!, envelope.clientTimestamp!!)
-      syncMessage.outgoingPayment != null -> handleSynchronizeOutgoingPayment(syncMessage.outgoingPayment!!, envelope.clientTimestamp!!)
+      // Outgoing payments are not part of this app: the wallet is gone, so the message is ignored.
       syncMessage.contacts != null -> handleSynchronizeContacts(syncMessage.contacts!!, envelope.clientTimestamp!!)
       syncMessage.keys != null -> handleSynchronizeKeys(syncMessage.keys!!, envelope.clientTimestamp!!)
       syncMessage.pniChangeNumber != null -> handleSynchronizePniChangeNumber(envelope, metadata, syncMessage.pniChangeNumber!!)
@@ -1282,56 +1280,7 @@ object SyncMessageProcessor {
     }
   }
 
-  private fun handleSynchronizeOutgoingPayment(outgoingPayment: SyncMessage.OutgoingPayment, envelopeTimestamp: Long) {
-    log(envelopeTimestamp, "Synchronize outgoing payment.")
-
-    val mobileCoin = if (outgoingPayment.mobileCoin != null) {
-      outgoingPayment.mobileCoin!!
-    } else {
-      log(envelopeTimestamp, "Unknown outgoing payment, ignoring.")
-      return
-    }
-
-    var recipientId: RecipientId? = ServiceId.parseOrNull(outgoingPayment.recipientServiceId)?.let { RecipientIds.from(it) }
-
-    var timestamp: Long = mobileCoin.ledgerBlockTimestamp ?: 0L
-    if (timestamp == 0L) {
-      timestamp = System.currentTimeMillis()
-    }
-
-    var address: MobileCoinPublicAddress? = if (mobileCoin.recipientAddress != null) {
-      MobileCoinPublicAddress.fromBytes(mobileCoin.recipientAddress!!.toByteArray())
-    } else {
-      null
-    }
-
-    if (address == null && recipientId == null) {
-      log(envelopeTimestamp, "Inserting defrag")
-      address = AppDependencies.payments.wallet.mobileCoinPublicAddress
-      recipientId = Recipient.self().id
-    }
-
-    val uuid = UUID.randomUUID()
-    try {
-      SignalDatabase.payments
-        .createSuccessfulPayment(
-          uuid,
-          recipientId,
-          address!!,
-          timestamp,
-          mobileCoin.ledgerBlockIndex!!,
-          outgoingPayment.note ?: "",
-          mobileCoin.amountPicoMob!!.toMobileCoinMoney(),
-          mobileCoin.feePicoMob!!.toMobileCoinMoney(),
-          mobileCoin.receipt!!.toByteArray(),
-          PaymentMetaDataUtil.fromKeysAndImages(mobileCoin.outputPublicKeys, mobileCoin.spentKeyImages)
-        )
-    } catch (e: SerializationException) {
-      warn(envelopeTimestamp, "Ignoring synchronized outgoing payment with bad data.", e)
-    }
-
-    log("Inserted synchronized payment $uuid")
-  }
+  /* The wallet is not part of this app; there is no outgoing payment to record. */
 
   private fun handleSynchronizeKeys(keys: SyncMessage.Keys, envelopeTimestamp: Long) {
     if (SignalStore.account.isLinkedDevice) {
