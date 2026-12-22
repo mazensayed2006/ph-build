@@ -2476,12 +2476,17 @@ async function recoveryApi(req, env, url){
   }
 
   if(p === '/v1/recovery/envelope' && m === 'GET'){
-    const e164 = String(url.searchParams.get('e164') || '').trim();
+    const asked = String(url.searchParams.get('e164') || '').trim();
     const purposeRaw = url.searchParams.get('purpose');
-    if(!e164) return j({error: 'e164 required'}, 400);
 
-    const session = await recVerifiedSession(req, env, e164);
+    /* the number does not have to be in the URL: the session already names it, and a number in a
+       query string is a number in the request log. A caller that sends it anyway has to agree with
+       the session rather than choose the row. */
+    const session = await recSessionAny(req, env);
     if(!session) return j({error: 'unauthorized'}, 401);
+    const e164 = String(session.e164 || '');
+    if(!e164) return j({error: 'this session carries no number'}, 400);
+    if(asked && asked !== e164) return j({error: 'e164 does not match the session'}, 403);
     if(!(await recRateOk(env, e164))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
 
     let purposes = REC_PURPOSES;
@@ -2547,8 +2552,12 @@ async function recoveryApi(req, env, url){
     const acc = await recBasicAccount(req, env);
     if(!acc) return j({error: 'unauthorized'}, 401);
 
-    const e164 = String(url.searchParams.get('e164') || '').trim();
-    const purposeRaw = url.searchParams.get('purpose');
+    /* the number is read from the body or the header first, so a delete does not have to put it in
+       the URL; the query parameter stays for the shape the design wrote down */
+    let body = null;
+    try { body = await req.json(); } catch(e){ body = null; }
+    const e164 = String((body && body.e164) || req.headers.get('X-Recovery-E164') || url.searchParams.get('e164') || '').trim();
+    const purposeRaw = url.searchParams.get('purpose') || (body && body.purpose != null ? String(body.purpose) : null);
     if(!e164) return j({error: 'e164 required'}, 400);
     if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
 

@@ -13,11 +13,11 @@ writes (same `TURSO_URL` / `TURSO_TOKEN`), and never write to a bridge table.
 | Verb | Path | Auth | Body / answer |
 |---|---|---|---|
 | `PUT` | `/v1/recovery/envelope` | `Basic` `{e164\|aci}:{account password}` | `{e164, aci, purpose, suite, envelope, expiresAt?}` -> `200 {stored:true}` |
-| `GET` | `/v1/recovery/envelope?e164=&purpose=` | `Bearer <registration session id>` | `200 {envelopes:[{purpose, suite, envelope, expiresAt}]}` |
+| `GET` | `/v1/recovery/envelope?purpose=` (optionally `&e164=`) | `Bearer <registration session id>` | `200 {envelopes:[{purpose, suite, envelope, expiresAt}]}` |
 | `POST` | `/v1/recovery/temp/fetch` | `Bearer <registration session id>` | `{e164}` -> `200 {aci, envelope, expiresAt}` or `204` |
 | `POST` | `/v1/recovery/temp/burn` | `Bearer <registration session id>` | `{codeId}` (+ optional `e164`) -> `200 {burned:true}` or `410` |
 | `POST` | `/v1/recovery/temp/claim` | `Bearer <registration session id>` | `{e164, codeId}` -> `200 {envelope, expiresAt}` or `410` (kept for compatibility: fetch and burn in one call) |
-| `DELETE` | `/v1/recovery/envelope?e164=&purpose=` | `Basic` `{e164\|aci}:{account password}` | `200 {deleted:n}` |
+| `DELETE` | `/v1/recovery/envelope?purpose=` with `{e164}` in the body or `X-Recovery-E164` (a `?e164=` still works) | `Basic` `{e164\|aci}:{account password}` | `200 {deleted:n}` |
 | `PUT` | `/v1/recovery/history` | `Basic` `{e164\|aci}:{account password}` | `{aci, seq, blob}` -> `200 {stored:true, kept:n}` |
 | `GET` | `/v1/recovery/history?aci=` | `Bearer <registration session id>` | `200 {snapshots:[{seq, blob}]}`, newest first, at most two |
 
@@ -39,6 +39,17 @@ design's own: purposes `1` SELF, `2` OWNER_ESCROW, `3` TEMP_PROVISION; suites `1
 The design says "a verified registration session" without naming the header. Bearer is the choice
 here because it is the one header shape this worker already uses for a session token
 (`/api/*` uses `Authorization: Bearer <token>`). **The client must send it that way.**
+
+## The number stays out of the URL
+
+A number in a query string is a number in the request log, so nothing here needs one in the URL:
+`GET` takes the number from the verified session and only compares an `e164` that was sent anyway
+(`403` on a mismatch), `DELETE` reads it from the body or an `X-Recovery-E164` header, and `PUT`,
+`fetch`, `burn` and `claim` all carry it in the body. The query parameter still works on `GET` and
+`DELETE` because the design wrote it that way; the app does not have to use it.
+
+No recovery route returns a number either: `fetch` answers `{aci, envelope, expiresAt}` and the
+others answer counts and booleans.
 
 ## Where the bytes are
 
