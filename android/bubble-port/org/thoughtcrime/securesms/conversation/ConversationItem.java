@@ -1402,19 +1402,8 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
 
       CallLinkRootKey                callLinkRootKey = CallLinks.isCallLink(linkPreview.getUrl()) ? CallLinks.parseUrl(linkPreview.getUrl()) : null;
       Optional<Pair<String, String>> stickerPack     = StickerUrl.parseShareLink(linkPreview.getUrl());
-      if (callLinkRootKey != null) {
-        presentLinkPreviewAction(R.string.ConversationItem__join_call, v -> {
-          if (eventListener != null) {
-            eventListener.onJoinCallLink(callLinkRootKey);
-          }
-        });
-      } else if (stickerPack.isPresent()) {
-        presentLinkPreviewAction(R.string.ConversationItem__view_pack, v -> {
-          if (eventListener != null) {
-            eventListener.onViewStickerPackLink(stickerPack.get().getFirst(), stickerPack.get().getSecond());
-          }
-        });
-      }
+      // Call links and sticker pack links are not part of this app, so their previews carry no
+      // action button: the link itself still opens in a browser.
 
       if (hasBigImageLinkPreview(messageRecord)) {
         mediaThumbnailStub.require().setVisibility(VISIBLE);
@@ -3092,7 +3081,9 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
 
     @Override
     public void onViewGiftBadgeClicked() {
-      eventListener.onViewGiftBadgeClicked(messageRecord);
+      // The gift sheets were removed with the payment screens, so the badge passes the tap to the
+      // message rather than opening nothing.
+      performClick();
     }
   }
 

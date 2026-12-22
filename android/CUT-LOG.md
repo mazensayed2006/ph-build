@@ -471,3 +471,10 @@ the screen it opens exists.
 - `ConversationFragment.onMessageSharedContactClicked` - "Message this contact" is emptied with a
   note. The contact card's tap already passes through to the message.
 - `ShowAdminsBottomSheetDialog` - tapping an admin only closes the sheet now, with a note.
+
+## The link preview and the gift badge stop offering what they cannot open
+
+- `ConversationItem` - a call link preview no longer shows a "Join call" action and a sticker pack
+  link no longer shows a "View pack" action; both screens are gone, and the link itself still opens
+  in a browser. A gift badge passes its tap through to the message instead of calling the removed
+  gift sheets.
