@@ -945,3 +945,18 @@ That is one palette spelled out five times, and none of it follows a night quali
 
 The heavier ones are the screens that host their views: `VideoEditActivity` (30),
 `MediaPickerActivity` (13) and `ScanActivity` (14).
+
+## The web takes their palette too (2026-12-22)
+
+The chat chrome was already theirs under a WhatsApp-shaped name: `--wa-*` is now `--sg-*`, one name
+per colour, and the duplicates are gone. The two skins (`hyperos`, `funtouch`) keep their shape -
+radius, hairline, tile size - and take every colour from the `--sg-*` values, so neither skin is a
+palette of its own any more. `--grn`, `--amb` and `--pur` stay ours: a healthy reading, a warning
+and a fourth status colour have no equivalent in their palette, and they are status, not chrome.
+
+`--font` is `system-ui` with a fallback list. Nothing is downloaded, because their app does not ship
+a font either.
+
+**One trap worth remembering**: an Android colour is `#AARRGGBB` and CSS reads eight digits as
+`#RRGGBBAA`, so their `#33ffffff` divider rendered as opaque cyan. Eight-digit hex from their files
+has to be converted to `rgba()` before it goes into the stylesheet.
