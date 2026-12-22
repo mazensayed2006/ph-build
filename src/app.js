@@ -1572,6 +1572,23 @@ window.__phResume = function(){
   /* a result has just landed (shutter, picker, editor): this resume is the way back into the
      chat, not a leave, so nothing is closed and nothing is reset */
   if(phReturning()){ phReturnAt = 0; return; }
+  /* A pause that was the keyboard or a password manager, not the user leaving the app. The grace
+     record is written on the way out for exactly this case, and nothing read it until now: an
+     autofill sheet over the sign-in screen paused us, the resume ran the cover rule below, and he
+     was thrown back to the health page mid-entry. Inside the grace the screen he was typing on
+     comes back as it was, with what he had typed still in the fields. */
+  if(phGraceScreen && (Date.now() - phGraceAt) < 8000 && (phGraceScreen === 'auth' || phGraceScreen === 'pin')){
+    const back = phGraceScreen, sheet = phGraceSheet;
+    phClearGrace();
+    phCover = null;
+    phDiag('resume-grace', {screen: back, sheet: sheet});
+    try {
+      setChatNative(false);
+      show(back);
+      if(sheet){ const sh = $('#sheet'); if(sh) sh.classList.remove('hidden'); }
+    } catch(e){}
+    return;
+  }
   /* a chat PIN: the cover stays and the lock sits on the way in, never on the state behind it.
      what he was doing is remembered and handed back the moment the PIN is accepted. */
   if(state.hasPin || phPinOnPhone()){
