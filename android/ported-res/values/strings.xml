@@ -2071,4 +2071,6 @@
   <string name="support_center_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
   <string name="terms_and_privacy_policy_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
   <string name="verify_display_fragment__link" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
+  <!-- The pack of built-in clock stickers. Our own wording. -->
+  <string name="ScribbleStickersFragment__featured_stickers">Clocks</string>
 </resources>
