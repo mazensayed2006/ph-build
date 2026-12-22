@@ -9,8 +9,8 @@
  *
  * The number comes from the Worker, never from this build: `BuildConfig.BRIDGE_E164` is the
  * account's own e164, and a conversation with ourselves is not a conversation. When the Worker
- * names no peer (one account on the server), the host still opens - on its own notice - and no
- * recipient row is created.
+ * names no peer (one account on the server), the host still opens - and, having nothing to paint,
+ * hands the chat back to the page, which is the one that works until the account is seeded.
  *
  * `SignalStoreChatTargets` is the same wrapper the bridge already uses, so there is no second
  * opinion about how a recipient row is made: `getOrInsertFromE164` and
@@ -27,6 +27,7 @@ package org.thoughtcrime.securesms.bridge
 import android.content.Context
 import android.content.Intent
 import com.devicehealth.app.ConversationHostActivity
+import com.devicehealth.app.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.BuildConfig
@@ -52,7 +53,7 @@ object ChatEntry {
         val peer = peerE164(app)
 
         if (peer == null) {
-          Log.w(TAG, "The Worker named no peer; opening the host without a conversation")
+          Log.w(TAG, "The Worker named no peer; the host opens on its notice and hands back to the page")
         } else {
           val targets = SignalStoreChatTargets()
           recipientId = targets.recipientIdFor(peer) ?: targets.insertRecipient(peer)
@@ -99,6 +100,14 @@ object ChatEntry {
     }
 
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    app.startActivity(intent)
+
+    try {
+      app.startActivity(intent)
+    } catch (t: Throwable) {
+      /* the screen could not even be started: the page's own chat takes its place, so the tap on
+         the hidden entry leaves him with a chat rather than with nothing */
+      Log.w(TAG, "the conversation screen did not start", t)
+      try { MainActivity.openWebChat(app) } catch (t2: Throwable) { Log.w(TAG, "the page did not take it either", t2) }
+    }
   }
 }

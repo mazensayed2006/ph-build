@@ -1,7 +1,7 @@
 package com.devicehealth.app
 
 /*
- * OURS. The host for the ported conversation screen.
+ * OURS. The host for the ported conversation screen, and the app's chat from now on.
  *
  * `org.thoughtcrime.securesms.conversation.v2.ConversationActivity` cannot be declared in the
  * manifest: its onCreate relaunches MainActivity with `ConversationIntents.ACTION` and finishes
@@ -10,7 +10,7 @@ package com.devicehealth.app
  * `ConversationFragment` in `R.layout.fragment_container` and gives it the two arguments it reads
  * out of its bundle (`recipient_id`, `thread_id`, see `ConversationIntents.readArgsFromBundle`).
  *
- * Three things this activity owns, and nothing else:
+ * Four things this activity owns, and nothing else:
  *
  * - the way back. Back from the chat leaves the app; the next start is the health page, because
  *   MainActivity is the launcher. Screens inside the chat (the profile, the sheets, the camera)
@@ -18,17 +18,25 @@ package com.devicehealth.app
  *   one added last, so they go back into the chat as they should.
  * - the recents thumbnail. The system must not keep a picture of the conversation; the screen
  *   itself stays screenshot-able, which is why FLAG_SECURE is not used anywhere here.
- * - the honest answer when there is nothing to show. The ported store has no account and no peer
- *   until the bridge lands, so this screen says that instead of painting an empty conversation.
+ * - the honest answer when their screen cannot build. A chat that will not start is not a reason
+ *   for the app to close: the page's own chat takes its place, and the reason is logged.
+ * - the notification the watcher would post for the message he is looking at. While this screen is
+ *   in front the chat counts as open, the same flag MainActivity's page sets for its own chat.
  *
  * It is not exported and it has no intent filter: the only way in is the hidden entry on the
  * health page, through `MainActivity.Bridge.openNativeChat()`.
+ *
+ * This screen is a place, not the app's front door: the health page is what opens with the app and
+ * what is behind it on the way back. When the whole app goes to the background with this screen up,
+ * `PhoneHealthApp` closes it, so coming back lands on the health page and the PIN again - the same
+ * rule the page's own chat has always had.
  */
 
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -42,6 +50,8 @@ import java.util.Locale
 class ConversationHostActivity : AppCompatActivity() {
 
   companion object {
+    private const val TAG = "ConversationHost"
+
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
     private const val EXTRA_THREAD_ID = "thread_id"
@@ -68,11 +78,40 @@ class ConversationHostActivity : AppCompatActivity() {
   private var cover: View? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    /* their activities set their theme before the window is built, and the ported layouts expect
-       the no-action-bar theme their own activities use */
-    theme.onCreate(this)
-    super.onCreate(savedInstanceState)
+    var themed = true
+    try {
+      /* their activities set their theme before the window is built, and the ported layouts expect
+         the no-action-bar theme their own activities use */
+      theme.onCreate(this)
+    } catch (t: Throwable) {
+      themed = false
+      Log.e(TAG, "the conversation theme did not apply", t)
+    }
 
+    try {
+      super.onCreate(savedInstanceState)
+    } catch (t: Throwable) {
+      Log.e(TAG, "the conversation screen could not be created", t)
+      fallBackToPage()
+      return
+    }
+
+    if (!themed) {
+      fallBackToPage()
+      return
+    }
+
+    try {
+      build(savedInstanceState)
+    } catch (t: Throwable) {
+      /* their screen threw while it was being put together: the page's chat takes its place
+         instead of the app closing on him */
+      Log.e(TAG, "the conversation screen did not build", t)
+      fallBackToPage()
+    }
+  }
+
+  private fun build(savedInstanceState: Bundle?) {
     val container = FrameLayout(this)
     container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
     root = container
@@ -94,7 +133,12 @@ class ConversationHostActivity : AppCompatActivity() {
     val threadId = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
 
     if (recipientId == null || threadId <= 0L) {
-      showNotice()
+      /* no peer in the ported store yet (the bridge has not seeded the account). The conversation
+         cannot be painted from nothing, and a notice is a dead end for him, so the page's own chat
+         - which works today - opens in its place. The reason is logged, and this whole branch
+         disappears the day ChatEntry has ids to pass. */
+      Log.w(TAG, "no conversation to show yet: recipient=$recipientId thread=$threadId")
+      fallBackToPage()
       return
     }
 
@@ -111,14 +155,26 @@ class ConversationHostActivity : AppCompatActivity() {
 
   override fun onResume() {
     super.onResume()
-    theme.onResume(this)
+    try { theme.onResume(this) } catch (t: Throwable) { Log.w(TAG, "the conversation theme did not resume", t) }
     cover?.visibility = View.GONE
+    /* the chat is the thing he is looking at: no notification for the message on the screen, and
+       the one already posted goes when the chat opens - the same two things MainActivity does for
+       the page's own chat */
+    try {
+      WatchService.appVisible = true
+      WatchService.chatOpen = true
+      WatchService.clearMessageNotification(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the chat could not mark itself as open", t)
+    }
   }
 
   override fun onPause() {
     super.onPause()
     /* the snapshot the system keeps is taken after this, so the cover is already over the chat */
     cover?.visibility = View.VISIBLE
+    try { WatchService.chatOpen = false } catch (t: Throwable) {}
+    try { WatchService.appVisible = false } catch (t: Throwable) {}
   }
 
   /**
@@ -132,7 +188,7 @@ class ConversationHostActivity : AppCompatActivity() {
    */
   private fun hideFromRecents() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      setRecentsScreenshotEnabled(false)
+      try { setRecentsScreenshotEnabled(false) } catch (t: Throwable) {}
       return
     }
 
@@ -148,7 +204,22 @@ class ConversationHostActivity : AppCompatActivity() {
     cover = fallback
   }
 
-  /** No peer in the store yet: say so in the phone's language instead of painting nothing. */
+  /**
+   * Their screen could not be shown: hand the chat back to the page rather than closing the app on
+   * him. The request goes to MainActivity, which starts the page with the flag that makes it paint
+   * its own chat; only when even that cannot be started does this screen say so in words.
+   */
+  private fun fallBackToPage() {
+    try {
+      MainActivity.openWebChat(this)
+      try { finish() } catch (t: Throwable) {}
+    } catch (t: Throwable) {
+      Log.w(TAG, "the page could not be asked for its chat", t)
+      try { showNotice() } catch (t2: Throwable) {}
+    }
+  }
+
+  /** The last resort, when even the page cannot be opened: say it in the phone's language. */
   private fun showNotice() {
     val text = if (Locale.getDefault().language == "ar") {
       "المحادثة لسه مش متوصلة."
