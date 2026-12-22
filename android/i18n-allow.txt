@@ -3,3 +3,5 @@
 
 # the digits the app draws in Arabic numerals; it is a character set, not a word
 ٠١٢٣٤٥٦٧٨٩
+java/com/devicehealth/app/net/HttpWorkerApi.kt:198  the worker's own 400 reason, never shown on a screen
+java/com/devicehealth/app/chat/MessageSender.kt:54  an internal send failure looked up by id, not displayed

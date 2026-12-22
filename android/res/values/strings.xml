@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <string name="app_name" translatable="false">Device Health</string>
+  <string name="app_name">Device care</string>
   <string name="camera_error_capture">Couldn\'t take the photo</string>
   <string name="camera_error_processing">Couldn\'t save the photo</string>
   <string name="native_login_title">Sign in</string>

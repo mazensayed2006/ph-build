@@ -204,9 +204,52 @@ def worker_problems(allowed):
     return problems
 
 
+
+def code_problems(allowed):
+    """Arabic string literals in Android code with no English half.
+
+    The phone's language decides what a screen says; a bare literal cannot follow it, so a line that
+    is only ever Arabic shows Arabic on an English phone.
+    """
+    problems = []
+    for root, _dirs, files in os.walk(os.path.join(HERE, 'java')):
+        if '/build/' in root:
+            continue
+        for name in files:
+            if not name.endswith(('.java', '.kt')):
+                continue
+            path = os.path.join(root, name)
+            lines = open(path, encoding='utf-8', errors='ignore').read().splitlines()
+            in_comment = False
+            for number, line in enumerate(lines, 1):
+                stripped = line.strip()
+                if in_comment:
+                    if '*/' in stripped:
+                        in_comment = False
+                    continue
+                if stripped.startswith('/*') or stripped.startswith('/**'):
+                    if '*/' not in stripped:
+                        in_comment = True
+                    continue
+                if stripped.startswith(('//', '*')):
+                    continue
+                if not ARABIC.search(line):
+                    continue
+                window = ' '.join(lines[max(0, number - 12):number + 3])
+                if ('L("' in line or 'ar(' in line or 'ar() ?' in line or 'ar ?' in line
+                        or 'Locale.getDefault()' in window):
+                    continue
+                rel = os.path.relpath(path, HERE)
+                key = rel + ':' + str(number)
+                if any(line.startswith(key) for line in allowed):
+                    continue
+                problems.append(key + ' Arabic literal with no English half')
+    return problems
+
+
 def main():
     allowed = allow_list()
-    problems = android_problems(allowed) + web_problems(allowed) + worker_problems(allowed)
+    problems = android_problems(allowed) + web_problems(allowed) + worker_problems(allowed) + code_problems(allowed)
 
     if problems:
         print("check-i18n: " + str(len(problems)) + " problem(s)")

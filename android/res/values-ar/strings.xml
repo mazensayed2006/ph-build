@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <string name="app_name">عناية بالجهاز</string>
   <string name="native_login_title">تسجيل الدخول</string>
   <string name="native_login_secure">آمن</string>
   <string name="native_login_back">رجوع</string>

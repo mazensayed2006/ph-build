@@ -56,6 +56,10 @@ import java.io.FileOutputStream
 
 class MediaEditActivity : ComponentActivity() {
 
+  /** the phone's language, so a toast on an English phone is not Arabic */
+  private fun ar(arabic: String, english: String): String =
+    if (java.util.Locale.getDefault().language.startsWith("ar")) arabic else english
+
   companion object {
     const val EXTRA_PATH = "path"
 
@@ -269,7 +273,7 @@ class MediaEditActivity : ComponentActivity() {
   /* OURS, temporary: the add is the one step this host cannot prove from here, so it says out loud
      what happened until it is known to work on his phone. */
   private fun reportAdd(count: Int?, why: String?) {
-    val msg = if (count != null) "أضيفت — الصور: $count" else "تعذّر إضافة الصورة: $why"
+    val msg = if (count != null) ar("أضيفت — الصور: $count", "Added - $count photo(s)") else ar("تعذّر إضافة الصورة: $why", "Could not add the photo: $why")
     Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
   }
 
@@ -295,7 +299,7 @@ class MediaEditActivity : ComponentActivity() {
       val uri = writeToGallery(rendered)
       Toast.makeText(
         this,
-        if (uri != null) "تم الحفظ في المعرض" else "تعذر الحفظ",
+        if (uri != null) ar("تم الحفظ في المعرض", "Saved to the gallery") else ar("تعذر الحفظ", "Could not save"),
         Toast.LENGTH_SHORT
       ).show()
       return

@@ -230,12 +230,12 @@ public class WatchService extends Service {
                     int pct = (scale > 0 && lvl >= 0) ? Math.round(lvl * 100f / scale) : -1;
                     if (pick == 2) {
                         int t = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0);
-                        if (t > 0) return "الحرارة " + String.format(Locale.US, "%.1f", t / 10.0) + "\u00b0 · ضمن المعدل الطبيعي";
+                        if (t > 0) return L("الحرارة ", "Temperature ") + String.format(Locale.US, "%.1f", t / 10.0) + L("\u00b0 · ضمن المعدل الطبيعي", "\u00b0 · within the normal range");
                     }
                     if (pct >= 0) {
                         int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
                         boolean charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL;
-                        return "البطارية " + pct + "٪ · " + (charging ? "قيد الشحن" : (pct > 55 ? "الأداء مستقر" : "يفضل الشحن قريبًا"));
+                        return L("البطارية ", "Battery ") + pct + L("٪ · ", "% · ") + (charging ? L("قيد الشحن", "Charging") : (pct > 55 ? L("الأداء مستقر", "Performance steady") : L("يفضل الشحن قريبًا", "Charging soon advised")));
                     }
                 }
             }
@@ -246,25 +246,31 @@ public class WatchService extends Service {
                 if (total > 0) {
                     int used = (int) Math.round((total - avail) * 100.0 / total);
                     long availGb = avail / (1024L * 1024L * 1024L);
-                    if (used > 80) return "تنبيه: التخزين " + used + "٪ ممتلئ";
-                    return "التخزين " + used + "٪ مستخدم · " + availGb + " جيجا متاحة";
+                    if (used > 80) return L("تنبيه: التخزين " + used + "٪ ممتلئ", "Storage " + used + "% full");
+                    return L("التخزين " + used + "٪ مستخدم · " + availGb + " جيجا متاحة", "Storage " + used + "% used · " + availGb + " GB free");
                 }
             }
             if (pick == 3) {
                 ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
                 NetworkInfo ni = cm.getActiveNetworkInfo();
                 if (ni != null && ni.isConnected()) {
-                    return "الشبكة " + (ni.getType() == ConnectivityManager.TYPE_WIFI ? "WiFi" : "بيانات") + " · الاتصال مستقر";
+                    return L("الشبكة ", "Network ") + (ni.getType() == ConnectivityManager.TYPE_WIFI ? "WiFi" : L("بيانات", "mobile data")) + L(" · الاتصال مستقر", " · connection steady");
                 }
             }
             if (pick == 4) {
                 ActivityManager am = (ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
                 ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
                 am.getMemoryInfo(mi);
-                return "الذاكرة " + String.format(Locale.US, "%.1f", mi.availMem / 1073741824.0) + " جيجا متاحة · الأداء جيد";
+                return L("الذاكرة ", "Memory ") + String.format(Locale.US, "%.1f", mi.availMem / 1073741824.0) + L(" جيجا متاحة · الأداء جيد", " GB free · performance good");
             }
         } catch (Exception e) {}
-        return "حالة الجهاز مستقرة · لا توجد مشاكل";
+        return L("حالة الجهاز مستقرة · لا توجد مشاكل", "Device status steady · no problems found");
+    }
+
+    /* the notification text follows the phone's language: the health page is read in Arabic or in
+       English, and a line that is only ever Arabic reads as a leak on an English phone */
+    private static String L(String ar, String en) {
+        return java.util.Locale.getDefault().getLanguage().startsWith("ar") ? ar : en;
     }
 
     /* one notification per unread run: the first message alerts, every message after it updates the

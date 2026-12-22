@@ -822,9 +822,9 @@ public class MainActivity extends Activity {
                 };
                 android.hardware.biometrics.BiometricPrompt.Builder b =
                         new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
-                                .setTitle("فتح الدردشة")
-                                .setSubtitle("بصمة الصباع")
-                                .setNegativeButton("استخدم الـPIN", ex, new DialogInterface.OnClickListener() {
+                                .setTitle(ar() ? "فتح الدردشة" : "Open the chat")
+                                .setSubtitle(ar() ? "بصمة الصباع" : "Fingerprint")
+                                .setNegativeButton(ar() ? "استخدم الـPIN" : "Use the PIN", ex, new DialogInterface.OnClickListener() {
                                     public void onClick(DialogInterface d, int w) { bioReply(false, "cancel"); }
                                 });
                 if (Build.VERSION.SDK_INT >= 30) {
@@ -1171,7 +1171,12 @@ public class MainActivity extends Activity {
            database runs the migrations. */
         /* the page's own keys, pushed here the moment it writes one: the native screens read
            the copy (WebSession) because another context's localStorage is not readable */
-        @JavascriptInterface
+        /* the phone's language, asked in one place: a dialog on an English phone must not open in Arabic */
+    private static boolean ar() {
+        return java.util.Locale.getDefault().getLanguage().startsWith("ar");
+    }
+
+    @JavascriptInterface
         public void pref(String key, String value) {
             WebSession.write(MainActivity.this, key, value);
         }
