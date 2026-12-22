@@ -668,6 +668,7 @@ public class NotificationChannels {
     alerts.setSound(SignalStore.settings().getMessageNotificationSound(), getRingtoneAudioAttributes());
     setLedPreference(alerts, SignalStore.settings().getMessageLedColor());
 
+    alerts.setShowBadge(true);
     service.setShowBadge(false);
     service.enableVibration(false);
     service.setSound(null, null);

@@ -128,30 +128,9 @@ class UnreadReminderJob(private val threadId: Long, private val lastReminderTime
 
     if (summary.isEmpty()) {
       ServiceUtil.getNotificationManager(context).cancel(notificationId)
-    } else if (NotificationChannels.getInstance().areNotificationsEnabled()) {
-      val contentIntent = ConversationIntents.createBuilderSync(context, recipient.id, threadId).build().makeUniqueToPreventMerging()
-      val avatar = if (!hideAuthors) recipient.getContactDrawable(context) else FallbackAvatarDrawable(context, FallbackAvatar.forTextOrDefault("Unknown", AvatarColor.UNKNOWN)).circleCrop()
-
-      val person = Person.Builder()
-        .setName(recipient.getDisplayName(context))
-        .setIcon(AvatarUtil.getIconCompat(context, recipient))
-        .build()
-      val messagingStyle: NotificationCompat.MessagingStyle = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.SingleRecipientNotificationBuilder_you)).build())
-      messagingStyle.addMessage(NotificationCompat.MessagingStyle.Message(summary, System.currentTimeMillis(), person))
-
-      val builder = NotificationCompat.Builder(context, NotificationChannels.getInstance().UNREAD_REMINDERS)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setLargeIcon(avatar.toLargeBitmap(context))
-        .setContentText(summary)
-        .setStyle(messagingStyle.takeIf { !hideAuthors })
-        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-        .setShortcutId(ConversationUtil.getShortcutId(recipient))
-        .setLocusId(LocusIdCompat(ConversationUtil.getShortcutId(recipient)))
-        .setContentIntent(PendingIntent.getActivity(context, 0, contentIntent, PendingIntentFlags.updateCurrent()))
-        .setAutoCancel(true)
-
-      ContextCompat.getSystemService(context, NotificationManager::class.java)!!.notify(notificationId, builder.build())
     }
+    /* No reminder notification. This app posts exactly one notification; a reminder would be a
+       second line in the shade saying something about a chat. The job still records that it ran. */
 
     SignalDatabase.threads.setUnreadReminderTime(threadId, System.currentTimeMillis())
     stopwatch.stop(TAG)

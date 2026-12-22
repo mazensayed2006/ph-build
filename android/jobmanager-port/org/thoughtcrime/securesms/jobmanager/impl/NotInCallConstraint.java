@@ -1,6 +1,9 @@
 package org.thoughtcrime.securesms.jobmanager.impl;
 
+import android.app.job.JobInfo;
+
 import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 
 /*
  * OURS, not theirs. Their version asks the live call service whether a call is connected, and this app has
@@ -21,6 +24,15 @@ public final class NotInCallConstraint implements Constraint {
   @Override
   public @NonNull String getFactoryKey() {
     return KEY;
+  }
+
+  /* The interface declares this, so a class that leaves it out does not compile - and the Kotlin
+     files that touch NotInCallConstraint then report the interface itself as inaccessible, which
+     reads like a classpath problem and is not one. There is nothing to ask the scheduler for: the
+     constraint is met whatever the phone is doing. */
+  @Override
+  @RequiresApi(26)
+  public void applyToJobInfo(@NonNull JobInfo.Builder jobInfoBuilder) {
   }
 
   public static boolean isNotInConnectedCall() {

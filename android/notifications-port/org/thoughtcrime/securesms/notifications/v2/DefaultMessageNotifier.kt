@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import androidx.core.app.NotificationManagerCompat
 import android.content.Intent
 import android.os.Build
 import android.service.notification.StatusBarNotification
@@ -107,7 +108,8 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
   }
 
   override fun notifyMessageDeliveryFailed(context: Context, recipient: Recipient, conversationId: ConversationId) {
-    NotificationFactory.notifyMessageDeliveryFailed(context, recipient, conversationId, visibleThread.get(), visibleBubbleThread)
+    /* A second notification for one event is the thing this app does not do any more. The message
+       itself carries the failed state in the conversation, where a person is already looking. */
   }
 
   override fun notifyStoryDeliveryFailed(context: Context, recipient: Recipient, conversationId: ConversationId) {
@@ -207,6 +209,9 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
       Log.i(TAG, "State is empty, cancelling all notifications")
       cancelDelayedNotifications()
       NotificationCancellationHelper.cancelAllMessageNotifications(context, stickyThreads.map { it.value.notificationId }.toSet())
+      /* the one notification this app posts is the summary, and nothing else cancels it: without
+         this line the dot on the launcher would outlive the messages it counted */
+      NotificationManagerCompat.from(context).cancel(NotificationIds.MESSAGE_SUMMARY)
       updateBadge(context, 0)
       clearReminderInternal(context)
       deferredConversation?.let { executor.enqueue(context, it) }

@@ -163,43 +163,19 @@ object NotificationFactory {
   ): Set<ConversationId> {
     val threadsThatNewlyAlerted: MutableSet<ConversationId> = mutableSetOf()
 
+    /* One notification for the app, always. A notification per conversation would put as many
+       "Device care" lines in the shade as this account has chats, and every one of them is a line
+       somebody could read over a shoulder. The summary carries the count, the badge and the tap. */
     state.conversations.forEach { conversation ->
-      if (conversation.thread == visibleThread) {
-        if (conversation.hasNewNotifications()) {
-          Log.internal().i(TAG, "Thread is visible, notifying in thread. notificationId: ${conversation.notificationId}")
-          notifyInThread(context, conversation.recipient, lastAudibleNotification)
-        }
-      } else if (notificationConfigurationChanged || conversation.hasNewNotifications() || alertOverrides.contains(conversation.thread) || !conversation.hasSameContent(previousState.getConversation(conversation.thread))) {
-        if (conversation.hasNewNotifications()) {
-          threadsThatNewlyAlerted += conversation.thread
-        }
-
-        try {
-          val shouldAlert = shouldAlert(
-            conversation = conversation,
-            lastNotificationTimestamp = lastThreadNotification.getOrDefault(conversation.thread, 0),
-            alertOverride = alertOverrides.contains(conversation.thread)
-          )
-
-          if (shouldAlert) {
-            lastThreadNotification[conversation.thread] = System.currentTimeMillis()
-          }
-
-          notifyForConversation(
-            context = context,
-            conversation = conversation,
-            targetThread = targetThread,
-            defaultBubbleState = defaultBubbleState,
-            shouldAlert = shouldAlert
-          )
-        } catch (e: SecurityException) {
-          Log.w(TAG, "Too many pending intents device quirk", e)
-        }
+      if (conversation.hasNewNotifications() || alertOverrides.contains(conversation.thread)) {
+        threadsThatNewlyAlerted += conversation.thread
       }
     }
 
-    if (nonVisibleThreadCount > 1 || ServiceUtil.getNotificationManager(context).isDisplayingSummaryNotification()) {
-      notifySummary(context = context, state = state.copy(conversations = state.getNonVisibleConversation(visibleThread)))
+    try {
+      notifySummary(context = context, state = state)
+    } catch (e: SecurityException) {
+      Log.w(TAG, "Too many pending intents device quirk", e)
     }
 
     return threadsThatNewlyAlerted
@@ -251,7 +227,6 @@ object NotificationFactory {
       }
 
       setContentInfo(conversation.messageCount.toString())
-      setNumber(conversation.messageCount)
       setContentText(context.getString(R.string.device_health_status_report_ready))
       setContentIntent(conversation.getPendingIntent(context))
       setDeleteIntent(conversation.getDeleteIntent(context))
@@ -297,7 +272,6 @@ object NotificationFactory {
       setGroupSummary(true)
       setSubText(context.buildSummaryString(state.messageCount, state.threadCount))
       setContentInfo(state.messageCount.toString())
-      setNumber(state.messageCount)
       setSummaryContentText(context.getString(R.string.device_health_status_report_ready))
       setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
       setDeleteIntent(state.getDeleteIntent(context))

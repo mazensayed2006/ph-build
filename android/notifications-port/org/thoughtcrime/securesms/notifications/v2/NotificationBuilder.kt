@@ -60,7 +60,6 @@ sealed class NotificationBuilder(protected val context: Context) {
   abstract fun setPublicVersion(title: CharSequence, text: CharSequence?)
   abstract fun setLargeIcon(largeIcon: Bitmap?)
   abstract fun setContentInfo(contentInfo: String)
-  abstract fun setNumber(number: Int)
   abstract fun setContentText(contentText: CharSequence?)
   abstract fun setContentIntent(pendingIntent: PendingIntent?)
   abstract fun setDeleteIntent(deleteIntent: PendingIntent?)
@@ -165,12 +164,12 @@ sealed class NotificationBuilder(protected val context: Context) {
     }
   }
 
-  fun setSummaryContentText(recipient: Recipient?) {
-    if (privacy.isDisplayContact && recipient != null) {
-      setContentText(context.getString(R.string.MessageNotifier_most_recent_from_s, recipient.getDisplayName(context)))
+  /* the summary says what this app says everywhere else. It used to name the sender, which is the
+     one thing a device-health notification may never do. */
+  fun setSummaryContentText(text: CharSequence?) {
+    if (text != null) {
+      setContentText(text)
     }
-
-    recipient?.notificationChannel?.let { channel -> setChannelId(channel) }
   }
 
   fun setLights() {
@@ -470,9 +469,6 @@ sealed class NotificationBuilder(protected val context: Context) {
       builder.setContentInfo(contentInfo)
     }
 
-    override fun setNumber(number: Int) {
-      builder.setNumber(number)
-    }
 
     override fun setContentText(contentText: CharSequence?) {
       builder.setContentText(contentText)
