@@ -59,33 +59,11 @@ class MegaphoneRepository(private val context: Application) {
    */
   @AnyThread
   fun getNextMegaphone(callback: Callback<Megaphone?>) {
-    executor.execute {
-      if (enabled && SignalStore.account.isRegistered) {
-        init()
-
-        val currentTime = System.currentTimeMillis()
-        val next = Megaphones.getNextMegaphone(context, databaseCache)
-
-        val isDonateMegaphone = next?.event == Megaphones.Event.REMOTE_MEGAPHONE &&
-          RemoteMegaphoneRepository.getRemoteMegaphoneToShow()?.primaryActionId?.isDonateAction == true
-
-        if (next != null && !isDonateMegaphone) {
-          val record = getRecord(next.event)
-          if (record.lastVisible > 0 && currentTime - record.lastVisible > MAX_DISPLAY_DURATION) {
-            Log.i(TAG, "Auto-snoozing ${next.event} after being visible for ${currentTime - record.lastVisible}ms without interaction.")
-            database.markInteractedWith(next.event, record.interactionCount + 1, currentTime)
-            enabled = false
-            resetDatabaseCache()
-            callback.onResult(null)
-            return@execute
-          }
-        }
-
-        callback.onResult(next)
-      } else {
-        callback.onResult(null)
-      }
-    }
+    /* Nothing. Every megaphone in this tree is a Signal feature - donations, badges, PIN reminders,
+       remote announcements - and any one of them would put a Signal screen in front of somebody who
+       installed a device-health app. The plumbing stays so the navigation code keeps compiling;
+       nothing ever comes back from here, so no megaphone is ever shown. */
+    callback.onResult(null)
   }
 
   @AnyThread
