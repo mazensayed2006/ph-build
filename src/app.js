@@ -2278,7 +2278,13 @@ async function doAuth(){
     }
     /* the worker's own words for a refused sign-in; "session expired" is only for a session that
        really expired, which cannot happen while signing in */
-    err.textContent = e.message === 'auth' ? L('انتهت الجلسة','Session expired') : (e.message || L('تعذّر الاتصال','Could not connect'));
+    /* one line per kind of failure, never the worker's own sentence: a refused sign-in, a server
+       that could not be reached, a name already taken, and everything else. */
+    const status = (e && e.status) || 0;
+    if(e && (e.message === 'auth' || status === 401)) err.textContent = L('اسم المستخدم أو كلمة المرور غلط','Wrong username or password');
+    else if(!status) err.textContent = L('تعذّر الاتصال بالسيرفر، جرّب تاني','Could not reach the server, try again');
+    else if(status === 409) err.textContent = L('الاسم ده مستخدم بالفعل','That username is taken');
+    else err.textContent = L('حصل خطأ في السيرفر، جرّب تاني','Something went wrong on the server, try again');
     err.classList.remove('hidden');
   } finally { $('#authGo').disabled = false; }
 }

@@ -305,7 +305,10 @@ public class MainActivity extends Activity {
         bridge = new Bridge();
         web.addJavascriptInterface(bridge, "PhoneHealthBridge");
 
-        web.loadUrl(BASE);
+        /* the page comes over the network, so a new build must not run the copy the WebView still
+           holds: without this an English phone kept the Arabic login screen of an older build
+           until the cache expired. The version makes every install ask for its own page. */
+        web.loadUrl(BASE + "?v=" + BuildConfig.VERSION_CODE);
 
         // bring the monitoring service up as soon as the app is opened, so it is running
         // before the user ever leaves the app (the web layer refreshes the token later)
