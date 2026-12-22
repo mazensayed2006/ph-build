@@ -1917,6 +1917,40 @@ window.__phOpenWebChat = function(){
   } catch(e){}
 };
 
+/* ---------- native sign-in: the screen, not the form ----------
+   The five taps open the app's own sign-in screen (NativeLoginActivity) instead of the page's
+   form. The screen stores the session where the page looks for it ('ph_t') and finishes; this
+   page then takes the token and carries on into the same place the form's sign-in lands: the PIN
+   screen, or the chat once a PIN is set. Nothing is reloaded and nothing else on the page is
+   touched, so the session is the only thing that changes.
+   A build without the screen (or one that threw on its way up) answers 'failed', and a screen
+   the person backed out of answers 'cancel': both put the page's own form up, which is still the
+   way in. */
+let phLoginAskedAt = 0;
+function askNativeLogin(){
+  try {
+    const b = window.PhoneHealthBridge;
+    if(b && typeof b.openNativeLogin === 'function'){ phLoginAskedAt = Date.now(); b.openNativeLogin(); return true; }
+  } catch(e){}
+  return false;
+}
+window.__phNativeLogin = function(answer){
+  /* only the answer to a call this page just made: nothing else can sign the app in */
+  if(!phLoginAskedAt || Date.now() - phLoginAskedAt > 600000) return;
+  phLoginAskedAt = 0;
+  if(String(answer || '') !== 'ok'){ show('auth'); return; }
+  let t = '';
+  try { const b = window.PhoneHealthBridge; if(b && typeof b.sessionToken === 'function') t = String(b.sessionToken() || ''); } catch(e){}
+  if(!t){ try { t = localStorage.getItem('ph_t') || ''; } catch(e){} }
+  /* nothing was stored: the form is the honest next step, not a screen that pretends */
+  if(!t){ show('auth'); return; }
+  state.token = t;
+  state.lastId = 0;
+  try { localStorage.setItem('ph_t', t); localStorage.setItem('ph_last', '0'); } catch(e){}
+  try { syncWatch(); } catch(e){}
+  openHidden();
+};
+
 function meCached(){
   try { const o = JSON.parse(localStorage.getItem('ph_me') || 'null'); return (o && o.user) ? o : null; } catch(e){ return null; }
 }
@@ -1925,7 +1959,7 @@ function meSave(r){
   try { localStorage.setItem('ph_me', JSON.stringify({user: (r && r.user) || state.me, peer: (r && r.peer) || state.peer, hasPin: !!(r && r.hasPin), avatar: av})); } catch(e){}
 }
 async function openHidden(){
-  if(!state.token){ show('auth'); return; }
+  if(!state.token){ if(!askNativeLogin()) show('auth'); return; }
   const cached = meCached();
   if(cached){ state.me = cached.user; state.peer = cached.peer; state.hasPin = !!cached.hasPin; state.myAvatar = cached.avatar || null; }
   try {
@@ -12540,5 +12574,6 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   if(restore === 'chat' && state.token){ try { openHidden(); } catch(e){} }
 })();
 })();
+
 
 

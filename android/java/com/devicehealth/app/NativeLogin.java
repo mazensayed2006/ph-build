@@ -28,23 +28,27 @@ import java.net.URL;
    from the sign-in itself is the credentials being refused (the worker's own words), and only a
    401 from another endpoint is a session that ended. See call().
 
-   Nothing here runs yet: NativeLogin.ENABLED is false, nothing calls startIfEnabled(), and
-   NativeLoginActivity is not declared in AndroidManifest.xml. Turning it on is three things:
-   flip ENABLED, add the activity to the manifest, and call startIfEnabled() where the sign-in
-   is meant to open, then reload the WebView so the page reads the token. */
+   It is wired in: the page's hidden entry (five taps on the battery card) asks MainActivity's
+   bridge for this screen, the activity is declared in AndroidManifest.xml, and it is started for
+   a result so the page can be told when the token is in. The page takes the token back through
+   the same bridge and carries on where it was, without a reload - android/NATIVE-LOGIN.md. */
 final class NativeLogin {
 
-    /* the screen is off until someone wires it in */
-    static final boolean ENABLED = false;
+    /* on: the hidden five taps open this screen instead of the page's own form */
+    static final boolean ENABLED = true;
 
-    static void startIfEnabled(Activity from) {
-        if (!ENABLED || from == null) return;
+    /* The page's entry: the hidden five taps. Answers whether the screen took over, so the caller
+       can put the page's own form up instead of leaving him on a screen that never opens. */
+    static boolean start(Activity from, int requestCode) {
+        if (!ENABLED || from == null) return false;
         try {
-            from.startActivity(new Intent(from, NativeLoginActivity.class));
+            from.startActivityForResult(new Intent(from, NativeLoginActivity.class), requestCode);
+            return true;
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */
             android.util.Log.e("NativeLogin", "NativeLoginActivity did not start", e);
+            return false;
         }
     }
 
@@ -206,8 +210,17 @@ final class NativeLogin {
 
 
 
+    /* Whether the token really is where the native screens read it. The hidden write below is the
+       only step here that can fail while the session is already stored, and a sign-in that worked
+       must not be reported as one that did not: the page takes the token over the bridge and
+       writes its own storage either way. */
+    static boolean stored(Context c, String token) {
+        return token != null && token.length() > 0 && token.equals(WebSession.read(c, KEY_TOKEN));
+    }
+
     /* the page's sign-out drops these two keys (src/app.js logoutLocal, lines 1697-1699) */
     static void clearSession(Context c) {
         WebSession.clear(c, KEY_TOKEN, KEY_LAST);
     }
 }
+
