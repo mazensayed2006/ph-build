@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_peer_back">Back</string>
+    <string name="native_peer_username">Username</string>
+    <string name="native_peer_change_password">Change password</string>
+    <string name="native_peer_new_password">New password</string>
+    <string name="native_peer_write_name">Write the name</string>
+    <string name="native_peer_saved">Saved</string>
+    <string name="native_peer_session_expired">Session expired, sign in again</string>
+    <string name="native_peer_generic_error">Something went wrong</string>
+    <string name="native_peer_none">There is no other account</string>
+    <string name="native_peer_disappearing">Disappearing messages</string>
+    <string name="native_peer_off">Off</string>
+    <string name="native_peer_nickname">Nickname</string>
+    <string name="native_peer_chat_color">Chat color &amp; wallpaper</string>
+    <string name="native_peer_sounds">Sounds &amp; notifications</string>
+    <string name="native_peer_safety">View safety number</string>
+    <string name="native_peer_mute">Mute</string>
+    <string name="native_peer_search">Search</string>
+    <string name="native_peer_shared_media">Shared media</string>
+    <string name="native_peer_shared_media_empty">No shared media yet</string>
+    <string name="native_peer_show_password">Current password</string>
+    <string name="native_peer_show">Show</string>
+    <string name="native_peer_hide">Hide</string>
+    <string name="native_peer_not_wired">not connected yet</string>
+</resources>
