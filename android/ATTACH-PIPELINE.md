@@ -1,0 +1,60 @@
+# Attachments: upload and download on the native path
+
+Written on branch `feat/attach-pipeline`, based on `wire/stack` at `15e3bce`. Every endpoint,
+parameter and limit below was read from `src/api.js` on that commit, not from memory.
+
+## What was already there, and what this adds
+
+Already in the tree: their attachment model (`android/attachments-port`), the app's own picker
+(`MediaPickerActivity`), the editor and the video trim screens, and the bubble that draws a picture,
+a clip or a file (`bubble-port`). The page's own send path (`src/app.js`, `sendMediaRowFirst`,
+`sendVideoRowFirst`, `uploadBlob`) works and is the reference for the order below.
+
+Missing on the native path, and added here in `android/java/com/devicehealth/app/attach/`:
+
+| file | what it is |
+| --- | --- |
+| `AttachmentKind.kt` | image / video / voice / file, from mime or extension, with the ported `symbol_*` glyph |
+| `AttachmentTransport.kt` | the seam the worker client sits behind: bytes up, bytes down |
+| `WorkerAttachmentTransport.kt` | a working transport over the worker's own endpoints, replaced by `net/WorkerApi.kt` when it lands |
+| `MessageSink.kt` | the seam the send path sits behind: the row, and the key that fills it in |
+| `AttachmentCipher.kt` | seal before upload, open before display; `NoCipher` fails a send rather than leaking a file |
+| `AttachmentUploader.kt` | the order, the percentage, the failure and the retry |
+| `AttachmentDownloader.kt` | fetch once, open, write atomically, show from the local file, keep 200 MB |
+| `AttachmentProgressView.kt` | the bar, the reason, retry and cancel on an outgoing bubble |
+| `res/values/attach_strings.xml` | our own wording for those states |
+
+## The order, read from `src/api.js`
+
+- `POST /api/send` `{kind, body, mediaKey | pending, mediaType, mediaSize, durationMs, clientId, replyTo}`
+  - `image` and `video` accept `pending: true` with no key, and refuse a message with neither.
+  - `file` requires `mediaKey` at send time.
+  - `voice` has no media rule at all: the row is stored with whatever key it carries.
+- `POST /api/attach` `{id, mediaKey, mediaType, mediaSize}` fills the key into an existing row, and
+  **answers 400 unless the row is `image`, `video` or `file`**. That is why an audio clip is
+  uploaded before its row is sent and everything else is sent first: the same order the page uses
+  for pictures, and the opposite of the one it uses for voice.
+- `POST /api/upload` (one body) or `up/init` + `up/part` + `up/done` (pieces). `MAX_MEDIA` is 24 MB;
+  the page switches to pieces above 8 MB because a 2.6 MB file took 1.07 s in one request and 3.4 s
+  in two pieces.
+- `GET /api/media/<key>?t=<token>` returns the stored bytes; it supports `Range`, so a download can
+  resume. The upload can resume too: `GET /api/up/state?id=&n=` lists the pieces already stored.
+
+## The two seams
+
+- `AttachmentTransport` — `net/WorkerApi.kt` implements it. Nothing else in the package makes an
+  HTTP call; `WorkerAttachmentTransport` is a default that speaks the same endpoints so the pipeline
+  can be built before that file exists.
+- `MessageSink` — the send path implements it (`sendPending`, `sendWithMedia`, `attach`).
+- `AttachmentCipher` — whoever owns the keys implements it. The page's format is `'E'`, then `0x31`
+  (passphrase key) or `0x32` (conversation key), then a 12-byte IV and AES-GCM ciphertext; a file
+  that does not start with that header is passed through unopened.
+
+## What is not here
+
+- No keys: `NoCipher` is the default, so every send fails with `attach_no_key` until the key owner
+  supplies an `AttachmentCipher`. That is deliberate; uploading plaintext is worse than failing.
+- No bubble wiring: the conversation item that shows an attachment is theirs (`bubble-port`) and is
+  not edited here. `AttachmentProgressView` is a plain view a host can drop into a bubble.
+- Not compiled: there is no compiler on this box. The code uses only what `android/app/build.gradle`
+  already declares (`org.json`, `java.net`, the platform), so it adds no dependency.
