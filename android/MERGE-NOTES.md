@@ -755,3 +755,18 @@ style is lost, but the conversion belongs on the event side: `staged/viewer` dec
 `Map<Long, StyledString>` there and the state receives it ready. Moving it is a one-line change in
 the event plus deleting the map in the view model. Not done on purpose - the mechanical change would
 put a working screen at risk for tidiness, and this is not a screen anybody is looking at today.
+
+## What this app is (scope, decided 2026-12-22)
+
+Two people, one conversation, native. The web page stays for the health screen only; the chat is the
+ported native UI.
+
+**In the first version**: text, pictures, replies, reactions, notifications.
+
+**Deferred, present in the tree and not wired**: search. Nothing calls it and nothing needs to.
+
+**Cancelled, and therefore removed where it blocks a build**: calls (ringrtc, group calls, the SFU
+URL and its staging variant), stories, groups, polls. When one of these is the reason an import does
+not resolve, the use goes - not a port of the feature. `Environment.Calling`,
+`BackupDeleteJob`'s subscription cancel and `NotInCallConstraint` are already on the removed side of
+that line.
