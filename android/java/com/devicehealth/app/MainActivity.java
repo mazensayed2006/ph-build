@@ -131,6 +131,18 @@ public class MainActivity extends Activity {
        healthOpen keeps a second start from stacking another copy; fromHealth marks the one resume
        that is not a return to the app (see onResume). */
     private boolean healthOpen;
+
+    /* Which app screen he was on, so a return can put him back there instead of on the page.
+       One switch: REOPEN_NATIVE off leaves every return on the page, exactly as before. */
+    static final boolean REOPEN_NATIVE = true;
+    private static String lastNative = "";
+    private static long lastNativeAt = 0L;
+
+    /** Called by each opener below: this is where he is now. */
+    private static void noteNative(String name) {
+        lastNative = name == null ? "" : name;
+        lastNativeAt = System.currentTimeMillis();
+    }
     private boolean fromHealth;
 
     WebView web;
@@ -353,6 +365,7 @@ public class MainActivity extends Activity {
                 if (NativeHealth.start(this)) {
                     healthOpen = true;
                     fromHealth = true;
+                    noteNative("health");
                 }
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "the native health screen did not start", t);
@@ -1268,6 +1281,7 @@ public class MainActivity extends Activity {
             if (!NativeHealth.start(MainActivity.this)) return false;
             healthOpen = true;
             fromHealth = true;
+            noteNative("health");
             return true;
         }
 
@@ -1300,6 +1314,7 @@ public class MainActivity extends Activity {
         public void openNativePeerProfile() {
             try {
                 NativePeerProfile.startIfEnabled(MainActivity.this);
+                noteNative("peerProfile");
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native peer profile did not start", t);
             }
@@ -1312,6 +1327,7 @@ public class MainActivity extends Activity {
         public void openNativeAccount() {
             try {
                 NativeAccount.startIfEnabled(MainActivity.this);
+                noteNative("account");
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native account screen did not start", t);
             }
@@ -1322,6 +1338,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openNativeProfile() {
             NativeProfile.startIfEnabled(MainActivity.this);
+            noteNative("profile");
         }
 
         /* The health page's "Device scan" button, and the one last-scan value behind it. The native
@@ -1333,7 +1350,9 @@ public class MainActivity extends Activity {
         public String nativeScan(String action) {
             if ("read".equals(action)) return ScanActivity.lastScan(MainActivity.this);
             try {
-                return ScanActivity.start(MainActivity.this) ? "1" : "";
+                if (!ScanActivity.start(MainActivity.this)) return "";
+                noteNative("scan");
+                return "1";
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "the scan screen did not start", t);
                 return "";
@@ -1387,8 +1406,41 @@ public class MainActivity extends Activity {
         public void openNativeSettings() {
             try {
                 NativeSettings.startIfEnabled(MainActivity.this);
+                noteNative("settings");
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native settings screen did not start", t);
+            }
+        }
+
+        /* Which app screen he was on ("health", "settings", ...), or "" when there is none. The page
+           asks on a return and puts him back there instead of on the health page. */
+        @JavascriptInterface
+        public String lastNative() {
+            return REOPEN_NATIVE ? lastNative : "";
+        }
+
+        /* The return itself. Refused when he has only just come back from that same screen - a
+           reopen on every resume would bounce between the two - and never for the lock, which has
+           its own way in. */
+        @JavascriptInterface
+        public void reopenLastNative() {
+            if (!REOPEN_NATIVE) return;
+            String which = lastNative;
+            if (which == null || which.length() == 0) return;
+            if (System.currentTimeMillis() - lastNativeAt < 4000L) return;
+            /* one return per visit: the screen is forgotten the moment it is reopened, so a back
+               press out of it lands on the page instead of reopening it - no loop either way */
+            lastNative = "";
+            lastNativeAt = System.currentTimeMillis();
+            try {
+                if ("health".equals(which)) { openNativeHealth(); return; }
+                if ("settings".equals(which)) { NativeSettings.startIfEnabled(MainActivity.this); return; }
+                if ("profile".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
+                if ("account".equals(which)) { NativeAccount.startIfEnabled(MainActivity.this); return; }
+                if ("peerProfile".equals(which)) { NativePeerProfile.startIfEnabled(MainActivity.this); return; }
+                if ("scan".equals(which)) { ScanActivity.start(MainActivity.this); return; }
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the last screen did not reopen", t);
             }
         }
 

@@ -1642,6 +1642,14 @@ window.__phResume = function(){
       return;
     } catch(e) { phRestoring = false; }
   }
+  /* the app screen he was on, not the page: the two layers were fighting over every return */
+  try {
+    const b = nativeBridge();
+    if(b && typeof b.reopenLastNative === 'function' && typeof b.lastNative === 'function' && b.lastNative()){
+      b.reopenLastNative();
+      return;
+    }
+  } catch(e){}
   try { setChatNative(false); show('home'); } catch(e){}
 };
 
