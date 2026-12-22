@@ -11,6 +11,16 @@ name = "phone-health-bridge"
 main = "bridge.js"
 compatibility_date = "2026-12-01"
 
+# The app's own database, bound as DB. `sessions` and `users` live here, and the passkey routes and
+# every identity route read them through this binding: a deploy from this file without it answers
+# 503 "not configured" to the passkey and identity calls, while the live worker (which has the
+# binding) keeps working - so the breakage would only show up after the deploy. The id is the D1
+# database the live worker is already bound to.
+[[d1_databases]]
+binding = "DB"
+database_name = "phone-health-db"
+database_id = "80ff17ef-b36f-4fe4-be5c-17b98d8f7948"
+
 [vars]
 RP_ID = "phone-health-bridge.studentmailmail28.workers.dev"
 RP_ORIGIN = "https://phone-health-bridge.studentmailmail28.workers.dev"
