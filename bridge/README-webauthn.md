@@ -1,12 +1,13 @@
 # Passkeys on the bridge
 
-`bridge/webauthn.mjs` is the server half of WebAuthn: four routes, no UI, no new auth system.
+`bridge/webauthn.mjs` is the server half of WebAuthn: five routes, no UI, no new auth system.
 
 ```
 POST /v1/passkey/register/options   → PublicKeyCredentialCreationOptions
 POST /v1/passkey/register/verify    → stores the credential
 POST /v1/passkey/login/options      → challenge, discoverable (no allow list)
-POST /v1/passkey/login/verify       → a session, in the shape /v1/recovery/* already uses
+POST /v1/passkey/login/verify       → an app session, in the shape /api/login writes
+GET  /v1/passkey/status             → { registered, count, createdAt, lastUsedAt } for the session
 ```
 
 ## Mounting it
@@ -35,12 +36,12 @@ If either is missing the module refuses to build, rather than falling back to so
 
 ## Whose account, and who chooses it
 
-The account a credential belongs to is the one whose session made the request. `register/options`
-takes the account from the verified registration session - the same row `/v1/recovery/*` reads - and
-names it by its **ACI**, which is stable and is not a phone number. No request body carries a user id
-or a number: `register/options` ignores anything the client sends about the account, `register/verify`
-uses the account recorded on the challenge row, and `login/verify` finds the account by the ACI the
-credential was stored under.
+The account a credential belongs to is the account whose session made the request: a row in the
+app's own `sessions` table, the same token every `/api/*` call carries, reached through the bridge's
+D1 binding on the app database. The identity is `users.id`, which is stable and is not a phone
+number. No request body carries a user id or a number: `register/options` ignores anything the client
+sends about the account, `register/verify` uses the account recorded on the challenge row, and
+`login/verify` mints an app session for the account the credential was stored under.
 
 `user.id` is therefore the same bytes on every call for the same account, and a different account
 never shares it. `login/options` sends an empty `allowCredentials`, so any passkey on the device can

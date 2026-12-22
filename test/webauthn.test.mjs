@@ -19,19 +19,31 @@ const check = (n, ok, d) => { if (ok) { pass++; console.log('ok   ', n); } else 
 /* ---------- the database ---------- */
 const sql = new DatabaseSync(':memory:');
 sql.exec(`
-  CREATE TABLE bridge_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, e164 TEXT, aci TEXT, pni TEXT, password TEXT);
-  CREATE TABLE bridge_registration_sessions (id TEXT PRIMARY KEY, e164 TEXT, created_at INTEGER, updated_at INTEGER, verified INTEGER, code_requested INTEGER);
+  CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+  CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
   CREATE TABLE passkey_credentials (credential_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL, alg INTEGER NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, transports TEXT, aaguid TEXT, created_at INTEGER NOT NULL, last_used_at INTEGER);
   CREATE TABLE passkey_challenges (id TEXT PRIMARY KEY, kind TEXT NOT NULL, challenge TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
 `);
-sql.prepare('INSERT INTO bridge_accounts (id, e164, aci, pni, password) VALUES (1,?,?,?,?)').run('+99999990001', 'aci-1', 'pni-1', 'pw');
-sql.prepare('INSERT INTO bridge_registration_sessions (id, e164, created_at, updated_at, verified, code_requested) VALUES (?,?,?,?,1,0)').run('reg-session-1', '+99999990001', Date.now(), Date.now());
+const DAY = 24 * 3600 * 1000;
+/* the app's own accounts and sessions, exactly as /api/register and /api/login write them */
+sql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (1,?,?,?,?,?)').run('owner', 'Owner', 's', 'h', Date.now());
+sql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (2,?,?,?,?,?)').run('second', 'Second', 's', 'h', Date.now());
+const addSession = (token, userId, expiresAt) => sql.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)').run(token, userId, Date.now(), expiresAt);
+addSession('app-token-1', 1, Date.now() + 90 * DAY);
+addSession('app-token-2', 2, Date.now() + 90 * DAY);
+addSession('expired-token', 1, Date.now() - DAY);
+addSession('orphan-token', 99, Date.now() + 90 * DAY);   /* a session whose account is gone */
 
 const q = async (text, args) => { const r = sql.prepare(text).run(...(args || [])); return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) }; };
 const one = async (text, args) => { const rows = sql.prepare(text).all(...(args || [])); return rows.length ? rows[0] : null; };
 const json = (body, status) => ({ status: status || 200, body });
+/* the app database: the bridge reaches it through its D1 binding */
+const app = {
+  all: async (text, args) => sql.prepare(text).all(...(args || [])),
+  run: async (text, args) => { const x = sql.prepare(text).run(...(args || [])); return { changes: Number(x.changes) }; }
+};
 
-const wa = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN });
+const wa = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN, app });
 
 /* ---------- a tiny CBOR writer, only for what the test builds ---------- */
 function cborHead(major, value) {
@@ -91,7 +103,7 @@ const call = async (path, { method = 'POST', body, token } = {}) => {
 let r = await call('/v1/passkey/register/options', { body: {} });
 check('register options without a session is 401', r.status === 401, r.body);
 
-r = await call('/v1/passkey/register/options', { token: 'reg-session-1' });
+r = await call('/v1/passkey/register/options', { token: 'app-token-1' });
 const options = r.body.publicKey || {};
 check('register options come back with a 32-byte challenge', r.status === 200 && b64uToBytes(options.challenge).length === 32, r.body);
 check('the rp id is the worker host', options.rp && options.rp.id === RP_ID, options.rp);
@@ -102,9 +114,9 @@ check('nothing is excluded on a first passkey', Array.isArray(options.excludeCre
 /* the account is the session's, named by its ACI - never the number, and never something the
    client sends */
 const uid1 = new TextDecoder().decode(b64uToBytes(options.user.id));
-check('user.id is the account ACI, not the number', uid1 === 'aci-1' && !uid1.includes('+'), uid1);
-const optionsEcho = (await call('/v1/passkey/register/options', { token: 'reg-session-1', body: { e164: '+11111111111', userId: 'someone-else' } })).body;
-check('a client-supplied account is ignored', new TextDecoder().decode(b64uToBytes(optionsEcho.publicKey.user.id)) === 'aci-1', optionsEcho.publicKey.user.id);
+check('user.id is the app account id, not a phone number', uid1 === '1' && !uid1.includes('+'), uid1);
+const optionsEcho = (await call('/v1/passkey/register/options', { token: 'app-token-1', body: { e164: '+11111111111', userId: 'someone-else' } })).body;
+check('a client-supplied account is ignored', new TextDecoder().decode(b64uToBytes(optionsEcho.publicKey.user.id)) === '1', optionsEcho.publicKey.user.id);
 check('and user.id is stable between calls', options.user.id === optionsEcho.publicKey.user.id, null);
 
 /* 2. a real registration */
@@ -120,7 +132,7 @@ r = await call('/v1/passkey/register/verify', { body: { challengeId: options.cha
 check('the same registration challenge cannot be used twice', r.status === 401, r.body);
 
 /* 4. a wrong origin is refused */
-const options2 = (await call('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const options2 = (await call('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 const wrongOriginData = bytesToB64u(new TextEncoder().encode(JSON.stringify({ type: 'webauthn.create', challenge: options2.publicKey.challenge, origin: ORIGIN + '.evil.test' })));
 const att2 = await register(auth, options2.publicKey.challenge, credentialId, 0);
 r = await call('/v1/passkey/register/verify', { body: { challengeId: options2.challengeId, clientDataJSON: wrongOriginData, attestationObject: att2.attestationObject } });
@@ -133,8 +145,12 @@ check('login options carry a challenge and no allow list', loginOptions.publicKe
 const good = await login(auth, loginOptions.publicKey.challenge, 1);
 r = await call('/v1/passkey/login/verify', { body: { challengeId: loginOptions.challengeId, credentialId: bytesToB64u(credentialId), ...good } });
 check('a real assertion signs in', r.status === 200 && typeof r.body.session === 'string' && r.body.session.length > 10, r.body);
-const session = await one('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?', [r.body.session]);
-check('and it is the same session shape the recovery routes use', !!session && Number(session.verified) === 1, session);
+check('the token is in the shape /api/login mints', /^[0-9a-f]{64}$/.test(r.body.session), r.body.session);
+const session = sql.prepare('SELECT s.token, s.user_id, s.expires_at, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?').get(r.body.session);
+check('and it is a real row /api/* accepts, for the account the passkey belongs to', !!session && Number(session.user_id) === 1 && Number(session.expires_at) > Date.now(), session);
+const minted = r.body.session || 'x';
+const st = await call('/v1/passkey/status', { method: 'GET', token: minted });
+check('a session minted by a passkey login reads the status', st.status === 200 && st.body.registered === true, st.body);
 
 /* 6. the challenge is burnt for login too */
 r = await call('/v1/passkey/login/verify', { body: { challengeId: loginOptions.challengeId, credentialId: bytesToB64u(credentialId), ...good } });
@@ -183,7 +199,7 @@ const b64Print = bytesToB64u(new Uint8Array(digest));
 const otherDigest = crypto.createHash('sha256').update(crypto.randomBytes(64)).digest();
 const otherB64 = bytesToB64u(new Uint8Array(otherDigest));
 
-const waAndroid = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN,
+const waAndroid = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN, app,
   android: { packageName: 'com.devicehealth.app', fingerprints: [hexPrint] } });
 
 const callA = async (path, { method = 'POST', body, token } = {}) => {
@@ -199,14 +215,14 @@ check('assetlinks names the package and the release fingerprint', Array.isArray(
   al.body[0].target.sha256_cert_fingerprints[0] === hexPrint, al.body);
 check('and it carries both statements, so the app can also open the domain links', al.body[0] &&
   JSON.stringify(al.body[0].relation) === JSON.stringify(['delegate_permission/common.get_login_creds', 'delegate_permission/common.handle_all_urls']), al.body[0] && al.body[0].relation);
-const waNoPrints = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN, android: { packageName: 'com.devicehealth.app', fingerprints: [] } });
+const waNoPrints = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN, app, android: { packageName: 'com.devicehealth.app', fingerprints: [] } });
 al = await waNoPrints({ method: 'GET', headers: { get: () => null } }, {}, new URL('https://x/.well-known/assetlinks.json'));
 check('an unenrolled deployment serves an empty list', Array.isArray(al.body) && al.body.length === 0, al.body);
 
 /* an android origin, with the right hash, is accepted */
 const androidOrigin = 'android:apk-key-hash:' + b64Print;
 const androidCdj = (type, ch, origin) => bytesToB64u(new TextEncoder().encode(JSON.stringify({ type, challenge: ch, origin, crossOrigin: false })));
-const optsA = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const optsA = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 const credA = new Uint8Array(crypto.randomBytes(16));
 const authA = newAuthenticator();
 const authDataA = cat(await rpHash(), Uint8Array.from([0x41]), u32(0), new Uint8Array(16),
@@ -216,12 +232,12 @@ r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsA.chal
 check('an apk-key-hash origin with our certificate is accepted', r.status === 200, r.body);
 
 /* the same shape with another certificate is not */
-const optsB = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const optsB = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsB.challengeId, clientDataJSON: androidCdj('webauthn.create', optsB.publicKey.challenge, 'android:apk-key-hash:' + otherB64), attestationObject: bytesToB64u(attA) } });
 check('an apk-key-hash origin with another certificate is refused', r.status === 401, r.body);
 
 /* and the https origin still works on the same module */
-const optsC = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const optsC = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 const credC = new Uint8Array(crypto.randomBytes(16));
 const authC = newAuthenticator();
 const authDataC = cat(await rpHash(), Uint8Array.from([0x41]), u32(0), new Uint8Array(16),
@@ -230,14 +246,50 @@ const attC = cborMap([[cborText('fmt'), cborText('none')], [cborText('attStmt'),
 r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsC.challengeId, clientDataJSON: androidCdj('webauthn.create', optsC.publicKey.challenge, ORIGIN), attestationObject: bytesToB64u(attC) } });
 check('the https origin still works with android configured', r.status === 200, r.body);
 
+/* ---------- 5b. the status the settings page reads ---------- */
+const get = async (path, token) => call(path, { method: 'GET', token });
+
+r = await get('/v1/passkey/status', 'app-token-1');
+check('status with a session is 200', r.status === 200, r.body);
+const stored = sql.prepare('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?').get('1').n;
+check('the account that registered is registered, and the count is the real one', r.body.registered === true && r.body.count === Number(stored) && r.body.count > 0, { got: r.body, stored });
+check('the dates are numbers, not strings', typeof r.body.createdAt === 'number' && typeof r.body.lastUsedAt === 'number' && r.body.createdAt <= r.body.lastUsedAt, r.body);
+check('status names nothing but the answer', JSON.stringify(Object.keys(r.body).sort()) === '["count","createdAt","lastUsedAt","registered"]', Object.keys(r.body));
+
+/* an account with no passkey says so, and says nothing else */
+r = await get('/v1/passkey/status', 'app-token-2');
+check('an account with no passkey is not registered', r.status === 200 && r.body.registered === false && r.body.count === 0 && r.body.createdAt === null && r.body.lastUsedAt === null, r.body);
+
+r = await get('/v1/passkey/status');
+check('status without a session is 401', r.status === 401, r.body);
+r = await get('/v1/passkey/status', 'not-a-session');
+check('status with a made-up session is 401', r.status === 401, r.body);
+r = await get('/v1/passkey/status', 'expired-token');
+check('status with an expired session is 401', r.status === 401, r.body);
+r = await get('/v1/passkey/status', 'orphan-token');
+check('status with a session whose account is gone is 401', r.status === 401, r.body);
+r = await call('/v1/passkey/register/options', { token: 'expired-token', body: {} });
+check('register options with an expired session is 401', r.status === 401, r.body);
+
+/* the answer never carries the credential itself */
+const statusBody = JSON.stringify((await get('/v1/passkey/status', 'app-token-1')).body);
+check('no credential id or public key in the status', !/credential|publicKey|public_key|aaguid|signCount/i.test(statusBody), statusBody);
+
 /* ---------- 6. a deployment that has the routes but not the tables ---------- */
 /* the tables are created on first use: no migration step, no manual SQL on the database */
 const bare = new DatabaseSync(':memory:');
-bare.exec('CREATE TABLE bridge_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, e164 TEXT, aci TEXT, pni TEXT, password TEXT)');
-bare.exec('CREATE TABLE bridge_registration_sessions (id TEXT PRIMARY KEY, e164 TEXT, created_at INTEGER, updated_at INTEGER, verified INTEGER, code_requested INTEGER)');
+
+bare.exec('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL)');
+bare.exec('CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)');
+bare.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (1,?,?,?,?,?)').run('owner', 'Owner', 's', 'h', Date.now());
+bare.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)').run('bare-token', 1, Date.now(), Date.now() + 90 * 24 * 3600 * 1000);
 const bareQ = async (text, args) => { const x = bare.prepare(text).run(...(args || [])); return { changes: Number(x.changes) }; };
 const bareOne = async (text, args) => { const rows = bare.prepare(text).all(...(args || [])); return rows.length ? rows[0] : null; };
-const bareWa = passkeyRoutes({ q: bareQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN });
+const bareApp = {
+  all: async (text, args) => bare.prepare(text).all(...(args || [])),
+  run: async (text, args) => { const x = bare.prepare(text).run(...(args || [])); return { changes: Number(x.changes) }; }
+};
+const bareWa = passkeyRoutes({ q: bareQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN, app: bareApp });
 const bareCall = async (path, { method = 'POST', body, token } = {}) => {
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = 'Bearer ' + token;
@@ -255,18 +307,21 @@ check('the challenge row was written', (await bareOne('SELECT challenge FROM pas
 
 r = await bareCall('/v1/passkey/register/options', { body: {} });
 check('register options on a fresh database is 401 without a session, not 503', r.status === 401, r.body);
+r = await bareCall('/v1/passkey/register/options', { token: 'bare-token' });
+check('and 200 for a real app session, once the tables exist', r.status === 200 && !!r.body.challengeId, r.body);
 
 /* a database that refuses the schema answers "not ready" on every route, and never a 500 */
 const brokenQ = async () => { throw new Error('no such database'); };
-const brokenWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN });
+const brokenApp = { all: async () => { throw new Error('d1 down'); }, run: async () => { throw new Error('d1 down'); } };
+const brokenWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN, app: brokenApp });
 const brokenCall = async path => brokenWa({ method: 'POST', headers: { get: () => null }, json: async () => ({}) }, {}, new URL('https://x' + path));
-for (const path of ['/v1/passkey/register/options', '/v1/passkey/login/options', '/v1/passkey/login/verify']) {
+for (const path of ['/v1/passkey/register/options', '/v1/passkey/login/options', '/v1/passkey/login/verify', '/v1/passkey/status']) {
   const br = await brokenCall(path);
   check('an unreachable database is 503 not-ready on ' + path, br.status === 503 && br.body.code === 'not-ready', br.body);
 }
 
 /* the asset links never need the database: Android has to be able to read them on a fresh deploy */
-const androidWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN, android: { packageName: 'com.devicehealth.app', fingerprints: ['81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E'] } });
+const androidWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN, app: brokenApp, android: { packageName: 'com.devicehealth.app', fingerprints: ['81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E'] } });
 const links = await androidWa({ method: 'GET', headers: { get: () => null }, json: async () => ({}) }, {}, new URL('https://x/.well-known/assetlinks.json'));
 check('asset links are served without touching the database', links.status === 200 && Array.isArray(links.body) && links.body[0].target.package_name === 'com.devicehealth.app', links.body);
 

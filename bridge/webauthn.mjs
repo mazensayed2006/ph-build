@@ -1,7 +1,7 @@
 /* bridge/webauthn.js — WebAuthn (passkeys) for the bridge worker.
 
-   Four routes, and nothing else: registration options, registration verification, login options,
-   login verification. The RP ID is the worker's own host, which is on the public suffix list, so a
+   Five routes, and nothing else: registration options, registration verification, login options,
+   login verification, and the status the settings page reads. The RP ID is the worker's own host, which is on the public suffix list, so a
    credential is scoped to that host and cannot be replayed at another origin.
 
    The module is deliberately a module: it takes the bridge's own helpers (q, one, json) as an
@@ -176,6 +176,9 @@ function derBitString(bytes) { return der(0x03, bytes); }
 
 /* ---------- the routes ---------- */
 
+/* ninety days: the lifetime /api/login gives a session */
+const SESSION_TTL_MS = 90 * 24 * 3600 * 1000;
+
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 function hexToBytes(hex) {
@@ -185,8 +188,11 @@ function hexToBytes(hex) {
   return out;
 }
 
-export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
+export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
   if (!rpId || !origin) throw new Error('passkeyRoutes needs rpId and origin');
+  if (!app || typeof app.all !== 'function' || typeof app.run !== 'function') {
+    throw new Error('passkeyRoutes needs the app database: app.all / app.run');
+  }
 
   /* An Android app does not send an https origin: it sends android:apk-key-hash:<b64url(sha256 of
      the signing certificate DER)>. That is only acceptable for a certificate we already know, so
@@ -239,12 +245,19 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
     return schemaReady;
   }
 
+  /* A deployment that has been given the routes but not yet the tables answers "not ready" instead
+     of throwing: a 503 that names the missing step is worth more than a worker exception, and it
+     tells a client nothing about the database. */
   async function saveChallenge(kind, userId) {
     const challenge = bytesToB64u(randomBytes(32));
     const id = bytesToB64u(randomBytes(18));
     const exp = Date.now() + CHALLENGE_TTL_MS;
-    await q('INSERT INTO passkey_challenges (id, kind, challenge, user_id, expires_at, used) VALUES (?,?,?,?,?,0)',
-      [id, kind, challenge, userId == null ? null : String(userId), exp]);
+    try {
+      await q('INSERT INTO passkey_challenges (id, kind, challenge, user_id, expires_at, used) VALUES (?,?,?,?,?,0)',
+        [id, kind, challenge, userId == null ? null : String(userId), exp]);
+    } catch (e) {
+      return null;
+    }
     return { id, challenge, exp };
   }
 
@@ -303,14 +316,27 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
     return { rpIdHash, flags, signCount, aaguid, credentialId, cose, raw: u };
   }
 
-  /* The account a credential belongs to is the one whose session issued the request, and it is
-     named by its ACI - a stable account identifier, not the number. Nothing the client sends can
-     choose the account: there is no user id or e164 in any request body, only the session. */
-  async function userFor(sessionRow) {
-    if (sessionRow.user_id != null) return String(sessionRow.user_id);
-    const acc = await one('SELECT id, e164, aci FROM bridge_accounts WHERE e164 = ? LIMIT 1', [String(sessionRow.e164 || '')]);
-    if (!acc) return null;
-    return String(acc.aci || ('acct-' + acc.id));
+  /* The account a credential belongs to is the account whose session issued the request: a row in
+     the app's own sessions table, the same token every /api/* call already carries. The identity is
+     the app account id - never a phone number, never an e-mail, and never anything the client
+     chooses: no user id, no phone and no name appears in a request body. */
+  async function userIdFrom(req) {
+    const h = req.headers.get('authorization') || '';
+    const t = h.replace(/^Bearer\s+/i, '').trim();
+    if (!t) return null;
+    const rows = await app.all(
+      'SELECT u.id AS id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?',
+      [t, Date.now()]);
+    if (!rows || !rows.length) return null;
+    return String(rows[0].id);
+  }
+
+  /* a session token in the shape /api/login mints: 32 random bytes, hex */
+  function newSessionToken() {
+    const b = randomBytes(32);
+    let out = '';
+    for (let i = 0; i < b.length; i++) out += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+    return out;
   }
 
   return async function handle(req, env, url) {
@@ -345,15 +371,14 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
 
     /* ---- registration options: the caller proves it owns the account first ---- */
     if (p === '/v1/passkey/register/options' && m === 'POST') {
-      const sid = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
-      const session = sid ? await one('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?', [sid]) : null;
-      if (!session || !Number(session.verified)) return deny();
+      const userId = await userIdFrom(req);
+      if (!userId) return deny();
 
       await sweepChallenges();
-      const userId = await userFor(session);
-      if (!userId) return deny();
       const existing = await q('SELECT credential_id FROM passkey_credentials WHERE user_id = ?', [userId]);
-      const { id, challenge } = await saveChallenge('register', userId);
+      const saved = await saveChallenge('register', userId);
+      if (!saved) return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+      const { id, challenge } = saved;
 
       return json({
         challengeId: id,
@@ -407,10 +432,30 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
       return json({ ok: true, credentialId, userId });
     }
 
+    /* ---- status: does this account have a passkey, and nothing else ----
+       The settings page shows one word, "on" or "off", so this answers with a count and two dates.
+       No credential id, no public key, no fingerprint, no number: a status endpoint that leaks
+       detail is a leak with a friendly name. */
+    if (p === '/v1/passkey/status' && (m === 'GET' || m === 'HEAD')) {
+      const userId = await userIdFrom(req);
+      if (!userId) return deny();
+
+      const row = await one('SELECT count(*) AS n, min(created_at) AS first_at, max(last_used_at) AS last_at FROM passkey_credentials WHERE user_id = ?', [userId]);
+      const count = Number((row && row.n) || 0);
+      return json({
+        registered: count > 0,
+        count,
+        createdAt: count ? Number(row.first_at) || null : null,
+        lastUsedAt: count ? Number(row.last_at) || null : null
+      });
+    }
+
     /* ---- login options: discoverable, so no allow list ---- */
     if (p === '/v1/passkey/login/options' && m === 'POST') {
       await sweepChallenges();
-      const { id, challenge } = await saveChallenge('login', null);
+      const saved = await saveChallenge('login', null);
+      if (!saved) return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+      const { id, challenge } = saved;
       return json({
         challengeId: id,
         publicKey: {
@@ -468,17 +513,18 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
 
       await q('UPDATE passkey_credentials SET sign_count = ?, last_used_at = ? WHERE credential_id = ?', [now, Date.now(), credentialId]);
 
-      /* the same session shape /v1/recovery/* uses: a verified row in bridge_registration_sessions */
+      /* the account the credential belongs to, and the session the app carries from here on: the
+         same row /api/login would have written, so every /api/* call accepts it unchanged */
       const userId = String(cred.user_id);
-      /* the credential's user id is the account's ACI (or, for an account row without one, its id):
-         never a number, and never anything the client chose */
-      const account = await one('SELECT e164 FROM bridge_accounts WHERE aci = ? OR CAST(id AS TEXT) = ? LIMIT 1', [userId, userId]);
-      if (!account) return deny();
-      const sid = bytesToB64u(randomBytes(18));
+      if (!/^[0-9]+$/.test(userId)) return deny();
+      const owner = await app.all('SELECT id FROM users WHERE id = ?', [Number(userId)]);
+      if (!owner || !owner.length) return deny();
+
+      const token = newSessionToken();
       const at = Date.now();
-      await q('INSERT INTO bridge_registration_sessions (id, e164, created_at, updated_at, verified, code_requested) VALUES (?,?,?,?,1,0)',
-        [sid, String(account.e164), at, at]);
-      return json({ ok: true, session: sid, userId });
+      await app.run('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)',
+        [token, Number(userId), at, at + SESSION_TTL_MS]);
+      return json({ ok: true, session: token, userId });
     }
 
     return json({ error: 'not found' }, 404);

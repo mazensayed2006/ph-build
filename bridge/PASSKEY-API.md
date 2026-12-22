@@ -26,7 +26,9 @@ With no fingerprint bound it answers `[]`.
 
 ## 1. `POST /v1/passkey/register/options`
 
-Auth: `Authorization: Bearer <session>` — a **verified** `bridge_registration_sessions.id`.
+Auth: `Authorization: Bearer <session>` — the app session token `/api/login` returns (a row in the
+app's `sessions` table, joined to its `users` row). The bridge reads that table through its own D1
+binding on the app database.
 Body: `{}` (anything else in the body is ignored, including any account identifier).
 
 **200**
@@ -113,14 +115,35 @@ Request
 ```
 **200**
 ```json
-{ "ok": true, "session": "<bridge_registration_sessions.id>", "userId": "aci" }
+{ "ok": true, "session": "<app session token>", "userId": "1" }
 ```
-`session` is the same session shape `/v1/recovery/*` consumes — send it as
-`Authorization: Bearer <session>` there. It is not a new token format.
+`session` is written into the app's own `sessions` table, in exactly the shape `/api/login` writes
+(32 random bytes, hex, ninety days), so every `/api/*` call accepts it unchanged — the app does not
+need to translate it, refresh it or log in again.
 
 Errors: `401 {"error":"unauthorized"}` for every failure — unknown or used challenge, expired
 challenge, wrong type or origin, bad rpIdHash, UP flag clear, bad signature, a sign count that did
 not increase, or a credential whose account no longer exists. The answer never says which.
+
+---
+
+## 5. `GET /v1/passkey/status`
+
+Auth: `Authorization: Bearer <session>` — the app session token, the same one `/api/*` accepts.
+
+**200**
+```json
+{ "registered": true, "count": 1, "createdAt": 1734000000000, "lastUsedAt": 1734000900000 }
+```
+`createdAt` is the first passkey on the account, `lastUsedAt` the most recent successful login with
+one; both are epoch milliseconds, and both are `null` when `count` is `0`.
+
+That is the whole answer on purpose: no credential id, no public key, no AAGUID, no signature
+counter, no phone number. The settings page needs one word — on or off — and a status endpoint that
+carries detail is a leak with a friendly name.
+
+Errors: `401 {"error":"unauthorized"}` with no session or an unverified one; `503 {"code":"not-ready"}`
+when the database cannot be reached.
 
 ---
 
@@ -130,11 +153,13 @@ not increase, or a credential whose account no longer exists. The answer never s
 
 | table | columns |
 | --- | --- |
-| `passkey_credentials` | `credential_id` TEXT PK (b64u), `user_id` TEXT (the account's ACI), `public_key` TEXT (b64u SPKI DER), `alg` INTEGER (-7 ES256, -257 RS256), `sign_count` INTEGER, `transports` TEXT (comma separated), `aaguid` TEXT (b64u), `created_at` INTEGER, `last_used_at` INTEGER |
+| `passkey_credentials` | `credential_id` TEXT PK (b64u), `user_id` TEXT (the app account id, `users.id`), `public_key` TEXT (b64u SPKI DER), `alg` INTEGER (-7 ES256, -257 RS256), `sign_count` INTEGER, `transports` TEXT (comma separated), `aaguid` TEXT (b64u), `created_at` INTEGER, `last_used_at` INTEGER |
 | `passkey_challenges` | `id` TEXT PK (the handle the client gets), `kind` TEXT (`register` \| `login`), `challenge` TEXT (b64u, 32 bytes), `user_id` TEXT nullable, `expires_at` INTEGER (ms), `used` INTEGER |
 
-Both live in the bridge's Turso database, next to `bridge_accounts` and
-`bridge_registration_sessions`.
+Both live in the bridge's Turso database. The accounts and sessions they point at live in the app's
+own database, which the bridge reads through its D1 binding (`DB`). The bridge never reads
+`bridge_registration_sessions` for a passkey: that table belongs to the registration flow, not to a
+signed-in app.
 
 ---
 
