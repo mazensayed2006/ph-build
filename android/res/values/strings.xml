@@ -4,4 +4,24 @@
     <!-- ours: their camera HUD takes two error strings from its host app -->
     <string name="camera_error_capture">Couldn\'t take the photo</string>
     <string name="camera_error_processing">Couldn\'t save the photo</string>
+
+    <!-- OURS: the native sign-in screen (NativeLoginActivity). The English is the page's own
+         dictionary (src/app.js DICT, line 34), which is what an English phone sees. -->
+    <string name="native_login_title">Device sync</string>
+    <string name="native_login_secure">Secure</string>
+    <string name="native_login_back">Back</string>
+    <string name="native_login_note_login">Sign in to sync device health data across your devices.</string>
+    <string name="native_login_note_register">Create the sync account. Only two accounts are allowed on this device.</string>
+    <string name="native_login_username">Username</string>
+    <string name="native_login_password">Password</string>
+    <string name="native_login_display">Display name (optional)</string>
+    <string name="native_login_action_sync">Sync</string>
+    <string name="native_login_action_link">Link device</string>
+    <string name="native_login_action_register">Create account</string>
+    <string name="native_login_toggle_register">Create new account</string>
+    <string name="native_login_toggle_login">I already have an account</string>
+    <string name="native_login_err_empty">Enter username and password</string>
+    <string name="native_login_err_session">Session expired</string>
+    <string name="native_login_err_network">Could not connect</string>
+    <string name="native_login_err_store">Could not save</string>
 </resources>
