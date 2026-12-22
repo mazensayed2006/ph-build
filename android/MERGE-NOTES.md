@@ -536,3 +536,24 @@ erases half the repository. Two guards now cover it: `check-skip-worktree.py` (t
 confirmed your own commits are on the remote:
 
     git fetch origin && git reset --hard origin/<your-branch>
+
+## A renamed resource id with nothing under it
+
+The brand-strip pass renamed resource ids as well as values: `Recipient_signal_call` became
+`Recipient_call`, `ContactsDatabase_signal_call_s` became `ContactsDatabase_call_s`, and so on
+(`recipients-port/README.md` records the rename on purpose). The rename left the id in the code with
+no definition behind it, so every screen that reads one is a compile error that looks like a missing
+string but is really a missing definition. `ported-res/values/ported_gaps_strings.xml` and the two
+styleables added to `ported-res/values/attrs.xml` are that gap closed, in our own wording.
+
+Next guard to write: a check that every `R.<type>.<name>` used in the compiled sources has a
+definition in a res dir, so a rename can never again leave a name with nothing behind it.
+
+## A local build on this box does not fit
+
+2 GB of RAM and one core cannot compile this app. Measured: `-Xmx1024m` dies in the Kotlin compiler
+(`OutOfMemoryError` in `LargeDynamicMappedBuffer` while reading the classpath); `-Xmx1200m` with a
+320m metaspace gets through the classpath and compiles for fifteen minutes, then the kernel kills the
+daemon (`Could not receive a message from the daemon`, RSS 1612 MB of 1992). Swap is not an option:
+the account is uid 1000, `/proc/swaps` is empty, and `fallocate /swapfile` is permission denied. The
+build needs a runner with 7 GB (what CI used) or a bigger machine. Do not spend another night on it.

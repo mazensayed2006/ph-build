@@ -3047,6 +3047,16 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val Recipient_call = com.devicehealth.app.R.string.Recipient_call
+        val Invite__invite_to_signal = com.devicehealth.app.R.string.Invite__invite_to_signal
+        val Invite__no_app_to_share_to = com.devicehealth.app.R.string.Invite__no_app_to_share_to
+        val MessageNotifier_new_message = com.devicehealth.app.R.string.MessageNotifier_new_message
+        val LocalBackupJob_creating_backup = com.devicehealth.app.R.string.LocalBackupJob_creating_backup
+        val ContactsDatabase_call_s = com.devicehealth.app.R.string.ContactsDatabase_call_s
+        val ContactsDatabase_video_call_s = com.devicehealth.app.R.string.ContactsDatabase_video_call_s
+        val DeprecatedNotificationJob_update_app = com.devicehealth.app.R.string.DeprecatedNotificationJob_update_app
+        val DeprecatedNotificationJob_this_version_has_expired = com.devicehealth.app.R.string.DeprecatedNotificationJob_this_version_has_expired
+        val CircularProgressMaterialButton_circularProgressMaterialButton__label = com.devicehealth.app.R.string.CircularProgressMaterialButton_circularProgressMaterialButton__label
         val WhoCanSeeMyPhoneNumberFragment__anyone_who_has_your = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__anyone_who_has_your
         val WhoCanSeeMyPhoneNumberFragment__nobody_will_be_able = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__nobody_will_be_able
         val WhoCanSeeMyPhoneNumberFragment__who_can_find_me_by_number = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__who_can_find_me_by_number
@@ -6728,6 +6738,8 @@ object R {
         val Widget_Signal_TextInputLayout_Registration_Dropdown = com.devicehealth.app.R.style.Widget_Signal_TextInputLayout_Registration_Dropdown
     }
     object styleable {
+        val BadgeImageView_badge_size = com.devicehealth.app.R.styleable.BadgeImageView_badge_size
+        val CircularProgressMaterialButton_circularProgressMaterialButton__label = com.devicehealth.app.R.styleable.CircularProgressMaterialButton_circularProgressMaterialButton__label
         val AudioView = com.devicehealth.app.R.styleable.AudioView
         val AudioView_audioView_mode = com.devicehealth.app.R.styleable.AudioView_audioView_mode
         val AudioView_audioView_showSeekBar = com.devicehealth.app.R.styleable.AudioView_audioView_showSeekBar
