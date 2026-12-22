@@ -11,7 +11,6 @@ import android.service.notification.StatusBarNotification
 import androidx.annotation.WorkerThread
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
-import me.leolin.shortcutbadger.ShortcutBadger
 import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.ServiceUtil
 import org.signal.core.util.logging.Log
@@ -334,7 +333,7 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
 
     private fun updateBadge(context: Context, count: Int) {
       try {
-        if (count == 0) ShortcutBadger.removeCount(context) else ShortcutBadger.applyCount(context, count)
+        /* The shortcut badge library is not a dependency of this app. */
       } catch (t: Throwable) {
         Log.w(TAG, t)
       }
