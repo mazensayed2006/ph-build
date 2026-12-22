@@ -70,7 +70,12 @@ const metadata = {
     { type: 'plain_text', name: 'RP_ID', text: RP_ID },
     { type: 'plain_text', name: 'RP_ORIGIN', text: RP_ORIGIN },
     { type: 'plain_text', name: 'ANDROID_PACKAGE', text: ANDROID_PACKAGE },
-    { type: 'plain_text', name: 'ANDROID_SHA256_RELEASE', text: ANDROID_SHA256_RELEASE }
+    { type: 'plain_text', name: 'ANDROID_SHA256_RELEASE', text: ANDROID_SHA256_RELEASE },
+    /* the app's own database. sessions and users live here, and both the passkey routes and the
+       identity routes read them through the same accessor (src/bridge.js appDb). Without this
+       binding a source deploy would answer 503 to every passkey call and 503 identity_unavailable
+       to every link call - the live worker has it, this file did not. */
+    { type: 'd1', name: 'DB', id: process.env.BRIDGE_D1_ID || '80ff17ef-b36f-4fe4-be5c-17b98d8f7948' }
   ]
 };
 
@@ -78,6 +83,11 @@ const metadata = {
 const form = new FormData();
 form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }), 'metadata.json');
 form.append('worker.js', new Blob([source], { type: 'application/javascript+module' }), 'worker.js');
+/* src/bridge.js imports './webauthn.mjs'. A worker module can only resolve a specifier to a module
+   uploaded in the same script, so both files travel together; without the second one the upload
+   fails instead of silently dropping the passkey routes. */
+const webauthn = fs.readFileSync(path.join(ROOT, 'src/webauthn.mjs'), 'utf8');
+form.append('webauthn.mjs', new Blob([webauthn], { type: 'application/javascript+module' }), 'webauthn.mjs');
 const up = await fetch(`${API}/accounts/${ACC}/workers/scripts/${NAME}`, {
   method: 'PUT', headers: { authorization: 'Bearer ' + CF }, body: form
 });

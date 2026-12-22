@@ -958,10 +958,19 @@ function ensureSchema(env){
     'CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device_id TEXT NOT NULL, first_seen INTEGER, last_seen INTEGER, revoked_at INTEGER, provisioned_at INTEGER)',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_dev_one ON devices (user_id, device_id)',
     'CREATE TABLE IF NOT EXISTS passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, spki TEXT NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER)',
-    'CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_user ON passkeys (user_id)'
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_user ON passkeys (user_id)',
+    /* the bridge identity link (docs/bridge-identity-contract.md §1). The bridge worker creates the
+       same table from schema-bridge.sql; this copy exists so the app-facing read and revoke routes
+       work on a database the api worker reaches first. Nothing here inserts a link: a link needs the
+       bridge account's password, and only the phone holds it. */
+    'CREATE TABLE IF NOT EXISTS bridge_links (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, account_id INTEGER NOT NULL REFERENCES bridge_accounts(id), device_id INTEGER NOT NULL DEFAULT 1, state TEXT NOT NULL DEFAULT \'active\', created_at INTEGER NOT NULL, created_via TEXT NOT NULL DEFAULT \'app-bearer\', last_verified_at INTEGER, revoked_at INTEGER, revoked_reason TEXT)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = \'active\'',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = \'active\'',
+    'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
+    'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '14') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '15') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -970,7 +979,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '14'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '15'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1151,6 +1160,54 @@ async function peerRowAdmin(env, me, cols){
   const c = cols || 'id, username, display_name';
   return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(me.id).first();
 }
+/* ---------- the bridge identity link (docs/bridge-identity-contract.md) ----------
+ * The same reads src/bridge.js makes, kept local because the two workers share no imports (see the
+ * header of that file). The api worker only reads the link and revokes it: creating one needs the
+ * bridge account's password, which only the phone holds, so it happens on the bridge worker's
+ * POST /v1/identity/session. Nothing here writes bridge_accounts, bridge_devices or a key table.
+ *
+ * `where` is always one of the three literals below - never a caller's string. */
+const BRIDGE_LINK_COLS = 'l.id AS link_id, l.user_id, l.account_id, l.device_id, l.state, l.created_at, l.last_verified_at, l.revoked_at, a.aci, a.pni, a.e164';
+/* bridge_* live in Turso, while this worker's db() is D1-first (sessions, users, messages). The
+ * recovery routes read bridge_accounts through db() and are therefore on the wrong side of that
+ * split; this route does not repeat it. With no Turso configured it falls back to db(), which is the
+ * one-database case (tests, a standby). */
+function bridgeDb(env){
+  if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
+  return db(env);
+}
+async function bridgeLinkRow(env, where, arg){
+  try {
+    return await bridgeDb(env).prepare('SELECT ' + BRIDGE_LINK_COLS + ' FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE ' + where + ' ORDER BY l.id DESC LIMIT 1').bind(arg).first();
+  } catch(e){ return null; }   /* no table yet, or no row: both mean "nothing is linked" */
+}
+async function bridgeActiveLinkForUser(env, userId){ return await bridgeLinkRow(env, "l.user_id = ? AND l.state = 'active'", userId); }
+async function bridgeLatestLinkForUser(env, userId){ return await bridgeLinkRow(env, 'l.user_id = ?', userId); }
+
+/* the peer, same rule as the bridge worker: the link chain or nothing. */
+async function bridgePeerFor(env, userId, ownAccountId){
+  let u = null;
+  try { u = await db(env).prepare('SELECT peer_id FROM users WHERE id = ?').bind(userId).first(); } catch(e){ u = null; }
+  const peerId = Number(u && u.peer_id) || 0;
+  if(!peerId) return {peer: null, peerState: 'unpaired'};
+  const l = await bridgeActiveLinkForUser(env, peerId);
+  if(!l) return {peer: null, peerState: 'peer_not_linked'};
+  if(Number(l.account_id) === Number(ownAccountId)) return {peer: null, peerState: 'self'};
+  return {peer: {e164: String(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId}, peerState: 'ok'};
+}
+function bridgeLinkJson(row){
+  return {id: Number(row.link_id), state: String(row.state), createdAt: Number(row.created_at) || 0,
+          lastVerifiedAt: Number(row.last_verified_at) || 0, revokedAt: Number(row.revoked_at) || null};
+}
+async function bridgeIdentityBody(env, me, link){
+  const p = await bridgePeerFor(env, me.id, link.account_id);
+  return {ok: true,
+    link: bridgeLinkJson(link),
+    app: {id: me.id, username: me.username},
+    account: {aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1},
+    peer: p.peer, peerState: p.peerState};
+}
+
 async function peerPresence(env, meId){
   const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
   if(!row) return null;
@@ -1643,6 +1700,30 @@ async function api(req, env, url, ctx){
       hasPin: !!(pinRow && pinRow.pin_hash),
       avatar: (mineRow && mineRow.avatar_key) || null,
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
+  }
+
+  if(p === '/api/bridge/identity' && (m === 'GET' || m === 'DELETE')){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const active = await bridgeActiveLinkForUser(env, me.id);
+    if(m === 'GET'){
+      if(active) return j(await bridgeIdentityBody(env, me, active));
+      const latest = await bridgeLatestLinkForUser(env, me.id);
+      return latest
+        ? j({error: 'identity_link_revoked', code: 'identity_link_revoked'}, 409)
+        : j({error: 'identity_not_linked', code: 'identity_not_linked'}, 409);
+    }
+    /* DELETE: the link becomes state, the row stays. The bridge account, its keys, its devices and
+       its password are not touched - this says only that this app account no longer names it. */
+    if(!active) return j({ok: true, revoked: false});
+    const at = Date.now();
+    let changed = 0;
+    try {
+      const r = await bridgeDb(env).prepare("UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE id = ? AND state = 'active'")
+        .bind(at, 'app-revoke', active.link_id).run();
+      changed = Number(r && r.meta && r.meta.changes) || 0;
+    } catch(e){ return j({error: 'server_error', code: 'server_error'}, 500); }
+    return j({ok: true, revoked: changed === 1, link: {id: Number(active.link_id), state: 'revoked',
+      createdAt: Number(active.created_at) || 0, lastVerifiedAt: Number(active.last_verified_at) || 0, revokedAt: at}});
   }
 
   if(p === '/api/logout' && m === 'POST'){

@@ -1,0 +1,360 @@
+# BRIDGE-IDENTITY-CONTRACT.md
+
+The server-proven join between an app account (`users.id`, the id `/api/me` returns) and a bridge
+account (`bridge_accounts`: ACI / PNI / E164). It is the contract the Android side builds against.
+
+Status: **drafted, not deployed.** The code in `src/bridge.js` and `src/api.js` implements it; the
+tables are created by `migrations/2026-12-22-bridge-links.sql` (also folded into
+`schema-bridge.sql`). Nothing on the live workers has been touched.
+
+---
+
+## 0. The bug this replaces, with the evidence
+
+| where | what it does today |
+| --- | --- |
+| `src/api.js:1635-1645` (`/api/me`) | proves the app user and its role from the bearer session, but never names a bridge account |
+| `android/.../ChatEntry.kt:76-92` | takes the chat identity from the APK's `BuildConfig` (`BRIDGE_ACI`, `BRIDGE_PNI`, `BRIDGE_E164` - all empty at `BuildConfig.kt:43,45`), not from the session |
+| `src/bridge.js:165-184` (`auth`) | Basic auth only: proves the caller holds a bridge password, never who they are in the app |
+| `src/bridge.js:328-347` (registration) | writes `bridge_accounts` from the Basic username (E164); no app user is recorded |
+| `src/bridge.js:394-407` (`whoami`) | answers `peer` with **any** account that is not me: "the one with the most received envelopes, oldest breaks the tie" |
+| `schema-bridge.sql:5-9` | `bridge_accounts.user_id` is nullable, never written, never checked |
+
+So three things are true at once: the app knows who the person is, the bridge knows which keys and
+number are in use, and nothing on the server says those two are the same person. `whoami` then
+guesses the peer, which is how a conversation can open on the wrong party.
+
+---
+
+## 1. The model
+
+One new table, `bridge_links`. A link is the assertion "app user *U* is the owner of bridge account
+*A*", and it is only written when **two independent proofs** arrive in the same request:
+
+1. **the app session** - `Authorization: Bearer <session token>` from `/api/login` or
+   `/api/register`. This proves *U* (the server resolves the token to `users.id`).
+2. **the bridge account's own credential** - the account password the client generated at
+   `POST /v1/registration`, checked against `bridge_accounts.password`. This proves the caller can
+   already act as *A*.
+
+Neither alone creates a link. A bearer session cannot claim someone else's number, and a stolen
+bridge password cannot attach itself to an app account it does not have a session for.
+
+```
+users.id  ──< bridge_links.user_id      (state: active | revoked)
+              bridge_links.account_id >── bridge_accounts.id
+```
+
+- `bridge_links.state` is the **only** thing authorization reads. `bridge_accounts.user_id` is kept
+  as a display-only mirror written at link time (the column already exists in
+  `schema-bridge.sql:6`); nothing may authorize on it.
+- At most one **active** link per app user and one per bridge account, enforced by two partial
+  unique indexes, not by application code alone.
+- Revoking flips `state` to `revoked` and stamps `revoked_at` / `revoked_reason`. Rows are never
+  deleted, and nothing about the bridge account (keys, devices, envelopes, password) is touched.
+
+### The authorized peer
+
+`peer` is **derived**, never guessed:
+
+```
+peer(A) = the bridge account actively linked to users.peer_id of the user actively linked to A,
+          and only when that account is not A itself.
+```
+
+If any link in that chain is missing or revoked, `peer` is `null` and `peerState` says which step
+failed. There is no "first other account" fallback anywhere in the code path.
+
+---
+
+## 2. Shapes
+
+### `Identity` (the bridge account)
+
+```json
+{ "aci": "0f0e6c1a-...-9a", "pni": "5b2d...-31", "e164": "+201005613464", "deviceId": 1 }
+```
+
+`aci` and `pni` are UUIDs minted at registration; `deviceId` is 1 (one device). The account
+**password is never returned by any endpoint in this contract** - the client generated it and keeps
+it; the server only ever compares it.
+
+### `Peer`
+
+```json
+{ "e164": "+201111111111", "aci": "7c4a...-02", "deviceId": 1, "appUserId": 4 }
+```
+
+`appUserId` is the other person's app account id. `null` peer means "there is no conversation to
+open", never "use my own number".
+
+### `Link`
+
+```json
+{ "id": 12, "state": "active", "createdAt": 1766433000000, "lastVerifiedAt": 1766433000000, "revokedAt": null }
+```
+
+### `peerState`
+
+| value | meaning | what the app does |
+| --- | --- | --- |
+| `ok` | peer resolved | open the conversation |
+| `unpaired` | this app user has no `users.peer_id` yet | do not open; the page's pairing flow |
+| `peer_not_linked` | the other person's app account has no active link (their phone has not linked yet) | do not open; the page's chat |
+| `self` | the peer's link points back at this same bridge account | do not open (refuse; this is a server-side inconsistency) |
+
+---
+
+## 3. Endpoints
+
+All three live on the **bridge worker** - the same origin as `SIGNAL_URL` / `BRIDGE_URL`, the one
+`BridgeSession.kt` already calls. JSON in, JSON out, `cache-control: no-store`.
+
+The bridge worker reads **two** databases and the split is not optional:
+
+| what | where | how the bridge reaches it |
+| --- | --- | --- |
+| `sessions`, `users` (the app account and its session) | the app's **D1** database (`env.DB`) | `appDb(env)` - the same `app.all` / `app.run` accessor the passkey routes get |
+| `bridge_accounts`, `bridge_links` | **Turso** | `q` / `one`, the bridge's existing Turso accessor |
+
+A bridge worker without the `DB` binding cannot verify an app session at all: it answers
+`503 identity_unavailable` rather than 401, so a missing binding is never mistaken for a bad token.
+
+### 3.1 `POST /v1/identity/session` - link or resume
+
+```
+Authorization: Bearer <app session token>
+Content-Type: application/json
+
+{ "e164": "+201005613464", "password": "<the bridge account password>", "deviceId": 1 }
+```
+
+`password` may be omitted **only** when a link already exists for this bearer (a resume). `deviceId`
+defaults to 1.
+
+Behaviour, in order:
+
+1. No / expired / revoked bearer -> `401 app_session_invalid`.
+2. The app database is unreachable from this worker -> `503 identity_unavailable`.
+2. Malformed body, or `e164` not `+` and 7-15 digits -> `400 bad_body`.
+3. The user already has an **active** link:
+   - no proof in the body -> resume: `200` (refreshes `lastVerifiedAt`).
+   - proof present but the password does not match that linked account -> `409 identity_account_mismatch`.
+   - proof present and matching -> resume: `200`.
+4. The user's newest link is **revoked** and no proof was sent -> `409 identity_link_revoked`.
+   A revoke is not undone by a bare bearer; the proof has to come back.
+5. No link at all and no proof -> `409 identity_not_linked`.
+6. Proof present, no link:
+   - unknown `e164` -> `404 bridge_account_unknown`.
+   - wrong password -> `403 identity_proof_invalid`.
+   - that account is actively linked to a **different** app user -> `409 identity_link_conflict`.
+   - this user is actively linked to a **different** account -> `409 identity_link_conflict`
+     (relinking to another account is an explicit `DELETE` first, never a silent overwrite).
+   - otherwise insert the link, mirror `bridge_accounts.user_id`, `200`.
+
+`200` body:
+
+```json
+{
+  "ok": true,
+  "link":    { "id": 12, "state": "active", "createdAt": 1766433000000, "lastVerifiedAt": 1766433000000, "revokedAt": null },
+  "app":     { "id": 3, "username": "mazen" },
+  "account": { "aci": "0f0e...", "pni": "5b2d...", "e164": "+201005613464", "deviceId": 1 },
+  "peer":    { "e164": "+201111111111", "aci": "7c4a...", "deviceId": 1, "appUserId": 4 },
+  "peerState": "ok"
+}
+```
+
+`peer` is `null` when `peerState` is not `ok`. The endpoint is idempotent: calling it again with the
+same proof returns the same link id.
+
+### 3.2 `GET /v1/identity/session` - read the state, no proof
+
+```
+Authorization: Bearer <app session token>
+```
+
+- `200` with the same body as 3.1.
+- `401 app_session_invalid`
+- `503 identity_unavailable`
+- `409 identity_not_linked` (bearer fine, nothing linked)
+- `409 identity_link_revoked` (a link exists, revoked; re-link with a proof)
+
+This is what a launch path calls: it costs one query and it never sends the account password.
+
+### 3.3 `DELETE /v1/identity/session` - revoke
+
+```
+Authorization: Bearer <app session token>
+```
+
+- `200 {"ok":true,"revoked":true,"link":{...,"state":"revoked","revokedAt":1766...}}`
+- `200 {"ok":true,"revoked":false}` when nothing was active (idempotent, not an error)
+- `401 app_session_invalid`
+- `503 identity_unavailable`
+
+Revoking does not delete the row, does not clear the mirror, does not touch keys, devices,
+envelopes or the password. It only means: this app account no longer names that bridge account, so
+`peer` stops resolving on both sides.
+
+### 3.4 `GET /v1/accounts/whoami` - the Signal contract, peer from the link
+
+Path, method and Basic auth are unchanged (`{aci|pni|e164}[.deviceId]:{account password}`). Two
+fields change:
+
+```json
+{
+  "uuid": "<aci>", "pni": "<pni>", "number": "+201005613464",
+  "peer": "+201111111111",
+  "link": { "state": "active", "appUserId": 3, "linkId": 12 },
+  "peerState": "ok",
+  "usernameHash": null, "entitlements": null
+}
+```
+
+- `link.state`: `active` | `revoked` | `none`.
+- `peer` is **only** the link-derived peer (section 1). The "first other account" query is gone.
+  An unlinked account gets `peer: null` and `link.state: "none"`.
+- Every field that existed before still exists with the same meaning, so a client that ignores the
+  new ones behaves exactly as before except that it can no longer be handed a stranger.
+
+### 3.5 `PUT /v1/messages/{destination}` - the send guard
+
+Unchanged shape. One rule is added:
+
+- If the **destination** account has an active link, the send is allowed only when the sender's
+  account is that link's peer (the symmetric pair). Otherwise `403 peer_not_authorized`.
+- If the **sender** account has an active link, the destination must be its `peer`.
+  Otherwise `403 peer_not_authorized`.
+- If neither side is linked, the send behaves exactly as it does today (no deployment breaks
+  before the first link exists).
+
+`403` body: `{"error":"peer_not_authorized","code":"peer_not_authorized"}`.
+
+`GET /v2/keys/*`, `GET /v1/queue`, `POST /v1/queue/ack`, `POST /v1/push/token`, `PUT /v2/keys`: these
+were already scoped to the authenticated account and its own device rows; they stay that way. A
+linked account reads and writes only itself.
+
+### 3.6 App-facing mirror on the api worker
+
+For the web app (state + revoke without the bridge origin):
+
+- `GET /api/bridge/identity` (bearer) -> `200` with the 3.1 body, or `409 identity_not_linked` /
+  `409 identity_link_revoked`.
+- `DELETE /api/bridge/identity` (bearer) -> same as 3.3.
+
+There is deliberately **no** `POST` here: linking needs the bridge password, which only the phone
+holds.
+
+The api worker's own `db()` is D1-first, so this route reads `bridge_*` through Turso explicitly
+(`bridgeDb`), the same way the recovery routes were meant to. A deployment with no Turso configured
+falls back to the single database, which is what the tests use.
+
+---
+
+## 4. Error codes
+
+Every error body is `{"error":"<code>","code":"<code>","message":"<one short english line>"}`.
+`code` is the stable contract; `message` is for a log, never for a screen.
+
+| status | code | when |
+| --- | --- | --- |
+| 400 | `bad_body` | body is not JSON, or `e164` is not `+` and 7-15 digits |
+| 401 | `app_session_invalid` | no bearer, expired, signed out, or revoked by `sess_after` |
+| 403 | `identity_proof_invalid` | the account exists, the password does not match it |
+| 403 | `peer_not_authorized` | a send to an account that is not this account's peer |
+| 404 | `bridge_account_unknown` | `e164` has no `bridge_accounts` row |
+| 405 | `method_not_allowed` | a method this path does not serve |
+| 409 | `identity_not_linked` | bearer is valid, nothing is linked, no proof supplied |
+| 409 | `identity_link_revoked` | a link exists but is revoked, no proof supplied |
+| 409 | `identity_link_conflict` | that account, or this user, is actively linked elsewhere |
+| 409 | `identity_account_mismatch` | proof names an account other than the active link's |
+| 500 | `server_error` | anything unexpected; never carries ids, numbers or SQL |
+| 503 | `identity_unavailable` | the bridge cannot reach the app's D1 database: the `DB` binding is missing or not answering. Not a bad token, and not a link error |
+
+The bridge's existing routes keep their current statuses (401 for a bad Basic header, 404 for an
+unknown path, 422 for a malformed registration).
+
+---
+
+## 5. Security rules this contract pins
+
+1. **Two proofs to bind.** A link needs the app session *and* the bridge password in one request.
+2. **Reads are scoped to the bearer.** Every identity route resolves the bearer to a `users.id`
+   first and only ever reads or writes rows for that id. A bearer for user 3 cannot see, link,
+   revoke or resolve user 4's account: the lookup is `WHERE user_id = ?`, and the proof is compared
+   against the account the caller named, never returned.
+3. **No password in any response**, ever. Not in the identity body, not in `whoami`, not in errors.
+4. **The peer is never guessed.** Only the link chain in section 1 produces a `peer`; the old
+   "any account but mine" query is removed from the code, not disabled by a flag.
+5. **Revocation is real and one-directional.** After `DELETE`, `whoami` on that account answers
+   `peer: null` with `link.state: "revoked"`, and the identity endpoints answer
+   `409 identity_link_revoked` until a fresh proof re-links. A revoked link never silently
+   reactivates.
+6. **A re-registration revokes the link it invalidates.** `POST /v1/registration` on an account that
+   has an active link marks that link `revoked` with reason `reregistration`: the password the link
+   was proven with no longer works, so the old assertion is not left standing. The new client has to
+   prove itself again with its app session.
+7. **An account change cannot inherit the old conversation.** A different bridge account needs its
+   own link; a link to account A never resolves peer for account B, and a link whose user's pairing
+   changed resolves the *new* pairing or nothing at all.
+8. **Nothing here deletes anything.** Links are state, never rows; keys, devices, envelopes,
+   passwords and messages are untouched by every route above.
+
+---
+
+## 6. What the Android side must do (and must not)
+
+1. **Identity comes from the session, not the APK.** `ChatEntry` (and the seeder) call
+   `GET /v1/identity/session` with the app's bearer token; `BuildConfig.BRIDGE_ACI/PNI/E164` stop
+   being a source of identity. Empty `BuildConfig` values are not a fallback - they are the bug.
+2. **Open the conversation only when `link.state == "active"` and `peer != null`.** Every other
+   `peerState` means "do not open"; the existing fallback (hand the chat back to the page) is the
+   right answer for `unpaired`, `peer_not_linked`, `self`, and for both `409`s.
+3. **First launch links, then resumes.** When the app has just registered a bridge account it holds
+   the password, so it sends the proof once via `POST /v1/identity/session`; afterwards a plain
+   `GET` is enough.
+4. **The seeder refuses a mismatch, it does not wipe.** If the Native store already holds an account
+   whose `aci` / `pni` / `e164` differ from the link's, `BridgeAccountSeeder.seed` must return a
+   distinct `IdentityMismatch` result and write nothing - no overwrite, no clear, no
+   `setRegistered(false)`. Recovering from a mismatch is a user decision (sign out of the native
+   chat), never a silent store wipe. Log the fact, never the values.
+5. **A `409 identity_link_revoked` closes the chat, it does not retry in a loop.** The native chat
+   stays closed until a link exists again.
+6. **Do not invent a peer locally.** No "the other account" heuristic on the device either: the
+   server's `peer` or nothing.
+
+---
+
+## 7. Compatibility and rollout
+
+- **Nothing is enforced for an unlinked account.** The current deployment has no links, so
+  `whoami` behaves as today except that `peer` becomes `null` instead of a guess. That is the one
+  behaviour change an existing single-account server sees, and it is the fix.
+- **The tables are additive.** `CREATE TABLE IF NOT EXISTS` + partial indexes; no column is dropped
+  or altered, `bridge_accounts.user_id` starts being written and stays optional.
+- **Two databases, and the split is the deployment's.** `sessions` and `users` are in the app's D1
+  database; `bridge_accounts`, `bridge_devices`, `bridge_envelopes`, `bridge_prekeys` and
+  `bridge_links` are in Turso. The bridge worker reads the app session through the D1 binding
+  (`DB`, the same accessor the passkey routes use) and the link through its own Turso accessor. The
+  migration therefore runs **on Turso**, and a bridge worker without the `DB` binding answers
+  `503 identity_unavailable` instead of pretending every token is bad.
+- **The passkey block is a precondition for any deploy.** `src/bridge.js` now imports
+  `src/webauthn.mjs` and mounts the four `/v1/passkey/*` routes plus `/.well-known/assetlinks.json`
+  ahead of the database guard. Before that, those routes existed only in the deployed bundle, so a
+  deploy built from source would have removed them. `bridge/deploy.mjs` uploads both modules and
+  binds `DB`, and `test/bridge-passkey-source.test.mjs` fails if the two copies of `webauthn.mjs`
+  drift apart or the mount moves.
+- **Deploy order when it happens:** migration first, then the bridge worker, then the api worker.
+  The old bridge answers `whoami` without `link`/`peerState`; the new Android build treats missing
+  fields as `none` and does not open the chat.
+
+---
+
+## 8. Out of scope, on purpose
+
+- No SMS verification of the number (unchanged from `BRIDGE-DESIGN.md` §3.2).
+- No second device, no multi-device link, no group threads.
+- No username/link handle, no storage service, no profile endpoints.
+- No change to how messages are encrypted, stored or pushed.
+- No deploy, no data deletion, no binding rewrite.
