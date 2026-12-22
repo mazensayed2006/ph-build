@@ -216,10 +216,8 @@ public class CreateProfileFragment extends LoggingFragment {
                                                                          viewModel.setFamilyName(s.toString());
                                                                        }));
       binding.groupDescriptionText.setVisibility(View.GONE);
-      binding.profileDescriptionText.setLearnMoreVisible(true);
-      binding.profileDescriptionText.setLinkColor(ContextCompat.getColor(requireContext(), org.signal.core.ui.R.color.signal_colorPrimary));
-      // The support article is not this app's, so the description link has nowhere to go.
-      binding.profileDescriptionText.setOnLinkClickListener(v -> { });
+      // The support article is not this app's, so the description has no link to offer and is not styled as one.
+      binding.profileDescriptionText.setLearnMoreVisible(false);
 
       if (SignalStore.account().isPhoneNumberless()) {
         binding.whoCanFindMeContainer.setVisibility(View.GONE);
