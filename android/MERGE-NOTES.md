@@ -1022,3 +1022,17 @@ against newer `java.time` and `java.util` APIs than the platform has. Two lines 
 
 `check-desugaring.py` refuses a tree that has one without the other, because the build error names
 neither.
+## Stand-in classes (2026-12-22)
+
+Some types their tree has and ours does not are named by code we did port. Each one gets a small
+class of our own in the real package, with the members the call sites use, so the tree compiles
+without pulling a dependency we do not want - a maps SDK in a device-health app is the obvious
+example.
+
+Every one of them is listed in `android/stubs.txt`. `check-javac-stubs.py` reads that list and
+refuses a build when a stand-in file is gone and no real class has replaced it, because the javac
+failure that follows is a couple of hundred "cannot find symbol" lines and the one that matters is
+buried in them. When a real class does arrive, drop its line from the list.
+
+The rule for the list: a class we wrote only to satisfy a reference. Not a ported screen, not our
+own code.
