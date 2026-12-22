@@ -433,7 +433,11 @@ class MediaViewerViewModel(
   }
 
   private fun applyMessageBodiesResolved(event: MediaViewerEvent.MessageBodiesResolved) {
-    _state.update { it.copy(messageBodies = it.messageBodies + event.bodies) }
+    /* OUR EDIT: the event carries the bodies as plain CharSequence, the state keeps them styled;
+       the Spanned straight out of the database is converted back once, here, so no style is lost. */
+    _state.update { state ->
+      state.copy(messageBodies = state.messageBodies + event.bodies.mapValues { (_, body) -> body.toStyledString() })
+    }
   }
 
   private fun applyScrollRequestStarted(event: MediaViewerEvent.ScrollRequestStarted) {

@@ -26,11 +26,9 @@ import org.signal.core.util.logTime
 import org.signal.core.util.logging.Log
 import org.signal.mediaviewer.MediaViewerItem
 import org.signal.remoteconfig.RemoteConfig
-import org.signal.uicomponents.styledtext.StyledString
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment
 import org.thoughtcrime.securesms.conversation.ConversationIntents
-import org.thoughtcrime.securesms.conversation.toStyledString
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -80,12 +78,12 @@ object MediaViewerRepository {
     }
   }
 
-  suspend fun resolveMessageBodies(context: Context, messageIds: Set<Long>): Map<Long, StyledString> {
+  suspend fun resolveMessageBodies(context: Context, messageIds: Set<Long>): Map<Long, CharSequence> {
     return withContext(SignalDispatchers.Default) {
       SignalDatabase.messages.getMessages(messageIds).use { reader ->
         reader.toList().withAttachments()
           .filterIsInstance<MmsMessageRecord>()
-          .associate { it.id to it.getDisplayBody(context).toStyledString() }
+          .associate { it.id to it.getDisplayBody(context) }
       }
     }
   }
