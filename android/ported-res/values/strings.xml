@@ -2082,8 +2082,6 @@
   <string name="AboutSheet__you">You</string>
   <string name="AboutSheet__user_set_display_name_and_profile_name">%1$s (%2$s)</string>
   <string name="AboutSheet__add_group_member_label">Add a member label</string>
-  <string name="FindByActivity__find_by_username">Find by username</string>
-  <string name="FindByActivity__find_by_phone_number">Find by phone number</string>
   <string name="FindByActivity__select_country_code">Select country code</string>
   <string name="FindByActivity__username">Username</string>
   <string name="FindByActivity__phone_number">Phone number</string>
