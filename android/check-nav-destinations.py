@@ -80,7 +80,47 @@ for base in res_dirs():
                 continue
             missing.append((path, m.group('tag'), fqcn))
 
+
+# A graph whose startDestination is not one of its own destinations crashes the moment the graph is
+# inflated, and it compiles clean: the id resolves to nothing at runtime. The class check above never
+# saw it because startDestination is an id, not a class name.
+START = re.compile(r'<navigation\b[^>]*?app:startDestination="@id/([A-Za-z0-9_]+)"', re.S)
+DEST_ID = re.compile(r'<(?:fragment|activity|dialog)\b[^>]*?android:id="@\+id/([A-Za-z0-9_]+)"', re.S)
+INCLUDE = re.compile(r'<include[^>]*?app:graph="@navigation/([A-Za-z0-9_]+)"', re.S)
+
+# Empty graph stubs left by the stories cut: they have no destinations at all, and their screens are
+# not in this tree. Removing them cleanly means removing the include in the settings graph, the
+# reference in WrapperDialogFragment and the create-story layout that opens one of them - a real cut,
+# tracked here so a NEW dangling start destination still stops the push.
+KNOWN_EMPTY_GRAPHS = {
+    'stories-res/navigation/my_story_settings.xml',
+    'stories-res/navigation/new_story.xml',
+    'stories-res/navigation/private_story_settings.xml',
+    'stories-res/navigation/story_privacy_settings.xml',
+}
+
+dangling = []
+for base in res_dirs():
+    nav = os.path.join(base, 'navigation')
+    if not os.path.isdir(nav):
+        continue
+    for fn in sorted(os.listdir(nav)):
+        if not fn.endswith('.xml'):
+            continue
+        path = os.path.join(nav, fn)
+        txt = open(path, encoding='utf-8', errors='ignore').read()
+        start = START.search(txt)
+        if not start:
+            continue
+        known = set(DEST_ID.findall(txt)) | set(INCLUDE.findall(txt))
+        if start.group(1) not in known and path.replace(os.sep, '/') not in KNOWN_EMPTY_GRAPHS:
+            dangling.append((path, start.group(1)))
+
+for path, start in dangling:
+    print(f'MISSING {path}: startDestination @id/{start} is not a destination of this graph')
+print(f'{len(dangling)} graphs whose start destination does not exist')
+
 for path, tag, fqcn in missing:
     print(f'MISSING {path}: <{tag} android:name="{fqcn}"> has no class in this tree')
 print(f'{len(missing)} missing destinations of {checked} checked' + ('' if not missing else ' -- FIX BEFORE PUSH'))
-sys.exit(1 if missing else 0)
+sys.exit(1 if (missing or dangling) else 0)

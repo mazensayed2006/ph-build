@@ -69,6 +69,7 @@ def strip_code(text):
     return ''.join(out)
 
 bad = []
+unreadable = []
 count = 0
 for d in (source_dirs() or SRC):
     for dp, _, fns in os.walk(d):

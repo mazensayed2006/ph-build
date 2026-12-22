@@ -113,14 +113,14 @@ for d in SRC:
                 continue
             p = os.path.join(dp, fn)
             txt = open(p, encoding='utf-8', errors='ignore').read()
-            m = IMPORT_R.search(txt)
-            if m and m.group(1) in BRIDGES:
-                pkg = m.group(1)
-                alias = m.group(2)
-            else:
-                # A file with no R import still uses R: it either sits in the same package as the
-                # bridge or lost its import. Infer the bridge from the package and treat it as an
-                # unaliased R, so a missing forwarder is never hidden by a missing import.
+            # every R import in the file, aliased or not: a file can reach two bridges at once
+            # (`import org.signal.appsettings.R as AppSettingsR` beside `...core.ui.R as CoreUiR`),
+            # and a scan that took only the first import never saw the other one's uses.
+            imports = [(pkg, alias) for pkg, alias in IMPORT_R.findall(txt) if pkg in BRIDGES]
+            app_r = re.search(r'^\s*import\s+com\.devicehealth\.app\.R(?:\s+as\s+(\w+))?\s*;?\s*$', txt, re.M)
+            # a file may import the app's R AND a bridge alias; the app import adds nothing to
+            # forward, it does not excuse the bridge aliases from being scanned
+            if not imports:
                 pkg_m = PKG.search(txt)
                 if not pkg_m:
                     continue
@@ -128,12 +128,14 @@ for d in SRC:
                             if pkg_m.group(1) == b or pkg_m.group(1).startswith(b + '.')), None)
                 if pkg is None:
                     continue
-                alias = None
-            if alias:
-                for kind, name in re.findall(r'\b' + alias + r'\.(\w+)\.([A-Za-z0-9_]+)', txt):
-                    wanted[pkg][kind].add(name)
-            else:
-                for kind, name in USE.findall(txt):
+                imports = [(pkg, None)]
+
+            for pkg, alias in imports:
+                if alias:
+                    pattern = re.compile(r'(?<![\w.])' + re.escape(alias) + r'\.(\w+)\.([A-Za-z0-9_]+)')
+                else:
+                    pattern = USE
+                for kind, name in pattern.findall(txt):
                     wanted[pkg][kind].add(name)
 
 apply = '--apply' in sys.argv

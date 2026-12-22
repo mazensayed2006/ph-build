@@ -703,3 +703,14 @@ Every GitHub Actions run since the billing problem fails in about seven seconds 
 Actions is not a measurement path any more. The codespace builds it instead, and that means one shared
 session: stop it between builds to keep the hours, and never quote a number that did not come from a
 build.
+
+### A guard that cannot read the tree must say so, not report a number
+
+One agent's box returned `[Errno 5] Input/output error` on 1885 files. Every guard counted those as
+missing definitions and printed a number - 1945 forwarders pointing at nothing, and a resources check
+that timed out. Nothing was wrong with the code; the work tree was damaged.
+
+`check-res-references.py` and `check-r-forwarders-resolve.py` now collect unreadable files and exit
+**2** with "CANNOT CHECK", which is a different verdict from 1 ("found problems"). A guard that cannot
+read the tree has no opinion, and a number it prints in that state is an artifact. Run `check-all.sh`
+in the codespace before every build; a slice box's numbers are not evidence.

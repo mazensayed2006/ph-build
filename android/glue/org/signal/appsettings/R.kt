@@ -1626,7 +1626,6 @@ object R {
         val longmessage_sent_stub = com.devicehealth.app.R.id.longmessage_sent_stub
         val longmessage_text = com.devicehealth.app.R.id.longmessage_text
         val manageProfileActivity = com.devicehealth.app.R.id.manageProfileActivity
-        val manage_badges = com.devicehealth.app.R.id.manage_badges
         val map = com.devicehealth.app.R.id.map
         val map_view = com.devicehealth.app.R.id.map_view
         val marker_image_view = com.devicehealth.app.R.id.marker_image_view
@@ -1973,7 +1972,6 @@ object R {
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
         val signal_context_menu_list = com.devicehealth.app.R.id.signal_context_menu_list
-        val signup = com.devicehealth.app.R.id.signup
         val single_select_item_radio = com.devicehealth.app.R.id.single_select_item_radio
         val single_select_item_summary = com.devicehealth.app.R.id.single_select_item_summary
         val single_select_item_text = com.devicehealth.app.R.id.single_select_item_text
@@ -2494,10 +2492,8 @@ object R {
         val conversation_settings = com.devicehealth.app.R.navigation.conversation_settings
         val create_profile = com.devicehealth.app.R.navigation.create_profile
         val edit_proxy = com.devicehealth.app.R.navigation.edit_proxy
-        val manage_badges = com.devicehealth.app.R.navigation.manage_badges
         val my_story_settings = com.devicehealth.app.R.navigation.my_story_settings
         val new_story = com.devicehealth.app.R.navigation.new_story
-        val pin_restore = com.devicehealth.app.R.navigation.pin_restore
         val privacy_settings = com.devicehealth.app.R.navigation.privacy_settings
         val private_story_settings = com.devicehealth.app.R.navigation.private_story_settings
         val progress_card = com.devicehealth.app.R.navigation.progress_card

@@ -850,8 +850,7 @@
         android:name="org.thoughtcrime.securesms.components.settings.app.updates.AppUpdatesSettingsFragment"
         android:label="app_update_fragment" />
 
-    <!-- Subscriptions -->
-                <include app:graph="@navigation/manage_badges" />
+    <!-- Subscriptions: badge management is not part of this app, so its graph is not included -->
 
     <!-- endregion -->
 

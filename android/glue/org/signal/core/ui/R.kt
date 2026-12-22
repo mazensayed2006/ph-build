@@ -117,6 +117,35 @@ object R {
         val waveformUnplayedBarsColor = com.devicehealth.app.R.attr.waveformUnplayedBarsColor
     }
     object color {
+        val core_grey_20 = com.devicehealth.app.R.color.core_grey_20
+        val core_grey_45 = com.devicehealth.app.R.color.core_grey_45
+        val core_grey_60 = com.devicehealth.app.R.color.core_grey_60
+        val core_ultramarine = com.devicehealth.app.R.color.core_ultramarine
+        val core_ultramarine_33 = com.devicehealth.app.R.color.core_ultramarine_33
+        val signal_colorBackground = com.devicehealth.app.R.color.signal_colorBackground
+        val signal_colorError = com.devicehealth.app.R.color.signal_colorError
+        val signal_colorNeutral = com.devicehealth.app.R.color.signal_colorNeutral
+        val signal_colorNeutralInverse = com.devicehealth.app.R.color.signal_colorNeutralInverse
+        val signal_colorNeutralVariant = com.devicehealth.app.R.color.signal_colorNeutralVariant
+        val signal_colorNeutralVariantInverse = com.devicehealth.app.R.color.signal_colorNeutralVariantInverse
+        val signal_colorOutline = com.devicehealth.app.R.color.signal_colorOutline
+        val signal_colorPrimary = com.devicehealth.app.R.color.signal_colorPrimary
+        val signal_colorSurface1 = com.devicehealth.app.R.color.signal_colorSurface1
+        val signal_colorSurface2 = com.devicehealth.app.R.color.signal_colorSurface2
+        val signal_colorSurface5 = com.devicehealth.app.R.color.signal_colorSurface5
+        val signal_colorSurfaceVariant_16_no_alpha = com.devicehealth.app.R.color.signal_colorSurfaceVariant_16_no_alpha
+        val signal_light_colorNeutralInverse = com.devicehealth.app.R.color.signal_light_colorNeutralInverse
+        val signal_light_colorOnSurface = com.devicehealth.app.R.color.signal_light_colorOnSurface
+        val blue_500 = com.devicehealth.app.R.color.blue_500
+        val core_grey_25 = com.devicehealth.app.R.color.core_grey_25
+        val cyan_500 = com.devicehealth.app.R.color.cyan_500
+        val green_500 = com.devicehealth.app.R.color.green_500
+        val pink_500 = com.devicehealth.app.R.color.pink_500
+        val red_500 = com.devicehealth.app.R.color.red_500
+        val signal_colorSurface = com.devicehealth.app.R.color.signal_colorSurface
+        val signal_colorTransparent2 = com.devicehealth.app.R.color.signal_colorTransparent2
+        val signal_colorTransparentInverse4 = com.devicehealth.app.R.color.signal_colorTransparentInverse4
+        val yellow_500 = com.devicehealth.app.R.color.yellow_500
         val core_grey_95 = com.devicehealth.app.R.color.core_grey_95
         val core_white = com.devicehealth.app.R.color.core_white
         val signal_accent_primary = com.devicehealth.app.R.color.signal_accent_primary
@@ -1619,7 +1648,6 @@ object R {
         val longmessage_received_stub = com.devicehealth.app.R.id.longmessage_received_stub
         val longmessage_sent_stub = com.devicehealth.app.R.id.longmessage_sent_stub
         val longmessage_text = com.devicehealth.app.R.id.longmessage_text
-        val manage_badges = com.devicehealth.app.R.id.manage_badges
         val manageProfileActivity = com.devicehealth.app.R.id.manageProfileActivity
         val map = com.devicehealth.app.R.id.map
         val map_view = com.devicehealth.app.R.id.map_view
@@ -1967,7 +1995,6 @@ object R {
         val signal_context_menu_item_icon = com.devicehealth.app.R.id.signal_context_menu_item_icon
         val signal_context_menu_item_title = com.devicehealth.app.R.id.signal_context_menu_item_title
         val signal_context_menu_list = com.devicehealth.app.R.id.signal_context_menu_list
-        val signup = com.devicehealth.app.R.id.signup
         val single_select_item_radio = com.devicehealth.app.R.id.single_select_item_radio
         val single_select_item_summary = com.devicehealth.app.R.id.single_select_item_summary
         val single_select_item_text = com.devicehealth.app.R.id.single_select_item_text
@@ -2488,10 +2515,8 @@ object R {
         val conversation_settings = com.devicehealth.app.R.navigation.conversation_settings
         val create_profile = com.devicehealth.app.R.navigation.create_profile
         val edit_proxy = com.devicehealth.app.R.navigation.edit_proxy
-        val manage_badges = com.devicehealth.app.R.navigation.manage_badges
         val my_story_settings = com.devicehealth.app.R.navigation.my_story_settings
         val new_story = com.devicehealth.app.R.navigation.new_story
-        val pin_restore = com.devicehealth.app.R.navigation.pin_restore
         val privacy_settings = com.devicehealth.app.R.navigation.privacy_settings
         val private_story_settings = com.devicehealth.app.R.navigation.private_story_settings
         val progress_card = com.devicehealth.app.R.navigation.progress_card

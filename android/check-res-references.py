@@ -47,6 +47,7 @@ VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',
               'id': ('item',)}
 GENERATED = ('action_',)  # the navigation plugin writes these ids at build time
 
+unreadable = []
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr', 'styleable']}
 name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
@@ -79,26 +80,66 @@ def forwarders(path):
     return _forwarders[path]
 
 
-APP_R = re.compile(r'^\s*import\s+com\.devicehealth\.app\.R\s*;?\s*$', re.M)
+APP_R = re.compile(r'^\s*import\s+com\.devicehealth\.app\.R(?:\s+as\s+(\w+))?\s*;?\s*$', re.M)
+IMPORT_R_ALL = re.compile(r'^\s*import\s+([\w.]+)\.R(?:\s+as\s+(\w+))?\s*;?\s*$', re.M)
 
 
-def bridge_of(text):
-    """Which glue bridge this file's `R` resolves to, or None when it is another library's R."""
-    if APP_R.search(text):
-        # this file reads the app's R directly; there is no bridge to forward through
-        return None
-    m = IMPORT_R.search(text)
-    if m and m.group(1) in BRIDGES:
-        return BRIDGES[m.group(1)]
-    pkg_m = PKG.search(text)
-    if not pkg_m:
-        return None
-    pkg = pkg_m.group(1)
-    hit = next((b for b in sorted(BRIDGES, key=len, reverse=True)
-                if pkg == b or pkg.startswith(b + '.')), None)
-    return BRIDGES[hit] if hit else None
+def r_aliases(text):
+    """Every name this file uses to reach an R class, and the bridge behind each (None for app R).
+
+    Aliases matter: a file that writes `import org.signal.appsettings.R as AppSettingsR` and then
+    `AppSettingsR.color.core_grey_25` was invisible to a scan that only looked for `R.`.
+    """
+    out = {}
+    for pkg, alias in IMPORT_R_ALL.findall(text):
+        if pkg == 'com.devicehealth.app':
+            continue
+        if pkg in BRIDGES:
+            out[alias or 'R'] = BRIDGES[pkg]
+    app_match = APP_R.search(text)
+    if app_match:
+        # the app's own R, directly; no bridge in the way
+        out[app_match.group(1) or 'R'] = None
+    elif not out:
+        pkg_m = PKG.search(text)
+        if pkg_m:
+            pkg = pkg_m.group(1)
+            hit = next((b for b in sorted(BRIDGES, key=len, reverse=True)
+                        if pkg == b or pkg.startswith(b + '.')), None)
+            if hit:
+                out['R'] = BRIDGES[hit]
+    return out
 
 use_re = re.compile(r'@\+id/(\w+)')
+
+BRIDGES = {
+    'org.thoughtcrime.securesms': 'glue/org/thoughtcrime/securesms/R.kt',
+    'org.signal.core.ui': 'glue/org/signal/core/ui/R.kt',
+    'org.signal.appsettings': 'glue/org/signal/appsettings/R.kt',
+    'org.signal.mediakeyboard': 'glue/org/signal/mediakeyboard/R.kt',
+    'org.signal.mediasend': 'glue/org/signal/mediasend/R.kt',
+    'org.signal.mediaviewer': 'glue/org/signal/mediaviewer/R.kt',
+    'org.signal.registration': 'glue/org/signal/registration/R.kt',
+    'org.signal.signallogin': 'glue/org/signal/signallogin/R.kt',
+}
+IMPORT_R = re.compile(r'^\s*import\s+([\w.]+)\.R(?:\s+as\s+(\w+))?\s*;?\s*$', re.M)
+PKG = re.compile(r'^\s*package\s+([\w.]+)', re.M)
+VAL = re.compile(r'^\s*val\s+([A-Za-z0-9_]+)\s*=', re.M)
+
+_forwarders = {}
+
+
+def forwarders(path):
+    """The names a bridge file forwards, or None when it is not a bridge."""
+    if path not in _forwarders:
+        try:
+            _forwarders[path] = set(VAL.findall(open(path, encoding='utf-8').read()))
+        except OSError:
+            _forwarders[path] = set()
+    return _forwarders[path]
+
+
+id_use_re = re.compile(r'@\+id/(\w+)')
 sty_block_re = re.compile(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', re.S)
 sty_attr_re = re.compile(r'<attr\s+name="([^"]+)"')
 def strip_comments(text):
@@ -138,6 +179,7 @@ for base in res_dirs():
             try:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
+                unreadable.append(path)
                 continue
             for tag, name in name_re.findall(text):
                 for vtype, tags in VALUE_TAGS.items():
@@ -168,24 +210,27 @@ for base in SRC:
             try:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
+                unreadable.append(path)
                 continue
-            bridge = bridge_of(text)
+            aliases = r_aliases(text)
             for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
                 if 'com.devicehealth.app.R' in line or line.lstrip().startswith('import'):
                     continue
-                for vtype, name in use_re.findall(line):
-                    pool = defined.get(vtype)
-                    if pool is None or name.startswith(GENERATED):
-                        continue
-                    # the use site compiles only if the bridge forwards the name; a name with a
-                    # resource but no forwarder is still an unresolved reference in the code
-                    if bridge is not None and name not in forwarders(bridge):
-                        bad.append((vtype, name, path, lineno))
-                        continue
-                    if vtype == 'style' and name.replace('_', '.') in pool:
-                        continue
-                    if name not in pool:
-                        bad.append((vtype, name, path, lineno))
+                for alias, bridge in aliases.items():
+                    pattern = re.compile(r'(?<![\w.])' + re.escape(alias) + r'\.(\w+)\.(\w+)')
+                    for vtype, name in pattern.findall(line):
+                        pool = defined.get(vtype)
+                        if pool is None or name.startswith(GENERATED):
+                            continue
+                        # the use site compiles only if the bridge forwards the name; a name with a
+                        # resource but no forwarder is still an unresolved reference in the code
+                        if bridge is not None and name not in forwarders(bridge):
+                            bad.append((vtype, name, path, lineno))
+                            continue
+                        if vtype == 'style' and name.replace('_', '.') in pool:
+                            continue
+                        if name not in pool:
+                            bad.append((vtype, name, path, lineno))
 
 BASELINE = 'res-references-baseline.txt'
 if '--write-baseline' in sys.argv:
@@ -213,5 +258,12 @@ for vtype, name in uniq[:40]:
     print(f"MISSING {vtype}/{name}  <- {first[(vtype, name)]}")
 if len(uniq) > 40:
     print(f"... and {len(uniq) - 40} more names")
+if unreadable:
+    print(f"CANNOT CHECK: {len(unreadable)} file(s) could not be read on this box, so no verdict is possible")
+    for path in unreadable[:5]:
+        print(f"   {path}")
+    print("   Run this in a clean checkout (the codespace), not on a damaged work tree.")
+    sys.exit(2)
+
 print(f"{len(uniq)} new resource name(s) used but never defined ({len(bad)} use site(s)); {len(known)} already on the baseline")
 sys.exit(1 if uniq else 0)

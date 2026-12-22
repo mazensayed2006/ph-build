@@ -42,6 +42,7 @@ VALUE_TYPES = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color'
                'bool': ('bool',), 'array': ('string-array', 'integer-array', 'array'),
                'id': ('item',)}
 
+unreadable = []
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TYPES) + ['attr', 'styleable']}
 name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
@@ -65,6 +66,7 @@ for base in res_dirs():
                 try:
                     text = open(path, encoding='utf-8', errors='ignore').read()
                 except OSError:
+                    unreadable.append(path)
                     continue
                 for t, n in name_re.findall(text):
                     for vtype, tags in VALUE_TYPES.items():
@@ -87,7 +89,11 @@ for dp, _, fns in os.walk('glue'):
         if not fn.endswith('.kt'):
             continue
         path = os.path.join(dp, fn)
-        text = open(path, encoding='utf-8', errors='ignore').read()
+        try:
+            text = open(path, encoding='utf-8', errors='ignore').read()
+        except OSError:
+            unreadable.append(path)
+            continue
         for _, vtype, name in fwd_re.findall(text):
             total += 1
             pool = defined.get(vtype)
@@ -105,5 +111,11 @@ for path, vtype, name in uniq[:60]:
     print(f"MISSING {vtype}/{name}  <- {path}")
 if len(uniq) > 60:
     print(f"... and {len(uniq) - 60} more")
+if unreadable:
+    print(f"CANNOT CHECK: {len(unreadable)} file(s) could not be read on this box, so no verdict is possible")
+    for path in unreadable[:5]:
+        print(f"   {path}")
+    sys.exit(2)
+
 print(f"{len(uniq)} forwarder(s) point at nothing, of {total} checked")
 sys.exit(1 if uniq else 0)
