@@ -10,7 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.annotation.MainThread
-import org.signal.core.util.R
+import com.devicehealth.app.R
 
 /**
  * Handles 'invite to signal' actions.
