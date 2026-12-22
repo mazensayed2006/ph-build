@@ -40,7 +40,9 @@ the screenshot Mazen sent, not from a file in this repo.
 
 Colours are the `signal_color*` resources. Icons are their drawables. The font is the device default.
 
-## Missing before this can ship
+## Icons
 
-`symbol_timer_24` and `symbol_safety_number_24` are not in this tree (checked every drawable name on
-`wire/stack`). They have to be brought over from upstream like `ic_backspace_24` was.
+The ported drawables live in `android/ported-res/drawable/`, not `android/res/drawable/`, and Gradle
+reads both. `symbol_timer_24`, `symbol_timer_slash_24` and `symbol_safety_number_24` are there and
+match upstream; `symbol_visible_24` and the rest are in `android/res/drawable/`. Every icon on this
+screen is one of theirs.
