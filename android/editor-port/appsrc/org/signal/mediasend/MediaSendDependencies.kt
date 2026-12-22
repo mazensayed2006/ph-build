@@ -83,15 +83,25 @@ object MediaSendDependencies {
        as it was recorded rather than promising a conversion that would not happen */
     fun isVideoTranscodeAvailable(): Boolean = false
 
-    /* their two levels: the standard picture is 1600 px on the long edge, the high one 4096 */
+    /* their two levels: the standard picture is 1600 px on the long edge, the high one 4096. The
+       numbers are their own MediaConfig LEVEL_1 and LEVEL_3 (PushMediaConstraints holds the same
+       table), and nothing here transcodes, so the video settings are empty. */
     private object StandardConstraints : MediaConstraints {
       override fun getImageMaxWidth(): Int = 1600
       override fun getImageMaxHeight(): Int = 1600
+      override fun getImageMaxSize(): Int = 1 * 1024 * 1024
+      override fun getImageDimensionTargets(): IntArray = intArrayOf(1600, 1024, 768, 512)
+      override fun getImageCompressionQualitySetting(): Int = 70
+      override fun getVideoTranscodingSettings(): List<TranscodingConfig.QualityTier> = emptyList()
     }
 
     private object HighConstraints : MediaConstraints {
       override fun getImageMaxWidth(): Int = 4096
       override fun getImageMaxHeight(): Int = 4096
+      override fun getImageMaxSize(): Int = 3 * 1024 * 1024
+      override fun getImageDimensionTargets(): IntArray = intArrayOf(4096, 3072, 2048, 1600, 1024, 768, 512)
+      override fun getImageCompressionQualitySetting(): Int = 75
+      override fun getVideoTranscodingSettings(): List<TranscodingConfig.QualityTier> = emptyList()
     }
   }
 }

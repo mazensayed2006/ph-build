@@ -39,9 +39,10 @@ public interface MediaConstraints {
   }
 
   /* OURS: their contract also reports whether this build can transcode a clip before sending it.
-     Ours cannot yet, so the trim timeline asks nothing of a converter that would not run. It is a
-     default method, not a static one: the class that answers the contract calls it unqualified. */
-  default boolean isVideoTranscodeAvailable() {
+     Ours cannot yet, so the trim timeline asks nothing of a converter that would not run. It is
+     static because every caller asks the contract, not an instance: MediaConstraints.isVideo...
+     in Kotlin, and the one Java class that used to call it unqualified now qualifies it. */
+  static boolean isVideoTranscodeAvailable() {
     return false;
   }
 

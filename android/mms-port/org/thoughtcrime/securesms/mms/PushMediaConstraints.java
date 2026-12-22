@@ -64,7 +64,7 @@ public class PushMediaConstraints implements MediaConstraints {
 
   @Override
   public long getUncompressedVideoMaxSize() {
-    return isVideoTranscodeAvailable() ? RemoteConfig.maxSourceTranscodeVideoSizeBytes()
+    return MediaConstraints.isVideoTranscodeAvailable() ? RemoteConfig.maxSourceTranscodeVideoSizeBytes()
                                        : getVideoMaxSize();
   }
 
