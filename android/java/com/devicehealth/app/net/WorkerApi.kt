@@ -1,7 +1,7 @@
 /*
  * The one door to the chat worker.
  *
- * Every call the native side needs from `<worker>/api/*` goes through this interface: sign in, send,
+ * Every call the native side needs from `<worker>/api/...` goes through this interface: sign in, send,
  * sync, delivered/read marks, reactions, attachments. The shapes are read from `src/api.js` in this
  * repository, not invented; `android/NET-API.md` carries the same table with the handler each entry
  * comes from, so a worker change can be checked against one file instead of the whole tree.

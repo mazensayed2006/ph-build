@@ -60,6 +60,7 @@ run python3 "$HERE/check-delegate-imports.py"
 run python3 "$HERE/check-hardcoded-colors.py"
 # desugaring is a flag and a dependency; one without the other is a build error
 run python3 "$HERE/check-desugaring.py"
+run python3 "$HERE/check-kotlin-comments.py"
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 
