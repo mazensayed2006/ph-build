@@ -412,7 +412,8 @@ class ConversationSettingsFragment : ComposeFragment() {
         Snackbar.make(requireView(), R.string.GroupMemberLabel__error_no_edit_permission, Snackbar.LENGTH_SHORT).show()
       }
       is ConversationSettingsAction.NavigateToShareableGroupLink -> {
-        navController.safeNavigate(ConversationSettingsFragmentDirections.actionConversationSettingsFragmentToShareableGroupLinkFragment(action.groupId))
+        // The shareable group link screen is not in this app's graph: it was removed on purpose
+        // with the group screens, so there is no action to navigate with.
       }
       is ConversationSettingsAction.OpenRequestsAndInvites -> {
         startActivity(ManagePendingAndRequestingMembersActivity.newIntent(requireContext(), action.groupId))

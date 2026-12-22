@@ -50,8 +50,11 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
           AppSettingsFragmentDirections.actionDirectToBackupsPreferenceFragment()
         }
       }
-      // The generated action carries no category argument, so help opens on its first section.
-      is AppSettingsRoute.HelpRoute.Help -> AppSettingsFragmentDirections.actionDirectToHelpFragment()
+      is AppSettingsRoute.HelpRoute.Help -> {
+        // There is no direct-to-help action in this app's graph; the settings list still opens
+        // help through action_appSettingsFragment_to_helpSettingsFragment.
+        null
+      }
       AppSettingsRoute.DataAndStorageRoute.Proxy -> AppSettingsFragmentDirections.actionDirectToEditProxyFragment()
       AppSettingsRoute.NotificationsRoute.Notifications -> AppSettingsFragmentDirections.actionDirectToNotificationsSettingsFragment()
       AppSettingsRoute.ChangeNumberRoute.Start -> {
@@ -70,7 +73,11 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       )
 
       AppSettingsRoute.PrivacyRoute.Privacy -> AppSettingsFragmentDirections.actionDirectToPrivacy()
-      AppSettingsRoute.LinkDeviceRoute.LinkDevice -> AppSettingsFragmentDirections.actionDirectToDevices()
+      AppSettingsRoute.LinkDeviceRoute.LinkDevice -> {
+        // There is no direct-to-devices action in this app's graph; the settings list still opens
+        // linked devices through action_appSettingsFragment_to_linkDeviceFragment.
+        null
+      }
       AppSettingsRoute.UsernameLinkRoute.UsernameLink -> AppSettingsFragmentDirections.actionDirectToUsernameLinkSettings()
       is AppSettingsRoute.AccountRoute.Username -> AppSettingsFragmentDirections.actionDirectToUsernameRecovery()
       is AppSettingsRoute.BackupsRoute.Remote -> AppSettingsFragmentDirections.actionDirectToRemoteBackupsSettingsFragment()
