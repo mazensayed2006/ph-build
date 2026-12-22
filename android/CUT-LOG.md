@@ -340,3 +340,15 @@ This app takes no payments, and a "donate to their project" screen is not ours t
 - `settings-port/.../settings/app/changenumber/ChangeNumberRepository.kt` — removed.
 - `SyncMessageProcessor` — the `PniChangeNumber` apply call replaced by a note; the sync-message bookkeeping around it stays.
 - The settings route was already noted empty; the intent helper stays unused.
+
+## Not definable here: the two core-ui styles the bottom sheets ask for
+
+`Signal_Text_BodyMedium` and `Widget_Signal_FixedRoundedCorners_Messages` are referenced by the
+ported bottom sheets, and neither exists in this app. Both were tried the way the merge agent did
+`Signal_Text_BodyMedium` elsewhere: no `parent` line, the source's own attributes copied, only
+framework attributes. Either one alone still makes `packageReleaseResources` write a `values.xml`
+that `parseReleaseLocalResources` refuses to parse ("Failed to parse XML resource file
+.../values/values.xml"), so this is not about a missing parent - adding a style of that name to
+`ported-res/values/styles.xml` breaks the merge. `ConversationContextMenuAnimation`, added the same
+way with `parent="@android:style/Animation"`, parses fine, so styles as such are not the problem.
+They stay out until someone with the build config can look at the merge.
