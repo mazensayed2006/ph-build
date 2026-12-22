@@ -359,6 +359,13 @@ pre-push hook so a push cannot skip them.
 directory, and it names a missing script instead of letting python fail: a guard that reports a false
 STOP is worse than no guard, because people learn to ignore the STOP and then the real one walks past.
 
+- `python3 android/check-skip-worktree.py` - **for anyone working on a sparse checkout.** Files outside
+  the sparse cone carry the `skip-worktree` bit, and git then lies about them: `git status` hides edits
+  to them, `git add -A` skips them without a word, and a commit can go up missing work the author
+  believes is in it. This bit us once - a port was pushed short and the only reason it was caught is
+  that someone grepped the file contents by hand. The guard prints every flagged path and exits 2,
+  because a tree that hides its own contents cannot be checked. Clear it with
+  `git sparse-checkout reapply`. If you are about to report "pushed", run this first.
 - `python3 android/check-java-braces.py` - fails when a `.java` file's braces do not balance, after
   stripping strings, char literals and comments first. A broken Java file reports its errors in *other*
   files: a getter that is plainly in the source reads as "unresolved reference" in five Kotlin files.
