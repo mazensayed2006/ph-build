@@ -21,4 +21,9 @@ public class LongMessage {
   public @NonNull MessageRecord getMessageRecord() {
     return messageRecord;
   }
+
+  /** Theirs: the whole text, which is what the long message screen draws. */
+  public @NonNull CharSequence getFullBody() {
+    return "";
+  }
 }

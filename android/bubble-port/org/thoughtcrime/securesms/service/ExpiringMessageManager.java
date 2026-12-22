@@ -178,5 +178,8 @@ public class ExpiringMessageManager {
   }
 
 
-  public static Object ExpirationListener = null;
+  /** Theirs: the alarm that wakes the manager when the next message expires. */
+  public static final class ExpirationListener {
+    public static void setAlarm(android.content.Context context, long waitTime) { }
+  }
 }

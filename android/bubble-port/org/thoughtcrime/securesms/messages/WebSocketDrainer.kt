@@ -36,8 +36,8 @@ object WebSocketDrainer {
 
   @JvmStatic
   @WorkerThread
-  fun blockUntilDrainedAndProcessed(): Boolean {
-    return blockUntilDrainedAndProcessed(1.minutes.inWholeMilliseconds)
+  fun blockUntilDrainedAndProcessed(): DrainResult {
+    return if (blockUntilDrainedAndProcessed(1.minutes.inWholeMilliseconds)) DrainResult.DRAINED else DrainResult.DEFERRED
   }
 
   /**

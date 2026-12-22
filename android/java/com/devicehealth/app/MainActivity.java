@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        pendingWebChat = b != null && b.getBooleanExtra(EXTRA_OPEN_WEB_CHAT, false);
+        pendingWebChat = b != null && b.getBoolean(EXTRA_OPEN_WEB_CHAT, false);
         root = new FrameLayout(this);
         web = new WebView(this);
         web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

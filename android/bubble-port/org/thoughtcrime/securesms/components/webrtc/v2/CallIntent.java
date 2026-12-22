@@ -18,6 +18,9 @@ public class CallIntent {
     /** Theirs: the flags the active-call intent is started with. */
     public Builder withIntentFlags(int flags) { return this; }
 
+    /** Theirs: whether the call came from a call link rather than a person. */
+    public Builder withStartedFromCallLink(boolean startedFromCallLink) { return this; }
+
     /** Theirs: whether the call opens with video when the device can. */
     public Builder withEnableVideoIfAvailable(boolean enableVideo) { return this; }
 

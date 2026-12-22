@@ -17,12 +17,4 @@ public class GroupMemberListView extends android.widget.FrameLayout {
 
   /** Theirs: the members to draw, resolved from their ids. */
   public void setDisplayOnlyMembers(java.util.List<org.thoughtcrime.securesms.recipients.Recipient> members) { }
-
-  public Object initializeAdapter(Object a0) { return null; }
-
-  public void setDisplayOnlyMembers() { }
-
-  public void setMembers() { }
-
-  public void setRecipientClickListener(Object a0) { }
 }

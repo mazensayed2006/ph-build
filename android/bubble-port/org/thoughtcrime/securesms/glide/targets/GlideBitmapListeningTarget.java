@@ -39,5 +39,4 @@ public class GlideBitmapListeningTarget extends CustomViewTarget<ImageView, Bitm
     getView().setImageBitmap(resource);
     loaded.cancel(false);
   }
-  public GlideBitmapListeningTarget(Object... args) { }
 }

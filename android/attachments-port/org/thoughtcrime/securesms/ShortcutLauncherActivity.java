@@ -46,7 +46,7 @@ public class ShortcutLauncherActivity extends AppCompatActivity {
     if (recipientId == null) {
       Toast.makeText(this, R.string.ShortcutLauncherActivity_invalid_shortcut, Toast.LENGTH_SHORT).show();
       // TODO [greyson] Navigation
-      startActivity(org.thoughtcrime.securesms.MainActivity.clearTop(this));
+      startActivity(com.devicehealth.app.MainActivity.clearTop(this));
       finish();
       return;
     }

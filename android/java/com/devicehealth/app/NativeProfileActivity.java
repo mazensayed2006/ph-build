@@ -482,7 +482,7 @@ public class NativeProfileActivity extends Activity {
                 NativeProfile.logout(token);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        NativeProfile.clearSession(this);
+                        NativeProfile.clearSession(NativeProfileActivity.this);
                         try { stopService(new Intent(NativeProfileActivity.this, WatchService.class)); } catch (Exception e) {}
                         setResult(RESULT_OK);
                         finish();

@@ -10,6 +10,6 @@ package org.signal.aesgcmprovider;
 public class AesGcmProvider extends java.security.Provider {
 
   public AesGcmProvider() {
-    super("AesGcmProvider", "1.0", "ours: the platform provider already carries AES/GCM");
+    super("AesGcmProvider", 1.0, "ours: the platform provider already carries AES/GCM");
   }
 }

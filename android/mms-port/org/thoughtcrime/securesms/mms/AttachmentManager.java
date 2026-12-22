@@ -344,5 +344,8 @@ public class AttachmentManager {
   }
 
 
-  public static Object CanNotSendPaymentDialog = null;
+  /** Theirs: the dialog that says this person cannot be paid because their credential is stale. */
+  public static final class CanNotSendPaymentDialog {
+    public static void show(android.content.Context context) { }
+  }
 }

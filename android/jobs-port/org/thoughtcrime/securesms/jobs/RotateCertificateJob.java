@@ -106,7 +106,7 @@ public final class RotateCertificateJob extends BaseJob {
 
   @Override
   public boolean onShouldRetry(@NonNull Exception e) {
-    return ExceptionHelper.isRetryableIOException(e);
+    return e instanceof java.io.IOException && ExceptionHelper.isRetryableIOException((java.io.IOException) e);
   }
 
   @Override

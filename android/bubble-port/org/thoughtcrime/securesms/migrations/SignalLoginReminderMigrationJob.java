@@ -11,8 +11,18 @@ public class SignalLoginReminderMigrationJob {
   public static final String KEY = "SignalLoginReminderMigrationJob";
 
   /** OURS: the factory the call site builds this with; it carries no state yet. */
-  public static class Factory {
+  public static class Factory implements org.thoughtcrime.securesms.jobmanager.Job.Factory<SignalLoginReminderMigrationJob> {
     public Factory() { }
     public Factory(Object... args) { }
+
+    @Override
+    public @androidx.annotation.NonNull SignalLoginReminderMigrationJob create() {
+      throw new UnsupportedOperationException("this migration is not carried over");
+    }
+
+    @Override
+    public @androidx.annotation.NonNull String getJobType() {
+      return KEY;
+    }
   }
 }

@@ -16,7 +16,7 @@ public class ShareSelectionAdapter extends MappingAdapter {
   /** OURS: the row factory their mapping registers. */
   public static class ShareSelectionViewHolder {
 
-    public static MappingAdapter.Factory<ShareSelectionMappingModel> createFactory(int layout) {
+    public static org.thoughtcrime.securesms.util.adapter.mapping.Factory<ShareSelectionMappingModel> createFactory(int layout) {
       return null;
     }
   }

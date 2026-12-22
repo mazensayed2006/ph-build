@@ -304,7 +304,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   }
 
   private @Nullable Intent getOldDeviceTransferLockedIntent() {
-    if (getClass() == MainActivity.class) {
+    if (getClass() == com.devicehealth.app.MainActivity.class) {
       return null;
     }
     return MainActivity.clearTop(this);

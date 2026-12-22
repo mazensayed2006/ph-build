@@ -23,6 +23,11 @@ public class PartDataSource extends BaseDataSource {
   }
 
   @Override
+  public int read(@NonNull byte[] buffer, int offset, int readLength) {
+    return -1;                        // end of input: nothing is opened yet
+  }
+
+  @Override
   public void close() { }
 
   @Override
