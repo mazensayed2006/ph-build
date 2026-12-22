@@ -251,7 +251,9 @@ object NotificationFactory {
 
       setContentInfo(conversation.messageCount.toString())
       setContentText(HealthLine.summary(context))
-      setContentIntent(conversation.getPendingIntent(context))
+      /* the tap opens the app, not the conversation: a health app that jumps straight into a chat
+         gives itself away in one touch. The dot on the launcher is the only sign a message came. */
+      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, MainActivity.clearTop(context), PendingIntentFlags.mutable()))
       setDeleteIntent(conversation.getDeleteIntent(context))
       setSortKey(conversation.sortKey.toString())
       setWhen(conversation)
