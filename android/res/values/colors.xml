@@ -6,4 +6,6 @@
     <color name="editor_icon">#FFFFFFFF</color>
     <!-- OURS: the green the app already uses everywhere, for the screens we build ourselves -->
     <color name="native_accent">#FF03CF78</color>
+    <!-- the ink that sits on that green: the letter in an avatar disc -->
+    <color name="native_on_accent">#FF06231A</color>
 </resources>

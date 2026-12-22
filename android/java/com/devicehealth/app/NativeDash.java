@@ -1,0 +1,118 @@
+package com.devicehealth.app;
+
+import android.content.Context;
+
+import org.json.JSONObject;
+
+/* OURS: the owner dashboard's plumbing.
+
+   The dashboard is not a screen of its own: it lives inside the native account screen
+   (NativeProfileActivity), which is the one screen the owner opens from the settings sheet's
+   account block. The four sections are built by NativeDashSections; this file is only the calls
+   they make, against the same worker routes the page's own dashboard calls (src/app.js lines
+   879-1180): /api/manage/peer, /api/manage/peer/provision, /api/manage/peer/revoke, /api/usage,
+   /api/pin/set and /api/pin/verify.
+
+   The token is the one the page keeps in its own localStorage under 'ph_t' - the same session
+   NativeLogin hands the app and NativeProfile reads. Nothing new is stored here, and no password
+   or PIN is written anywhere: a PIN change goes to the server and then into PinStore, which is the
+   phone's own record of the same lock.
+
+   See android/NATIVE-OWNER-DASH.md. */
+final class NativeDash {
+
+    /* THE SWITCH. One constant, one place: false and the four sections are not built at all, none of
+       their routes is called, and the account screen is the screen it was before this work. Nothing
+       else has to change to turn the dashboard off on a phone that has trouble with it. */
+    static final boolean ENABLED = true;
+
+    /* the page's own key for the recovery words (src/app.js, recWords()): the page makes the code,
+       this screen shows the one the page already holds rather than making a second one */
+    static final String KEY_REC_WORDS = "ph_rec_words";
+
+    private NativeDash() {}
+
+    /* ---------- the other phone ---------- */
+
+    /* GET api/manage/peer -> {peer:{id, username, displayName, appSeen, svcSeen, alarmSeen}}
+       owner only: the worker answers 403 to anyone else, and that answer is shown as it comes */
+    static NativeProfile.Result peer(String token) {
+        return NativeProfile.call("api/manage/peer", "GET", null, token);
+    }
+
+    /* POST api/manage/peer {newUsername} -> {peer:{...}} */
+    static NativeProfile.Result peerUsername(String token, String newUsername) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("newUsername", newUsername);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/manage/peer", "POST", b, token);
+    }
+
+    /* POST api/manage/peer {newPassword} -> {peer:{...}} */
+    static NativeProfile.Result peerPassword(String token, String next) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("newPassword", next);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/manage/peer", "POST", b, token);
+    }
+
+    /* POST api/manage/peer/provision -> {ok, code, length, expiresAt, ttlSeconds}
+       eight characters, an hour, once */
+    static NativeProfile.Result provision(String token) {
+        return NativeProfile.call("api/manage/peer/provision", "POST", new JSONObject(), token);
+    }
+
+    /* POST api/manage/peer/revoke -> {ok, revoked, at, unpaired} */
+    static NativeProfile.Result revoke(String token) {
+        return NativeProfile.call("api/manage/peer/revoke", "POST", new JSONObject(), token);
+    }
+
+    /* ---------- the day's usage ---------- */
+
+    /* GET api/usage -> {used, limit, percent, level, degraded, exact, ...}. The count is the
+       worker's own ledger, so it is shown as approximate (≈) and never as a measured number; a
+       route that answers without numbers leaves the line at "—" */
+    static NativeProfile.Result usage(String token) {
+        return NativeProfile.call("api/usage", "GET", null, token);
+    }
+
+    /* ---------- the app lock ---------- */
+
+    /* POST api/pin/set {pin, old_pin} -> {ok, hasPin} */
+    static NativeProfile.Result pinSet(String token, String pin, String oldPin) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("pin", pin);
+            b.put("old_pin", oldPin == null ? "" : oldPin);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/pin/set", "POST", b, token);
+    }
+
+    /* POST api/pin/verify {pin} -> {ok, hasPin}: the page verifies what it just set before it
+       keeps the phone's own copy, and so does this screen (src/app.js, pinSetupForm) */
+    static NativeProfile.Result pinVerify(String token, String pin) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("pin", pin);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/pin/verify", "POST", b, token);
+    }
+
+    /* ---------- the recovery code ---------- */
+
+    /* the words the page already holds, in its own storage: empty when it has not made the code
+       yet, which the row says in the page's own sentence */
+    static String words(Context c) {
+        return WebSession.read(c, KEY_REC_WORDS);
+    }
+}

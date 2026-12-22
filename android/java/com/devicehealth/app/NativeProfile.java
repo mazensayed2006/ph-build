@@ -140,7 +140,15 @@ final class NativeProfile {
         }
     }
 
-    private static Result call(String path, String method, JSONObject body, String token, String contentType) {
+    /* the same call for every route that speaks JSON, which is every route this screen and the
+       dashboard use: one header set, one timeout, one reading of the answer */
+    static Result call(String path, String method, JSONObject body, String token) {
+        return call(path, method, body, token, "application/json");
+    }
+
+    /* package-private: the owner dashboard's own calls go through this one, so the two halves of
+       the account screen cannot send two different headers or two different timeouts */
+    static Result call(String path, String method, JSONObject body, String token, String contentType) {
         HttpURLConnection c = null;
         try {
             URL u = new URL(MainActivity.BASE + path);
