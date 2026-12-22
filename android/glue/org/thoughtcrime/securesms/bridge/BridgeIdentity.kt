@@ -89,6 +89,16 @@ sealed interface Identity {
   /** 409 `identity_link_revoked`: there was a link and it was revoked. The chat closes; it does not retry. */
   data object Revoked : Identity
 
+  /**
+   * 403 with `details: "password_required"`: the account exists on the bridge and nothing links it yet,
+   * and only the account's own password can prove it. Not a failure - the answer is a password, and
+   * the screen for it is the next step. Until it exists the page's chat is what he gets.
+   */
+  data object PasswordRequired : Identity
+
+  /** 404 `phone_missing`: this app account has no number on the server, so there is no bridge account to make. */
+  data object PhoneMissing : Identity
+
   /** 401 `app_session_invalid`: no bearer, expired, signed out. The page's sign-in is the way back. */
   data object NoSession : Identity
 
@@ -106,6 +116,9 @@ sealed interface Identity {
     const val CODE_NO_SESSION = "app_session_invalid"
     const val CODE_NOT_LINKED = "identity_not_linked"
     const val CODE_REVOKED = "identity_link_revoked"
+    const val CODE_PASSWORD_REQUIRED = "identity_proof_invalid"
+    const val DETAILS_PASSWORD_REQUIRED = "password_required"
+    const val CODE_PHONE_MISSING = "phone_missing"
   }
 }
 
@@ -140,20 +153,25 @@ object BridgeIdentityClient {
   /**
    * `POST /v1/identity/session` - the first launch, and only the first (§3.1).
    *
-   * [proof] is the account the phone already registered and the password it generated; the pair is
-   * the second proof the contract requires. The password travels in this body and nowhere else.
+   * [proof] is optional now. The server makes the account and the link from the bearer alone when the
+   * app user has no bridge account yet; a proof is only needed when an account already exists and
+   * nothing links it, and then the server answers `password_required` and this is called again with
+   * one. The password travels in this body and nowhere else.
    */
   suspend fun link(
     baseUrl: String,
     token: String,
-    proof: SeededAccount,
+    proof: SeededAccount?,
     client: OkHttpClient = BridgeSession.defaultClient()
   ): Identity = withContext(Dispatchers.IO) {
-    val body = JSONObject()
-      .put("e164", proof.e164)
-      .put("password", proof.password)
-      .put("deviceId", proof.deviceId)
-      .toString()
+    val json = JSONObject().put("deviceId", proof?.deviceId ?: 1)
+
+    if (proof != null) {
+      json.put("e164", proof.e164)
+      json.put("password", proof.password)
+    }
+
+    val body = json.toString()
 
     val request = Request.Builder()
       .url(url(baseUrl))
@@ -196,6 +214,13 @@ object BridgeIdentityClient {
     return when {
       status == 401 -> Identity.NoSession
 
+      /* the app account has no number, so there is nothing on the bridge to make or link */
+      status == 404 && code == Identity.CODE_PHONE_MISSING -> Identity.PhoneMissing
+
+      /* the account exists and nothing links it: only its own password can prove it */
+      status == 403 && code == Identity.CODE_PASSWORD_REQUIRED &&
+        details(body) == Identity.DETAILS_PASSWORD_REQUIRED -> Identity.PasswordRequired
+
       /* the route is not on the worker yet - a deployment that has not happened. That is "nothing is
          linked", not an error: the chat falls back to the page exactly as it does before the first
          link, and the next launch asks again. */
@@ -215,8 +240,17 @@ object BridgeIdentityClient {
 
   /** The contract's `code` field, or "" when the body is not the JSON shape this file expects. */
   private fun code(body: String): String {
+    return field(body, "code")
+  }
+
+  /** The contract's `details` field (a short stable word, never a sentence), or "". */
+  private fun details(body: String): String {
+    return field(body, "details")
+  }
+
+  private fun field(body: String, name: String): String {
     return try {
-      JSONObject(body).optString("code", "")
+      JSONObject(body).optString(name, "")
     } catch (e: Exception) {
       ""
     }
@@ -356,15 +390,11 @@ object BridgeIdentityFlow {
 
     return when (val first = BridgeIdentityClient.read(baseUrl, token)) {
       is Identity.NotLinked -> {
+        /* nothing is linked: one POST, and the bearer alone is enough when the app user has no
+           bridge account yet. A stored account and its password go with it when they exist. */
         val proof = StoreAccount.proof()
-
-        if (proof == null) {
-          Log.w(TAG, "Nothing is linked and the store has no account to prove")
-          Identity.NotLinked
-        } else {
-          Log.i(TAG, "Nothing is linked yet; proving the stored account once")
-          BridgeIdentityClient.link(baseUrl, token, proof)
-        }
+        Log.i(TAG, "Nothing is linked yet; asking the server to link this account once")
+        BridgeIdentityClient.link(baseUrl, token, proof)
       }
 
       else -> first

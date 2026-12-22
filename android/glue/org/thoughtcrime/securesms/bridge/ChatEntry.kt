@@ -90,6 +90,19 @@ object ChatEntry {
         openPage(app)
       }
 
+      /* the account exists on the bridge and needs its own password before it can be linked: the
+         page's chat now, and the password screen is the one place this branch changes */
+      Identity.PasswordRequired -> {
+        Log.i(TAG, "The bridge account needs its password before it can be linked; the page's chat takes the tap")
+        openPage(app)
+      }
+
+      /* this app account has no number on the server, so there is nothing to link yet */
+      Identity.PhoneMissing -> {
+        Log.w(TAG, "This account has no number on the server; the page's chat takes the tap")
+        openPage(app)
+      }
+
       is Identity.Failed -> {
         Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
         openPage(app)

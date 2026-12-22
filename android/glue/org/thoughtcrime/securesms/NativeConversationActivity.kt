@@ -163,6 +163,8 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
         Identity.Revoked -> Log.w(TAG, "The link was revoked; the chat stays closed")
         Identity.NotLinked -> Log.w(TAG, "Nothing is linked for this account yet")
         Identity.NoSession -> Log.w(TAG, "No app session on this phone")
+        Identity.PasswordRequired -> Log.w(TAG, "The bridge account needs its password before it can be linked")
+        Identity.PhoneMissing -> Log.w(TAG, "This account has no number on the server")
         is Identity.Failed -> Log.w(TAG, "The identity answered ${identity.code}")
       }
     }
