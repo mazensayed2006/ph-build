@@ -2282,9 +2282,10 @@ $('#clearGo').addEventListener('click', async () => {
   try {
     const r = await api('/api/admin/purge', {method: 'POST', json: true, body: {confirm: 'PURGE'}});
     applyPurge(r && r.purgeAt ? r.purgeAt : Date.now());
-    await wipeLocal();
+    const left = await wipeLocal();
     $('#clearSheet').classList.add('hidden');
-    toast(L('اتمسح كل الشات', 'All chats cleared'));
+    if(left > 0) toast(L('اتمسح الشات، بس فاضل ' + left + ' ملف مش اتمسح', 'Chat cleared, but ' + left + ' file(s) could not be removed'));
+    else toast(L('اتمسح كل الشات', 'All chats cleared'));
     loadThread();
   } catch(e){
     toast(L('تعذّر المسح، جرب تاني', 'Could not clear, try again'));
@@ -2676,7 +2677,7 @@ function openAudioMenu(anchor, audio, m){
       b.type = 'button'; b.className = 'amenuitem danger'; b.textContent = label;
       b.addEventListener('click', async ev => {
         ev.stopPropagation(); closeAudioMenu();
-        try { await api('/api/msg/delete', {method:'POST', json:true, body:{id:m.id, scope:scope}}); removeMsg(m.id); }
+        try { await api('/api/msg/delete', {method:'POST', json:true, body:{id:m.id, scope:scope}}); removeMsg(m.id); await mediaDropForMessage(m); }
         catch(e){ toast(L('تعذّر الحذف','Could not delete')); }
       });
       return b;
@@ -3152,14 +3153,16 @@ async function wipeLocal(){
       } catch(e){ res(); }
     });
   } catch(e){}
-  try { await mediaClearAll(); } catch(e){}
-  try { await caches.delete(MEDIA_CACHE); } catch(e){}
+  let mediaLeft = 0;
+  try { mediaLeft = await mediaWipeAll(); } catch(e){}
+  try { localStorage.removeItem('ph_media_at'); } catch(e){}
   try { localStorage.removeItem('ph_pending'); localStorage.removeItem('ph_last'); } catch(e){}
   state.msgs = {}; state.lastId = 0; state.chgTs = 0;
   try {
     const l = $('#msgList');
     if(l){ l.innerHTML = ''; l.dataset.day = ''; }
   } catch(e){}
+  return mediaLeft;
 }
 
 function applyPurge(p){
@@ -4391,6 +4394,41 @@ async function mediaDelete(key){
 }
 async function mediaClearAll(){
   try { await mdbRun('readwrite', st => st.clear()); } catch(e){}
+}
+
+/* Everything this phone holds for the chat's pictures, voice notes, video and files, in one place.
+   Three stores can hold a copy and a wipe that misses one leaves a picture on the phone after the
+   chat it belonged to is gone: the app's own store, the older cache bucket, and the object URLs
+   this page handed out. It answers with how many records are left, so the caller can say so
+   instead of claiming a clean phone it cannot see. */
+async function mediaWipeAll(){
+  try { for(const u of mediaBlobs.values()){ try { URL.revokeObjectURL(u); } catch(e){} } } catch(e){}
+  try { mediaBlobs.clear(); } catch(e){}
+  try { mediaDone.clear(); } catch(e){}
+  try { forcedLoad.clear(); } catch(e){}
+  try { await mdbRun('readwrite', st => st.clear()); } catch(e){}
+  try {
+    const names = await caches.keys();
+    for(const n of names){
+      if(n === MEDIA_CACHE || n.indexOf('media') >= 0){ try { await caches.delete(n); } catch(e){} }
+    }
+  } catch(e){}
+  try { return (await mediaKeys()).size; } catch(e){ return 0; }
+}
+
+/* one message's file goes with the message, whether it was deleted alone or as part of a selection:
+   the blob on the server is not touched, so the other phone keeps its copy and this one can fetch
+   it again if the message ever comes back */
+async function mediaDropForMessage(m){
+  try {
+    const key = m && m.mediaKey;
+    if(!key) return;
+    await mediaDelete(key);
+    await mediaCacheDrop(key);
+    const u = mediaBlobs.get(key);
+    if(u){ try { URL.revokeObjectURL(u); } catch(e){} }
+    mediaBlobs.delete(key);
+  } catch(e){}
 }
 /* a phone that still has the old bucket keeps its pictures: every one is moved over once, then the
    bucket is emptied, so nothing is downloaded a second time and nothing is lost in the move */
@@ -11033,6 +11071,7 @@ async function selDelete(){
     try {
       await api('/api/msg/delete', {method:'POST', json:true, body:{id: m.id, scope: scope}});
       removeMsg(m.id);
+      await mediaDropForMessage(m);
     } catch(e){}
   }
   toast(L('اتحذفت', 'Deleted'));
@@ -11458,6 +11497,7 @@ function openMsgSheet(id){
     try {
       await api('/api/msg/delete', {method:'POST', json:true, body:{id: m.id, scope: 'me'}});
       removeMsg(m.id);
+      await mediaDropForMessage(m);
       toast(L('تم الحذف من عندك','Deleted for you'));
     } catch(e){ toast(L('تعذّر الحذف','Could not delete')); }
   }, true);
@@ -11465,6 +11505,7 @@ function openMsgSheet(id){
     try {
       await api('/api/msg/delete', {method:'POST', json:true, body:{id: m.id, scope: 'all'}});
       removeMsg(m.id);
+      await mediaDropForMessage(m);
       toast(L('تم الحذف للجميع','Deleted for everyone'));
     } catch(e){ toast(L('تعذّر الحذف','Could not delete')); }
   }, true);
