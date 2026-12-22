@@ -11,7 +11,7 @@ import org.signal.storage.keyvalue.integerValue
 import org.signal.storage.keyvalue.map
 import org.signal.storage.keyvalue.protoValue
 import org.signal.storage.keyvalue.withPrecondition
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.database.model.IssuePriority
 import org.thoughtcrime.securesms.keyvalue.protos.IssueNotifyTimes
 import org.thoughtcrime.securesms.util.Environment.Calling.defaultSfuUrl
