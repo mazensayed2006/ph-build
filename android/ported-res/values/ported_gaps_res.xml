@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Definitions the ported code reads that this app had none of. Copied from the reference
+     resources by name; anything whose wording named the other product is left out and listed
+     in MERGE-NOTES instead of being copied. -->
+<resources>
+    <plurals name="CollapsedEvent__call_event">
+            <item quantity="one">%1$d call event</item>
+            <item quantity="other">%1$d call events</item>
+        </plurals>
+    <plurals name="CollapsedEvent__chat_update">
+            <item quantity="one">%1$d chat update</item>
+            <item quantity="other">%1$d chat updates</item>
+        </plurals>
+    <plurals name="CollapsedEvent__disappearing_timer">
+            <item quantity="one">%1$d disappearing message timer change · %2$s</item>
+            <item quantity="other">%1$d disappearing message timer changes · %2$s</item>
+        </plurals>
+    <plurals name="CollapsedEvent__group_update">
+            <item quantity="one">%1$d group update</item>
+            <item quantity="other">%1$d group updates</item>
+        </plurals>
+    <plurals name="GiftRowItem_s_dot_d_day_duration">
+            <item quantity="one">%1$s · %2$d day duration</item>
+            <item quantity="other">%1$s · %2$d day duration</item>
+        </plurals>
+    <string name="CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you">%1$s will get a message request from you. You can call once your message request is accepted.</string>
+    <string name="ContactSelectionListFragment_allow_access_contacts">Allow access to contacts</string>
+    <string name="ContactSelectionListFragment_username_not_found">Username not found</string>
+    <string name="ContactSelectionListFragment_you_do_not_need_to_add_yourself_to_the_group">You do not need to add yourself to the group</string>
+    <string name="ConversationActivity_compose_message">Compose message</string>
+    <string name="ConversationTypingView__plus_d">+%1$d</string>
+    <string name="ConversationUpdateItem_activate_payments">Activate payments</string>
+    <string name="ConversationUpdateItem_block_report">Block or Report…</string>
+    <string name="ConversationUpdateItem_block_request">Block request</string>
+    <string name="ConversationUpdateItem_call_back">Call back</string>
+    <string name="ConversationUpdateItem_call_is_full">Call is full</string>
+    <string name="ConversationUpdateItem_donate">Donate</string>
+    <string name="ConversationUpdateItem_enable_call_notifications">Enable Call Notifications</string>
+    <string name="ConversationUpdateItem_hidden_contact_message_to_add_back">You have removed this person, messaging them again will add them back to your list.</string>
+    <string name="ConversationUpdateItem_invite_friends">Invite friends</string>
+    <string name="ConversationUpdateItem_join_call">Join call</string>
+    <string name="ConversationUpdateItem_learn_more">Learn more</string>
+    <string name="ConversationUpdateItem_loading">Loading</string>
+    <string name="ConversationUpdateItem_return_to_call">Return to call</string>
+    <string name="ConversationUpdateItem_send_payment">Send payment</string>
+    <string name="ConversationUpdateItem_the_disappearing_message_time_will_be_set_to_s_when_you_message_them">The disappearing message time will be set to %1$s when you message them.</string>
+    <string name="ConversationUpdateItem_update">Update</string>
+    <string name="ConversationUpdateItem_update_contact">Update contact</string>
+    <string name="ConversationUpdateItem_view">View</string>
+    <string name="MediaOverviewActivity_All">All</string>
+    <string name="MediaOverviewActivity_All_storage_use">All storage use</string>
+    <string name="MediaOverviewActivity_Audio">Audio</string>
+    <string name="MediaOverviewActivity_Files">Files</string>
+    <string name="MediaOverviewActivity_Links">Links</string>
+    <string name="MediaOverviewActivity_Media">Media</string>
+    <string name="MediaOverviewActivity_Newest">Newest</string>
+    <string name="MediaOverviewActivity_Oldest">Oldest</string>
+    <string name="MediaOverviewActivity_Storage_used">Storage used</string>
+    <string name="MediaRepository__camera">Camera</string>
+    <string name="MediaRepository_all_media">All media</string>
+    <string name="MediaReviewImagePageFragment__discard">Discard</string>
+    <string name="MediaReviewImagePageFragment__discard_changes">Discard changes?</string>
+    <string name="MediaReviewImagePageFragment__youll_lose_any_changes">You\'ll lose any changes you\'ve made to this photo.</string>
+    <string name="PinOptOutDialog_disable_pin">Disable PIN</string>
+    <string name="PinOptOutDialog_warning">Warning</string>
+    <string name="Poll__view_poll">View poll</string>
+    <string name="RecipientBottomSheet_make_admin">Make admin</string>
+    <string name="RecipientBottomSheet_remove_as_admin">Remove as admin</string>
+    <string name="RecipientBottomSheet_remove_s_as_group_admin">Remove %1$s as group admin?</string>
+    <string name="RecipientBottomSheet_remove_s_as_group_admin_and_clear_member_label">Remove %1$s as group admin? This will also clear their member label.</string>
+    <string name="RecipientBottomSheet_s_will_be_able_to_edit_group">"%1$s" will be able to edit this group and its members.</string>
+    <string name="VoiceNoteMediaItemFactory__s_to_s">%1$s to %2$s</string>
+    <string name="VoiceNoteMediaItemFactory__voice_message">Voice message &#183; %1$s</string>
+    <string name="contact_selection_group_activity__no_contacts">No contacts.</string>
+    <string name="conversation_item_sent__delivered_description">Delivered</string>
+    <string name="conversation_item_sent__message_read">Message read</string>
+    <string name="message_details_header_sent">Sent</string>
+    <string name="message_details_recipient_header__delivered_to">Delivered to</string>
+    <string name="message_details_recipient_header__not_sent">Not sent</string>
+    <string name="message_details_recipient_header__pending_send">Pending</string>
+    <string name="message_details_recipient_header__read_by">Read by</string>
+    <string name="message_details_recipient_header__sent_from">Sent from</string>
+    <string name="message_details_recipient_header__sent_to">Sent to</string>
+    <string name="message_details_recipient_header__skipped">Skipped</string>
+    <string name="message_details_recipient_header__viewed">Viewed by</string>
+    <string name="safety_number_change_dialog__previous_verified">Previous verified</string>
+    <color name="conversation_typing_indicator_foreground_tint_normal">@color/signal_colorOnSurfaceVariant</color>
+    <color name="conversation_typing_indicator_foreground_tint_wallpaper">@color/signal_colorNeutralVariantInverse</color>
+    <color name="signal_button_secondary_text_disabled">@color/core_grey_25</color>
+    <color name="signal_inverse_transparent_80">@color/transparent_black_80</color>
+    <dimen name="conversation_update_margin">12dp</dimen>
+    <dimen name="conversation_update_margin_compact">8dp</dimen>
+    <dimen name="conversation_update_margin_compact_wallpaper">4dp</dimen>
+    <dimen name="conversation_update_margin_wallpaper">8dp</dimen>
+    <dimen name="conversation_update_vertical_margin">4dp</dimen>
+    <dimen name="conversation_update_vertical_margin_action">12dp</dimen>
+    <dimen name="emoji_drawer_item_width">46dp</dimen>
+</resources>

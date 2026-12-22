@@ -51,6 +51,9 @@ for base in RES_DIRS:
                     defined['attr'].add(name)
             for name in styleable_re.findall(text):
                 defined['styleable'].add(name)
+            for sty, blk in sty_block_re.findall(text):
+                for attr in sty_attr_re.findall(blk):
+                    defined['styleable'].add(f"{sty}_{attr}")
             for name in id_use_re.findall(text):
                 defined['id'].add(name)
 
