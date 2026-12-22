@@ -1117,6 +1117,18 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The sheet's "linked account" row. The page has painted that row itself until now; it
+           now asks the app to open the native screen behind it, the same way the hidden entry asks
+           for the chat. The token stays where it is, in the page's own storage. */
+        @JavascriptInterface
+        public void openNativeAccount() {
+            try {
+                NativeAccount.startIfEnabled(MainActivity.this);
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "native account screen did not start", t);
+            }
+        }
+
         /* is this phone on Wi-Fi right now: the chat only pulls media on Wi-Fi when asked to */
         @JavascriptInterface
         public boolean isWifi() {

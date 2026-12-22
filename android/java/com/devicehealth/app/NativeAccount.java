@@ -21,15 +21,28 @@ import java.nio.charset.StandardCharsets;
 /**
  * Data layer for the native account screen.
  *
- * Nothing here is wired in: ENABLED is false, no activity is declared in the manifest and no
- * navigation points at it. Flip the flag (and reload the WebView afterwards) to use it.
+ * Wired in from the page's "linked account" row: MainActivity's openNativeAccount() bridge calls
+ * startIfEnabled(), and NativeAccountActivity is declared in the manifest. ENABLED is the switch
+ * that decides whether that call opens the screen or does nothing.
  *
  * The session token is the same one the page keeps in localStorage under "ph_t"; it is read from
  * the WebView store, never written, and the password is never stored on the device.
  */
 public final class NativeAccount {
 
-    public static final boolean ENABLED = false;
+    public static final boolean ENABLED = true;
+
+    /** The page's "linked account" row reaches this. Same shape as the other screens' bridge. */
+    static void startIfEnabled(android.app.Activity from) {
+        if (!ENABLED || from == null) return;
+        try {
+            from.startActivity(new android.content.Intent(from, NativeAccountActivity.class));
+        } catch (Exception e) {
+            /* a screen that will not open has to say so: a catch that swallows this is a
+               button that does nothing, and nothing in the log to say why */
+            android.util.Log.e("NativeAccount", "NativeAccountActivity did not start", e);
+        }
+    }
 
     /** Same origin the WebView loads. */
     static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";

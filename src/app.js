@@ -2228,6 +2228,18 @@ $('#chatMenu').addEventListener('click', () => {
   try { bioRefresh(); bioRow(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
+/* the linked-account row opens the app's own account screen. The page has painted this row itself
+   until now; the native screen is the one that will replace it. The avatar inside the row keeps
+   its own job (choosing a picture), so a tap that started there is left alone. */
+$('#acctRow') && $('#acctRow').addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('#sheetAvatar, #avBadge')) return;
+  try {
+    if (window.PhoneHealthBridge && PhoneHealthBridge.openNativeAccount) {
+      $('#sheet').classList.add('hidden');
+      PhoneHealthBridge.openNativeAccount();
+    }
+  } catch (err) { /* a browser has no bridge: the row stays as it was */ }
+});
 $('#sheetAvatar').addEventListener('click', pickAvatar);
 if($('#avBadge')) $('#avBadge').addEventListener('click', pickAvatar);
 $('#profAv').addEventListener('click', () => {

@@ -903,3 +903,19 @@ call to it. Two files in the backups settings lost the import and nothing in the
 Restored in both, and `check-delegate-imports.py` refuses the next one: any file that delegates with
 `by` from a Compose state holder has to import `getValue`, and any `var ... by` has to import
 `setValue`. An unused-import sweep must not touch either, and this is the guard that says so.
+
+## The linked-account row goes native (2026-12-22)
+
+`feat/native-account` brought `NativeAccount` (the data layer, the same worker routes the page
+already calls), `NativeAccountActivity`, and its strings in both languages. It is wired the way the
+other native screens are wired, and it is the first one that is actually reachable:
+
+- `NativeAccount.ENABLED` is **true**, and `startIfEnabled()` opens the activity, with the catch
+  logging.
+- `NativeAccountActivity` is declared in the manifest, `exported="false"`, portrait, the app theme.
+- `MainActivity`'s `openNativeAccount()` is the bridge method, next to `openNativeChat()`.
+- The page's sheet: `#acctRow` (the row that says "linked account") calls it. The avatar inside the
+  row keeps its own job, so a tap that started there is left alone, and in a plain browser there is
+  no bridge and the row does nothing.
+
+The token stays in the page's own storage; nothing new is written to the device.
