@@ -800,3 +800,23 @@ the retry and the sign-out.
 The button read "Sync" on first open and only became "Link device" after a round trip through
 register mode. It says "Sign in" in login mode and "Create account" in register mode, from the first
 moment, in both languages.
+
+## The fourteen branches that were waiting (2026-12-22)
+
+All of them are in `wire/stack` now, in this order: `bridge/design`, `bridge/app-adapter`,
+`bridge/store`, `plan/page`, `feat/native-pin`, `feat/native-profile`, `visual/harness`,
+`port/bubble-a`, `fix/slice-registration-util`, `fix/settings`, `feat/native-health-page`,
+`feat/native-login`, `feat/native-chat-host`, `fix/bridge-push`. `bridge/worker` is inside
+`fix/bridge-push`, so it did not need its own merge.
+
+Two things a plain merge got wrong, both fixed here:
+
+- **`MERGE-NOTES.md` was deleted.** Every branch was cut before the scope section existed, so its
+  side of the merge says the file ends there. `.gitattributes` now gives this file and
+  `glue/**/R.kt` a `merge=ours` driver: the notes and the generated bridges keep this branch's
+  copy, and `gen-r-bridges.py` is re-run after any merge.
+- **`fix/slice-registration-util` put the support URL back.** It restores `LEARN_MORE_URL` on the
+  transfer screen, which is a help-centre article belonging to another product. The screen now
+  renders the body as plain text, the `%1$s` slot is gone from `TransferAccount_body`, and the
+  constant is deleted. A sentence that offers a link with nowhere to go is a dead control, so the
+  sentence goes with the link.
