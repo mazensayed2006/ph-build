@@ -557,3 +557,10 @@ definition in a res dir, so a rename can never again leave a name with nothing b
 daemon (`Could not receive a message from the daemon`, RSS 1612 MB of 1992). Swap is not an option:
 the account is uid 1000, `/proc/swaps` is empty, and `fallocate /swapfile` is permission denied. The
 build needs a runner with 7 GB (what CI used) or a bigger machine. Do not spend another night on it.
+
+`android/check-r-forwarders-resolve.py` measures the other half of that: every forwarder in
+`glue/*/R.kt` whose target has no definition in a res dir. It reports **802 of 20351** today, and it is
+**report-only on purpose** - a gate that stops on 802 hits gets bypassed, and the parent's rule is that
+a false STOP is worse than no guard. The next pass is to work the list down (the `Signal_DayNight_*`
+styles are the largest single group, and they may be defined under a brand-stripped name), then wire it
+with `--strict` once the number is zero.
