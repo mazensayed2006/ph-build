@@ -64,14 +64,7 @@
             app:exitAnim="@anim/fragment_open_exit"
             app:popEnterAnim="@anim/fragment_close_enter"
             app:popExitAnim="@anim/fragment_close_exit" />
-        <action
-            android:id="@+id/action_appSettingsFragment_to_paymentsActivity"
-            app:destination="@id/paymentsActivity"
-            app:enterAnim="@anim/fragment_open_enter"
-            app:exitAnim="@anim/fragment_open_exit"
-            app:popEnterAnim="@anim/fragment_close_enter"
-            app:popExitAnim="@anim/fragment_close_exit" />
-        <action
+                <action
             android:id="@+id/action_appSettingsFragment_to_appearanceSettingsFragment"
             app:destination="@id/appearanceSettingsFragment"
             app:enterAnim="@anim/fragment_open_enter"
@@ -416,11 +409,7 @@
         android:label="link_device_add_fragment" />
 
     <!-- Payments -->
-    <activity
-        android:id="@+id/paymentsActivity"
-        android:name="org.thoughtcrime.securesms.payments.preferences.PaymentsActivity"
-        android:label="payments_activity" />
-
+        <!-- The wallet is not part of this app: its activity destination is gone. -->
     <!-- region Appearance settings and Subpages -->
     <fragment
         android:id="@+id/appearanceSettingsFragment"
@@ -671,14 +660,7 @@
         android:id="@+id/helpSettingsFragment"
         android:name="org.thoughtcrime.securesms.components.settings.app.help.HelpSettingsFragment"
         android:label="help_settings_fragment">
-        <action
-            android:id="@+id/action_helpSettingsFragment_to_helpFragment"
-            app:destination="@id/helpFragment"
-            app:enterAnim="@anim/fragment_open_enter"
-            app:exitAnim="@anim/fragment_open_exit"
-            app:popEnterAnim="@anim/fragment_close_enter"
-            app:popExitAnim="@anim/fragment_close_exit" />
-        <action
+                <action
             android:id="@+id/action_helpSettingsFragment_to_submitDebugLogActivity"
             app:destination="@id/submitDebugLogActivity"
             app:enterAnim="@anim/fragment_open_enter"
@@ -694,17 +676,7 @@
             app:popExitAnim="@anim/fragment_close_exit" />
     </fragment>
 
-    <fragment
-        android:id="@+id/helpFragment"
-        android:name="org.thoughtcrime.securesms.help.HelpFragment"
-        android:label="help_fragment">
-
-        <argument
-            android:name="start_category_index"
-            android:defaultValue="0"
-            app:argType="integer"
-            app:nullable="false" />
-    </fragment>
+    <!-- The help screen is not part of this app; its destination and the actions to it are gone. -->
 
     <fragment
         android:id="@+id/licenseFragment"
@@ -760,17 +732,7 @@
             android:defaultValue="false" />
     </action>
 
-    <action
-        android:id="@+id/action_direct_to_helpFragment"
-        app:destination="@id/helpFragment"
-        app:enterAnim="@anim/fragment_open_enter"
-        app:exitAnim="@anim/fragment_open_exit"
-        app:popEnterAnim="@anim/fragment_close_enter"
-        app:popExitAnim="@anim/fragment_close_exit"
-        app:popUpTo="@id/app_settings"
-        app:popUpToInclusive="true" />
-
-    <action
+        <action
         android:id="@+id/action_direct_to_editProxyFragment"
         app:destination="@id/edit_proxy"
         app:enterAnim="@anim/fragment_open_enter"

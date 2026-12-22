@@ -428,3 +428,18 @@ existed in `conversation-port` and were kept there; the copies brought in were d
 
 Wiring order when the time comes: conversation list adapters -> `search-res/` + `search-port/` ->
 `parked/forward/` -> the viewer's action back to the real sheet.
+
+## Navigation graphs: no destination may name a class we do not have
+
+safe-args generates its classes whether or not the fragment exists, so a graph pointing at a missing
+screen compiles clean and crashes on the first navigate. `app_settings_with_change_number.xml` had
+two of those and both are gone: `helpFragment` (`org.thoughtcrime.securesms.help.HelpFragment`, the help
+package was cut) and `paymentsActivity` (the wallet), together with the actions that reached them.
+
+The `PaymentsRecoveryStartFragmentArgs` redeclaration the settings agent saw does not exist on
+`wire/stack`: nothing in the tree references that name, and the `payments_backup` graph it came from is
+not in `ported-res/navigation` or `res/navigation`. It is on the agent's own branch, or it predates the
+payments cut.
+
+**Safe-args setters: resolved, nothing to change.** `setCurrentSelection` and `setProfileId` are
+generated in the current runs, and no error mentions them.

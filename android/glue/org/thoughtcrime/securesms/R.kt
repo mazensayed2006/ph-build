@@ -1351,7 +1351,6 @@ object R {
         val action_direct_to_createNotificationProfiles = com.devicehealth.app.R.id.action_direct_to_createNotificationProfiles
         val action_direct_to_devices = com.devicehealth.app.R.id.action_direct_to_devices
         val action_direct_to_editProxyFragment = com.devicehealth.app.R.id.action_direct_to_editProxyFragment
-        val action_direct_to_helpFragment = com.devicehealth.app.R.id.action_direct_to_helpFragment
         val action_direct_to_inviteFragment = com.devicehealth.app.R.id.action_direct_to_inviteFragment
         val action_direct_to_linkedDeviceAccountSettingsFragment = com.devicehealth.app.R.id.action_direct_to_linkedDeviceAccountSettingsFragment
         val action_direct_to_localBackupsFragment = com.devicehealth.app.R.id.action_direct_to_localBackupsFragment
@@ -1972,7 +1971,6 @@ object R {
         val header_container = com.devicehealth.app.R.id.header_container
         val header_image = com.devicehealth.app.R.id.header_image
         val headline = com.devicehealth.app.R.id.headline
-        val helpFragment = com.devicehealth.app.R.id.helpFragment
         val helpSettingsFragment = com.devicehealth.app.R.id.helpSettingsFragment
         val hiddenContactsFragment = com.devicehealth.app.R.id.hiddenContactsFragment
         val home = com.devicehealth.app.R.id.home
@@ -2225,7 +2223,6 @@ object R {
         val payment_note = com.devicehealth.app.R.id.payment_note
         val payment_tombstone = com.devicehealth.app.R.id.payment_tombstone
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
-        val paymentsActivity = com.devicehealth.app.R.id.paymentsActivity
         val paypal_image = com.devicehealth.app.R.id.paypal_image
         val paypal_text = com.devicehealth.app.R.id.paypal_text
         val pending_and_requesting_pager = com.devicehealth.app.R.id.pending_and_requesting_pager
