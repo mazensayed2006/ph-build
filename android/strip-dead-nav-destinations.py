@@ -88,8 +88,22 @@ def strip_file(path, apply):
         open(path, 'w', encoding='utf-8').write(text)
     return removed
 
+CUT_LOG = 'CUT-LOG.md'
+
+def log_to_cut_log(entries):
+    if not entries:
+        return
+    with open(CUT_LOG, 'a', encoding='utf-8') as f:
+        f.write('\n## navigation destinations removed by strip-dead-nav-destinations.py\n\n')
+        f.write('Each of these named a class this tree does not have, so safe-args would have generated\n')
+        f.write('arguments for a screen that crashes the moment something navigates to it. The actions that\n')
+        f.write('reached them are gone with them; restoring one means restoring its destination too.\n\n')
+        for path, tag, cls, dest in entries:
+            f.write(f'- `{path}`: <{tag}> `{cls}`' + (f' (actions to `@id/{dest}`)' if dest else '') + '\n')
+
 apply = '--apply' in sys.argv
 total = 0
+logged = []
 for base in RES_DIRS:
     nav = os.path.join(base, 'navigation')
     if not os.path.isdir(nav):
@@ -102,4 +116,7 @@ for base in RES_DIRS:
         if removed:
             total += len(removed)
             print(f'{path}: {len(removed)}' + (' removed' if apply else ''))
+            logged.extend((path, tag, cls, dest) for tag, cls, dest in removed)
+if apply:
+    log_to_cut_log(logged)
 print(f'{total} total' + ('' if apply else ' -- rerun with --apply to remove'))

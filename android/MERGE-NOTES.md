@@ -443,3 +443,39 @@ payments cut.
 
 **Safe-args setters: resolved, nothing to change.** `setCurrentSelection` and `setProfileId` are
 generated in the current runs, and no error mentions them.
+
+## The dead navigation destinations, by name
+
+`check-nav-destinations.py` found them; `strip-dead-nav-destinations.py` removed them and writes each
+one to `CUT-LOG.md`. They are listed here by intent, because restoring a screen means restoring its
+destination too, and that is the one thing a later reader cannot recover from the code alone.
+
+**Gone for good - internal, or features this app will never carry**
+
+- `components.settings.app.internal.*`: `InternalSettingsFragment`, `InternalTerminalDonationConfigurationFragment`,
+  `InternalPendingOneTimeDonationConfigurationFragment`, `InternalDonorErrorConfigurationFragment`,
+  `InternalStoryDialogLauncherFragment`, `InternalSearchFragment`, `InternalSvrPlaygroundFragment`,
+  `InternalConversationSpringboardFragment`, `InternalConversationTestFragment`,
+  `InternalStorageServicePlaygroundFragment`, `InternalSqlitePlaygroundFragment`, `DataSeedingPlaygroundFragment`,
+  `InternalIssuesFragment`, `InternalRemoteConfigFragment`
+- donations: `ManageDonationsFragment`, `DonationReceiptListFragment`, `DonationReceiptDetailFragment`
+- stories: `MyStorySettingsFragment`, `AllExceptFragment`, `OnlyShareWithFragment`, `CreateStoryViewerSelectionFragment`,
+  `CreateStoryWithViewersFragment`, `PrivateStorySettingsFragment`, `EditStoryNameFragment`, `AddViewersFragment`,
+  `GroupStorySettingsFragment`, `StoriesPrivacySettingsFragment`
+- `profiles.manage.username.UsernameEditFragment` (usernames are not part of this app)
+- `help.HelpFragment` (the help package was cut)
+- `payments.preferences.PaymentsActivity` (the wallet)
+
+**Real features that may come back if Mazen asks for them - the destination must return with the screen**
+
+- `preferences.AdvancedPinSettingsFragment` - the app lock. This is the one most likely to be asked for.
+- `linkdevice.LinkDeviceFragment`, `linkdevice.AddLinkDeviceFragment`, `linkdevice.EditDeviceNameFragment`
+- `delete.DeleteAccountFragment`, `delete.DeleteAccountCountryCodeFragment`
+- `pin.PinRestoreEntryFragment`, `pin.PinRestoreLockedFragment`
+- `profiles.edit.CreateProfileFragment` - the settings agent is porting this file; its destination in
+  `create_profile.xml` was removed and has to come back with it
+- `profiles.edit.pnp.WhoCanFindMeByPhoneNumberFragment`
+- `groups.ui.MemberSearchFragment`, `components.settings.conversation.grouppermissions.GroupPermissionsFragment`,
+  `recipients.ui.sharablegrouplink.ShareableGroupLinkFragment`
+- `badges.self.overview.BadgesOverviewFragment`, `badges.self.featured.SelectFeaturedBadgeFragment`
+- `wallpaper.ChatWallpaperFragment`, `wallpaper.ChatWallpaperSelectionFragment`
