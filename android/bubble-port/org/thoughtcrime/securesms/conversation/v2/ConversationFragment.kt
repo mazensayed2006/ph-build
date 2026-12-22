@@ -431,7 +431,6 @@ class ConversationFragment :
 
     private const val ACTION_PINNED_SHORTCUT = "action_pinned_shortcut"
     private const val SAVED_STATE_IS_SEARCH_REQUESTED = "is_search_requested"
-    private const val MESSAGE_DETAILS_TAG = "MessageDetailsFragment"
 
     /** Message rows the expanded media keyboard has to leave in view. */
     private const val MINIMUM_VISIBLE_MESSAGES_DP: Int = 96
@@ -1307,10 +1306,6 @@ class ConversationFragment :
     stickerConfirmation.clear()
     inputPanelCollapseAnimator?.cancel()
     inputPanelCollapseAnimator = null
-
-    if (!requireActivity().isChangingConfigurations) {
-      (requireActivity().supportFragmentManager.findFragmentByTag(MESSAGE_DETAILS_TAG) as? DialogFragment)?.dismissAllowingStateLoss()
-    }
 
     super.onDestroyView()
     if (pinnedShortcutReceiver != null) {
@@ -3217,15 +3212,6 @@ class ConversationFragment :
       )
     }
 
-    if (menuState.shouldShowDetailsAction()) {
-      items.add(
-        ActionItem(CoreUiR.drawable.symbol_info_24, resources.getString(R.string.conversation_selection__menu_message_details)) {
-          handleDisplayDetails(getSelectedConversationMessage())
-          finishActionMode()
-        }
-      )
-    }
-
     if (menuState.shouldShowStarMessage()) {
       items.add(
         ActionItem(R.drawable.symbol_star_outline_24, resources.getString(R.string.conversation_selection__menu_star)) {
@@ -3616,12 +3602,6 @@ class ConversationFragment :
       .setMessage(messageRes)
       .setPositiveButton(android.R.string.ok, null)
       .show()
-  }
-
-  private fun handleDisplayDetails(conversationMessage: ConversationMessage) {
-    val recipientSnapshot = viewModel.recipientSnapshot ?: return
-    val messageDetails = MainDetailRoute.Chats.MessageDetails(recipientSnapshot.id, MessageId(conversationMessage.messageRecord.id))
-    mainNavigationEventSink.onEvent(MainNavigationEvents.GoToDetail(messageDetails))
   }
 
   private fun handleDeleteMessages(messageParts: Set<MultiselectPart>) {
@@ -4266,10 +4246,8 @@ class ConversationFragment :
       } else if (messageRecord.isIdentityMismatchFailure) {
         // The safety number sheet was removed on purpose; the failure shows as a plain send failure.
         ConversationDialogs.displayMessageCouldNotBeSentDialog(requireContext(), messageRecord)
-      } else if (messageRecord.hasFailedWithNetworkFailures()) {
-        ConversationDialogs.displayMessageCouldNotBeSentDialog(requireContext(), messageRecord)
       } else {
-        mainNavigationEventSink.onEvent(MainNavigationEvents.GoToDetail(MainDetailRoute.Chats.MessageDetails(recipientId, MessageId(messageRecord.id))))
+        ConversationDialogs.displayMessageCouldNotBeSentDialog(requireContext(), messageRecord)
       }
     }
 
@@ -5097,7 +5075,6 @@ class ConversationFragment :
         ReactionAction.COPY -> handleCopyMessage(conversationMessage.multiselectCollection.toSet())
         ReactionAction.MULTISELECT -> handleEnterMultiselect(conversationMessage)
         ReactionAction.PAYMENT_DETAILS -> handleViewPaymentDetails(conversationMessage)
-        ReactionAction.VIEW_INFO -> handleDisplayDetails(conversationMessage)
         ReactionAction.DELETE -> handleDeleteMessages(conversationMessage.multiselectCollection.toSet())
         ReactionAction.END_POLL -> handleEndPoll(conversationMessage.messageRecord.getPoll()?.id)
         ReactionAction.PIN_MESSAGE -> handlePinMessage(conversationMessage)

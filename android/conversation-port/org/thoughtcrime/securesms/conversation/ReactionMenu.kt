@@ -84,10 +84,6 @@ object ReactionMenu {
 
     add(CoreUiR.drawable.symbol_check_circle_24, R.string.conversation_selection__menu_multi_select, ReactionAction.MULTISELECT)
 
-    if (menuState.shouldShowDetailsAction()) {
-      add(CoreUiR.drawable.symbol_info_24, R.string.conversation_selection__menu_message_details, ReactionAction.VIEW_INFO)
-    }
-
     if (menuState.shouldShowPollTerminateAction()) {
       add(R.drawable.symbol_stop_24, R.string.conversation_selection__menu_end_poll, ReactionAction.END_POLL)
     }

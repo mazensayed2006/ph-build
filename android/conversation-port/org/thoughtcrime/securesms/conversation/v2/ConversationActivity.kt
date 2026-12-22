@@ -40,7 +40,6 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
 
   companion object {
     private val TAG = tag(ConversationActivity::class.java)
-    private const val MESSAGE_DETAILS_FRAGMENT_TAG = "MessageDetailsFragment"
   }
 
   private val theme = DynamicNoActionBarTheme()
@@ -179,11 +178,6 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
             .addToBackStack(null)
             .commit()
         }
-      }
-
-      is MainDetailRoute.Chats.MessageDetails -> {
-        // message details was removed on purpose; this app shows one chat and no details sheet
-        Unit
       }
     }
   }

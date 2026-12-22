@@ -69,13 +69,6 @@ sealed interface MainDetailRoute : Parcelable, DetailNavKey {
     val controllerKey: RecipientId
 
     @Serializable
-    data class MessageDetails(val recipientId: RecipientId, val messageId: MessageId) : Chats {
-      @Transient
-      @IgnoredOnParcel
-      override val controllerKey: RecipientId = recipientId
-    }
-
-    @Serializable
     data class ConversationSettings(
       val recipientId: RecipientId
     ) : Chats {
