@@ -108,8 +108,7 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
   }
 
   override fun notifyMessageDeliveryFailed(context: Context, recipient: Recipient, conversationId: ConversationId) {
-    /* A second notification for one event is the thing this app does not do any more. The message
-       itself carries the failed state in the conversation, where a person is already looking. */
+    NotificationFactory.notifyMessageDeliveryFailed(context, recipient, conversationId, visibleThread.get(), visibleBubbleThread)
   }
 
   override fun notifyStoryDeliveryFailed(context: Context, recipient: Recipient, conversationId: ConversationId) {
@@ -209,8 +208,8 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
       Log.i(TAG, "State is empty, cancelling all notifications")
       cancelDelayedNotifications()
       NotificationCancellationHelper.cancelAllMessageNotifications(context, stickyThreads.map { it.value.notificationId }.toSet())
-      /* the one notification this app posts is the summary, and nothing else cancels it: without
-         this line the dot on the launcher would outlive the messages it counted */
+      /* builds before this one posted a summary notification beside the conversation's. Clearing it
+         here means an upgrade does not leave one behind, counting messages nothing else counts. */
       NotificationManagerCompat.from(context).cancel(NotificationIds.MESSAGE_SUMMARY)
       updateBadge(context, 0)
       clearReminderInternal(context)

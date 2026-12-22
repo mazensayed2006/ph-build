@@ -164,19 +164,41 @@ object NotificationFactory {
   ): Set<ConversationId> {
     val threadsThatNewlyAlerted: MutableSet<ConversationId> = mutableSetOf()
 
-    /* One notification for the app, always. A notification per conversation would put as many
-       "Device care" lines in the shade as this account has chats, and every one of them is a line
-       somebody could read over a shoulder. The summary carries the count, the badge and the tap. */
+    /* One conversation, one notification, updated in place: this app is two people and one chat, so
+       a summary beside it would only ever be a second copy. The tap opens the conversation. */
     state.conversations.forEach { conversation ->
-      if (conversation.hasNewNotifications() || alertOverrides.contains(conversation.thread)) {
-        threadsThatNewlyAlerted += conversation.thread
-      }
-    }
+      if (conversation.thread == visibleThread) {
+        if (conversation.hasNewNotifications()) {
+          Log.internal().i(TAG, "Thread is visible, notifying in thread. notificationId: ${conversation.notificationId}")
+          notifyInThread(context, conversation.recipient, lastAudibleNotification)
+        }
+      } else if (notificationConfigurationChanged || conversation.hasNewNotifications() || alertOverrides.contains(conversation.thread) || !conversation.hasSameContent(previousState.getConversation(conversation.thread))) {
+        if (conversation.hasNewNotifications()) {
+          threadsThatNewlyAlerted += conversation.thread
+        }
 
-    try {
-      notifySummary(context = context, state = state)
-    } catch (e: SecurityException) {
-      Log.w(TAG, "Too many pending intents device quirk", e)
+        try {
+          val shouldAlert = shouldAlert(
+            conversation = conversation,
+            lastNotificationTimestamp = lastThreadNotification.getOrDefault(conversation.thread, 0),
+            alertOverride = alertOverrides.contains(conversation.thread)
+          )
+
+          if (shouldAlert) {
+            lastThreadNotification[conversation.thread] = System.currentTimeMillis()
+          }
+
+          notifyForConversation(
+            context = context,
+            conversation = conversation,
+            targetThread = targetThread,
+            defaultBubbleState = defaultBubbleState,
+            shouldAlert = shouldAlert
+          )
+        } catch (e: SecurityException) {
+          Log.w(TAG, "Too many pending intents device quirk", e)
+        }
+      }
     }
 
     return threadsThatNewlyAlerted
