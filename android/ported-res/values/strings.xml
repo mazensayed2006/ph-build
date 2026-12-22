@@ -1331,9 +1331,7 @@
 <string name="RegistrationActivity_support_bottom_sheet_cta_contact_support_substring">Contact Support</string>
 <string name="RegistrationActivity_support_bottom_sheet_cta_troubleshooting_steps_substring">these troubleshooting steps</string>
 <string name="RegistrationActivity_support_bottom_sheet_title">Having trouble registering?</string>
-<string name="RegistrationActivity_the_number_you_specified_s_is_invalid">The number you
-        specified (%s) is invalid.
-    </string>
+<string name="RegistrationActivity_the_number_you_specified_s_is_invalid">The number you specified (%1$s) is invalid.</string>
 <string name="RegistrationActivity_too_many_attempts">Too many attempts</string>
 <string name="RegistrationActivity_unable_to_connect_to_service">Unable to connect to service. Please check network connection and try again.</string>
 <string name="RegistrationActivity_unable_to_request_verification_code">Unable to request a verification code. Please check network connection and try again.</string>
