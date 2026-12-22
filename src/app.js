@@ -1570,8 +1570,6 @@ function applyTheme(){
   const skin = document.documentElement.getAttribute('data-skin');
   const m = document.querySelector('#themeMeta');
   if(m) m.setAttribute('content', t === 'dark' ? (skin === 'funtouch' ? '#08090C' : '#000000') : (skin === 'funtouch' ? '#F1F3F8' : '#F7F7F7'));
-  const tn = document.querySelector('#themeName');
-  if(tn) tn.textContent = t === 'dark' ? L('داكن','Dark') : L('فاتح','Light');
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
 }
 function applyLook(){ applySkin(); applyTheme(); }
