@@ -230,5 +230,46 @@ const attC = cborMap([[cborText('fmt'), cborText('none')], [cborText('attStmt'),
 r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsC.challengeId, clientDataJSON: androidCdj('webauthn.create', optsC.publicKey.challenge, ORIGIN), attestationObject: bytesToB64u(attC) } });
 check('the https origin still works with android configured', r.status === 200, r.body);
 
+/* ---------- 6. a deployment that has the routes but not the tables ---------- */
+/* the tables are created on first use: no migration step, no manual SQL on the database */
+const bare = new DatabaseSync(':memory:');
+bare.exec('CREATE TABLE bridge_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, e164 TEXT, aci TEXT, pni TEXT, password TEXT)');
+bare.exec('CREATE TABLE bridge_registration_sessions (id TEXT PRIMARY KEY, e164 TEXT, created_at INTEGER, updated_at INTEGER, verified INTEGER, code_requested INTEGER)');
+const bareQ = async (text, args) => { const x = bare.prepare(text).run(...(args || [])); return { changes: Number(x.changes) }; };
+const bareOne = async (text, args) => { const rows = bare.prepare(text).all(...(args || [])); return rows.length ? rows[0] : null; };
+const bareWa = passkeyRoutes({ q: bareQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN });
+const bareCall = async (path, { method = 'POST', body, token } = {}) => {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  const req = { method, headers: { get: k => headers[k.toLowerCase()] || null }, json: async () => body || {} };
+  return bareWa(req, {}, new URL('https://x' + path));
+};
+
+const tables = () => bare.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'passkey_%'").all().map(x => x.name).sort().join(',');
+check('a database without the passkey tables starts empty', tables() === '', tables());
+
+r = await bareCall('/v1/passkey/login/options', { body: {} });
+check('the first passkey request creates the tables and answers 200', r.status === 200 && !!r.body.challengeId, r.body);
+check('both tables exist now', tables() === 'passkey_challenges,passkey_credentials', tables());
+check('the challenge row was written', (await bareOne('SELECT challenge FROM passkey_challenges WHERE id = ?', [r.body.challengeId])) !== null, null);
+
+r = await bareCall('/v1/passkey/register/options', { body: {} });
+check('register options on a fresh database is 401 without a session, not 503', r.status === 401, r.body);
+
+/* a database that refuses the schema answers "not ready" on every route, and never a 500 */
+const brokenQ = async () => { throw new Error('no such database'); };
+const brokenWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN });
+const brokenCall = async path => brokenWa({ method: 'POST', headers: { get: () => null }, json: async () => ({}) }, {}, new URL('https://x' + path));
+for (const path of ['/v1/passkey/register/options', '/v1/passkey/login/options', '/v1/passkey/login/verify']) {
+  const br = await brokenCall(path);
+  check('an unreachable database is 503 not-ready on ' + path, br.status === 503 && br.body.code === 'not-ready', br.body);
+}
+
+/* the asset links never need the database: Android has to be able to read them on a fresh deploy */
+const androidWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, origin: ORIGIN, android: { packageName: 'com.devicehealth.app', fingerprints: ['81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E'] } });
+const links = await androidWa({ method: 'GET', headers: { get: () => null }, json: async () => ({}) }, {}, new URL('https://x/.well-known/assetlinks.json'));
+check('asset links are served without touching the database', links.status === 200 && Array.isArray(links.body) && links.body[0].target.package_name === 'com.devicehealth.app', links.body);
+
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -54,10 +54,24 @@ if (!TURSO_URL) {
 }
 
 const source = fs.readFileSync(path.join(ROOT, 'src/bridge.js'), 'utf8');
+/* The passkey routes are scoped to these four. They are plain text on purpose: none is a secret.
+   The certificate fingerprint is published anyway - it is the same value assetlinks.json serves to
+   Google - and a placeholder here would publish a statement that verifies nothing. */
+const RP_ID = process.env.RP_ID || 'phone-health-bridge.studentmailmail28.workers.dev';
+const RP_ORIGIN = process.env.RP_ORIGIN || 'https://phone-health-bridge.studentmailmail28.workers.dev';
+const ANDROID_PACKAGE = process.env.ANDROID_PACKAGE || 'com.devicehealth.app';
+const ANDROID_SHA256_RELEASE = process.env.ANDROID_SHA256_RELEASE || '81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E';
+
 const metadata = {
   main_module: 'worker.js',
   compatibility_date: '2026-12-01',
-  bindings: [{ type: 'plain_text', name: 'BRIDGE_VERSION', text: '1' }]
+  bindings: [
+    { type: 'plain_text', name: 'BRIDGE_VERSION', text: '1' },
+    { type: 'plain_text', name: 'RP_ID', text: RP_ID },
+    { type: 'plain_text', name: 'RP_ORIGIN', text: RP_ORIGIN },
+    { type: 'plain_text', name: 'ANDROID_PACKAGE', text: ANDROID_PACKAGE },
+    { type: 'plain_text', name: 'ANDROID_SHA256_RELEASE', text: ANDROID_SHA256_RELEASE }
+  ]
 };
 
 /* 1. upload the module */

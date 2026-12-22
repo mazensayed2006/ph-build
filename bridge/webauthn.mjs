@@ -200,6 +200,45 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
 
   const RP_HASH = async () => sha256(enc.encode(rpId));
 
+  /* The tables, created on first use. The bridge owns no migration step: a worker that ships these
+     routes creates what it needs once per isolate, and a database that cannot be reached keeps
+     answering "not ready" rather than failing a request with a stack trace. Every statement is
+     IF NOT EXISTS, so a database that already has them is untouched. */
+  const SCHEMA = [
+    `CREATE TABLE IF NOT EXISTS passkey_credentials (
+       credential_id TEXT PRIMARY KEY,
+       user_id       TEXT NOT NULL,
+       public_key    TEXT NOT NULL,
+       alg           INTEGER NOT NULL,
+       sign_count    INTEGER NOT NULL DEFAULT 0,
+       transports    TEXT,
+       aaguid        TEXT,
+       created_at    INTEGER NOT NULL,
+       last_used_at  INTEGER
+     )`,
+    'CREATE INDEX IF NOT EXISTS idx_passkey_user ON passkey_credentials (user_id)',
+    `CREATE TABLE IF NOT EXISTS passkey_challenges (
+       id         TEXT PRIMARY KEY,
+       kind       TEXT NOT NULL,
+       challenge  TEXT NOT NULL,
+       user_id    TEXT,
+       expires_at INTEGER NOT NULL,
+       used       INTEGER NOT NULL DEFAULT 0
+     )`,
+    'CREATE INDEX IF NOT EXISTS idx_passkey_challenge_exp ON passkey_challenges (expires_at)'
+  ];
+
+  /* one attempt per isolate, shared by every request it serves */
+  let schemaReady = null;
+  async function ensureSchema() {
+    if (schemaReady) return schemaReady;
+    schemaReady = (async () => {
+      for (const stmt of SCHEMA) await q(stmt, []);
+      return true;
+    })().catch(() => { schemaReady = null; return false; });
+    return schemaReady;
+  }
+
   async function saveChallenge(kind, userId) {
     const challenge = bytesToB64u(randomBytes(32));
     const id = bytesToB64u(randomBytes(18));
@@ -275,6 +314,16 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
   }
 
   return async function handle(req, env, url) {
+    try {
+      return await route(req, env, url);
+    } catch (e) {
+      /* a deployment that has the routes but not the tables, or a database that is not answering,
+         is "not ready" - never a stack trace, never a 500 with a body */
+      return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+    }
+  };
+
+  async function route(req, env, url) {
     const p = url.pathname;
     const m = req.method;
 
@@ -287,6 +336,10 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android }) {
         : [];
       return json(body);
     }
+
+    /* every route below reads or writes the two tables, so the tables come first */
+    if (!(await ensureSchema())) return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+
     let body = {};
     if (m === 'POST') { try { body = await req.json(); } catch (e) { return json({ error: 'bad request', code: 'bad-request' }, 400); } }
 
