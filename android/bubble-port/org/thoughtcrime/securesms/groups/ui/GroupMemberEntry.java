@@ -37,6 +37,11 @@ public abstract class GroupMemberEntry {
     public FullMember(@NonNull Recipient member, boolean admin, @Nullable MemberLabel label, @Nullable NameColor nameColor) {
       super(member, admin, label, nameColor);
     }
+
+    /** Theirs: a member with no label and no name colour, which is what the group list reads. */
+    public FullMember(@NonNull Recipient member, boolean admin) {
+      this(member, admin, null, null);
+    }
   }
 
   public static final class RequestingMember extends GroupMemberEntry {
@@ -44,6 +49,4 @@ public abstract class GroupMemberEntry {
       super(member, admin, null, null);
     }
   }
-  public static <T> T FullMember(Object... args) { return null; }
-  public static <T> T RequestingMember(Object... args) { return null; }
 }

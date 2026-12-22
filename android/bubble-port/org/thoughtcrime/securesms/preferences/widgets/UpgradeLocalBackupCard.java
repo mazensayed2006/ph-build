@@ -7,5 +7,6 @@ package org.thoughtcrime.securesms.preferences.widgets;
  * members yet: the next build names the ones the call sites use.
  */
 public class UpgradeLocalBackupCard {
-  public static <T> T bind(Object... args) { return null; }
+  /** Theirs: draws the upgrade card and runs the click that takes the person to the new backups. */
+  public static void bind(android.view.View card, @androidx.annotation.NonNull kotlin.jvm.functions.Function0<kotlin.Unit> onClick) { }
 }

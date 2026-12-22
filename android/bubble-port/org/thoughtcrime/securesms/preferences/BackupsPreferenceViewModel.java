@@ -1,14 +1,28 @@
 package org.thoughtcrime.securesms.preferences;
 
+import androidx.annotation.NonNull;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
+
 /**
  * OURS. A stand-in for BackupsPreferenceViewModel, which this tree does not carry.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * Theirs answers whether backups are on, which the settings screen uses to choose the card it shows.
+ * The shape is theirs; nothing is read yet.
  */
-public class BackupsPreferenceViewModel {
+public class BackupsPreferenceViewModel extends ViewModel {
 
-  public Object getBackupsEnabled() { return null; }
+  public @NonNull LiveData<Boolean> getBackupsEnabled() { return null; }
 
-  public Object refreshBackupStatus() { return null; }
+  public void refreshBackupStatus() { }
+
+  /** Theirs: the provider builds this one with no arguments. */
+  public static class Factory implements ViewModelProvider.Factory {
+
+    @Override
+    public @NonNull <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
+      throw new UnsupportedOperationException("the backups screen keeps no view model yet");
+    }
+  }
 }
