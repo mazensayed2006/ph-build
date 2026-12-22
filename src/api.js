@@ -969,10 +969,14 @@ function ensureSchema(env){
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = \'active\'',
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = \'active\'',
     'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
-    'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)'
+    'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)',
+    /* the number a bridge account is created on (docs/bridge-identity-contract.md §3.1). Nullable:
+       an account that never sets it simply cannot create a bridge account, and says so with
+       phone_missing instead of guessing a number. */
+    'ALTER TABLE users ADD COLUMN phone TEXT'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '15') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '16') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -981,7 +985,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '15'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '16'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1214,6 +1218,9 @@ function bridgeLinkJson(row){
 async function bridgeIdentityBody(env, me, link){
   const p = await bridgePeerFor(env, me.id, link.account_id);
   return {ok: true,
+    /* this worker never creates an account (that needs the bridge's own store); the field is here
+       so the body is identical whichever worker answers */
+    created: false,
     link: bridgeLinkJson(link),
     app: {id: me.id, username: me.username},
     account: {aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1},
@@ -1708,10 +1715,25 @@ async function api(req, env, url, ctx){
     const peer = await peerRowAdmin(env, me, 'id, username, display_name, avatar_key');
     const mineRow = await db(env).prepare('SELECT avatar_key FROM users WHERE id = ?').bind(me.id).first();
     const pinRow = await db(env).prepare('SELECT pin_hash FROM users WHERE id = ?').bind(me.id).first();
+    const phoneRow = await db(env).prepare('SELECT phone FROM users WHERE id = ?').bind(me.id).first();
     return j({user: {id: me.id, username: me.username, displayName: me.displayName, isOwner: await isOwner(env, me)},
       hasPin: !!(pinRow && pinRow.pin_hash),
       avatar: (mineRow && mineRow.avatar_key) || null,
+      /* the number a bridge account would be created on (docs/bridge-identity-contract.md §3.1):
+         null until the phone sets it, and never derived from anything else */
+      phone: (phoneRow && phoneRow.phone) || null,
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
+  }
+
+  /* the number the bridge account is created on. The phone that owns the account sets it; the
+     creation path reads it and nothing else. Additive: no existing route changes. */
+  if(p === '/api/account/phone' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const e164 = String(b.e164 || b.phone || '').trim();
+    if(!/^\+[1-9]\d{6,14}$/.test(e164)) return j({error: 'رقم غير صالح'}, 400);
+    await db(env).prepare('UPDATE users SET phone = ? WHERE id = ?').bind(e164, me.id).run();
+    return j({ok: true, phone: e164});
   }
 
   if(p === '/api/bridge/identity' && (m === 'GET' || m === 'DELETE')){

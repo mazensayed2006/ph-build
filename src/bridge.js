@@ -347,6 +347,11 @@ async function registration(req, env) {
 
   let acc = await one(env, 'SELECT * FROM bridge_accounts WHERE e164 = ?', [e164]);
   const reregistration = !!acc;
+  /* the credential the link was proven with is the password on the row: a registration that sends
+     the same one is the same owner finishing its setup (an account this server just created has no
+     device row and no identity keys until this call), so the link survives. A registration that
+     replaces the password invalidates the proof, and the link is revoked below. */
+  const sameCredential = acc ? eqStr(String(acc.password), password) : false;
   if (!acc) {
     const aci = crypto.randomUUID();
     const pni = crypto.randomUUID();
@@ -367,7 +372,7 @@ async function registration(req, env) {
   /* a re-registration replaces the password the link was proven with, so the link it invalidates
      is revoked rather than left standing: the new client has to prove itself again with its app
      session. Nothing is deleted; the account keeps its keys, devices and envelopes. */
-  if (reregistration) {
+  if (reregistration && !sameCredential) {
     try {
       await ensureLinks(env);
       await q(env, "UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE account_id = ? AND state = 'active'", [now(), 'reregistration', acc.id]);
@@ -638,6 +643,9 @@ async function identityBody(env, user, link) {
   const p = await peerForUser(env, user.id, link.account_id);
   return {
     ok: true,
+    /* false on every read: only the creation path sets it true, and it is the one thing a client
+       needs to tell "I just made this account" from "I am resuming the one I had" */
+    created: false,
     link: linkJson(link),
     app: { id: user.id, username: user.username },
     account: { aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1 },
@@ -647,12 +655,89 @@ async function identityBody(env, user, link) {
 }
 
 /* every error in this section carries a stable `code` next to the human `error`, so a client can
-   branch on the code and never on a sentence. */
-function codeError(code, status, message) {
-  return j({ error: code, code: code, message: message || code }, status);
+   branch on the code and never on a sentence. `extra` adds a machine-readable detail without
+   changing the shape: details is the field a client may read to pick a screen. */
+function codeError(code, status, message, extra) {
+  const body = { error: code, code: code, message: message || code };
+  if (extra) Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
+  return j(body, status);
 }
 
-/* POST /v1/identity/session - link (with proof) or resume (without). Idempotent. */
+function randomHex(n) {
+  const u = new Uint8Array(n);
+  crypto.getRandomValues(u);
+  let s = '';
+  for (let i = 0; i < u.length; i++) s += (u[i] < 16 ? '0' : '') + u[i].toString(16);
+  return s;
+}
+
+/* The creation path: the app session is the identity, so a user with no bridge account gets one,
+   on the number the app account carries. It creates and links in one step, once.
+
+   What it deliberately does NOT do: invent a number (no users.phone -> 404 phone_missing), take
+   over an account that already exists (that one needs its password: 403 password_required), or
+   create a device row (a device row holds the identity keys, and a placeholder there would make
+   every message to this account undecryptable - the client uploads its real keys with
+   POST /v1/registration, which keeps this link when the password is unchanged). */
+async function identityCreate(env, user, password, deviceId) {
+  const phone = await appRow(env, 'SELECT phone FROM users WHERE id = ?', [user.id]);
+  const e164 = phone.ok && phone.row ? String(phone.row.phone || '').trim() : '';
+  if (!isE164(e164)) return codeError('phone_missing', 404, 'this app account has no phone number to register');
+
+  const existing = await one(env, 'SELECT id, e164 FROM bridge_accounts WHERE e164 = ?', [e164]);
+  if (existing) {
+    /* an account is already on this number and it is not linked to this user (a link would have
+       been resumed above). It can only be claimed by proving its password. */
+    return codeError('identity_proof_invalid', 403, 'that number already has a bridge account; link it with its password', { details: 'password_required' });
+  }
+
+  await ensureLinks(env);
+  const minted = !password;
+  const pass = minted ? randomHex(16) : password;
+  const aci = crypto.randomUUID();
+  const pni = crypto.randomUUID();
+  const registrationId = 1 + Math.floor(Math.random() * 16000);
+  const pniRegistrationId = 1 + Math.floor(Math.random() * 16000);
+
+  let acc = null;
+  try {
+    const r = await q(env,
+      'INSERT INTO bridge_accounts (e164, aci, pni, password, registration_id, pni_registration_id, fetches_messages, discoverable, created_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      [e164, aci, pni, pass, registrationId, pniRegistrationId, 1, 1, now(), now()]);
+    acc = await one(env, 'SELECT * FROM bridge_accounts WHERE id = ?', [r.lastId]);
+  } catch (e) {
+    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'that number was just registered; try again');
+    throw e;
+  }
+
+  let linkId = 0;
+  try {
+    const l = await q(env,
+      'INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via, last_verified_at) VALUES (?,?,?,?,?,?,?)',
+      [user.id, acc.id, deviceId, 'active', now(), 'app-session', now()]);
+    linkId = l.lastId;
+  } catch (e) {
+    /* two creations raced: the partial unique index decides, not the read above. The account this
+       request just made stays behind with no link and no device - unreachable, and never deleted,
+       because deleting is not this route's business. */
+    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'this app account is already linked');
+    throw e;
+  }
+  try { await q(env, 'UPDATE bridge_accounts SET user_id = ? WHERE id = ?', [user.id, acc.id]); } catch (e) {}
+
+  const fresh = await activeLinkForUser(env, user.id);
+  const made = fresh || await one(env, `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE l.id = ?`, [linkId]);
+  const out = await identityBody(env, user, made);
+  out.created = true;
+  /* The one time a bridge password leaves this server, and only when the client did not bring its
+     own: the native client authenticates with Basic and the app has to seed it into the store. It
+     is minted here, belongs to the account this session just created, and is never returned again
+     (no read, no resume, no whoami). A client that sends its own password gets nothing back. */
+  if (minted) out.account.password = pass;
+  return j(out);
+}
+
+/* POST /v1/identity/session - resume, link with proof, or create. Idempotent. */
 async function identityLink(req, env) {
   const who = await bearerUser(req, env);
   if (who.state === 'unavailable') return codeError('identity_unavailable', 503, 'the bridge cannot reach the app database');
@@ -666,17 +751,23 @@ async function identityLink(req, env) {
   const e164 = body.e164 === undefined || body.e164 === null ? '' : String(body.e164).trim();
   const password = body.password === undefined || body.password === null ? '' : String(body.password);
   const deviceId = Number(body.deviceId) > 0 ? Math.floor(Number(body.deviceId)) : 1;
-  const hasProof = !!(e164 || password);
-  if (hasProof && (!isE164(e164) || !password)) return codeError('bad_body', 400, 'a proof is e164 and password together');
+  const hasE164 = !!e164;
+  const hasPassword = !!password;
+  if (hasE164 && !isE164(e164)) return codeError('bad_body', 400, 'e164 must be + and 7 to 15 digits');
+  if (hasE164 && !hasPassword) return codeError('bad_body', 400, 'a proof is e164 and password together');
+  /* two different things a password can be here: half of a proof (with an e164, for an account that
+     already exists), or the credential a client brings for the account it is asking this server to
+     create. The second one never needs an e164 - the number comes from the app account. */
+  const hasProof = hasE164 && hasPassword;
 
   const active = await activeLinkForUser(env, user.id);
   if (active) {
-    if (!hasProof) {
+    if (!hasPassword) {
       await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
       const fresh = await activeLinkForUser(env, user.id);
       return j(await identityBody(env, user, fresh || active));
     }
-    if (String(active.e164) !== e164) return codeError('identity_account_mismatch', 409, 'this app account is linked to a different bridge account');
+    if (hasE164 && String(active.e164) !== e164) return codeError('identity_account_mismatch', 409, 'this app account is linked to a different bridge account');
     const acc = await one(env, 'SELECT id, password FROM bridge_accounts WHERE id = ?', [active.account_id]);
     if (!acc || !eqStr(String(acc.password), password)) return codeError('identity_proof_invalid', 403, 'the bridge password does not match that account');
     await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
@@ -685,11 +776,14 @@ async function identityLink(req, env) {
   }
 
   const latest = await latestLinkForUser(env, user.id);
-  if (!hasProof) {
-    return latest
-      ? codeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password')
-      : codeError('identity_not_linked', 409, 'no bridge account is linked to this app account yet');
+  if (!hasPassword) {
+    /* a link existed and was revoked: that is a deliberate act, and only the proof undoes it */
+    if (latest) return codeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password');
+    /* never linked, no proof: the session is the identity, so the account is created here */
+    return await identityCreate(env, user, '', deviceId);
   }
+  /* a password but no number: the client brought its own credential and wants an account made */
+  if (!hasE164) return await identityCreate(env, user, password, deviceId);
 
   const acc = await one(env, 'SELECT * FROM bridge_accounts WHERE e164 = ?', [e164]);
   if (!acc) return codeError('bridge_account_unknown', 404, 'no bridge account for that number');

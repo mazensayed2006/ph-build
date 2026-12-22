@@ -32,8 +32,12 @@ check('two accounts register', alice.status === 200 && bob.status === 200, [alic
 
 let r = await call(worker, h, '/api/bridge/identity');
 check('no session -> 401', r.status === 401, r.data);
+check('and the error is the contract shape, not a bare unauthorized', r.data && r.data.error === 'app_session_invalid'
+  && r.data.code === 'app_session_invalid' && typeof r.data.message === 'string' && r.data.message.length > 0, r.data);
+check('the body has exactly error, code and message', JSON.stringify(Object.keys(r.data).sort()) === '["code","error","message"]', Object.keys(r.data));
 r = await call(worker, h, '/api/bridge/identity', { token: tA });
 check('nothing linked -> 409 identity_not_linked', r.status === 409 && r.data.code === 'identity_not_linked', r.data);
+check('with the same three fields as the bridge', JSON.stringify(Object.keys(r.data).sort()) === '["code","error","message"]' && r.data.message.length > 0, r.data);
 
 /* the bridge worker links both accounts and the app pairs the two people */
 h.sql.exec("INSERT INTO bridge_accounts (id, e164, aci, pni, password, created_at) VALUES (1, '+201005613464', 'aci-a', 'pni-a', 'secret-a', 1)");
@@ -43,9 +47,20 @@ h.sql.exec("INSERT INTO bridge_links (user_id, account_id, device_id, state, cre
 
 r = await call(worker, h, '/api/bridge/identity', { token: tA });
 check('a linked account reads its identity', r.status === 200 && r.data.link.state === 'active' && r.data.account.e164 === '+201005613464', r.data);
+check('and the body says it was not created here', r.data.created === false, r.data.created);
+
 check('the app side is the session user', r.status === 200 && r.data.app.username === 'alice', r.data.app);
 check('the identity carries aci, pni and device', r.data.account.aci === 'aci-a' && r.data.account.pni === 'pni-a' && r.data.account.deviceId === 1, r.data.account);
 check('the peer is not there yet: the app accounts are not paired', r.data.peer === null && r.data.peerState === 'unpaired', r.data);
+/* the number a bridge account would be created on */
+r = await call(worker, h, '/api/account/phone', { body: { e164: '+201005613464' } });
+check('setting the number needs a session', r.status === 401, r.data);
+r = await call(worker, h, '/api/account/phone', { token: tA, body: { e164: '0100' } });
+check('a number that is not E164 is refused', r.status === 400, r.data);
+r = await call(worker, h, '/api/account/phone', { token: tA, body: { e164: '+201005613464' } });
+check('a valid number is stored', r.status === 200 && r.data.phone === '+201005613464', r.data);
+r = await call(worker, h, '/api/me', { token: tA });
+check('and the app can read it back', r.data.phone === '+201005613464', r.data.phone);
 
 let pair = await call(worker, h, '/api/manage/peer/pair', { token: tA, body: { confirm: 'PAIR', username: 'bob' } });
 check('the owner pairs the two accounts', pair.status === 200, pair.data);
@@ -62,6 +77,7 @@ check("alice's link is untouched by that", r.status === 200 && r.data.link.state
 check('but her peer is gone with bob\'s link, not guessed', r.data.peer === null && r.data.peerState === 'peer_not_linked', r.data);
 r = await call(worker, h, '/api/bridge/identity', { token: tB });
 check('bob is told his link was revoked', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
+check('and that error is the contract shape too', r.data.error === 'identity_link_revoked' && r.data.message.length > 0, r.data);
 
 const rowsBefore = h.sql.prepare('SELECT count(*) AS n FROM bridge_links').get().n;
 r = await call(worker, h, '/api/bridge/identity', { method: 'DELETE', token: tB });
@@ -71,6 +87,16 @@ check('the revoked row is still there', h.sql.prepare('SELECT count(*) AS n FROM
 /* the peer of the account that is still linked is now nobody, not a guess */
 r = await call(worker, h, '/api/bridge/identity', { token: tA });
 check('a revoked peer stops resolving on the other side too', r.status === 200 && r.data.peer === null && r.data.peerState === 'peer_not_linked', r.data);
+
+/* a store that refuses the read is identity_unavailable, not identity_not_linked: the two mean
+   different things and a client branches on the code. Dropped here, last, because the worker's
+   schema bootstrap is cached after the first request. */
+h.sql.exec('DROP TABLE bridge_links');
+r = await call(worker, h, '/api/bridge/identity', { token: tA });
+check('an unreachable bridge store -> 503 identity_unavailable', r.status === 503 && r.data.code === 'identity_unavailable', r.data);
+check('and it is not reported as "nothing linked"', r.data.code !== 'identity_not_linked', r.data);
+r = await call(worker, h, '/api/bridge/identity', { method: 'DELETE', token: tA });
+check('DELETE says the same thing rather than revoking nothing', r.status === 503 && r.data.code === 'identity_unavailable', r.data);
 
 /* no password ever leaves this route */
 const bodies = [r.text, alice.text, bob.text].join('\n');
