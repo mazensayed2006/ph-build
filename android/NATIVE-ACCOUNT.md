@@ -21,6 +21,24 @@ and no navigation points at it. Nothing here runs today.
 Removed: About, Badges, the QR/link row and its tooltip. The username footer uses the no-link
 sentence only, because the QR row is gone.
 
+
+## Who sees what
+
+The login response carries no role (`/api/login` returns `{token, user:{id, username, displayName}}`),
+so the screen asks the worker on open: `GET /api/manage/peer` answers **200** for the owner and
+**403** ("this setting is for the owner only") for the other side.
+
+| row | owner | other side |
+| --- | --- | --- |
+| avatar + Edit photo | yes | yes |
+| Profile name | editable | editable |
+| Username | editable | visible, not tappable |
+| Change password | yes | hidden |
+| footers | yes | yes |
+
+This is not just a hidden row: `/api/account/username` and `/api/password` are owner-only on the
+server and answer 403 to anyone else.
+
 ## Where every number comes from
 
 | value | source |
