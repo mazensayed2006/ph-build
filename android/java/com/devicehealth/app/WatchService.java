@@ -290,8 +290,7 @@ public class WatchService extends Service {
                     .setContentText(HealthLine.summary(ctx))
                     .setAutoCancel(true)
                     .setContentIntent(pi)
-                    .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */
-                    .setNumber(count);
+                    .setOnlyAlertOnce(count > 1);        /* only the first one buzzes */
             if (count > 1) {
                 try { b.setSubText(ctx.getString(R.string.device_health_new_alerts, count)); } catch (Exception e) {}
             }
