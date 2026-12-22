@@ -714,3 +714,35 @@ that timed out. Nothing was wrong with the code; the work tree was damaged.
 **2** with "CANNOT CHECK", which is a different verdict from 1 ("found problems"). A guard that cannot
 read the tree has no opinion, and a number it prints in that state is an artifact. Run `check-all.sh`
 in the codespace before every build; a slice box's numbers are not evidence.
+
+## What the app says outside its own screens (2026-12-22)
+
+The disguise is only as good as the system's notification settings, because that screen lists every
+channel the app created, by name. This tree created seventeen, every one of them named like a
+messenger: Messages, Calls, Failures, Voice Notes, Additional message notifications, Call alerts.
+
+Three now: `device_alerts`, `device_service`, `device_backup`, in a group called Device. The old
+constants survive as aliases - each one resolves to one of the three - so the thirty-one call sites
+did not change and no `notify()` can land on a channel that was never created. On API 26+ that
+notification is dropped with no trace, which is why `check-notification-channels.py` refuses it and
+`check-all.sh` runs that guard before every push. Every legacy id, including the two `WatchService`
+used to own, is deleted on start.
+
+`setNumber` is gone from every builder: the launcher badge is a dot. The one notification the app
+posts is the conversation's, on its stable id (`THREAD + threadId`), and it says the numbers the
+health screen is showing - `HealthLine` reads what `renderHealth` wrote, and falls back to
+`ACTION_BATTERY_CHANGED` before the page has painted. Its tap opens `MainActivity` on the health
+screen, never the conversation.
+
+A megaphone is a Signal feature by definition, and `MegaphoneRepository.getNextMegaphone` returns
+nothing. The plumbing stays because the home navigation holds its StateFlow: deleting it without a
+compiler to check the result is how a screen goes missing at runtime.
+
+## A broken Java class is reported as an inaccessible supertype
+
+`NotInCallConstraint` never implemented `applyToJobInfo`, which `Constraint` declares abstract. The
+Java class did not compile, and Kotlin reported six errors in three other directories as
+"Cannot access 'Constraint' which is a supertype of 'NotInCallConstraint'. Check your module
+classpath for missing or conflicting dependencies." The class was in the tree, in `srcDirs`, tracked
+and not hidden - the message reads like a classpath problem and is not one. When a Java class fails
+to compile, read the Java class.
