@@ -2,9 +2,9 @@
    A. several messages lose the same session at once -> all of them come back on ONE new session
    B. the answering phone still holds a session, the other side started a new one -> the message
       that carries the new session's ephemeral key starts it here, no re-send needed */
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const R = require('../src/ratchet.js');
+/* loaded the way the page loads it: the module publishes itself on globalThis.PHRatchet */
+await import(new URL('../src/ratchet.js', import.meta.url));
+const R = globalThis.PHRatchet;
 let fails = 0;
 const ok = (c, n) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if(!c) fails++; };
 

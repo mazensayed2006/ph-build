@@ -1,7 +1,9 @@
-import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
-const require = createRequire(import.meta.url);
-const R = require('/downloads/phone-health/src/ratchet.js');
+/* package.json says "type": "module", so the ratchet is loaded the way the page loads it: as a
+   module that publishes itself on globalThis.PHRatchet. require() would hand back an empty
+   namespace, which is what made this file look like it was missing its functions. */
+await import(new URL('../src/ratchet.js', import.meta.url));
+const R = globalThis.PHRatchet;
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if(cond){ pass++; console.log('ok   ' + name); } else { fail++; console.log('FAIL ' + name + (extra ? ' :: ' + extra : '')); } };
 const hex = u => Buffer.from(u).toString('hex');
