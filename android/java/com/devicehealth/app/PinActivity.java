@@ -21,6 +21,7 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -103,15 +104,15 @@ public class PinActivity extends Activity {
         dark = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        /* the app's own palette: the green accent, the same light and dark surfaces */
-        cBg = dark ? 0xFF000000 : 0xFFF7F7F7;
-        cCard = dark ? 0xFF242424 : 0xFFFFFFFF;
-        cText = dark ? 0xFFF2F2F2 : 0xFF14161A;
-        cMuted = dark ? 0x99FFFFFF : 0x9914161A;
-        cTrack = dark ? 0xFF2D2D2D : 0xFFEFEFEF;
-        cAccent = 0xFF03CF78;
-        cOnAccent = 0xFF04291B;          /* dark ink on the green: it reads, white on green does not */
-        cRed = dark ? 0xFFFF6B5E : 0xFFE94634;
+        /* their theme, read from the app's own resources: light and night both resolve */
+        cBg = getResources().getColor(R.color.signal_colorSurface, getTheme());
+        cCard = getResources().getColor(R.color.signal_colorSurface2, getTheme());
+        cText = getResources().getColor(R.color.signal_colorOnSurface, getTheme());
+        cMuted = getResources().getColor(R.color.signal_colorOnSurfaceVariant, getTheme());
+        cTrack = getResources().getColor(R.color.signal_colorSurfaceVariant, getTheme());
+        cAccent = getResources().getColor(R.color.signal_colorPrimary, getTheme());
+        cOnAccent = getResources().getColor(R.color.signal_colorSurface, getTheme());
+        cRed = getResources().getColor(R.color.signal_colorError, getTheme());
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -123,11 +124,10 @@ public class PinActivity extends Activity {
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(14), dp(14), dp(18), dp(8));
 
-        TextView back = new TextView(this);
-        back.setText("\u2039");
-        back.setTextSize(26);
-        back.setTextColor(cText);
-        back.setGravity(Gravity.CENTER);
+        ImageView back = new ImageView(this);
+        back.setImageResource(R.drawable.symbol_arrow_start_24);
+        back.setColorFilter(cText);
+        back.setContentDescription(getString(R.string.native_pin_back));
         back.setLayoutParams(new LinearLayout.LayoutParams(dp(44), dp(44)));
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
@@ -354,6 +354,9 @@ public class PinActivity extends Activity {
                 btn.setTextSize(26);
                 btn.setGravity(Gravity.CENTER);
                 if ("ok".equals(k)) {
+                    btn.setText("");
+                    btn.setCompoundDrawablesWithIntrinsicBounds(R.drawable.symbol_check_24, 0, 0, 0);
+                    btn.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(cOnAccent));
                     btn.setTextColor(cOnAccent);
                     btn.setBackground(round(cAccent, dp(999)));
                 } else if ("del".equals(k)) {
