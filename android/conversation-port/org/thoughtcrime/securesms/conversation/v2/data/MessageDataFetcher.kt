@@ -20,7 +20,6 @@ import org.thoughtcrime.securesms.database.model.MmsMessageRecord
 import org.thoughtcrime.securesms.database.model.ReactionRecord
 import org.thoughtcrime.securesms.database.model.withAttachments
 import org.thoughtcrime.securesms.database.model.withCall
-import org.thoughtcrime.securesms.database.model.withPayment
 import org.thoughtcrime.securesms.database.model.withPoll
 import org.thoughtcrime.securesms.database.model.withReactions
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -199,10 +198,6 @@ object MessageDataFetcher {
 
     output = data.attachments[id]?.let {
       output.withAttachments(it)
-    } ?: output
-
-    output = data.payments[id]?.let {
-      output.withPayment(it)
     } ?: output
 
     output = data.calls[id]?.let {

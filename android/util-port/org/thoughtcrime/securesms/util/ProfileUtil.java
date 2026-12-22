@@ -31,9 +31,6 @@ import org.thoughtcrime.securesms.jobs.RefreshAttributesJob;
 import org.thoughtcrime.securesms.jobs.RefreshOwnProfileJob;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.net.SignalNetwork;
-import org.thoughtcrime.securesms.payments.MobileCoinPublicAddress;
-import org.thoughtcrime.securesms.payments.MobileCoinPublicAddressProfileUtil;
-import org.thoughtcrime.securesms.payments.PaymentsAddressException;
 import org.thoughtcrime.securesms.profiles.AvatarHelper;
 import org.thoughtcrime.securesms.profiles.ProfileAvatarUrl;
 import org.thoughtcrime.securesms.profiles.ProfileName;
@@ -52,8 +49,8 @@ import org.signal.core.models.ServiceId;
 import org.whispersystems.signalservice.api.push.SignalServiceAddress;
 import org.whispersystems.signalservice.api.services.ProfileService;
 import org.whispersystems.signalservice.api.util.StreamDetails;
-import org.whispersystems.signalservice.internal.ServiceResponse;
 import org.whispersystems.signalservice.internal.push.PaymentAddress;
+import org.whispersystems.signalservice.internal.ServiceResponse;
 
 import java.io.IOException;
 import java.util.List;
@@ -197,54 +194,7 @@ public final class ProfileUtil {
     return profileCipher.decryptBoolean(Base64.decode(encryptedBooleanBase64));
   }
 
-  @WorkerThread
-  public static @NonNull MobileCoinPublicAddress getAddressForRecipient(@NonNull Recipient recipient)
-      throws IOException, PaymentsAddressException
-  {
-    ProfileKey profileKey;
-    try {
-      profileKey = getProfileKey(recipient);
-    } catch (IOException e) {
-      Log.w(TAG, "Profile key not available for " + recipient.getId());
-      throw new PaymentsAddressException(PaymentsAddressException.Code.NO_PROFILE_KEY);
-    }
-    ProfileAndCredential profileAndCredential     = ProfileUtil.retrieveProfileSync(AppDependencies.getApplication(), recipient, SignalServiceProfile.RequestType.PROFILE);
-    SignalServiceProfile profile                  = profileAndCredential.getProfile();
-    byte[]               encryptedPaymentsAddress = profile.getPaymentAddress();
-
-    if (encryptedPaymentsAddress == null) {
-      Log.w(TAG, "Payments not enabled for " + recipient.getId());
-      throw new PaymentsAddressException(PaymentsAddressException.Code.NOT_ENABLED);
-    }
-
-    try {
-      IdentityKey remoteIdentityKey = new IdentityKey(Base64.decode(profileAndCredential.getProfile().getIdentityKey()), 0);
-      IdentityKey localIdentityKey  = getLocalIdentityKey(recipient);
-
-      if (localIdentityKey != null && !localIdentityKey.equals(remoteIdentityKey)) {
-        Log.w(TAG, "Server-provided identity key does not match locally-stored identity key for " + recipient.getId());
-        throw new PaymentsAddressException(PaymentsAddressException.Code.IDENTITY_MISMATCH);
-      }
-
-      ProfileCipher           profileCipher           = new ProfileCipher(profileKey);
-      byte[]                  decrypted               = profileCipher.decryptWithLength(encryptedPaymentsAddress);
-      PaymentAddress          paymentAddress          = PaymentAddress.ADAPTER.decode(decrypted);
-      byte[]                  bytes                   = MobileCoinPublicAddressProfileUtil.verifyPaymentsAddress(paymentAddress, localIdentityKey != null ? localIdentityKey : remoteIdentityKey);
-      MobileCoinPublicAddress mobileCoinPublicAddress = MobileCoinPublicAddress.fromBytes(bytes);
-
-      if (mobileCoinPublicAddress == null) {
-        throw new PaymentsAddressException(PaymentsAddressException.Code.INVALID_ADDRESS);
-      }
-
-      return mobileCoinPublicAddress;
-    } catch (InvalidCiphertextException | IOException e) {
-      Log.w(TAG, "Could not decrypt payments address, ProfileKey may be outdated for " + recipient.getId(), e);
-      throw new PaymentsAddressException(PaymentsAddressException.Code.COULD_NOT_DECRYPT);
-    } catch (InvalidKeyException e) {
-      Log.w(TAG, "Could not verify payments address due to bad identity key " + recipient.getId(), e);
-      throw new PaymentsAddressException(PaymentsAddressException.Code.INVALID_ADDRESS_SIGNATURE);
-    }
-  }
+  /* Addresses for sending money went with the wallet: this app has no payments. */
 
   private static @Nullable IdentityKey getLocalIdentityKey(@NonNull Recipient recipient) {
     if (!recipient.getHasServiceId()) {
@@ -283,7 +233,7 @@ public final class ProfileUtil {
     uploadProfile(Recipient.self().getProfileName(),
                   Optional.ofNullable(Recipient.self().getAbout()).orElse(""),
                   Optional.ofNullable(Recipient.self().getAboutEmoji()).orElse(""),
-                  getSelfPaymentsAddressProtobuf(),
+                  null,
                   AvatarUploadParams.unchanged(AvatarHelper.hasAvatar(context, Recipient.self().getId())),
                   badges);
   }
@@ -299,7 +249,7 @@ public final class ProfileUtil {
       uploadProfile(profileName,
                     Optional.ofNullable(Recipient.self().getAbout()).orElse(""),
                     Optional.ofNullable(Recipient.self().getAboutEmoji()).orElse(""),
-                    getSelfPaymentsAddressProtobuf(),
+                    null,
                     AvatarUploadParams.unchanged(AvatarHelper.hasAvatar(context, Recipient.self().getId())),
                     Recipient.self().getBadges());
     }
@@ -316,7 +266,7 @@ public final class ProfileUtil {
       uploadProfile(Recipient.self().getProfileName(),
                     about,
                     emoji,
-                    getSelfPaymentsAddressProtobuf(),
+                    null,
                     AvatarUploadParams.unchanged(AvatarHelper.hasAvatar(context, Recipient.self().getId())),
                     Recipient.self().getBadges());
     }
@@ -342,7 +292,7 @@ public final class ProfileUtil {
     uploadProfile(Recipient.self().getProfileName(),
                   Optional.ofNullable(Recipient.self().getAbout()).orElse(""),
                   Optional.ofNullable(Recipient.self().getAboutEmoji()).orElse(""),
-                  getSelfPaymentsAddressProtobuf(),
+                  null,
                   AvatarUploadParams.forAvatar(avatar),
                   Recipient.self().getBadges());
   }
@@ -427,19 +377,6 @@ public final class ProfileUtil {
       SignalDatabase.recipients().setProfileAvatar(Recipient.self().getId(), ProfileAvatarUrl.fromPath(avatarPath), false);
     }
     AppDependencies.getJobManager().add(new RefreshOwnProfileJob());
-  }
-
-  public static @Nullable PaymentAddress getSelfPaymentsAddressProtobuf() {
-    if (!SignalStore.payments().mobileCoinPaymentsEnabled()) {
-      return null;
-    } else {
-      IdentityKeyPair         identityKeyPair = SignalStore.account().getAciIdentityKey();
-      MobileCoinPublicAddress publicAddress   = AppDependencies.getPayments()
-                                                               .getWallet()
-                                                               .getMobileCoinPublicAddress();
-
-      return MobileCoinPublicAddressProfileUtil.signPaymentsAddress(publicAddress.serialize(), identityKeyPair);
-    }
   }
 
   private static @NonNull SignalServiceAddress toSignalServiceAddress(@NonNull Context context, @NonNull Recipient recipient) throws IOException {
