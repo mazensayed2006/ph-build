@@ -22,8 +22,10 @@ VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',
 GENERATED = ('action_',)  # the navigation plugin writes these ids at build time
 
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr', 'styleable']}
-name_re = re.compile(r'<(string|plurals|color|dimen|style|integer|bool|string-array|integer-array|array|item|attr)\b[^>]*\bname="([^"]+)"')
+name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
+sty_block_re = re.compile(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', re.S)
+sty_attr_re = re.compile(r'<attr\s+name="([^"]+)"')
 id_use_re = re.compile(r'@\+id/(\w+)')
 
 for base in RES_DIRS:
@@ -33,7 +35,7 @@ for base in RES_DIRS:
         qual = os.path.basename(dp).split('-')[0]
         for fn in fns:
             path = os.path.join(dp, fn)
-            if qual in FILE_TYPES and fn.endswith(('.xml', '.png', '.webp', '.jpg', '.ttf', '.otf', '.json')):
+            if qual == 'raw' or (qual in FILE_TYPES and fn.endswith(('.xml', '.png', '.webp', '.jpg', '.ttf', '.otf', '.json', '.txt', '.html', '.csv', '.pdf', '.mp3', '.ogg', '.wav', '.zip'))):
                 defined[qual].add(fn.rsplit('.', 1)[0])
             if not fn.endswith('.xml'):
                 continue
@@ -72,6 +74,8 @@ for base in SRC:
                 for vtype, name in use_re.findall(line):
                     pool = defined.get(vtype)
                     if pool is None or name.startswith(GENERATED):
+                        continue
+                    if vtype == 'style' and name.replace('_', '.') in pool:
                         continue
                     if name not in pool:
                         bad.append((vtype, name, path, lineno))

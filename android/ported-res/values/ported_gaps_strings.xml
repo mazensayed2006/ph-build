@@ -12,4 +12,5 @@
     <string name="DeprecatedNotificationJob_this_version_has_expired">This version has expired</string>
     <string name="CircularProgressMaterialButton_circularProgressMaterialButton__label">Loading</string>
     <string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body">Your media and messages are backed up daily.</string>
+    <string name="MediaOverviewActivity_Sort_by">Sort by</string>
 </resources>

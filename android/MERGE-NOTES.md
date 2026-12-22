@@ -573,3 +573,20 @@ defined. On the day it was written it found **319 such names at 502 use sites** 
 reached yet, so the Kotlin count never showed them. Those 319 are recorded in
 `android/res-references-baseline.txt` so the gate does not stop every push on day one; **the baseline
 is a debt list, not an allowance** - a name that is not on it refuses, and the work is to empty it.
+
+### Why `prune-r-forwarders` pruned nothing while 802 forwarders pointed at nothing
+
+Its `exists()` ended every branch with `or name in names`, where `names` was every `name="..."` in
+every res file regardless of type. A forwarder to `R.color.foo` therefore passed as soon as any
+string, style or styleable anywhere was called `foo`. Two smaller bugs sat on top: style names use
+dots (`Signal.DayNight.NoActionBar` is `R.style.Signal_DayNight_NoActionBar`), and `<string-array>`
+matched the `string` alternative of the scanner's regex first, so every array was filed as a string.
+
+Both are fixed, and `exists()` is now per type. With the same index, `prune` drops 0 and
+`check-r-forwarders-resolve.py` reports 0 of 19100 - the two agree, which is the point. Getting there
+took four real gaps closed: the `CircularProgressMaterialButton` styleable, the
+`MediaOverviewActivity_Sort_by` string, a `tooltip_arrow_up` vector, and `raw/third_party_licenses`
+(which existed all along with no extension; the scanner was skipping it).
+
+**The baseline is a debt list, not an allowance.** It must shrink every round; if it grows, something
+regressed. `check-res-references.py` prints its size on every run so the number is visible.

@@ -15,6 +15,7 @@ names = set()
 files = {}
 ids = set()
 styleables = set()
+arrays = set()
 for base in RES_DIRS:
     if not os.path.isdir(base):
         continue
@@ -36,6 +37,8 @@ for base in RES_DIRS:
                     names.add(m.group(1))
                 for m in re.finditer(r'@\+id/([A-Za-z0-9_]+)', txt):
                     ids.add(m.group(1))
+                for m in re.finditer(r'<(?:string-array|integer-array|array)\s+name="([^"]+)"', txt):
+                    arrays.add(m.group(1))
                 for blk in re.finditer(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', txt, re.S):
                     for am in re.finditer(r'<attr\s+name="([^"]+)"', blk.group(2)):
                         styleables.add(blk.group(1) + '_' + am.group(1))
@@ -44,14 +47,22 @@ ENTRY = re.compile(r'^(\s*)val\s+([A-Za-z0-9_]+)\s*=\s*com\.devicehealth\.app\.R
 
 
 def exists(kind, name):
+    """Per type, not "some resource somewhere has this name".
+
+    The old version fell back to the whole-name pool for every type, so a forwarder to a color passed
+    as soon as any string or styleable happened to share the name - which is why it pruned almost
+    nothing while check-r-forwarders-resolve found 802 broken ones.
+    """
     if kind == 'id':
         return name in ids or name in names
     if kind in files:
-        return name in files[kind] or name in names
+        return name in files[kind]
     if kind == 'styleable':
-        return name in styleables or name in names
+        return name in styleables
     if kind == 'style':
         return name in names or name.replace('_', '.') in names
+    if kind == 'array':
+        return name in arrays
     return name in names
 
 

@@ -19,4 +19,7 @@
         <attr name="giftMessageView__buttonTextColor" format="color" />
         <attr name="giftMessageView__buttonBackgroundTint" format="color" />
     </declare-styleable>
+    <declare-styleable name="CircularProgressMaterialButton">
+        <attr name="circularProgressMaterialButton__label" format="string" />
+    </declare-styleable>
 </resources>

@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Refuse when a glue R forwarder points at a resource that does not exist.
 
-REPORT ONLY by default; pass --strict to make it exit 1.
-
 glue/*/R.kt forwards names to com.devicehealth.app.R. A forwarder whose target was renamed or never
 defined is a compile error inside the bridge, and a missing forwarder is a compile error at every use
 site. The brand-strip renamed ids (Recipient_signal_call -> Recipient_call) and left several with no
@@ -20,8 +18,10 @@ VALUE_TYPES = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color'
                'id': ('item',)}
 
 defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TYPES) + ['attr', 'styleable']}
-name_re = re.compile(r'<(string|plurals|color|dimen|style|integer|bool|string-array|integer-array|array|item|attr)\b[^>]*\bname="([^"]+)"')
+name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
+sty_block_re = re.compile(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', re.S)
+sty_attr_re = re.compile(r'<attr\s+name="([^"]+)"')
 id_use_re = re.compile(r'@\+id/(\w+)')
 # the navigation plugin generates R.id.action_* from the graphs at build time, so they are never in res
 GENERATED_PREFIXES = ('action_',)
@@ -34,7 +34,7 @@ for base in RES_DIRS:
         for fn in fns:
             path = os.path.join(dp, fn)
             stem = fn.rsplit('.', 1)[0]
-            if qual in FILE_TYPES and fn.endswith(('.xml', '.png', '.webp', '.jpg', '.ttf', '.otf', '.json')):
+            if qual == 'raw' or (qual in FILE_TYPES and fn.endswith(('.xml', '.png', '.webp', '.jpg', '.ttf', '.otf', '.json', '.txt', '.html', '.csv', '.pdf', '.mp3', '.ogg', '.wav', '.zip'))):
                 defined[qual].add(stem)
             if fn.endswith('.xml'):
                 try:
@@ -49,6 +49,9 @@ for base in RES_DIRS:
                         defined['attr'].add(n)
                 for n in styleable_re.findall(text):
                     defined['styleable'].add(n)
+                for sty, blk in sty_block_re.findall(text):
+                    for attr in sty_attr_re.findall(blk):
+                        defined['styleable'].add(f"{sty}_{attr}")
                 for n in id_use_re.findall(text):
                     defined['id'].add(n)
 
@@ -67,6 +70,8 @@ for dp, _, fns in os.walk('glue'):
                 continue
             if name.startswith(GENERATED_PREFIXES):
                 continue
+            if vtype == 'style' and name.replace('_', '.') in pool:
+                continue
             if name not in pool:
                 bad.append((path, vtype, name))
 
@@ -76,7 +81,4 @@ for path, vtype, name in uniq[:60]:
 if len(uniq) > 60:
     print(f"... and {len(uniq) - 60} more")
 print(f"{len(uniq)} forwarder(s) point at nothing, of {total} checked")
-if "--strict" in sys.argv:
-    sys.exit(1 if uniq else 0)
-print("(report only: run with --strict to make this a gate)")
-sys.exit(0)
+sys.exit(1 if uniq else 0)
