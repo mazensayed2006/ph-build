@@ -136,7 +136,7 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
       return
     }
 
-    val identity = runBlocking { BridgeIdentityFlow.resolve(this) }
+    val identity = runBlocking { BridgeIdentityFlow.resolve(this@NativeConversationActivity) }
     val session = (identity as? Identity.Linked)?.session
 
     if (session == null) {

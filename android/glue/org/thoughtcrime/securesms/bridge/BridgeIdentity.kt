@@ -74,7 +74,7 @@ data class IdentitySession(
 ) {
   /** The one condition the conversation may open on: an active link and a peer that is not us. */
   val isOpenable: Boolean
-    get() = link.state == BridgeIdentity.LINK_ACTIVE && peer != null && peerState == BridgeIdentity.PEER_OK
+    get() = link.state == Identity.LINK_ACTIVE && peer != null && peerState == Identity.PEER_OK
 }
 
 /** Everything the identity endpoints can say, in the shapes the caller acts on. */

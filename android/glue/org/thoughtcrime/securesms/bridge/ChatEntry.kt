@@ -138,8 +138,10 @@ object ChatEntry {
 
     try {
       val targets = SignalStoreChatTargets()
-      recipientId = targets.recipientIdFor(peer) ?: targets.insertRecipient(peer)
-      threadId = targets.threadIdFor(recipientId) ?: targets.insertThread(recipientId)
+      /* one local, non-null id: both table calls take a String, not a String? */
+      val row = targets.recipientIdFor(peer) ?: targets.insertRecipient(peer)
+      recipientId = row
+      threadId = targets.threadIdFor(row) ?: targets.insertThread(row)
     } catch (t: Throwable) {
       /* the store may refuse (migrations, no account): the host still opens and says so */
       Log.w(TAG, "Could not resolve the conversation from the store", t)
