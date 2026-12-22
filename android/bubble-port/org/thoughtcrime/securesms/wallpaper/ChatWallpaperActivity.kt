@@ -26,10 +26,12 @@ class ChatWallpaperActivity : NavGraphHostActivity() {
   override fun resolveNavGraphId(): Int = R.navigation.chat_wallpaper
 
   override fun resolveStartBundle(): Bundle {
-    return ChatWallpaperFragmentArgs.Builder()
-      .setRecipientId(intent.getParcelableExtraCompat(EXTRA_RECIPIENT_ID, RecipientId::class.java))
-      .build()
-      .toBundle()
+    // The recipient id travels as a navigation argument called "recipient_id", which both destinations
+    // in chat_wallpaper declare. No safe-args class is generated for this graph's start destination in
+    // this tree, so the bundle is built by hand.
+    return Bundle().apply {
+      putParcelable("recipient_id", intent.getParcelableExtraCompat(EXTRA_RECIPIENT_ID, RecipientId::class.java))
+    }
   }
 
   /** Launches the wallpaper screens for the given chat, or for the global default when the input is null. */
