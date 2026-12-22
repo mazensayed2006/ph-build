@@ -181,36 +181,7 @@ fun AppSettingsScreen(
           }
         }
 
-        item {
-          Rows.TextRow(
-            text = {
-              Text(
-                text = stringResource(R.string.AppSettingsScreen__donate_to_signal),
-                modifier = Modifier.weight(1f)
-              )
-
-              if (state.hasExpiredGiftBadge) {
-                Icon(
-                  painter = painterResource(CoreUiR.drawable.symbol_info_fill_24),
-                  tint = colorResource(CoreUiR.color.signal_accent_primary),
-                  contentDescription = null
-                )
-              }
-            },
-            icon = {
-              Icon(
-                painter = SignalIcons.Heart.painter,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface
-              )
-            },
-            onClick = { onEvent(AppSettingsEvent.DonateClicked) },
-            onLongClick = { onEvent(AppSettingsEvent.DonateLongClicked) },
-            modifier = Modifier
-              .selectionHighlight(selectedRoute is AppSettingsRoute.DonationsRoute)
-              .testTag(AppSettingsTestTags.ROW_DONATE)
-          )
-        }
+        /* The donate row is gone on purpose: this app has no donation program, and the entry named theirs. */
 
         item {
           Dividers.Default()
