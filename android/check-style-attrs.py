@@ -99,6 +99,30 @@ if os.path.exists(BASELINE):
         if line and not line.startswith('#'):
             known.add(line)
 
+# A layout attribute with a namespace that is not android: has to be an attribute we or a library
+# declares. A framework attribute written as app:layout_gravity looks fine and fails in aapt by
+# name only, which is how a dialog layout cost a build round.
+LAYOUT_ATTR = re.compile(r'([a-zA-Z][\w]*):([a-zA-Z_][\w]*)=')
+for res in res_dirs():
+    for dp, _, fns in os.walk(os.path.join(HERE, res)):
+        if os.path.basename(dp).startswith('values') or os.path.basename(dp) == 'navigation':
+            continue
+        for fn in fns:
+            if not fn.endswith('.xml'):
+                continue
+            path = os.path.join(dp, fn)
+            try:
+                text = open(path, encoding='utf-8', errors='ignore').read()
+            except OSError:
+                continue
+            for m in LAYOUT_ATTR.finditer(text):
+                ns, name = m.group(1), m.group(2)
+                if ns in ('android', 'xmlns', 'tools', 'xml'):
+                    continue
+                if name in declared or name in library:
+                    continue
+                missing.append((os.path.relpath(path, HERE), 'layout ' + ns + ':' + name, name))
+
 seen = set()
 for path, style, name in missing:
     if name in seen:

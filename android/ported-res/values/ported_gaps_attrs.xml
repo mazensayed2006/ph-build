@@ -11,6 +11,12 @@
     <attr name="circularProgressIndicatorStyle" format="reference" />
     <attr name="contactCheckboxBackground" format="reference" />
 
+    <declare-styleable name="LabeledEditText">
+        <attr name="labeledEditText_label" format="string" />
+        <attr name="labeledEditText_background" format="color" />
+        <attr name="labeledEditText_textLayout" format="reference" />
+    </declare-styleable>
+
     <attr name="square_height" format="boolean" />
     <attr name="conversationThumbnail_minWidth" format="dimension" />
     <attr name="conversationThumbnail_maxWidth" format="dimension" />
