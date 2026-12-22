@@ -1511,6 +1511,9 @@ html[data-theme="dark"] #scrDash{
   font-family:inherit;font-size:16px;color:var(--m3-on-surface);text-align:start;cursor:pointer;
   position:relative;line-height:1.35}
 .drow:active{background:var(--m3-surface-variant)}
+/* an information row is not a button: no ripple, no hand, nothing to press */
+.drow.static{cursor:default}
+.drow.static:active{background:none}
 .drow + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
   background:var(--m3-surface-variant)}
 .dpeer + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
