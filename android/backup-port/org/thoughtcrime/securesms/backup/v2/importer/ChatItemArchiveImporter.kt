@@ -17,7 +17,6 @@ import org.signal.archive.proto.GroupCall
 import org.signal.archive.proto.IndividualCall
 import org.signal.archive.proto.LinkPreview
 import org.signal.archive.proto.MessageAttachment
-import org.signal.archive.proto.PaymentNotification
 import org.signal.archive.proto.Quote
 import org.signal.archive.proto.Reaction
 import org.signal.archive.proto.SendStatus
@@ -1048,15 +1047,6 @@ class ChatItemArchiveImporter(
     this.put(MessageTable.QUOTE_BODY_RANGES, quote.text?.bodyRanges?.toLocalBodyRanges(includeMentions = true)?.encode())
     this.put(MessageTable.QUOTE_MISSING, missingState.code)
     this.put(MessageTable.QUOTE_GROUP_RECIPIENT_ID, groupRecipientId?.toLong())
-  }
-
-  private fun PaymentNotification.TransactionDetails.Transaction.Status?.toLocalStatus(): State {
-    return when (this) {
-      PaymentNotification.TransactionDetails.Transaction.Status.INITIAL -> State.INITIAL
-      PaymentNotification.TransactionDetails.Transaction.Status.SUBMITTED -> State.SUBMITTED
-      PaymentNotification.TransactionDetails.Transaction.Status.SUCCESSFUL -> State.SUCCESSFUL
-      else -> State.INITIAL
-    }
   }
 
   private fun Quote.Type.toLocalQuoteType(): Int {
