@@ -82,16 +82,18 @@ public class SettingsActivity extends Activity {
         dark = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        cBg = dark ? 0xFF000000 : 0xFFF7F7F7;
-        cCard = dark ? 0xFF242424 : 0xFFFFFFFF;
-        cText = dark ? 0xFFF2F2F2 : 0xFF14161A;
-        cMuted = dark ? 0x99FFFFFF : 0x9914161A;
-        cMuted2 = dark ? 0x66FFFFFF : 0x6614161A;
-        cTrack = dark ? 0xFF2D2D2D : 0xFFEDEDED;
-        cLine = dark ? 0xFF393939 : 0xFFEFEFEF;
-        cGreen = 0xFF03CF78;
-        cAmber = dark ? 0xFFFFB454 : 0xFFE9A23B;
-        cAccent = 0xFF03CF78;
+        /* the colours come from res/values and res/values-night: the screen follows the phone's
+           theme, and no hex lives in the code */
+        cBg = getColor(R.color.settings_bg);
+        cCard = getColor(R.color.settings_card);
+        cText = getColor(R.color.settings_text);
+        cMuted = getColor(R.color.settings_muted);
+        cMuted2 = getColor(R.color.settings_muted2);
+        cTrack = getColor(R.color.settings_track);
+        cLine = getColor(R.color.settings_line);
+        cGreen = getColor(R.color.settings_green);
+        cAmber = getColor(R.color.settings_amber);
+        cAccent = getColor(R.color.settings_accent);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -463,7 +465,7 @@ public class SettingsActivity extends Activity {
             float w = getWidth(), h = getHeight(), r = h / 2f;
             p.setColor(on ? cGreen : cTrack);
             cv.drawRoundRect(0, 0, w, h, r, r, p);
-            p.setColor(on ? 0xFF04291B : (dark ? 0xFF8A8A8A : 0xFFFFFFFF));
+            p.setColor(on ? getColor(R.color.settings_knob_on) : getColor(R.color.settings_knob_off));
             float kx = on ? w - r : r;
             cv.drawCircle(kx, r, r * 0.72f, p);
         }

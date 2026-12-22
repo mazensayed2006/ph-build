@@ -40,7 +40,7 @@ interface EditProfileRepository {
     ERROR_IO,
     ERROR_BAD_RECIPIENT
   }
-  public static Object UploadResult;
+  public static Object UploadResult = null;
   public static <T> T canEdit(Object... args) { return null; }
   public static <T> T clearAvatar(Object... args) { return null; }
   public static <T> T deleteUsername(Object... args) { return null; }

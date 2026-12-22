@@ -30,5 +30,5 @@ public class MapView extends FrameLayout {
   public void getMapAsync(OnMapReadyCallback callback) { if (callback != null) callback.onMapReady(null); }
 
   public interface OnMapReadyCallback { void onMapReady(GoogleMap googleMap); }
-  public static Object OnMapReadyCallback;
+  public static Object OnMapReadyCallback = null;
 }

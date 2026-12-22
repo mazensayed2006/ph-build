@@ -61,8 +61,8 @@ public class SubmitDebugLogViewModel extends ViewModel {
       return (T) new SubmitDebugLogViewModel();
     }
   }
-  public static Object Event;
-  public static Object Mode;
+  public static Object Event = null;
+  public static Object Mode = null;
   public static <T> T Factory(Object... args) { return null; }
   public SubmitDebugLogViewModel(Object... args) { }
 }

@@ -10,5 +10,5 @@ public interface BlockedUsersFragment {
 
   interface Listener {
   }
-  public static Object Listener;
+  public static Object Listener = null;
 }

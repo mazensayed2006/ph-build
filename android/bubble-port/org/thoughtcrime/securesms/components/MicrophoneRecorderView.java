@@ -7,5 +7,5 @@ package org.thoughtcrime.securesms.components;
  * members yet: the next build names the ones the call sites use.
  */
 public class MicrophoneRecorderView {
-  public static Object ANIMATION_DURATION;
+  public static Object ANIMATION_DURATION = null;
 }
