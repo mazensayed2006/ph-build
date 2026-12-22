@@ -241,7 +241,6 @@ import org.thoughtcrime.securesms.conversation.ScheduleMessageTimePickerBottomSh
 import org.thoughtcrime.securesms.conversation.ScheduleMessageTimePickerBottomSheet.Companion.showSchedule
 import org.thoughtcrime.securesms.conversation.ScheduledMessagesBottomSheet
 import org.thoughtcrime.securesms.conversation.ScheduledMessagesRepository
-import org.thoughtcrime.securesms.conversation.ShowAdminsBottomSheetDialog
 import org.thoughtcrime.securesms.conversation.clicklisteners.PollVotesFragment
 import org.thoughtcrime.securesms.conversation.colors.ChatColors
 import org.thoughtcrime.securesms.conversation.colors.ColorizerV2
@@ -5338,9 +5337,7 @@ class ConversationFragment :
     }
 
     override fun onShowAdminsBottomSheetDialog() {
-      viewModel.recipientSnapshot?.let { recipient ->
-        ShowAdminsBottomSheetDialog.show(childFragmentManager, recipient.requireGroupId().requireV2())
-      }
+      // Groups are not part of this app, so there are no admins to show.
     }
 
     override fun onAcceptMessageRequestClicked() {

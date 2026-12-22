@@ -6,7 +6,7 @@ package org.thoughtcrime.securesms.profiles.edit;
  * Named by a file that was ported, so it has to exist for the build to get past it. Members are
  * added as the call sites name them; nothing here does any work.
  */
-public class EditSelfProfileRepository {
+public class EditSelfProfileRepository implements org.thoughtcrime.securesms.profiles.edit.EditProfileRepository {
 
   public EditSelfProfileRepository() { }
 

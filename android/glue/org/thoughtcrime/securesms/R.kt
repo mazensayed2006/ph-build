@@ -2097,10 +2097,15 @@ object R {
         val wallpaper_message_decoration_background = com.devicehealth.app.R.drawable.wallpaper_message_decoration_background
     }
     object id {
+        @JvmField
         val reactions_bottom_view_recipient_avatar = com.devicehealth.app.R.id.reactions_bottom_view_recipient_avatar
+        @JvmField
         val reactions_bottom_view_recipient_badge = com.devicehealth.app.R.id.reactions_bottom_view_recipient_badge
+        @JvmField
         val reactions_bottom_view_recipient_emoji = com.devicehealth.app.R.id.reactions_bottom_view_recipient_emoji
+        @JvmField
         val reactions_bottom_view_recipient_name = com.devicehealth.app.R.id.reactions_bottom_view_recipient_name
+        @JvmField
         val reactions_bottom_view_recipient_tap_to_remove_action_text = com.devicehealth.app.R.id.reactions_bottom_view_recipient_tap_to_remove_action_text
         @JvmField
         val application_migration_root = com.devicehealth.app.R.id.application_migration_root
@@ -4618,7 +4623,9 @@ object R {
         val text_entry_exit_duration = com.devicehealth.app.R.integer.text_entry_exit_duration
     }
     object layout {
+        @JvmField
         val reactions_bottom_sheet_dialog_fragment_recipient_item = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recipient_item
+        @JvmField
         val reactions_bottom_sheet_dialog_fragment_recycler = com.devicehealth.app.R.layout.reactions_bottom_sheet_dialog_fragment_recycler
         @JvmField
         val application_migration_activity = com.devicehealth.app.R.layout.application_migration_activity
@@ -5708,10 +5715,15 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        @JvmField
         val ReactionsRecipientAdapter_you = com.devicehealth.app.R.string.ReactionsRecipientAdapter_you
+        @JvmField
         val VoiceNotePlaybackPreparer__failed_to_play_voice_message = com.devicehealth.app.R.string.VoiceNotePlaybackPreparer__failed_to_play_voice_message
+        @JvmField
         val AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information = com.devicehealth.app.R.string.AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information
+        @JvmField
         val AttachmentManager_requires_location_information_in_order_to_attach_a_location = com.devicehealth.app.R.string.AttachmentManager_requires_location_information_in_order_to_attach_a_location
+        @JvmField
         val AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio = com.devicehealth.app.R.string.AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio
         @JvmField
         val FcmFetchManager__battery_check_complete = com.devicehealth.app.R.string.FcmFetchManager__battery_check_complete
@@ -5964,42 +5976,52 @@ object R {
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_continue = com.devicehealth.app.R.string.MessageRequestBottomView_continue
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_continue_your_conversation_with_s_and_share_your_name_and_photo = com.devicehealth.app.R.string.MessageRequestBottomView_continue_your_conversation_with_s_and_share_your_name_and_photo
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_do_you_want_to_join_this_group_you_wont_see_their_messages = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_join_this_group_you_wont_see_their_messages
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_do_you_want_to_let_s_message_you_they_wont_know_youve_seen_their_messages_until_you_accept = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_they_wont_know_youve_seen_their_messages_until_you_accept
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them_SMS = com.devicehealth.app.R.string.MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them_SMS
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_get_updates_and_news_from_s_you_wont_receive_any_updates_until_you_unblock_them = com.devicehealth.app.R.string.MessageRequestBottomView_get_updates_and_news_from_s_you_wont_receive_any_updates_until_you_unblock_them
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_join_this_group_they_wont_know_youve_seen_their_messages_until_you_accept = com.devicehealth.app.R.string.MessageRequestBottomView_join_this_group_they_wont_know_youve_seen_their_messages_until_you_accept
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_unblock_this_group_and_share_your_name_and_photo_with_its_members = com.devicehealth.app.R.string.MessageRequestBottomView_unblock_this_group_and_share_your_name_and_photo_with_its_members
 
         @JvmField
 
+        @JvmField
         val MessageRequestBottomView_upgrade_this_group_to_activate_new_features = com.devicehealth.app.R.string.MessageRequestBottomView_upgrade_this_group_to_activate_new_features
         @JvmField
         val AboutSheet__about = com.devicehealth.app.R.string.AboutSheet__about
