@@ -71,6 +71,7 @@
     <string name="RecipientBottomSheet_s_will_be_able_to_edit_group">"%1$s" will be able to edit this group and its members.</string>
     <string name="VoiceNoteMediaItemFactory__s_to_s">%1$s to %2$s</string>
     <string name="VoiceNoteMediaItemFactory__voice_message">Voice message &#183; %1$s</string>
+    <string name="VoiceNotePlaybackPreparer__failed_to_play_voice_message">Failed to play voice message</string>
     <string name="contact_selection_group_activity__no_contacts">No contacts.</string>
     <string name="conversation_item_sent__delivered_description">Delivered</string>
     <string name="conversation_item_sent__message_read">Message read</string>

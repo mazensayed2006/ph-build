@@ -197,6 +197,11 @@ dependencies {
     implementation 'androidx.media3:media3-ui:1.11.1'
     implementation 'androidx.media3:media3-ui-compose:1.11.1'
 
+    /* the voice note player's notification is a media-style notification: NotificationCompat
+       .MediaStyle lives in androidx.media, and media3-session only pulls that in at runtime, so
+       it has to be named here or VoiceNoteMediaNotificationProvider does not compile. Their pin. */
+    implementation 'androidx.media:media:1.7.0'
+
     /* their camera is Compose over CameraX, and their picker is Compose over Paging: their
        versions, from gradle/libs.versions.toml (compose-bom 2026.09.00, camera 1.6.1, paging 3.4.0) */
     implementation platform('androidx.compose:compose-bom:2026.09.00')

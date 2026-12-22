@@ -59,8 +59,6 @@ org.thoughtcrime.securesms.components.LabeledEditText                 bubble-por
 org.thoughtcrime.securesms.components.MicrophoneRecorderView          bubble-port/org/thoughtcrime/securesms/components/MicrophoneRecorderView.java
 org.thoughtcrime.securesms.components.TypingIndicatorView             bubble-port/org/thoughtcrime/securesms/components/TypingIndicatorView.java
 org.thoughtcrime.securesms.components.mention.MentionRenderer         bubble-port/org/thoughtcrime/securesms/components/mention/MentionRenderer.java
-org.thoughtcrime.securesms.components.voice.VoiceNotePlayer           bubble-port/org/thoughtcrime/securesms/components/voice/VoiceNotePlayer.java
-org.thoughtcrime.securesms.components.voice.VoiceNotePlayerCallback   bubble-port/org/thoughtcrime/securesms/components/voice/VoiceNotePlayerCallback.java
 org.thoughtcrime.securesms.components.webrtc.v2.CallIntent            bubble-port/org/thoughtcrime/securesms/components/webrtc/v2/CallIntent.java
 org.thoughtcrime.securesms.crypto.AsymmetricMasterSecret              bubble-port/org/thoughtcrime/securesms/crypto/AsymmetricMasterSecret.java
 org.thoughtcrime.securesms.giph.model.GiphyPagination                 bubble-port/org/thoughtcrime/securesms/giph/model/GiphyPagination.java

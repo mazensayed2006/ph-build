@@ -24,6 +24,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- OURS: the voice note player is a media3 session service, and media3 asks for this type -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
@@ -174,5 +176,25 @@
         </service>
         <receiver android:name=".WatchdogReceiver" android:exported="false"/>
         <receiver android:name=".DrainReceiver" android:exported="false"/>
+        <!-- OURS: the voice note player is a media3 session. A MediaSessionService the manifest
+             does not name cannot be bound, so the note never plays: this is the entry that turns
+             the ported player into a working one. mediaPlayback is the foreground type media3
+             asks for; the media button receiver is what routes a headset press to the session. -->
+        <service
+            android:name="org.thoughtcrime.securesms.components.voice.VoiceNotePlaybackService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
