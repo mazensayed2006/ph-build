@@ -1220,6 +1220,22 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The health page's "Device scan" button, and the one last-scan value behind it. The native
+           screen is the one that reads the phone, so the page asks for it here; an empty answer
+           means it did not open, and the page keeps its own scan (a browser has no screen to open).
+           "read" answers the value the screen stamps (ScanActivity's, in the store the page's keys
+           are copied into), so the page and the screen cannot show two different times. */
+        @JavascriptInterface
+        public String nativeScan(String action) {
+            if ("read".equals(action)) return ScanActivity.lastScan(MainActivity.this);
+            try {
+                return ScanActivity.start(MainActivity.this) ? "1" : "";
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the scan screen did not start", t);
+                return "";
+            }
+        }
+
         /* OURS: the passkey row on the account screen. The page has painted that row with a software
            key of its own until now (WebCrypto, then POST /api/passkey); a passkey is the Credential
            Manager's, and the routes it talks to live on the bridge, so every call is made here and

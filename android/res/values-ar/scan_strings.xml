@@ -15,6 +15,8 @@
     <string name="scan_row_uptime">مدة التشغيل</string>
     <string name="scan_storage_sub">الإجمالي %1$s جيجا</string>
     <string name="scan_memory_sub">الإجمالي %1$s جيجا · فاضي %2$s جيجا</string>
+    <string name="scan_gb_value">%1$s جيجا</string>
+    <string name="scan_temp_value">%1$s درجة</string>
     <string name="scan_temp_normal">في المعدل الطبيعي</string>
     <string name="scan_temp_high">أعلى من الطبيعي</string>
     <string name="scan_net_speed">%1$d ميجا/ث</string>

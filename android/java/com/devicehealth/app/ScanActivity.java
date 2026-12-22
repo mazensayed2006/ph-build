@@ -2,8 +2,10 @@ package com.devicehealth.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,14 +30,43 @@ import java.util.Locale;
    battery broadcast, the memory info, the data partition, the battery temperature, the network and the
    uptime. A number the phone will not give is shown as a dash, never guessed.
 
-   Nothing calls this activity yet: ENABLED is false and it is not in AndroidManifest.xml. */
+   It is the app's scan screen: the health page's "Device scan" button asks the bridge for it
+   (MainActivity's nativeScan), and the page keeps its own scan for a browser and for a build whose
+   screen will not open. */
 public class ScanActivity extends Activity {
 
-    public static final boolean ENABLED = false;
+    public static final boolean ENABLED = true;
 
-    /* the one preference this screen writes, the same key the web stamps for "last scan" */
-    static final String PREFS = "ph";
+    /* The last-scan value belongs to the app, not to this screen. It lives in the store the page's
+       own keys are copied into (WebSession), because the page feeds that same store through the
+       bridge (src/app.js's NATIVE_KEYS) and the page is what shows the value. One key, one value,
+       two readers: this screen keeps no copy of its own, so the page and the screen cannot disagree
+       about when the phone was last scanned. */
     static final String KEY_LAST = "ph_last_scan";
+
+    /* what the page shows: empty until this phone has been scanned */
+    static String lastScan(Context c) {
+        return WebSession.read(c, KEY_LAST);
+    }
+
+    /* a scan has just been taken: stamp the one value the page reads back */
+    static void stamp(Context c, long ms) {
+        WebSession.write(c, KEY_LAST, String.valueOf(ms));
+    }
+
+    /* true when the screen opened. False when it did not, so the caller can keep the page's own
+       scan instead of leaving a button that does nothing: a browser has no screen to open, and a
+       screen that will not start must not eat the tap. */
+    static boolean start(Activity from) {
+        if (!ENABLED || from == null) return false;
+        try {
+            from.startActivity(new Intent(from, ScanActivity.class));
+            return true;
+        } catch (Throwable t) {
+            Log.e("ScanActivity", "the scan screen did not start", t);
+            return false;
+        }
+    }
 
     private int cBg, cCard, cText, cMuted, cMuted2, cTrack, cLine, cGreen, cBlue, cPurple, cOrange, cAmber;
     private boolean dark;
@@ -173,11 +204,11 @@ public class ScanActivity extends Activity {
                 m.storagePct() < 0 ? "\u2014" : (m.storagePct() + "%"),
                 m.storagePct(), getString(R.string.scan_storage_sub, gb(m.stoTotal)), true);
         addRow(list, R.drawable.ic_nh_memory, cPurple, getString(R.string.scan_row_memory),
-                m.memoryPct() < 0 ? "\u2014" : String.format(Locale.US, "%.1f GB", m.memUsed / 1e9),
+                m.memoryPct() < 0 ? "\u2014" : getString(R.string.scan_gb_value, num(m.memUsed / 1e9)),
                 m.memoryPct(),
                 getString(R.string.scan_memory_sub, gb(m.memTotal), gb(m.memFree)), true);
         addRow(list, R.drawable.ic_nh_temperature, cOrange, getString(R.string.scan_row_temp),
-                m.tempC < 0 ? "\u2014" : String.format(Locale.US, "%.1f\u00b0C", m.tempC),
+                m.tempC < 0 ? "\u2014" : getString(R.string.scan_temp_value, num(m.tempC)),
                 m.tempC < 0 ? 0 : Math.round(m.tempC * 2),     /* 50C fills the bar */
                 getString(m.tempC >= 40f ? R.string.scan_temp_high : R.string.scan_temp_normal), true);
         addRow(list, R.drawable.ic_nh_network, cBlue, getString(R.string.scan_row_net),
@@ -192,8 +223,7 @@ public class ScanActivity extends Activity {
         setContentView(root);
 
         try {
-            getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit().putString(KEY_LAST, String.valueOf(System.currentTimeMillis())).apply();
+            stamp(this, System.currentTimeMillis());
         } catch (Throwable t) {}
     }
 
@@ -228,6 +258,11 @@ public class ScanActivity extends Activity {
         long h = totalMin / 60L;
         long min = totalMin % 60L;
         return getString(R.string.scan_hm, h, min);
+    }
+
+    /* a number the screen prints: one decimal, the same digits in both languages */
+    private String num(double v) {
+        return String.format(Locale.US, "%.1f", v);
     }
 
     private String gb(long bytes) {

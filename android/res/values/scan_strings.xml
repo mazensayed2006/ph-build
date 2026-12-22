@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- OURS: the native device-care screen (ScanActivity). English here, Arabic in values-ar/. -->
 <resources>
-    <string name="scan_title">Device care</string>
+    <string name="scan_title">Device scan</string>
     <string name="scan_in_use">In use</string>
     <string name="scan_left">Left %1$s</string>
     <string name="scan_charging">Charging</string>
@@ -15,6 +15,8 @@
     <string name="scan_row_uptime">Uptime</string>
     <string name="scan_storage_sub">%1$s GB total</string>
     <string name="scan_memory_sub">%1$s GB total · %2$s GB free</string>
+    <string name="scan_gb_value">%1$s GB</string>
+    <string name="scan_temp_value">%1$s°C</string>
     <string name="scan_temp_normal">Within normal range</string>
     <string name="scan_temp_high">Higher than usual</string>
     <string name="scan_net_speed">%1$d Mbps</string>

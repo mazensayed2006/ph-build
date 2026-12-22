@@ -1200,11 +1200,12 @@ function nativeBridge(){
   return null;
 }
 
-/* Three keys a native screen reads: the session token and the two switches. The page still owns
+/* Four keys a native screen reads: the session token, the two switches, and when the phone was
+   last scanned (the native scan screen writes that one, and this page shows it). The page still owns
    them, and they stay in localStorage; a native screen cannot read another context's localStorage,
    so every write goes across the bridge here, in one place, and the app keeps the copy
    (WebSession.java). One hook instead of a call at each of the eight places that write them. */
-const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto'];
+const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan'];
 function nativePrefPush(k, v){
   try { const b = nativeBridge(); if(b && typeof b.pref === 'function') b.pref(k, v == null ? '' : String(v)); } catch(e){}
 }
@@ -1252,6 +1253,9 @@ function healthIssue(h){
   return null;
 }
 function paintHealth(){
+  /* the last-scan line is painted here too: coming back from the native scan screen lands on this
+     function, and the number it left has to be on the page by then */
+  try { renderLastScan(); } catch(e){}
   const h = natHealth();
   const bar = $('#healthBar');
   if(bar){
@@ -1942,7 +1946,12 @@ function fmtWhen(ts){
   catch(e){ return new Date(ts).toLocaleString(); }
 }
 function renderLastScan(){
-  const t = parseInt(localStorage.getItem('ph_last_scan') || '0', 10);
+  /* One value, and the app keeps it: the native scan screen stamps the same key through WebSession,
+     so the page asks for that copy first and falls back to its own only where there is no bridge
+     (a plain browser). Two different last-scan times on one phone is exactly what this avoids. */
+  let t = 0;
+  try { const b = nativeBridge(); if(b && typeof b.nativeScan === 'function') t = parseInt(b.nativeScan('read') || '0', 10) || 0; } catch(e){}
+  if(!t) t = parseInt(localStorage.getItem('ph_last_scan') || '0', 10);
   const el = $('#lastScan');
   if(!el) return;
   el.textContent = t ? L('آخر فحص: ','Last scan: ') + fmtWhen(t) : L('لم يتم الفحص بعد','Not scanned yet');
@@ -2174,7 +2183,15 @@ async function openScan(){
   localStorage.setItem('ph_last_scan', String(Date.now()));
   renderLastScan();
 }
-$('#scanBtn').addEventListener('click', openScan);
+$('#scanBtn').addEventListener('click', () => {
+  /* in the app the scan is the native screen's: it reads the phone instead of sampling it. The
+     page's own scan stays for a browser, and for a build whose screen will not open. */
+  try {
+    const b = nativeBridge();
+    if(b && typeof b.nativeScan === 'function' && b.nativeScan('open')) return;
+  } catch(e){}
+  openScan();
+});
 const sysMore = $('#sysMore');
 if(sysMore) sysMore.addEventListener('click', () => show('settings'));
 const setBack = $('#setBack');
