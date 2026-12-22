@@ -13,6 +13,7 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.getParcelableExtraCompat
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.NavGraphHostActivity
+import org.thoughtcrime.securesms.conversation.colors.ui.ChatColorSelectionFragmentArgs
 
 /**
  * Hosts the chat wallpaper and chat color screens, for a single chat or for the global default.
@@ -26,7 +27,7 @@ class ChatWallpaperActivity : NavGraphHostActivity() {
   override fun resolveNavGraphId(): Int = R.navigation.chat_wallpaper
 
   override fun resolveStartBundle(): Bundle {
-    return ChatWallpaperFragmentArgs.Builder()
+    return ChatColorSelectionFragmentArgs.Builder()
       .setRecipientId(intent.getParcelableExtraCompat(EXTRA_RECIPIENT_ID, RecipientId::class.java))
       .build()
       .toBundle()
