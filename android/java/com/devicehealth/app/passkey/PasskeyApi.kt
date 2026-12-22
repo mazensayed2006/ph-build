@@ -1,0 +1,94 @@
+/* OURS: the four passkey routes, called the way bridge/PASSKEY-API.md describes them.
+
+   The base is the bridge origin from BuildConfig and not the stored `base` the rest of the app uses:
+   a passkey is scoped to the relying party it was created for, and the contract binds that to the
+   bridge. Following a moved worker address here would present a credential to an origin that cannot
+   verify it, so the address stays the one the RP ID names.
+
+   Only `register/options` carries a bearer, and it must: a passkey cannot be created for an account
+   that has not proved itself first. The other three are anonymous by design, the challenge handle
+   being the proof that the options were issued here. */
+package com.devicehealth.app.passkey
+
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+/** A refusal this client can name: the failure, and the server's own code when it sent one. */
+class PasskeyRefusal(
+  val failure: PasskeyFailure,
+  val code: String?,
+  message: String
+) : Exception(message)
+
+class PasskeyApi(
+  private val baseUrl: String,
+  private val client: OkHttpClient = OkHttpClient()
+) {
+
+  companion object {
+    const val REGISTER_OPTIONS = "/v1/passkey/register/options"
+    const val REGISTER_VERIFY = "/v1/passkey/register/verify"
+    const val LOGIN_OPTIONS = "/v1/passkey/login/options"
+    const val LOGIN_VERIFY = "/v1/passkey/login/verify"
+
+    private val JSON = "application/json; charset=utf-8".toMediaType()
+    private val EMPTY = "{}"
+  }
+
+  /** What a provider needs to create a credential for this account. Needs a session. */
+  fun registerOptions(token: String?): PasskeyOptions {
+    if (token.isNullOrBlank()) {
+      throw PasskeyRefusal(PasskeyFailure.NO_SESSION, null, "registering needs a session")
+    }
+    return PasskeyProtocol.parseOptions(post(REGISTER_OPTIONS, EMPTY, token))
+  }
+
+  /** Hands the completed registration back, returning the credential id the server assigned. */
+  fun registerVerify(body: String): String? {
+    return PasskeyProtocol.credentialIdFrom(post(REGISTER_VERIFY, body, null))
+  }
+
+  /** What a provider needs to assert an existing credential. Anonymous. */
+  fun loginOptions(): PasskeyOptions {
+    return PasskeyProtocol.parseOptions(post(LOGIN_OPTIONS, EMPTY, null))
+  }
+
+  /** Hands the completed assertion back, returning the session the app carries afterwards. */
+  fun loginVerify(body: String): String {
+    return PasskeyProtocol.sessionFrom(post(LOGIN_VERIFY, body, null))
+  }
+
+  private fun post(path: String, body: String, token: String?): String {
+    val builder = Request.Builder()
+      .url(baseUrl.trimEnd('/') + path)
+      .header("Accept", "application/json")
+      .header("Content-Type", "application/json")
+      .post(body.toRequestBody(JSON))
+    if (!token.isNullOrBlank()) builder.header("Authorization", "Bearer " + token)
+
+    val response = try {
+      client.newCall(builder.build()).execute()
+    } catch (e: IOException) {
+      throw PasskeyRefusal(PasskeyFailure.NETWORK, null, "the passkey route did not answer")
+    }
+
+    response.use {
+      val text = try {
+        it.body?.string().orEmpty()
+      } catch (e: IOException) {
+        throw PasskeyRefusal(PasskeyFailure.NETWORK, null, "the answer to the passkey route never arrived")
+      }
+      if (!it.isSuccessful) {
+        val code = PasskeyProtocol.refusalCode(text)
+        throw PasskeyRefusal(PasskeyFailure.of(it.code, code), code, "the passkey route refused the call")
+      }
+      if (text.isBlank()) {
+        throw PasskeyRefusal(PasskeyFailure.MALFORMED, null, "the passkey route answered with nothing")
+      }
+      return text
+    }
+  }
+}
