@@ -53,6 +53,8 @@ run python3 "$HERE/check-brand-urls.py"
 run python3 "$HERE/check-conflict-markers.py"
 # an activity that exists and no <activity> names is a button that does nothing
 run python3 "$HERE/check-declared-activities.py"
+# `by` needs an operator import whose name never appears in the file
+run python3 "$HERE/check-delegate-imports.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

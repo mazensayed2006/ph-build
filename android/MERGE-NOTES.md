@@ -892,3 +892,14 @@ Everything else the account screen needs was already here and already theirs: `c
 matches upstream byte for byte, the light palette matches value for value, and the @ icon, the
 person icon, the person-in-a-circle and the abstract avatar 01 are byte-identical vectors.
 `/downloads/signal-assets.md` has the table with every value and the upstream path.
+
+## The import sweep that ate an operator (2026-12-22)
+
+The seven `Unresolved reference 'getValue'` errors on `2eba2cea` were mine, not the branch's.
+`7fb88b1a` pruned "unused" imports by looking for the identifier in the file, and `getValue` is
+never written in a file that uses it: `val state by viewModel.state.collectAsState()` compiles to a
+call to it. Two files in the backups settings lost the import and nothing in the diff looked wrong.
+
+Restored in both, and `check-delegate-imports.py` refuses the next one: any file that delegates with
+`by` from a Compose state holder has to import `getValue`, and any `var ... by` has to import
+`setValue`. An unused-import sweep must not touch either, and this is the guard that says so.
