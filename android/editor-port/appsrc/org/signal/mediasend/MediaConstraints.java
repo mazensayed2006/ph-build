@@ -42,15 +42,15 @@ public interface MediaConstraints {
     return false;
   }
 
-  public boolean canResize(String a0) { return false; }
+  public default boolean canResize(String a0) { return false; }
 
-  public Object getImageCompressionQualitySetting() { return null; }
+  public default Object getImageCompressionQualitySetting() { return null; }
 
-  public Object getImageDimensionTargets() { return null; }
+  public default Object getImageDimensionTargets() { return null; }
 
-  public Object getImageMaxSize() { return null; }
+  public default Object getImageMaxSize() { return null; }
 
-  public Object getVideoTranscodingSettings() { return null; }
+  public default Object getVideoTranscodingSettings() { return null; }
 
-  public boolean isSatisfied(Object a0, Object a1, String a2, long a3) { return false; }
+  public default boolean isSatisfied(Object a0, Object a1, String a2, long a3) { return false; }
 }

@@ -97,5 +97,4 @@ class MessageSender(
     constructor(vararg args: Any?)
   }
 
-  val UploadDependencyGraph: Any? = null
 }
