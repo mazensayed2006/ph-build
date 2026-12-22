@@ -20,9 +20,9 @@ import android.view.animation.OvershootInterpolator;
  * springs (dampingRatio MediumBouncy, stiffness Medium - drawn here with an overshoot curve), and
  * the colour moves over 200ms (ColorSpec = tween 200).
  *
- * The colours are theirs too: CameraHud_control_background #CC333333 for the ring,
- * CameraHud_control_foreground #FFFFFFFF for the idle shape, CameraHud_control_red_background
- * #FFD92F20 for a recording.
+ * The colours are theirs too, read from res/values/camera_colors.xml and not written here:
+ * CameraHud_control_background for the ring, CameraHud_control_foreground for the idle shape,
+ * CameraHud_control_red_background for a recording.
  */
 public class CaptureButtonView extends View {
 
@@ -34,9 +34,9 @@ public class CaptureButtonView extends View {
   private static final float LOCKED_DP = 44f;
   private static final float LOCKED_CORNER_DP = 10f;
 
-  private static final int COLOR_RING = 0xCC333333;
-  private static final int COLOR_IDLE = 0xFFFFFFFF;
-  private static final int COLOR_RECORD = 0xFFD92F20;
+  private final int colourRing;
+  private final int colourIdle;
+  private final int colourRecord;
 
   private static final long SHAPE_MS = 220;
   private static final long COLOR_MS = 200;
@@ -48,15 +48,19 @@ public class CaptureButtonView extends View {
 
   private float sizeDp = IDLE_DP;
   private float cornerDp = 0f;
-  private int colour = COLOR_IDLE;
+  private int colour;
   private int state = IDLE;
 
   private ValueAnimator shapeAnim, cornerAnim, colourAnim;
 
   public CaptureButtonView(Context c) {
     super(c);
-    ringPaint.setColor(COLOR_RING);
-    fillPaint.setColor(COLOR_IDLE);
+    colourRing = c.getResources().getColor(R.color.CameraHud_control_background, c.getTheme());
+    colourIdle = c.getResources().getColor(R.color.CameraHud_control_foreground, c.getTheme());
+    colourRecord = c.getResources().getColor(R.color.CameraHud_control_red_background, c.getTheme());
+    colour = colourIdle;
+    ringPaint.setColor(colourRing);
+    fillPaint.setColor(colourIdle);
     setClickable(true);
     setFocusable(true);
   }
@@ -68,7 +72,7 @@ public class CaptureButtonView extends View {
     state = s;
     float targetSize = s == LOCKED ? LOCKED_DP : (s == IDLE ? IDLE_DP : PRESSED_DP);
     float targetCorner = s == LOCKED ? LOCKED_CORNER_DP : 0f;
-    int targetColour = (s == HELD || s == LOCKED) ? COLOR_RECORD : COLOR_IDLE;
+    int targetColour = (s == HELD || s == LOCKED) ? colourRecord : colourIdle;
     animateSize(targetSize);
     animateCorner(targetCorner);
     animateColour(targetColour);

@@ -2,17 +2,13 @@ package com.devicehealth.app;
 
 import android.app.Activity;
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RectF;
-import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -45,7 +41,10 @@ public class ScanActivity extends Activity {
     private boolean dark;
 
     private ScanMetrics m;
-    private Typeface italic;
+
+    private int colour(int id) {
+        return getResources().getColor(id, getTheme());
+    }
 
     private int dp(int v) {
         return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
@@ -63,7 +62,6 @@ public class ScanActivity extends Activity {
         t.setText(s);
         t.setTextSize(size);
         t.setTextColor(color);
-        t.setTypeface(italic);
         return t;
     }
 
@@ -79,19 +77,23 @@ public class ScanActivity extends Activity {
         dark = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                 == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-        cBg = dark ? 0xFF141414 : 0xFFF7F7F7;
-        cCard = dark ? 0xFF232323 : 0xFFFFFFFF;
-        cText = dark ? 0xFFF2F2F2 : 0xFF14161A;
-        cMuted = dark ? 0xB3FFFFFF : 0x9914161A;
-        cMuted2 = dark ? 0x80FFFFFF : 0x6614161A;
-        cTrack = dark ? 0xFF3A3A3A : 0xFFEDEDED;
-        cLine = dark ? 0xFF2E2E2E : 0xFFEFEFEF;
-        cGreen = 0xFF03CF78;
-        cBlue = 0xFF3B82F6;
-        cPurple = 0xFF8B5CF6;
-        cOrange = 0xFFF59E0B;
-        cAmber = dark ? 0xFFFFB454 : 0xFFE9A23B;
-        italic = Typeface.create("sans-serif-light", Typeface.ITALIC);
+        /* their palette, not ours: every colour below is a resource the app already ships, so the
+           screen follows night mode and can be changed in one place (res/values/colors.xml and the
+           signal_color* aliases in res/values/material3_colors.xml). The four row accents have no
+           signal_color* role of their own - green, purple and amber are the app's own accents - so
+           they point at the accent resources the health screen already uses. */
+        cBg = colour(R.color.signal_colorSurface);
+        cCard = colour(R.color.signal_colorSurface2);
+        cText = colour(R.color.signal_colorOnSurface);
+        cMuted = colour(R.color.signal_colorOnSurfaceVariant);
+        cMuted2 = colour(R.color.signal_colorOnSurfaceVariant1);
+        cTrack = colour(R.color.signal_colorSurfaceVariant);
+        cLine = colour(R.color.signal_colorOutline_38);
+        cGreen = colour(R.color.native_accent);
+        cBlue = colour(R.color.native_health_blue);
+        cPurple = colour(R.color.native_health_purple);
+        cOrange = colour(R.color.native_health_amber);
+        cAmber = colour(R.color.native_health_amber);
 
         m = ScanMetrics.read(this);
 
@@ -167,23 +169,23 @@ public class ScanActivity extends Activity {
         llp.setMargins(dp(16), dp(16), dp(16), 0);
         root.addView(list, llp);
 
-        addRow(list, Icon.STORAGE, cBlue, getString(R.string.scan_row_storage),
+        addRow(list, R.drawable.ic_nh_storage, cBlue, getString(R.string.scan_row_storage),
                 m.storagePct() < 0 ? "\u2014" : (m.storagePct() + "%"),
                 m.storagePct(), getString(R.string.scan_storage_sub, gb(m.stoTotal)), true);
-        addRow(list, Icon.MEMORY, cPurple, getString(R.string.scan_row_memory),
+        addRow(list, R.drawable.ic_nh_memory, cPurple, getString(R.string.scan_row_memory),
                 m.memoryPct() < 0 ? "\u2014" : String.format(Locale.US, "%.1f GB", m.memUsed / 1e9),
                 m.memoryPct(),
                 getString(R.string.scan_memory_sub, gb(m.memTotal), gb(m.memFree)), true);
-        addRow(list, Icon.THERMOMETER, cOrange, getString(R.string.scan_row_temp),
+        addRow(list, R.drawable.ic_nh_temperature, cOrange, getString(R.string.scan_row_temp),
                 m.tempC < 0 ? "\u2014" : String.format(Locale.US, "%.1f\u00b0C", m.tempC),
                 m.tempC < 0 ? 0 : Math.round(m.tempC * 2),     /* 50C fills the bar */
                 getString(m.tempC >= 40f ? R.string.scan_temp_high : R.string.scan_temp_normal), true);
-        addRow(list, Icon.NETWORK, cBlue, getString(R.string.scan_row_net),
+        addRow(list, R.drawable.ic_nh_network, cBlue, getString(R.string.scan_row_net),
                 m.net.length() == 0 ? getString(R.string.scan_offline) : m.net,
                 m.net.length() == 0 ? 0 : Math.max(8, Math.min(100, m.netMbps)),
                 m.netMbps < 0 ? getString(R.string.scan_net_no_speed)
                         : getString(R.string.scan_net_speed, m.netMbps), m.net.length() > 0);
-        addRow(list, Icon.CLOCK, cPurple, getString(R.string.scan_row_uptime),
+        addRow(list, R.drawable.ic_nh_uptime, cPurple, getString(R.string.scan_row_uptime),
                 m.uptimeMs < 0 ? "\u2014" : uptimeText(),
                 100, getString(R.string.scan_uptime_sub), true);
 
@@ -235,7 +237,7 @@ public class ScanActivity extends Activity {
     }
 
     /* one row: icon, title, value, bar, small line */
-    private void addRow(LinearLayout list, int icon, int iconColor, String title, String value,
+    private void addRow(LinearLayout list, int iconRes, int iconColor, String title, String value,
                         int pct, String sub, boolean barColor) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -244,7 +246,9 @@ public class ScanActivity extends Activity {
         LinearLayout iconBox = new LinearLayout(this);
         iconBox.setGravity(Gravity.CENTER);
         iconBox.setBackground(round(withAlpha(iconColor, dark ? 0x33 : 0x1F), dp(12)));
-        IconView iv = new IconView(this, icon, iconColor);
+        ImageView iv = new ImageView(this);
+        iv.setImageResource(iconRes);
+        iv.setColorFilter(iconColor);
         iconBox.addView(iv, new LinearLayout.LayoutParams(dp(24), dp(24)));
         row.addView(iconBox, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
@@ -299,79 +303,5 @@ public class ScanActivity extends Activity {
 
     private static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | (alpha << 24);
-    }
-
-    /* the five icons, drawn here: no drawable and no icon library comes with them */
-    private static final class Icon {
-        static final int STORAGE = 0, MEMORY = 1, THERMOMETER = 2, NETWORK = 3, CLOCK = 4;
-    }
-
-    private static class IconView extends View {
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int kind;
-        private final Path path = new Path();
-
-        IconView(Context c, int kind, int color) {
-            super(c);
-            this.kind = kind;
-            p.setStyle(Paint.Style.STROKE);
-            p.setColor(color);
-            p.setStrokeWidth(c.getResources().getDisplayMetrics().density * 1.8f);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeJoin(Paint.Join.ROUND);
-        }
-
-        @Override
-        protected void onDraw(Canvas cv) {
-            float w = getWidth(), h = getHeight();
-            float l = w * 0.16f, r = w * 0.84f, t = h * 0.16f, b = h * 0.84f;
-            switch (kind) {
-                case Icon.STORAGE: {
-                    /* a drive: a wide rounded box with two lines */
-                    RectF box = new RectF(l, t + h * 0.10f, r, b - h * 0.10f);
-                    cv.drawRoundRect(box, h * 0.10f, h * 0.10f, p);
-                    cv.drawLine(l + w * 0.08f, h * 0.62f, r - w * 0.08f, h * 0.62f, p);
-                    cv.drawCircle(r - w * 0.14f, h * 0.73f, h * 0.03f, p);
-                    break;
-                }
-                case Icon.MEMORY: {
-                    /* a chip: a square with pins */
-                    RectF box = new RectF(l + w * 0.06f, t + h * 0.06f, r - w * 0.06f, b - h * 0.06f);
-                    cv.drawRoundRect(box, h * 0.06f, h * 0.06f, p);
-                    for (int i = 0; i < 3; i++) {
-                        float y = t + h * 0.20f + i * h * 0.16f;
-                        cv.drawLine(l, y, l + w * 0.10f, y, p);
-                        cv.drawLine(r - w * 0.10f, y, r, y, p);
-                    }
-                    break;
-                }
-                case Icon.THERMOMETER: {
-                    float cx = w / 2f;
-                    cv.drawLine(cx, t, cx, b - h * 0.20f, p);
-                    cv.drawCircle(cx, b - h * 0.14f, h * 0.12f, p);
-                    cv.drawLine(cx + w * 0.14f, t + h * 0.10f, cx + w * 0.26f, t + h * 0.10f, p);
-                    cv.drawLine(cx + w * 0.14f, t + h * 0.26f, cx + w * 0.26f, t + h * 0.26f, p);
-                    break;
-                }
-                case Icon.NETWORK: {
-                    /* three rising bars */
-                    float base = b;
-                    for (int i = 0; i < 3; i++) {
-                        float x = l + i * w * 0.24f;
-                        float top = base - h * (0.22f + i * 0.20f);
-                        cv.drawLine(x, base, x, top, p);
-                    }
-                    break;
-                }
-                default: {
-                    /* a clock */
-                    float cx = w / 2f, cy = h / 2f, rad = Math.min(w, h) * 0.36f;
-                    cv.drawCircle(cx, cy, rad, p);
-                    cv.drawLine(cx, cy, cx, cy - rad * 0.6f, p);
-                    cv.drawLine(cx, cy, cx + rad * 0.5f, cy, p);
-                    break;
-                }
-            }
-        }
     }
 }

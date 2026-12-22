@@ -1,15 +1,8 @@
 # colours and typefaces written in code, one line per occurrence.
 # delete a line when its colour moves into res/values/colors.xml.
 java/com/devicehealth/app/CameraActivity.java	root.setBackgroundColor(0xFF000000);
-java/com/devicehealth/app/CaptureButtonView.java	private static final int COLOR_RING = 0xCC333333;
-java/com/devicehealth/app/CaptureButtonView.java	private static final int COLOR_IDLE = 0xFFFFFFFF;
-java/com/devicehealth/app/CaptureButtonView.java	private static final int COLOR_RECORD = 0xFFD92F20;
 java/com/devicehealth/app/ConversationHostActivity.kt	private const val COVER_COLOR = 0xFF0B0F14.toInt()
 java/com/devicehealth/app/EditorActivity.java	return android.graphics.Typeface.DEFAULT;
-java/com/devicehealth/app/MainActivity.java	web.setBackgroundColor(0xFF070B12);
-java/com/devicehealth/app/MainActivity.java	cover.setBackgroundColor(0xFF0B0F14);
-java/com/devicehealth/app/MainActivity.java	cover.setTextColor(0xFF5C6B78);
-java/com/devicehealth/app/MainActivity.java	web.setBackgroundColor(m == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFF000000 : 0xFFF7F7F7);
 java/com/devicehealth/app/MainActivity.java	int sc = android.graphics.Color.parseColor(statusColor);
 java/com/devicehealth/app/MainActivity.java	int nc = android.graphics.Color.parseColor(navColor);
 java/com/devicehealth/app/MediaEditActivity.kt	scheme's onSurface (0xFF1B1B1D, near black) on our black bar. */
@@ -28,14 +21,6 @@ java/com/devicehealth/app/MediaPickerActivity.java	dur.setBackground(round(0x730
 java/com/devicehealth/app/MediaPickerActivity.java	badge.setTextColor(0xFFFFFFFF);
 java/com/devicehealth/app/MediaPickerActivity.java	sg.setColor(0x472C6BED);
 java/com/devicehealth/app/MediaPickerActivity.java	img.setBackgroundColor(0x00000000);
-java/com/devicehealth/app/NativeHealthActivity.java	title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-java/com/devicehealth/app/NativeHealthActivity.java	battPct.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-java/com/devicehealth/app/NativeHealthActivity.java	title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-java/com/devicehealth/app/NativeHealthActivity.java	cover.setBackgroundColor(0x8C000000);
-java/com/devicehealth/app/NativeHealthActivity.java	text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-java/com/devicehealth/app/NativeHealthActivity.java	optSub.setTextColor(0xFFD6D6DA);
-java/com/devicehealth/app/NativeHealthActivity.java	label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-java/com/devicehealth/app/NativeHealthActivity.java	b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
 java/com/devicehealth/app/NativeLoginActivity.java	The look is the app's own, not the page's: the green it uses everywhere (#03CF78), rounded
 java/com/devicehealth/app/NativeLoginActivity.java	int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
 java/com/devicehealth/app/NativeLoginActivity.java	int card = night ? 0xFF111820 : 0xFFFFFFFF;
@@ -72,19 +57,6 @@ java/com/devicehealth/app/NativeSettingsActivity.java	title.setTypeface(Typeface
 java/com/devicehealth/app/NativeSettingsActivity.java	pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
 java/com/devicehealth/app/NativeSettingsActivity.java	fixBox.setBackground(round(night ? 0xFF1A232C : 0xFFF7F9FA, dp(14), dp(1), borderColor));
 java/com/devicehealth/app/PinActivity.java	return (color & 0x00FFFFFF) | (alpha << 24);
-java/com/devicehealth/app/ScanActivity.java	cBg = dark ? 0xFF141414 : 0xFFF7F7F7;
-java/com/devicehealth/app/ScanActivity.java	cCard = dark ? 0xFF232323 : 0xFFFFFFFF;
-java/com/devicehealth/app/ScanActivity.java	cText = dark ? 0xFFF2F2F2 : 0xFF14161A;
-java/com/devicehealth/app/ScanActivity.java	cMuted = dark ? 0xB3FFFFFF : 0x9914161A;
-java/com/devicehealth/app/ScanActivity.java	cMuted2 = dark ? 0x80FFFFFF : 0x6614161A;
-java/com/devicehealth/app/ScanActivity.java	cTrack = dark ? 0xFF3A3A3A : 0xFFEDEDED;
-java/com/devicehealth/app/ScanActivity.java	cLine = dark ? 0xFF2E2E2E : 0xFFEFEFEF;
-java/com/devicehealth/app/ScanActivity.java	cGreen = 0xFF03CF78;
-java/com/devicehealth/app/ScanActivity.java	cBlue = 0xFF3B82F6;
-java/com/devicehealth/app/ScanActivity.java	cPurple = 0xFF8B5CF6;
-java/com/devicehealth/app/ScanActivity.java	cOrange = 0xFFF59E0B;
-java/com/devicehealth/app/ScanActivity.java	cAmber = dark ? 0xFFFFB454 : 0xFFE9A23B;
-java/com/devicehealth/app/ScanActivity.java	italic = Typeface.create("sans-serif-light", Typeface.ITALIC);
 java/com/devicehealth/app/ScanActivity.java	return (color & 0x00FFFFFF) | (alpha << 24);
 java/com/devicehealth/app/VideoEditActivity.java	root.setBackgroundColor(0xFF000000);
 java/com/devicehealth/app/VideoEditActivity.java	playBadge.setColorFilter(0xFFFFFFFF);

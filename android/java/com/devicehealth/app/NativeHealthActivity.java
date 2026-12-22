@@ -327,7 +327,6 @@ public class NativeHealthActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.native_health_title);
         title.setTextSize(20);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(color(R.color.native_health_text));
         TextView more = new TextView(this);
         more.setText("\u22EE");
@@ -360,7 +359,6 @@ public class NativeHealthActivity extends Activity {
         battPct.setText(R.string.native_health_dash);
         battPct.setTextSize(36);
         battPct.setTextColor(color(R.color.native_health_text));
-        battPct.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         battPct.setLetterSpacing(-0.05f);
         battPct.setIncludeFontPadding(false);
         LinearLayout meta = new LinearLayout(this);
@@ -494,7 +492,6 @@ public class NativeHealthActivity extends Activity {
         TextView title = new TextView(this);
         title.setText(R.string.native_health_scan);
         title.setTextSize(18);
-        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(color(R.color.native_health_text));
         TextView pill = new TextView(this);
         pill.setText(R.string.native_health_working);
@@ -577,7 +574,8 @@ public class NativeHealthActivity extends Activity {
 
     private View buildOverlay() {
         FrameLayout cover = new FrameLayout(this);
-        cover.setBackgroundColor(0x8C000000);
+        /* the theme's own scrim, the same black over the screen in both modes */
+        cover.setBackgroundColor(color(R.color.signal_colorTransparentInverse4));
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -590,12 +588,11 @@ public class NativeHealthActivity extends Activity {
         text.setText(R.string.native_health_optimising);
         text.setTextSize(16);
         text.setTextColor(Color.WHITE);
-        text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         text.setGravity(Gravity.CENTER);
         text.setPadding(0, dp(12), 0, 0);
         optSub = new TextView(this);
         optSub.setTextSize(12.5f);
-        optSub.setTextColor(0xFFD6D6DA);
+        optSub.setTextColor(color(R.color.signal_colorOnCustomVariant));
         optSub.setGravity(Gravity.CENTER);
         optSub.setPadding(0, dp(6), 0, 0);
         box.addView(spinner);
@@ -645,7 +642,6 @@ public class NativeHealthActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(labelRes);
         label.setTextSize(15);
-        label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         label.setTextColor(color(R.color.native_health_text));
         row.value = new TextView(this);
         row.value.setText(R.string.native_health_dash);
@@ -712,7 +708,6 @@ public class NativeHealthActivity extends Activity {
         b.setText(labelRes);
         b.setTextSize(16);
         b.setGravity(Gravity.CENTER);
-        b.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         b.setPadding(dp(14), dp(14), dp(14), dp(14));
         if (primary) {
             b.setBackground(rounded(color(R.color.native_health_blue), 99));

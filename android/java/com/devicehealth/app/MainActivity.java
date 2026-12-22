@@ -119,15 +119,16 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         web = new WebView(this);
         web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        web.setBackgroundColor(0xFF070B12);
+        /* the page's own background, night and day (res/values/colors.xml: bg) */
+        web.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
         root.addView(web);
 
         /* a plain cover that sits over the page: if the system ever snapshots this window
            while the app is in the background, the thumbnail is this and never the chat */
         cover = new TextView(this);
         cover.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        cover.setBackgroundColor(0xFF0B0F14);
-        cover.setTextColor(0xFF5C6B78);
+        cover.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
+        cover.setTextColor(getResources().getColor(R.color.signal_colorOnSurfaceVariant, getTheme()));
         cover.setTextSize(16);
         cover.setGravity(android.view.Gravity.CENTER);
         cover.setText("Device Health");
@@ -313,7 +314,7 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(cfg);
         if (web != null) {
             int m = cfg.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-            web.setBackgroundColor(m == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 0xFF000000 : 0xFFF7F7F7);
+            web.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
             web.evaluateJavascript("window.__phTheme && window.__phTheme();", null);
         }
     }
