@@ -1918,11 +1918,400 @@ async function api(req, env, url){
   return j({error: 'not found'}, 404);
 }
 
+/* ---------- recovery envelopes (RECOVERY-DESIGN.md §4) ----------
+ *
+ * A phone that is lost or wiped gets its account back from one sealed blob per (account, purpose,
+ * suite). The blob is opaque here: nothing in this file parses it, opens it, or looks inside the
+ * header. The header is the envelope's own additional data, so the client is what detects a
+ * renamed or moved envelope; the server's job is to hand back the same bytes it was given.
+ *
+ * Where it lives: the KV namespace under `rec/`, like `cfg/` and `idk/`, never the bucket. The blob
+ * is ~400 bytes, it is read once per restore, and it must not follow the media to another backend.
+ *
+ * Auth, two different kinds on purpose (the design's own split):
+ *   - PUT and DELETE are the account acting on its own row: HTTP Basic, the same
+ *     {e164|aci}:{account password} every bridge call uses (src/bridge.js `auth`).
+ *   - GET and the temporary claim happen on a phone that has no password yet: a *verified
+ *     registration session* for that number, sent as `Authorization: Bearer <session id>`
+ *     (a row in bridge_registration_sessions with verified = 1).
+ *
+ * Both account tables live in the same database the bridge writes (same TURSO_URL/TURSO_TOKEN), so
+ * these routes read them directly instead of asking the bridge worker. Nothing here writes to a
+ * bridge table.
+ */
+
+const REC_PURPOSES = [1, 2, 3];        /* SELF, OWNER_ESCROW, TEMP_PROVISION */
+const REC_SUITES = [1, 2, 3, 4];       /* PAPER_CODE, PASSKEY_PRF, TEMP_CODE, OWNER_ESCROW */
+const REC_TEMP_SUITE = 3;
+const REC_TEMP_PURPOSE = 3;
+const REC_MAX_ENVELOPE = 8192;         /* the design's blob is ~400 bytes; this is a ceiling */
+const REC_TEMP_TTL = 60 * 60 * 1000;   /* a temporary code lives an hour */
+const REC_GET_PER_HOUR = 5;
+const REC_MAX_HISTORY = 4 * 1024 * 1024;   /* a compressed snapshot of 2000 messages with attachments measured 499 KB; 4 MB leaves room */
+const REC_HISTORY_KEEP = 2;            /* two snapshots per account, so a torn upload costs nothing */
+
+function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
+function recTempKey(e164){ return 'rec/temp/' + e164; }
+function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
+function recHistKey(aci){ return 'rec/hist/' + aci; }
+
+/* a password compare that does not stop at the first wrong byte */
+function recSameText(a, b){
+  if(typeof a !== 'string' || typeof b !== 'string') return false;
+  if(a.length !== b.length) return false;
+  let diff = 0;
+  for(let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/* the account behind a Basic header, or null. Same lookup the bridge does: aci, pni or e164, with
+   an optional .deviceId suffix on the username. */
+async function recBasicAccount(req, env){
+  const h = req.headers.get('Authorization') || '';
+  const m = /^Basic\s+([A-Za-z0-9+/=_-]+)$/i.exec(h);
+  if(!m) return null;
+  let decoded = '';
+  try { decoded = atob(m[1]); } catch(e){ return null; }
+  const cut = decoded.indexOf(':');
+  if(cut < 0) return null;
+  const user = decoded.slice(0, cut);
+  const pass = decoded.slice(cut + 1);
+  if(!user || !pass) return null;
+  const base = user.split('.')[0];
+  const row = await db(env).prepare('SELECT id, e164, aci, pni, password FROM bridge_accounts WHERE aci = ? OR pni = ? OR e164 = ? LIMIT 1')
+    .bind(base, base, base).first();
+  if(!row) return null;
+  if(!recSameText(String(row.password), pass)) return null;
+  return row;
+}
+
+/* the verified registration session behind the Bearer header, or null. It is what a brand new
+   phone holds before it has an account password: the bridge's own /v1/verification/session flow
+   creates it and sets verified once the code is accepted. The number is checked by the caller,
+   because two routes take it from the body and one takes it from the session itself. */
+async function recSessionAny(req, env){
+  const h = req.headers.get('Authorization') || '';
+  const m = /^Bearer\s+([A-Za-z0-9-]{8,64})$/i.exec(h);
+  if(!m) return null;
+  const row = await db(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
+    .bind(m[1]).first();
+  if(!row) return null;
+  if(!Number(row.verified)) return null;
+  return row;
+}
+
+/* the same session, and it has to be for this number */
+async function recVerifiedSession(req, env, e164){
+  const row = await recSessionAny(req, env);
+  if(!row) return null;
+  if(String(row.e164) !== String(e164)) return null;
+  return row;
+}
+
+/* five reads per number per hour. KV has no counter, so this is a read-modify-write and two
+   simultaneous reads can both slip through; it is a speed bump on a ciphertext fetch, not a lock. */
+async function recRateOk(env, e164){
+  const hour = Math.floor(Date.now() / 3600000);
+  const key = recRateKey(e164, hour);
+  let seen = 0;
+  try { seen = Number(await env.MEDIA.get(key)) || 0; } catch(e){}
+  if(seen >= REC_GET_PER_HOUR) return false;
+  try { await env.MEDIA.put(key, String(seen + 1), {expirationTtl: 3600}); } catch(e){}
+  return true;
+}
+
+async function recReadDoc(env, e164, purpose){
+  try {
+    const raw = await env.MEDIA.get(recEnvKey(e164, purpose));
+    if(!raw) return null;
+    const doc = JSON.parse(raw);
+    if(!doc || typeof doc !== 'object') return null;
+    if(!doc.items) doc.items = {};
+    return doc;
+  } catch(e){ return null; }
+}
+
+/* the four recovery routes. Anything else under /v1/recovery/ is a 404, not the web app's HTML. */
+async function recoveryApi(req, env, url){
+  const p = url.pathname;
+  const m = req.method;
+
+  if(p === '/v1/recovery/envelope' && m === 'PUT'){
+    const acc = await recBasicAccount(req, env);
+    if(!acc) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const e164 = String(b.e164 || '').trim();
+    const aci = String(b.aci || '').trim();
+    const purpose = parseInt(b.purpose, 10);
+    const suite = parseInt(b.suite, 10);
+    const envelope = String(b.envelope || '');
+
+    /* the body names the account, so it has to be the account that signed in: a sealed blob may not
+       be written into someone else's slot */
+    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    if(REC_PURPOSES.indexOf(purpose) < 0) return j({error: 'bad purpose'}, 400);
+    if(REC_SUITES.indexOf(suite) < 0) return j({error: 'bad suite'}, 400);
+    if(!envelope || envelope.length > REC_MAX_ENVELOPE) return j({error: 'bad envelope', max: REC_MAX_ENVELOPE}, 400);
+
+    const at = Date.now();
+    let expiresAt = 0;
+    if(suite === REC_TEMP_SUITE){
+      /* the server owns a temporary code's hour: the envelope is opaque, so its own expiry is not
+         readable here and must not be taken on trust from the client either */
+      expiresAt = at + REC_TEMP_TTL;
+    } else {
+      const asked = parseInt(b.expiresAt || 0, 10);
+      expiresAt = asked > 0 ? asked : 0;
+    }
+
+    const doc = (await recReadDoc(env, e164, purpose)) || {e164: e164, purpose: purpose, items: {}};
+    doc.e164 = e164;
+    doc.purpose = purpose;
+    doc.items[String(suite)] = {envelope: envelope, expiresAt: expiresAt, updatedAt: at};
+    await env.MEDIA.put(recEnvKey(e164, purpose), JSON.stringify(doc));
+
+    /* a fresh temporary envelope is a fresh code: whatever was claimed before no longer counts */
+    if(suite === REC_TEMP_SUITE){
+      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
+    }
+    return j({stored: true});
+  }
+
+  if(p === '/v1/recovery/envelope' && m === 'GET'){
+    const e164 = String(url.searchParams.get('e164') || '').trim();
+    const purposeRaw = url.searchParams.get('purpose');
+    if(!e164) return j({error: 'e164 required'}, 400);
+
+    const session = await recVerifiedSession(req, env, e164);
+    if(!session) return j({error: 'unauthorized'}, 401);
+    if(!(await recRateOk(env, e164))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
+
+    let purposes = REC_PURPOSES;
+    if(purposeRaw !== null && purposeRaw !== ''){
+      const one = parseInt(purposeRaw, 10);
+      if(REC_PURPOSES.indexOf(one) < 0) return j({error: 'bad purpose'}, 400);
+      purposes = [one];
+    }
+
+    const out = [];
+    const at = Date.now();
+    for(const purpose of purposes){
+      const doc = await recReadDoc(env, e164, purpose);
+      if(!doc) continue;
+      for(const suite of Object.keys(doc.items)){
+        const item = doc.items[suite];
+        if(!item || !item.envelope) continue;
+        /* an expired temporary envelope is not handed out; the written code and the passkey do not
+           expire at all */
+        if(item.expiresAt && item.expiresAt <= at) continue;
+        out.push({purpose: purpose, suite: Number(suite), envelope: item.envelope, expiresAt: item.expiresAt || 0});
+      }
+    }
+    return j({envelopes: out});
+  }
+
+  if(p === '/v1/recovery/temp/claim' && m === 'POST'){
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    const e164 = String((b && b.e164) || '').trim();
+    const codeId = String((b && b.codeId) || '').trim();
+    if(!e164) return j({error: 'e164 required'}, 400);
+    if(!codeId) return j({error: 'codeId required'}, 400);
+
+    const session = await recVerifiedSession(req, env, e164);
+    if(!session) return j({error: 'unauthorized'}, 401);
+
+    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
+    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
+    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
+    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
+
+    const burnKey = recTempKey(e164);
+    let burned = null;
+    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
+    if(burned && burned.codeId) return j({error: 'used'}, 410);
+
+    /* KV has no compare-and-swap: write the burn, then read it back. Two claims racing means the
+       last writer wins and the other one sees a different codeId and is refused, which is the
+       behaviour a one-shot code needs. */
+    try {
+      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
+    } catch(e){ return j({error: 'store failed'}, 500); }
+
+    let after = null;
+    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
+    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
+
+    return j({envelope: item.envelope, expiresAt: item.expiresAt});
+  }
+
+  if(p === '/v1/recovery/envelope' && m === 'DELETE'){
+    const acc = await recBasicAccount(req, env);
+    if(!acc) return j({error: 'unauthorized'}, 401);
+
+    const e164 = String(url.searchParams.get('e164') || '').trim();
+    const purposeRaw = url.searchParams.get('purpose');
+    if(!e164) return j({error: 'e164 required'}, 400);
+    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+
+    let purposes = REC_PURPOSES;
+    if(purposeRaw !== null && purposeRaw !== ''){
+      const one = parseInt(purposeRaw, 10);
+      if(REC_PURPOSES.indexOf(one) < 0) return j({error: 'bad purpose'}, 400);
+      purposes = [one];
+    }
+
+    let deleted = 0;
+    for(const purpose of purposes){
+      const key = recEnvKey(e164, purpose);
+      try {
+        const raw = await env.MEDIA.get(key);
+        if(raw){ await env.MEDIA.delete(key); deleted++; }
+      } catch(e){}
+    }
+    /* the claim marker goes with the temporary envelope it belonged to */
+    if(purposes.indexOf(REC_TEMP_PURPOSE) >= 0){
+      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
+    }
+    return j({deleted: deleted});
+  }
+
+  /* ---------- history snapshots (section 6.5) ----------
+     The old phone seals its conversation and leaves the newest two copies here, so a restore is the
+     account and the conversation. The blob is ciphertext and is never opened: it is sealed with the
+     history key, which only the restored material holds. Two per account, newest first, no expiry. */
+  if(p === '/v1/recovery/history' && m === 'PUT'){
+    const acc = await recBasicAccount(req, env);
+    if(!acc) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    const aci = String((b && b.aci) || '').trim();
+    const seq = parseInt(b && b.seq, 10);
+    const blob = String((b && b.blob) || '');
+    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    if(!(seq > 0)) return j({error: 'bad seq'}, 400);
+    if(!blob || blob.length > REC_MAX_HISTORY) return j({error: 'bad blob', max: REC_MAX_HISTORY}, 400);
+
+    const key = recHistKey(aci);
+    let doc = null;
+    try { const raw = await env.MEDIA.get(key); doc = raw ? JSON.parse(raw) : null; } catch(e){ doc = null; }
+    if(!doc || !Array.isArray(doc.items)) doc = {aci: aci, items: []};
+    /* a re-sent sequence replaces its own row instead of adding a third one */
+    doc.items = doc.items.filter(x => x && Number(x.seq) !== seq);
+    doc.items.push({seq: seq, blob: blob, updatedAt: Date.now()});
+    doc.items.sort((x, y) => Number(y.seq) - Number(x.seq));
+    doc.items = doc.items.slice(0, REC_HISTORY_KEEP);
+    await env.MEDIA.put(key, JSON.stringify(doc));
+    return j({stored: true, kept: doc.items.length});
+  }
+
+  if(p === '/v1/recovery/history' && m === 'GET'){
+    const aci = String(url.searchParams.get('aci') || '').trim();
+    if(!aci) return j({error: 'aci required'}, 400);
+
+    /* the session is for a number, and the number has to be the one this aci belongs to */
+    const acc = await db(env).prepare('SELECT e164 FROM bridge_accounts WHERE aci = ? LIMIT 1').bind(aci).first();
+    if(!acc) return j({error: 'no such account'}, 404);
+    const session = await recVerifiedSession(req, env, acc.e164);
+    if(!session) return j({error: 'unauthorized'}, 401);
+    if(!(await recRateOk(env, acc.e164))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
+
+    let doc = null;
+    try { const raw = await env.MEDIA.get(recHistKey(aci)); doc = raw ? JSON.parse(raw) : null; } catch(e){ doc = null; }
+    const items = (doc && Array.isArray(doc.items)) ? doc.items : [];
+    const snapshots = items
+      .filter(x => x && x.blob)
+      .sort((x, y) => Number(y.seq) - Number(x.seq))
+      .slice(0, REC_HISTORY_KEEP)
+      .map(x => ({seq: Number(x.seq), blob: x.blob}));
+    return j({snapshots: snapshots});
+  }
+
+  /* ---------- the temporary code, in two steps ----------
+     A claim used to fetch and burn in one call, which is the wrong shape for the person holding the
+     code: the codeId is inside the sealed header, so the client cannot know it before it has the
+     envelope, and a typo at that point would burn a code the owner has to re-issue. Fetch hands the
+     envelope over and burns nothing; burn is called once the envelope has actually opened. */
+  if(p === '/v1/recovery/temp/fetch' && m === 'POST'){
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    const e164 = String((b && b.e164) || '').trim();
+    if(!e164) return j({error: 'e164 required'}, 400);
+
+    const session = await recVerifiedSession(req, env, e164);
+    if(!session) return j({error: 'unauthorized'}, 401);
+
+    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
+    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
+    /* nothing to hand over: no temporary envelope, or one that has run its hour. 204 either way,
+       because which of the two it is is not something a caller can act on */
+    if(!item || !item.envelope) return new Response(null, {status: 204});
+    if(!item.expiresAt || item.expiresAt <= Date.now()) return new Response(null, {status: 204});
+
+    const acc = await db(env).prepare('SELECT aci FROM bridge_accounts WHERE e164 = ? LIMIT 1').bind(e164).first();
+    if(!acc) return j({error: 'no such account'}, 404);
+
+    return j({aci: String(acc.aci), envelope: item.envelope, expiresAt: item.expiresAt});
+  }
+
+  if(p === '/v1/recovery/temp/burn' && m === 'POST'){
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    const codeId = String((b && b.codeId) || '').trim();
+    if(!codeId) return j({error: 'codeId required'}, 400);
+
+    /* the session names the number: the body does not have to, and an e164 sent with it has to
+       agree with the session rather than choose the row */
+    const session = await recSessionAny(req, env);
+    if(!session) return j({error: 'unauthorized'}, 401);
+    const e164 = String(session.e164 || '');
+    const claimed = String((b && b.e164) || '').trim();
+    if(claimed && claimed !== e164) return j({error: 'e164 does not match the session'}, 403);
+
+    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
+    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
+    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
+    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
+
+    const burnKey = recTempKey(e164);
+    let burned = null;
+    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
+    if(burned && burned.codeId) return j({error: 'used'}, 410);
+
+    try {
+      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
+    } catch(e){ return j({error: 'store failed'}, 500); }
+
+    /* KV has no compare-and-swap: read the marker back and let the last writer win, which is the
+       behaviour a one-shot code needs */
+    let after = null;
+    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
+    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
+
+    return j({burned: true});
+  }
+
+  return j({error: 'not found'}, 404);
+}
+
 export { encryptPush, vapidAuthHeader };
 
 export default {
   async fetch(req, env){
     const url = new URL(req.url);
+    /* the recovery routes live here rather than on the bridge worker: they need the same database
+       the bridge writes (bridge_accounts, bridge_registration_sessions) and the KV namespace, and
+       the app worker already has both. The bridge is not touched. */
+    if(url.pathname.startsWith('/v1/recovery/')){
+      try { return await recoveryApi(req, env, url); }
+      catch(e){ return j({error: String(e && e.message || e)}, 500); }
+    }
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       try { return await api(req, env, url); }
       catch(e){ return j({error: String(e && e.message || e)}, 500); }
