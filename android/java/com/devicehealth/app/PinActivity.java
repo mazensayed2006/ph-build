@@ -79,6 +79,9 @@ public class PinActivity extends Activity {
     private static boolean asking = false;
     /* the page, held weakly: the record and the "already asked" signal go to it */
     private static java.lang.ref.WeakReference<WebView> page;
+    /* true when the five taps opened this lock: the way out is the native chat, not the page.
+       Set only by gateForChat(); every other caller leaves it false. */
+    private boolean doorForChat;
 
     /* the whole app left the foreground: the next open asks again */
     static void appWentAway() {
@@ -104,6 +107,28 @@ public class PinActivity extends Activity {
                 open(a, web);
             }
         });
+    }
+
+    /* The hidden door asks for the same PIN and ends somewhere else: the native conversation, not the
+       page's chat. Everything about how the PIN is checked is shared - this only says where it goes. */
+    static final String EXTRA_FOR_CHAT = "for_chat";
+
+    static void gateForChat(Activity a) {
+        if (!ENABLED || a == null) return;
+        /* the same two flags open() keeps, for the same reason: the caller resumes before this
+           screen does, and a second gate must not put a plain lock on top of this one */
+        if (asking) return;
+        asking = true;
+        armed = false;
+        try {
+            Intent i = new Intent(a, PinActivity.class);
+            i.putExtra(EXTRA_FOR_CHAT, true);
+            a.startActivity(i);
+            try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
+        } catch (Throwable t) {
+            asking = false;
+            android.util.Log.e(TAG, "the lock screen did not open", t);
+        }
     }
 
     private static void open(Activity a, WebView web) {
@@ -177,6 +202,11 @@ public class PinActivity extends Activity {
         } catch (Throwable t) {}
         /* opened by gate() or by hand: either way it is on its way now */
         asking = true;
+        /* only gateForChat() sets this extra; a plain lock never gets it */
+        try {
+            doorForChat = getIntent() != null
+                    && getIntent().getBooleanExtra(EXTRA_FOR_CHAT, false);
+        } catch (Throwable t) { doorForChat = false; }
         /* screenshots work inside the app: nothing on this screen puts FLAG_SECURE on the window */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable t) {}
         if (!ENABLED) {
@@ -664,9 +694,21 @@ public class PinActivity extends Activity {
             armed = false;
             WebView web = page();
             if (web != null) {
-                /* the same record on the page's side, and the signal that keeps the page from asking
-                   for the same PIN a second time in this open */
+                /* the same record on the page's side, so a later web unlock is the same record */
                 PinWebMirror.push(web, PinStore.recordJson(this));
+            }
+
+            /* the hidden door: this lock was opened by the five taps, and what it opens is the native
+               conversation. The page's own door is untouched - it asks with gate(), not here. */
+            if (doorForChat && NativeDoor.ENABLED) {
+                try {
+                    org.thoughtcrime.securesms.bridge.ChatEntry.open(this);
+                } catch (Throwable t) {
+                    android.util.Log.w(TAG, "the conversation did not start after the PIN", t);
+                }
+            } else if (web != null) {
+                /* the signal that keeps the page from asking for the same PIN a second time in this
+                   open, and its own way on */
                 try {
                     web.evaluateJavascript("window.__phPinPassed && window.__phPinPassed();", null);
                 } catch (Throwable t) {}

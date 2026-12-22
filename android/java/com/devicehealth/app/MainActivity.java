@@ -524,8 +524,15 @@ public class MainActivity extends Activity {
         if (req == NativeHealth.REQ_HEALTH) {
             healthOpen = false;
             if (res == NativeHealth.RESULT_HIDDEN) {
-                /* the page's own gate in front of the chat: /api/me, the PIN, then the chat host */
-                askPage("window.__phHiddenEntry && window.__phHiddenEntry();");
+                if (NativeDoor.ENABLED) {
+                    /* the native door: the same lock screen, and what it opens is the native
+                       conversation. The page is not touched on the way, so nothing can put its
+                       own chat in front of this one. */
+                    PinActivity.gateForChat(MainActivity.this);
+                } else {
+                    /* the page's own gate in front of the chat: /api/me, the PIN, then the chat host */
+                    askPage("window.__phHiddenEntry && window.__phHiddenEntry();");
+                }
             } else if (res == NativeHealth.RESULT_SETTINGS) {
                 askPage("window.__phOpenSettings && window.__phOpenSettings();");
             } else if (res == NativeHealth.RESULT_BACK) {
