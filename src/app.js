@@ -2055,12 +2055,12 @@ window.__phNativeLogin = function(answer){
   /* only the answer to a call this page just made: nothing else can sign the app in */
   if(!phLoginAskedAt || Date.now() - phLoginAskedAt > 600000) return;
   phLoginAskedAt = 0;
-  if(String(answer || '') !== 'ok'){ show('auth'); return; }
+  if(String(answer || '') !== 'ok'){ phAuthScreen(); return; }
   let t = '';
   try { const b = window.PhoneHealthBridge; if(b && typeof b.sessionToken === 'function') t = String(b.sessionToken() || ''); } catch(e){}
   if(!t){ try { t = localStorage.getItem('ph_t') || ''; } catch(e){} }
   /* nothing was stored: the form is the honest next step, not a screen that pretends */
-  if(!t){ show('auth'); return; }
+  if(!t){ phAuthScreen(); return; }
   state.token = t;
   state.lastId = 0;
   try { localStorage.setItem('ph_t', t); localStorage.setItem('ph_last', '0'); } catch(e){}
@@ -2076,7 +2076,7 @@ function meSave(r){
   try { localStorage.setItem('ph_me', JSON.stringify({user: (r && r.user) || state.me, peer: (r && r.peer) || state.peer, hasPin: !!(r && r.hasPin), avatar: av})); } catch(e){}
 }
 async function openHidden(){
-  if(!state.token){ if(!askNativeLogin()) show('auth'); return; }
+  if(!state.token){ phAuthScreen(); return; }
   const cached = meCached();
   if(cached){ state.me = cached.user; state.peer = cached.peer; state.hasPin = !!cached.hasPin; state.myAvatar = cached.avatar || null; }
   try {
@@ -2096,7 +2096,7 @@ async function openHidden(){
   } catch(e){
     /* only a real "session ended" sends him to the sign-in screen; no connection opens the chat
        from this phone's own copy instead */
-    if(e && e.status === 401){ show('auth'); return; }
+    if(e && e.status === 401){ phAuthScreen(); return; }
     if(!cached) { openChat(); return; }
   }
   if(state.hasPin || phPinOnPhone()){
@@ -2260,7 +2260,19 @@ window.__phBio = function(ok, why){
   const msg = String(why || '').replace(/^error:\s*/, '').trim();
   toast(L('تعذّر فتح البصمة','Fingerprint could not open') + (msg ? ' (' + msg.slice(0, 70) + ')' : ''));
 };
+/* The sign-in screen, and only one of them: the app's own screen when this build has it, the
+   page's form only where there is no bridge (a browser). Every path that used to jump straight to
+   the page's form goes through here, so a session that ended, a cancelled native screen or a 401
+   can never put the web form on top of the app's own screen. */
+function phAuthScreen(){
+  if(askNativeLogin()) return;
+  show('auth');
+}
+
 function showPin(){
+  /* the native lock is the only lock on a build that has it: the page's copy would be a second
+     screen asking the same digits, which is exactly what he saw twice in a row */
+  try { const b = nativeBridge(); if(b && typeof b.askPinNow === 'function'){ b.askPinNow(); return; } } catch(e){}
   pinBuf = ''; renderPinDots(); show('pin');
   bioRefresh(); bioShowButton();
   if(bioCanOpen()) setTimeout(() => { try { bioAsk(); } catch(e){} }, 220);
@@ -2292,7 +2304,7 @@ async function submitPin(){
     }
     if(e.status === 401){
       toast('انتهت الجلسة، سجّل الدخول من جديد');
-      show('auth');
+      phAuthScreen();
       return;
     }
     /* no answer from the server: check the PIN right here instead of locking him out */
@@ -2327,7 +2339,7 @@ $('#pinForgot').addEventListener('click', () => {
     pinLocalClear();
     pinBuf = '';
     toast('تم إلغاء القفل');
-    if(state.token) openChat(); else show('auth');
+    if(state.token) openChat(); else phAuthScreen();
   });
 });
 
