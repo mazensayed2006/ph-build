@@ -1,0 +1,16 @@
+name: bridge
+on:
+  push:
+    paths: ['src/bridge.js', 'schema-bridge.sql', 'bridge/**', '.github/workflows/bridge.yml']
+  pull_request:
+    paths: ['src/bridge.js', 'schema-bridge.sql', 'bridge/**']
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: the one-message proof, offline
+        run: node bridge/test/e2e.mjs
