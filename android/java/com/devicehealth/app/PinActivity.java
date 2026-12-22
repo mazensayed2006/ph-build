@@ -417,51 +417,40 @@ public class PinActivity extends Activity {
             padBox.addView(row, rp);
             for (int c = 0; c < 3; c++) {
                 final String k = rows[r][c];
-                TextView btn = new TextView(this);
-                btn.setText("del".equals(k) ? "" : ("ok".equals(k) ? "\u2713" : k));
-                btn.setTextSize(26);
-                btn.setGravity(Gravity.CENTER);
-                if ("ok".equals(k)) {
-                    btn.setText("");
-                    btn.setCompoundDrawablesWithIntrinsicBounds(R.drawable.symbol_check_24, 0, 0, 0);
-                    btn.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(cOnAccent));
-                    btn.setTextColor(cOnAccent);
-                    btn.setBackground(round(cAccent, dp(999)));
-                } else if ("del".equals(k)) {
-                    btn.setTextColor(cMuted);
-                    btn.setBackground(round(cTrack, dp(999)));
-                } else {
-                    btn.setTextColor(cText);
-                    btn.setBackground(round(cTrack, dp(999)));
-                }
-                if ("del".equals(k)) {
-                    /* drawn, not typed: the backspace character is missing from some device fonts */
-                    FrameLayout holder = new FrameLayout(this);
-                    holder.setBackground(round(cTrack, dp(999)));
-                    ImageView g = new ImageView(this);
-                    g.setImageResource(R.drawable.ic_backspace_24);
-                    g.setColorFilter(cMuted);
-                    FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(dp(26), dp(20));
+                /* Every key is built the same way: one frame of one size, its face centred inside it.
+                   The check used to be a TextView carrying a compound drawable, and a drawable plus an
+                   empty text line measured differently from a digit: it came out wider than its cell
+                   and its circle sat up and to the right of the row. One shape for all nine digits,
+                   the backspace and the check, so no key can drift again. */
+                FrameLayout key = new FrameLayout(this);
+                key.setBackground(round("ok".equals(k) ? cAccent : cTrack, dp(999)));
+
+                if ("ok".equals(k) || "del".equals(k)) {
+                    ImageView glyph = new ImageView(this);
+                    glyph.setImageResource("ok".equals(k) ? R.drawable.symbol_check_24 : R.drawable.ic_backspace_24);
+                    glyph.setColorFilter("ok".equals(k) ? cOnAccent : cMuted);
+                    FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(
+                            dp(26), "ok".equals(k) ? dp(26) : dp(20));
                     gp.gravity = Gravity.CENTER;
-                    holder.addView(g, gp);
-                    holder.setOnClickListener(new View.OnClickListener() {
-                        public void onClick(View v) {
-                            onKey(k);
-                        }
-                    });
-                    LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(72), 1f);
-                    p.setMarginStart(c == 0 ? 0 : dp(18));
-                    row.addView(holder, p);
-                    continue;
+                    key.addView(glyph, gp);
+                } else {
+                    TextView digit = new TextView(this);
+                    digit.setText(k);
+                    digit.setTextSize(26);
+                    digit.setTextColor(cText);
+                    digit.setGravity(Gravity.CENTER);
+                    key.addView(digit, new FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 }
-                btn.setOnClickListener(new View.OnClickListener() {
+
+                key.setOnClickListener(new View.OnClickListener() {
                     public void onClick(View v) {
                         onKey(k);
                     }
                 });
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(72), 1f);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(66), 1f);
                 p.setMarginStart(c == 0 ? 0 : dp(18));
-                row.addView(btn, p);
+                row.addView(key, p);
             }
         }
     }
