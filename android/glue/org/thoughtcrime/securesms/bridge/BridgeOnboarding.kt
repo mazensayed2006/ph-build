@@ -3,18 +3,23 @@
  *
  * A creation returns an account with no device row and no keys, so `whoami` answers 401 until the
  * phone registers its own keys (BRIDGE-IDENTITY-CONTRACT.md §3.1). This is that step, and it is the
- * call the app already knows - `BridgeRegistration`, unchanged: it drives the ported registration
- * data layer, which POSTs `/v1/registration` with the identity keys, signs the prekeys, and writes the
- * account into the store (`registerAccountLocally`).
+ * call the app already knows: the ported registration data layer's own `POST /v1/registration`, with
+ * the identity keys and the signed prekeys it builds, then `registerAccountLocally`, which is what
+ * writes the account into the store.
+ *
+ * No verification session and no code: the bridge does not check a session id on `/v1/registration`,
+ * and the code round trip would be two extra requests with no security behind them. The one thing
+ * that must be right is the password - the same one the identity call made the account with, because
+ * a different password on re-registration replaces the credential and revokes the link (§3.1, §5.6).
+ * It is read from the store, which is where step 2 put it.
  *
  * The order is fixed and each step is a refusal, not a retry:
  *
- * 1. the password the identity call made the account with, from the store - no password, no setup;
+ * 1. the password from the store - no password, no setup;
  * 2. the registration itself, with the number the link named;
  * 3. the store compared against the link (`BridgeAccountSeeder`): a different account is a mismatch,
  *    nothing is written and the chat stays on the page;
- * 4. `whoami` once. A 200 is the proof the device row exists; anything else is "not ready yet" and
- *    the page's chat takes the tap.
+ * 4. `whoami` once. A 200 is the proof the device row exists; anything else is "not ready yet".
  *
  * Nothing here loops: every step runs once per attempt, and an attempt is one tap on the hidden entry.
  */
@@ -23,17 +28,15 @@ package org.thoughtcrime.securesms.bridge
 
 import android.content.Context
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+import org.thoughtcrime.securesms.registration.data.LocalRegistrationMetadataUtil
+import org.thoughtcrime.securesms.registration.data.RegistrationData
+import org.thoughtcrime.securesms.registration.data.RegistrationRepository
+import org.thoughtcrime.securesms.registration.data.network.RegisterAccountResult
 
 object BridgeOnboarding {
 
   private val TAG = Log.tag(BridgeOnboarding::class)
-
-  /**
-   * The bridge sends no SMS: a code is whatever the user was told out of band, and it accepts any
-   * 4 to 8 digits (`BridgeRegistration.submitCode`'s own note). This is that code, written down in
-   * one place so it is obvious that no person is being asked for it.
-   */
-  private const val AUTOMATED_CODE = "000000"
 
   sealed interface Result {
     /** Keys registered, store matches the link, `whoami` answers 200. */
@@ -57,20 +60,48 @@ object BridgeOnboarding {
       return Result.NotReady("number")
     }
 
-    /* one registration: the ported flow, with the password this phone made the account with, so the
-       link it was made by stays the same owner finishing its own setup (§3.1) */
-    val registered = when (val started = BridgeRegistration.start(context, number, password)) {
-      is BridgeRegistration.Step.CodeSent -> BridgeRegistration.submitCode(
-        context, started.sessionId, number, password, AUTOMATED_CODE
-      )
+    /* the same body the ported registration flow sends, and the same password it was created with */
+    val registrationData = RegistrationData(
+      code = "",
+      e164 = number,
+      password = password,
+      registrationId = RegistrationRepository.getRegistrationId(),
+      profileKey = RegistrationRepository.getProfileKey(number),
+      fcmToken = RegistrationRepository.getFcmToken(context),
+      pniRegistrationId = RegistrationRepository.getPniRegistrationId(),
+      recoveryPassword = null
+    )
 
-      is BridgeRegistration.Step.Registered -> started
-      is BridgeRegistration.Step.Failed -> started
+    val registered = try {
+      RegistrationRepository.registerAccount(context, null, registrationData)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The registration call itself failed", t)
+      return Result.NotReady("registration")
     }
 
-    if (registered !is BridgeRegistration.Step.Registered) {
+    if (registered !is RegisterAccountResult.Success) {
       Log.w(TAG, "The keys were not registered; the chat stays on the page")
       return Result.NotReady("registration")
+    }
+
+    try {
+      /* registerAccount() generated the identity keys if the store had none, so they exist by now
+         and are the ones the server just stored. There is no PIN in this build, so no reglock. */
+      val metadata = LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(
+        localAciIdentityKeyPair = SignalStore.account.aciIdentityKey,
+        localPniIdentityKeyPair = SignalStore.account.pniIdentityKey,
+        registrationData = registrationData,
+        remoteResult = registered.accountRegistrationResult,
+        reglockEnabled = false
+      )
+
+      RegistrationRepository.registerAccountLocally(context, metadata)
+
+      /* a token that arrived before this install had an account was kept on the phone */
+      runCatching { org.thoughtcrime.securesms.gcm.BridgeFcmService.flushStoredToken(context) }
+    } catch (t: Throwable) {
+      Log.w(TAG, "The account was registered but could not be written into the store", t)
+      return Result.NotReady("store")
     }
 
     /* the store the transport will read, compared against the account the server linked */
