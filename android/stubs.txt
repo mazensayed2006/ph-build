@@ -75,7 +75,6 @@ org.thoughtcrime.securesms.jobs.GroupRingCleanupJob                   bubble-por
 org.thoughtcrime.securesms.lock.v2.CreateSvrPinFragmentArgs           bubble-port/org/thoughtcrime/securesms/lock/v2/CreateSvrPinFragmentArgs.java
 org.thoughtcrime.securesms.longmessage.LongMessageViewModel           bubble-port/org/thoughtcrime/securesms/longmessage/LongMessageViewModel.java
 org.thoughtcrime.securesms.mediaoverview.MediaOverviewViewModel       bubble-port/org/thoughtcrime/securesms/mediaoverview/MediaOverviewViewModel.java
-org.thoughtcrime.securesms.messages.AuthWebSocketGate                 bubble-port/org/thoughtcrime/securesms/messages/AuthWebSocketGate.java
 org.thoughtcrime.securesms.migrations.SignalLoginReminderMigrationJob bubble-port/org/thoughtcrime/securesms/migrations/SignalLoginReminderMigrationJob.java
 org.thoughtcrime.securesms.pin.PinRestoreActivity                     bubble-port/org/thoughtcrime/securesms/pin/PinRestoreActivity.java
 org.thoughtcrime.securesms.preferences.BackupsPreferenceViewModel     bubble-port/org/thoughtcrime/securesms/preferences/BackupsPreferenceViewModel.java
