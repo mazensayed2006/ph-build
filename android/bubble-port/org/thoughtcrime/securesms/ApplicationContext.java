@@ -29,7 +29,6 @@ import androidx.annotation.WorkerThread;
 
 import com.bumptech.glide.Glide;
 import com.google.android.gms.security.ProviderInstaller;
-import com.google.android.play.core.splitcompat.SplitCompat;
 
 import net.zetetic.database.Logger;
 
@@ -657,9 +656,7 @@ public class ApplicationContext extends Application implements AppForegroundObse
     PlainTextKeyValueStore.init(base, BuildConfig.VERSION_CODE);
     AppLocale.initialize(base, BuildConfig.LANGUAGES, BuildConfig.LANGUAGE_SPLITS, PlainTextKeyValueStore::getLanguage);
     super.attachBaseContext(base);
-    if (AppLocale.isSplitInstall()) {
-      SplitCompat.install(this);
-    }
+    /* No split installs: every language this app supports is inside the APK. */
   }
 
   @Override
