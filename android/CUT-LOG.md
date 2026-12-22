@@ -373,3 +373,12 @@ inflates it directly - so it is not an orphan destination.
 
 One line is cut inside the fragment: the description field's link opened the source project's support
 article, which is not this app's, so the click listener is empty and says so.
+
+## Eleventh cut: the badge screens in the edit profile flow
+
+Donations are not part of this app, and the badge screens are the donation surface: what you have
+given, and what a monthly donation gets you.
+
+- `EditProfileNavigation.kt` - edited, not cut: the `registerBadgeScreens(parentEventEmitter)` call
+  and its import are gone, with a one-line note where the call was. The badge itself still renders
+  on a profile; only the screen that manages it is gone.
