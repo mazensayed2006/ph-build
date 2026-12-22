@@ -1141,10 +1141,11 @@ window.phBack = function(){
     }
     if(selMode){ selExit(); return 'handled'; }
     const cur = state.screen;
-    /* back from the chat lands on the health screen, not out of the app. leaving a health app from
-       inside a conversation is the one thing somebody watching the phone would notice, and the next
-       press, from the health screen, leaves the app like any other app. */
-    if(cur === 'chat'){ navSilent = true; show('home'); navSilent = false; return 'handled'; }
+    /* back from the chat leaves the app, exactly like a normal messenger: never the PIN or
+       sign-in screen, and never a sign-out. the page dies with the activity, so the press leaves
+       a note on the phone: the next start hands the place back rather than opening at the newest
+       message. a swipe out of recents leaves no such note. */
+    if(cur === 'chat'){ try { localStorage.setItem(PH_LEFT_KEY, 'back'); } catch(e){} return 'exit'; }
     if(cur === 'profile'){ navSilent = true; show('chat'); navSilent = false; return 'handled'; }
     if(cur === 'manage'){ navSilent = true; show('settings'); navSilent = false; return 'handled'; }
     if(cur === 'settings' || cur === 'scan'){ navSilent = true; show('home'); navSilent = false; return 'handled'; }
