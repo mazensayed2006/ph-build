@@ -29,6 +29,7 @@ import android.content.Intent
 import com.devicehealth.app.ConversationHostActivity
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.BuildConfig
 import java.util.concurrent.Executors
 
 object ChatEntry {
