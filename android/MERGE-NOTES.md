@@ -1010,3 +1010,15 @@ children: they are the chat's tools, not part of the settings page.
 The audit for literal colours: of the 382 hex literals in the stylesheet, **three** rules touch
 those two pages and none of them is a brand colour - a white button label, a white switch knob and
 a neutral grey tint. Nothing needed converting.
+
+## Core library desugaring (2026-12-22)
+
+`checkReleaseAarMetadata` failed on `org.signal:ringrtc-android:2.78.2` and friends: they are built
+against newer `java.time` and `java.util` APIs than the platform has. Two lines in
+`android/app/build.gradle` fix it and **both are required**:
+
+- `coreLibraryDesugaringEnabled true` in `compileOptions`
+- `coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'` in `dependencies`
+
+`check-desugaring.py` refuses a tree that has one without the other, because the build error names
+neither.
