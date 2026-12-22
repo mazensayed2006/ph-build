@@ -5,6 +5,8 @@ import android.app.job.JobInfo;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
+import org.thoughtcrime.securesms.jobmanager.Constraint;
+
 /*
  * OURS, not theirs. Their version asks the live call service whether a call is connected, and this app has
  * no calls at all. The class and its one static entry point stay because the media attachment code asks
