@@ -650,8 +650,8 @@ is the only one who measures.
 
 - **A** (`agent-01MADZFMK0Q9M0KA3BXSA8H75M`): `bubble-port`, `avatar-port`, `editor-port`, `fills-port`.
 - **B** (`agent-01MADZFNHZR1CV6A6VEGDD55R`): `jobs-port`, `settings-port`, `appsettings-port`, `util-port`.
-- **C** (`agent-01MAD8SRQRCEF5KPDX4459XY08`): `notifications-port`, `badges-port`, `conversation-port`,
-  `share-port`, `singles-port`, `signal-service-port`, `recipients-port`.
+- **C** (`agent-01MAD8SRQRCEF5KPDX4459XY08`): `conversation-port`, `notifications-port`,
+  `signal-service-port`.
 - **D** (`agent-01MADZH3RBJ6RQV2T0HAAM3GQ4`): `database-port`, `keyvalue-port`, `backup-port`,
   `registration-port`.
 - **E** (`agent-01MADZH4M1J9W24BJDAYV7B2Y5`): `share-port`, `singles-port`, `recipients-port`,
