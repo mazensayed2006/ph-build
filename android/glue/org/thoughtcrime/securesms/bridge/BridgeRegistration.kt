@@ -106,6 +106,10 @@ object BridgeRegistration {
       return Step.Failed("register", registered.javaClass.simpleName)
     }
 
+    /* a token that Firebase delivered before this install had an account was kept on the phone;
+       registration just created the account, so it is sent now instead of waiting for a rotation */
+    runCatching { org.thoughtcrime.securesms.gcm.BridgeFcmService.flushStoredToken(context) }
+
     val result = registered.accountRegistrationResult
 
     // registerAccount() generated the identity keys if the store had none, so they exist by now and are
