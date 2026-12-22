@@ -72,8 +72,17 @@ run python3 "$HERE/check-jvmfield.py"
 # the Worker's own handlers on SQLite in memory: the dashboard's 47 checks and the username flow.
 # A box without node says so instead of pretending the tests passed.
 if command -v node >/dev/null 2>&1; then
+  # the pairing and cycle suites import the built worker, so it is built first
+  # built from the repo root: this script cd's into android/, and the build reads src/ from where it runs
+  run env -C "$HERE/.." node build.mjs
   run node --experimental-sqlite "$HERE/../test/dashboard.test.mjs"
   run node --experimental-sqlite "$HERE/../test/username.test.mjs"
+  # pairing, the pair admin route, the full cycle, and the two crypto suites
+  run node --experimental-sqlite "$HERE/../test/pair.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/pair-admin.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/cycle.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/ratchet.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/session-edge.test.mjs"
 else
   echo "--- node is not on this box: the Worker tests did not run"
 fi
