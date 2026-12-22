@@ -897,6 +897,25 @@ async function api(req, env, url){
     return j({owner: await ownerName(env), users: rows.results || []});
   }
 
+  /* everything a backup needs, read only, for the admin key alone. There was no way to take a copy
+     before wiping a server, which meant every wipe was one-way. The answer is the two accounts, the
+     pairing, every message row and every key the messages point at - no passwords: a hash with its
+     salt is no use without the password, and a copy that cannot sign in is a safer copy to leave
+     lying in a downloads folder. */
+  if(p === '/api/admin/export' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const users = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
+    const msgs = await db(env).prepare('SELECT * FROM messages ORDER BY id').all();
+    const aliases = await db(env).prepare('SELECT username, user_id, created_at FROM username_alias').all();
+    return j({
+      exportedAt: Date.now(),
+      owner: await ownerName(env),
+      users: users.results || [],
+      aliases: aliases.results || [],
+      messages: msgs.results || []
+    });
+  }
+
   if(p === '/api/admin/user' && m === 'POST'){
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
     const b = await req.json().catch(() => ({}));

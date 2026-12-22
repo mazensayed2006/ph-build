@@ -34,3 +34,9 @@ are stubs because the screens that use them are not part of this build, not beca
 `AuthWebSocketGate` and `NotConnectingReason` are their own files. A gate that answers wrongly does
 not fail loudly - it stops the socket, and a chat that cannot receive looks exactly like a chat
 where nobody wrote.
+
+## Waiting on a decision, not on work
+
+- **The registration error shows as a footnote.** "The server's accounts are full" appears under the
+  button at the bottom of the screen, styled like a note. It belongs beside or above the button and
+  it should read as an error. Recorded here so it is not lost; not touched yet.
