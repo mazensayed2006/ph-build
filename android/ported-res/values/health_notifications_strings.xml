@@ -19,7 +19,6 @@
     <string name="FcmFetchManager__battery_check_complete">Battery check complete</string>
 
     <string name="device_health_service_text">Device monitoring is on</string>
-    <string name="device_health_new_alerts">New alerts · %1$d</string>
 
     <!-- the one notification, in the words the health screen uses: three numbers, no names -->
     <string name="device_health_notification_text">Battery %1$d%% · Temp %2$s°C · Status %3$s</string>

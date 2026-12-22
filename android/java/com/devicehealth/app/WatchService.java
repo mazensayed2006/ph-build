@@ -285,6 +285,8 @@ public class WatchService extends Service {
             NotificationChannel ch = new NotificationChannel(CH_MSG, ctx.getString(R.string.NotificationChannel_device_alerts), NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription(ctx.getString(R.string.NotificationChannel_device_alerts_description));
             ch.enableVibration(true);
+            /* a dot on the icon, never a number: how many is nobody's business on a locked screen */
+            ch.setShowBadge(true);
             nm.createNotificationChannel(ch);
             Intent open = new Intent(ctx, MainActivity.class);
             open.putExtra("reset_home", true);
@@ -297,10 +299,9 @@ public class WatchService extends Service {
                     .setContentText(HealthLine.summary(ctx))
                     .setAutoCancel(true)
                     .setContentIntent(pi)
-                    .setOnlyAlertOnce(count > 1);        /* only the first one buzzes */
-            if (count > 1) {
-                try { b.setSubText(ctx.getString(R.string.device_health_new_alerts, count)); } catch (Exception e) {}
-            }
+                    .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */
+                    .setNumber(0)                         /* no number beside the icon */
+                    .setBadgeIconType(Notification.BADGE_ICON_SMALL);
             nm.notify(ID_MSG, b.build());
         } catch (Exception e) {}
     }
