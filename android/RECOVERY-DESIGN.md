@@ -34,7 +34,7 @@ One blob per account, `RecoveryMaterial` (`glue/.../recovery/RecoveryMaterial.kt
 | `servicePassword` | what the bridge worker authenticates with |
 | `deviceId`, `registrationId`, `pniRegistrationId` | the device row and prekey ids the server knows |
 | `profileKey` | avatar and profile, and the profile's shared secret |
-| `accountEntropyPool` | what Signal's backup layer keys on |
+| `accountEntropyPool` | what Signal's backup layer keys on; 64 alphanumeric characters, checked on parse |
 | `historyKey` | seals the local history snapshot |
 | `dbSecret` | the SQLCipher passphrase of the local store |
 | `escrowKey` | seals peers' material for the owner; never leaves the owner's blob |
@@ -236,12 +236,13 @@ identity.
 ## 9. What the test proved, and what it did not
 
 `glue/.../recovery/RecoverySelfTest.kt` is a JVM `main`, compiled with `kotlinc` 2.0.21 and run here.
-54 checks, all passing, in ~1.8 s:
+57 checks, all passing, in ~1.8 s:
 
 ```
 PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)    3/3
 HKDF is HKDF (RFC 5869 test case 1)                          1/1
 the written code (24 words, checksum, messy typing)          4/4
+the material the store hands over (pool shape, codec)        3/3
 the temporary code (alphabet, O->0, dashes)                  3/3
 device A enrols, is wiped, comes back from the passkey alone 8/8
 the same device comes back from the paper code alone         2/2   (117 ms for 600k PBKDF2)
@@ -321,7 +322,7 @@ are compiled by the app module, not by the JVM.
    Custom Tab path is the one that ships.
 3. History is written and restored, but the store still has to call `HistorySync.append` where it
    writes a message and schedule `maybeFlush` from a background job; both are the store agent's files.
-4. The store has no setter for `profileKey` and no way to build an `AccountEntropyPool` from the 64-hex
-   string, so a restore currently leaves those two as the device had them. Both need one accessor each
-   from the store agent.
+4. The store now exposes `setProfileKey(ByteArray)` (must run after the account row is written) and
+   `restoreAccountEntropyPoolFromBackup(String)`; `RecoveryStoreBridge.write` calls them in that order.
+   The pool is 64 alphanumeric characters, not hex, and the material validates the shape on parse.
 4. Revoke (§7) is contract only.

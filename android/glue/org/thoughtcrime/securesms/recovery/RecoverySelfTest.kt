@@ -109,6 +109,25 @@ fun main() {
     check("a short code fails", !PaperCode.isValid("abandon ability able"))
   }
 
+  section("the material the store hands over")
+  run {
+    val material = RecoveryMaterial.sample(random, "aci-mat", "+201005613474")
+    check(
+      "entropy pool is 64 alphanumeric characters",
+      material.accountEntropyPool.length == 64 && material.accountEntropyPool.all { it.isLetterOrDigit() },
+      material.accountEntropyPool.take(6) + "..."
+    )
+    check("it survives its own codec", RecoveryMaterial.parse(material.serialize()).accountEntropyPool == material.accountEntropyPool)
+
+    var refused = false
+    try {
+      RecoveryMaterial.parse(material.copy(accountEntropyPool = "abc").serialize())
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("a short pool is refused at parse", refused)
+  }
+
   section("the temporary code")
   run {
     val code = TempCode.generate(random)

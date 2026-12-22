@@ -74,6 +74,12 @@ data class RecoveryMaterial(
 
   companion object {
     const val VERSION = 1
+    const val ENTROPY_POOL_LENGTH = 64
+    private const val ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+
+    private fun isValidEntropyPool(value: String): Boolean =
+      value.length == ENTROPY_POOL_LENGTH && value.all { it.isLetterOrDigit() && it.code < 128 }
 
     fun parse(bytes: ByteArray): RecoveryMaterial {
       val reader = ByteReader(bytes)
@@ -99,6 +105,9 @@ data class RecoveryMaterial(
         createdAt = reader.u64()
       )
       reader.expectEnd()
+      check(material.accountEntropyPool.isEmpty() || isValidEntropyPool(material.accountEntropyPool)) {
+        "account entropy pool must be ${ENTROPY_POOL_LENGTH} alphanumeric characters"
+      }
       return material
     }
 
@@ -118,7 +127,8 @@ data class RecoveryMaterial(
         pniIdentityPublic = byteArrayOf(0x05) + bytes(32),
         pniIdentityPrivate = bytes(32),
         profileKey = bytes(32),
-        accountEntropyPool = bytes(32).joinToString("") { "%02x".format(it) },
+        // 64 characters, alphanumeric: the shape the store's restoreAccountEntropyPoolFromBackup expects
+        accountEntropyPool = (0 until 64).map { ALPHANUMERIC[random.nextInt(ALPHANUMERIC.length)] }.joinToString(""),
         historyKey = bytes(32),
         dbSecret = bytes(32),
         escrowKey = bytes(32)

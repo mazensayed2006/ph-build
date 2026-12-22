@@ -6,10 +6,12 @@
  *   pniRegistrationId / aciIdentityKey / pniIdentityKey / hasAciIdentityKey / requireAci / requirePni /
  *   requireE164 / restoreAciIdentityKeyFromBackup / restorePniIdentityKeyFromBackup / setRegistered.
  *
- * Two things it deliberately does not write, because the store has no API for them yet:
- *   - `profileKey` (the material carries it; there is no setter to write it back);
- *   - `accountEntropyPool` (the material carries it; writing needs a way to build the object from the
- *     64-hex string).
+ * Two ordering rules the store gave for the restore:
+ *   - `setProfileKey` must run **after** the account row is written (aci and e164), because it resolves
+ *     `Recipient.self()`;
+ *   - `restoreAccountEntropyPoolFromBackup` takes the 64-character alphanumeric pool and throws
+ *     `IllegalArgumentException` on a bad length, so it is called last and its failure is allowed to
+ *     surface rather than being swallowed.
  * The three device keys (`historyKey`, `escrowKey`, `dbSecret`) live in [RecoveryLocalKeys], sealed by
  * a Keystore key.
  */
@@ -42,7 +44,7 @@ class RecoveryStoreBridge(context: Context) {
       aciIdentityPrivate = aciKeys.privateKey.serialize(),
       pniIdentityPublic = pniKeys.publicKey.serialize(),
       pniIdentityPrivate = pniKeys.privateKey.serialize(),
-      profileKey = ByteArray(32),
+      profileKey = ByteArray(0),
       accountEntropyPool = account.accountEntropyPoolOrNull?.value.orEmpty(),
       historyKey = local.historyKey(),
       dbSecret = local.databaseSecret(),
@@ -66,6 +68,14 @@ class RecoveryStoreBridge(context: Context) {
 
     account.restoreAciIdentityKeyFromBackup(material.aciIdentityPublic, material.aciIdentityPrivate)
     account.restorePniIdentityKeyFromBackup(material.pniIdentityPublic, material.pniIdentityPrivate)
+
+    // after the row above, because it resolves Recipient.self()
+    if (material.profileKey.isNotEmpty()) account.setProfileKey(material.profileKey)
+
+    // last, and deliberately not wrapped: a bad pool should stop the restore, not half-apply it
+    if (material.accountEntropyPool.isNotEmpty()) {
+      account.restoreAccountEntropyPoolFromBackup(material.accountEntropyPool)
+    }
 
     local.setHistoryKey(material.historyKey)
     local.setDatabaseSecret(material.dbSecret)
