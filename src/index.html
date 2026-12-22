@@ -240,7 +240,7 @@
   </section>
 
   <!-- ============ CHAT (hidden) ============ -->
-  <section id="scrChat" class="screen hidden" data-wall="doodle">
+  <section id="scrChat" class="screen hidden" data-wall="none">
     <div id="wall"></div>
     <header class="chat-top">
       <button class="iconbtn" id="chatBack" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M20,11.25l-14.439,0l1.559,-1.249l5.471,-5.471l-1.061,-1.06l-8.53,8.53l8.53,8.53l1.061,-1.06l-5.471,-5.471l-1.559,-1.249l14.439,0l0,-1.5z"/></svg></button>
@@ -666,34 +666,30 @@
   </div>
 
   <!-- ============ WALLPAPER PICKER ============ -->
-  <div class="sheet hidden" id="wallSheet">
-    <div class="sheet-in">
-      <div class="sheet-head"><b>شكل الدردشة</b><button class="iconbtn" id="wallClose">✕</button></div>
-      <div class="wallsec">لون الدردشة</div>
-      <div class="accrow" id="accRow">
-        <button class="accsw" data-acc="blue" aria-label="أزرق"><i style="background:#2C6BED"></i></button>
-        <button class="accsw" data-acc="green" aria-label="أخضر"><i style="background:#1F8A4C"></i></button>
-      </div>
-      <div class="wallsec">الخلفية</div>
-      <div class="wallgrid" id="wallGrid">
-        <button class="wsw" data-wall="doodle"><i class="wsw-doodle"></i><b>دودل</b></button>
-        <button class="wsw" data-wall="color" data-color="#0B141A"><i style="background:#0B141A"></i></button>
-        <button class="wsw" data-wall="color" data-color="#111B21"><i style="background:#111B21"></i></button>
-        <button class="wsw" data-wall="color" data-color="#0A2E24"><i style="background:#0A2E24"></i></button>
-        <button class="wsw" data-wall="color" data-color="#0D1B2A"><i style="background:#0D1B2A"></i></button>
-        <button class="wsw" data-wall="color" data-color="#241B2F"><i style="background:#241B2F"></i></button>
-        <button class="wsw" data-wall="color" data-color="#EFEAE2"><i style="background:#EFEAE2"></i></button>
-        <button class="wsw" data-wall="color" data-color="#F0F2F5"><i style="background:#F0F2F5"></i></button>
-        <button class="wsw" data-wall="color" data-color="#E7F3E9"><i style="background:#E7F3E9"></i></button>
-        <button class="wsw" data-wall="color" data-color="#F6ECEA"><i style="background:#F6ECEA"></i></button>
-        <button class="wsw" data-wall="color" data-color="#FFFFFF"><i style="background:#FFFFFF"></i></button>
-        <button class="wsw" id="wallPickImg"><i class="wsw-plus">+</i><b>اختر من الصور</b></button>
-      </div>
-      <input id="wallFile" type="file" accept="image/*" hidden>
-      <p class="wallnote">تُحفظ الخلفية على هذا الجهاز فقط.</p>
+  <!-- ============ CHAT APPEARANCE: their screen, not ours ============
+       The layout is their chat_colors screen: a 56dp bar with the title, the two-bubble preview
+       under it, a 2dp divider, then the colour grid - four columns of 68dp circles, 24dp of space
+       above and 72dp below. The colours are their ChatColorsPalette, in their order: thirteen
+       solids, then nine gradients, and the custom slot last. Under the grid sits the wallpaper,
+       which in their model is only ever one of three things: a single colour, a gradient, or a
+       picture off the phone. Nothing here is drawn by us. -->
+  <section id="scrChatColor" class="screen hidden">
+    <header class="ccbar">
+      <button class="iconbtn" id="ccBack" aria-label="رجوع">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>
+      </button>
+      <div class="cctitle">لون الدردشة</div>
+    </header>
+    <div class="ccprev" id="ccPrev">
+      <div class="ccbub in" id="ccBubIn">إزيك، وصلت؟</div>
+      <div class="ccbub out" id="ccBubOut">وصلت، الحمد لله</div>
     </div>
-  </div>
-
+    <div class="ccdiv"></div>
+    <div class="ccgrid" id="ccGrid"></div>
+    <div class="ccsec">الخلفية</div>
+    <div class="ccwall" id="ccWall"></div>
+    <input id="ccFile" type="file" accept="image/*" hidden>
+  </section>
 
   <!-- ============ MEDIA QUALITY: Signal's two tiers, picked from a sheet ============ -->
   <div class="qsheet hidden" id="qSheet">

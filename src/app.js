@@ -1185,7 +1185,6 @@ const PH_OVERLAYS = [
       ['bakSheet', () => $('#bakSheet').classList.add('hidden')],
       ['safetySheet', () => $('#safetySheet').classList.add('hidden')],
       ['storeSheet', () => $('#storeSheet').classList.add('hidden')],
-      ['wallSheet', () => $('#wallSheet').classList.add('hidden')],
       ['rxSheet', () => closeReactions()],
       ['sheet', () => $('#sheet').classList.add('hidden')]
 ];
@@ -1274,7 +1273,7 @@ try {
   document.querySelectorAll('.sheet').forEach(el => sheetObs.observe(el, {attributes: true, attributeFilter: ['class']}));
 } catch(e){}
 
-const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile', dash:'#scrDash' };
+const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', auth:'#scrAuth', chat:'#scrChat', pin:'#scrPin', manage:'#scrManage', profile:'#scrProfile', dash:'#scrDash', chatcolor:'#scrChatColor' };
 /* a real back stack: Profile -> the chat it came from -> the health screen -> out of the app */
 const navStack = [];
 let navSilent = false;
@@ -3200,11 +3199,8 @@ const TICK_SVG = {
     /* their sending ring, turning like theirs does (DeliveryStatusView.startRotation) */
     const k = document.createElement('span');
     k.className = 'tick pend';
-    /* the ring is the blue theme's (their glyph); the green theme keeps exactly what it showed
-       before this change - the plain circle character - so nothing of the green indicator moved. */
-    k.innerHTML = (accGet() === 'green')
-      ? '<span class="tk-b pendchar">\u25CB</span>'
-      : '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span>';
+    /* the ring is theirs (DeliveryStatusView.startRotation): one shape, whatever the chat colour */
+    k.innerHTML = '<span class="tk-a spin">' + TICK_SVG.sendingRing + '</span>';
     k.setAttribute('role','img');
     k.setAttribute('aria-label', L('بيتبعت','Sending'));
     t.appendChild(k);
@@ -3646,7 +3642,7 @@ window.addEventListener('scroll', () => { try { phCoverTouch(); } catch(e){} }, 
 const BAK_MAGIC = 'PHBAK1';
 function bakPlain(){
   const settings = {};
-  ['ph_wall','ph_acc','ph_autodl','ph_vspeed','ph_emoji_recent'].forEach(k => {
+  ['ph_wall','ph_cc','ph_autodl','ph_vspeed','ph_emoji_recent'].forEach(k => {
     try { const v = localStorage.getItem(k); if(v !== null) settings[k] = v; } catch(e){}
   });
   const msgs = Object.keys(state.msgs).map(k => state.msgs[k])
@@ -10684,88 +10680,180 @@ $('#fsOk').addEventListener('click', async () => {
   catch(e){ err.textContent = e.message || 'تعذّر الحفظ'; err.classList.remove('hidden'); }
 });
 
-/* chat accent colour (per device): blue by default, green optional */
-function accGet(){
-  try { const v = localStorage.getItem('ph_acc'); if(v === 'green' || v === 'blue') return v; } catch(e){}
-  return 'blue';
+/* ---------- chat appearance: their palette, their screen ---------- */
+/* ChatColorsPalette, in their order. Thirteen solids, then nine gradients, exactly as written in
+   conversation/colors/ChatColorsPalette.kt - nothing here is our own colour. */
+const CC_SOLIDS = [
+  ['ultramarine', '#315FF4'], ['crimson', '#CF163E'], ['vermilion', '#C73F0A'], ['burlap', '#6F6A58'],
+  ['forest', '#3B7845'], ['wintergreen', '#1D8663'], ['teal', '#077D92'], ['blue', '#336BA3'],
+  ['indigo', '#6058CA'], ['violet', '#9932CB'], ['plum', '#AA377A'], ['taupe', '#8F616A'],
+  ['steel', '#71717F']
+];
+const CC_GRADS = [
+  ['ember', 168, ['#E57C00', '#5E0000']], ['midnight', 180, ['#2C2C3A', '#787891']],
+  ['infrared', 192, ['#F65560', '#442CED']], ['lagoon', 180, ['#004066', '#32867D']],
+  ['fluorescent', 192, ['#EC13DD', '#1B36C6']], ['basil', 180, ['#2F9373', '#077343']],
+  ['sublime', 180, ['#6281D5', '#974460']], ['sea', 180, ['#498FD4', '#2C66A0']],
+  ['tangerine', 192, ['#DB7133', '#911231']]
+];
+function ccGrad(id){
+  for(const g of CC_GRADS) if(g[0] === id) return g;
+  return null;
 }
-function accApply(){
-  const v = accGet();
-  document.documentElement.setAttribute('data-acc', v);
-  document.querySelectorAll('#accRow .accsw').forEach(b => b.classList.toggle('on', b.dataset.acc === v));
-  /* the native editor's controls take the same accent, so the editor and the chat agree */
+function ccCss(g){ return 'linear-gradient(' + g[1] + 'deg,' + g[2].join(',') + ')'; }
+
+/* the chosen colour: a solid, a gradient, or nothing at all (the app's own theme) */
+function ccGet(){
+  try {
+    const v = JSON.parse(localStorage.getItem('ph_cc') || 'null');
+    if(v && v.k === 'grad' && ccGrad(v.id)) return v;
+    if(v && v.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(v.v || ''))) return v;
+  } catch(e){}
+  return { k: 'auto' };
+}
+function ccHex(){
+  const c = ccGet();
+  if(c.k === 'solid') return c.v;
+  if(c.k === 'grad'){ const g = ccGrad(c.id); return g ? g[2][0] : ''; }
+  return '';
+}
+function ccApply(){
+  const c = ccGet();
+  const root = document.documentElement;
+  const hex = ccHex();
+  /* the palette paints the app, not only the chat: the accent, the sent bubble and the chat's own
+     controls all come from the one colour. The health and settings pages keep their own look. */
+  if(hex){
+    root.style.setProperty('--acc', hex);
+    root.style.setProperty('--bub-me', hex);
+    root.style.setProperty('--sg-primary', hex);
+    root.style.setProperty('--sg-chatAccent', hex);
+    root.style.setProperty('--sg-chatOut', hex);
+    root.style.setProperty('--acc-soft', hexToSoft(hex));
+    root.setAttribute('data-acc', 'blue');
+  } else {
+    ['--acc','--bub-me','--sg-primary','--sg-chatAccent','--sg-chatOut','--acc-soft'].forEach(k => root.style.removeProperty(k));
+    root.setAttribute('data-acc', 'blue');
+  }
+  /* the glyph in a row is chosen when the row is drawn, so a switch redraws the thread */
+  try { if(state.screen === 'chat' && state.threadLoaded) renderWindow(); } catch(e){}
+  try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   try {
     const br = window.PhoneHealthBridge;
-    if(br && typeof br.setEditorAccent === 'function'){
-      const c = getComputedStyle(document.documentElement).getPropertyValue('--wa-acc').trim();
-      if(c) br.setEditorAccent(c);
-    }
+    if(br && typeof br.setEditorAccent === 'function' && hex) br.setEditorAccent(hex);
   } catch(e){}
+  ccPaint();
 }
-function accSet(v){
-  try { localStorage.setItem('ph_acc', v); } catch(e){}
-  accApply();
-  try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
-  /* the glyph in a row is chosen when the row is drawn, so a switch of accent redraws the thread */
-  try { if(state.screen === 'chat' && state.threadLoaded) renderWindow(); } catch(e){}
+function hexToSoft(hex){
+  const n = parseInt(String(hex).slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.14)';
 }
-try { accApply(); } catch(e){}
-document.querySelectorAll('#accRow .accsw').forEach(b => {
-  b.addEventListener('click', () => accSet(b.dataset.acc === 'green' ? 'green' : 'blue'));
-});
+function ccSet(c){
+  try { localStorage.setItem('ph_cc', JSON.stringify(c)); } catch(e){}
+  ccApply();
+}
+function ccPaint(){
+  const c = ccGet();
+  const out = $('#ccBubOut');
+  if(out){
+    if(c.k === 'grad'){ const g = ccGrad(c.id); out.style.background = g ? ccCss(g) : ''; }
+    else { out.style.background = ccHex() || ''; }
+  }
+  document.querySelectorAll('#ccGrid .cccw').forEach(el => {
+    el.classList.toggle('on', (el.dataset.k === 'solid' && c.k === 'solid' && el.dataset.v === c.v)
+      || (el.dataset.k === 'grad' && c.k === 'grad' && el.dataset.v === c.id)
+      || (el.dataset.k === 'auto' && c.k === 'auto'));
+  });
+}
+function ccBuild(){
+  const grid = $('#ccGrid');
+  if(!grid || grid.dataset.built) return;
+  grid.dataset.built = '1';
+  const cells = [];
+  /* their first cell: Auto, the colour the app picks for itself */
+  cells.push('<button class="cccw cauto" data-k="auto" aria-label="تلقائي"><span>تلقائي</span></button>');
+  CC_SOLIDS.forEach(([id, hex]) => {
+    cells.push('<button class="cccw" data-k="solid" data-v="' + hex + '" aria-label="' + id + '"><i style="background:' + hex + '"></i></button>');
+  });
+  CC_GRADS.forEach(g => {
+    cells.push('<button class="cccw" data-k="grad" data-v="' + g[0] + '" aria-label="' + g[0] + '"><i style="background:' + ccCss(g) + '"></i></button>');
+  });
+  /* their last cell: the custom slot. The gradient creator behind it is their own screen and is
+     not in this tree yet, so the cell is drawn and does nothing rather than pretend. */
+  cells.push('<button class="cccw cplus" data-k="custom" aria-label="لون مخصص"><span>+</span></button>');
+  grid.innerHTML = cells.join('');
+  grid.querySelectorAll('.cccw').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.k === 'auto') return ccSet({k:'auto'});
+    if(b.dataset.k === 'solid') return ccSet({k:'solid', v: b.dataset.v});
+    if(b.dataset.k === 'grad') return ccSet({k:'grad', id: b.dataset.v});
+    if(b.dataset.k === 'custom') return toast('اللون المخصص لسه مش في التطبيق');
+  }));
+}
 
-/* chat wallpaper (per device) */
-const WALL_DEFAULT = { k: 'doodle' };
+/* ---------- chat wallpaper: their three kinds and no others ---------- */
+/* Their model is single colour, linear gradient, or a picture off the phone (ChatWallpaperFactory).
+   There is no artwork to bring: their app ships none, so neither does ours. */
+const WALL_DEFAULT = { k: 'none' };
 function wallGet(){
   try {
     const w = JSON.parse(localStorage.getItem('ph_wall') || 'null');
-    if(w && w.k){
-      /* a wallpaper picture only ever comes from the picker, as an inline image */
-      if(w.k === 'image' && !/^data:image\//.test(String(w.v || ''))){ localStorage.removeItem('ph_wall'); return WALL_DEFAULT; }
-      return w;
-    }
+    if(w && w.k === 'image' && /^data:image\//.test(String(w.v || ''))) return w;
+    if(w && w.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(w.v || ''))) return w;
+    if(w && w.k === 'grad' && ccGrad(w.id)) return w;
   } catch(e){}
   return WALL_DEFAULT;
-}
-function wallLabel(w){
-  if(w.k === 'doodle') return 'دودل';
-  if(w.k === 'image') return 'صورة';
-  return 'لون';
 }
 function wallApply(){
   const w = wallGet();
   const scr = $('#scrChat');
-  if(!scr) return;
-  scr.dataset.wall = w.k;
+  if(scr) scr.dataset.wall = w.k;
   const wall = $('#wall');
   if(wall){
-    if(w.k === 'color'){ wall.style.backgroundImage = 'none'; wall.style.backgroundColor = w.v || '#0B141A'; }
+    if(w.k === 'solid'){ wall.style.backgroundImage = 'none'; wall.style.backgroundColor = w.v; }
+    else if(w.k === 'grad'){ const g = ccGrad(w.id); wall.style.backgroundColor = '#000'; wall.style.backgroundImage = g ? ccCss(g) : 'none'; }
     else if(w.k === 'image'){ wall.style.backgroundColor = '#000'; wall.style.backgroundImage = 'url("' + w.v + '")'; }
     else { wall.style.backgroundImage = 'none'; wall.style.backgroundColor = 'transparent'; }
   }
-  const lv = $('#wallVal'); if(lv) lv.textContent = wallLabel(w);
-  document.querySelectorAll('#wallGrid .wsw').forEach(b => {
-    const same = (w.k === 'doodle' && b.dataset.wall === 'doodle')
-      || (w.k === 'color' && b.dataset.wall === 'color' && b.dataset.color === w.v)
-      || (w.k === 'image' && b.id === 'wallPickImg');
-    b.classList.toggle('on', !!same);
+  const lv = $('#wallVal');
+  if(lv) lv.textContent = w.k === 'image' ? 'صورة' : (w.k === 'solid' ? 'لون' : (w.k === 'grad' ? 'تدرّج' : 'بدون'));
+  document.querySelectorAll('#ccWall .cccw').forEach(el => {
+    el.classList.toggle('on', (el.dataset.k === 'solid' && w.k === 'solid' && el.dataset.v === w.v)
+      || (el.dataset.k === 'grad' && w.k === 'grad' && el.dataset.v === w.id)
+      || (el.dataset.k === 'image' && w.k === 'image'));
   });
 }
 function wallSet(w){
   try { localStorage.setItem('ph_wall', JSON.stringify(w)); } catch(e){ toast('المساحة مش كافية للصورة'); return; }
   wallApply();
 }
-$('#wallClose').addEventListener('click', () => $('#wallSheet').classList.add('hidden'));
-document.querySelectorAll('#wallGrid .wsw[data-wall]').forEach(b => {
-  b.addEventListener('click', () => {
-    if(b.dataset.wall === 'doodle') wallSet({k:'doodle'});
-    else wallSet({k:'color', v: b.dataset.color});
-    $('#wallSheet').classList.add('hidden');
-    toast('تم تغيير الخلفية');
+function ccWallBuild(){
+  const box = $('#ccWall');
+  if(!box || box.dataset.built) return;
+  box.dataset.built = '1';
+  const cells = [];
+  cells.push('<button class="cccw cnone" data-k="none" aria-label="بدون"><span>بدون</span></button>');
+  CC_SOLIDS.forEach(([id, hex]) => {
+    cells.push('<button class="cccw" data-k="solid" data-v="' + hex + '" aria-label="' + id + '"><i style="background:' + hex + '"></i></button>');
   });
-});
-$('#wallPickImg').addEventListener('click', () => $('#wallFile').click());
-$('#wallFile').addEventListener('change', async e => {
+  CC_GRADS.forEach(g => {
+    cells.push('<button class="cccw" data-k="grad" data-v="' + g[0] + '" aria-label="' + g[0] + '"><i style="background:' + ccCss(g) + '"></i></button>');
+  });
+  cells.push('<button class="cccw cplus" data-k="image" aria-label="صورة"><span>صورة</span></button>');
+  box.innerHTML = cells.join('');
+  box.querySelectorAll('.cccw').forEach(b => b.addEventListener('click', () => {
+    if(b.dataset.k === 'none') return wallSet({k:'none'});
+    if(b.dataset.k === 'solid') return wallSet({k:'solid', v: b.dataset.v});
+    if(b.dataset.k === 'grad') return wallSet({k:'grad', id: b.dataset.v});
+    if(b.dataset.k === 'image'){ const f = $('#ccFile'); if(f) f.click(); }
+  }));
+}
+function openChatColor(){
+  ccBuild(); ccWallBuild(); ccPaint(); wallApply();
+  show('chatcolor');
+}
+window.__phChatColor = openChatColor;   /* the test hook: a render harness opens the screen with it */
+$('#ccBack') && $('#ccBack').addEventListener('click', () => { try { window.phBack(); } catch(e){ show('profile'); } });
+$('#ccFile') && $('#ccFile').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if(!f) return;
@@ -10779,10 +10867,10 @@ $('#wallFile').addEventListener('change', async e => {
     let q = 0.82, data = c.toDataURL('image/jpeg', q);
     while(data.length > 2.6e6 && q > 0.4){ q -= 0.12; data = c.toDataURL('image/jpeg', q); }
     wallSet({k:'image', v: data});
-    $('#wallSheet').classList.add('hidden');
     toast('تم تغيير الخلفية');
   } catch(err){ toast('تعذر قراءة الصورة'); }
 });
+try { ccApply(); } catch(e){}
 
 /* chat pin: the same sheet sets one and changes one, and it can carry a callback for the case
    where there is no PIN yet and the chat must not open without it */
@@ -10887,11 +10975,8 @@ $('#profEdit') && $('#profEdit').addEventListener('click', openPeerSheet);
 $('#profName') && $('#profName').addEventListener('click', () => {
   if(state.me && state.me.isOwner) openPeerSheet();
 });
-/* the colour and wallpaper row opens the same sheet the chat's menu opens - one place, not two */
-$('#profColorRow') && $('#profColorRow').addEventListener('click', () => {
-  try { wallApply(); } catch(e){}
-  const sh = $('#wallSheet'); if(sh) sh.classList.remove('hidden');
-});
+/* the colour and wallpaper row opens the chat appearance screen - one place, not two */
+$('#profColorRow') && $('#profColorRow').addEventListener('click', () => { openChatColor(); });
 $('#peerSheetClose') && $('#peerSheetClose').addEventListener('click', () => $('#peerSheet').classList.add('hidden'));
 $('#peerEditSave') && $('#peerEditSave').addEventListener('click', async () => {
   const err = $('#peerEditErr'); if(err) err.classList.add('hidden');

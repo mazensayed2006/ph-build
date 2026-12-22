@@ -164,31 +164,11 @@ html[data-theme="light"]{--sg-surface:#FBFCFF;--sg-doodle:rgba(0,0,0,.05);--sg-s
 html[data-theme="light"][data-acc="green"]{--acc:#1F8A4C;--acc-soft:#E6F7EE;--bub-me:#1F8A4C;--sg-primary:#1F8A4C;--sg-chatAccent:#1F8A4C;--sg-chatAccentText:#fff;--sg-chatOut:#1F8A4C;--sg-chatAccent:#1F8A4C}
 html[data-theme="dark"][data-acc="green"]{--acc:#9FD9B7;--acc-soft:#122A1E;--bub-me:#1B6B41;--sg-primary:#9FD9B7;--sg-chatAccent:#9FD9B7;--sg-chatAccentText:#12291C;--sg-chatOut:#1B6B41;--sg-chatAccent:#9FD9B7}
 #scrChat{background:var(--sg-surface)}
-#scrChat::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--sg-doodle);display:none;
-  -webkit-mask-image:url(/doodle.svg);mask-image:url(/doodle.svg);
-  -webkit-mask-repeat:repeat;mask-repeat:repeat;
-  -webkit-mask-size:340px 340px;mask-size:340px 340px}
-#scrChat[data-wall="doodle"]::before{display:block}
 #wall{position:absolute;inset:0;z-index:0;pointer-events:none;background-repeat:no-repeat;background-position:center;background-size:cover}
 #wall::after{content:"";position:absolute;inset:0;opacity:0}
 #scrChat[data-wall="image"] #wall::after{opacity:1;background:var(--wall-scrim)}
 html[data-theme="dark"]{--wall-scrim:rgba(7,14,19,.45);--sg-background:#1B1C1F;--sg-surface2:#272A31;--sg-surface3:#2C2F37;--sg-outline:#5C5E65;--sg-primaryContainer:#464B5C;--sg-onPrimary:#1E2438;--sg-error:#FFB4A9;--sg-errorContainer:#930006}
 html[data-theme="light"]{--wall-scrim:rgba(255,255,255,.30);--sg-background:#FBFCFF;--sg-surface2:#EDF0F6;--sg-surface3:#E8ECF4;--sg-outline:#808389;--sg-primaryContainer:#D2DFFB;--sg-onPrimary:#FFFFFF;--sg-error:#BA1B1B;--sg-errorContainer:#FFDAD4}
-.wallgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:6px 16px 4px;justify-items:center}
-.wallgrid .wsw{width:100%;max-width:104px;min-width:0}
-.wsw{position:relative;aspect-ratio:1;border:0;padding:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px}
-.wsw i{width:100%;aspect-ratio:1;border-radius:12px;display:block;border:1px solid var(--outline);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.wsw b{font-size:11px;font-weight:500;color:var(--muted)}
-.wsw.on i{outline:2px solid var(--acc);outline-offset:2px}
-.wsw-doodle{position:relative;background:#0B141A;overflow:hidden}
-.wsw-doodle::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.32);-webkit-mask:url(/doodle.svg) repeat;mask:url(/doodle.svg) repeat;-webkit-mask-size:84px 84px;mask-size:84px 84px}
-.wsw-plus{display:grid!important;place-items:center;font-size:22px;color:var(--muted);background:var(--track)}
-.wallsec{font-size:12.5px;font-weight:600;color:var(--muted);padding:10px 18px 2px}
-.accrow{display:flex;gap:14px;padding:6px 16px 2px}
-.accsw{width:44px;height:44px;border:0;padding:3px;background:none;border-radius:22px;cursor:pointer}
-.accsw i{display:block;width:100%;height:100%;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.22)}
-.accsw.on i{outline:2px solid var(--acc);outline-offset:2px}
-.wallnote{margin:10px 16px 0;font-size:12px;color:var(--muted);line-height:1.5}
 .chat-top{display:flex;align-items:center;gap:6px;padding:7px 6px 7px 8px;min-height:56px;background:var(--sg-surface);position:relative;z-index:6;border:0;flex:none}
 .chat-top .iconbtn{color:var(--sg-onSurfaceVariant);width:44px;height:44px}
 /* search and the three dots sit side by side, the way WhatsApp has them */
@@ -1564,3 +1544,24 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
 .sigrowtext{flex:1;line-height:24px}
 .sigrowval{font-size:14px;font-weight:400;color:var(--muted);max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sigsection{padding:20px 16px 8px;font-size:14px;font-weight:500;color:var(--acc)}
+
+/* ============ CHAT APPEARANCE: their screen ============
+   The metrics are theirs: a 56dp bar, the preview with two bubbles, a 2dp divider, then four
+   columns of 68dp circles with 24dp above and 72dp below. */
+.ccbar{display:flex;align-items:center;gap:2px;height:56px;padding:0 6px;position:sticky;top:0;z-index:6;background:var(--sg-surface)}
+.ccbar .iconbtn{width:44px;height:44px;color:var(--sg-onSurfaceVariant)}
+.cctitle{font-size:20px;font-weight:600;color:var(--txt);padding-inline-start:6px}
+.ccprev{padding:18px 16px 22px;display:flex;flex-direction:column;gap:8px;background:var(--sg-surface)}
+.ccbub{max-width:80%;padding:9px 13px;border-radius:18px;font-size:15px;line-height:1.35;word-break:break-word}
+.ccbub.in{background:var(--sg-surface2);color:var(--txt);align-self:flex-start;border-start-start-radius:6px}
+.ccbub.out{background:var(--sg-chatOut,#315FF4);color:#fff;align-self:flex-end;border-start-end-radius:6px}
+.ccdiv{height:2px;background:var(--line)}
+.ccgrid,.ccwall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;row-gap:20px;padding:24px 16px 20px}
+.ccwall{padding:12px 16px 40px}
+.cccw{width:68px;height:68px;padding:6px;border:0;background:none;border-radius:50%;cursor:pointer;display:grid;place-items:center;position:relative}
+.cccw i{display:block;width:100%;height:100%;border-radius:50%}
+.cccw span{font-size:13px;font-weight:600;color:var(--muted)}
+.cccw.cauto,.cccw.cplus,.cccw.cnone{background:var(--track);border-radius:50%}
+.cccw.on{box-shadow:inset 0 0 0 2px var(--sg-surface),inset 0 0 0 4px var(--txt)}
+.ccsec{font-size:13px;font-weight:600;color:var(--muted);padding:10px 18px 0;background:var(--sg-surface)}
+#scrChatColor{background:var(--sg-surface)}
