@@ -7543,7 +7543,7 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
         storyType,
         parentStoryId,
         giftBadge,
-        null,
+        /* payment is not part of this app, so the constructor does not take it */
         null,
         poll,
         scheduledDate,
