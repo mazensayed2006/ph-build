@@ -60,6 +60,13 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
 
+    /* the phone's language, asked in one place: a dialog on an English phone must not open in
+       Arabic. Same shape as MediaPickerActivity.L and VideoEditActivity.L, which take both
+       halves; this one answers yes or no for the call sites that already hold both strings. */
+    private static boolean ar() {
+        return java.util.Locale.getDefault().getLanguage().startsWith("ar");
+    }
+
   /**
    * OURS. The ported conversation fragment calls this when its first render has settled. Their activity
    * used the same signal to finish a postponed shared-element transition; ours has no such transition,
@@ -1174,11 +1181,6 @@ public class MainActivity extends Activity {
            database runs the migrations. */
         /* the page's own keys, pushed here the moment it writes one: the native screens read
            the copy (WebSession) because another context's localStorage is not readable */
-        /* the phone's language, asked in one place: a dialog on an English phone must not open in Arabic */
-    private static boolean ar() {
-        return java.util.Locale.getDefault().getLanguage().startsWith("ar");
-    }
-
     @JavascriptInterface
         public void pref(String key, String value) {
             WebSession.write(MainActivity.this, key, value);
