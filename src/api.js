@@ -24,6 +24,7 @@ function hex(buf){ return [...new Uint8Array(buf)].map(b => b.toString(16).padSt
 const CHUNK = 2 * 1024 * 1024;
 const MAX_MEDIA = 200 * 1024 * 1024;   /* R2 carries the big files; KV alone stops at 24 */
 const KV_MEDIA_MAX = 24 * 1024 * 1024;  /* the hard ceiling of a single KV value, minus a little */
+const PART_MAX = 20 * 1024 * 1024;      /* one stored piece: under the 25 MB a single KV value holds */
 
 /* ---------- one door to the store ----------
    Pictures, voice notes, video, files and the APK live in an R2 bucket when the Worker has one
@@ -82,6 +83,86 @@ async function mStorePut(env, key, value, ct){
   if(ct) return env.MEDIA.put(key, value, {metadata: {ct: ct}});
   return env.MEDIA.put(key, value);
 }
+/* ---------- a file that is bigger than one KV value ----------
+   A value in KV stops at 25 MB. A file does not have to: it is stored as pieces of 20 MB under
+   <key>/0, <key>/1, ... and <key>/meta says how many and how big. A download walks the pieces in
+   order, so a 200 MB video costs the Worker 20 MB of memory at a time, not 200. A range request
+   reads only the pieces that cover it. Nothing about the key the messages carry changed. */
+function mPartKey(key, i){ return key + '/' + i; }
+function mMetaKey(key){ return key + '/meta'; }
+
+async function mStoreMeta(env, key){
+  try {
+    const raw = await mStoreGet(env, mMetaKey(key));
+    if(!raw) return null;
+    const meta = JSON.parse(raw);
+    if(meta && meta.count > 0) return meta;
+  } catch(e){}
+  return null;
+}
+
+/* writes a file of any size, given its bytes a piece at a time */
+async function mStoreWritePieces(env, key, pieces, ct){
+  let buf = [], bufLen = 0, partNo = 0, total = 0;
+  const flush = async () => {
+    if(!bufLen) return;
+    const arr = new Uint8Array(bufLen);
+    let at = 0;
+    for(const b of buf){ arr.set(b, at); at += b.length; }
+    await mStorePut(env, mPartKey(key, partNo), arr, ct);
+    partNo++; buf = []; bufLen = 0;
+  };
+  for(const raw of pieces){
+    let piece = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+    total += piece.length;
+    if(total > MAX_MEDIA) throw new Error('too big');
+    while(piece.length){
+      const room = PART_MAX - bufLen;
+      if(piece.length <= room){ buf.push(piece); bufLen += piece.length; piece = piece.subarray(piece.length); }
+      else { buf.push(piece.subarray(0, room)); bufLen += room; piece = piece.subarray(room); await flush(); }
+    }
+  }
+  await flush();
+  await mStorePut(env, mMetaKey(key), JSON.stringify({count: partNo, size: total, ct: ct}));
+  return {count: partNo, size: total};
+}
+
+async function mStoreDeleteAll(env, key){
+  const meta = await mStoreMeta(env, key);
+  if(meta){
+    for(let i = 0; i < meta.count; i++){ try { await mStoreDelete(env, mPartKey(key, i)); } catch(e){} }
+  }
+  try { await mStoreDelete(env, mMetaKey(key)); } catch(e){}
+  try { await mStoreDelete(env, key); } catch(e){}
+}
+
+/* the whole file, or the slice of it a Range asked for */
+async function mStoreRead(env, key, start, end){
+  const meta = await mStoreMeta(env, key);
+  if(!meta){
+    const obj = await mStoreGetMeta(env, key);
+    if(!obj || !obj.value) return null;
+    const all = new Uint8Array(obj.value);
+    const s = start == null ? 0 : start;
+    const e = end == null ? all.length - 1 : Math.min(end, all.length - 1);
+    return {bytes: all.slice(s, e + 1), total: all.length, ct: (obj.metadata && obj.metadata.ct) || 'application/octet-stream'};
+  }
+  const s = start == null ? 0 : start;
+  const e = end == null ? meta.size - 1 : Math.min(end, meta.size - 1);
+  const first = Math.floor(s / PART_MAX), last = Math.floor(e / PART_MAX);
+  const got = [];
+  for(let i = first; i <= last; i++){
+    const obj = await mStoreGetMeta(env, mPartKey(key, i));
+    if(!obj || !obj.value) return null;
+    got.push(new Uint8Array(obj.value));
+  }
+  const joined = new Uint8Array(got.reduce((a, b) => a + b.length, 0));
+  let at = 0;
+  for(const b of got){ joined.set(b, at); at += b.length; }
+  const base = first * PART_MAX;
+  return {bytes: joined.slice(s - base, (e - base) + 1), total: meta.size, ct: meta.ct || 'application/octet-stream'};
+}
+
 async function mStoreDelete(env, key){
   const r2 = r2For(env, key);
   if(r2){ try { await r2.delete(key); } catch(e){} }
@@ -1626,7 +1707,8 @@ async function api(req, env, url){
     const type = (req.headers.get('content-type') || 'application/octet-stream').split(';')[0];
     const buf = await req.arrayBuffer();
     if(!buf.byteLength || buf.byteLength > 40 * 1024 * 1024) return j({error: 'bad size'}, 400);
-    await mStorePut(env, key, buf, type);
+    await mStoreDeleteAll(env, key);
+    await mStoreWritePieces(env, key, [new Uint8Array(buf)], type);
     return j({ok: true, key: key, size: buf.byteLength});
   }
 
@@ -1641,8 +1723,7 @@ async function api(req, env, url){
     const type = String(b.type || 'application/octet-stream').split(';')[0];
     if(!size || size < 1) return j({error: 'ملف فارغ', code: 'empty'}, 400);
     if(size > MAX_MEDIA) return j({error: 'الملف أكبر من 200 ميجا', code: 'size', max: MAX_MEDIA}, 413);
-    /* with no bucket bound the pieces are joined in KV, which holds 25 MB and no more */
-    if(!env.MEDIA_BUCKET && size > KV_MEDIA_MAX) return j({error: 'الملفات الكبيرة محتاجة التخزين الجديد', code: 'size', max: KV_MEDIA_MAX}, 413);
+
     return j({id: Date.now().toString(36) + rndHex(6), chunk: CHUNK, size: size, type: type});
   }
 
@@ -1650,7 +1731,7 @@ async function api(req, env, url){
     if(!me) return j({error: 'unauthorized'}, 401);
     const id = url.searchParams.get('id') || '';
     const n = parseInt(url.searchParams.get('n') || '-1', 10);
-    if(!/^[a-z0-9]{8,40}$/.test(id) || n < 0 || n > 64) return j({error: 'bad part'}, 400);
+    if(!/^[a-z0-9]{8,40}$/.test(id) || n < 0 || n > 256) return j({error: 'bad part'}, 400);
     const buf = await req.arrayBuffer();
     if(!buf.byteLength || buf.byteLength > CHUNK + 4096) return j({error: 'bad chunk'}, 400);
     await mStorePut(env, 'p/' + id + '/' + n, buf, 'application/octet-stream');
@@ -1663,7 +1744,7 @@ async function api(req, env, url){
     const id = url.searchParams.get('id') || '';
     const count = parseInt(url.searchParams.get('n') || '0', 10);
     const have = [];
-    for(let i = 0; i < Math.min(count, 64); i++){
+    for(let i = 0; i < Math.min(count, 256); i++){
       const o = await mStoreGetMeta(env, 'p/' + id + '/' + i);
       if(o && o.value) have.push(i);
     }
@@ -1676,7 +1757,7 @@ async function api(req, env, url){
     const id = String(b.id || '');
     const count = parseInt(b.parts || 0, 10);
     const type = String(b.type || 'application/octet-stream').split(';')[0];
-    if(!/^[a-z0-9]{8,40}$/.test(id) || count < 1 || count > 64) return j({error: 'bad upload'}, 400);
+    if(!/^[a-z0-9]{8,40}$/.test(id) || count < 1 || count > 256) return j({error: 'bad upload'}, 400);
     const pieces = [];
     let total = 0;
     for(let i = 0; i < count; i++){
@@ -1684,13 +1765,11 @@ async function api(req, env, url){
       if(!o || !o.value) return j({error: 'missing part ' + i, code: 'part', n: i}, 409);
       pieces.push(new Uint8Array(o.value));
       total += o.value.byteLength;
+      if(total > MAX_MEDIA) return j({error: 'bad size', code: 'size'}, 413);
     }
-    if(!total || total > MAX_MEDIA) return j({error: 'bad size', code: 'size'}, 413);
-    const whole = new Uint8Array(total);
-    let at = 0;
-    for(const piece of pieces){ whole.set(piece, at); at += piece.byteLength; }
+    if(!total) return j({error: 'bad size', code: 'size'}, 413);
     const key = 'm/' + Date.now().toString(36) + '-' + rndHex(6) + '.' + extFor(type);
-    await mStorePut(env, key, whole, type);
+    await mStoreWritePieces(env, key, pieces, type);
     for(let i = 0; i < count; i++){ try { await mStoreDelete(env, 'p/' + id + '/' + i); } catch(e){} }
     return j({key: key, type: type, size: total});
   }
@@ -1750,16 +1829,47 @@ async function api(req, env, url){
     const who = me || await sessionUser(env, t);
     if(!who) return new Response('Unauthorized', {status: 401});
     if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
-    const obj = await mStoreGetMeta(env, key);
-    if(!obj || !obj.value) return new Response('Not found', {status: 404});
-    const ct = (obj.metadata && obj.metadata.ct) || 'application/octet-stream';
-    let buf = obj.value;
-    let status = 200;
+    const meta = await mStoreMeta(env, key);
     const headers = {
-      'content-type': ct,
       'cache-control': 'private, max-age=86400',
       'accept-ranges': 'bytes'
     };
+
+    if(meta){
+      headers['content-type'] = meta.ct || 'application/octet-stream';
+      const range = req.headers.get('Range');
+      if(range){
+        const mm = /bytes=(\d*)-(\d*)/.exec(range);
+        if(mm){
+          const start = mm[1] ? parseInt(mm[1], 10) : 0;
+          const end = mm[2] ? parseInt(mm[2], 10) : meta.size - 1;
+          if(start >= meta.size) return new Response(null, {status: 416, headers: {'content-range': 'bytes */' + meta.size}});
+          const slice = await mStoreRead(env, key, start, end);
+          if(!slice) return new Response('Not found', {status: 404});
+          headers['content-range'] = 'bytes ' + start + '-' + Math.min(end, meta.size - 1) + '/' + meta.size;
+          headers['content-length'] = String(slice.bytes.byteLength);
+          return new Response(slice.bytes, {status: 206, headers: headers});
+        }
+      }
+      /* no range: hand the pieces out one at a time, so a 200 MB video never sits in memory whole */
+      let next = 0;
+      const stream = new ReadableStream({
+        async pull(controller){
+          if(next >= meta.count){ controller.close(); return; }
+          const obj = await mStoreGetMeta(env, mPartKey(key, next));
+          next++;
+          if(!obj || !obj.value){ controller.error(new Error('part missing')); return; }
+          controller.enqueue(new Uint8Array(obj.value));
+        }
+      });
+      headers['content-length'] = String(meta.size);
+      return new Response(stream, {status: 200, headers: headers});
+    }
+
+    const obj = await mStoreGetMeta(env, key);
+    if(!obj || !obj.value) return new Response('Not found', {status: 404});
+    headers['content-type'] = (obj.metadata && obj.metadata.ct) || 'application/octet-stream';
+    const buf = obj.value;
     const range = req.headers.get('Range');
     if(range){
       const mm = /bytes=(\d*)-(\d*)/.exec(range);
@@ -1777,7 +1887,7 @@ async function api(req, env, url){
       }
     }
     headers['content-length'] = String(buf.byteLength);
-    return new Response(buf, {status: status, headers: headers});
+    return new Response(buf, {status: 200, headers: headers});
   }
 
   if(p === '/api/push/subscribe' && m === 'POST'){
