@@ -1,7 +1,7 @@
 # Device care, moved to a native screen
 
-Status: written, **not wired in**. `ScanActivity.ENABLED` is `false`, nothing declares it in
-`AndroidManifest.xml`, and no code path opens it.
+Status: **wired in**. `ScanActivity.ENABLED` is `true`, `AndroidManifest.xml` declares the activity,
+and the health page's "Device scan" button opens it through the bridge.
 
 ## The screen it copies
 
@@ -48,8 +48,21 @@ no icon library. The typeface is `sans-serif-light` in italic, the weight the sc
 
 ## One preference
 
-The screen stamps `ph_last_scan` in prefs `"ph"` (the key the web writes in localStorage) and nothing
-else. It reads and writes no `hl_batt`, `hl_temp` or `hl_status`: those belong to the notification.
+The screen stamps `ph_last_scan` and nothing else. It reads and writes no `hl_batt`, `hl_temp` or
+`hl_status`: those belong to the notification.
+
+That one value is the app's, not the screen's. It is kept in the store the page's own keys are copied
+into (`WebSession`, prefs `ph_web`), the same store the page feeds through the bridge, so both readers
+see one number:
+
+| Who | How |
+| --- | --- |
+| the native screen | `ScanActivity.stamp()` after the readings are taken |
+| the page, writing | its own `localStorage` key, mirrored across the bridge by `NATIVE_KEYS` in `src/app.js` |
+| the page, showing | `PhoneHealthBridge.nativeScan('read')`, and only a browser with no bridge falls back to `localStorage` |
+
+The screen keeps no copy of its own, so a scan on the native screen and the "Last scan" line on the
+page cannot disagree.
 
 ## What could not be verified without a compiler
 
@@ -63,8 +76,24 @@ else. It reads and writes no `hl_batt`, `hl_temp` or `hl_status`: those belong t
    (44dp icon, 8dp bars, 24dp card radius) have not been measured on a real screen.
 5. `R.string.scan_*` are new names; a duplicate elsewhere would fail aapt and has not been checked by it.
 
-## Wiring it in later (not done)
+## How it is wired in
 
-1. `<activity android:name=".ScanActivity" android:exported="false" android:theme="@style/AppTheme"/>`
+1. `AndroidManifest.xml` declares `.ScanActivity` (`exported="false"`, `singleTop`, portrait,
+   `@style/AppTheme`) - it was already there.
 2. `ScanActivity.ENABLED = true`.
-3. Open it from the battery card's scan button, and route the menu button back to the health screen.
+3. The health page's **Device scan** button asks `PhoneHealthBridge.nativeScan('open')`. The bridge
+   method (`MainActivity`) starts the screen and answers `"1"` when it opened; anything else, and the
+   page runs its own scan instead, so a browser and a build whose screen will not start both keep
+   working.
+4. The screen's menu button goes back (`finish()`), which is the health page he came from.
+
+The page also shows the same "Last scan" line, read back through `nativeScan('read')`.
+
+## What still needs a real phone
+
+1. The screen opening from the button, and the "Last scan" line on the page changing after it.
+2. The rows against the phone's own numbers (battery, storage, memory, temperature, network, uptime),
+   including the dash on a phone that refuses a value.
+3. Both languages: an Arabic phone and an English one, with no line left in the other language.
+4. The layout: 44dp icons, 8dp bars, the 24dp card radius and the italic typeface have not been seen
+   on a screen.
