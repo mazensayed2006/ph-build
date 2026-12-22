@@ -25,11 +25,6 @@ sealed interface ChatsSettingsEvents {
   data object NavigateBackClicked : ChatsSettingsEvents
 
   /**
-   * User tapped the row that adds or edits chat folders.
-   */
-  data object ChatFoldersClicked : ChatsSettingsEvents
-
-  /**
    * The in-flight plaintext export reported new progress.
    */
   data class PlaintextExportProgressChanged(val progress: BackupCreationProgress) : ChatsSettingsEvents

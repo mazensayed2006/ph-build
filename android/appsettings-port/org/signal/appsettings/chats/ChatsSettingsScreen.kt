@@ -38,7 +38,6 @@ object ChatsSettingsTestTags {
   const val ROW_AUTOPLAY_STICKERS_AND_GIFS = "row-autoplay-stickers-and-gifs"
   const val ROW_USE_ADDRESS_BOOK = "row-use-address-book"
   const val ROW_KEEP_MUTED_CHATS_ARCHIVED = "row-keep-muted-chats-archived"
-  const val ROW_CHAT_FOLDERS = "row-chat-folders"
   const val ROW_EXPORT_CHAT_HISTORY = "row-export-chat-history"
   const val ROW_EXPORT_PROGRESS = "row-export-progress"
   const val ROW_USE_SYSTEM_EMOJI = "row-use-system-emoji"
@@ -131,31 +130,6 @@ fun ChatsSettingsScreen(
         Dividers.Default()
       }
 
-      item {
-        Texts.SectionHeader(stringResource(R.string.ChatsSettingsFragment__chat_folders))
-      }
-
-      if (state.folderCount == 1) {
-        item {
-          Rows.TextRow(
-            modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_CHAT_FOLDERS),
-            text = stringResource(R.string.ChatsSettingsFragment__add_chat_folder),
-            enabled = state.isRegisteredAndUpToDate(),
-            onClick = { onEvent(ChatsSettingsEvents.ChatFoldersClicked) }
-          )
-        }
-      } else {
-        item {
-          Rows.TextRow(
-            modifier = Modifier.testTag(ChatsSettingsTestTags.ROW_CHAT_FOLDERS),
-            text = stringResource(R.string.ChatsSettingsFragment__add_edit_chat_folder),
-            label = pluralStringResource(R.plurals.ChatsSettingsFragment__d_folder, state.folderCount, state.folderCount),
-            enabled = state.isRegisteredAndUpToDate(),
-            onClick = { onEvent(ChatsSettingsEvents.ChatFoldersClicked) }
-          )
-        }
-      }
-
       if (state.isPlaintextExportEnabled) {
         item {
           Dividers.Default()
@@ -245,7 +219,6 @@ internal val chatsSettingsPreviewState = ChatsSettingsState(
   useSystemEmoji = false,
   enterKeySends = false,
   localBackupsEnabled = true,
-  folderCount = 1,
   userUnregistered = false,
   clientDeprecated = false,
   isPlaintextExportEnabled = true,

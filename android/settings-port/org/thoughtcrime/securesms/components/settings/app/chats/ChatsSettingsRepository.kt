@@ -6,7 +6,6 @@ import org.signal.core.util.ThrottledDebouncer
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.backup.LocalExportProgress
-import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFoldersRepository
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.LocalBackupJob
@@ -65,7 +64,6 @@ object ChatsSettingsRepository {
 
   fun isLocalBackupsEnabled(): Boolean = SignalStore.settings.isBackupEnabled && BackupUtil.canUserAccessBackupDirectory(AppDependencies.application)
 
-  fun getFolderCount(): Int = ChatFoldersRepository.getFolderCount()
 
   fun isUserUnregistered(): Boolean = SignalStore.account.isUnauthorizedReceived || !SignalStore.account.isRegistered
 

@@ -81,12 +81,6 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
       AppSettingsRoute.UsernameLinkRoute.UsernameLink -> AppSettingsFragmentDirections.actionDirectToUsernameLinkSettings()
       is AppSettingsRoute.AccountRoute.Username -> AppSettingsFragmentDirections.actionDirectToUsernameRecovery()
       is AppSettingsRoute.BackupsRoute.Remote -> AppSettingsFragmentDirections.actionDirectToRemoteBackupsSettingsFragment()
-      AppSettingsRoute.ChatFoldersRoute.ChatFolders -> AppSettingsFragmentDirections.actionDirectToChatFoldersFragment()
-      is AppSettingsRoute.ChatFoldersRoute.CreateChatFolders -> AppSettingsFragmentDirections.actionDirectToCreateFoldersFragment(
-        appSettingsRoute.folderId,
-        appSettingsRoute.threadIds
-      )
-
       AppSettingsRoute.ChatsRoute.Chats -> AppSettingsFragmentDirections.actionDirectToChatsSettingsFragment()
       is AppSettingsRoute.BackupsRoute.Backups -> AppSettingsFragmentDirections.actionDirectToBackupsSettingsFragment()
       AppSettingsRoute.Invite -> AppSettingsFragmentDirections.actionDirectToInviteFragment()
@@ -227,20 +221,6 @@ class AppSettingsActivity : NavGraphHostActivity(), GooglePayComponent {
 
     @JvmStatic
     fun chats(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.ChatsRoute.Chats)
-
-    @JvmStatic
-    fun chatFolders(context: Context): Intent = getIntentForStartLocation(context, AppSettingsRoute.ChatFoldersRoute.ChatFolders)
-
-    @JvmStatic
-    fun createChatFolder(context: Context, id: Long = -1, threadIds: LongArray?): Intent {
-      return getIntentForStartLocation(
-        context,
-        AppSettingsRoute.ChatFoldersRoute.CreateChatFolders(
-          folderId = id,
-          threadIds = threadIds ?: longArrayOf()
-        )
-      )
-    }
 
     @JvmStatic
     @JvmOverloads

@@ -16,10 +16,8 @@ class ChatsSettingsFragment : ComposeFragment() {
   private val appSettingsRouter by appSettingsRouter(onNavigateToScreen = ::navigateToScreen)
 
   private fun navigateToScreen(route: AppSettingsRoute) {
-    when (route) {
-      AppSettingsRoute.ChatFoldersRoute.ChatFolders -> findNavController().safeNavigate(R.id.action_chatsSettingsFragment_to_chatFoldersFragment)
-      else -> error("Unexpected route: ${route.javaClass.name}")
-    }
+    // Chats settings has no sub-screen of its own; the router stays for the screen's events.
+    Unit
   }
 
   @Composable

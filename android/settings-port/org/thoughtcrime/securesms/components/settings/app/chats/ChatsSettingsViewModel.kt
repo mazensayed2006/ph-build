@@ -41,7 +41,6 @@ class ChatsSettingsViewModel(
       useSystemEmoji = ChatsSettingsRepository.isPreferSystemEmoji(),
       enterKeySends = ChatsSettingsRepository.isEnterKeySends(),
       localBackupsEnabled = ChatsSettingsRepository.isLocalBackupsEnabled(),
-      folderCount = 0,
       userUnregistered = ChatsSettingsRepository.isUserUnregistered(),
       clientDeprecated = ChatsSettingsRepository.isClientDeprecated(),
       isPlaintextExportEnabled = ChatsSettingsRepository.isPlaintextExportEnabled(),
@@ -76,7 +75,6 @@ class ChatsSettingsViewModel(
       ChatsSettingsEvents.ExportCompletionConfirmed -> _state.update { it.copy(chatExportState = ChatExportState.None, includeMediaInExport = false) }
       is ChatsSettingsEvents.AutoplayStickersAndGifsChanged -> setAutoplayStickersAndGifsEnabled(event.enabled)
       ChatsSettingsEvents.NavigateBackClicked -> parentEventEmitter.navigateBack()
-      ChatsSettingsEvents.ChatFoldersClicked -> parentEventEmitter.navigateTo(AppSettingsRoute.ChatFoldersRoute.ChatFolders)
     }
   }
 
@@ -134,10 +132,10 @@ class ChatsSettingsViewModel(
   }
 
   private suspend fun refresh() {
-    val (count, backupsEnabled) = withContext(SignalDispatchers.Default) {
-      ChatsSettingsRepository.getFolderCount() to ChatsSettingsRepository.isLocalBackupsEnabled()
+    val backupsEnabled = withContext(SignalDispatchers.Default) {
+      ChatsSettingsRepository.isLocalBackupsEnabled()
     }
 
-    _state.update { it.copy(folderCount = count, localBackupsEnabled = backupsEnabled) }
+    _state.update { it.copy(localBackupsEnabled = backupsEnabled) }
   }
 }

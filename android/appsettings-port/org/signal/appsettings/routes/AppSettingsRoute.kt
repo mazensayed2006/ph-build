@@ -380,41 +380,6 @@ sealed interface AppSettingsRoute : Parcelable, DetailNavKey {
 
   @Serializable
   @Parcelize
-  sealed interface ChatFoldersRoute : AppSettingsRoute {
-    @Serializable
-    data object ChatFolders : ChatFoldersRoute
-
-    @Serializable
-    data class CreateChatFolders(
-      val folderId: Long,
-      val threadIds: LongArray
-    ) : ChatFoldersRoute {
-      override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (javaClass != other?.javaClass) return false
-
-        other as CreateChatFolders
-
-        if (folderId != other.folderId) return false
-        if (!threadIds.contentEquals(other.threadIds)) return false
-
-        return true
-      }
-
-      override fun hashCode(): Int {
-        var result = folderId.hashCode()
-        result = 31 * result + threadIds.contentHashCode()
-        return result
-      }
-    }
-
-    /** Picks the chats a folder includes, or with [includeChats] false, the ones it excludes. */
-    @Serializable
-    data class ChooseChats(val includeChats: Boolean) : ChatFoldersRoute
-  }
-
-  @Serializable
-  @Parcelize
   sealed interface LinkDeviceRoute : AppSettingsRoute {
     @Serializable
     data object LinkDevice : LinkDeviceRoute

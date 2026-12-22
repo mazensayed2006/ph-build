@@ -49,7 +49,6 @@
 <item type="id" name="action_backupsSettingsFragment_to_backupsPreferenceFragment"/>
 <item type="id" name="action_backupsSettingsFragment_to_localBackupsFragment"/>
 <item type="id" name="action_backupsSettingsFragment_to_remoteBackupsSettingsFragment"/>
-<item type="id" name="action_chatsSettingsFragment_to_chatFoldersFragment"/>
 <item type="id" name="action_dataAndStorageSettingsFragment_to_editProxyFragment"/>
 <item type="id" name="action_dataAndStorageSettingsFragment_to_storagePreferenceFragment"/>
 <item type="id" name="action_direct_to_storagePreferenceFragment"/>

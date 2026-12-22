@@ -1910,10 +1910,6 @@ object R {
         @JvmField
         val action_chatColorSelectionFragment_to_customChatColorCreatorFragment = com.devicehealth.app.R.id.action_chatColorSelectionFragment_to_customChatColorCreatorFragment
         @JvmField
-        val action_chatFoldersFragment_to_createFoldersFragment = com.devicehealth.app.R.id.action_chatFoldersFragment_to_createFoldersFragment
-        @JvmField
-        val action_chatsSettingsFragment_to_chatFoldersFragment = com.devicehealth.app.R.id.action_chatsSettingsFragment_to_chatFoldersFragment
-        @JvmField
         val action_chatsSettingsFragment_to_remoteBackupsSettingsFragment = com.devicehealth.app.R.id.action_chatsSettingsFragment_to_remoteBackupsSettingsFragment
         @JvmField
         val action_conversationSettingsFragment_to_app_settings_expire_timer = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_app_settings_expire_timer
@@ -1927,8 +1923,6 @@ object R {
         val action_conversationSettingsFragment_to_memberSearchFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_memberSearchFragment
         @JvmField
         val action_conversationSettingsFragment_to_soundsAndNotificationsSettingsFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_soundsAndNotificationsSettingsFragment
-        @JvmField
-        val action_createFoldersFragment_to_chooseChatsFragment = com.devicehealth.app.R.id.action_createFoldersFragment_to_chooseChatsFragment
         @JvmField
         val action_dataAndStorageSettingsFragment_to_editProxyFragment = com.devicehealth.app.R.id.action_dataAndStorageSettingsFragment_to_editProxyFragment
         @JvmField
@@ -2428,8 +2422,6 @@ object R {
         @JvmField
         val chatColorSelectionFragment = com.devicehealth.app.R.id.chatColorSelectionFragment
         @JvmField
-        val chatFoldersFragment = com.devicehealth.app.R.id.chatFoldersFragment
-        @JvmField
         val chatLengthLimitSettingsFragment = com.devicehealth.app.R.id.chatLengthLimitSettingsFragment
         @JvmField
         val chatsSettingsFragment = com.devicehealth.app.R.id.chatsSettingsFragment
@@ -2475,8 +2467,6 @@ object R {
         val choose_new_admin_done = com.devicehealth.app.R.id.choose_new_admin_done
         @JvmField
         val choose_new_admin_group_list = com.devicehealth.app.R.id.choose_new_admin_group_list
-        @JvmField
-        val chooseChatsFragment = com.devicehealth.app.R.id.chooseChatsFragment
         @JvmField
         val circle_progress = com.devicehealth.app.R.id.circle_progress
         @JvmField
@@ -2691,8 +2681,6 @@ object R {
         val copy = com.devicehealth.app.R.id.copy
         @JvmField
         val create_profile = com.devicehealth.app.R.id.create_profile
-        @JvmField
-        val createFoldersFragment = com.devicehealth.app.R.id.createFoldersFragment
         @JvmField
         val customChatColorCreatorFragment = com.devicehealth.app.R.id.customChatColorCreatorFragment
         @JvmField
