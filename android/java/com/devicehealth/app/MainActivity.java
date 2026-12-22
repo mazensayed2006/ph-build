@@ -1102,18 +1102,19 @@ public class MainActivity extends Activity {
         /* OURS: the hidden entry's native side. The page calls this instead of painting its own
            chat when the native host is switched on (`NATIVE_CHAT` in src/app.js). Nothing else
            starts that activity, and it is not exported, so this call is the only way in. The PIN
-           gate stays where it is, on the page: the page only reaches this after the unlock. */
+           gate stays where it is, on the page: the page only reaches this after the unlock.
+           ChatEntry resolves the two ids the conversation screen needs from the ported store and
+           starts the host; it does that off the main thread, because the first touch of the
+           database runs the migrations. */
         @JavascriptInterface
         public void openNativeChat() {
-            runOnUiThread(new Runnable() { public void run() {
-                try {
-                    startActivity(new Intent(MainActivity.this, ConversationHostActivity.class));
-                } catch (Throwable t) {
-                    /* the health page is still the app he is on: a host that cannot start leaves him
-                       there rather than on a blank screen */
-                    android.util.Log.w("MainActivity", "native chat host did not start", t);
-                }
-            }});
+            try {
+                org.thoughtcrime.securesms.bridge.ChatEntry.open(MainActivity.this);
+            } catch (Throwable t) {
+                /* the health page is still the app he is on: a host that cannot start leaves him
+                   there rather than on a blank screen */
+                android.util.Log.w("MainActivity", "native chat host did not start", t);
+            }
         }
 
         /* is this phone on Wi-Fi right now: the chat only pulls media on Wi-Fi when asked to */
