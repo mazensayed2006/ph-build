@@ -17,7 +17,7 @@ public class ConversationItemThumbnail extends ThumbnailView {
   public ConversationItemThumbnail(Context context, AttributeSet attrs, int defStyleAttr) { super(context, attrs, defStyleAttr); }
 
   /** Four corner radii, in the order their caller expects: top-left, top-right, bottom-right, bottom-left. */
-  public float[] getCorners() { return new float[4]; }
+  public org.thoughtcrime.securesms.util.Projection.Corners getCorners() { return org.thoughtcrime.securesms.util.Projection.Corners.NONE; }
 
   public Object getFooter() { return null; }
 

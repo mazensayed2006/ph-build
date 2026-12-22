@@ -25,7 +25,7 @@ public class NullableStub<T> {
     this.inflater = inflater;
   }
 
-  private @Nullable T get() {
+  public @Nullable T get() {
     if (viewStub != null && view == null) {
       view     = (T) (inflater != null ? inflater.inflate(viewStub) : viewStub.inflate());
       viewStub = null;
