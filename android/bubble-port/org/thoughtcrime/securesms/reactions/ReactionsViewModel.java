@@ -8,4 +8,10 @@ package org.thoughtcrime.securesms.reactions;
  */
 public class ReactionsViewModel {
   public static <T> T Factory(Object... args) { return null; }
+
+  /** OURS: the factory the call site builds this with; it carries no state yet. */
+  public static class Factory {
+    public Factory() { }
+    public Factory(Object... args) { }
+  }
 }

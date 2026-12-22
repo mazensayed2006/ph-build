@@ -5732,6 +5732,9 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information = com.devicehealth.app.R.string.AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information
+        val AttachmentManager_requires_location_information_in_order_to_attach_a_location = com.devicehealth.app.R.string.AttachmentManager_requires_location_information_in_order_to_attach_a_location
+        val AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio = com.devicehealth.app.R.string.AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio
         @JvmField
         val FcmFetchManager__battery_check_complete = com.devicehealth.app.R.string.FcmFetchManager__battery_check_complete
         @JvmField

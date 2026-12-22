@@ -9,4 +9,10 @@ package org.thoughtcrime.securesms.migrations;
 public class SignalLoginReminderMigrationJob {
   public static Object KEY = null;
   public static <T> T Factory(Object... args) { return null; }
+
+  /** OURS: the factory the call site builds this with; it carries no state yet. */
+  public static class Factory {
+    public Factory() { }
+    public Factory(Object... args) { }
+  }
 }

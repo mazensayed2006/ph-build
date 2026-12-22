@@ -9,4 +9,10 @@ package org.thoughtcrime.securesms.components.webrtc.v2;
 public class CallIntent {
   public static Object getActivityClass = null;
   public static <T> T Builder(Object... args) { return null; }
+
+  /** OURS: the builder the call site builds this with; it carries no state yet. */
+  public static class Builder {
+    public Builder() { }
+    public Builder(Object... args) { }
+  }
 }

@@ -9,4 +9,10 @@ package org.thoughtcrime.securesms.lock.v2;
 public class CreateSvrPinFragmentArgs {
   public static <T> T Builder(Object... args) { return null; }
   public static <T> T fromBundle(Object... args) { return null; }
+
+  /** OURS: the builder the call site builds this with; it carries no state yet. */
+  public static class Builder {
+    public Builder() { }
+    public Builder(Object... args) { }
+  }
 }
