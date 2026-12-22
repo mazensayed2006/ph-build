@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Colors the copied layouts read, from the reference resources by name. -->
+<!-- The two colours the ported bubble theme names but nothing defined.
+
+     bubble_themes.xml sets <item name="colorPrimary">@color/colorPrimary</item>, and the reference
+     app has no colour by that name: its themes set colorPrimary to @color/core_ultramarine through
+     the attribute, not through a colour resource. These aliases make the ported lines resolve to
+     the same colour the reference uses, without touching bubble-res. -->
 <resources>
-    <color name="blue_600">#1E88E5</color>
-    <color name="conversation_scroll_to_bottom_foreground_color">@color/signal_colorOnSurfaceVariant</color>
-    <color name="media_overview_toolbar_foreground">@color/core_grey_70</color>
-    <color name="signal_colorOnWarning">#FFB44828</color>
-    <color name="signal_transparent_60">@color/transparent_white_60</color>
-    <color name="blue">#FF0000FF</color>
-    <color name="background_secondary">#FFF0F0F0</color>
+    <color name="colorPrimary">@color/core_ultramarine</color>
+    <color name="colorPrimaryDark">@color/core_ultramarine</color>
 </resources>

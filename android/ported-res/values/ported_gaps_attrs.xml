@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Attributes the ported themes set that this tree declared nowhere.
+
+     A <item name="x"> inside a style is an attribute value, so aapt refuses the whole resource
+     step when no file declares attr/x. The first three are copied from the reference
+     values/attrs.xml (same names, same formats). The two media keyboard ones are the port's own
+     names: nothing upstream declares them, and the themes set them to a colour, so they are
+     declared here as colours. -->
+<resources>
+    <attr name="circularProgressMaterialButtonStyle" format="reference" />
+    <attr name="circularProgressIndicatorStyle" format="reference" />
+    <attr name="contactCheckboxBackground" format="reference" />
+    <attr name="mediaKeyboardBackgroundColor" format="color" />
+    <attr name="mediaKeyboardBottomBarBackgroundColor" format="color" />
+</resources>
