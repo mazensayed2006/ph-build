@@ -3,7 +3,7 @@ package org.thoughtcrime.securesms.util
 import com.google.android.gms.wallet.WalletConstants
 import org.signal.donations.GooglePayApi
 import org.signal.donations.StripeApi
-import com.devicehealth.app.BuildConfig
+import org.thoughtcrime.securesms.BuildConfig
 
 object Environment {
   private const val GOOGLE_PLAY_BILLING_APPLICATION_ID = "org.thoughtcrime.securesms"
