@@ -22,5 +22,8 @@
     <string name="native_peer_show_password">كلمة المرور الحالية</string>
     <string name="native_peer_show">إظهار</string>
     <string name="native_peer_hide">إخفاء</string>
+    <string name="native_peer_unmute">إلغاء الكتم</string>
+    <string name="native_peer_on">مفتوحة</string>
+    <string name="native_peer_search_in_chat">البحث بيتم في الشات</string>
     <string name="native_peer_not_wired">لسه مش موصول</string>
 </resources>
