@@ -4,6 +4,7 @@ package org.signal.registration
 
 object R {
     object string {
+        @JvmField
         val MessageSyncScreen__syncing_messages = com.devicehealth.app.R.string.MessageSyncScreen__syncing_messages
     }
 }

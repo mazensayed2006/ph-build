@@ -296,26 +296,47 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
 
     /* Their modules call these as functions; in this tree they are properties. These forwards
        keep both shapes working so the ported call sites read exactly as theirs do. */
+    @JvmStatic
     fun account(): AccountValues = account
+    @JvmStatic
     fun backup(): BackupValues = backup
+    @JvmStatic
     fun certificate(): CertificateValues = certificate
+    @JvmStatic
     fun emoji(): EmojiValues = emoji
+    @JvmStatic
     fun internal(): InternalValues = internal
+    @JvmStatic
     fun labs(): LabsValues = labs
+    @JvmStatic
     fun misc(): MiscellaneousValues = misc
+    @JvmStatic
     fun onboarding(): OnboardingValues = onboarding
+    @JvmStatic
     fun phoneNumberPrivacy(): PhoneNumberPrivacyValues = phoneNumberPrivacy
+    @JvmStatic
     fun pin(): PinValues = pin
+    @JvmStatic
     fun proxy(): ProxyValues = proxy
+    @JvmStatic
     fun rateLimit(): RateLimitValues = rateLimit
+    @JvmStatic
     fun registration(): RegistrationValues = registration
+    @JvmStatic
     fun releaseChannel(): ReleaseChannelValues = releaseChannel
+    @JvmStatic
     fun settings(): SettingsValues = settings
+    @JvmStatic
     fun storageService(): StorageServiceValues = storageService
+    @JvmStatic
     fun story(): StoryValues = story
+    @JvmStatic
     fun svr(): SvrValues = svr
+    @JvmStatic
     fun tooltips(): TooltipValues = tooltips
+    @JvmStatic
     fun uiHints(): UiHintValues = uiHints
+    @JvmStatic
     fun wallpaper(): WallpaperValues = wallpaper
 
     fun getPreferenceDataStore(): PreferenceDataStore {
