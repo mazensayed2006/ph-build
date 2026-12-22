@@ -1016,7 +1016,9 @@ async function api(req, env, url){
     } catch(e){ return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409); }
     const id = res.meta.last_row_id;
     const token = await makeSession(env, id);
-    return j({token: token, user: {id: id, username: username, displayName: displayName}});
+    /* the answer carries the owner flag the same way /api/me does: a screen that hangs off it was
+       hidden for a whole launch after a sign-up, because the flag only arrived on the next read */
+    return j({token: token, user: {id: id, username: username, displayName: displayName, isOwner: await isOwner(env, {username: username})}});
   }
 
   if(p === '/api/login' && m === 'POST'){
@@ -1032,7 +1034,7 @@ async function api(req, env, url){
     const hash = await hashPass(env, password, row.salt);
     if(!eq(hash, row.hash)) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
     const token = await makeSession(env, row.id);
-    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name}});
+    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name, isOwner: await isOwner(env, row)}});
   }
 
   const me = await currentUser(req, env);

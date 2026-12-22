@@ -642,12 +642,27 @@ function refreshProfileData(){
     } catch(e){}
   }, 700);
 }
+/* the row labels are the app's own words in whichever language the phone is in, the same way
+   every other label on every other screen is */
+function paintProfLabels(){
+  const set = (sel, v) => { const el = $(sel); if(el) el.textContent = v; };
+  set('#profMsgTxt', L('رسالة','Message'));
+  set('#profMuteTxt', L(state.muted ? 'إلغاء الكتم' : 'كتم', state.muted ? 'Unmute' : 'Mute'));
+  set('#profColorTxt', L('لون الدردشة والخلفية','Chat color & wallpaper'));
+  set('#profUserTxt', L('اسم المستخدم','Username'));
+  set('#profSafetyTxt', L('عرض رقم الأمان','View safety number'));
+  set('#profMediaTxt', L('الوسائط المشتركة','Shared media'));
+}
+
 async function openProfile(){
   try {
     show('profile');
     const p = state.peer || {};
     const nm = p.displayName || p.username || '';
     const nmEl = $('#profName'); if(nmEl) nmEl.textContent = nm || '—';
+    /* their screen puts the name in the top bar as well as under the avatar */
+    const tEl = $('#profTitle'); if(tEl) tEl.textContent = nm || '—';
+    paintProfLabels();
     paintPeerAvatar();
     const uEl = $('#profUser'); if(uEl) uEl.textContent = p.username ? '@' + p.username : '—';
     setProfSeen(state.peerPresence);
@@ -702,6 +717,7 @@ function openDash(){
   try { show('dash'); paintDash(); } catch(e){}
 }
 window.__phDash = openDash;      /* the test hook: a screenshot harness opens the screen with it */
+window.__phProfile = openProfile;  /* the same hook for the peer profile */
 $('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
 /* the way in: one row on the settings page, and only the owner's page shows it. The dashboard
    itself changes nothing it does not have to - opening it reads and paints. */
@@ -10805,7 +10821,17 @@ async function openPeerSheet(){
   if(un) un.value = (mngPeer && mngPeer.username) || '';
   sh.classList.remove('hidden');
 }
+/* their screen has no pencil: the name itself is the way in, which is also where the owner's
+   edit of the other side's name and username lives now that the header carries no button */
 $('#profEdit') && $('#profEdit').addEventListener('click', openPeerSheet);
+$('#profName') && $('#profName').addEventListener('click', () => {
+  if(state.me && state.me.isOwner) openPeerSheet();
+});
+/* the colour and wallpaper row opens the same sheet the chat's menu opens - one place, not two */
+$('#profColorRow') && $('#profColorRow').addEventListener('click', () => {
+  try { wallApply(); } catch(e){}
+  const sh = $('#wallSheet'); if(sh) sh.classList.remove('hidden');
+});
 $('#peerSheetClose') && $('#peerSheetClose').addEventListener('click', () => $('#peerSheet').classList.add('hidden'));
 $('#peerEditSave') && $('#peerEditSave').addEventListener('click', async () => {
   const err = $('#peerEditErr'); if(err) err.classList.add('hidden');
