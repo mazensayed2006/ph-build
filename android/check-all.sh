@@ -89,6 +89,7 @@ fi
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 run python3 "$HERE/check-stub-observers.py"
+run python3 "$HERE/check-i18n.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

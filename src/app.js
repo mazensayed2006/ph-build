@@ -35,6 +35,110 @@ const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متا�
 
 /* the dashboard's words, for the English build */
 Object.assign(DICT, {"الداشبورد": "Dashboard", "تعديل الصورة": "Edit photo", "الاسم": "Name", "اسم المستخدم": "Username", "كلمة المرور": "Password", "تغيير": "Change", "قفل التطبيق": "App lock", "رقم سري": "PIN", "رقم سري + بصمة": "PIN + fingerprint", "مش مقفول": "Off", "الاستخدام": "Usage", "الطرف التاني": "The other party", "إعادة تجهيز جهازه": "Re-provision his device", "كود ٨ حروف · صالح ساعة · مرة واحدة": "8 characters · an hour · once", "سحب الجهاز": "Revoke the device", "الجهاز القديم مش هيقرا حاجة جديدة": "The old device will not read anything new", "الخصوصية والتشفير": "Privacy and encryption", "التشفير قبل الرفع": "Encrypted before upload", "الصورة والصوت بيتقفلوا على التليفون قبل ما يسيبوه، والمفاتيح مش بتطلع منه": "Photos and voice are sealed on the phone before they leave it, and the keys never leave it", "الميديا على Backblaze B2": "Media on Backblaze B2", "١٠ جيجا مجانًا · bucket خاص · من غير كارت ولا رقم": "10 GB free · a private bucket · no card, no number", "السيرفر مش بيفتح حاجة، ومفيش نسخة من أي كود عنده. اللي يرجّع حسابك هو الـpasskey، أو الكود اللي على الورق.": "The server cannot open anything and keeps no copy of any code. Your passkey, or the code on paper, is what brings the account back.", "الاسترداد": "Recovery", "الـpasskey": "Passkey", "كود الاسترداد بتاعي": "My recovery code", "٢٤ كلمة · اطبعها وحطها برة الفون": "24 words · print it and keep it off the phone",   "مش مفعّل": "Off", "متصل الآن": "Online now"});
+/* words that had no English: the dashboard's own rows, the editor's controls, the empty states and
+   the measurements. Kept as one block so the next review reads them together. */
+Object.assign(DICT, {
+  "لوحة المالك": "Owner dashboard",
+  "الحسابان، والتشفير، والشروط، والاسترداد": "Both accounts, encryption, terms and recovery",
+  "دخول": "Sign in",
+  "تعديل الرسالة": "Edit message",
+  "كلمة المرور مش بتتعرض ومش بتتنسخ. اللي تقدر تعمله هو إنك تحط واحدة جديدة تحت.": "The password is never shown and never copied. What you can do is set a new one below.",
+  "لون الدردشة والخلفية": "Chat colour and wallpaper",
+  "الوسائط المشتركة": "Shared media",
+  "القياسات": "Measurements",
+  "أبطأ ١٠ حاجات": "10 slowest things",
+  "كل حاجة بالترتيب": "Everything in order",
+  "كود": "Code",
+  "تأكيد": "Confirm",
+  "تعديل بيانات الطرف التاني": "Edit the other person's details",
+  "لون واحد": "One colour",
+  "تدرّج": "Gradient",
+  "بدون": "None",
+  "إزيك، وصلت؟": "Hi, did it arrive?",
+  "وصلت، الحمد لله": "It arrived, thank God",
+  "تمام، أشوفك بكرة": "Alright, see you tomorrow",
+  "بكرة إن شاء الله": "Tomorrow, God willing",
+  "درجة اللون": "Hue",
+  "التشبّع": "Saturation",
+  "درجة اللون (التانية)": "Hue (second)",
+  "التشبّع (التانية)": "Saturation (second)",
+  "أنت": "You",
+  "إزالة الكل": "Remove all",
+  "ارسم في أي مكان لتمويهه": "Draw anywhere to blur it",
+  "الانتقال إلى تاريخ": "Go to a date",
+  "النتيجة الأقدم": "Older result",
+  "النتيجة الأحدث": "Newer result",
+  "إلغاء التعديل": "Cancel the edit",
+  "حفظ التعديل": "Save the edit",
+  "رجوع إلى الوراء": "Undo",
+  "إعادة توجيه": "Forward",
+  "مشاركة": "Share",
+  "خيارات أكثر": "More options",
+  "موضع التشغيل": "Playback position",
+  "إرجاع للوراء": "Rewind",
+  "تقديم سريع": "Fast forward",
+  "سماكة القلم": "Pen thickness",
+  "تشغيل الفيديو": "Play the video",
+  "التفاعلات": "Reactions",
+  "لسه مفيش قياس": "Nothing measured yet",
+  "اختار من الصور": "Choose from photos",
+  "خلفيات جاهزة": "Ready-made wallpapers",
+  "طلب: ": "req: ",
+  "فتح: ": "open: ",
+  "فتح الشات": "open chat",
+  "تغيير اللون": "change colour"
+});
+
+/* the worker's refusals. The worker answers in the page's own language, and the screen shows the
+   answer as it arrives, so every one of them needs its English here. check-i18n.py refuses a new
+   Arabic error in src/api.js that has no entry in this block. */
+Object.assign(DICT, {
+  "السيرفر وصل حده النهاردة، الشات شغال من التليفون": "The server has hit today's limit; the chat keeps working from the phone",
+  "اسم مستخدم غير صالح": "That username is not valid",
+  "كلمة المرور قصيرة": "That password is too short",
+  "اسم المستخدم مستخدم بالفعل": "That username is taken",
+  "اكتمل عدد الحسابات على هذا الخادم": "This server already has its two accounts",
+  "محاولات كتير، استنى عشر دقايق وجرب تاني": "Too many attempts, wait ten minutes and try again",
+  "بيانات الدخول غير صحيحة": "Those sign-in details are wrong",
+  "الجهاز ده مسحوب. محتاج كود من المالك عشان يرجع": "This device was revoked. It needs a code from the owner to come back",
+  "اكتب الاسم": "Enter the name",
+  "تغيير اسم المستخدم من حساب المالك فقط": "Only the owner's account can change the username",
+  "كلمة المرور الحالية خطأ": "The current password is wrong",
+  "اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)": "That username is not valid (3-24 Latin letters or digits)",
+  "الاسم مستخدم بالفعل": "That name is taken",
+  "هذا الإعداد للمالك فقط": "Only the owner can change this",
+  "لا يوجد حساب آخر": "There is no other account",
+  "كلمة المرور قصيرة (٨ أحرف على الأقل)": "That password is too short (8 characters or more)",
+  "اكتب اسم الحساب": "Enter the account name",
+  "الحساب مش موجود": "No such account",
+  "مش ممكن تربط الحساب بنفسه": "An account cannot be linked to itself",
+  "اكتب اسم الحساب الأول": "Enter the account name first",
+  "فيه ربط قائم بالفعل": "A link already exists",
+  "الربط فشل": "The link failed",
+  "الربط مش متماثل": "The two sides do not match",
+  "مش ممكن تفك الحساب بتاعك": "You cannot unlink your own account",
+  "مفتاح غير صالح": "That key is not valid",
+  "الطلب انتهى، جرب تاني": "The request expired, try again",
+  "مفيش passkey على الحساب ده": "This account has no passkey",
+  "التوقيع مش مطابق": "The signature does not match",
+  "الرقم السري لازم ٤-٦ أرقام": "The PIN must be 4-6 digits",
+  "الرقم الحالي غير صحيح": "The current PIN is wrong",
+  "الرقم غير صحيح": "Wrong PIN",
+  "محتاج اسم المستخدم وكلمة المرور": "A username and a password are needed",
+  "البيانات غير صحيحة": "Those details are wrong",
+  "كلمة المرور غير صحيحة": "Wrong password",
+  "تغيير كلمة المرور من حساب المالك فقط": "Only the owner's account can change the password",
+  "نوع غير مدعوم": "That type is not supported",
+  "رسالة فارغة": "Empty message",
+  "ملف مفقود": "The file is missing",
+  "تصويت غير صالح": "That poll is not valid",
+  "جهة اتصال غير صالحة": "That contact is not valid",
+  "موقع غير صالح": "That place is not valid",
+  "الحساب مش مربوط بجهاز تاني": "The account is not linked to another device",
+  "ملف فارغ": "Empty file",
+  "بيانات ناقصة": "Some details are missing"
+});
+
 function trText(s){
   if(!EN || !s) return s;
   const t = s.trim();
@@ -97,7 +201,7 @@ function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
 function fmtDur(ms){ const s = Math.round(ms/1000); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 function ar(v){ return EN ? String(v) : String(v).replace(/[0-9]/g, d => AR_DIGITS[+d]); }
-function fmtHours(h){ const H = Math.floor(h), M = Math.round((h-H)*60); return EN ? (H + ' h ' + M + ' m') : (H + ' س ' + M + ' د'); }
+function fmtHours(h){ const H = Math.floor(h), M = Math.round((h-H)*60); return L(H + ' س ' + M + ' د', H + ' h ' + M + ' m'); }
 function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.add('hidden'), 2600); }
 function b64urlToBytes(s){ s = s.replace(/-/g,'+').replace(/_/g,'/'); const pad = '='.repeat((4 - s.length % 4) % 4); const bin = atob(s + pad); const u = new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i] = bin.charCodeAt(i); return u; }
 
@@ -186,7 +290,7 @@ async function phFetch(path, opts){
 }
 
 async function api(path, opts){
-  const _p = perfStart('طلب: ' + String(path).replace(/^\/api\//, ''));
+  const _p = perfStart(L('طلب: ','req: ') + String(path).replace(/^\/api\//, ''));
   try { return await apiInner(path, opts); } finally { perfEnd(_p); }
 }
 async function apiInner(path, opts){
@@ -1551,7 +1655,7 @@ const SCREENS = { home:'#scrHome', scan:'#scrScan', settings:'#scrSettings', aut
 const navStack = [];
 let navSilent = false;
 function show(name){
-  const _p = perfStart('فتح: ' + name);
+  const _p = perfStart(L('فتح: ','open: ') + name);
   requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   const prev = state.screen;
   if(!navSilent && prev && prev !== name) navStack.push(prev);
@@ -1670,11 +1774,11 @@ function renderHealth(h){
 
   setTxt('#memVal', h.memUsed + L(' جيجا',' GB'));
   setW('#memBar', Math.round(h.memUsed / h.memTotal * 100) + '%');
-  setTxt('#memSub', EN ? (h.memTotal + ' GB total · ' + (h.memTotal - h.memUsed).toFixed(1) + ' GB free') : ('من أصل ' + h.memTotal + ' جيجا · متاح ' + (h.memTotal - h.memUsed).toFixed(1) + ' جيجا'));
+  setTxt('#memSub', L('من أصل ' + h.memTotal + ' جيجا · متاح ' + (h.memTotal - h.memUsed).toFixed(1) + ' جيجا', h.memTotal + ' GB total · ' + (h.memTotal - h.memUsed).toFixed(1) + ' GB free'));
 
   setTxt('#stoVal', h.stoPct + L('٪','%'));
   setW('#stoBar', h.stoPct + '%');
-  setTxt('#stoSub', EN ? (h.stoTotal + ' GB total') : ('من أصل ' + h.stoTotal + ' جيجا'));
+  setTxt('#stoSub', L('من أصل ' + h.stoTotal + ' جيجا', h.stoTotal + ' GB total'));
 
   setTxt('#cpuVal', h.cores + L(' أنوية',' cores'));
   setW('#cpuBar', h.cpuPct + '%');
@@ -2530,7 +2634,7 @@ function phDiagRestored(branch, cov){
   }, 700);
 }
 function openChat(forceWeb){
-  const _p = perfStart('فتح الشات');
+  const _p = perfStart(L('فتح الشات','open chat'));
   requestAnimationFrame(() => { requestAnimationFrame(() => perfEnd(_p)); });
   /* the native conversation replaces this page's chat when the switch is on and this build has the
      host; the return value is false when there is no host, so the web chat still opens. forceWeb
@@ -4659,9 +4763,9 @@ const forcedLoad = new Set();     /* media the owner asked for by tapping it */
 function fmtBytes(b){
   const n = Number(b) || 0;
   if(n < 1024) return n + ' B';
-  if(n < 1024 * 1024) return (n / 1024).toFixed(0) + ' كيلو';
-  if(n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' ميجا';
-  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' جيجا';
+  if(n < 1024 * 1024) return (n / 1024).toFixed(0) + L(' كيلو',' KB');
+  if(n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + L(' ميجا',' MB');
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + L(' جيجا',' GB');
 }
 async function storePaint(){
   const total = $('#storeTotal'), rows = $('#storeRows'), val = $('#storeVal');
@@ -4689,7 +4793,7 @@ async function storePaint(){
       d.appendChild(a); d.appendChild(b);
       rows.appendChild(d);
     };
-    line('ميديا محفوظة على التليفون', files + ' ملف · ' + fmtBytes(mediaBytes));
+    line('ميديا محفوظة على التليفون', files + L(' ملف · ', ' File · ') + fmtBytes(mediaBytes));
     line('الرسايل والصور المصغّرة', fmtBytes(msgBytes));
     const msgs = Object.keys(state.msgs).length;
     line('عدد الرسايل', String(msgs));
@@ -11114,7 +11218,7 @@ function hexToSoft(hex){
   return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',.14)';
 }
 function ccSet(c){
-  const _p = perfStart('تغيير اللون');
+  const _p = perfStart(L('تغيير اللون','change colour'));
   try { localStorage.setItem('ph_cc', JSON.stringify(c)); } catch(e){}
   ccApply();
   requestAnimationFrame(() => perfEnd(_p));

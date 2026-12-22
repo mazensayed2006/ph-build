@@ -152,4 +152,9 @@
   <string name="native_settings_alerts_off">تم إيقاف تنبيهات الجهاز</string>
   <string name="native_settings_session">انتهت الجلسة</string>
   <string name="native_settings_store_failed">تعذّر الحفظ</string>
+
+  <!-- the three attachment refusals: the default file carries the English, this one the Arabic -->
+  <string name="AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information">محتاج إذن جهات الاتصال لإرفاق جهة اتصال</string>
+  <string name="AttachmentManager_requires_location_information_in_order_to_attach_a_location">محتاج الموقع لإرفاق مكان</string>
+  <string name="AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">محتاج إذن التخزين لإرفاق صور أو فيديو أو صوت</string>
 </resources>

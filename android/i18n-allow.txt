@@ -1,0 +1,5 @@
+# Entries that are correct without a second language. One per line, with the reason.
+# Read by android/check-i18n.py.
+
+# the digits the app draws in Arabic numerals; it is a character set, not a word
+٠١٢٣٤٥٦٧٨٩
