@@ -51,7 +51,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
   val phoneNumberPrivacyValues = PhoneNumberPrivacyValues(store) { account.isPhoneNumberless }
   val onboardingValues = OnboardingValues(store)
   val wallpaperValues = WallpaperValues(store)
-  val paymentsValues = PaymentsValues(store)
   val inAppPaymentValues = InAppPaymentValues(store)
   val proxyValues = ProxyValues(store)
   val rateLimitValues = RateLimitValues(store)
@@ -102,7 +101,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       phoneNumberPrivacy.onFirstEverAppLaunch()
       onboarding.onFirstEverAppLaunch()
       wallpaper.onFirstEverAppLaunch()
-      payments.onFirstEverAppLaunch()
       inAppPayments.onFirstEverAppLaunch()
       proxy.onFirstEverAppLaunch()
       rateLimit.onFirstEverAppLaunch()
@@ -136,7 +134,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
           phoneNumberPrivacy.keysToIncludeInBackup +
           onboarding.keysToIncludeInBackup +
           wallpaper.keysToIncludeInBackup +
-          payments.keysToIncludeInBackup +
           inAppPayments.keysToIncludeInBackup +
           proxy.keysToIncludeInBackup +
           rateLimit.keysToIncludeInBackup +
@@ -258,10 +255,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       get() = instance!!.wallpaperValues
 
     @JvmStatic
-    @get:JvmName("payments")
-    val payments: PaymentsValues
-      get() = instance!!.paymentsValues
-
     @JvmStatic
     @get:JvmName("inAppPayments")
     val inAppPayments: InAppPaymentValues
@@ -333,7 +326,6 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
     fun labs(): LabsValues = labs
     fun misc(): MiscellaneousValues = misc
     fun onboarding(): OnboardingValues = onboarding
-    fun payments(): PaymentsValues = payments
     fun phoneNumberPrivacy(): PhoneNumberPrivacyValues = phoneNumberPrivacy
     fun pin(): PinValues = pin
     fun proxy(): ProxyValues = proxy
