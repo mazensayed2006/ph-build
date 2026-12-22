@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the native sign-in screen (NativeLoginActivity). The wording is the web form's own,
+         copied from src/index.html lines 204-221 and src/app.js lines 1663-1692, so the two
+         screens read the same. -->
+    <string name="native_login_title">مزامنة الجهاز</string>
+    <string name="native_login_secure">آمن</string>
+    <string name="native_login_back">رجوع</string>
+    <string name="native_login_note_login">سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.</string>
+    <string name="native_login_note_register">أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.</string>
+    <string name="native_login_username">اسم المستخدم</string>
+    <string name="native_login_password">كلمة المرور</string>
+    <string name="native_login_display">الاسم الظاهر (اختياري)</string>
+    <string name="native_login_action_sync">مزامنة</string>
+    <string name="native_login_action_link">ربط الجهاز</string>
+    <string name="native_login_action_register">إنشاء الحساب</string>
+    <string name="native_login_toggle_register">إنشاء حساب جديد</string>
+    <string name="native_login_toggle_login">لديّ حساب بالفعل</string>
+    <string name="native_login_err_empty">أدخل اسم المستخدم وكلمة المرور</string>
+    <string name="native_login_err_session">انتهت الجلسة</string>
+    <string name="native_login_err_network">تعذّر الاتصال</string>
+    <string name="native_login_err_store">تعذّر الحفظ</string>
+</resources>
