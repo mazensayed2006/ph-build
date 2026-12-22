@@ -10,7 +10,6 @@ import androidx.navigation3.runtime.NavKey
 import org.signal.appsettings.routes.AppSettingsNavigationEvent
 import org.signal.appsettings.routes.AppSettingsRoute
 import org.signal.core.ui.compose.split.detailEntry
-import org.thoughtcrime.securesms.help.HelpEntry
 
 /**
  * Registers the routes within the help section of app settings. Submitting a debug log is its own activity, which the
@@ -21,9 +20,7 @@ fun EntryProviderScope<NavKey>.registerHelpRoutes(parentEventEmitter: (AppSettin
     HelpSettingsEntry(parentEventEmitter = parentEventEmitter)
   }
 
-  detailEntry<AppSettingsRoute.HelpRoute.Help> { route ->
-    HelpEntry(startCategoryIndex = route.startCategoryIndex, parentEventEmitter = parentEventEmitter)
-  }
+  // The help screen was removed on purpose: its support and FAQ pages are not this app's.
 
   detailEntry<AppSettingsRoute.HelpRoute.Licenses> {
     LicenseEntry(parentEventEmitter = parentEventEmitter)

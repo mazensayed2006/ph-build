@@ -44,6 +44,7 @@ class AppUpdatesSettingsViewModel(
       }
 
       // The self-updater was removed on purpose: this app is distributed from its own download page.
+      AppUpdatesSettingsEvent.CheckForUpdatesClicked -> Unit
     }
   }
 

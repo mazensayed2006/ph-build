@@ -435,4 +435,13 @@
         <item quantity="one">Deny %1$d request?</item>
         <item quantity="other">Deny %1$d requests?</item>
     </plurals>
+  <!-- Ported with the settings screens. -->
+  <plurals name="RecipientLookup_error__not_signal_users">
+    <item quantity="one">%1$s is not a Signal user</item>
+    <item quantity="other">%1$s are not Signal users</item>
+  </plurals>
+  <plurals name="AboutSheet__d_groups_in">
+    <item quantity="one">%1$d group in common</item>
+    <item quantity="other">%1$d groups in common</item>
+  </plurals>
 </resources>

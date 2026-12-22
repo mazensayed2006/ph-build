@@ -3138,6 +3138,9 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val AccountSettingsRepository__passkey = com.devicehealth.app.R.string.AccountSettingsRepository__passkey
+        val HiddenContactsScreen__search = com.devicehealth.app.R.string.HiddenContactsScreen__search
+        val TotpRepository__authenticator = com.devicehealth.app.R.string.TotpRepository__authenticator
         val AccountSettingsFragment__to_add_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_add_this_method_confirm_its_you
         val AccountSettingsFragment__to_delete_your_account_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_delete_your_account_confirm_its_you
         val AccountSettingsFragment__to_remove_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_remove_this_method_confirm_its_you

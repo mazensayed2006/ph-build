@@ -16,7 +16,6 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.jobs.CreateReleaseChannelJob
 import org.thoughtcrime.securesms.jobs.FetchRemoteMegaphoneImageJob
-import org.thoughtcrime.securesms.jobs.InAppPaymentRecurringContextJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.notifications.v2.ConversationId
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -35,12 +34,7 @@ class InternalSettingsRepository(context: Context) {
   }
 
   fun enqueueSubscriptionRedemption() {
-    SignalExecutors.BOUNDED.execute {
-      val latest = SignalDatabase.inAppPayments.getByLatestEndOfPeriod(InAppPaymentType.RECURRING_DONATION)
-      if (latest != null) {
-        InAppPaymentRecurringContextJob.createJobChain(latest).enqueue()
-      }
-    }
+    // Donations are cut from this app, so there is no recurring subscription job to chain.
   }
 
   fun addSampleReleaseNote(callToAction: String) {

@@ -23,6 +23,7 @@ import org.signal.appsettings.routes.AppSettingsRoute
 import org.signal.appsettings.routes.navigateBack
 import org.signal.appsettings.routes.navigateTo
 import org.signal.core.ui.compose.EventDrivenViewModel
+import org.signal.core.util.bytes
 import org.signal.core.util.logging.Log
 import org.signal.locale.LanguageAvailability
 import org.signal.locale.LanguageInstallStatus
@@ -138,7 +139,7 @@ class AppearanceSettingsViewModel(
     languageDownloadJob = viewModelScope.launch {
       AppearanceSettingsRepository.installLanguage(language).collect { installState ->
         when (installState) {
-          is LanguageInstallStatus.Downloading -> _state.update { it.copy(dialog = AppearanceSettingsState.Dialog.DownloadingLanguage(installState.totalBytes)) }
+          is LanguageInstallStatus.Downloading -> _state.update { it.copy(dialog = AppearanceSettingsState.Dialog.DownloadingLanguage(installState.totalBytes.bytes)) }
           is LanguageInstallStatus.NeedsPlayConfirmation -> _actions.send(AppearanceSettingsAction.ConfirmLanguageDownload(installState.sessionId))
           is LanguageInstallStatus.Installed -> applyLanguage(language)
           is LanguageInstallStatus.Cancelled -> _state.update { it.copy(dialog = AppearanceSettingsState.Dialog.None) }

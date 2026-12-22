@@ -2116,4 +2116,15 @@
   <string name="ContactSelectionListFragment_signal_groups_can_have_a_maximum_of_s_members">Groups can have a maximum of %1$s members.</string>
   <string name="ContactSelectionListFragment_recommended_member_limit_reached">Recommended member limit reached</string>
   <string name="ContactSelectionListFragment_signal_groups_perform_best_with_s_members_or_fewer">Groups perform best with %1$s members or fewer. Adding more members will cause delays sending and receiving messages.</string>
+  <!-- Ported with the settings screens. -->
+  <string name="NewConversationActivity__message">Message</string>
+  <string name="NewConversationActivity__block">Block</string>
+  <string name="NewConversationActivity__delete">Delete</string>
+  <string name="RecipientBottomSheet_add_to_a_group">Add to a group</string>
+  <string name="RecipientBottomSheet_add_to_another_group">Add to another group</string>
+  <string name="RecipientBottomSheet_unable_to_open_contacts">Can\'t find an app able to open contacts.</string>
+  <string name="TotpRepository__authenticator">Authenticator</string>
+  <string name="AccountSettingsRepository__passkey">Passkey</string>
+  <string name="HiddenContactsScreen__search">Search</string>
+  <string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body_single">Your backup includes all of your text messages and your last day of media. The size will change as new media is received and old media expires.</string>
 </resources>
