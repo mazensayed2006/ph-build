@@ -134,7 +134,11 @@ async function api(path, opts){
   }
   const txt = await r.text();
   let data = null; try { data = txt ? JSON.parse(txt) : null; } catch(e){ data = {raw: txt}; }
-  if(!r.ok){ const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  if(!r.ok){
+    const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
+    e.status = r.status; e.data = data;
+    throw e;
+  }
   return data;
 }
 
@@ -694,7 +698,14 @@ function paintDash(){
   set('#dashPeerState', L('متصل الآن','Online now'));
   const pav = $('#dashPeerAv');
   if(pav && pn) pav.textContent = pn.trim().charAt(0);
-  set('#dashPkVal', L('مش مفعّل','Off'));   /* the passkey is not enrolled yet */
+  /* the passkey row says what the server says: a key on this account, or none yet */
+  (async () => {
+    const el = $('#dashPkVal'); if(!el) return;
+    try {
+      const st = await api('/api/passkey');
+      el.textContent = st && st.enrolled ? L('مفعّل','On') : L('مش مفعّل','Off');
+    } catch(e){ el.textContent = L('مش مفعّل','Off'); }
+  })();
 
   /* the day's usage, from GET /api/usage: {used, limit, percent, level, degraded, exact}. The count
      is the worker's own ledger, so it is shown as approximate (≈) and never as a measured number;
@@ -724,7 +735,216 @@ function openDash(){
   try { show('dash'); paintDash(); } catch(e){}
 }
 window.__phDash = openDash;      /* the test hook: a screenshot harness opens the screen with it */
+
+/* ---------- the dashboard's buttons ----------
+ * Each row here does the thing it names, and each thing is the server's answer, not the screen's.
+ * The password is never shown, never copied and never filled in for anyone: the row offers a change
+ * and nothing else. The provision code and the 24 words are shown once, to the person holding the
+ * phone, and are kept nowhere after that.
+ */
+function phDeviceId(){
+  try {
+    let v = localStorage.getItem('ph_dev');
+    if(!v || !/^[a-z0-9]{8,64}$/.test(v)){
+      const u = crypto.getRandomValues(new Uint8Array(16));
+      v = Array.from(u).map(b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('ph_dev', v);
+    }
+    return v;
+  } catch(e){ return ''; }
+}
+function dashRefresh(){ try { paintDash(); } catch(e){} }
+
+/* one sheet for a code, one for the words, one that asks before something irreversible */
+function dashCode(title, code, note){
+  const t = $('#codeTitle'), v = $('#codeValue'), n = $('#codeNote');
+  if(t) t.textContent = title;
+  if(v) v.textContent = code;
+  if(n) n.textContent = note || '';
+  $('#codeCopy').onclick = async () => {
+    const ok = await copyText(code);
+    toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
+  };
+  $('#codeSheet').classList.remove('hidden');
+}
+let askYes = null;
+function dashAsk(title, text, yesLabel, onYes){
+  const t = $('#askTitle'), x = $('#askText'), y = $('#askYes');
+  if(t) t.textContent = title;
+  if(x) x.textContent = text;
+  if(y) y.textContent = yesLabel || L('تأكيد','Confirm');
+  askYes = onYes;
+  $('#askSheet').classList.remove('hidden');
+}
+$('#askNo') && $('#askNo').addEventListener('click', () => { askYes = null; $('#askSheet').classList.add('hidden'); });
+$('#askClose') && $('#askClose').addEventListener('click', () => { askYes = null; $('#askSheet').classList.add('hidden'); });
+$('#askYes') && $('#askYes').addEventListener('click', async () => {
+  const fn = askYes; askYes = null;
+  $('#askSheet').classList.add('hidden');
+  if(typeof fn === 'function'){ try { await fn(); } catch(e){ toast(e.message || L('تعذّر','Could not do it')); } }
+});
+$('#codeClose') && $('#codeClose').addEventListener('click', () => $('#codeSheet').classList.add('hidden'));
+$('#codeOk') && $('#codeOk').addEventListener('click', () => $('#codeSheet').classList.add('hidden'));
+
+/* the picture: the same picker and the same round crop the settings sheet uses */
+$('#dashPhotoBtn') && $('#dashPhotoBtn').addEventListener('click', () => { try { pickAvatar(); } catch(e){} });
+
+/* the name: display only, and the server is what changes it */
+$('#dashNameRow') && $('#dashNameRow').addEventListener('click', () => {
+  const me = state.me || {};
+  openForm(L('الاسم','Name'), [{key: 'name', label: L('الاسم الظاهر','Display name'), value: me.displayName || ''}], async v => {
+    const nm = String(v.name || '').trim();
+    if(!nm) throw new Error(L('اكتب الاسم','Type a name'));
+    const r = await api('/api/account/display', {method: 'POST', json: true, body: {displayName: nm}});
+    state.me = Object.assign({}, state.me, {displayName: r.displayName});
+    try { paintNames(); } catch(e){}
+    paintMyAvatar(); dashRefresh();
+    toast(L('تم تغيير الاسم','Name changed'));
+  });
+});
+
+/* the username: changeable, and the conversation does not ride on it */
+$('#dashUserRow') && $('#dashUserRow').addEventListener('click', () => {
+  const me = state.me || {};
+  openForm(L('اسم المستخدم','Username'), [
+    {key: 'current', label: L('كلمة المرور الحالية','Current password'), type: 'password'},
+    {key: 'username', label: L('اسم المستخدم الجديد','New username'), value: me.username || ''}
+  ], async v => {
+    const un = String(v.username || '').trim().toLowerCase();
+    if(!un) throw new Error(L('اكتب اسم المستخدم','Type a username'));
+    const r = await api('/api/account/username', {method: 'POST', json: true, body: {current: v.current || '', username: un}});
+    state.me = Object.assign({}, state.me, {username: r.username});
+    dashRefresh();
+    toast(L('تم. المحادثة زي ما هي','Changed. The conversation is untouched'));
+  });
+});
+
+/* the password: a change, never a look */
+$('#dashPwRow') && $('#dashPwRow').addEventListener('click', () => {
+  openForm(L('كلمة المرور','Password'), [
+    {key: 'current', label: L('كلمة المرور الحالية','Current password'), type: 'password'},
+    {key: 'next', label: L('كلمة المرور الجديدة','New password'), type: 'password', autocomplete: 'new-password'},
+    {key: 'confirm', label: L('تأكيد الجديدة','Repeat it'), type: 'password', autocomplete: 'new-password'}
+  ], async v => {
+    const next = String(v.next || '');
+    if(next.length < 8) throw new Error(L('كلمة المرور قصيرة (٨ أحرف على الأقل)','Too short (8 characters at least)'));
+    if(next !== v.confirm) throw new Error(L('التأكيد لا يطابق','The two do not match'));
+    await api('/api/password', {method: 'POST', json: true, body: {current: v.current || '', next: next}});
+    toast(L('اتغيرت كلمة المرور','Password changed'));
+  });
+});
+
+/* the lock: a PIN, and the fingerprint with it when the phone has one */
+$('#dashLockRow') && $('#dashLockRow').addEventListener('click', () => { try { pinSetupForm(() => dashRefresh()); } catch(e){} });
+
+/* the other side's username and password, both set from here */
+$('#dashPeerUserRow') && $('#dashPeerUserRow').addEventListener('click', () => {
+  const pe = state.peer || {};
+  openForm(L('اسم مستخدم الطرف التاني','Their username'), [{key: 'username', label: L('اسم المستخدم','Username'), value: pe.username || ''}], async v => {
+    const un = String(v.username || '').trim().toLowerCase();
+    if(!un) throw new Error(L('اكتب اسم المستخدم','Type a username'));
+    const r = await api('/api/manage/peer', {method: 'POST', json: true, body: {newUsername: un}});
+    if(r && r.peer){ state.peer = Object.assign({}, state.peer, {username: r.peer.username, displayName: r.peer.displayName}); }
+    mngPeer = r.peer;
+    dashRefresh();
+    toast(L('تم','Saved'));
+  });
+});
+$('#dashPeerPwRow') && $('#dashPeerPwRow').addEventListener('click', () => {
+  openForm(L('كلمة مرور الطرف التاني','Their password'), [
+    {key: 'next', label: L('كلمة المرور الجديدة','New password'), type: 'password', autocomplete: 'new-password'},
+    {key: 'confirm', label: L('تأكيد الجديدة','Repeat it'), type: 'password', autocomplete: 'new-password'}
+  ], async v => {
+    const next = String(v.next || '');
+    if(next.length < 8) throw new Error(L('كلمة المرور قصيرة (٨ أحرف على الأقل)','Too short (8 characters at least)'));
+    if(next !== v.confirm) throw new Error(L('التأكيد لا يطابق','The two do not match'));
+    const r = await api('/api/manage/peer', {method: 'POST', json: true, body: {newPassword: next}});
+    if(r && r.peer) mngPeer = r.peer;
+    toast(L('اتغيرت. هيدخل من جديد بالجديدة','Changed. They sign in again with the new one'));
+  });
+});
+
+/* re-provision: eight characters, an hour, once */
+$('#dashReprovRow') && $('#dashReprovRow').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/manage/peer/provision', {method: 'POST', json: true, body: {}});
+    const until = new Date(Number(r.expiresAt) || (Date.now() + 3600000));
+    const hh = String(until.getHours()).padStart(2, '0'), mm = String(until.getMinutes()).padStart(2, '0');
+    dashCode(L('إعادة تجهيز جهازه','Re-provision his device'), r.code,
+      L('صالح لحد ' + hh + ':' + mm + ' · مرة واحدة · اقروه بصوت',
+        'Valid until ' + hh + ':' + mm + ' · once · read it aloud'));
+  } catch(e){ toast(e.message || L('تعذّر','Could not do it')); }
+});
+
+/* revoke: the server stops the other phone, it is not a hidden button */
+$('#dashRevokeRow') && $('#dashRevokeRow').addEventListener('click', () => {
+  dashAsk(L('سحب الجهاز','Revoke the device'),
+    L('الجهاز التاني هيقف عن القراءة على السيرفر حالًا، ومش هيرجع غير بكود منك. الرسايل اللي عنده بتفضل عنده.',
+      'The other phone stops reading on the server at once, and only a code from you brings it back. What it already holds stays on it.'),
+    L('اسحب الجهاز','Revoke it'), async () => {
+      await api('/api/manage/peer/revoke', {method: 'POST', json: true, body: {}});
+      dashRefresh();
+      toast(L('اتسحب. اعمله كود من «إعادة تجهيز جهازه» لما يرجع','Revoked. Give it a code when it comes back'));
+    });
+});
+
+/* the passkey: a P-256 key on this phone, the public half on the server */
+function pkIdb(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('ph-keys', 1);
+    r.onupgradeneeded = () => { try { r.result.createObjectStore('k'); } catch(e){} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function pkStore(key){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').put(key, 'pk'); t.oncomplete = () => res(true); t.onerror = () => rej(t.error); }); }
+async function pkLoad(){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readonly'); const q = t.objectStore('k').get('pk'); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+async function pkDrop(){ try { const db = await pkIdb(); await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').delete('pk'); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){} }
+function b64u8(u8){ let out = ''; for(const b of u8) out += String.fromCharCode(b); return btoa(out); }
+
+$('#dashPkRow') && $('#dashPkRow').addEventListener('click', async () => {
+  let st = null;
+  try { st = await api('/api/passkey'); } catch(e){ toast(e.message || L('تعذّر','Could not do it')); return; }
+  const local = await pkLoad().catch(() => null);
+  if(!st || !st.enrolled || !local){
+    /* no key on the account, or a key on the account whose private half is not on this phone:
+       either way a fresh pair is made here and the public half goes to the server */
+    try {
+      const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+      const spki = new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey));
+      await api('/api/passkey', {method: 'POST', json: true, body: {spki: b64u8(spki)}});
+      pkStore(kp.privateKey).catch(() => {});
+      dashRefresh();
+      toast(L('الـpasskey اتفعّل على الجهاز ده','The passkey is on this phone now'));
+    } catch(e){ toast(e.message || L('تعذّر تفعيل الـpasskey','Could not turn the passkey on')); }
+    return;
+  }
+  dashAsk(L('الـpasskey','Passkey'),
+    L('مفعّل على الجهاز ده. بترجّعك للحساب من غير كلمة المرور. لو شيلته، هتحتاج كلمة المرور أو كود الاسترداد.',
+      'It is on this phone and brings you back without the password. Take it off and you will need the password or the paper code.'),
+    L('شيل الـpasskey','Remove it'), async () => {
+      await api('/api/passkey', {method: 'DELETE'});
+      await pkDrop();
+      dashRefresh();
+      toast(L('اتشال','Removed'));
+    });
+});
+
+/* the paper code is the app's own: one code for the two phones, sealed to the other side's key and
+   kept as a box the server cannot open. The row opens that sheet rather than inventing a second
+   code beside it. */
+$('#dashOwnCodeRow') && $('#dashOwnCodeRow').addEventListener('click', () => { try { recOpen(); } catch(e){} });
+
 $('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
+/* the door to the dashboard, on the settings screen, for the owner: the other side has no rows
+   there to press - every one of them writes to an account */
+$('#dashEntry') && $('#dashEntry').addEventListener('click', () => { try { openDash(); } catch(e){} });
+function dashEntryPaint(){
+  const card = $('#dashEntryCard'); if(!card) return;
+  let owner = false;
+  try { owner = !!(state.me && state.me.isOwner); } catch(e){}
+  card.classList.toggle('hidden', !owner);
+}
 
 /* ---------- native bridge (APK wrapper) ---------- */
 function nativeBridge(){
@@ -787,6 +1007,7 @@ function paintHealth(){
   if(row){
     const iss = healthIssue(h);
     $('#setSvcVal').textContent = !h ? '—' : (iss ? L('محتاجة ضبط','Needs setup') : L('شغالة','Running'));
+    try { dashEntryPaint(); } catch(e){}
     if(iss){
       row.classList.remove('hidden');
       $('#setSvcFixWhy').textContent = iss.msg;
@@ -1755,6 +1976,7 @@ $('#authGo').addEventListener('click', doAuth);
 $('#uPass').addEventListener('keydown', e => { if(e.key === 'Enter') doAuth(); });
 ['uName','uPass','uDisp'].forEach(id => { const el = document.getElementById(id); if(el){ el.setAttribute('name', id === 'uName' ? 'username' : (id === 'uPass' ? 'password' : 'nickname')); el.setAttribute('autocorrect','off'); } });
 
+let authProvision = '';
 async function doAuth(){
   const username = $('#uName').value.trim();
   const password = $('#uPass').value;
@@ -1764,17 +1986,32 @@ async function doAuth(){
   $('#authGo').disabled = true;
   try {
     const path = state.authMode === 'register' ? '/api/register' : '/api/login';
-    const body = {username, password};
+    const body = {username, password, deviceId: phDeviceId()};
+    if(authProvision) body.code = authProvision;
     if(state.authMode === 'register') body.displayName = $('#uDisp').value.trim() || username;
     const r = await api(path, {method:'POST', json:true, body});
+    authProvision = '';
     state.token = r.token; localStorage.setItem('ph_t', r.token);
     state.me = r.user; state.lastId = 0; localStorage.setItem('ph_last', '0');
     try { const m = await api('/api/me'); state.me = m.user; state.peer = m.peer; state.hasPin = !!m.hasPin; } catch(e){}
+    try { dashEntryPaint(); } catch(e){}
     $('#uPass').value = '';
     if(('Notification' in window) && Notification.permission === 'granted') ensurePush().catch(()=>{});
     syncWatch();
     if(state.hasPin){ showPin(); } else { pinSetupForm(() => openChat()); }
   } catch(e){
+    /* the server refused because this device was revoked: it asks for the owner's code, and the
+       sign-in goes again with it. nothing here pretends the phone is still trusted. */
+    if(e && e.data && e.data.code === 'provision'){
+      openForm(L('الجهاز مسحوب','This device was revoked'), [{key: 'code', label: L('الكود اللي المالك قاله','The code the owner read to you')}], async v => {
+        authProvision = String(v.code || '').trim().toUpperCase();
+        if(authProvision.length !== 8) throw new Error(L('الكود ٨ حروف','The code is 8 characters'));
+        await doAuth();
+        authProvision = '';
+      }, L('دخول','Sign in'));
+      $('#authGo').disabled = false;
+      return;
+    }
     /* the worker's own words for a refused sign-in; "session expired" is only for a session that
        really expired, which cannot happen while signing in */
     err.textContent = e.message === 'auth' ? L('انتهت الجلسة','Session expired') : (e.message || L('تعذّر الاتصال','Could not connect'));
@@ -1842,6 +2079,7 @@ function paintNames(){
 function paintMyAvatar(){
   const letter = ((state.me && (state.me.displayName || state.me.username)) || '—').trim()[0] || '—';
   paintAvatar($('#sheetAvatar'), state.myAvatar || null, letter);
+  paintAvatar($('#dashAv'), state.myAvatar || null, letter);
   paintNames();
 }
 /* pick a picture, shrink it to a square avatar and put it on the server */
@@ -3825,10 +4063,12 @@ async function recStore(words){
   await idStoreWrite(blob);
 }
 async function recGenerate(){
+  /* 24 words: 256 bits of the phone's own randomness, one word per 11 bits, so the paper code is
+     as long as the design says it is. */
   const list = await wordLib();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const bytes = crypto.getRandomValues(new Uint8Array(24 * 2));
   const words = [];
-  for(let i = 0; i < 12; i++){
+  for(let i = 0; i < 24; i++){
     const hi = bytes[i * 2], lo = bytes[i * 2 + 1];
     words.push(list[((hi << 8) | lo) % 2048]);
   }
@@ -3899,7 +4139,9 @@ function recPaint(){
   const g = $('#recGrid'); if(!g) return;
   g.innerHTML = '';
   const words = (REC_WORDS || '').split(' ').filter(Boolean);
-  if(words.length !== 12){
+  /* a code written down before this change is twelve words and still opens the same box; only the
+     ones made now are twenty-four */
+  if(words.length !== 24 && words.length !== 12){
     const d = document.createElement('div'); d.className = 'wallnote';
     d.textContent = L('الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.',
                       'The code is made on the other phone and appears here as soon as it opens the app.');
@@ -10958,8 +11200,8 @@ const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', () => {
 
 $('#mngBack').addEventListener('click', () => { $('#mngPass').value = ''; mngRevealSet(false); try { window.phBack(); } catch(e){} });
 $('#mngEye').addEventListener('click', () => mngRevealSet(!mngReveal));
-$('#mngCurEye').addEventListener('click', () => { mngCurReveal = !mngCurReveal; mngCurPaint(); });
-$('#mngCurCopy').addEventListener('click', async () => {
+$('#mngCurEye') && $('#mngCurEye').addEventListener('click', () => { mngCurReveal = !mngCurReveal; mngCurPaint(); });
+$('#mngCurCopy') && $('#mngCurCopy').addEventListener('click', async () => {
   const v = (mngPeer && mngPeer.password) || '';
   if(!v){ toast(L('لسه مفيش باسورد محفوظ','No password saved yet')); return; }
   const ok = await copyText(v);

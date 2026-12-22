@@ -105,6 +105,8 @@ html[data-skin="funtouch"] .card,html[data-skin="funtouch"] .battcard,html[data-
 .btn.primary{background:var(--acc);color:#fff}
 .btn.ghost{background:var(--card);color:var(--txt);box-shadow:var(--shadow);border:var(--hair) solid var(--outline)}
 .btn.danger{color:var(--red)}
+/* the one button that takes something away is filled, so it never reads like the safe one */
+.btn.dangerfill{background:var(--red);color:#fff;border-color:transparent}
 .btn:active{opacity:.85}
 .fineprint{text-align:center;color:var(--muted2);font-size:12px;margin:2px 0 0}
 
@@ -1542,3 +1544,10 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
 .dusage-bar[hidden]{display:none}
 .dusage-fill{display:block;height:100%;width:0;border-radius:2px;background:var(--m3-primary);transition:width .3s}
 .dusage-fill.hi{background:var(--m3-error)}
+
+/* the dashboard's own two sheets: a code read out over the phone, and the 24 words written down */
+.dcode{font-family:var(--mono, monospace);font-size:28px;font-weight:600;letter-spacing:.16em;text-align:center;
+  padding:20px 12px 6px;color:var(--m3-on-surface);direction:ltr;unicode-bidi:isolate}
+.dcodenote{display:block;padding:6px 18px 14px;font-size:13px;line-height:1.5;color:var(--m3-on-variant)}
+.dwords{columns:2;column-gap:18px;margin:0;padding:14px 18px 4px;font-size:15px;line-height:1.7;color:var(--m3-on-surface)}
+.dwords li{padding-inline-start:2px;break-inside:avoid}
