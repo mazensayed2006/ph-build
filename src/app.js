@@ -118,18 +118,82 @@ async function sessionAlive(){
   } catch(e){ return true; }        /* no network is not a sign-out */
   finally { authProbeBusy = false; }
 }
+/* ---------- two addresses, one database ----------
+   The worker and its standby are the same code reading the same database. The phone keeps
+   both addresses and uses whichever answered last: a request that fails - a 5xx, a timeout,
+   the edge refusing because the day's allowance is gone - is retried on the other address in
+   the same breath, so nothing waits for a person to notice. Both addresses read the same rows,
+   so the message cursor (the last id on this phone) stays correct across a switch: nothing is
+   replayed twice and nothing is skipped.
+   The standby address comes from the build, from /api/ping, or from a line typed in settings. */
+let phGoodBase = '';
+function phAltUrl(){
+  try { return String(localStorage.getItem('ph_alt') || '').replace(/\/+$/, ''); } catch(e){ return ''; }
+}
+function phBases(){
+  const out = [];
+  const add = u => { u = String(u || '').trim().replace(/\/+$/, ''); if(out.indexOf(u) < 0) out.push(u); };
+  add(phGoodBase);
+  add(phAltUrl());
+  add((typeof PH_STANDBY === 'string') ? PH_STANDBY : '');
+  return out;
+}
+/* one plain line at the top of the screen while the server is out of allowance. the chat keeps
+   working from the phone's own copy underneath it: no error screen, no blank page */
+function phLimitNote(on){
+  try {
+    let el = document.getElementById('phLimitNote');
+    if(!on){ if(el) el.remove(); return; }
+    if(el) return;
+    el = document.createElement('div');
+    el.id = 'phLimitNote';
+    el.textContent = L('السيرفر وصل حده النهاردة — الشات شغال من التليفون',
+                       'The server reached its daily limit - the chat keeps working from this phone');
+    el.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;padding:6px 10px;text-align:center;' +
+      'font:13px system-ui,-apple-system,sans-serif;background:#7a5c00;color:#fff;';
+    document.body.appendChild(el);
+  } catch(e){}
+}
+async function phFetch(path, opts){
+  const bases = phBases();
+  let last = null;
+  for(const base of bases){
+    const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const to = ctl ? setTimeout(() => { try { ctl.abort(); } catch(e){} }, 32000) : null;
+    try {
+      const r = await fetch(base + path, Object.assign({}, opts, ctl ? {signal: ctl.signal} : {}));
+      if(to) clearTimeout(to);
+      const ra = Number(r.headers.get('x-ph-retry-after') || 0);
+      state.retryAfter = ra > 0 ? ra : 0;
+      /* the database's own allowance is one for both addresses, so a quota answer is not a
+         reason to knock on the other door - it is a reason to wait */
+      const quota = r.headers.get('x-ph-quota') === '1';
+      state.limited = (r.status === 503);
+      phLimitNote(state.limited);
+      if(r.status === 503 && quota){ return r; }
+      if(r.status === 503 || r.status >= 500){ last = new Error('HTTP ' + r.status); last.status = r.status; continue; }
+      phGoodBase = base;
+      return r;
+    } catch(e){
+      if(to) clearTimeout(to);
+      last = e;
+    }
+  }
+  throw last || new Error('net');
+}
+
 async function api(path, opts){
   opts = opts || {};
   const headers = Object.assign({'Authorization': 'Bearer ' + state.token}, opts.headers || {});
   if(opts.body && !(opts.body instanceof Blob) && typeof opts.body !== 'string'){ opts.body = JSON.stringify(opts.body); }
   if(opts.json && typeof opts.body === 'string'){ headers['content-type'] = 'application/json'; }
-  let r = await fetch(path, Object.assign({}, opts, {headers}));
+  let r = await phFetch(path, Object.assign({}, opts, {headers}));
   /* a 401 from the sign-in call itself means the username or password is wrong, and it has to reach
      the form as that. Every other 401 means the session died and is worth one retry. */
   const signingIn = path === '/api/login' || path === '/api/register';
   if(r.status === 401 && !signingIn){
     if(!(await sessionAlive())){ logoutLocal(); throw new Error('auth'); }
-    r = await fetch(path, Object.assign({}, opts, {headers}));
+    r = await phFetch(path, Object.assign({}, opts, {headers}));
     if(r.status === 401){ logoutLocal(); throw new Error('auth'); }
   }
   const txt = await r.text();
@@ -4906,7 +4970,10 @@ function startPolling(){
   state.pollAlive = true;
   if(!state.threadLoaded) return;      /* the first load sets lastId; polling before it would replay the start */
   pollLoop();
-  state.pollTimer = setInterval(() => { if(state.pollAlive && !state.pollBusy) pollLoop(); }, 5000);
+  /* the long poll already holds the connection open for twenty seconds; this timer only
+     restarts the loop if it ever died. how long the phone waits between polls is the
+     governor's number in the last response, not a number written here */
+  state.pollTimer = setInterval(() => { if(state.pollAlive && !state.pollBusy) pollLoop(); }, 30000);
 }
 /* a page left open never keeps running an old build: when the server has a newer one,
    the page reloads itself once (never while something is being typed or edited) */
@@ -4930,8 +4997,10 @@ async function checkBuild(){
     if(!BUILD) return;
     const ed = $('#editor'); if(ed && !ed.classList.contains('hidden')) return;
     const ti = $('#textInput'); if(ti && String(ti.value || '').trim()) return;
-    const r = await fetch('/api/ping', {cache: 'no-store'});
+    const r = await phFetch('/api/ping', {cache: 'no-store'});
     const d = await r.json();
+    /* the server tells the phone where its standby lives, so a fresh install learns it */
+    try { if(d && d.alt && d.alt !== phAltUrl()) localStorage.setItem('ph_alt', String(d.alt)); } catch(e){}
     if(!d || !d.b || d.b === BUILD) return;
     /* an update never reloads the page he is looking at: it waits until the app is in the
        background, and then the screen he was on comes back after the reload */
@@ -4992,6 +5061,11 @@ async function pollLoop(){
   try {
     while(state.pollAlive && state.token && state.screen === 'chat' && !document.hidden){
       await pollOnce();
+      /* the server said how long to wait: half the day spent means thirty seconds between
+         polls, not five. the phone obeys the number it was given, so the governor can slow
+         the whole fleet down without an app update */
+      const wait = Number(state.retryAfter || 0) * 1000;
+      if(wait > 0 && state.pollAlive) await new Promise(z => setTimeout(z, wait));
     }
   } finally { state.pollBusy = false; }
 }
@@ -5036,10 +5110,13 @@ async function pollOnce(){
     state.pollFails = (state.pollFails || 0) + 1;
     /* several failures in a row: re-read the whole thread once, which also drops anything
        deleted for everyone while this phone was offline */
-    if(state.pollFails === 3 && state.screen === 'chat' && navigator.onLine !== false){
+    if(state.pollFails === 3 && state.screen === 'chat' && navigator.onLine !== false && !state.limited){
       try { await loadThread(); } catch(e2){}
     }
-    await new Promise(z => setTimeout(z, 2000));
+    /* when the day's allowance is gone the phone waits what the server asked for, keeps the
+       conversation on screen from its own copy, and tries again by itself */
+    const back = Math.max(2000, Number(state.retryAfter || 0) * 1000);
+    await new Promise(z => setTimeout(z, back));
   }
 }
 
@@ -11727,3 +11804,4 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
   if(restore === 'chat' && state.token){ try { openHidden(); } catch(e){} }
 })();
 })();
+

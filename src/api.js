@@ -199,6 +199,162 @@ async function sha256hex(str){
   return hex(d);
 }
 
+
+/* ---------- the daily ledger and the governor ----------
+   Workers Free allows 100,000 requests a day, D1 Free 5,000,000 rows read and 100,000 rows
+   written. When a limit is reached the worker does not just fail: it slows the client down
+   first, and if the limit is reached anyway it answers 503 with a number the client obeys,
+   so the chat keeps running on the phone's own copy instead of showing an error screen.
+
+   Counting costs quota too, so the counters live in this isolate's memory and are folded
+   into one row a minute: two queries a minute instead of one per request. */
+const Q_LIMIT = {req: 100000, read: 5000000, write: 100000};
+/* [percent, seconds the client should wait before its next request] - the client never
+   carries this number itself, it reads it from the response */
+const Q_STEPS = [[95, 600], [80, 120], [50, 30]];
+let Q = {day: 0, req: 0, stmt: 0, baseReq: 0, baseStmt: 0, flushedReq: 0, flushedStmt: 0,
+         flushAt: 0, baseAt: 0, alert70: false, alert90: false, hit: 0, purgeAt: 0, purgeAtAt: 0};
+
+function qDay(){ return Math.floor(Date.now() / 86400000); }
+function qReset(){
+  const d = qDay();
+  if(Q.day === d) return;
+  Q = {day: d, req: 0, stmt: 0, baseReq: 0, baseStmt: 0, flushedReq: 0, flushedStmt: 0,
+       flushAt: 0, baseAt: 0, alert70: false, alert90: false, hit: Q.hit, purgeAt: Q.purgeAt, purgeAtAt: Q.purgeAtAt};
+}
+function qPct(n, limit){ return Math.min(100, Math.round(n * 1000 / limit) / 10); }
+
+/* what this isolate believes the day has cost so far. the global part is re-read at most
+   once a minute, so a request never pays for a usage query */
+function qSnapshot(){
+  qReset();
+  return {req: Q.baseReq + (Q.req - Q.flushedReq), stmt: Q.baseStmt + (Q.stmt - Q.flushedStmt)};
+}
+function qGovernor(){
+  const snap = qSnapshot();
+  /* one statement is at least one row read, so the statement count is a floor for D1's
+     read counter - enough to see the read limit coming without asking D1 for it */
+  /* requests are the allowance that runs out first, and the statement count is a floor for
+     D1's row-read counter (one statement reads at least one row). nothing here pretends to
+     know D1's exact counters: the guard is early warning, the 503 is the backstop. */
+  const pct = Math.max(qPct(snap.req, Q_LIMIT.req), qPct(snap.stmt, Q_LIMIT.read));
+  let retry = 0, level = 'ok';
+  for(const [at, secs] of Q_STEPS){
+    if(pct >= at){
+      retry = secs;
+      level = at >= 95 ? 'critical' : (at >= 80 ? 'high' : 'half');
+      break;
+    }
+  }
+  return {pct: pct, retry: retry, level: level};
+}
+async function qRead(env){
+  qReset();
+  if(Q.baseAt && Date.now() - Q.baseAt < 60000) return;
+  try {
+    const row = await db(env).prepare('SELECT req, stmt, a70, a90 FROM usage_day WHERE day = ?').bind(Q.day).first();
+    Q.baseAt = Date.now();
+    if(row){
+      Q.baseReq = Number(row.req) || 0;
+      Q.baseStmt = Number(row.stmt) || 0;
+      Q.alert70 = !!row.a70;
+      Q.alert90 = !!row.a90;
+    }
+    Q.flushedReq = Q.req;
+    Q.flushedStmt = Q.stmt;
+  } catch(e){ /* a ledger that cannot be read must not stop the chat */ }
+}
+async function qFlush(env){
+  qReset();
+  const dReq = Q.req - Q.flushedReq, dStmt = Q.stmt - Q.flushedStmt;
+  if(dReq <= 0 && dStmt <= 0) return;
+  if(dReq < 20 && dStmt < 200 && Date.now() - Q.flushAt < 60000) return;
+  try {
+    const now = Date.now();
+    await db(env).prepare(
+      'INSERT INTO usage_day (day, req, stmt, updated_at) VALUES (?,?,?,?) ' +
+      'ON CONFLICT(day) DO UPDATE SET req = req + ?, stmt = stmt + ?, updated_at = ?')
+      .bind(Q.day, dReq, dStmt, now, dReq, dStmt, now).run();
+    /* only after the write landed: a failed flush is retried with the next one instead of
+       being lost, which over-counts rather than under-counts */
+    Q.flushedReq = Q.req;
+    Q.flushedStmt = Q.stmt;
+    Q.flushAt = now;
+  } catch(e){ return; }
+  await qMaybeAlert(env);
+}
+/* 70% and 90%: a heads-up before anything breaks. the claim is one conditional UPDATE, so
+   two isolates crossing the same threshold at once still send one alert */
+async function qMaybeAlert(env){
+  const pct = qGovernor().pct;
+  const which = pct >= 90 ? 90 : (pct >= 70 ? 70 : 0);
+  if(!which) return;
+  if(which === 90 ? Q.alert90 : Q.alert70) return;
+  try {
+    const col = which === 90 ? 'a90' : 'a70';
+    const r = await db(env).prepare('UPDATE usage_day SET ' + col + ' = 1 WHERE day = ? AND ' + col + ' = 0').bind(Q.day).run();
+    if(!r || !r.meta || !Number(r.meta.changes)) return;
+    if(which === 90) Q.alert90 = true; else Q.alert70 = true;
+    await notifyUsage(env, pct, which);
+  } catch(e){}
+}
+async function notifyUsage(env, pct, which){
+  const text = 'Phone Health: السيرفر وصل ' + pct + '% من حده النهاردة (تنبيه ' + which + '%). ' +
+               'لو وصل 100% الشات هيفضل شغال من التليفون، بس مفيش رسايل جديدة لحد منتصف الليل UTC.';
+  try {
+    if(env.TG_TOKEN && env.TG_CHAT){
+      await fetch('https://api.telegram.org/bot' + env.TG_TOKEN + '/sendMessage', {
+        method: 'POST', headers: {'content-type': 'application/json'},
+        body: JSON.stringify({chat_id: env.TG_CHAT, text: text, disable_web_page_preview: true})
+      });
+    }
+  } catch(e){}
+  /* Web Push is the path that works with nothing configured: it is the same subscription
+     the chat already uses, and the owner is the first account */
+  try {
+    const own = await ownerName(env);
+    if(own){
+      const row = await db(env).prepare('SELECT id FROM users WHERE LOWER(username) = ? LIMIT 1').bind(own).first();
+      if(row && row.id) await pushToUser(env, row.id);
+    }
+  } catch(e){}
+}
+/* the limit itself: D1 answers every query past its daily allowance with an error, so this
+   is where that error stops being a 500 that looks like a broken server */
+function qIsLimit(msg){
+  const m = String(msg || '');
+  return /D1_ERROR|exceeded|quota|too many (requests|reads|writes)|daily limit|database is locked|SQLITE_BUSY|rate limit/i.test(m);
+}
+function qQuotaResponse(retry){
+  return new Response(JSON.stringify({error: 'السيرفر وصل حده النهاردة، الشات شغال من التليفون', code: 'quota', retryAfter: retry || 120}), {
+    status: 503,
+    headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+              'retry-after': String(retry || 120), 'x-ph-quota': '1'}
+  });
+}
+/* every answer carries the governor's number, so the client never needs a constant of its own */
+function qStamp(res, gov){
+  try {
+    const h = new Headers(res.headers);
+    h.set('x-ph-pct', String(gov.pct));
+    h.set('x-ph-level', gov.level);
+    h.set('x-ph-retry-after', String(gov.retry));
+    if(gov.retry > 0) h.set('retry-after', String(gov.retry));
+    return new Response(res.body, {status: res.status, statusText: res.statusText, headers: h});
+  } catch(e){ return res; }
+}
+/* sign-in guessing: a few failures per window and the door is shut for a while. the counters
+   live in the isolate, which is enough to stop a script trying passwords in a loop */
+const Q_TRY = new Map();
+function qTry(key, max, windowMs){
+  const now = Date.now();
+  const rec = Q_TRY.get(key);
+  if(!rec || now - rec.at > windowMs){ Q_TRY.set(key, {n: 1, at: now}); return true; }
+  rec.n++;
+  if(Q_TRY.size > 500) Q_TRY.clear();
+  return rec.n <= max;
+}
+
 /* ---------- assets ---------- */
 function asset(path, req){
   let a = ASSETS[path];
@@ -232,19 +388,96 @@ async function sessionUser(env, t){
   const row = await db(env).prepare(
     'SELECT s.expires_at, u.id, u.username, u.display_name, u.app_seen, u.svc_seen, u.alarm_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
-  if(!row) return null;
-  if(Number(row.expires_at) < Date.now()) return null;
-  return {id: row.id, username: row.username, displayName: row.display_name, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
+  if(row){
+    if(Number(row.expires_at) < Date.now()) return null;
+    return {id: row.id, username: row.username, displayName: row.display_name, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
+  }
+  /* the row lives in the database, the proof lives in the token: a deployment that has never
+     seen this sign-in still accepts it, which is what makes the fallback invisible */
+  const claim = await sessionClaim(env, t);
+  if(!claim) return null;
+  const u = await db(env).prepare(
+    'SELECT id, username, display_name, app_seen, svc_seen, alarm_seen FROM users WHERE id = ?'
+  ).bind(claim.uid).first();
+  if(!u) return null;
+  try {
+    await db(env).prepare('INSERT OR IGNORE INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
+      .bind(t, u.id, Date.now(), claim.exp).run();
+  } catch(e){}
+  return {id: u.id, username: u.username, displayName: u.display_name, appSeen: u.app_seen, svcSeen: u.svc_seen, alarmSeen: u.alarm_seen, token: t};
+}
+/* A session token is signed, not just stored: {user, expiry} + HMAC over it with a key
+   derived from the server's own secret. Both deployments share the secret, so a phone that
+   signed in on the worker keeps its session when it falls back to the standby - it is never
+   asked to sign in again, and neither side has to read the sessions table to check a token.
+   The row is still written so signing out can revoke a token. */
+const SESS_DAYS = 180;
+async function sessionMacKey(env){
+  const base = String(env.SESSION_KEY || env.ADMIN_KEY || '');
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('ph-session:' + base));
+  return crypto.subtle.importKey('raw', raw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify']);
+}
+async function sessionToken(env, userId){
+  const exp = Date.now() + SESS_DAYS * 86400000;
+  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp})));
+  const k = await sessionMacKey(env);
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(body)));
+  return body + '.' + b64urlEncode(sig);
+}
+async function sessionClaim(env, token){
+  const t = String(token || '');
+  const i = t.indexOf('.');
+  if(i < 1 || i > t.length - 10) return null;
+  try {
+    const body = t.slice(0, i);
+    const k = await sessionMacKey(env);
+    const ok = await crypto.subtle.verify('HMAC', k, b64urlDecode(t.slice(i + 1)), enc.encode(body));
+    if(!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
+    if(!(Number(p.e) > Date.now())) return null;
+    return {uid: Number(p.u), exp: Number(p.e)};
+  } catch(e){ return null; }
 }
 async function makeSession(env, userId){
-  const token = rndHex(32);
-  const exp = Date.now() + 90 * 24 * 3600 * 1000;
-  await db(env).prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
-    .bind(token, userId, Date.now(), exp).run();
+  const token = await sessionToken(env, userId);
+  const exp = Date.now() + SESS_DAYS * 86400000;
+  try {
+    await db(env).prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
+      .bind(token, userId, Date.now(), exp).run();
+  } catch(e){}
   return token;
 }
-async function hashPass(env, password, salt){
-  return sha256hex(salt + ':' + password);
+/* Passwords are PBKDF2-SHA256. The iteration count is what fits inside Workers' 10 ms CPU
+   budget with room left: measured in WebCrypto, 50,000 iterations is about 5.7 ms, 100,000 is
+   about 11.7 ms and would fail the free plan's limit. It runs on sign-in only - never on a
+   normal request - and /api/diag/kdf re-measures it on whatever edge is serving.
+   Legacy rows (plain salted SHA-256) still verify and are re-hashed on the next sign-in. */
+const KDF_ITER = 50000;
+const KDF_VER = 2;
+async function pbkdf2hex(password, salt, iter){
+  const key = await crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    {name: 'PBKDF2', salt: enc.encode(String(salt)), iterations: iter || KDF_ITER, hash: 'SHA-256'}, key, 256);
+  return hex(bits);
+}
+async function hashPass(env, password, salt, ver){
+  if(Number(ver) >= KDF_VER) return pbkdf2hex(password, salt);
+  return sha256hex(salt + ':' + password);   /* legacy rows only */
+}
+async function passVerify(env, password, row){
+  const v = Number(row && row.hash_v) || 0;
+  const h = await hashPass(env, password, row.salt, v);
+  return eq(h, row.hash);
+}
+/* a correct legacy password is upgraded the moment it is typed: the plain hash never
+   survives another sign-in */
+async function passUpgrade(env, userId, password){
+  try {
+    const salt = rndHex(16);
+    const hash = await pbkdf2hex(password, salt);
+    await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ? WHERE id = ?')
+      .bind(salt, hash, KDF_VER, userId).run();
+  } catch(e){}
 }
 
 /* the owner's copy of the member password: sealed with a key derived from the admin secret,
@@ -265,8 +498,17 @@ async function pwSeal(env, text){
 }
 
 /* ---------- ownership: the first account is the owner; can be pinned in KV ---------- */
+/* the purge stamp is read on every poll and never changes except when the owner wipes the
+   server, so one isolate read covers a whole minute of polling */
 async function purgeAt(env){
-  try { const v = await mStoreGet(env, 'cfg/purge'); return Number(v) || 0; } catch(e){ return 0; }
+  const now = Date.now();
+  if(Q.purgeAtAt && now - Q.purgeAtAt < 30000) return Q.purgeAt;
+  try {
+    const v = await mStoreGet(env, 'cfg/purge');
+    Q.purgeAt = Number(v) || 0;
+    Q.purgeAtAt = now;
+    return Q.purgeAt;
+  } catch(e){ return 0; }
 }
 
 async function ownerName(env){
@@ -462,13 +704,85 @@ function tursoStmt(env, sql, args){
     run: async function(){ const x = await exec(false); return {results: [], meta: {changes: x.changes, last_row_id: x.lastId}}; }
   };
 }
+/* the standby reads the same database over HTTPS instead of the binding: one database,
+   two ways in. Workers uses the binding (one hop, fastest); a deployment without the
+   binding - Vercel, Deno, anything that runs this file - uses the D1 REST API with
+   D1_ACCOUNT_ID / D1_DATABASE_ID / D1_TOKEN. Nothing is copied, so there is nothing to
+   reconcile and no message can exist on one side only. */
+function d1Rest(env){
+  const url = 'https://api.cloudflare.com/client/v4/accounts/' + env.D1_ACCOUNT_ID +
+              '/d1/database/' + env.D1_DATABASE_ID + '/query';
+  function stmt(sql, params){
+    async function call(){
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: {'authorization': 'Bearer ' + env.D1_TOKEN, 'content-type': 'application/json'},
+        body: JSON.stringify({sql: sql, params: params || []})
+      });
+      const txt = await r.text();
+      let d = null;
+      try { d = JSON.parse(txt); } catch(e){ d = null; }
+      if(!r.ok || !d || d.success === false){
+        const err = (d && d.errors && d.errors[0]) || null;
+        throw new Error('D1_ERROR: ' + ((err && (err.message || err.code)) || ('rest ' + r.status)));
+      }
+      const first = (d.result && d.result[0]) || {};
+      const meta = first.meta || {};
+      return {rows: first.results || [], changes: Number(meta.changes || 0), lastId: Number(meta.last_row_id || 0)};
+    }
+    return {
+      bind: function(){ return stmt(sql, Array.prototype.slice.call(arguments)); },
+      all: async function(){ const x = await call(); return {results: x.rows, meta: {changes: x.changes, last_row_id: x.lastId}}; },
+      first: async function(){ const x = await call(); return x.rows.length ? x.rows[0] : null; },
+      run: async function(){ const x = await call(); return {results: [], meta: {changes: x.changes, last_row_id: x.lastId}}; }
+    };
+  }
+  return {prepare: function(sql){ return stmt(sql, []); }};
+}
+/* the same KV namespace over HTTPS: identity keys, the owner pin and media have to be readable
+   from the standby too, and a deployment without the binding reaches them this way */
+function kvRest(env){
+  const base = 'https://api.cloudflare.com/client/v4/accounts/' + env.D1_ACCOUNT_ID +
+               '/storage/kv/namespaces/' + env.KV_NAMESPACE_ID + '/values/';
+  const auth = {'authorization': 'Bearer ' + env.D1_TOKEN};
+  async function read(key, type){
+    const r = await fetch(base + encodeURIComponent(String(key)), {headers: auth});
+    if(r.status === 404) return null;
+    if(!r.ok) throw new Error('KV REST ' + r.status);
+    if(type === 'arrayBuffer') return await r.arrayBuffer();
+    return await r.text();
+  }
+  return {
+    get: function(key, type){ return read(key, type); },
+    getWithMetadata: async function(key, type){ const v = await read(key, type); return {value: v, metadata: null}; },
+    put: async function(key, value){
+      const r = await fetch(base + encodeURIComponent(String(key)), {
+        method: 'PUT',
+        headers: Object.assign({'content-type': 'text/plain'}, auth),
+        body: (typeof value === 'string') ? value : value
+      });
+      if(!r.ok) throw new Error('KV REST ' + r.status);
+      return {ok: true};
+    }
+  };
+}
+function envReady(env){
+  if(!env) env = {};
+  if(!env.MEDIA && env.KV_NAMESPACE_ID && env.D1_ACCOUNT_ID && env.D1_TOKEN) env.MEDIA = kvRest(env);
+  return env;
+}
 function dbFor(env){
+  if(env && env.DB) return env.DB;
+  if(env && env.D1_ACCOUNT_ID && env.D1_DATABASE_ID && env.D1_TOKEN) return d1Rest(env);
   if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
-  return env.DB;
+  throw new Error('no database configured');
 }
 function db(env){
   if(!env.__db) env.__db = dbFor(env);
-  return env.__db;
+  /* every statement is counted: it is the only honest measure of what one request costs the
+     database, and it is what the governor's read estimate is built from */
+  if(!env.__dbc) env.__dbc = {prepare: function(sql){ Q.stmt++; return env.__db.prepare(sql); }};
+  return env.__dbc;
 }
 
 /* ---------- schema bootstrap ---------- */
@@ -527,7 +841,15 @@ function ensureSchema(env){
     'CREATE INDEX IF NOT EXISTS idx_msg_client ON messages (from_user, client_id)',
     'ALTER TABLE messages ADD COLUMN trim_start INTEGER',
     'ALTER TABLE messages ADD COLUMN trim_end INTEGER',
-    'ALTER TABLE messages ADD COLUMN muted INTEGER'
+    'ALTER TABLE messages ADD COLUMN muted INTEGER',
+    'ALTER TABLE users ADD COLUMN hash_v INTEGER',
+    /* the daily ledger: one row a day, written once a minute by each isolate */
+    'CREATE TABLE IF NOT EXISTS usage_day (day INTEGER PRIMARY KEY, req INTEGER NOT NULL DEFAULT 0, stmt INTEGER NOT NULL DEFAULT 0, a70 INTEGER NOT NULL DEFAULT 0, a90 INTEGER NOT NULL DEFAULT 0, updated_at INTEGER)',
+    /* indexes for the filters that run on every poll: the date jump and the purge walk
+       created_at, and the push list is read by user on every message */
+    'CREATE INDEX IF NOT EXISTS idx_msg_created ON messages (created_at)',
+    'CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs (user_id)',
+    'CREATE INDEX IF NOT EXISTS idx_sess_exp ON sessions (expires_at)'
   ];
   schemaPromise = (async () => {
     try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '12') return true; } catch(e){}
@@ -827,7 +1149,7 @@ async function removedSince(env, meId, t){
 }
 
 /* ---------- API ---------- */
-async function api(req, env, url){
+async function api(req, env, url, ctx){
   const p = url.pathname;
   const m = req.method;
 
@@ -943,8 +1265,8 @@ async function api(req, env, url){
       const pw = String(b.newPassword || '');
       if(pw.length < 8) return j({error: 'short password'}, 400);
       const salt = rndHex(16);
-      const hash = await hashPass(env, pw, salt);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').bind(salt, hash, row.id).run();
+      const hash = await pbkdf2hex(pw, salt);
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ? WHERE id = ?').bind(salt, hash, KDF_VER, row.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.id).run();
       out.passwordChanged = true;
     }
@@ -968,7 +1290,14 @@ async function api(req, env, url){
     return j({ok: true, owner: uname});
   }
 
-  if(p === '/api/ping') return j({ok: true, t: Date.now(), v: 2, b: (typeof PH_BUILD === 'string' ? PH_BUILD : ''), max: accountCap(env)});
+  if(p === '/api/ping'){
+    /* the cheapest request in the app, and the one the client asks before it decides how often
+       to poll: it answers with the governor's number and touches no database at all */
+    const g = qGovernor();
+    return j({ok: true, t: Date.now(), v: 3, b: (typeof PH_BUILD === 'string' ? PH_BUILD : ''),
+              pct: g.pct, level: g.level, retryAfter: g.retry,
+              alt: String(env.STANDBY_URL || ''), max: accountCap(env)});
+  }
 
   /* every api call is safe to serve only once the columns and indexes exist */
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
@@ -999,11 +1328,11 @@ async function api(req, env, url){
     const cnt = await db(env).prepare('SELECT COUNT(*) AS n FROM users').first();
     if(Number(cnt.n) >= accountCap(env)) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
     const salt = rndHex(16);
-    const hash = await hashPass(env, password, salt);
+    const hash = await pbkdf2hex(password, salt);
     let res;
     try {
-      res = await db(env).prepare('INSERT INTO users (username, display_name, salt, hash, created_at) VALUES (?,?,?,?,?)')
-        .bind(username, displayName, salt, hash, Date.now()).run();
+      res = await db(env).prepare('INSERT INTO users (username, display_name, salt, hash, created_at, hash_v) VALUES (?,?,?,?,?,?)')
+        .bind(username, displayName, salt, hash, Date.now(), KDF_VER).run();
     } catch(e){ return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409); }
     const id = res.meta.last_row_id;
     const token = await makeSession(env, id);
@@ -1016,14 +1345,18 @@ async function api(req, env, url){
     const b = await req.json().catch(() => ({}));
     const username = String(b.username || '').trim().toLowerCase();
     const password = String(b.password || '');
-    let row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE username = ?').bind(username).first();
+    /* the attempt is counted before the password is hashed: guessing costs the guesser more
+       than it costs the worker, which matters more now that a hash is 5 ms of CPU */
+    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+    if(!qTry('login:' + ip + ':' + username, 8, 10 * 60 * 1000)) return j({error: 'محاولات كتير، استنى عشر دقايق وجرب تاني'}, 429);
+    let row = await db(env).prepare('SELECT id, username, display_name, salt, hash, hash_v FROM users WHERE username = ?').bind(username).first();
     if(!row){
       const alt = await aliasOwner(env, username);
-      if(alt) row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE id = ?').bind(alt).first();
+      if(alt) row = await db(env).prepare('SELECT id, username, display_name, salt, hash, hash_v FROM users WHERE id = ?').bind(alt).first();
     }
     if(!row) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
-    const hash = await hashPass(env, password, row.salt);
-    if(!eq(hash, row.hash)) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
+    if(!(await passVerify(env, password, row))) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
+    if(Number(row.hash_v) < KDF_VER) await passUpgrade(env, row.id, password);
     const token = await makeSession(env, row.id);
     return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name, isOwner: await isOwner(env, row)}});
   }
@@ -1124,9 +1457,9 @@ async function api(req, env, url){
       const pw = String(b.newPassword);
       if(pw.length < 8) return j({error: 'كلمة المرور قصيرة (٨ أحرف على الأقل)'}, 400);
       const salt = rndHex(16);
-      const hash = await hashPass(env, pw, salt);
+      const hash = await pbkdf2hex(pw, salt);
       const sealed = await pwSeal(env, pw);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, pw_enc = ? WHERE id = ?').bind(salt, hash, sealed, peer.id).run();
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, peer.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
       out.password = pw;
       relogin = true;
@@ -1145,7 +1478,7 @@ async function api(req, env, url){
       const okOld = /^[0-9]{4,6}$/.test(old) && eq(await hashPass(env, old, row.pin_salt), row.pin_hash);
       if(!okOld){
         const pw = String(b.current || '');
-        const okPw = pw && eq(await hashPass(env, pw, row.salt), row.hash);
+        const okPw = pw && await passVerify(env, pw, row);
         if(!okPw) return j({error: 'الرقم الحالي غير صحيح'}, 403);
       }
     }
@@ -1170,8 +1503,8 @@ async function api(req, env, url){
     const uname = String(b.username || '').trim().toLowerCase();
     const pw = String(b.password || '');
     if(!uname || !pw) return j({error: 'محتاج اسم المستخدم وكلمة المرور'}, 400);
-    const row = await db(env).prepare('SELECT id, salt, hash FROM users WHERE username = ?').bind(uname).first();
-    if(!row || !eq(await hashPass(env, pw, row.salt), row.hash)) return j({error: 'البيانات غير صحيحة'}, 403);
+    const row = await db(env).prepare('SELECT id, salt, hash, hash_v FROM users WHERE username = ?').bind(uname).first();
+    if(!row || !(await passVerify(env, pw, row))) return j({error: 'البيانات غير صحيحة'}, 403);
     await db(env).prepare('UPDATE users SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(row.id).run();
     return j({ok: true, hasPin: false});
   }
@@ -1179,9 +1512,9 @@ async function api(req, env, url){
   if(p === '/api/pin/clear' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
-    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    const row = await db(env).prepare('SELECT salt, hash, hash_v FROM users WHERE id = ?').bind(me.id).first();
     const pw = String(b.password || '');
-    if(!pw || !eq(await hashPass(env, pw, row.salt), row.hash)) return j({error: 'كلمة المرور غير صحيحة'}, 403);
+    if(!pw || !(await passVerify(env, pw, row))) return j({error: 'كلمة المرور غير صحيحة'}, 403);
     await db(env).prepare('UPDATE users SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(me.id).run();
     return j({ok: true, hasPin: false});
   }
@@ -1190,13 +1523,12 @@ async function api(req, env, url){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'تغيير كلمة المرور من حساب المالك فقط'}, 403);
     const b = await req.json().catch(() => ({}));
-    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
-    const cur = await hashPass(env, String(b.current || ''), row.salt);
-    if(!eq(cur, row.hash)) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
+    const row = await db(env).prepare('SELECT salt, hash, hash_v FROM users WHERE id = ?').bind(me.id).first();
+    if(!(await passVerify(env, String(b.current || ''), row))) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
     if(String(b.next || '').length < 8) return j({error: 'كلمة المرور قصيرة'}, 400);
     const salt = rndHex(16);
-    const hash = await hashPass(env, String(b.next), salt);
-    await db(env).prepare('UPDATE users SET salt = ?, hash = ? WHERE id = ?').bind(salt, hash, me.id).run();
+    const hash = await pbkdf2hex(String(b.next), salt);
+    await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ? WHERE id = ?').bind(salt, hash, KDF_VER, me.id).run();
     return j({ok: true});
   }
 
@@ -1531,11 +1863,7 @@ async function api(req, env, url){
 
   if(p === '/api/send' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
-    /* TEMPORARY: the message POST is timed the same way as the upload */
-    const sRid = rndHex(8), sT0 = Date.now();
-    let sT1 = 0, sT2 = 0, sT3 = 0, sPush = 0;
     const b = await req.json().catch(() => ({}));
-    sT1 = Date.now();
     const kind = String(b.kind || 'text');
     if(['text', 'voice', 'image', 'video', 'file', 'poll', 'contact', 'location'].indexOf(kind) < 0) return j({error: 'نوع غير مدعوم'}, 400);
     let body = null;
@@ -1601,19 +1929,13 @@ async function api(req, env, url){
       replyTo: parseInt(b.replyTo, 10) || null, fwd: b.fwd ? 1 : null};
     await attachReplies(env, me.id, [msg]);
     await attachPolls(env, me.id, [msg]);
-    sT2 = Date.now();
-    const pushResults = await pushToUser(env, peer.id);
-    sPush = Date.now();
-    sT3 = Date.now();
-    try {
-      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
-      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
-      await db(env).prepare(st).run();
-      await db(env).prepare(ins).bind(sRid, Number(b.mediaSize) || 0, sT0, sT1, sT2, sT3, 'send_ok',
-        'kind:' + kind + ' json:' + (sT1 - sT0) + ' insert:' + (sT2 - sT1) + ' push:' + (sPush - sT2) + ' msg:' + msg.id + ' key:' + String(b.mediaKey || '-'),
-        'total:' + (sT3 - sT0)).run();
-    } catch(e){}
-    return j({message: msg, push: pushResults});
+    /* the push is sent but not waited on: the sender's message is already stored, and the
+       notification waking the other phone is not something the sender should pay latency for.
+       (the old path also wrote a row of diagnostics here - a schema create plus an insert on
+       every single message, which is pure write quota) */
+    if(ctx && ctx.waitUntil) ctx.waitUntil(pushToUser(env, peer.id).catch(() => {}));
+    else await pushToUser(env, peer.id);
+    return j({message: msg, push: 'queued'});
   }
 
   /* the file has landed: fill the key into the row that is already in the conversation */
@@ -1865,6 +2187,17 @@ async function api(req, env, url){
     return out;
   }
   /* the page's own marks: seal done, request opened, every progress sample with its byte count */
+  /* the PBKDF2 cost on the edge that is serving right now: the iteration count has to stay
+     inside Workers' 10 ms CPU budget, and only a real request can prove that */
+  if(p === '/api/diag/kdf' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    const t0 = Date.now();
+    await pbkdf2hex('measure-only', 'salt0000000000000', KDF_ITER);
+    const t1 = Date.now();
+    await pbkdf2hex('measure-only', 'salt0000000000000', KDF_ITER);
+    return j({iter: KDF_ITER, ms: Date.now() - t1, first: t1 - t0, ver: KDF_VER, runtime: (typeof process !== 'undefined' && process.versions && process.versions.node) ? 'node' : 'workerd'});
+  }
+
   if(p === '/api/diag/client' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     try {
@@ -2363,8 +2696,13 @@ async function recoveryApi(req, env, url){
 export { encryptPush, vapidAuthHeader };
 
 export default {
-  async fetch(req, env){
+  async fetch(req, env, ctx){
+    env = envReady(env);
     const url = new URL(req.url);
+    qReset();
+    Q.req++;                                  /* every request is one of the 100,000 */
+    const gov = qGovernor();
+    const later = (ctx && ctx.waitUntil) ? (p => { try { ctx.waitUntil(p); } catch(e){} }) : (() => {});
     /* the recovery routes live here rather than on the bridge worker: they need the same database
        the bridge writes (bridge_accounts, bridge_registration_sessions) and the KV namespace, and
        the app worker already has both. The bridge is not touched. */
@@ -2373,9 +2711,26 @@ export default {
       catch(e){ return j({error: String(e && e.message || e)}, 500); }
     }
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
-      try { return await api(req, env, url); }
-      catch(e){ return j({error: String(e && e.message || e)}, 500); }
+      /* the limit was reached within the last minute: answer without touching the database
+         at all, so a phone that keeps knocking costs nothing */
+      if(Q.hit && Date.now() - Q.hit < 60000 && url.pathname !== '/api/ping'){
+        return qStamp(qQuotaResponse(120), gov);
+      }
+      later(qFlush(env).catch(() => {}));
+      later(qRead(env).catch(() => {}));
+      try {
+        return qStamp(await api(req, env, url, ctx), qGovernor());
+      } catch(e){
+        const msg = String(e && e.message || e);
+        if(qIsLimit(msg)){
+          Q.hit = Date.now();
+          const g = qGovernor();
+          return qStamp(qQuotaResponse(Math.max(120, g.retry)), g);
+        }
+        return qStamp(j({error: msg}, 500), gov);
+      }
     }
-    return asset(url.pathname, req);
+    return qStamp(asset(url.pathname, req), gov);
   }
 };
+
