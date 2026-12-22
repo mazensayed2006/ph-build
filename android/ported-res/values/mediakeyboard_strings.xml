@@ -1,17 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The media keyboard's own words, in this app's voice. Ported code asks for these names; the
-     wording is ours, and none of it names their product. -->
+<!-- Words the ported code asks for that no other res dir defines, in this app's voice. -->
 <resources>
-    <string name="MediaKeyboard__emoji">Emoji</string>
-    <string name="MediaKeyboard__stickers">Stickers</string>
-    <string name="MediaKeyboard__gifs">GIFs</string>
-    <string name="MediaKeyboard__search">Search</string>
-    <string name="MediaKeyboard__search_emoji">Search emoji</string>
-    <string name="MediaKeyboard__search_stickers">Search stickers</string>
-    <string name="MediaKeyboard__search_gifs">Search GIFs</string>
-    <string name="MediaKeyboard__manage_stickers">Manage stickers</string>
-    <string name="MediaKeyboard__backspace">Backspace</string>
-    <string name="MediaKeyboard__close_search">Close search</string>
-    <string name="MediaKeyboard__clear_search">Clear search</string>
     <string name="MessageRequestBottomView_do_you_want_to_let_s_message_you_wont_receive_any_messages_until_you_unblock_them_SMS">Let %1$s message you and share your name and photo with them? You won\'t receive any messages until you unblock them.</string>
 </resources>

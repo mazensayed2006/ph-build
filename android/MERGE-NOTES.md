@@ -366,3 +366,14 @@ A CI run costs four minutes; each of these is a second.
 - **fix/mediasend merged**: their two gallery shape overlays verbatim (18dp on a folder tile, 10dp on a selected item), replacing the values we had guessed before the whole tree was readable.
 - **port/global-search merged but parked**: `search-port` is in the tree and is **not** in `srcDirs`. It carries their whole global search stack (contact search, search repository, chat-list adapters, toolbar field) and needs `conversation-port`'s list adapters wired before it can compile. Wire it only when the layer above it is green.
 - **`BackupStateObserver` is ours now, not theirs.** Backups here are free and are not sold, so the paid-tier, subscription and store-billing branches are gone: it reads the free tier from `BackupRepository.getFreeType()` and the store's own tier. The `BackupState` model still declares the paid variants because the backup screens switch on them; nothing constructs them.
+
+## The parked search layer, and why its resources moved out of `res`
+
+`port/global-search` brought 52 resource files into `android/res/` along with the code. That put 31
+of them on top of names `ported-res`, `bubble-res` and `stories-res` already define, and the resource
+merger stops at "Duplicate resources" long before Kotlin. They now live in `android/search-res/`,
+which is **not** in `resDirs`, next to `search-port/`, which is **not** in `srcDirs`. When the search
+layer is wired, add both to `app/build.gradle` in the same commit.
+
+`check-res-dups.py` now scans every res dir we merge (not just `ported-res`), so a branch that brings
+res files can be checked in a second instead of a four-minute run.
