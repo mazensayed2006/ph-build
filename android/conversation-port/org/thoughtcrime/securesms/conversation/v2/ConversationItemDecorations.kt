@@ -267,7 +267,7 @@ class ConversationItemDecorations(hasWallpaper: Boolean = false, private val sch
 
   private fun ConversationMessageElement.timestamp(): Long {
     return if (scheduleMessageMode) {
-      (conversationMessage.messageRecord as MmsMessageRecord).scheduledDate
+      (conversationMessage.messageRecord as MmsMessageRecord).getScheduledDate()
     } else {
       conversationMessage.conversationTimestamp
     }

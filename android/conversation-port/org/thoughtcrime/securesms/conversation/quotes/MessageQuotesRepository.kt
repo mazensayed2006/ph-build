@@ -81,9 +81,7 @@ class MessageQuotesRepository {
       }
       .map { ConversationMessageFactory.createWithUnresolvedData(application, it, threadRecipient) }
 
-    if (originalRecord.isPaymentNotification) {
-      originalRecord = SignalDatabase.payments.updateMessageWithPayment(originalRecord)
-    }
+    // Payments are not part of this app, so a payment notification has no payment row to fold in.
 
     originalRecord = ReactionHelper()
       .apply {

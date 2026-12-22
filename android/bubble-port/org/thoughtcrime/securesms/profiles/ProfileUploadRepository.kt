@@ -46,7 +46,8 @@ object ProfileUploadRepository {
       profileName = self.profileName,
       about = self.about,
       aboutEmoji = self.aboutEmoji,
-      paymentAddress = ProfileUtil.getSelfPaymentsAddressProtobuf(),
+      // Payments are not part of this app, so the profile carries no payment address.
+      paymentAddress = null,
       avatar = null,
       badges = self.badges
     )

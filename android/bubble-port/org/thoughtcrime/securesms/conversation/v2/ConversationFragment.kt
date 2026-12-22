@@ -1456,8 +1456,6 @@ class ConversationFragment :
     sendMessage(scheduledDate = scheduledDate)
   }
 
-  override fun onCanceled() = Unit
-
   override fun onCallNotificationSettingsDialogDismissed() {
     adapter.notifyDataSetChanged()
   }
@@ -3605,15 +3603,7 @@ class ConversationFragment :
   }
 
   private fun handleViewPaymentDetails(conversationMessage: ConversationMessage) {
-    val record: MmsMessageRecord = conversationMessage.messageRecord as? MmsMessageRecord ?: return
-    val payment = record.payment
-    if (payment == null || record.isPaymentTombstone) {
-      showPaymentTombstoneLearnMoreDialog()
-      return
-    }
-    if (record.isPaymentNotification) {
-      // the payment details screen was removed on purpose
-    }
+    // The payment details screen was removed on purpose: payments are not part of this app.
   }
 
   private fun handleViewStickerPack(conversationMessage: ConversationMessage) {
