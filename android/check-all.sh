@@ -64,6 +64,8 @@ run python3 "$HERE/check-kotlin-comments.py"
 # a number in a log line or an exception message is a number in logcat and in every crash
 # report: it belongs in the store and on the screen, nowhere else
 run python3 "$HERE/check-phone-logs.py"
+# a colour named at a use site and never forwarded by the bridge is ten javac errors
+run python3 "$HERE/check-color-refs.py"
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 
