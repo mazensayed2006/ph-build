@@ -431,7 +431,9 @@ class HttpWorkerApi(
 
   private fun url(pathAndQuery: String): String = baseUrl + pathAndQuery
 
-  private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
+  /* the block is a suspend lambda: every call inside it is a suspend call too, and the whole chain
+     stays on the coroutine instead of blocking a thread (fetchSince -> thread is one of them) */
+  private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
   companion object {
 
