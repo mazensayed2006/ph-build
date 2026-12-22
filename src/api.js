@@ -455,13 +455,21 @@ function asset(path, req){
   /* code revalidates on every open: a page that kept an old app.js for five minutes looked
      exactly like a fix that never arrived */
   const isCode = /\.(js|json)$/.test(path) || path === '/';
+  /* 'no-cache' alone still lets a client store the copy and reuse it when it has nothing to
+     revalidate against, which is what a WebView does: a deploy reached the server and the phone
+     kept the old page. The page and its script are never stored at all. Media and fonts keep
+     their long cache, so nothing about the normal load got slower. */
   const headers = {
     'content-type': a[0],
-    'cache-control': isCode ? 'no-cache' : (a[2] || 'public, max-age=300'),
+    'cache-control': isCode ? 'no-store, no-cache, must-revalidate' : (a[2] || 'public, max-age=300'),
     'service-worker-allowed': '/',
     'referrer-policy': 'no-referrer',
     'x-content-type-options': 'nosniff'
   };
+  if(isCode){
+    headers['pragma'] = 'no-cache';
+    headers['expires'] = '0';
+  }
   return new Response(req.method === 'HEAD' ? null : bin, {status: 200, headers});
 }
 
