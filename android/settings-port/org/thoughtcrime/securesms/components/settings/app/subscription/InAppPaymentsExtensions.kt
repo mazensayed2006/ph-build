@@ -15,7 +15,6 @@ import org.signal.donations.StripeApi
 import org.signal.donations.TokenPaymentSource
 import org.thoughtcrime.securesms.database.InAppPaymentTable
 import org.thoughtcrime.securesms.database.model.databaseprotos.InAppPaymentData
-import org.thoughtcrime.securesms.jobs.InAppPaymentKeepAliveJob
 import org.thoughtcrime.securesms.jobs.protos.InAppPaymentSourceData
 
 fun PaymentSourceType.toInAppPaymentSourceDataCode(): InAppPaymentSourceData.Code {
@@ -96,7 +95,8 @@ fun InAppPaymentSourceData.toPaymentSource(): PaymentSource {
  * subscription refresh rather than from anything the user did.
  */
 fun InAppPaymentTable.InAppPayment.isPaymentFailure(): Boolean {
+  // There is no keep-alive job in this app, so a redemption error is the only kind that is not a payment failure.
   return data.error?.let {
-    it.type != InAppPaymentData.Error.Type.REDEMPTION && it.data_ != InAppPaymentKeepAliveJob.KEEP_ALIVE
+    it.type != InAppPaymentData.Error.Type.REDEMPTION
   } ?: false
 }

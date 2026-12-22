@@ -48,7 +48,6 @@ import org.thoughtcrime.securesms.database.model.databaseprotos.InAppPaymentData
 import org.thoughtcrime.securesms.database.model.databaseprotos.PendingOneTimeDonation
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobmanager.Job
-import org.thoughtcrime.securesms.jobs.InAppPaymentAuthCheckJob
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.net.SignalNetwork
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -556,9 +555,7 @@ object InAppPaymentsRepository {
       }
     }
 
-    if (hasStripeRecovery) {
-      InAppPaymentAuthCheckJob.enqueueIfNeeded()
-    }
+    // The auth-check job belongs to the cut payments module, so there is nothing to enqueue here.
   }
 
   @JvmStatic
