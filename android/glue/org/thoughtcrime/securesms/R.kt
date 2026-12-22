@@ -3890,12 +3890,6 @@ object R {
         @JvmField
         val pasteAsPlainText = com.devicehealth.app.R.id.pasteAsPlainText
         @JvmField
-        @JvmField
-        @JvmField
-        @JvmField
-        @JvmField
-        @JvmField
-        @JvmField
         val payment_view_stub = com.devicehealth.app.R.id.payment_view_stub
         @JvmField
         val paypal_image = com.devicehealth.app.R.id.paypal_image
@@ -5109,7 +5103,6 @@ object R {
         val original_message_separator_decoration = com.devicehealth.app.R.layout.original_message_separator_decoration
         @JvmField
         val outlined_switch = com.devicehealth.app.R.layout.outlined_switch
-        @JvmField
         @JvmField
         val paypal_complete_order_payment_item = com.devicehealth.app.R.layout.paypal_complete_order_payment_item
         @JvmField

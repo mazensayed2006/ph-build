@@ -66,6 +66,8 @@ run python3 "$HERE/check-kotlin-comments.py"
 run python3 "$HERE/check-phone-logs.py"
 # a colour named at a use site and never forwarded by the bridge is ten javac errors
 run python3 "$HERE/check-color-refs.py"
+# a dropped forwarder must take its @JvmField with it, or Kotlin refuses the whole file
+run python3 "$HERE/check-jvmfield.py"
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 
