@@ -1,11 +1,19 @@
 package org.thoughtcrime.securesms.jobmanager.impl;
 
+import androidx.annotation.NonNull;
+
+import org.thoughtcrime.securesms.jobmanager.ConstraintObserver;
+
 /**
  * OURS. A stand-in for NotInCallConstraintObserver, which this tree does not carry.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * Generated from a javac log. It implements ConstraintObserver because every call site registers
+ * it as one; the members below are the interface's own, so nothing here is invented.
  */
-public class NotInCallConstraintObserver {
+public class NotInCallConstraintObserver implements ConstraintObserver {
+
   public NotInCallConstraintObserver(Object... args) { }
+
+  @Override
+  public void register(@NonNull Notifier notifier) { }
 }

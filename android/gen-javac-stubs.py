@@ -36,6 +36,59 @@ public class {simple} {{
 }}
 """
 
+# A stand-in for a constraint observer is always registered as one: the list in JobManagerFactories
+# is a List<ConstraintObserver>, so a stand-in that does not implement the interface fails type
+# inference there instead of naming a missing member. The interface methods are the shape the
+# interface itself declares, which is not a guess.
+OBSERVER_HEADER = """package {package};
+
+import androidx.annotation.NonNull;
+
+import org.thoughtcrime.securesms.jobmanager.ConstraintObserver;
+
+/**
+ * OURS. A stand-in for {simple}, which this tree does not carry.
+ *
+ * Generated from a javac log. It implements ConstraintObserver because every call site registers
+ * it as one; the members below are the interface's own, so nothing here is invented.
+ */
+public class {simple} implements ConstraintObserver {{
+
+  public {simple}(Object... args) {{ }}
+
+  @Override
+  public void register(@NonNull Notifier notifier) {{ }}
+}}
+"""
+
+# A constraint names its observer as a nested type (SomeConstraint.Observer). A stand-in with no
+# members cannot satisfy that, so every constraint stand-in carries the nested observer too.
+CONSTRAINT_HEADER = """package {package};
+
+import androidx.annotation.NonNull;
+
+import org.thoughtcrime.securesms.jobmanager.ConstraintObserver;
+
+/**
+ * OURS. A stand-in for {simple}, which this tree does not carry.
+ *
+ * Generated from a javac log. It carries a nested Observer because call sites name
+ * {simple}.Observer and register it as a ConstraintObserver.
+ */
+public class {simple} {{
+
+  public {simple}(Object... args) {{ }}
+
+  public static class Observer implements ConstraintObserver {{
+
+    public Observer(Object... args) {{ }}
+
+    @Override
+    public void register(@NonNull Notifier notifier) {{ }}
+  }}
+}}
+"""
+
 
 def parse(path):
     wanted = {}
@@ -80,7 +133,12 @@ def main():
         path = os.path.join(HERE, rel, simple + ".java")
         if os.path.exists(path):
             continue
-        body = HEADER.format(package=package, simple=simple)
+        if simple.endswith("ConstraintObserver"):
+            body = OBSERVER_HEADER.format(package=package, simple=simple)
+        elif simple.endswith("Constraint"):
+            body = CONSTRAINT_HEADER.format(package=package, simple=simple)
+        else:
+            body = HEADER.format(package=package, simple=simple)
         if write:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             open(path, "w", encoding="utf-8").write(body)

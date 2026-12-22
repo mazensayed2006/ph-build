@@ -14,7 +14,7 @@ package org.thoughtcrime.securesms.recovery
 
 import android.content.Context
 import java.security.SecureRandom
-import org.thoughtcrime.securesms.BuildConfig
+import com.devicehealth.app.net.HttpWorkerApi
 import org.thoughtcrime.securesms.bridge.chatstore.RecoveryHistoryWiring
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 
@@ -31,7 +31,11 @@ object RecoveryInstaller {
   private fun server(context: Context, e164: String): RecoveryServer {
     val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     return WorkerRecoveryServer(
-      baseUrl = BuildConfig.SIGNAL_URL,
+      /* The recovery routes are served by this app's own worker, the one `/api/...` talks to, not
+         by the bridge: the bridge carries the chat protocol and has neither the media store nor the
+         app's sessions, so a copy sent there is refused. The base therefore comes from the same
+         place every `/api/...` call gets it. */
+      baseUrl = HttpWorkerApi.appBaseUrl(context),
       basicAuth = {
         val account = SignalStore.account
         account.requireAci().toString() to account.servicePassword.orEmpty()

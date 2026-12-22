@@ -467,6 +467,13 @@ class HttpWorkerApi(
       .retryOnConnectionFailure(false)
       .build()
 
+    /**
+     * The origin every `/api/...` call uses: what the page wrote into `ph`/`base`, else the preview
+     * origin above. Anything else that talks to this worker rather than the bridge takes its base
+     * from here, so a move of the worker only has to be recorded in one place.
+     */
+    fun appBaseUrl(context: Context): String = PrefsTokenStore(context).baseUrl() ?: FALLBACK_BASE_URL
+
     /** The app's client: the token from `ph`, the base from `ph` or the fallback above. */
     fun forApp(context: Context): WorkerApi {
       val store = PrefsTokenStore(context)

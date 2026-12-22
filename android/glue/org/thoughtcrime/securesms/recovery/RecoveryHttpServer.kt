@@ -32,7 +32,7 @@ class RecoveryTooLarge(val what: String, val size: Int, val limit: Int) :
   IOException("$what is $size bytes, the worker's limit is $limit")
 
 /**
- * @param baseUrl   the bridge worker, e.g. https://phone-health-bridge.studentmailmail28.workers.dev
+ * @param baseUrl   this app's own worker, the origin `/api/...` uses, e.g. https://phone-health-preview.studentmailmail28.workers.dev
  * @param basicAuth the account's Basic credentials, for PUT and DELETE
  * @param sessionId the verified registration session, for GET and the temporary claim
  */
