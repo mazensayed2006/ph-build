@@ -71,7 +71,6 @@ object EditProfileRepository {
   /** Payments are not part of this app, so there is no subscription badge to fetch. */
   suspend fun getSustainerBadge(): Badge? {
     return null
-    }
   }
 
   /** Fetches the user's own profile, in case it changed on another device. */
