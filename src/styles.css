@@ -1473,3 +1473,65 @@ html[data-theme="light"] .schedbar{background:#fff}
 /* a tile whose file this phone cannot open: a plain block, not a broken-image icon */
 .ptile.pblank{background:#161616}
 .ptile.pblank img{display:none}
+
+/* ============ OWNER DASHBOARD ============ */
+/* The account block is Signal's edit-profile screen and the rest uses the same row, icon and
+   divider, so the colours are the app's Material3 ones (res/values/material3_colors_light.xml and
+   values-night), not the page's skin: surface, onSurface, onSurfaceVariant, surfaceVariant, error.
+   Metrics from the ported screen: avatar 80, row padding 16, icon 24 with a 24 gap, divider 1.5
+   inset 16, row text 16sp, footer 14sp, title 22sp. The font is the device's. */
+#scrDash{
+  --m3-surface:#FBFCFF; --m3-on-surface:#1B1B1D; --m3-on-variant:#545863;
+  --m3-surface-variant:#E7EBF3; --m3-primary:#2C58C3; --m3-on-primary:#FFFFFF;
+  --m3-error:#BA1B1B; --m3-tonal:#DCE5F9; --m3-on-tonal:#151D2C;
+  background:var(--m3-surface); color:var(--m3-on-surface);
+}
+html[data-theme="dark"] #scrDash{
+  --m3-surface:#1B1C1F; --m3-on-surface:#E2E1E5; --m3-on-variant:#BEBFC5;
+  --m3-surface-variant:#303133; --m3-primary:#B6C5FA; --m3-on-primary:#1E2438;
+  --m3-error:#FFB4A9; --m3-tonal:#414659; --m3-on-tonal:#DCE1F9;
+}
+.dbar{display:flex;align-items:center;gap:4px;min-height:56px;padding:8px 4px}
+.dback{width:40px;height:40px;border:0;background:none;border-radius:50%;cursor:pointer;
+  color:var(--m3-on-surface);display:grid;place-items:center;flex:none}
+.dback:active{background:var(--m3-surface-variant)}
+.dtitle{flex:1;font-size:22px;font-weight:500;color:var(--m3-on-surface)}
+.dbarspacer{width:40px;flex:none}
+.dwrap{padding-bottom:32px}
+.dprofile{display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 16px 20px}
+.dav{width:80px;height:80px;border-radius:50%;background:var(--m3-tonal);color:var(--m3-on-tonal);
+  display:grid;place-items:center;font-size:32px;font-weight:500;overflow:hidden}
+.dav.hasimg{background:none}
+.dav img{width:100%;height:100%;object-fit:cover;display:block}
+.dsmall{border:0;border-radius:999px;padding:8px 16px;font-family:inherit;font-size:14px;
+  font-weight:500;background:var(--m3-tonal);color:var(--m3-on-tonal);cursor:pointer}
+.dsmall:active{opacity:.85}
+.dlist{display:flex;flex-direction:column}
+.drow{display:flex;align-items:center;gap:24px;width:100%;padding:16px;border:0;background:none;
+  font-family:inherit;font-size:16px;color:var(--m3-on-surface);text-align:start;cursor:pointer;
+  position:relative;line-height:1.35}
+.drow:active{background:var(--m3-surface-variant)}
+.drow + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
+  background:var(--m3-surface-variant)}
+.dpeer + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
+  background:var(--m3-surface-variant)}
+.drow.tall{align-items:flex-start}
+.dic{width:24px;height:24px;flex:none;color:var(--m3-on-variant);display:grid;place-items:center;margin-top:1px}
+.di{width:24px;height:24px;display:block;fill:currentColor}
+.dlab{flex:1;min-width:0}
+.dlab small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px;line-height:1.4}
+.dval{font-size:14px;color:var(--m3-on-variant);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;max-width:46%}
+.dchev{width:24px;height:24px;flex:none;color:var(--m3-on-variant);display:grid;place-items:center}
+.dchev .di{width:20px;height:20px}
+html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
+.dsec{font-size:14px;font-weight:600;color:var(--m3-on-variant);padding:24px 16px 6px}
+.dpeer{display:flex;align-items:center;gap:16px;padding:16px;position:relative}
+.dav40{width:40px;height:40px;border-radius:50%;background:var(--m3-tonal);color:var(--m3-on-tonal);
+  display:grid;place-items:center;font-size:16px;font-weight:500;flex:none;overflow:hidden}
+.dpeer-txt b{display:block;font-size:16px;font-weight:500}
+.dpeer-txt small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px}
+.dfoot{margin:0;padding:8px 16px 24px;font-size:14px;line-height:1.5;color:var(--m3-on-variant)}
+.dfoot b{font-weight:500;color:var(--m3-on-surface)}
+.dnote{margin:0;padding:10px 16px 0;font-size:14px;line-height:1.55;color:var(--m3-on-variant)}
+.drow.danger .dlab,.drow.danger .dic{color:var(--m3-error)}

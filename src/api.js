@@ -277,6 +277,31 @@ async function ownerName(env){
 }
 async function isOwner(env, me){ return !!me && String(me.username).toLowerCase() === await ownerName(env); }
 
+/* A username that has been given up stays bound to the account that gave it up. Nobody else can
+   take it, and whoever still has the old name reaches the same person instead of a stranger. The
+   account itself is the row id - the conversation, the keys and the pairing never look at a
+   username - so this only ever decides who a name belongs to. */
+async function aliasOwner(env, uname){
+  try {
+    const r = await db(env).prepare('SELECT user_id FROM username_alias WHERE username = ?').bind(String(uname || '').toLowerCase()).first();
+    return r ? Number(r.user_id) : null;
+  } catch(e){ return null; }
+}
+async function reserveUsername(env, uname, userId){
+  const u = String(uname || '').trim().toLowerCase();
+  if(!u || !userId) return;
+  try {
+    await db(env).prepare('INSERT OR IGNORE INTO username_alias (username, user_id, created_at) VALUES (?,?,?)')
+      .bind(u, userId, Date.now()).run();
+  } catch(e){}
+}
+async function nameTaken(env, uname, exceptId){
+  const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(uname, exceptId).first();
+  if(taken) return true;
+  const owner = await aliasOwner(env, uname);
+  return owner !== null && owner !== exceptId;
+}
+
 /* ---------- push ---------- */
 async function vapidAuthHeader(env, endpoint){
   const aud = new URL(endpoint).origin;
@@ -454,6 +479,7 @@ function ensureSchema(env){
   const stmts = [
     'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, display_name TEXT, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)',
+    'CREATE TABLE IF NOT EXISTS username_alias (username TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, from_user INTEGER NOT NULL, to_user INTEGER NOT NULL, kind TEXT NOT NULL, body TEXT, media_key TEXT, media_type TEXT, media_size INTEGER, duration_ms INTEGER, client_id TEXT, created_at INTEGER NOT NULL)',
     'CREATE TABLE IF NOT EXISTS push_subs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, endpoint TEXT UNIQUE NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL)',
     'CREATE INDEX IF NOT EXISTS idx_msg_id ON messages (id)',
@@ -505,7 +531,7 @@ function ensureSchema(env){
     'ALTER TABLE messages ADD COLUMN muted INTEGER'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '11') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '12') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -514,7 +540,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '11'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '12'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -882,9 +908,10 @@ async function api(req, env, url){
     if(b.newUsername !== undefined){
       const nu = String(b.newUsername || '').trim().toLowerCase();
       if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'bad username'}, 400);
-      const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(nu, row.id).first();
-      if(taken) return j({error: 'username taken'}, 409);
+      if(await nameTaken(env, nu, row.id)) return j({error: 'username taken'}, 409);
+      const wasAdmin = String(row.username || '').toLowerCase();
       await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, row.id).run();
+      if(wasAdmin && wasAdmin !== nu) await reserveUsername(env, wasAdmin, row.id);
       if(await ownerName(env) === String(row.username).toLowerCase()){
         try { await mStorePut(env, 'cfg/owner', nu); } catch(e){}
       }
@@ -933,6 +960,7 @@ async function api(req, env, url){
     if(mode !== 'messages'){
       await db(env).prepare('DELETE FROM sessions').run();
       await db(env).prepare('DELETE FROM push_subs').run();
+      await db(env).prepare('DELETE FROM username_alias').run();
       await db(env).prepare('DELETE FROM users').run();
     }
     return j({ok: true, mode: mode});
@@ -945,6 +973,7 @@ async function api(req, env, url){
     const displayName = String(b.displayName || username).slice(0, 40);
     if(!/^[a-z0-9_.-]{3,24}$/.test(username)) return j({error: 'اسم مستخدم غير صالح'}, 400);
     if(password.length < 8) return j({error: 'كلمة المرور قصيرة'}, 400);
+    if(await nameTaken(env, username, -1)) return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409);
     const cnt = await db(env).prepare('SELECT COUNT(*) AS n FROM users').first();
     if(Number(cnt.n) >= 2) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
     const salt = rndHex(16);
@@ -963,7 +992,11 @@ async function api(req, env, url){
     const b = await req.json().catch(() => ({}));
     const username = String(b.username || '').trim().toLowerCase();
     const password = String(b.password || '');
-    const row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE username = ?').bind(username).first();
+    let row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE username = ?').bind(username).first();
+    if(!row){
+      const alt = await aliasOwner(env, username);
+      if(alt) row = await db(env).prepare('SELECT id, username, display_name, salt, hash FROM users WHERE id = ?').bind(alt).first();
+    }
     if(!row) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
     const hash = await hashPass(env, password, row.salt);
     if(!eq(hash, row.hash)) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
@@ -1019,14 +1052,15 @@ async function api(req, env, url){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'تغيير اسم المستخدم من حساب المالك فقط'}, 403);
     const b = await req.json().catch(() => ({}));
-    const row = await db(env).prepare('SELECT salt, hash FROM users WHERE id = ?').bind(me.id).first();
+    const row = await db(env).prepare('SELECT username, salt, hash FROM users WHERE id = ?').bind(me.id).first();
     const cur = await hashPass(env, String(b.current || ''), row.salt);
     if(!eq(cur, row.hash)) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
     const uname = String(b.username || '').trim().toLowerCase();
     if(!/^[a-z0-9_.-]{3,24}$/.test(uname)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
-    const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(uname, me.id).first();
-    if(taken) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+    if(await nameTaken(env, uname, me.id)) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+    const was = String(row.username || '').toLowerCase();
     await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(uname, me.id).run();
+    if(was && was !== uname) await reserveUsername(env, was, me.id);
     try { await mStorePut(env, 'cfg/owner', uname); } catch(e){}
     return j({ok: true, username: uname});
   }
@@ -1046,9 +1080,10 @@ async function api(req, env, url){
       const nu = String(b.newUsername || '').trim().toLowerCase();
       if(nu !== peer.username){
         if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
-        const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(nu, peer.id).first();
-        if(taken) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+        if(await nameTaken(env, nu, peer.id)) return j({error: 'الاسم مستخدم بالفعل'}, 409);
+        const wasPeer = String(peer.username || '').toLowerCase();
         await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, peer.id).run();
+        if(wasPeer && wasPeer !== nu) await reserveUsername(env, wasPeer, peer.id);
         out.username = nu;
       }
     }
@@ -1417,7 +1452,7 @@ async function api(req, env, url){
       try { verified = Number(await mStoreGet(env, 'ver/' + peer.id)) || 0; } catch(e){}
       try { bundle = await mStoreGet(env, 'pb/' + peer.id); } catch(e){}
       try { cap = Number(await mStoreGet(env, 'cap/' + peer.id)) || 0; } catch(e){}
-      return j({pub: pub || null, username: peer.username || null, verified: verified || null,
+      return j({pub: pub || null, id: peer.id, username: peer.username || null, verified: verified || null,
                 bundle: bundle || null, cap: cap || null});
     }
     if(m === 'POST'){
