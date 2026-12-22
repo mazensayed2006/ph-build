@@ -79,8 +79,14 @@ def forwarders(path):
     return _forwarders[path]
 
 
+APP_R = re.compile(r'^\s*import\s+com\.devicehealth\.app\.R\s*;?\s*$', re.M)
+
+
 def bridge_of(text):
     """Which glue bridge this file's `R` resolves to, or None when it is another library's R."""
+    if APP_R.search(text):
+        # this file reads the app's R directly; there is no bridge to forward through
+        return None
     m = IMPORT_R.search(text)
     if m and m.group(1) in BRIDGES:
         return BRIDGES[m.group(1)]
