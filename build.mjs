@@ -30,7 +30,11 @@ if (htmlStamped === html) throw new Error('build stamp placeholder missing from 
 const htmlB64 = Buffer.from(htmlStamped, 'utf8').toString('base64');
 console.log('inlined css bytes:', Buffer.byteLength(css), 'html bytes:', Buffer.byteLength(html));
 
-const appjs = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\n' + fs.readFileSync(`${S}/app.js`, 'utf8');
+/* the standby's address travels inside the app: a phone that has never seen it still knows
+   where to go the first time the primary refuses. PH_STANDBY is set at build time. */
+const STAND = String(process.env.PH_STANDBY || '').trim().replace(/\/+$/, '');
+const appjs = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\n' +
+  'const PH_STANDBY = ' + JSON.stringify(STAND) + ';\n' + fs.readFileSync(`${S}/app.js`, 'utf8');
 
 const assets = {
   '/': ['text/html; charset=utf-8', htmlB64, 'no-cache'],
@@ -97,3 +101,4 @@ const api = fs.readFileSync(`${S}/api.js`, 'utf8');
 const out = 'const PH_BUILD = ' + JSON.stringify(BUILD) + ';\nconst ASSETS = ' + JSON.stringify(assets) + ';\n' + api;
 fs.writeFileSync('dist/worker.js', out);
 console.log('worker.js bytes:', Buffer.byteLength(out));
+

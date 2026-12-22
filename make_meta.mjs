@@ -14,6 +14,23 @@ const meta = {
     { type: 'secret_text', name: 'ADMIN_KEY', text: fs.readFileSync('/downloads/phone-health/.secrets/admin.txt','utf8').trim() }
   ]
 };
+/* the standby: its address is handed to the phone by /api/ping, and the session key is what
+   lets a token signed by the worker be accepted there (and the other way round). Both are
+   optional - without them the worker runs exactly as before. */
+const stand = String(process.env.STANDBY_URL || '').trim().replace(/\/+$/, '');
+if(stand) meta.bindings.push({ type: 'plain_text', name: 'STANDBY_URL', text: stand });
+if(process.env.SESSION_KEY_FILE){
+  const k = fs.readFileSync(process.env.SESSION_KEY_FILE, 'utf8').trim();
+  if(k) meta.bindings.push({ type: 'secret_text', name: 'SESSION_KEY', text: k });
+}
+if(process.env.TG_TOKEN_FILE && process.env.TG_CHAT){
+  const t = fs.readFileSync(process.env.TG_TOKEN_FILE, 'utf8').trim();
+  if(t){
+    meta.bindings.push({ type: 'secret_text', name: 'TG_TOKEN', text: t });
+    meta.bindings.push({ type: 'plain_text', name: 'TG_CHAT', text: String(process.env.TG_CHAT) });
+  }
+}
 fs.writeFileSync('/downloads/phone-health/dist/meta.json', JSON.stringify(meta));
 fs.chmodSync('/downloads/phone-health/dist/meta.json', 0o600);
 console.log('meta ok');
+
