@@ -1,13 +1,19 @@
 package org.thoughtcrime.securesms.sharing;
 
 /**
- * OURS. A stand-in for MultiShareTimestampProvider, which this tree does not carry.
+ * OURS. The clock a multi-share stamps its messages with.
  *
- * Named by a file that was ported, so it has to exist for the build to get past it. It has no
- * members yet: the next build names the ones the call sites use.
+ * Their version hands out one millisecond value per recipient so a fan-out looks like one send;
+ * the ported code asks it for that number and nothing else, so this answers the number.
  */
 public class MultiShareTimestampProvider {
-  public static <T> T create(Object... args) { return null; }
 
-  public Object getMillis(int a0) { return null; }
+  public static MultiShareTimestampProvider create() {
+    return new MultiShareTimestampProvider();
+  }
+
+  /** The send time of the given message: the same instant for every recipient. */
+  public long getMillis(int index) {
+    return System.currentTimeMillis();
+  }
 }
