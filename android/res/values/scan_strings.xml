@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the native scan screen (ScanActivity). English in values/, Arabic in values-ar/. -->
+<resources>
+    <string name="scan_title">Device scan</string>
+    <string name="scan_running">Scanning the system</string>
+    <string name="scan_sub">Reading the device…</string>
+    <string name="scan_ok_title">The device is healthy</string>
+    <string name="scan_ok_sub">No problems found</string>
+    <string name="scan_warn_title">Something needs a look</string>
+    <string name="scan_warn_sub">Check the coloured rows</string>
+    <string name="scan_row_battery">Battery</string>
+    <string name="scan_row_memory">Memory</string>
+    <string name="scan_row_storage">Storage</string>
+    <string name="scan_row_temp">Temperature</string>
+    <string name="scan_row_net">Network</string>
+    <string name="scan_checking">Checking…</string>
+    <string name="scan_done_word">Done</string>
+    <string name="scan_good_battery">Healthy</string>
+    <string name="scan_need_charge">Needs charging</string>
+    <string name="scan_good_memory">Healthy</string>
+    <string name="scan_high_memory">High pressure</string>
+    <string name="scan_good_storage">Healthy</string>
+    <string name="scan_near_full">Nearly full</string>
+    <string name="scan_good_temp">Normal</string>
+    <string name="scan_high_temp">High</string>
+    <string name="scan_connected">Connected</string>
+    <string name="scan_offline">Not connected</string>
+    <string name="scan_unknown">Could not read</string>
+    <string name="scan_done_btn">Done</string>
+</resources>
