@@ -2520,6 +2520,7 @@ object R {
         val text_entry_exit_duration = com.devicehealth.app.R.integer.text_entry_exit_duration
     }
     object layout {
+        val who_can_find_me_by_phone_number_fragment = com.devicehealth.app.R.layout.who_can_find_me_by_phone_number_fragment
         val account_locked_fragment = com.devicehealth.app.R.layout.account_locked_fragment
         val action_mode_close_layout = com.devicehealth.app.R.layout.action_mode_close_layout
         val activity_change_number_lock = com.devicehealth.app.R.layout.activity_change_number_lock
@@ -3046,6 +3047,10 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val WhoCanSeeMyPhoneNumberFragment__anyone_who_has_your = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__anyone_who_has_your
+        val WhoCanSeeMyPhoneNumberFragment__nobody_will_be_able = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__nobody_will_be_able
+        val WhoCanSeeMyPhoneNumberFragment__who_can_find_me_by_number = com.devicehealth.app.R.string.WhoCanSeeMyPhoneNumberFragment__who_can_find_me_by_number
+        val ok = com.devicehealth.app.R.string.ok
 
         val MessageRequestBottomView_continue = com.devicehealth.app.R.string.MessageRequestBottomView_continue
 

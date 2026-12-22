@@ -7,6 +7,13 @@ CLASS_RE = re.compile(r'android:name="([^"]+)"')
 ID_RE = re.compile(r'android:id="@\+id/([^"]+)"')
 OUR_ROOTS = ('org.thoughtcrime.securesms', 'org.signal.')
 
+# Screens another agent is porting right now: their destination is kept even while the class is
+# missing, so the port can land and be wired in one piece instead of fighting this script.
+ALLOWLIST = {
+    'org.thoughtcrime.securesms.profiles.edit.CreateProfileFragment',
+    'org.thoughtcrime.securesms.profiles.edit.pnp.WhoCanFindMeByPhoneNumberFragment',
+}
+
 SRC = """java store-port-next glide-port glue net-port appsettings-port archive-port attachments-port audio-port avatar-port backup-port badges-port bubble-port camera-port core-network-port core-util-jvm-port core-util-port database-model-port database-port dependencies-port donations-port editor-port emoji-port groups-port jobmanager-port jobs-port keyvalue-port migrations-port mms-port network-port notifications-port payments-port providers-port recipients-port registration-port remote-config-port settings-port share-port stories-port mediakeyboard-port uicomponents-port passwordmanager-port conversation-port contacts-port paging-port fills-port stickers-media-port singles-port recipients-ui-port signal-service-port storage-port store-port tail-port ui-port util-port video-port viewer-port""".split()
 RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
@@ -70,7 +77,7 @@ def strip_file(path, apply):
                 break
             head = text[m.start():seg_end + 1]
             cm = CLASS_RE.search(head)
-            if not cm or not cm.group(1).startswith(OUR_ROOTS) or class_exists(cm.group(1)):
+            if not cm or not cm.group(1).startswith(OUR_ROOTS) or cm.group(1) in ALLOWLIST or class_exists(cm.group(1)):
                 pos = seg_end + 1; continue
             if head.endswith('/>'):
                 end = seg_end + 1
