@@ -4,4 +4,6 @@
     <color name="accent">#FF3482FF</color>
     <color name="ic_bg">#FF02D07A</color>
     <color name="editor_icon">#FFFFFFFF</color>
+    <!-- OURS: the green the app already uses everywhere, for the screens we build ourselves -->
+    <color name="native_accent">#FF03CF78</color>
 </resources>
