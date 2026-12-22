@@ -244,7 +244,7 @@ public class NativeProfileActivity extends Activity {
     /* ---------- what the screen shows ---------- */
 
     private void load() {
-        token = NativeProfile.token(origin);
+        token = NativeProfile.token(this);
         if (token.length() == 0) {
             showError(getString(R.string.native_profile_session));
             return;
@@ -261,7 +261,7 @@ public class NativeProfileActivity extends Activity {
 
     private void paint(NativeProfile.Result r) {
         if (r.kind == NativeProfile.AUTH) {
-            NativeProfile.clearSession(origin);
+            NativeProfile.clearSession(this);
             showError(getString(R.string.native_profile_session));
             return;
         }
@@ -482,7 +482,7 @@ public class NativeProfileActivity extends Activity {
                 NativeProfile.logout(token);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        NativeProfile.clearSession(origin);
+                        NativeProfile.clearSession(this);
                         try { stopService(new Intent(NativeProfileActivity.this, WatchService.class)); } catch (Exception e) {}
                         setResult(RESULT_OK);
                         finish();
@@ -573,7 +573,7 @@ public class NativeProfileActivity extends Activity {
     /* the worker's own words, or the sentence that fits when nothing came back */
     private String message(NativeProfile.Result r) {
         if (r.kind == NativeProfile.AUTH) {
-            NativeProfile.clearSession(origin);
+            NativeProfile.clearSession(this);
             return getString(R.string.native_profile_session);
         }
         if (r.kind == NativeProfile.OFFLINE) return getString(R.string.native_profile_network);

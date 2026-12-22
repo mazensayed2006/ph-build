@@ -1,11 +1,11 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.ValueCallback;
-import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
@@ -150,7 +150,7 @@ final class NativeLogin {
 
     interface Saved { void onSaved(boolean ok); }
 
-    /* https://host/path -> https://host: the origin WebStorage and the page both work in */
+    /* https://host/path -> https://host: the origin the page loads, and the one the token belongs to */
     static String originOf(String base) {
         String s = base == null ? "" : base.trim();
         int at = s.indexOf("://");
@@ -163,11 +163,12 @@ final class NativeLogin {
        localStorage for the site the app loads, plus the 'ph_last' = 0 the page sets with it
        (src/app.js line 1685). The password is never written anywhere.
 
-       WebStorage answers without loading anything when that site's storage is already on the
-       phone; otherwise a WebView loads the site and writes the two keys from inside the page,
-       which is the only way to reach an origin's storage from outside a page. */
+       A WebView loads the site and writes the two keys from inside the page, which is the only way
+       to reach an origin's storage from outside a page; the copy the native screens read is written
+       first (WebSession), so a screen opened before the page has loaded still sees the session. */
     static void saveSession(final Activity act, final String origin, final String token, final Saved cb) {
-        if (saveViaWebStorage(origin, token)) { cb.onSaved(true); return; }
+        WebSession.write(act, KEY_TOKEN, token);
+        WebSession.write(act, KEY_LAST, "0");
         final boolean[] done = {false};
         final WebView w = new WebView(act);
         final Handler h = new Handler(Looper.getMainLooper());
@@ -203,25 +204,10 @@ final class NativeLogin {
         }
     }
 
-    private static boolean saveViaWebStorage(String origin, String token) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return false;
-            o.setValue(KEY_TOKEN, token);
-            o.setValue(KEY_LAST, "0");
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
+
 
     /* the page's sign-out drops these two keys (src/app.js logoutLocal, lines 1697-1699) */
-    static void clearSession(String origin) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return;
-            o.setValue(KEY_TOKEN, null);
-            o.setValue(KEY_LAST, null);
-        } catch (Throwable t) {}
+    static void clearSession(Context c) {
+        WebSession.clear(c, KEY_TOKEN, KEY_LAST);
     }
 }

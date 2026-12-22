@@ -1147,6 +1147,13 @@ public class MainActivity extends Activity {
            ChatEntry resolves the two ids the conversation screen needs from the ported store and
            starts the host; it does that off the main thread, because the first touch of the
            database runs the migrations. */
+        /* the page's own keys, pushed here the moment it writes one: the native screens read
+           the copy (WebSession) because another context's localStorage is not readable */
+        @JavascriptInterface
+        public void pref(String key, String value) {
+            WebSession.write(MainActivity.this, key, value);
+        }
+
         @JavascriptInterface
         public void openNativeChat() {
             try {

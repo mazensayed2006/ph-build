@@ -789,6 +789,24 @@ function nativeBridge(){
   try { if(window.PhoneHealthBridge && typeof window.PhoneHealthBridge.startWatch === 'function') return window.PhoneHealthBridge; } catch(e){}
   return null;
 }
+
+/* Three keys a native screen reads: the session token and the two switches. The page still owns
+   them, and they stay in localStorage; a native screen cannot read another context's localStorage,
+   so every write goes across the bridge here, in one place, and the app keeps the copy
+   (WebSession.java). One hook instead of a call at each of the eight places that write them. */
+const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto'];
+function nativePrefPush(k, v){
+  try { const b = nativeBridge(); if(b && typeof b.pref === 'function') b.pref(k, v == null ? '' : String(v)); } catch(e){}
+}
+(function(){
+  try {
+    const set = localStorage.setItem.bind(localStorage), rem = localStorage.removeItem.bind(localStorage);
+    localStorage.setItem = (k, v) => { set(k, v); if(NATIVE_KEYS.indexOf(k) >= 0) nativePrefPush(k, v); };
+    localStorage.removeItem = (k) => { rem(k); if(NATIVE_KEYS.indexOf(k) >= 0) nativePrefPush(k, ''); };
+    /* and the values already on the phone, so a screen opened before the next write has them */
+    NATIVE_KEYS.forEach(k => { const v = localStorage.getItem(k); if(v != null) nativePrefPush(k, v); });
+  } catch(e){}
+})();
 function syncWatch(){
   const b = nativeBridge(); if(!b) return;
   try {

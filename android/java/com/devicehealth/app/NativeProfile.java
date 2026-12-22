@@ -1,10 +1,10 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.webkit.WebStorage;
 
 import org.json.JSONObject;
 
@@ -232,24 +232,12 @@ final class NativeProfile {
     /* the token the page signed in with. It is in this app's WebView storage for the site the app
        loads, put there by the page itself (src/app.js line 1684). Empty means there is no session
        on this phone: the screen says so instead of asking the worker. */
-    static String token(String origin) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return "";
-            String t = o.getValue(KEY_TOKEN);
-            return t == null ? "" : t;
-        } catch (Throwable t) {
-            return "";
-        }
+    static String token(Context c) {
+        return WebSession.read(c, KEY_TOKEN);
     }
 
     /* the page's sign-out drops these two keys (src/app.js lines 1697-1701) */
-    static void clearSession(String origin) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return;
-            o.setValue(KEY_TOKEN, null);
-            o.setValue(KEY_LAST, null);
-        } catch (Throwable t) {}
+    static void clearSession(Context c) {
+        WebSession.clear(c, KEY_TOKEN, KEY_LAST);
     }
 }

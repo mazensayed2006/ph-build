@@ -335,7 +335,7 @@ public class NativeLoginActivity extends Activity {
         if (r.kind == NativeLogin.AUTH) {
             /* a 401 from an endpoint that is not the sign-in: a session that ended. The sign-in
                itself never lands here - a wrong password is FAILED, in the worker's own words */
-            NativeLogin.clearSession(NativeLogin.originOf(MainActivity.BASE));
+            NativeLogin.clearSession(this);
             showFormError(getString(R.string.native_login_err_session));
             return;
         }

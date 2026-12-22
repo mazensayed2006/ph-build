@@ -9,7 +9,6 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.PowerManager;
-import android.webkit.WebStorage;
 
 /* OURS: the native settings screen's plumbing.
 
@@ -53,32 +52,18 @@ final class NativeSettings {
         return slash < 0 ? s : s.substring(0, slash);
     }
 
-    static String read(String origin, String key) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return "";
-            String v = o.getValue(key);
-            return v == null ? "" : v;
-        } catch (Throwable t) {
-            return "";
-        }
+    static String read(Context c, String key) {
+        return WebSession.read(c, key);
     }
 
-    static boolean write(String origin, String key, String value) {
-        try {
-            WebStorage.Origin o = WebStorage.getInstance().getOrigin(origin);
-            if (o == null) return false;
-            o.setValue(key, value);
-            return true;
-        } catch (Throwable t) {
-            return false;
-        }
+    static boolean write(Context c, String key, String value) {
+        return WebSession.write(c, key, value);
     }
 
     /* the page turns alerts off by storing '0' and leaves them on for anything else
        (src/app.js lines 1616-1622) */
-    static boolean alertsOn(String origin) { return !"0".equals(read(origin, KEY_NOTIF)); }
-    static boolean autoOn(String origin) { return !"0".equals(read(origin, KEY_AUTO)); }
+    static boolean alertsOn(Context c) { return !"0".equals(read(c, KEY_NOTIF)); }
+    static boolean autoOn(Context c) { return !"0".equals(read(c, KEY_AUTO)); }
 
     /* the page's startWatch (MainActivity lines 1165-1176): the token and base into the 'ph'
        preferences, then the foreground service and the drain alarm */

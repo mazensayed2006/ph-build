@@ -185,8 +185,8 @@ public class NativeSettingsActivity extends Activity {
 
         setContentView(scroll);
 
-        alertsSwitch.setChecked(NativeSettings.alertsOn(origin));
-        autoSwitch.setChecked(NativeSettings.autoOn(origin));
+        alertsSwitch.setChecked(NativeSettings.alertsOn(this));
+        autoSwitch.setChecked(NativeSettings.autoOn(this));
         themeValue.setText(night ? R.string.native_settings_dark : R.string.native_settings_light);
         paintService();
     }
@@ -278,13 +278,13 @@ public class NativeSettingsActivity extends Activity {
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
             }
-            String token = NativeSettings.read(origin, NativeSettings.KEY_TOKEN);
+            String token = NativeSettings.read(this, NativeSettings.KEY_TOKEN);
             if (token.length() == 0) {
                 alertsSwitch.setChecked(false);
                 toast(R.string.native_settings_session);
                 return;
             }
-            if (!NativeSettings.write(origin, NativeSettings.KEY_NOTIF, "1")) {
+            if (!NativeSettings.write(this, NativeSettings.KEY_NOTIF, "1")) {
                 alertsSwitch.setChecked(false);
                 toast(R.string.native_settings_store_failed);
                 return;
@@ -294,14 +294,14 @@ public class NativeSettingsActivity extends Activity {
             paintServiceSoon();
             return;
         }
-        NativeSettings.write(origin, NativeSettings.KEY_NOTIF, "0");
+        NativeSettings.write(this, NativeSettings.KEY_NOTIF, "0");
         NativeSettings.stopWatch(this);
         toast(R.string.native_settings_alerts_off);
         paintServiceSoon();
     }
 
     private void setAuto(boolean on) {
-        if (!NativeSettings.write(origin, NativeSettings.KEY_AUTO, on ? "1" : "0")) {
+        if (!NativeSettings.write(this, NativeSettings.KEY_AUTO, on ? "1" : "0")) {
             autoSwitch.setChecked(!on);
             toast(R.string.native_settings_store_failed);
         }
@@ -343,7 +343,7 @@ public class NativeSettingsActivity extends Activity {
     private void fix() {
         int issue = NativeSettings.issue(NativeSettings.health(this));
         if (issue == NativeSettings.ISSUE_SERVICE) {
-            String token = NativeSettings.read(origin, NativeSettings.KEY_TOKEN);
+            String token = NativeSettings.read(this, NativeSettings.KEY_TOKEN);
             if (token.length() == 0) { toast(R.string.native_settings_session); return; }
             NativeSettings.startWatch(this, token, MainActivity.BASE);
             paintServiceSoon();
