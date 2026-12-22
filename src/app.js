@@ -2223,7 +2223,6 @@ $('#chatMenu').addEventListener('click', () => {
   const n = state.me ? (state.me.displayName || '') + (state.me.username ? ' · ' + state.me.username : '') : '';
   $('#sheetUser').textContent = n || '—';
   const owner = !!(state.me && state.me.isOwner);
-  ['#userBtn','#passBtn','#manageBtn','#clearAllBtn'].forEach(sel => { const el = document.querySelector(sel); if(el) el.classList.toggle('hidden', !owner); });
   $('#sheet').classList.remove('hidden');
   try { bioRefresh(); bioRow(); } catch(e){}
 });
@@ -10574,7 +10573,6 @@ function wallSet(w){
   try { localStorage.setItem('ph_wall', JSON.stringify(w)); } catch(e){ toast('المساحة مش كافية للصورة'); return; }
   wallApply();
 }
-$('#wallBtn').addEventListener('click', () => { wallApply(); $('#wallSheet').classList.remove('hidden'); });
 $('#wallClose').addEventListener('click', () => $('#wallSheet').classList.add('hidden'));
 document.querySelectorAll('#wallGrid .wsw[data-wall]').forEach(b => {
   b.addEventListener('click', () => {
@@ -10644,56 +10642,6 @@ $('#bioBtn') && $('#bioBtn').addEventListener('click', () => {
   try { ok = JSON.parse(br.bioTurnOn() || '{}').ok === true; } catch(e){}
   bioRefresh(); bioRow(); bioShowButton();
   toast(ok ? L('تم تفعيل البصمة','Fingerprint unlock turned on') : L('تعذّر تفعيل البصمة','Could not turn the fingerprint on'));
-});
-
-/* display name change */
-$('#dispBtn').addEventListener('click', () => {
-  openForm('تغيير الاسم الظاهر', [
-    {key: 'displayName', label: 'اسمك', value: (state.me && state.me.displayName) || ''},
-    {key: 'peerName', label: 'اسم الطرف الآخر', value: (state.peer && state.peer.displayName) || ''}
-  ], async (v) => {
-    const name = (v.displayName || '').trim();
-    if(!name) throw new Error('اكتب اسمك');
-    const peerName = (v.peerName || '').trim();
-    const r = await api('/api/account/display', {method:'POST', json:true, body:{displayName: name, peerName: peerName}});
-    if(state.me) state.me.displayName = r.displayName;
-    if(state.peer && r.peerName){ state.peer.displayName = r.peerName; const h = document.querySelector('#chatPeer'); if(h) h.textContent = r.peerName; }
-    $('#sheetUser').textContent = (state.me ? state.me.displayName : '') + (state.me && state.me.username ? ' · ' + state.me.username : '');
-    const av = document.querySelector('#sheetAvatar');
-    if(av && state.me) av.textContent = (state.me.displayName || state.me.username || '?').trim().charAt(0);
-    $('#sheet').classList.add('hidden');
-    toast('تم تغيير الاسم الظاهر');
-  });
-});
-
-/* username change */
-$('#userBtn').addEventListener('click', () => {
-  openForm('تغيير اسم المستخدم', [
-    {key: 'username', label: 'اسم المستخدم الجديد'},
-    {key: 'current', label: 'كلمة المرور الحالية', type: 'password'}
-  ], async (v) => {
-    if(!v.username) throw new Error('اكتب اسم المستخدم الجديد');
-    const r = await api('/api/account/username', {method:'POST', json:true, body:{username: v.username, current: v.current}});
-    if(state.me) state.me.username = r.username;
-    $('#sheetUser').textContent = (state.me && state.me.displayName) || '—';
-    $('#sheet').classList.add('hidden');
-    toast(L('تم تغيير اسم المستخدم إلى ','Username changed to ') + r.username);
-  });
-});
-
-/* password change */
-$('#passBtn').addEventListener('click', () => {
-  openForm('تغيير كلمة المرور', [
-    {key: 'current', label: 'كلمة المرور الحالية', type: 'password'},
-    {key: 'next', label: 'كلمة المرور الجديدة (٨ أحرف على الأقل)', type: 'password'},
-    {key: 'confirm', label: 'تأكيد كلمة المرور الجديدة', type: 'password'}
-  ], async (v) => {
-    if(!v.next || v.next.length < 8) throw new Error('كلمة المرور الجديدة قصيرة');
-    if(v.next !== v.confirm) throw new Error('التأكيد لا يطابق');
-    await api('/api/password', {method:'POST', json:true, body:{current: v.current, next: v.next}});
-    $('#sheet').classList.add('hidden');
-    toast('تم تغيير كلمة المرور');
-  });
 });
 
 /* manage the other account (owner only) */

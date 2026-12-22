@@ -919,3 +919,14 @@ other native screens are wired, and it is the first one that is actually reachab
   no bridge and the row does nothing.
 
 The token stays in the page's own storage; nothing new is written to the device.
+
+## The sheet is ten rows (2026-12-22)
+
+Out: chat wallpaper, change display name, change username, change password. The first went to the
+other person's profile page, the other three to the account screen - which is why the account screen
+had to be reachable first. Their handlers went with their rows, so no row points at a function that
+is not there.
+
+Clear-all is no longer owner-only: the row is not hidden for the other side, and nothing in the
+handler checked it either. Both of them can wipe the conversation, and the confirm sheet still says
+what it does before it does it.
