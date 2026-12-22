@@ -6,6 +6,3 @@
 java/com/devicehealth/app/net/HttpWorkerApi.kt:198  the worker's own 400 reason, never shown on a screen
 java/com/devicehealth/app/chat/MessageSender.kt:54  an internal send failure looked up by id, not displayed
 
-# the worker's own refusal for a bad number: it is a log line, not a screen (contract §4 says
-# `message` is for a log). The English fix belongs in src/api.js, which another agent owns.
-رقم غير صالح   # the worker's own refusal, never shown on a screen

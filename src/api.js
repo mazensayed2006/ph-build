@@ -1731,7 +1731,7 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const e164 = String(b.e164 || b.phone || '').trim();
-    if(!/^\+[1-9]\d{6,14}$/.test(e164)) return j({error: 'رقم غير صالح'}, 400);
+    if(!/^\+[1-9]\d{6,14}$/.test(e164)) return j({error: 'invalid phone number'}, 400);
     await db(env).prepare('UPDATE users SET phone = ? WHERE id = ?').bind(e164, me.id).run();
     return j({ok: true, phone: e164});
   }
