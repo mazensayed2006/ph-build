@@ -1947,7 +1947,7 @@ const REC_TEMP_PURPOSE = 3;
 const REC_MAX_ENVELOPE = 8192;         /* the design's blob is ~400 bytes; this is a ceiling */
 const REC_TEMP_TTL = 60 * 60 * 1000;   /* a temporary code lives an hour */
 const REC_GET_PER_HOUR = 5;
-const REC_MAX_HISTORY = 1024 * 1024;   /* the design's snapshot is a few KB; this is a ceiling */
+const REC_MAX_HISTORY = 4 * 1024 * 1024;   /* a compressed snapshot of 2000 messages with attachments measured 499 KB; 4 MB leaves room */
 const REC_HISTORY_KEEP = 2;            /* two snapshots per account, so a torn upload costs nothing */
 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }

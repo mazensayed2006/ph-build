@@ -80,7 +80,9 @@ to be for that number.
 - **Two per account, no expiry.** A `PUT` keeps the two highest `seq` values and drops the rest; a
   re-sent `seq` replaces its own row rather than adding a third, so a retried upload is harmless.
 - **Opaque.** The blob is sealed with the history key on the phone and is never opened here.
-- **Size.** A blob over 1 MB is refused (`400`); the design's snapshot is a few KB.
+- **Size.** A blob over 4 MB is refused (`400`). The snapshot is compressed before it is sealed,
+  and a measured one (2000 messages, each with an attachment) came to 499 KB, so 4 MB is room for
+  roughly sixteen thousand messages rather than a target.
 - **Same read budget.** `GET /v1/recovery/history` spends the same five-per-hour counter as
   `GET /v1/recovery/envelope`, because both are fetches that tell an attacker a number is enrolled.
   A whole restore (one envelope read, one history read) uses two of the five.
