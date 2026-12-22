@@ -4,4 +4,6 @@
     <attr name="fullScreenDialogStyle" format="reference"/>
     <attr name="fixedRoundedCornerBottomSheetStyle" format="reference"/>
     <attr name="permissionsRationaleDialogTheme" format="reference"/>
+    <!-- theirs: set by the invite themes, read by the contact filter toolbar -->
+    <attr name="contact_filter_toolbar_icon_tint" format="color"/>
 </resources>

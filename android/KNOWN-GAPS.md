@@ -18,6 +18,12 @@ Nothing here is a decision to leave it out. It is the order things were built in
 | @mentions | `MentionRenderer` | the mention shows as plain text |
 | media overview | `MediaOverviewViewModel` | the shared-media screen lists nothing |
 | a very long message | `LongMessageViewModel` | the long-message view opens empty |
+| the registration-lock PIN screens | `SvrSplashFragment`, `CreateSvrPinFragment`, `ConfirmSvrPinFragment` | the graph opens on an empty screen |
+
+The PIN row is the odd one: the two activities, the graph and the layouts are real, and the three
+destinations the graph names are not, so the graph needs them to exist before it will build. The PIN
+this app asks for is its own lock screen; these screens are only reached if the registration flow
+ever asks for a Signal PIN.
 
 Recording is the one that looks worse than it is: `AudioRecorder` and the whole recording session
 underneath are real, and the panel already drives them. What is missing is the view that starts a

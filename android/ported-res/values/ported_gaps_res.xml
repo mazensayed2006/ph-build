@@ -97,4 +97,91 @@
     <dimen name="conversation_update_vertical_margin_action">12dp</dimen>
     <dimen name="emoji_drawer_item_width">46dp</dimen>
     <dimen name="emoji_default_text_size">20dp</dimen>
+
+    <!-- the labels the ported arrays name, copied from the reference strings by name -->
+    <string name="SoundsAndNotificationsSettingsFragment__always_notify">Always notify</string>
+    <string name="SoundsAndNotificationsSettingsFragment__do_not_notify">Do not notify</string>
+    <string name="arrays__use_default">Use default</string>
+    <string name="arrays__use_custom">Use custom</string>
+    <string name="arrays__settings_default">Settings default</string>
+    <string name="arrays__enabled">Enabled</string>
+    <string name="arrays__disabled">Disabled</string>
+    <string name="MemberSearchFragment__filter_contacts">Contacts</string>
+    <string name="MemberSearchFragment__filter_all_members">All members</string>
+    <string name="MemberSearchFragment__filter_admins">Admins</string>
+    <string name="ConversationFragment__24_hours">24 hours</string>
+    <string name="ConversationFragment__7_days">7 days</string>
+    <string name="ConversationFragment__30_days">30 days</string>
+    <string name="ConversationFragment__forever">Forever</string>
+
+    <!-- what the ported layouts name, copied from the reference resources by name:
+         the stories, donations, badges and media-overview screens are not open in this app,
+         but their layouts are in a compiled res dir, so their words have to resolve. -->
+    <string name="ApplicationMigrationActivity__signal_is_updating">Signal is updating…</string>
+    <string name="BadgesOverviewFragment__featured_badge">Featured badge</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_except">All except…</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Signal connections</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__choose_who_can_see_posts_to_my_story_you_can_always_make_changes_in_settings">Choose who can see posts to My Story. You can always make changes in settings.</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__my_story_privacy">My Story Privacy</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__only_share_with">Only share with…</string>
+    <string name="CreateStoryWithViewersFragment__only_you_can">Only you can see the name of this story.</string>
+    <string name="CreateStoryWithViewersFragment__story_name_required">Story name (required)</string>
+    <string name="DonationPillToggle__monthly">Monthly</string>
+    <string name="DonationPillToggle__one_time">One-time</string>
+    <string name="EditPrivateStoryNameFragment__edit_story_name">Edit story name</string>
+    <string name="EditPrivateStoryNameFragment__story_name">Story name</string>
+    <string name="EditProfileNameFragment_save">Save</string>
+    <string name="ExpandModel__view_more">View more</string>
+    <string name="GroupStoryEducationSheet__all_group_chat_members">All group chat members can view story replies.</string>
+    <string name="GroupStoryEducationSheet__anyone_in_the_group">Anyone in the group chat can add to the story.</string>
+    <string name="GroupStoryEducationSheet__introducing_group_stories">Introducing: Group Stories</string>
+    <string name="GroupStoryEducationSheet__next">Next</string>
+    <string name="GroupStoryEducationSheet__share_story_updates_to">Share story updates to a group chat you\'re already in.</string>
+    <string name="MediaOverviewActivity_Grid_view_description">Grid view</string>
+    <string name="MediaOverviewActivity_List_view_description">List view</string>
+    <string name="MessageDetails__view_edit_history">View edit history</string>
+    <string name="MyStorySettingsFragment__my_story">My Story</string>
+    <string name="MyStorySettingsFragment__view">View</string>
+    <string name="NewStoryItem__new_story">New story</string>
+    <string name="OverflowMenu__overflow_menu">Overflow menu</string>
+    <string name="PrivateStorySettingsFragment__add_viewer">Add viewer</string>
+    <string name="RecipientBottomSheet_add_to_contacts">Add to contacts</string>
+    <string name="RecipientBottomSheet_block">Block</string>
+    <string name="RecipientBottomSheet_remove_from_group">Remove from group</string>
+    <string name="RecipientBottomSheet_unblock">Unblock</string>
+    <string name="RecipientBottomSheet_view_safety_number">View safety number</string>
+    <string name="StoryFirstTimeNagivationView__got_it">Got it</string>
+    <string name="StoryFirstTimeNavigationView__swipe_right_to_exit">Swipe right to exit</string>
+    <string name="StoryFirstTimeNavigationView__swipe_up_to_skip">Swipe up to skip</string>
+    <string name="StoryFirstTimeNavigationView__tap_to_advance">Tap to advance</string>
+    <string name="StoryInfoHeader__file_size">File size</string>
+    <string name="StoryInfoHeader__received">Received</string>
+    <string name="StoryInfoHeader__sent">Sent</string>
+    <string name="StoryReplyComposer__react_to_this_story">React to this story</string>
+    <string name="StoryViewerPageFragment__reply">Reply</string>
+    <string name="StoryViewerPageFragment_any_reaction_content_description">More reactions</string>
+    <string name="ThumbnailView_Has_a_caption_description">Has a caption</string>
+    <string name="contact_selection_group_activity__finding_contacts">Loading contacts&#8230;</string>
+    <string name="conversation_fragment__scroll_to_the_bottom_content_description">Scroll to the bottom</string>
+    <string name="message_details_header__issues_need_your_attention">Some issues need your attention.</string>
+    <string name="message_recipients_list_item__resend">Resend</string>
+    <string name="message_recipients_list_item__view">View</string>
+
+    <color name="story_bullet_color">@color/core_grey_20</color>
+    <color name="story_caption_gradient_start">#CC000000</color>
+    <color name="story_gradient_start">#99000000</color>
+
+    <dimen name="active_subscription_gutter_start">14dp</dimen>
+    <dimen name="contact_selection_item_height">@dimen/selection_item_header_height</dimen>
+    <dimen name="media_overview_toggle_gutter">2dp</dimen>
+    <dimen name="selectable_list_item_margin">8dp</dimen>
+    <dimen name="selectable_list_item_padding">8dp</dimen>
+
+    <style name="ShapeAppearanceOverlay.Signal.DonationTogglePill.End" parent=""> <item name="cornerFamily">rounded</item> <item name="cornerSizeTopLeft">0dp</item> <item name="cornerSizeBottomLeft">0dp</item> <item name="cornerSizeTopRight">12dp</item> <item name="cornerSizeBottomRight">12dp</item> </style>
+    <style name="ShapeAppearanceOverlay.Signal.DonationTogglePill.Start" parent=""> <item name="cornerFamily">rounded</item> <item name="cornerSizeTopLeft">12dp</item> <item name="cornerSizeBottomLeft">12dp</item> <item name="cornerSizeTopRight">0dp</item> <item name="cornerSizeBottomRight">0dp</item> </style>
+    <style name="Signal.Widget.Button.Medium.OutlinedButton" parent="Signal.Widget.Button.Medium.Secondary"> <item name="strokeColor">@color/button_outline_color_selector</item> <item name="strokeWidth">1.5dp</item> </style>
+    <style name="Signal.Widget.Button.Small.Secondary" parent="Widget.Material3.Button.UnelevatedButton"> <item name="android:textAllCaps">false</item> <item name="android:paddingTop">6dp</item> <item name="android:paddingBottom">7dp</item> <item name="android:paddingStart">14dp</item> <item name="android:paddingEnd">14dp</item> <item name="android:minHeight">0dp</item> <item name="android:textSize">13sp</item> <item name="android:fontFamily">sans-serif-medium</item> <item name="android:letterSpacing">0.01</item> <item name="android:elevation">0dp</item> <item name="android:textColor">@color/signal_button_secondary_text_selector</item> <item name="background">@color/signal_background_tertiary</item> <item name="rippleColor">@color/core_ultramarine</item> <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Signal.Circle</item> </style>
+
+    <color name="recipient_bottom_sheet_button_strip_background_color">@color/signal_colorSecondaryContainer</color>
+    <dimen name="unread_count_bubble_radius">12.5dp</dimen>
 </resources>

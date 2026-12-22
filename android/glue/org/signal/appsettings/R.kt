@@ -1783,10 +1783,6 @@ object R {
         @JvmField
         val action_accountSettingsFragment_to_twoFactorNameFragment = com.devicehealth.app.R.id.action_accountSettingsFragment_to_twoFactorNameFragment
         @JvmField
-        val action_addAllowedMembersFragment_to_editNotificationProfileScheduleFragment = com.devicehealth.app.R.id.action_addAllowedMembersFragment_to_editNotificationProfileScheduleFragment
-        @JvmField
-        val action_addAllowedMembersFragment_to_selectRecipientsFragment = com.devicehealth.app.R.id.action_addAllowedMembersFragment_to_selectRecipientsFragment
-        @JvmField
         val action_appIconSelectionFragment_to_appIconTutorialFragment = com.devicehealth.app.R.id.action_appIconSelectionFragment_to_appIconTutorialFragment
         @JvmField
         val action_appSettingsFragment_to_accountSettingsFragment = com.devicehealth.app.R.id.action_appSettingsFragment_to_accountSettingsFragment
@@ -1825,10 +1821,6 @@ object R {
         @JvmField
         val action_appSettingsFragment_to_remoteBackupsSettingsFragment = com.devicehealth.app.R.id.action_appSettingsFragment_to_remoteBackupsSettingsFragment
         @JvmField
-        val action_appSettingsFragment_to_storyPrivacySettings = com.devicehealth.app.R.id.action_appSettingsFragment_to_storyPrivacySettings
-        @JvmField
-        val action_appSettingsFragment_to_usernameEducationFragment = com.devicehealth.app.R.id.action_appSettingsFragment_to_usernameEducationFragment
-        @JvmField
         val action_appSettingsFragment_to_usernameLinkSettingsFragment = com.devicehealth.app.R.id.action_appSettingsFragment_to_usernameLinkSettingsFragment
         @JvmField
         val action_appearanceSettings_to_appIconActivity = com.devicehealth.app.R.id.action_appearanceSettings_to_appIconActivity
@@ -1841,8 +1833,6 @@ object R {
         @JvmField
         val action_backupsPreferenceFragment_to_backupKeyDisplayFragment = com.devicehealth.app.R.id.action_backupsPreferenceFragment_to_backupKeyDisplayFragment
         @JvmField
-        val action_backupsPreferenceFragment_to_localBackupsFragment = com.devicehealth.app.R.id.action_backupsPreferenceFragment_to_localBackupsFragment
-        @JvmField
         val action_backupsSettingsFragment_to_backupsPreferenceFragment = com.devicehealth.app.R.id.action_backupsSettingsFragment_to_backupsPreferenceFragment
         @JvmField
         val action_backupsSettingsFragment_to_localBackupsFragment = com.devicehealth.app.R.id.action_backupsSettingsFragment_to_localBackupsFragment
@@ -1852,8 +1842,6 @@ object R {
         val action_camera = com.devicehealth.app.R.id.action_camera
         @JvmField
         val action_chatColorSelectionFragment_to_customChatColorCreatorFragment = com.devicehealth.app.R.id.action_chatColorSelectionFragment_to_customChatColorCreatorFragment
-        @JvmField
-        val action_chatsSettingsFragment_to_remoteBackupsSettingsFragment = com.devicehealth.app.R.id.action_chatsSettingsFragment_to_remoteBackupsSettingsFragment
         @JvmField
         val action_conversationSettingsFragment_to_app_settings_expire_timer = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_app_settings_expire_timer
         @JvmField
@@ -1871,49 +1859,9 @@ object R {
         @JvmField
         val action_dataAndStorageSettingsFragment_to_storagePreferenceFragment = com.devicehealth.app.R.id.action_dataAndStorageSettingsFragment_to_storagePreferenceFragment
         @JvmField
-        val action_direct_to_accountSettingsFragment = com.devicehealth.app.R.id.action_direct_to_accountSettingsFragment
-        @JvmField
-        val action_direct_to_backupsPreferenceFragment = com.devicehealth.app.R.id.action_direct_to_backupsPreferenceFragment
-        @JvmField
-        val action_direct_to_backupsSettingsFragment = com.devicehealth.app.R.id.action_direct_to_backupsSettingsFragment
-        @JvmField
-        val action_direct_to_changeNumberFragment = com.devicehealth.app.R.id.action_direct_to_changeNumberFragment
-        @JvmField
-        val action_direct_to_chatsSettingsFragment = com.devicehealth.app.R.id.action_direct_to_chatsSettingsFragment
-        @JvmField
-        val action_direct_to_createNotificationProfiles = com.devicehealth.app.R.id.action_direct_to_createNotificationProfiles
-        @JvmField
-        val action_direct_to_editProxyFragment = com.devicehealth.app.R.id.action_direct_to_editProxyFragment
-        @JvmField
-        val action_direct_to_inviteFragment = com.devicehealth.app.R.id.action_direct_to_inviteFragment
-        @JvmField
-        val action_direct_to_linkedDeviceAccountSettingsFragment = com.devicehealth.app.R.id.action_direct_to_linkedDeviceAccountSettingsFragment
-        @JvmField
-        val action_direct_to_localBackupsFragment = com.devicehealth.app.R.id.action_direct_to_localBackupsFragment
-        @JvmField
-        val action_direct_to_manageDonations = com.devicehealth.app.R.id.action_direct_to_manageDonations
-        @JvmField
-        val action_direct_to_notificationProfileDetails = com.devicehealth.app.R.id.action_direct_to_notificationProfileDetails
-        @JvmField
-        val action_direct_to_notificationProfiles = com.devicehealth.app.R.id.action_direct_to_notificationProfiles
-        @JvmField
-        val action_direct_to_notificationsSettingsFragment = com.devicehealth.app.R.id.action_direct_to_notificationsSettingsFragment
-        @JvmField
-        val action_direct_to_privacy = com.devicehealth.app.R.id.action_direct_to_privacy
-        @JvmField
-        val action_direct_to_remoteBackupsSettingsFragment = com.devicehealth.app.R.id.action_direct_to_remoteBackupsSettingsFragment
-        @JvmField
         val action_direct_to_storagePreferenceFragment = com.devicehealth.app.R.id.action_direct_to_storagePreferenceFragment
         @JvmField
-        val action_direct_to_usernameLinkSettings = com.devicehealth.app.R.id.action_direct_to_usernameLinkSettings
-        @JvmField
-        val action_direct_to_usernameRecovery = com.devicehealth.app.R.id.action_direct_to_usernameRecovery
-        @JvmField
         val action_directly_to_createPayment = com.devicehealth.app.R.id.action_directly_to_createPayment
-        @JvmField
-        val action_editNotificationProfileFragment_to_addAllowedMembersFragment = com.devicehealth.app.R.id.action_editNotificationProfileFragment_to_addAllowedMembersFragment
-        @JvmField
-        val action_editNotificationProfileScheduleFragment_to_notificationProfileCreatedFragment = com.devicehealth.app.R.id.action_editNotificationProfileScheduleFragment_to_notificationProfileCreatedFragment
         @JvmField
         val action_helpSettingsFragment_to_helpFragment = com.devicehealth.app.R.id.action_helpSettingsFragment_to_helpFragment
         @JvmField
@@ -1929,17 +1877,7 @@ object R {
         @JvmField
         val action_mode_top_bar_stub = com.devicehealth.app.R.id.action_mode_top_bar_stub
         @JvmField
-        val action_notificationProfileCreatedFragment_to_notificationProfileDetailsFragment = com.devicehealth.app.R.id.action_notificationProfileCreatedFragment_to_notificationProfileDetailsFragment
-        @JvmField
-        val action_notificationProfileDetailsFragment_to_editNotificationProfileFragment = com.devicehealth.app.R.id.action_notificationProfileDetailsFragment_to_editNotificationProfileFragment
-        @JvmField
-        val action_notificationProfileDetailsFragment_to_editNotificationProfileScheduleFragment = com.devicehealth.app.R.id.action_notificationProfileDetailsFragment_to_editNotificationProfileScheduleFragment
-        @JvmField
-        val action_notificationProfileDetailsFragment_to_selectRecipientsFragment = com.devicehealth.app.R.id.action_notificationProfileDetailsFragment_to_selectRecipientsFragment
-        @JvmField
         val action_notificationProfilesFragment_to_editNotificationProfileFragment = com.devicehealth.app.R.id.action_notificationProfilesFragment_to_editNotificationProfileFragment
-        @JvmField
-        val action_notificationProfilesFragment_to_notificationProfileDetailsFragment = com.devicehealth.app.R.id.action_notificationProfilesFragment_to_notificationProfileDetailsFragment
         @JvmField
         val action_notificationsSettingsFragment_to_mutedNotificationsFragment = com.devicehealth.app.R.id.action_notificationsSettingsFragment_to_mutedNotificationsFragment
         @JvmField
@@ -1965,8 +1903,6 @@ object R {
         @JvmField
         val action_remoteBackupsSettingsFragment_to_settingsSignalLoginDetailsFragment = com.devicehealth.app.R.id.action_remoteBackupsSettingsFragment_to_settingsSignalLoginDetailsFragment
         @JvmField
-        val action_settingsSignalLoginDetailsFragment_to_backupKeyDisplayFragment = com.devicehealth.app.R.id.action_settingsSignalLoginDetailsFragment_to_backupKeyDisplayFragment
-        @JvmField
         val action_soundsAndNotificationsSettingsFragment_to_customNotificationsSettingsFragment = com.devicehealth.app.R.id.action_soundsAndNotificationsSettingsFragment_to_customNotificationsSettingsFragment
         @JvmField
         val action_soundsAndNotificationsSettingsFragment_to_mutedNotificationsFragment = com.devicehealth.app.R.id.action_soundsAndNotificationsSettingsFragment_to_mutedNotificationsFragment
@@ -1976,8 +1912,6 @@ object R {
         val action_storagePreferenceFragment_to_keepMessagesSettingsFragment = com.devicehealth.app.R.id.action_storagePreferenceFragment_to_keepMessagesSettingsFragment
         @JvmField
         val action_usernameLinkSettingsFragment_to_usernameLinkQrColorPickerFragment = com.devicehealth.app.R.id.action_usernameLinkSettingsFragment_to_usernameLinkQrColorPickerFragment
-        @JvmField
-        val addAllowedMembersFragment = com.devicehealth.app.R.id.addAllowedMembersFragment
         @JvmField
         val add_a_message_input = com.devicehealth.app.R.id.add_a_message_input
         @JvmField
@@ -2015,19 +1949,7 @@ object R {
         @JvmField
         val anyone_in_group_text = com.devicehealth.app.R.id.anyone_in_group_text
         @JvmField
-        val appIconSelectionFragment = com.devicehealth.app.R.id.appIconSelectionFragment
-        @JvmField
-        val appIconTutorialFragment = com.devicehealth.app.R.id.appIconTutorialFragment
-        @JvmField
-        val appSettingsFragment = com.devicehealth.app.R.id.appSettingsFragment
-        @JvmField
-        val appUpdatesFragment = com.devicehealth.app.R.id.appUpdatesFragment
-        @JvmField
-        val app_settings = com.devicehealth.app.R.id.app_settings
-        @JvmField
         val app_settings_expire_timer = com.devicehealth.app.R.id.app_settings_expire_timer
-        @JvmField
-        val appearanceSettingsFragment = com.devicehealth.app.R.id.appearanceSettingsFragment
         @JvmField
         val attach_button = com.devicehealth.app.R.id.attach_button
         @JvmField
@@ -2061,8 +1983,6 @@ object R {
         @JvmField
         val audio_view_stub = com.devicehealth.app.R.id.audio_view_stub
         @JvmField
-        val authenticatorCodeEntryFragment = com.devicehealth.app.R.id.authenticatorCodeEntryFragment
-        @JvmField
         val authenticatorSetupFragment = com.devicehealth.app.R.id.authenticatorSetupFragment
         @JvmField
         val auto = com.devicehealth.app.R.id.auto
@@ -2085,13 +2005,7 @@ object R {
         @JvmField
         val background_scrim = com.devicehealth.app.R.id.background_scrim
         @JvmField
-        val backupKeyDisplayFragment = com.devicehealth.app.R.id.backupKeyDisplayFragment
-        @JvmField
         val backup_enable_dialog_folder_name = com.devicehealth.app.R.id.backup_enable_dialog_folder_name
-        @JvmField
-        val backupsPreferenceFragment = com.devicehealth.app.R.id.backupsPreferenceFragment
-        @JvmField
-        val backupsSettingsFragment = com.devicehealth.app.R.id.backupsSettingsFragment
         @JvmField
         val bad_decrypt_dialog_body = com.devicehealth.app.R.id.bad_decrypt_dialog_body
         @JvmField
@@ -2353,15 +2267,11 @@ object R {
         @JvmField
         val chatColorSelectionFragment = com.devicehealth.app.R.id.chatColorSelectionFragment
         @JvmField
-        val chatLengthLimitSettingsFragment = com.devicehealth.app.R.id.chatLengthLimitSettingsFragment
-        @JvmField
         val chat_color = com.devicehealth.app.R.id.chat_color
         @JvmField
         val chat_color_preview = com.devicehealth.app.R.id.chat_color_preview
         @JvmField
         val chat_wallpaper = com.devicehealth.app.R.id.chat_wallpaper
-        @JvmField
-        val chatsSettingsFragment = com.devicehealth.app.R.id.chatsSettingsFragment
         @JvmField
         val check = com.devicehealth.app.R.id.check
         @JvmField
@@ -2625,8 +2535,6 @@ object R {
         @JvmField
         val cut = com.devicehealth.app.R.id.cut
         @JvmField
-        val dataAndStorageSettingsFragment = com.devicehealth.app.R.id.dataAndStorageSettingsFragment
-        @JvmField
         val date = com.devicehealth.app.R.id.date
         @JvmField
         val date_paid = com.devicehealth.app.R.id.date_paid
@@ -2718,10 +2626,6 @@ object R {
         val duration = com.devicehealth.app.R.id.duration
         @JvmField
         val edit = com.devicehealth.app.R.id.edit
-        @JvmField
-        val editNotificationProfileFragment = com.devicehealth.app.R.id.editNotificationProfileFragment
-        @JvmField
-        val editNotificationProfileScheduleFragment = com.devicehealth.app.R.id.editNotificationProfileScheduleFragment
         @JvmField
         val edit_history_list = com.devicehealth.app.R.id.edit_history_list
         @JvmField
@@ -2848,8 +2752,6 @@ object R {
         val expiration_badge_container = com.devicehealth.app.R.id.expiration_badge_container
         @JvmField
         val expireTimerSettingsFragment = com.devicehealth.app.R.id.expireTimerSettingsFragment
-        @JvmField
-        val exportAccountDataFragment = com.devicehealth.app.R.id.exportAccountDataFragment
         @JvmField
         val export_sms_button = com.devicehealth.app.R.id.export_sms_button
         @JvmField
@@ -3021,8 +2923,6 @@ object R {
         @JvmField
         val headline = com.devicehealth.app.R.id.headline
         @JvmField
-        val helpSettingsFragment = com.devicehealth.app.R.id.helpSettingsFragment
-        @JvmField
         val hiddenContactsFragment = com.devicehealth.app.R.id.hiddenContactsFragment
         @JvmField
         val home = com.devicehealth.app.R.id.home
@@ -3123,11 +3023,7 @@ object R {
         @JvmField
         val interactions_container = com.devicehealth.app.R.id.interactions_container
         @JvmField
-        val internalBackupPlaygroundFragment = com.devicehealth.app.R.id.internalBackupPlaygroundFragment
-        @JvmField
         val internalDetailsSettingsFragment = com.devicehealth.app.R.id.internalDetailsSettingsFragment
-        @JvmField
-        val inviteFragment = com.devicehealth.app.R.id.inviteFragment
         @JvmField
         val kbs_lock_forgot_pin = com.devicehealth.app.R.id.kbs_lock_forgot_pin
         @JvmField
@@ -3145,27 +3041,19 @@ object R {
         @JvmField
         val kbs_reminder_body = com.devicehealth.app.R.id.kbs_reminder_body
         @JvmField
-        val keepMessagesSettingsFragment = com.devicehealth.app.R.id.keepMessagesSettingsFragment
-        @JvmField
         val keyboard = com.devicehealth.app.R.id.keyboard
         @JvmField
         val label = com.devicehealth.app.R.id.label
         @JvmField
-        val labsSettingsFragment = com.devicehealth.app.R.id.labsSettingsFragment
-        @JvmField
         val last_seen_divider = com.devicehealth.app.R.id.last_seen_divider
         @JvmField
         val learn_more_text = com.devicehealth.app.R.id.learn_more_text
-        @JvmField
-        val licenseFragment = com.devicehealth.app.R.id.licenseFragment
         @JvmField
         val link_preview = com.devicehealth.app.R.id.link_preview
         @JvmField
         val link_preview_action = com.devicehealth.app.R.id.link_preview_action
         @JvmField
         val link_preview_stub = com.devicehealth.app.R.id.link_preview_stub
-        @JvmField
-        val linkedDeviceAccountSettingsFragment = com.devicehealth.app.R.id.linkedDeviceAccountSettingsFragment
         @JvmField
         val linkpreview_close = com.devicehealth.app.R.id.linkpreview_close
         @JvmField
@@ -3193,8 +3081,6 @@ object R {
         @JvmField
         val list_members = com.devicehealth.app.R.id.list_members
         @JvmField
-        val localBackupsFragment = com.devicehealth.app.R.id.localBackupsFragment
-        @JvmField
         val lock_drop_target = com.devicehealth.app.R.id.lock_drop_target
         @JvmField
         val lock_screen_button = com.devicehealth.app.R.id.lock_screen_button
@@ -3212,8 +3098,6 @@ object R {
         val longmessage_sent_stub = com.devicehealth.app.R.id.longmessage_sent_stub
         @JvmField
         val longmessage_text = com.devicehealth.app.R.id.longmessage_text
-        @JvmField
-        val manageProfileActivity = com.devicehealth.app.R.id.manageProfileActivity
         @JvmField
         val map = com.devicehealth.app.R.id.map
         @JvmField
@@ -3413,12 +3297,6 @@ object R {
         @JvmField
         val no_requesting = com.devicehealth.app.R.id.no_requesting
         @JvmField
-        val notificationProfileCreatedFragment = com.devicehealth.app.R.id.notificationProfileCreatedFragment
-        @JvmField
-        val notificationProfileDetailsFragment = com.devicehealth.app.R.id.notificationProfileDetailsFragment
-        @JvmField
-        val notificationProfilesFragment = com.devicehealth.app.R.id.notificationProfilesFragment
-        @JvmField
         val notification_preference_1hr = com.devicehealth.app.R.id.notification_preference_1hr
         @JvmField
         val notification_preference_6pm = com.devicehealth.app.R.id.notification_preference_6pm
@@ -3436,8 +3314,6 @@ object R {
         val notification_preference_status = com.devicehealth.app.R.id.notification_preference_status
         @JvmField
         val notification_preference_view_settings = com.devicehealth.app.R.id.notification_preference_view_settings
-        @JvmField
-        val notificationsSettingsFragment = com.devicehealth.app.R.id.notificationsSettingsFragment
         @JvmField
         val number = com.devicehealth.app.R.id.number
         @JvmField
@@ -3460,8 +3336,6 @@ object R {
         val outlined_switch_switch = com.devicehealth.app.R.id.outlined_switch_switch
         @JvmField
         val pager = com.devicehealth.app.R.id.pager
-        @JvmField
-        val passkeySetupFragment = com.devicehealth.app.R.id.passkeySetupFragment
         @JvmField
         val passphrase_edit = com.devicehealth.app.R.id.passphrase_edit
         @JvmField
@@ -3743,8 +3617,6 @@ object R {
         @JvmField
         val registration_lock_content = com.devicehealth.app.R.id.registration_lock_content
         @JvmField
-        val remoteBackupsSettingsFragment = com.devicehealth.app.R.id.remoteBackupsSettingsFragment
-        @JvmField
         val removable_media_view = com.devicehealth.app.R.id.removable_media_view
         @JvmField
         val remove_image_button = com.devicehealth.app.R.id.remove_image_button
@@ -3851,8 +3723,6 @@ object R {
         @JvmField
         val seek = com.devicehealth.app.R.id.seek
         @JvmField
-        val selectRecipientsFragment = com.devicehealth.app.R.id.selectRecipientsFragment
-        @JvmField
         val selected_list = com.devicehealth.app.R.id.selected_list
         @JvmField
         val send = com.devicehealth.app.R.id.send
@@ -3864,8 +3734,6 @@ object R {
         val send_in_progress_indicator = com.devicehealth.app.R.id.send_in_progress_indicator
         @JvmField
         val separator_title = com.devicehealth.app.R.id.separator_title
-        @JvmField
-        val settingsSignalLoginDetailsFragment = com.devicehealth.app.R.id.settingsSignalLoginDetailsFragment
         @JvmField
         val settings_button = com.devicehealth.app.R.id.settings_button
         @JvmField
@@ -3929,8 +3797,6 @@ object R {
         @JvmField
         val stop_upload_progress_container = com.devicehealth.app.R.id.stop_upload_progress_container
         @JvmField
-        val storagePreferenceFragment = com.devicehealth.app.R.id.storagePreferenceFragment
-        @JvmField
         val story_info_avatar = com.devicehealth.app.R.id.story_info_avatar
         @JvmField
         val story_info_display_name = com.devicehealth.app.R.id.story_info_display_name
@@ -3968,8 +3834,6 @@ object R {
         val story_volume_bar = com.devicehealth.app.R.id.story_volume_bar
         @JvmField
         val submit = com.devicehealth.app.R.id.submit
-        @JvmField
-        val submitDebugLogActivity = com.devicehealth.app.R.id.submitDebugLogActivity
         @JvmField
         val subsampling_image_view = com.devicehealth.app.R.id.subsampling_image_view
         @JvmField
@@ -4081,8 +3945,6 @@ object R {
         @JvmField
         val transition_image_view = com.devicehealth.app.R.id.transition_image_view
         @JvmField
-        val twoFactorNameFragment = com.devicehealth.app.R.id.twoFactorNameFragment
-        @JvmField
         val typing_avatar_1 = com.devicehealth.app.R.id.typing_avatar_1
         @JvmField
         val typing_avatar_2 = com.devicehealth.app.R.id.typing_avatar_2
@@ -4186,8 +4048,6 @@ object R {
         val voice_note_player_view = com.devicehealth.app.R.id.voice_note_player_view
         @JvmField
         val wallpaper = com.devicehealth.app.R.id.wallpaper
-        @JvmField
-        val wallpaperActivity = com.devicehealth.app.R.id.wallpaperActivity
         @JvmField
         val wallpaper_dim = com.devicehealth.app.R.id.wallpaper_dim
         @JvmField
@@ -4906,8 +4766,6 @@ object R {
     object navigation {
         @JvmField
         val app_settings_expire_timer = com.devicehealth.app.R.navigation.app_settings_expire_timer
-        @JvmField
-        val app_settings_with_change_number = com.devicehealth.app.R.navigation.app_settings_with_change_number
         @JvmField
         val avatar_picker = com.devicehealth.app.R.navigation.avatar_picker
         @JvmField
