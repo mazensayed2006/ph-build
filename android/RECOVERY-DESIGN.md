@@ -95,7 +95,8 @@ blob and never parses the inside.
 |---|---|---|
 | `PUT` | `/v1/recovery/envelope` | `{e164, aci, purpose, suite, envelope}`; auth: the account password. `200 {stored:true}` |
 | `GET` | `/v1/recovery/envelope?e164=&purpose=` | `{envelopes:[{purpose,suite,envelope,expiresAt}]}`; auth: a **verified registration session** for that number, not a password (a new phone has no password yet) |
-| `POST` | `/v1/recovery/temp/claim` | `{e164, codeId}`; auth: a verified session for that number. `200 {envelope}` or `410` when expired or already used |
+| `POST` | `/v1/recovery/temp/fetch` | `{e164}`; auth: a verified session. `200 {aci, envelope}` or `204`; does **not** burn |
+| `POST` | `/v1/recovery/temp/burn` | `{codeId}`; auth: a verified session. `200`, or `410` when already used |
 | `DELETE` | `/v1/recovery/envelope?e164=&purpose=` | auth: the account password; `200 {deleted:n}` |
 
 **Authentication, as the worker implements it** (`RecoveryHttpServer.kt` matches it exactly):
@@ -103,7 +104,7 @@ blob and never parses the inside.
 | Verb | Header |
 |---|---|
 | `PUT`, `DELETE` | `Authorization: Basic base64(aci:servicePassword)` |
-| `GET`, `POST /v1/recovery/temp/claim` | `Authorization: Bearer <verified session id>` |
+| `GET`, `POST /v1/recovery/temp/fetch`, `POST /v1/recovery/temp/burn` | `Authorization: Bearer <verified session id>` |
 
 A new phone has no password yet, which is why the reads are session-bound and the writes are
 password-bound.
@@ -173,13 +174,17 @@ The conversation before it exists only on the old phone, so the old phone keeps 
   identity, and the media path is genuinely "the key derives from the conversation".
 - **Compressed before it is sealed.** The snapshot is deflated, then encrypted, so the server still
   sees noise and the worker's 1 MiB cap goes a long way: **2000 messages with an attachment each seal
-  to 499 KiB**, measured by the test.
+  to 378 KiB**, measured by the test.
 - **Full snapshot per flush, not a delta.** Fine at the measured size; the version byte is where a
   delta format starts if a conversation ever outgrows the cap.
 - **The worker keeps the newest two** snapshots per account, so a torn upload never costs the history;
   the restore path walks them newest first and takes the first that opens.
-- **Attachment bytes are not in the snapshot.** They stay in object storage by id; the snapshot holds
-  the id, the mime, the size and the sealed key, which is exactly what the live store holds.
+- **Attachments carry no key of their own.** Every file is sealed with the conversation key and only
+  the nonce differs per file, so the snapshot keeps `(id, mime, size, alg, iv, plainSize)` — the nonce
+  is what a restored phone needs and what it cannot invent. The bytes stay in object storage by id.
+- **Deletions stick.** `HistorySync.remove(id)` drops the message and records its id; snapshots carry
+  those ids, and the restore path unions them across every readable snapshot, so a deleted message
+  cannot come back even when the restore falls back to an older snapshot.
 
 Endpoints this adds to §4:
 
@@ -217,10 +222,21 @@ branch** (see §9).
 That last point is the one thing this branch could not verify on a device: it is written to fall back,
 not assumed to work. It needs one run on the real phone.
 
+### The shape the store and the attachments layer hand over
+
+```kotlin
+HistoryAttachment(id: String, mime: String, size: Long, alg: String, iv: String, plainSize: Long)
+HistoryRecord.create(material, id, peer, timestamp, outgoing, body, attachments: List<HistoryAttachment>, random)
+```
+
+`iv` is base64url, `alg` is `AES-256-GCM/conv`, `size` is the stored ciphertext size and `plainSize`
+the original. Nothing per-file is secret: the key is the conversation key, which comes back with the
+identity.
+
 ## 9. What the test proved, and what it did not
 
 `glue/.../recovery/RecoverySelfTest.kt` is a JVM `main`, compiled with `kotlinc` 2.0.21 and run here.
-51 checks, all passing, in ~1.8 s:
+54 checks, all passing, in ~1.8 s:
 
 ```
 PBKDF2 is PBKDF2 (vectors computed with Python's hashlib)    3/3
@@ -231,10 +247,11 @@ device A enrols, is wiped, comes back from the passkey alone 8/8
 the same device comes back from the paper code alone         2/2   (117 ms for 600k PBKDF2)
 a wrong passkey opens nothing                                1/1
 the owner re-provisions a peer from far away                 6/6
-history comes back on a new device                           7/7
+history comes back on a new device                           6/6
 the snapshot is written on a timer, not on demand            3/3
+a deleted message stays deleted                              3/3
 the client speaks the worker's auth, and its limits          8/8
-size: envelope 528 B, 2000 messages 499 KiB sealed           4/4
+size: envelope 528 B, 2000 messages 378 KiB sealed           4/4
 an envelope cannot be re-labelled                            1/1
 ```
 

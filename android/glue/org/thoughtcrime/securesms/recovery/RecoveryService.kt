@@ -25,7 +25,11 @@ interface RecoveryServer {
 
   fun envelopes(e164: String): List<StoredRecovery>
 
-  /** The single unexpired temporary envelope for this account, if one exists. */
+  /**
+   * The single unexpired temporary envelope for this account, if one exists. Fetching does not burn
+   * it: the burn happens in [claimTemp] after the device has opened it, so a typo does not cost the
+   * owner a new code.
+   */
   fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery?
 
   /** Burns a temporary envelope. Answers false when it was already burned or has expired. */

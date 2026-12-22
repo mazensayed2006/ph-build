@@ -45,6 +45,12 @@ private fun gcmSeal(key: ByteArray, plaintext: ByteArray, random: SecureRandom):
   return nonce + cipher.doFinal(plaintext)
 }
 
+private fun gcmSealWithIv(key: ByteArray, iv: ByteArray, plaintext: ByteArray): ByteArray {
+  val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+  cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+  return cipher.doFinal(plaintext)
+}
+
 private fun gcmOpen(key: ByteArray, sealed: ByteArray): ByteArray {
   val cipher = Cipher.getInstance("AES/GCM/NoPadding")
   cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, sealed.copyOfRange(0, 12)))
@@ -245,16 +251,23 @@ fun main() {
 
     val peer = "+201000000009"
     val mediaStore = HashMap<String, ByteArray>() // the object store the worker fronts (B2)
-    val attachmentKey = ByteArray(32).also { random.nextBytes(it) }
+    val conversationKey = device!!.conversationKey(peer)
+    val mediaIv = ByteArray(12).also { random.nextBytes(it) }
     val media = ByteArray(2048).also { random.nextBytes(it) }
-    mediaStore["att-1"] = gcmSeal(attachmentKey, media, random)
+    // attachments are sealed with the conversation key; only the nonce differs per file
+    mediaStore["att-1"] = gcmSealWithIv(conversationKey, mediaIv, media)
 
     // the app appends on every stored message; the background job flushes on its timer
     val sync = HistorySync(server, random, flushIntervalMillis = 0)
     val first = HistoryRecord.create(
       device!!, "m1", peer, 1_700_000_000, outgoing = true,
       body = "أول رسالة، ومعاها صورة".toByteArray(Charsets.UTF_8),
-      attachments = listOf(HistoryAttachmentSeed("att-1", "image/jpeg", media.size) to attachmentKey),
+      attachments = listOf(
+        HistoryAttachment(
+          "att-1", "image/jpeg", mediaStore["att-1"]!!.size.toLong(), "AES-256-GCM/conv",
+          java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(mediaIv), media.size.toLong()
+        )
+      ),
       random = random
     )
     val second = HistoryRecord.create(
@@ -287,9 +300,40 @@ fun main() {
     )
     check("the reply is back", String(records[1].body(restored), Charsets.UTF_8) == "وصلت")
 
-    val keyBack = records[0].attachmentKey(restored, records[0].attachments[0])
-    check("the attachment key came back inside the message", same(keyBack, attachmentKey))
-    check("the media decrypts from object storage", same(gcmOpen(keyBack, mediaStore["att-1"]!!), media), "${media.size} bytes")
+    val attachment = records[0].attachments.single()
+    check(
+      "the media metadata came back",
+      attachment.alg == "AES-256-GCM/conv" && attachment.plainSize == media.size.toLong() && attachment.iv.isNotEmpty()
+    )
+    val plain = run {
+      val iv = java.util.Base64.getUrlDecoder().decode(attachment.iv)
+      val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+      cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(restored.conversationKey(peer), "AES"), GCMParameterSpec(128, iv))
+      cipher.doFinal(mediaStore[attachment.id]!!)
+    }
+    check("the media decrypts from object storage with the conversation key", same(plain, media), "${media.size} bytes")
+  }
+
+  section("a deleted message stays deleted")
+  run {
+    val server = InMemoryRecoveryServer()
+    val material = RecoveryMaterial.sample(random, "aci-del", "+201005613473")
+    val sync = HistorySync(server, random, flushIntervalMillis = 0)
+    fun record(id: String) = HistoryRecord.create(
+      material, id, "+201000000009", 1_700_000_000, true, id.toByteArray(), emptyList(), random
+    )
+
+    sync.append(material, record("d1"))
+    sync.append(material, record("d2"))
+    check("both are in the snapshot", HistorySync.restore(server, material).map { it.id } == listOf("d1", "d2"))
+
+    sync.remove("d1")
+    sync.flush(material)
+    val after = HistorySync.restore(server, material)
+    check("the deleted one does not come back", after.map { it.id } == listOf("d2"), after.map { it.id }.joinToString(","))
+
+    val again = HistorySync.restore(server, material)
+    check("still gone after a second read", again.none { it.id == "d1" })
   }
 
   section("the snapshot is written on a timer, not on demand")
@@ -414,15 +458,20 @@ fun main() {
       HistoryRecord.create(
         material, "m$i", peer, 1_700_000_000L + i, i % 2 == 0,
         ("رسالة رقم $i، نص عادي بطول معقول للاختبار ".repeat(2)).toByteArray(Charsets.UTF_8),
-        listOf(HistoryAttachmentSeed("att-$i", "image/jpeg", 120_000) to key),
+        listOf(
+          HistoryAttachment(
+            "att-$i", "image/jpeg", 120_000L, "AES-256-GCM/conv",
+            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(12) { 9 }), 119_000L
+          )
+        ),
         random
       )
     }
-    val sealed = HistorySnapshot.seal(material, records, 1, random)
+    val sealed = HistorySnapshot.seal(material, records, emptySet(), 1, random)
     val reopened = HistorySnapshot.open(material, sealed, 1)
     check("2000 messages, ${sealed.size / 1024} KiB sealed", sealed.size < (1 shl 20), "cap 1024 KiB")
-    check("all 2000 come back", reopened.size == 2000 && reopened.last().id == "m1999")
-    check("the last body still decrypts", String(reopened.last().body(material), Charsets.UTF_8).contains("1999"))
+    check("all 2000 come back", reopened.records.size == 2000 && reopened.records.last().id == "m1999")
+    check("the last body still decrypts", String(reopened.records.last().body(material), Charsets.UTF_8).contains("1999"))
   }
 
   section("an envelope cannot be re-labelled")

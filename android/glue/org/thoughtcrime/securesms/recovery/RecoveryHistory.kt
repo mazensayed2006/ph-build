@@ -25,12 +25,21 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
+/**
+ * What the snapshot keeps about one attachment. There is no per-file key: every attachment is sealed
+ * with the conversation key and only the nonce changes per file, so the snapshot needs the nonce, the
+ * algorithm tag and the plaintext size, and the key comes back with the identity.
+ */
 data class HistoryAttachment(
   val id: String,
   val mime: String,
-  val size: Int,
-  /** The attachment's own key, sealed under the conversation key. */
-  val sealedKey: ByteArray
+  /** Size of the stored ciphertext, which is what the media store holds under [id]. */
+  val size: Long,
+  /** `AES-256-GCM/conv` today; the tag is what lets a future scheme coexist with old files. */
+  val alg: String,
+  /** The GCM nonce, base64url. Without it the restored device cannot open the file at all. */
+  val iv: String,
+  val plainSize: Long
 )
 
 data class HistoryRecord(
@@ -46,9 +55,6 @@ data class HistoryRecord(
   fun body(material: RecoveryMaterial): ByteArray =
     HistoryCrypto.open(material.conversationKey(peer), sealedBody)
 
-  fun attachmentKey(material: RecoveryMaterial, attachment: HistoryAttachment): ByteArray =
-    HistoryCrypto.open(material.conversationKey(peer), attachment.sealedKey)
-
   companion object {
     fun create(
       material: RecoveryMaterial,
@@ -57,26 +63,20 @@ data class HistoryRecord(
       timestamp: Long,
       outgoing: Boolean,
       body: ByteArray,
-      attachments: List<Pair<HistoryAttachmentSeed, ByteArray>>,
+      attachments: List<HistoryAttachment>,
       random: SecureRandom
     ): HistoryRecord {
-      val conversationKey = material.conversationKey(peer)
       return HistoryRecord(
         id = id,
         peer = peer,
         timestamp = timestamp,
         outgoing = outgoing,
-        sealedBody = HistoryCrypto.seal(conversationKey, body, random),
-        attachments = attachments.map { (seed, key) ->
-          HistoryAttachment(seed.id, seed.mime, seed.size, HistoryCrypto.seal(conversationKey, key, random))
-        }
+        sealedBody = HistoryCrypto.seal(material.conversationKey(peer), body, random),
+        attachments = attachments
       )
     }
   }
 }
-
-/** What the media store knows about an attachment; its bytes live in object storage by id. */
-data class HistoryAttachmentSeed(val id: String, val mime: String, val size: Int)
 
 object HistoryCrypto {
 
@@ -94,17 +94,20 @@ object HistoryCrypto {
   }
 }
 
+/** One decoded snapshot: the messages, the ids that were deleted, and its sequence number. */
+data class Snapshot(val seq: Long, val records: List<HistoryRecord>, val tombstones: Set<String>)
+
 object HistorySnapshot {
 
   private val MAGIC = byteArrayOf('S'.code.toByte(), 'N'.code.toByte(), 'A'.code.toByte(), 'P'.code.toByte())
   const val VERSION = 2
 
-  fun encode(material: RecoveryMaterial, records: List<HistoryRecord>, seq: Long): ByteArray {
-    val raw = encodeRaw(material, records, seq)
+  fun encode(material: RecoveryMaterial, records: List<HistoryRecord>, tombstones: Set<String>, seq: Long): ByteArray {
+    val raw = encodeRaw(material, records, tombstones, seq)
     return byteArrayOf(VERSION.toByte()) + deflate(raw)
   }
 
-  private fun encodeRaw(material: RecoveryMaterial, records: List<HistoryRecord>, seq: Long): ByteArray {
+  private fun encodeRaw(material: RecoveryMaterial, records: List<HistoryRecord>, tombstones: Set<String>, seq: Long): ByteArray {
     val writer = ByteWriter()
       .raw(MAGIC)
       .u8(VERSION)
@@ -120,13 +123,22 @@ object HistorySnapshot {
         .bytes(record.sealedBody)
         .u8(record.attachments.size)
       for (attachment in record.attachments) {
-        writer.string(attachment.id).string(attachment.mime).u32(attachment.size).bytes(attachment.sealedKey)
+        writer
+          .string(attachment.id)
+          .string(attachment.mime)
+          .u64(attachment.size)
+          .string(attachment.alg)
+          .string(attachment.iv)
+          .u64(attachment.plainSize)
       }
     }
+    // a deleted message must not come back, even from an older snapshot: the id is remembered here
+    writer.u32(tombstones.size)
+    for (id in tombstones) writer.string(id)
     return writer.toByteArray()
   }
 
-  fun decode(material: RecoveryMaterial, bytes: ByteArray): Pair<Long, List<HistoryRecord>> {
+  fun decode(material: RecoveryMaterial, bytes: ByteArray): Snapshot {
     val version = bytes[0].toInt() and 0xff
     check(version == VERSION) { "unknown snapshot version: $version" }
     val reader = ByteReader(inflate(bytes.copyOfRange(1, bytes.size)))
@@ -146,17 +158,34 @@ object HistorySnapshot {
       val body = reader.bytes()
       val attachments = ArrayList<HistoryAttachment>()
       repeat(reader.u8()) {
-        attachments.add(HistoryAttachment(reader.string(), reader.string(), reader.u32(), reader.bytes()))
+        attachments.add(
+          HistoryAttachment(
+            id = reader.string(),
+            mime = reader.string(),
+            size = reader.u64(),
+            alg = reader.string(),
+            iv = reader.string(),
+            plainSize = reader.u64()
+          )
+        )
       }
       records.add(HistoryRecord(id, peer, timestamp, outgoing, body, attachments))
     }
+    val tombstones = LinkedHashSet<String>()
+    repeat(reader.u32()) { tombstones.add(reader.string()) }
     reader.expectEnd()
-    return seq to records
+    return Snapshot(seq, records.filterNot { it.id in tombstones }, tombstones)
   }
 
   /** Sealed on the device with `historyKey`; the AAD pins the account and the sequence number. */
-  fun seal(material: RecoveryMaterial, records: List<HistoryRecord>, seq: Long, random: SecureRandom): ByteArray {
-    val plaintext = encode(material, records, seq)
+  fun seal(
+    material: RecoveryMaterial,
+    records: List<HistoryRecord>,
+    tombstones: Set<String>,
+    seq: Long,
+    random: SecureRandom
+  ): ByteArray {
+    val plaintext = encode(material, records, tombstones, seq)
     val nonce = ByteArray(12).also { random.nextBytes(it) }
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(material.historyKey, "AES"), GCMParameterSpec(128, nonce))
@@ -164,12 +193,12 @@ object HistorySnapshot {
     return nonce + cipher.doFinal(plaintext)
   }
 
-  fun open(material: RecoveryMaterial, sealed: ByteArray, seq: Long): List<HistoryRecord> {
+  fun open(material: RecoveryMaterial, sealed: ByteArray, seq: Long): Snapshot {
     val cipher = Cipher.getInstance("AES/GCM/NoPadding")
     cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(material.historyKey, "AES"), GCMParameterSpec(128, sealed.copyOfRange(0, 12)))
     cipher.updateAAD(aad(material.aci, seq))
     val plaintext = cipher.doFinal(sealed.copyOfRange(12, sealed.size))
-    return decode(material, plaintext).second
+    return decode(material, plaintext)
   }
 
   /**
@@ -219,6 +248,7 @@ class HistorySync(
 ) {
 
   private var records: List<HistoryRecord> = emptyList()
+  private val tombstones = LinkedHashSet<String>()
   private var seq: Long = 0
   private var lastFlush: Long = 0
 
@@ -228,6 +258,15 @@ class HistorySync(
     maybeFlush(material, nowMillis)
   }
 
+  /**
+   * A message the user deleted. It leaves the snapshot and its id is remembered, so restoring an
+   * older snapshot cannot bring it back.
+   */
+  fun remove(id: String) {
+    records = records.filterNot { it.id == id }
+    tombstones.add(id)
+  }
+
   fun maybeFlush(material: RecoveryMaterial, nowMillis: Long = System.currentTimeMillis()) {
     if (records.isNotEmpty() && nowMillis - lastFlush >= flushIntervalMillis) flush(material, nowMillis)
   }
@@ -235,7 +274,7 @@ class HistorySync(
   /** Seal everything and upload it. Answers the sequence number that was written. */
   fun flush(material: RecoveryMaterial, nowMillis: Long = System.currentTimeMillis()): Long {
     seq += 1
-    server.putHistory(material.aci, seq, HistorySnapshot.seal(material, records, seq, random))
+    server.putHistory(material.aci, seq, HistorySnapshot.seal(material, records, tombstones, seq, random))
     lastFlush = nowMillis
     return seq
   }
@@ -243,17 +282,23 @@ class HistorySync(
   fun size(): Int = records.size
 
   companion object {
-    /** The restore path: newest snapshot first, then the one before it if the newest is torn. */
+    /**
+     * The restore path: newest snapshot first, then the one before it if the newest is torn. Deletions
+     * are collected from every readable snapshot, so a message deleted after an older snapshot was
+     * written cannot come back through the fallback.
+     */
     fun restore(server: RecoveryServer, material: RecoveryMaterial): List<HistoryRecord> {
-      val snapshots = server.history(material.aci)
-      for ((seq, blob) in snapshots) {
+      val decoded = ArrayList<Snapshot>()
+      for ((seq, blob) in server.history(material.aci)) {
         try {
-          return HistorySnapshot.open(material, blob, seq)
+          decoded.add(HistorySnapshot.open(material, blob, seq))
         } catch (e: Exception) {
           // a half-written upload, or a snapshot from another key: try the one before it
         }
       }
-      error("no readable history snapshot for ${material.aci}")
+      val newest = decoded.firstOrNull() ?: error("no readable history snapshot for ${material.aci}")
+      val deleted = decoded.flatMap { it.tombstones }.toSet()
+      return newest.records.filterNot { it.id in deleted }
     }
   }
 }

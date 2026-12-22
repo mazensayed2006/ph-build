@@ -62,15 +62,30 @@ class RecoveryHttpServer(
     }
   }
 
-  override fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery? = null // the claim answers with it
+  /** Fetches the pending temporary envelope without burning it. */
+  override fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery? {
+    val (status, body) = call(
+      "POST", "/v1/recovery/temp/fetch",
+      Json.obj("e164" to Json.str(e164)),
+      bearer = true
+    )
+    if (status == 204) return null
+    val aci = Json.field(body, "aci") ?: return null
+    val envelope = Json.field(body, "envelope") ?: return null
+    return StoredRecovery(aci, e164, RecoveryEnvelope.decode(Base64.getDecoder().decode(envelope)))
+  }
 
-  override fun claimTemp(codeId: String, nowSeconds: Long): Boolean = true // the worker burns it inside the claim
+  /** Burns the code after the device opened it. The worker answers 410 if it is already gone. */
+  override fun claimTemp(codeId: String, nowSeconds: Long): Boolean {
+    val (status, _) = call("POST", "/v1/recovery/temp/burn", Json.obj("codeId" to Json.str(codeId)), bearer = true)
+    return status == 200
+  }
 
   override fun delete(e164: String, purpose: Purpose) {
     call("DELETE", "/v1/recovery/envelope?e164=${url(e164)}&purpose=${purpose.id}", null, bearer = false)
   }
 
-  /** The temporary-code claim, which the worker answers with the envelope and burns in one step. */
+  /** The older one-shot claim shape, kept for the worker's existing route. */
   fun claim(e164: String, codeId: String): StoredRecovery {
     val (status, body) = call(
       "POST", "/v1/recovery/temp/claim",
