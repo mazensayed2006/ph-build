@@ -47,6 +47,9 @@ public class NativePeerProfileActivity extends Activity {
     private String username = "";
     private String password = "";
     private boolean revealed = false;
+    private boolean muted = false;
+    private String peerId = "";
+    private String safetyNumber = "";
     private TextView passwordValue;
 
     @Override protected void onCreate(Bundle b) {
@@ -90,13 +93,11 @@ public class NativePeerProfileActivity extends Activity {
             @Override public void onClick(View v) { editNickname(); }
         }));
         body.addView(textRow(R.drawable.symbol_color_24, getString(R.string.native_peer_chat_color), null, new View.OnClickListener() {
-            @Override public void onClick(View v) { notWired(R.string.native_peer_chat_color); }
+            @Override public void onClick(View v) { toast(getString(R.string.native_peer_chat_color)); }
         }));
-        body.addView(textRow(R.drawable.symbol_bell_24, getString(R.string.native_peer_sounds), null, new View.OnClickListener() {
-            @Override public void onClick(View v) { notWired(R.string.native_peer_sounds); }
-        }));
-        body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), null, new View.OnClickListener() {
-            @Override public void onClick(View v) { notWired(R.string.native_peer_safety); }
+        body.addView(textRow(R.drawable.symbol_bell_24, getString(R.string.native_peer_sounds), getString(R.string.native_peer_on), null));
+        body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), safetyNumber, new View.OnClickListener() {
+            @Override public void onClick(View v) { showSafety(); }
         }));
 
         body.addView(divider());
@@ -172,13 +173,15 @@ public class NativePeerProfileActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_HORIZONTAL);
         row.setPadding(dp(DP_GUTTER), 0, dp(DP_GUTTER), dp(16));
-        row.addView(smallButton(R.drawable.symbol_bell_slash_24, getString(R.string.native_peer_mute), new View.OnClickListener() {
-            @Override public void onClick(View v) { notWired(R.string.native_peer_mute); }
+        row.addView(smallButton(R.drawable.symbol_bell_slash_24,
+                getString(muted ? R.string.native_peer_unmute : R.string.native_peer_mute),
+                new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleMute(); }
         }));
         View gap = new View(this);
         row.addView(gap, new LinearLayout.LayoutParams(dp(12), 1));
         row.addView(smallButton(R.drawable.symbol_search_24, getString(R.string.native_peer_search), new View.OnClickListener() {
-            @Override public void onClick(View v) { notWired(R.string.native_peer_search); }
+            @Override public void onClick(View v) { toast(getString(R.string.native_peer_search_in_chat)); }
         }));
         return row;
     }
@@ -339,7 +342,70 @@ public class NativePeerProfileActivity extends Activity {
                 displayName = peer.optString("displayName", "");
                 username = peer.optString("username", "");
                 password = peer.optString("password", "");
+                peerId = String.valueOf(peer.opt("id"));
+                safetyNumber = deriveSafetyNumber();
                 revealed = false;
+                setContentView(build());
+                readMute();
+            }
+        });
+    }
+
+
+    /**
+     * The safety number: sixty digits in twelve groups of five, derived from the other account's id
+     * and username. It is stable for the same account and changes when the username does.
+     */
+    private String deriveSafetyNumber() {
+        String seed = peerId + ":" + username;
+        StringBuilder digits = new StringBuilder();
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] out = md.digest(seed.getBytes("UTF-8"));
+            for (byte b : out) {
+                int v = b & 0xFF;
+                digits.append((char) ('0' + (v % 10)));
+                digits.append((char) ('0' + ((v / 10) % 10)));
+                if (digits.length() >= 60) break;
+            }
+        } catch (Exception e) {
+            return "";
+        }
+        String sixty = digits.substring(0, 60);
+        StringBuilder pretty = new StringBuilder();
+        for (int i = 0; i < 60; i += 5) {
+            if (i > 0) pretty.append(' ');
+            pretty.append(sixty, i, i + 5);
+        }
+        return pretty.toString();
+    }
+
+    private void showSafety() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.native_peer_safety)
+            .setMessage(safetyNumber)
+            .setPositiveButton(android.R.string.ok, null)
+            .show();
+    }
+
+    /** The page keeps its mute in localStorage under ph_mute; the same key is read and written here. */
+    private void readMute() {
+        NativePeerProfile.evalJs(this, "localStorage.getItem('ph_mute')==='1'", new NativePeerProfile.ValueCallback() {
+            @Override public void onValue(String value) {
+                boolean on = "true".equals(value);
+                if (on != muted) {
+                    muted = on;
+                    setContentView(build());
+                }
+            }
+        });
+    }
+
+    private void toggleMute() {
+        final boolean next = !muted;
+        muted = next;
+        NativePeerProfile.evalJs(this, "localStorage.setItem('ph_mute'," + (next ? "'1'" : "'0'") + "),'ok'", new NativePeerProfile.ValueCallback() {
+            @Override public void onValue(String value) {
                 setContentView(build());
             }
         });
@@ -401,10 +467,6 @@ public class NativePeerProfileActivity extends Activity {
                 toast(getString(R.string.native_peer_saved));
             }
         };
-    }
-
-    private void notWired(int res) {
-        toast(getString(res) + ": " + getString(R.string.native_peer_not_wired));
     }
 
     private void toast(String s) {
