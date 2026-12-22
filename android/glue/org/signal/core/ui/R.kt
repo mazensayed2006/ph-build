@@ -1902,13 +1902,9 @@ object R {
         @JvmField
         val action_conversationSettingsFragment_to_app_settings_expire_timer = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_app_settings_expire_timer
         @JvmField
-        val action_conversationSettingsFragment_to_groupPermissionsFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_groupPermissionsFragment
-        @JvmField
         val action_conversationSettingsFragment_to_internalDetailsSettingsFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_internalDetailsSettingsFragment
         @JvmField
         val action_conversationSettingsFragment_to_memberLabelFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_memberLabelFragment
-        @JvmField
-        val action_conversationSettingsFragment_to_memberSearchFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_memberSearchFragment
         @JvmField
         val action_conversationSettingsFragment_to_soundsAndNotificationsSettingsFragment = com.devicehealth.app.R.id.action_conversationSettingsFragment_to_soundsAndNotificationsSettingsFragment
         @JvmField
