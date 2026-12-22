@@ -4,4 +4,39 @@
     <!-- ours: their camera HUD takes two error strings from its host app -->
     <string name="camera_error_capture">Couldn\'t take the photo</string>
     <string name="camera_error_processing">Couldn\'t save the photo</string>
+
+    <!-- OURS: the native account screen (NativeProfileActivity). The English is the page's own
+         dictionary (src/app.js DICT, line 34), which is what an English phone sees. -->
+    <string name="native_profile_title">Account management</string>
+    <string name="native_profile_back">Back</string>
+    <string name="native_profile_linked">Linked account</string>
+    <string name="native_profile_picture">Profile picture</string>
+    <string name="native_profile_display_row">Change display name</string>
+    <string name="native_profile_username_row">Change username</string>
+    <string name="native_profile_password_row">Change password</string>
+    <string name="native_profile_signout_row">Sign out</string>
+    <string name="native_profile_display_title">Change display name</string>
+    <string name="native_profile_display_label">Your name</string>
+    <string name="native_profile_peer_label">Other person\'s name</string>
+    <string name="native_profile_name_required">Enter your name</string>
+    <string name="native_profile_username_title">Change username</string>
+    <string name="native_profile_new_username">New username</string>
+    <string name="native_profile_current_password">Current password</string>
+    <string name="native_profile_username_required">Enter the new username</string>
+    <string name="native_profile_username_changed">Username changed to\u0020</string>
+    <string name="native_profile_password_title">Change password</string>
+    <string name="native_profile_new_password">New password (8 characters or more)</string>
+    <string name="native_profile_confirm_password">Confirm new password</string>
+    <string name="native_profile_password_short">New password is too short</string>
+    <string name="native_profile_password_mismatch">Confirmation does not match</string>
+    <string name="native_profile_password_changed">Password changed</string>
+    <string name="native_profile_save">Save</string>
+    <string name="native_profile_cancel">Cancel</string>
+    <string name="native_profile_nothing_changed">Nothing changed</string>
+    <string name="native_profile_display_saved">Display name changed</string>
+    <string name="native_profile_save_failed">Could not save</string>
+    <string name="native_profile_session">Session expired</string>
+    <string name="native_profile_network">Could not connect</string>
+    <string name="native_profile_picture_saved">Profile picture updated</string>
+    <string name="native_profile_picture_failed">Could not change the picture</string>
 </resources>
