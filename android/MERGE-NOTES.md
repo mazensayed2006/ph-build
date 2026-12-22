@@ -982,3 +982,15 @@ account screen: `ENABLED` is true, `startIfEnabled()` opens it, the activity is 
 
 The header picture had **two** click handlers, both calling the page's own `openProfile()`. There is
 one now, and it asks the app first, falling back to the page in a browser.
+
+## Their palette is the chat's, not the health page's (2026-12-22)
+
+The owner looked at it and drew the line: **the health page and the settings page keep the web
+theme they already had**. Everything else - the chat, and any screen that comes after it - takes
+their palette.
+
+So the two skins (`hyperos`, `funtouch`) are back to the exact colours they had before, and the
+`--sg-*` values only reach the chat. The chat's own names are `--sg-*` because they are their
+colours; the pages' names are the skin variables because they are ours. That split is the design,
+not an accident: a screen that should follow their theme reads `--sg-*`, and a screen that should
+keep the web look reads the skin variables.
