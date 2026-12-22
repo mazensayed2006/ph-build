@@ -853,3 +853,13 @@ code parses (username, sticker, call), the image CDN, the store page and the pay
 **Open, and only the owner can decide it:** `cdn.signal.org` in `V340_ProfileAvatarFullUrl`. It is a
 working endpoint - avatars are fetched from it - so pointing it somewhere else is a functional
 change, not a cosmetic one. It is on the allowed list until that decision is made.
+
+## One name, one version (2026-12-22)
+
+The app is **Device Health** and the version is **1.4.2** everywhere it can be read: the manifest, the
+gradle `version.properties`, the hand-written `org.thoughtcrime.securesms.BuildConfig`, the About toast
+in `src/app.js` and its dictionary entry, and the two notification titles in `src/api.js` and
+`src/sw.js`. The versionCode does not move - it is what an upgrade is measured against.
+
+**`feat/native-settings-screen` is a wrong second copy of the settings screen and must never be
+merged.** `feat/native-settings` is the one that landed.

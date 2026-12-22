@@ -84,7 +84,7 @@ self.addEventListener('push', e => {
       const list = await self.registration.getNotifications({tag: tag});
       if (list && list.length) n = ((list[0].data && list[0].data.count) || 1) + 1;
     } catch(err){}
-    const title = d.title || 'Phone Health';
+    const title = d.title || 'Device Health';
     const body = n > 1 ? ('تنبيهات جديدة · ' + n) : (d.body || 'حالة الجهاز تحتاج انتباهك');
     await self.registration.showNotification(title, {
       body: body,

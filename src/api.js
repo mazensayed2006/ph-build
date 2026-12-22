@@ -207,7 +207,7 @@ function healthText(){
 
 async function pushToUser(env, userId){
   const rows = await db(env).prepare('SELECT id, endpoint, p256dh, auth FROM push_subs WHERE user_id = ?').bind(userId).all();
-  const payload = {title: 'Phone Health', body: healthText(), tag: 'ph-chat', url: '/'};
+  const payload = {title: 'Device Health', body: healthText(), tag: 'ph-chat', url: '/'};
   const results = [];
   for(const s of (rows.results || [])){
     try {

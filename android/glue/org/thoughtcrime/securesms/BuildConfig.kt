@@ -14,7 +14,7 @@ object BuildConfig {
     const val BRIDGE_URL = "https://phone-health-bridge.studentmailmail28.workers.dev"
 
     const val APPLICATION_ID = "com.devicehealth.app"
-    const val VERSION_NAME = "2.9.111"
+    const val VERSION_NAME = "1.4.2"
     const val VERSION_CODE = 131
     const val CANONICAL_VERSION_CODE = 131
     const val BUILD_TIMESTAMP = 0L
