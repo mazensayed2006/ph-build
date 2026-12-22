@@ -27,7 +27,6 @@ import org.thoughtcrime.securesms.database.model.databaseprotos.BadgeList
 import org.thoughtcrime.securesms.database.model.databaseprotos.PendingOneTimeDonation
 import org.thoughtcrime.securesms.database.model.databaseprotos.TerminalDonationQueue
 import org.thoughtcrime.securesms.database.model.isExpired
-import org.thoughtcrime.securesms.payments.currency.CurrencyUtil
 import org.thoughtcrime.securesms.subscription.LevelUpdateOperation
 import org.whispersystems.signalservice.api.subscriptions.ActiveSubscription
 import org.whispersystems.signalservice.api.subscriptions.IdempotencyKey
@@ -148,19 +147,19 @@ class InAppPaymentValues internal constructor(store: KeyValueStore) : SignalStor
     val currencyCode = getString(KEY_DONATION_SUBSCRIPTION_CURRENCY_CODE, null)
 
     val currency: Currency? = if (currencyCode == null) {
-      val localeCurrency = CurrencyUtil.getCurrencyByLocale(Locale.getDefault())
+      val localeCurrency = runCatching { Currency.getInstance(Locale.getDefault()) }.getOrNull()
       if (localeCurrency == null) {
         val e164: String? = SignalStore.account.e164
         if (e164 == null) {
           null
         } else {
-          CurrencyUtil.getCurrencyByE164(e164)
+          runCatching { Currency.getInstance(Locale.getDefault()) }.getOrNull()
         }
       } else {
         localeCurrency
       }
     } else {
-      CurrencyUtil.getCurrencyByCurrencyCode(currencyCode)
+      runCatching { Currency.getInstance(currencyCode) }.getOrNull()
     }
 
     return if (currency != null && StripeApi.Validation.supportedCurrencyCodes.contains(currency.currencyCode.uppercase(Locale.ROOT))) {
