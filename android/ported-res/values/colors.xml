@@ -34,4 +34,8 @@
 <color name="transparent_white_36">#5cffffff</color>
     <!-- their text secondary, aliased to the surface variant colour we already carry -->
     <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
+  <color name="message_request_bar_background_normal">@color/signal_colorSurface2</color>
+  <color name="message_request_bar_background_wallpaper">@color/signal_colorNeutralVariant</color>
+  <color name="message_request_bar_container_background_normal">@color/signal_colorBackground</color>
+  <color name="message_request_bar_container_background_wallpaper">@color/wallpaper_bubble_color</color>
 </resources>
