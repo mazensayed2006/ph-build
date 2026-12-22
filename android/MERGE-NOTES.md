@@ -524,3 +524,15 @@ sitting at `video/VideoConstants.kt`. Identical file, wrong directory. Moved to 
 names. `check-dup-classes.py` is what caught it, once the guards started reading `srcDirs` from
 `app/build.gradle` instead of a hardcoded list - a hardcoded list silently skips a newly wired layer,
 which is a false pass.
+
+### Do not clear `skip-worktree` in bulk on a partial clone
+
+One agent cleared the `skip-worktree` bit from 4990 files at once, then the
+`git sparse-checkout reapply` that should have restored them timed out. The result is a tree that
+claims **3569 tracked files are deleted** while the files are on disk and the remote is untouched.
+Nothing was lost - but `git add -A` from that state stages the deletions, and a push from there
+erases half the repository. Two guards now cover it: `check-skip-worktree.py` (the bit is set) and
+`check-phantom-deletions.py` (more than 50 tracked files showing as deleted). Recovery, once you have
+confirmed your own commits are on the remote:
+
+    git fetch origin && git reset --hard origin/<your-branch>
