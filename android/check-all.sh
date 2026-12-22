@@ -55,6 +55,8 @@ run python3 "$HERE/check-conflict-markers.py"
 run python3 "$HERE/check-declared-activities.py"
 # `by` needs an operator import whose name never appears in the file
 run python3 "$HERE/check-delegate-imports.py"
+# a colour written in code cannot follow their theme
+run python3 "$HERE/check-hardcoded-colors.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

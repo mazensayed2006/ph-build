@@ -930,3 +930,18 @@ is not there.
 Clear-all is no longer owner-only: the row is not hidden for the other side, and nothing in the
 handler checked it either. Both of them can wipe the conversation, and the confirm sheet still says
 what it does before it does it.
+
+## Every screen takes their theme, and a guard says so (2026-12-22)
+
+116 colours and typefaces are written in the code across 14 files. `check-hardcoded-colors.py`
+refuses a *new* one anywhere under `java/com/devicehealth`, and `hardcoded-colors.baseline` is the
+floor it measures against: converting a screen means deleting its lines from that file as the
+colours move into `res/values/colors.xml`.
+
+The five screens we built ourselves repeat the same six colours in each file - `0xFF070B12` for the
+background, `0xFF111820` for a card, `0xFFF1F5F7`/`0xFF0F1519` for text, `0xFF8FA1AC`/`0xFF6B7A85`
+for secondary text, `0xFF26323C`/`0xFFE2E8EB` for a border, `0xFFFF6B6B`/`0xFFE5484D` for an error.
+That is one palette spelled out five times, and none of it follows a night qualifier.
+
+The heavier ones are the screens that host their views: `VideoEditActivity` (30),
+`MediaPickerActivity` (13) and `ScanActivity` (14).
