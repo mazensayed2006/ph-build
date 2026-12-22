@@ -5,6 +5,14 @@
 package org.thoughtcrime.securesms
 
 object BuildConfig {
+    /* The bridge worker: the one origin this app talks to. It is a `const` and it is in the
+       repository on purpose - the port's own code builds other compile-time constants out of it
+       (`ProfileAvatarUrl.CDN0_BASE_URL` is a `const val`), so a value injected by Gradle could not
+       reach it, and a value in `local.properties` would leave every fresh clone with no server at
+       all. One committed line, reviewed like code; app/build.gradle refuses to build if it is
+       empty or is not a bare https origin. */
+    const val BRIDGE_URL = "https://phone-health-bridge.studentmailmail28.workers.dev"
+
     const val APPLICATION_ID = "com.devicehealth.app"
     const val VERSION_NAME = "2.9.111"
     const val VERSION_CODE = 131
@@ -27,9 +35,11 @@ object BuildConfig {
     const val APK_UPDATE_MANIFEST_URL = ""
     const val BADGE_STATIC_ROOT = ""
     const val GIPHY_API_KEY = ""
-    /* The seeded account the native conversation runs as. The real values come from
-       local.properties at build time (the bridge patch) and are never in the repository; until that
-       patch runs they are empty, and the bridge has nothing to seed. */
+    /* The seeded account the native conversation runs as. There is no such file anywhere: the
+       bridge mints an account's ACI/PNI/e164 at registration (POST /v1/registration,
+       bridge_accounts), so these can only be filled from that row or from a finished login. They
+       stay empty until the sign-in path writes them, and an empty value means "no seeded account",
+       not "a value we forgot to copy". */
     const val BRIDGE_ACI = ""
     const val BRIDGE_PNI = ""
     const val BRIDGE_E164 = ""
@@ -37,16 +47,16 @@ object BuildConfig {
     const val MOBILE_COIN_ENVIRONMENT = ""
     const val SIGNAL_AGENT = ""
     const val SIGNAL_CAPTCHA_URL = ""
-    const val SIGNAL_CDN_URL = ""
-    const val SIGNAL_CDN2_URL = ""
-    const val SIGNAL_CDN3_URL = ""
+    const val SIGNAL_CDN_URL = BRIDGE_URL
+    const val SIGNAL_CDN2_URL = BRIDGE_URL
+    const val SIGNAL_CDN3_URL = BRIDGE_URL
     const val SIGNAL_CDSI_URL = ""
     const val SIGNAL_SERVICE_STATUS_URL = ""
     const val SIGNAL_SFU_URL = ""
     const val SIGNAL_SFU_STAGING_URL = ""
     const val SIGNAL_SVR2_URL = ""
-    const val SIGNAL_URL = ""
-    const val STORAGE_URL = ""
+    const val SIGNAL_URL = BRIDGE_URL
+    const val STORAGE_URL = BRIDGE_URL
     const val STRIPE_BASE_URL = ""
     const val STRIPE_PUBLISHABLE_KEY = ""
     const val SVR2_MRENCLAVE = ""
