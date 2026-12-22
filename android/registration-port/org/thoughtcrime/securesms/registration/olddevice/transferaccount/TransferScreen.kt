@@ -26,7 +26,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.buildAnnotatedString
@@ -42,11 +41,9 @@ import org.signal.core.ui.compose.Texts
 import org.signal.core.ui.compose.horizontalGutters
 import org.signal.core.ui.fonts.SignalSymbols
 import org.signal.core.ui.fonts.SignalSymbols.SignalSymbol
-import org.signal.core.ui.util.SpanUtil
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.registration.data.QuickRegistrationRepository
 import org.thoughtcrime.securesms.registration.olddevice.QuickTransferOldDeviceState
-import org.thoughtcrime.securesms.util.CommunicationActions
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,15 +66,11 @@ fun TransferAccountScreen(
         modifier = Modifier.padding(top = 20.dp, bottom = 28.dp)
       )
 
-      val context = LocalContext.current
-      val learnMore = stringResource(id = R.string.TransferAccount_learn_more)
-      val fullString = stringResource(id = R.string.TransferAccount_body, learnMore)
-      /* no support link: it pointed at another product's help centre, which is the one thing this
-         screen must never show */
-      val spanned = SpanUtil.urlSubsequence(fullString, learnMore, "")
-      Texts.LinkifiedText(
-        textWithUrlSpans = spanned,
-        onUrlClick = { CommunicationActions.openBrowserLink(context, it) },
+      /* No "learn more" link: the article it pointed at belongs to another product. A sentence that
+         promises a link and has nowhere to go is worse than a sentence without one, so the body
+         string ends at "in your name." and this is plain text. */
+      Text(
+        text = stringResource(id = R.string.TransferAccount_body),
         style = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
       )
 

@@ -1577,7 +1577,7 @@
 <string name="TotpSetupScreen__step_2">Step 2</string>
 <string name="TotpSetupScreen__step_3">Step 3</string>
 <string name="TotpSetupScreen__you_cant_add_more_than_d">You can\'t add more than %1$d authenticator apps. Try removing one first.</string>
-<string name="TransferAccount_body">Your account will be transferred to a new device. This device will be able to see your groups and contacts, access your chats, and send messages in your name. %1$s</string>
+<string name="TransferAccount_body">Your account will be transferred to a new device. This device will be able to see your groups and contacts, access your chats, and send messages in your name.</string>
 <string name="TransferAccount_button">Transfer account</string>
 <string name="TransferAccount_continue_on_your_other_device">Continue on your other device</string>
 <string name="TransferAccount_continue_on_your_other_device_details">Continue transferring your account on your other device.</string>
