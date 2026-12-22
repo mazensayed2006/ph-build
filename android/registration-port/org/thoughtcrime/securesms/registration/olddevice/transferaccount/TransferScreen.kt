@@ -48,11 +48,6 @@ import org.thoughtcrime.securesms.registration.data.QuickRegistrationRepository
 import org.thoughtcrime.securesms.registration.olddevice.QuickTransferOldDeviceState
 import org.thoughtcrime.securesms.util.CommunicationActions
 
-/* The support article this screen's "learn more" links to. It used to live on
-   QuickTransferOldDeviceActivity, whose LEARN_MORE_URL this screen read; that activity is not part
-   of this build, and the URL is the only thing this screen needed from it. */
-private const val LEARN_MORE_URL = "https://support.signal.org/hc/articles/360007059752-Backup-and-Restore-Messages"
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransferAccountScreen(
@@ -77,7 +72,9 @@ fun TransferAccountScreen(
       val context = LocalContext.current
       val learnMore = stringResource(id = R.string.TransferAccount_learn_more)
       val fullString = stringResource(id = R.string.TransferAccount_body, learnMore)
-      val spanned = SpanUtil.urlSubsequence(fullString, learnMore, LEARN_MORE_URL)
+      /* no support link: it pointed at another product's help centre, which is the one thing this
+         screen must never show */
+      val spanned = SpanUtil.urlSubsequence(fullString, learnMore, "")
       Texts.LinkifiedText(
         textWithUrlSpans = spanned,
         onUrlClick = { CommunicationActions.openBrowserLink(context, it) },

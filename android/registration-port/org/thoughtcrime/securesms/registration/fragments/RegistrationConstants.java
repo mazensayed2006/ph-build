@@ -10,7 +10,8 @@ public final class RegistrationConstants {
   private RegistrationConstants() {
   }
 
-  public static final String TERMS_AND_CONDITIONS_URL = "https://signal.org/legal";
+  /* no terms link: the only one we have is another product's legal page */
+  public static final String TERMS_AND_CONDITIONS_URL = "";
   public static final String SIGNAL_CAPTCHA_SCHEME    = "signalcaptcha://";
 
 }

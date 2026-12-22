@@ -1126,7 +1126,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ProfileNameBottomSheet__signal_will_never_contact">لن يُرسِل لك سيجنال أبدًا رسالة يطلب فيها كود التسجيل أو رقم التعريف الشخصي (PIN) أو مفتاح الاستعادة الخاص بك.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false">https://support.signal.org/hc/articles/360007318711#android_notifications_troubleshooting</string>
+    <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false"></string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="PromptLogsSlowNotificationsDialog__title">لاحظنا تأخُّر الإشعارات. هل ترغبُ بإرسال سجل الأخطاء؟</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1298,7 +1298,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SignalLoginReminderMegaphone__verify">التحقُّق</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">قُم بتأكيد Signal Login الخاص بك</string>
+    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">قُم بتأكيد التطبيق Login الخاص بك</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify">سنطلب منك أحيانًا التحقُّق من معلومات تسجيل الدخول الخاصة بك للتأكُّد من أنك لا تزال على دراية بها.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1484,11 +1484,11 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="SupportEmailUtil_registration_lock">قفل التسجيل:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SupportEmailUtil_signal_package" translatable="false">Signal package:</string>
+    <string name="SupportEmailUtil_signal_package" translatable="false">التطبيق package:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SupportEmailUtil_signal_version" translatable="false">Signal version:</string>
+    <string name="SupportEmailUtil_signal_version" translatable="false">التطبيق version:</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="SupportEmailUtil_support_email" translatable="false">support@signal.org</string>
+    <string name="SupportEmailUtil_support_email" translatable="false"></string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="TextFormatting_bold">خط عريض</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
@@ -1716,7 +1716,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="document_view__upload_accessibility_description">تحميل</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="inactive_primary_support" translatable="false">https://support.signal.org/hc/articles/9021007554074</string>
+    <string name="inactive_primary_support" translatable="false"></string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="new_conversation_activity__refresh">تحديث</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
