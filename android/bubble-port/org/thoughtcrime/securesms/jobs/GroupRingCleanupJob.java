@@ -8,5 +8,5 @@ package org.thoughtcrime.securesms.jobs;
  */
 public class GroupRingCleanupJob {
 
-  public void enqueue() { }
+  public static void enqueue() { }
 }

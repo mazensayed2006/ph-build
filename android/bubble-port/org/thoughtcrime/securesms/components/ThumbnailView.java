@@ -878,9 +878,9 @@ public class ThumbnailView extends FrameLayout {
     }
 
     @Override
-    public void onLoadCleared(@Nullable Drawable placeholder) {
+    protected void onResourceCleared(@Nullable Drawable placeholder) {
       sticker = null;
-      super.onLoadCleared(placeholder);
+      super.onResourceCleared(placeholder);
     }
   }
 

@@ -9,5 +9,6 @@ package org.thoughtcrime.securesms.giph.mp4;
 public class GiphyMp4Repository {
   public GiphyMp4Repository(Object... args) { }
 
-  public void saveToBlob(Object a0, Object a1) { }
+  public void saveToBlob(@androidx.annotation.NonNull org.thoughtcrime.securesms.giph.model.GiphyImage image,
+                         @androidx.annotation.NonNull java.util.function.Consumer<org.thoughtcrime.securesms.giph.mp4.GiphyMp4SaveResult> callback) { }
 }

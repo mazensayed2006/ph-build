@@ -22,6 +22,12 @@ public class SettableFuture<T> implements ListenableFuture<T> {
 
   public SettableFuture() { }
 
+  /** Guava's shape of a listener: a runnable on an executor. Ours is the one below. */
+  @Override
+  public void addListener(Runnable listener, java.util.concurrent.Executor executor) {
+    executor.execute(listener);
+  }
+
   public SettableFuture(T value) {
     this.result    = value;
     this.completed = true;

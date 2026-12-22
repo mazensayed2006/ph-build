@@ -7,5 +7,11 @@ package org.thoughtcrime.securesms.groups.ui;
  * members yet: the next build names the ones the call sites use.
  */
 public class RemoveFromGroupDialog {
-  public static <T> T show(Object... args) { return null; }
+  public static void show(android.app.Activity activity,
+                          androidx.lifecycle.Lifecycle lifecycle,
+                          String displayName,
+                          String groupTitle,
+                          boolean linkActive,
+                          boolean isAdmin,
+                          @androidx.annotation.NonNull Runnable onRemoved) { }
 }
