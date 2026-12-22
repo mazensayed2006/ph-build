@@ -1041,3 +1041,22 @@ The same guard also reads the imports inside those files: a stand-in that import
 ported reads as ordinary code and fails only when the build reaches it. An import that some file
 outside the list also makes is left alone, because then something other than our own source is
 providing it.
+
+## Before a production deploy (2026-12-22)
+
+Two bindings exist for test deployments only, and a production `dist/meta.json` must not carry
+either:
+
+- `MAX_ACCOUNTS` raises the two-account cap.
+- `ALLOW_EXPORT` is what makes `GET /api/admin/export` exist at all. Without it the route answers
+  404, which is the point: a route that answers with every message behind one key should not be
+  reachable on the server that holds the real conversation.
+
+`make_meta.mjs` adds both when it is given a fourth argument (the cap) and neither when it is not.
+So the production command is the three-id form:
+
+    node make_meta.mjs <account-id> <d1-id> <kv-namespace-id>
+
+and the preview command adds the cap:
+
+    node make_meta.mjs <account-id> <d1-id> <kv-namespace-id> 8
