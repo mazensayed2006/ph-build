@@ -61,7 +61,9 @@ class MediaKeyboardViewModel(
   ) {
     when (event) {
       is MediaKeyboardScreenEvents.Initialize -> {
-        val offered = MediaKeyboardTab.entries.filter { it != MediaKeyboardTab.GIF || RemoteConfig.gifSearchAvailable }
+        // GIF search is not part of this app, so the tab is never offered; a button that opens
+        // an empty page is worse than no button.
+        val offered = MediaKeyboardTab.entries.filter { it != MediaKeyboardTab.GIF }
         stateEmitter(state.copy(offeredTabs = offered, initialized = true))
       }
       is MediaKeyboardScreenEvents.TabSelected -> {

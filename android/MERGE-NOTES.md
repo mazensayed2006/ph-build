@@ -524,3 +524,16 @@ sitting at `video/VideoConstants.kt`. Identical file, wrong directory. Moved to 
 names. `check-dup-classes.py` is what caught it, once the guards started reading `srcDirs` from
 `app/build.gradle` instead of a hardcoded list - a hardcoded list silently skips a newly wired layer,
 which is a false pass.
+
+## One number in the websocket health monitor is an inference
+
+`SignalWebSocketHealthMonitor` used their `OkHttpWebSocketConnection.KEEPALIVE_FREQUENCY_SECONDS`
+for the foreground keepalive cadence. This app's websocket is the libsignal one
+(`LibSignalChatConnection` / `WorkerChatConnection`), which keeps that number to itself, and the
+OkHttp connection class is not carried at all. The cadence is therefore spelled out locally as
+`KEEP_ALIVE_SEND_CADENCE_SECONDS = 30L`, with the reason in a comment beside it.
+
+Thirty seconds is an inference, not a copied value: the reference checkout has no
+`libsignal-service` module, so the real constant could not be read. If it turns up in the reference
+and differs, that single number is the only thing to change - nothing else in the monitor depends on
+it. Realtime delivery does not depend on the absent class in any other way.

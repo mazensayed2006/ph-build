@@ -391,3 +391,14 @@ given, and what a monthly donation gets you.
 - `ConversationGroupCallViewModel.kt` - the group call peek is emptied with a one-line note.
 - `SignalGifKeyboardRepository.kt` - a page always comes back empty; `GiphyPagination` is not
   carried, and GIF search is not part of the first version.
+
+## Thirteenth cut: the GIF tab
+
+A GIF page that always comes back empty is a button that opens nothing, which reads as broken. The
+tab is no longer offered; everything behind it stays where it is.
+
+- `MediaKeyboardViewModel.kt` - edited, not cut: the offered tabs filter no longer lets
+  `MediaKeyboardTab.GIF` through, where it used to depend on `RemoteConfig.gifSearchAvailable`. The
+  `GifTab`, `GifPageScreen` and `GifPageViewModel` are untouched.
+- `SignalGifKeyboardRepository.kt` - a page comes back empty (the twelfth cut), which is now
+  unreachable from the keyboard.
