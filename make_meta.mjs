@@ -38,7 +38,12 @@ if (b2 && b2.keyId && b2.appKey && b2.bucket && b2.endpoint) {
 /* an optional fourth argument raises the account cap for this deployment only; without it the
    binding is absent and the worker keeps its two. */
 const maxAccounts = process.argv[5];
-if (maxAccounts) meta.bindings.push({ type: 'plain_text', name: 'MAX_ACCOUNTS', text: String(maxAccounts) });
+if (maxAccounts) {
+  meta.bindings.push({ type: 'plain_text', name: 'MAX_ACCOUNTS', text: String(maxAccounts) });
+  /* the same switch also turns on the export route: a test deployment gets a copy before a wipe,
+     and a deployment that names no cap does not have the route at all */
+  meta.bindings.push({ type: 'plain_text', name: 'ALLOW_EXPORT', text: '1' });
+}
 
 fs.writeFileSync('/downloads/phone-health/dist/meta.json', JSON.stringify(meta));
 fs.chmodSync('/downloads/phone-health/dist/meta.json', 0o600);

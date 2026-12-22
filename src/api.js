@@ -911,6 +911,10 @@ async function api(req, env, url){
      salt is no use without the password, and a copy that cannot sign in is a safer copy to leave
      lying in a downloads folder. */
   if(p === '/api/admin/export' && m === 'GET'){
+    /* a route that answers with every message behind one key is a real surface, so it exists only
+       where a deployment asks for it: a test server that gets wiped now and then. Anywhere else it
+       is not there at all, which is what a 404 says. */
+    if(String(env.ALLOW_EXPORT || '') !== '1') return j({error: 'not found'}, 404);
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
     const users = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
     const msgs = await db(env).prepare('SELECT * FROM messages ORDER BY id').all();
