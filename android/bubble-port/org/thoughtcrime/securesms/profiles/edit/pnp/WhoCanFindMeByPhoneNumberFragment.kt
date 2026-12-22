@@ -16,7 +16,7 @@ import org.thoughtcrime.securesms.components.settings.DSLConfiguration
 import org.thoughtcrime.securesms.components.settings.DSLSettingsFragment
 import org.thoughtcrime.securesms.components.settings.DSLSettingsText
 import org.thoughtcrime.securesms.components.settings.configure
-import org.thoughtcrime.securesms.databinding.WhoCanFindMeByPhoneNumberFragmentBinding
+import com.devicehealth.app.databinding.WhoCanFindMeByPhoneNumberFragmentBinding
 import org.thoughtcrime.securesms.util.adapter.mapping.MappingAdapter
 import org.signal.appsettings.R as AppSettingsR
 import org.signal.core.ui.R as CoreUiR

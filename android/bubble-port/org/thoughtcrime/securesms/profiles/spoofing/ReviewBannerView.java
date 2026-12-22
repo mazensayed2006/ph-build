@@ -10,7 +10,7 @@ import androidx.annotation.Nullable;
 
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar;
 import org.thoughtcrime.securesms.components.AvatarImageView;
-import org.thoughtcrime.securesms.databinding.ReviewBannerViewBinding;
+import com.devicehealth.app.databinding.ReviewBannerViewBinding;
 import org.thoughtcrime.securesms.recipients.Recipient;
 
 /**

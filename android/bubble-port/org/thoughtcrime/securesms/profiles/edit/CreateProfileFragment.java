@@ -34,7 +34,7 @@ import org.signal.remoteconfig.RemoteConfig;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.avatar.Avatars;
 import org.thoughtcrime.securesms.avatar.picker.AvatarPickerFragment;
-import org.thoughtcrime.securesms.databinding.CreateProfileFragmentBinding;
+import com.devicehealth.app.databinding.CreateProfileFragmentBinding;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.groups.GroupId;
 import org.signal.storage.keyvalue.PhoneNumberPrivacyValues;
