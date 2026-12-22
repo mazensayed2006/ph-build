@@ -74,6 +74,14 @@ public class MainActivity extends Activity {
         return clearTop(context);
     }
     static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
+
+    /** True only for our own page: the phone's camera, microphone and location go nowhere else. */
+    static boolean isOurOrigin(String origin) {
+        if (origin == null) return false;
+        String host = Uri.parse(origin).getHost();
+        String ours = Uri.parse(BASE).getHost();
+        return host != null && ours != null && host.equalsIgnoreCase(ours);
+    }
     static final int REQ_FILE = 1001;
     static final int REQ_EDIT = 1100;
     static final int REQ_MIC = 1002;
@@ -182,8 +190,12 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 String h = u.getHost();
-                if (h != null && h.endsWith("workers.dev")) return false;
-                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) {}
+                /* only our own page loads here; a link someone taps opens in the browser instead */
+                if (h != null && h.equalsIgnoreCase(Uri.parse(BASE).getHost())) return false;
+                String scheme = u.getScheme();
+                if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) {}
+                }
                 return true;
             }
             @Override
@@ -237,6 +249,10 @@ public class MainActivity extends Activity {
             /* sharing the current location needs the device permission; ask for it here */
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (!isOurOrigin(origin)) {
+                    cb.invoke(origin, false, false);
+                    return;
+                }
                 if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                     cb.invoke(origin, true, true);
                     return;
@@ -249,6 +265,10 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
+                if (!isOurOrigin(request.getOrigin() == null ? null : request.getOrigin().toString())) {
+                    request.deny();
+                    return;
+                }
                 boolean audio = false, video = false;
                 for (String r : request.getResources()) {
                     if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) audio = true;
@@ -292,10 +312,6 @@ public class MainActivity extends Activity {
             }
         } catch (Exception e) {}
 
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-            skipReset = true;
-            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
-        }
     }
 
     @Override
