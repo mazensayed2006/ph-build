@@ -64,18 +64,32 @@ final class NativeHealth {
        page's button or from the health screen's own. */
     static final String EXTRA_SCAN = "scan_now";
 
+    /* Where the screen was entered from, so back goes back there. Two entries reach it: the page's
+       own "Device scan" (FROM_PAGE - back returns to the page, because that is where he was
+       standing) and the page's health screen, which this screen replaces (FROM_HEALTH - back is the
+       app's back, as it has always been). The five taps are not an entry: they close this screen
+       with RESULT_HIDDEN, and MainActivity runs the gate for them. */
+    static final String EXTRA_FROM = "from";
+    static final String FROM_PAGE = "page";
+    static final String FROM_HEALTH = "health";
+
     /* Starts the screen for a result. False when it could not be started at all - the page's cue to
        keep its own health screen up, which it never stopped painting. */
     static boolean start(Activity from) {
         return start(from, false);
     }
 
-    /* the same screen, opened straight on its scan step */
+    /* the same screen, opened straight on its scan step: the page's button, so the page is home */
     static boolean start(Activity from, boolean scanNow) {
+        return start(from, scanNow, scanNow ? FROM_PAGE : FROM_HEALTH);
+    }
+
+    static boolean start(Activity from, boolean scanNow, String source) {
         if (!ENABLED || from == null) return false;
         try {
             Intent i = new Intent(from, NativeHealthActivity.class);
             if (scanNow) i.putExtra(EXTRA_SCAN, true);
+            i.putExtra(EXTRA_FROM, source == null ? FROM_HEALTH : source);
             from.startActivityForResult(i, REQ_HEALTH);
             try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
             return true;

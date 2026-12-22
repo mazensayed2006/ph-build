@@ -76,6 +76,10 @@ public class NativeHealthActivity extends Activity {
     private View overlay;
     private TextView optSub;
 
+    /* where this screen was entered from (NativeHealth.EXTRA_FROM): the page's scan button, or the
+       page's health screen. It only decides where back goes */
+    private String source = NativeHealth.FROM_HEALTH;
+
     private NativeHealth.Reading reading;
     private int taps;
     private long lastTapAt;
@@ -100,6 +104,12 @@ public class NativeHealthActivity extends Activity {
                     getResources().getColor(R.color.bg, getTheme())));
         } catch (Throwable t) {}
         if (!NativeHealth.ENABLED) { finish(); return; }
+        try {
+            if (getIntent() != null) {
+                String s = getIntent().getStringExtra(NativeHealth.EXTRA_FROM);
+                if (s != null && s.length() > 0) source = s;
+            }
+        } catch (Throwable t) {}
         /* a screen that cannot be built closes itself: the page's own health screen is underneath,
            so a failure here leaves him on that screen instead of on a blank one */
         try {
@@ -154,10 +164,16 @@ public class NativeHealthActivity extends Activity {
         if (reading != null) paint(reading);
     }
 
-    /* back: from the scan view it is the health screen, from the health screen it leaves the app -
-       exactly what the page does (src/app.js 1144-1151) */
+    /* back: to wherever this screen was opened from. The page's own scan button opened it, so the
+       page is what back returns to - from either view, because the scan is what he asked the page
+       for. Opened as the app's health screen, back is the page's own: the scan view steps back to
+       the health screen, and the health screen leaves the app (src/app.js 1144-1151). */
     @Override
     public void onBackPressed() {
+        if (NativeHealth.FROM_PAGE.equals(source)) {
+            NativeHealth.closeWith(this, RESULT_CANCELED);
+            return;
+        }
         if (scanView != null && scanView.getVisibility() == View.VISIBLE) {
             showHome();
             return;
