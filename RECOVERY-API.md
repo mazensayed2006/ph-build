@@ -14,7 +14,9 @@ writes (same `TURSO_URL` / `TURSO_TOKEN`), and never write to a bridge table.
 |---|---|---|---|
 | `PUT` | `/v1/recovery/envelope` | `Basic` `{e164\|aci}:{account password}` | `{e164, aci, purpose, suite, envelope, expiresAt?}` -> `200 {stored:true}` |
 | `GET` | `/v1/recovery/envelope?e164=&purpose=` | `Bearer <registration session id>` | `200 {envelopes:[{purpose, suite, envelope, expiresAt}]}` |
-| `POST` | `/v1/recovery/temp/claim` | `Bearer <registration session id>` | `{e164, codeId}` -> `200 {envelope, expiresAt}` or `410` |
+| `POST` | `/v1/recovery/temp/fetch` | `Bearer <registration session id>` | `{e164}` -> `200 {aci, envelope, expiresAt}` or `204` |
+| `POST` | `/v1/recovery/temp/burn` | `Bearer <registration session id>` | `{codeId}` (+ optional `e164`) -> `200 {burned:true}` or `410` |
+| `POST` | `/v1/recovery/temp/claim` | `Bearer <registration session id>` | `{e164, codeId}` -> `200 {envelope, expiresAt}` or `410` (kept for compatibility: fetch and burn in one call) |
 | `DELETE` | `/v1/recovery/envelope?e164=&purpose=` | `Basic` `{e164\|aci}:{account password}` | `200 {deleted:n}` |
 | `PUT` | `/v1/recovery/history` | `Basic` `{e164\|aci}:{account password}` | `{aci, seq, blob}` -> `200 {stored:true, kept:n}` |
 | `GET` | `/v1/recovery/history?aci=` | `Bearer <registration session id>` | `200 {snapshots:[{seq, blob}]}`, newest first, at most two |
@@ -60,11 +62,16 @@ purpose and a re-enrolment of one suite does not disturb the others.
 - **Own slot only.** `PUT` and `DELETE` require the body/query `e164` and `aci` to match the
   authenticated account (`403` otherwise). A sealed blob cannot be written into someone else's row.
 - **Idempotent `PUT`.** A second `PUT` for the same (purpose, suite) replaces the first.
-- **Temporary codes live an hour, work once.** For suite `3` the worker sets
+- **Temporary codes live an hour, work once, in two steps.** For suite `3` the worker sets
   `expiresAt = now + 1h` itself and ignores any expiry in the body: the envelope is opaque, so its
-  own header cannot be read here and is not taken on trust. The claim burns `rec/temp/<e164>` before
-  answering, then reads it back; a second claim, or a claim after the hour, answers `410`. A fresh
-  temporary `PUT` clears the burn marker.
+  own header cannot be read here and is not taken on trust.
+  `fetch` hands the envelope over and **burns nothing**, because the client cannot know `codeId`
+  before it has opened the envelope, and burning on fetch would spend the owner's code on a typing
+  mistake. `burn {codeId}` is what spends it: it writes `rec/temp/<e164>`, reads it back, and a
+  second burn, or one after the hour, answers `410`. A fresh temporary `PUT` clears the marker.
+  `claim` is the old one-call shape and still works; the app uses `fetch` then `burn`.
+  `fetch` keeps answering until the code is burned or the hour is up, so a mistyped code can be
+  retried with the same envelope; it answers `204` when there is nothing to hand over.
 - **Five reads an hour per number.** `GET` counts per `e164` per clock hour and answers `429` past
   five. KV has no atomic counter, so this is a read-modify-write: two simultaneous reads can both
   slip through. It is a speed bump on a ciphertext fetch, not a lock.
@@ -106,5 +113,9 @@ password `401`; another account's `e164` `403`; bad purpose/suite and an oversiz
 verified session reading it back; no session, an unverified session and a session for another number
 all `401`; the temporary envelope claimed once and `410` on the second claim and after expiry; the
 expired one hidden from `GET`; the sixth read `429`; `DELETE` refusing a wrong password and then
-deleting the key; an unknown `/v1/recovery/...` path answering JSON `404`. `/api/ping` and `/` still
-answer after the router change.
+deleting the key; an unknown `/v1/recovery/...` path answering JSON `404`; and the temporary flow end to end:
+fetch twice without a burn, fetch refused without a session / with an unverified one / with a
+session for another number, burn once then `410` for a second burn and for a different `codeId`,
+`claim` agreeing with a burn, burn refusals, a re-issued envelope clearing the marker, an expired
+`fetch` answering `204` and an expired `burn` answering `410`, and no envelope at all answering
+`204`. `/api/ping` and `/` still answer after the router change.
