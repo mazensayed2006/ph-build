@@ -37,12 +37,16 @@ import java.util.Locale;
 final class NativePerfDialog {
     private static final int MAX_RECORDS = 400;
     private static final int MAX_SNAPSHOT_LENGTH = 256 * 1024;
-    private static final int BG = 0xFF0B1016;
-    private static final int SURFACE = 0xFF141D26;
-    private static final int TEXT = 0xFFF1F5F7;
-    private static final int MUTED = 0xFFB3C0CC;
-    private static final int ACCENT = 0xFF70E9B2;
-    private static final int LINE = 0xFF283541;
+    /* The palette is in res/values/colors.xml (native_perf_*): a colour written here cannot follow
+       the theme and cannot be changed in one place. */
+    private final int BG;
+    private final int SURFACE;
+    private final int TEXT;
+    private final int MUTED;
+    private final int ACCENT;
+    private final int LINE;
+    private final int MASK;
+    private final int RIPPLE;
     private static WeakReference<Dialog> active = new WeakReference<>(null);
 
     private final Activity owner;
@@ -55,6 +59,14 @@ final class NativePerfDialog {
         // This surface stays dark even when the rest of the app follows a light system theme.
         dialog = new Dialog(owner, android.R.style.Theme_DeviceDefault_NoActionBar);
         dialog.setOwnerActivity(owner);
+        BG = owner.getColor(R.color.native_perf_bg);
+        SURFACE = owner.getColor(R.color.native_perf_surface);
+        TEXT = owner.getColor(R.color.native_perf_text);
+        MUTED = owner.getColor(R.color.native_perf_muted);
+        ACCENT = owner.getColor(R.color.native_perf_accent);
+        LINE = owner.getColor(R.color.native_perf_line);
+        MASK = owner.getColor(R.color.native_perf_mask);
+        RIPPLE = owner.getColor(R.color.native_perf_ripple);
         Locale locale = owner.getResources().getConfiguration().getLocales().get(0);
         number = NumberFormat.getNumberInstance(locale);
         number.setGroupingUsed(false);
@@ -123,9 +135,9 @@ final class NativePerfDialog {
         close.setMinHeight(dp(48));
         close.setPaddingRelative(dp(12), 0, dp(12), 0);
         GradientDrawable mask = new GradientDrawable();
-        mask.setColor(0xFFFFFFFF);
+        mask.setColor(MASK);
         mask.setCornerRadius(dp(10));
-        close.setBackground(new RippleDrawable(ColorStateList.valueOf(0x2670E9B2), null, mask));
+        close.setBackground(new RippleDrawable(ColorStateList.valueOf(RIPPLE), null, mask));
         close.setOnClickListener(v -> dialog.dismiss());
         header.addView(close, new LinearLayout.LayoutParams(-2, -2));
         page.addView(header, new LinearLayout.LayoutParams(-1, -2));
@@ -201,7 +213,8 @@ final class NativePerfDialog {
         TextView view = new TextView(dialog.getContext());
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(Typeface.DEFAULT_BOLD);
+        /* the weight, not the family: the family still comes from the theme the screen is drawn in */
+        if (bold) view.setTypeface(view.getTypeface(), Typeface.BOLD);
         return view;
     }
 

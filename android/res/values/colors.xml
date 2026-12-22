@@ -8,4 +8,15 @@
     <color name="native_accent">#FF03CF78</color>
     <!-- the ink that sits on that green: the letter in an avatar disc -->
     <color name="native_on_accent">#FF06231A</color>
+
+    <!-- OURS: the measurements screen keeps its own dark palette on purpose (a measuring surface,
+         not a themed page), so its colours live here instead of being spelled out in Java. -->
+    <color name="native_perf_bg">#FF0B1016</color>
+    <color name="native_perf_surface">#FF141D26</color>
+    <color name="native_perf_text">#FFF1F5F7</color>
+    <color name="native_perf_muted">#FFB3C0CC</color>
+    <color name="native_perf_accent">#FF70E9B2</color>
+    <color name="native_perf_line">#FF283541</color>
+    <color name="native_perf_mask">#FFFFFFFF</color>
+    <color name="native_perf_ripple">#2670E9B2</color>
 </resources>
