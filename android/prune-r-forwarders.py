@@ -8,6 +8,31 @@ import os, re, sys, glob
 
 RES_DIRS = ['ported-res', 'res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
+
+def res_dirs():
+    """The res dirs the build actually merges, read from app/build.gradle.
+
+    A hardcoded list drifts the moment a layer is wired: the guard then counts definitions in a folder
+    the resource merger never sees, says zero, and the build stops at mergeReleaseResources. Reading
+    the same line the build reads is the only way the two cannot disagree.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    gradle = os.path.join(here, 'app', 'build.gradle')
+    try:
+        text = open(gradle, encoding='utf-8').read()
+    except OSError:
+        return RES_DIRS
+    for line in text.splitlines():
+        if 'res.srcDirs' not in line:
+            continue
+        found = []
+        for raw in re.findall(r"'\.\./([^']+)'", line):
+            if os.path.isdir(os.path.join(here, raw)) and raw not in found:
+                found.append(raw)
+        if found:
+            return found
+    return RES_DIRS
+
 FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
               'mipmap', 'font', 'color', 'interpolator', 'transition')
 
@@ -15,8 +40,9 @@ names = set()
 files = {}
 ids = set()
 styleables = set()
+colors = set()
 arrays = set()
-for base in RES_DIRS:
+for base in res_dirs():
     if not os.path.isdir(base):
         continue
     for dp, _, fns in os.walk(base):
@@ -33,12 +59,16 @@ for base in RES_DIRS:
                     txt = open(os.path.join(dp, fn), encoding='utf-8', errors='ignore').read()
                 except OSError:
                     continue
+                for m in re.finditer(r'<color\s+name="([^"]+)"', txt):
+                    colors.add(m.group(1))
                 for m in re.finditer(r'name="([^"]+)"', txt):
                     names.add(m.group(1))
                 for m in re.finditer(r'@\+id/([A-Za-z0-9_]+)', txt):
                     ids.add(m.group(1))
                 for m in re.finditer(r'<(?:string-array|integer-array|array)\s+name="([^"]+)"', txt):
                     arrays.add(m.group(1))
+                for sm in re.finditer(r'<declare-styleable\s+name="([^"]+)"', txt):
+                    styleables.add(sm.group(1))
                 for blk in re.finditer(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', txt, re.S):
                     for am in re.finditer(r'<attr\s+name="([^"]+)"', blk.group(2)):
                         styleables.add(blk.group(1) + '_' + am.group(1))
@@ -55,6 +85,8 @@ def exists(kind, name):
     """
     if kind == 'id':
         return name in ids or name in names
+    if kind == 'color':
+        return name in colors or name in files.get('color', set())
     if kind in files:
         return name in files[kind]
     if kind == 'styleable':

@@ -129,6 +129,14 @@ object R {
         val waveformUnplayedBarsColor = com.devicehealth.app.R.attr.waveformUnplayedBarsColor
     }
     object color {
+        val storage_color_audio = com.devicehealth.app.R.color.storage_color_audio
+        val storage_color_empty = com.devicehealth.app.R.color.storage_color_empty
+        val storage_color_files = com.devicehealth.app.R.color.storage_color_files
+        val storage_color_messages = com.devicehealth.app.R.color.storage_color_messages
+        val storage_color_other = com.devicehealth.app.R.color.storage_color_other
+        val storage_color_photos = com.devicehealth.app.R.color.storage_color_photos
+        val storage_color_stickers = com.devicehealth.app.R.color.storage_color_stickers
+        val storage_color_videos = com.devicehealth.app.R.color.storage_color_videos
     }
     object dimen {
         val avatar_picker_image_width = com.devicehealth.app.R.dimen.avatar_picker_image_width

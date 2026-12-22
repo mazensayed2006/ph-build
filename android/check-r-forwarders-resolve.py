@@ -10,6 +10,31 @@ import os, re, sys
 
 RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
+
+def res_dirs():
+    """The res dirs the build actually merges, read from app/build.gradle.
+
+    A hardcoded list drifts the moment a layer is wired: the guard then counts definitions in a folder
+    the resource merger never sees, says zero, and the build stops at mergeReleaseResources. Reading
+    the same line the build reads is the only way the two cannot disagree.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    gradle = os.path.join(here, 'app', 'build.gradle')
+    try:
+        text = open(gradle, encoding='utf-8').read()
+    except OSError:
+        return RES_DIRS
+    for line in text.splitlines():
+        if 'res.srcDirs' not in line:
+            continue
+        found = []
+        for raw in re.findall(r"'\.\./([^']+)'", line):
+            if os.path.isdir(os.path.join(here, raw)) and raw not in found:
+                found.append(raw)
+        if found:
+            return found
+    return RES_DIRS
+
 FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
               'mipmap', 'font', 'interpolator', 'transition', 'color')
 VALUE_TYPES = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
@@ -26,7 +51,7 @@ id_use_re = re.compile(r'@\+id/(\w+)')
 # the navigation plugin generates R.id.action_* from the graphs at build time, so they are never in res
 GENERATED_PREFIXES = ('action_',)
 
-for base in RES_DIRS:
+for base in res_dirs():
     if not os.path.isdir(base):
         continue
     for dp, _, fns in os.walk(base):

@@ -117,6 +117,18 @@ object R {
         val waveformUnplayedBarsColor = com.devicehealth.app.R.attr.waveformUnplayedBarsColor
     }
     object color {
+        val core_grey_95 = com.devicehealth.app.R.color.core_grey_95
+        val core_white = com.devicehealth.app.R.color.core_white
+        val signal_accent_primary = com.devicehealth.app.R.color.signal_accent_primary
+        val signal_colorOnCustom = com.devicehealth.app.R.color.signal_colorOnCustom
+        val signal_colorOnPrimaryContainer = com.devicehealth.app.R.color.signal_colorOnPrimaryContainer
+        val signal_colorOnSurface = com.devicehealth.app.R.color.signal_colorOnSurface
+        val signal_colorOnSurfaceVariant = com.devicehealth.app.R.color.signal_colorOnSurfaceVariant
+        val signal_colorOnSurfaceVariant1 = com.devicehealth.app.R.color.signal_colorOnSurfaceVariant1
+        val signal_colorOutline_38 = com.devicehealth.app.R.color.signal_colorOutline_38
+        val signal_colorSurfaceVariant = com.devicehealth.app.R.color.signal_colorSurfaceVariant
+        val signal_light_colorOnPrimary = com.devicehealth.app.R.color.signal_light_colorOnPrimary
+        val signal_light_colorPrimary = com.devicehealth.app.R.color.signal_light_colorPrimary
     }
     object dimen {
         val avatar_picker_image_width = com.devicehealth.app.R.dimen.avatar_picker_image_width

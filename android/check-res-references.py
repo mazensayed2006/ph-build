@@ -14,6 +14,31 @@ import os, re, sys
 SRC = """java store-port-next glide-port net-port appsettings-port archive-port attachments-port audio-port avatar-port backup-port badges-port bubble-port camera-port core-network-port core-util-jvm-port core-util-port database-model-port database-port dependencies-port donations-port editor-port emoji-port groups-port jobmanager-port jobs-port keyvalue-port migrations-port mms-port network-port notifications-port payments-port providers-port recipients-port registration-port remote-config-port settings-port share-port stories-port mediakeyboard-port uicomponents-port passwordmanager-port conversation-port contacts-port paging-port fills-port stickers-media-port singles-port recipients-ui-port signal-service-port storage-port store-port tail-port ui-port util-port video-port video-transcode-port viewer-port""".split()
 RES_DIRS = ['res', 'ported-res', 'avatar-res', 'bubble-res', 'donations-res', 'emoji-res',
             'share-res', 'stories-res', 'mediakeyboard-res', 'passwordmanager-res']
+
+def res_dirs():
+    """The res dirs the build actually merges, read from app/build.gradle.
+
+    A hardcoded list drifts the moment a layer is wired: the guard then counts definitions in a folder
+    the resource merger never sees, says zero, and the build stops at mergeReleaseResources. Reading
+    the same line the build reads is the only way the two cannot disagree.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    gradle = os.path.join(here, 'app', 'build.gradle')
+    try:
+        text = open(gradle, encoding='utf-8').read()
+    except OSError:
+        return RES_DIRS
+    for line in text.splitlines():
+        if 'res.srcDirs' not in line:
+            continue
+        found = []
+        for raw in re.findall(r"'\.\./([^']+)'", line):
+            if os.path.isdir(os.path.join(here, raw)) and raw not in found:
+                found.append(raw)
+        if found:
+            return found
+    return RES_DIRS
+
 FILE_TYPES = ('drawable', 'layout', 'anim', 'animator', 'menu', 'navigation', 'raw', 'xml',
               'mipmap', 'font', 'interpolator', 'transition', 'color')
 VALUE_TAGS = {'string': ('string',), 'plurals': ('plurals',), 'color': ('color',),
@@ -26,6 +51,48 @@ defined = {t: set() for t in list(FILE_TYPES) + list(VALUE_TAGS) + ['id', 'attr'
 name_re = re.compile(r'<(string-array|integer-array|array|plurals|string|color|dimen|style|integer|bool|item|attr)\b[^>]*\bname="([^"]+)"')
 styleable_re = re.compile(r'<declare-styleable\b[^>]*\bname="([^"]+)"')
 id_use_re = re.compile(r'@\+id/(\w+)')
+
+BRIDGES = {
+    'org.thoughtcrime.securesms': 'glue/org/thoughtcrime/securesms/R.kt',
+    'org.signal.core.ui': 'glue/org/signal/core/ui/R.kt',
+    'org.signal.appsettings': 'glue/org/signal/appsettings/R.kt',
+    'org.signal.mediakeyboard': 'glue/org/signal/mediakeyboard/R.kt',
+    'org.signal.mediasend': 'glue/org/signal/mediasend/R.kt',
+    'org.signal.mediaviewer': 'glue/org/signal/mediaviewer/R.kt',
+    'org.signal.registration': 'glue/org/signal/registration/R.kt',
+    'org.signal.signallogin': 'glue/org/signal/signallogin/R.kt',
+}
+IMPORT_R = re.compile(r'^\s*import\s+([\w.]+)\.R(?:\s+as\s+(\w+))?\s*;?\s*$', re.M)
+PKG = re.compile(r'^\s*package\s+([\w.]+)', re.M)
+VAL = re.compile(r'^\s*val\s+([A-Za-z0-9_]+)\s*=', re.M)
+
+_forwarders = {}
+
+
+def forwarders(path):
+    """The names a bridge file forwards, or None when it is not a bridge."""
+    if path not in _forwarders:
+        try:
+            _forwarders[path] = set(VAL.findall(open(path, encoding='utf-8').read()))
+        except OSError:
+            _forwarders[path] = set()
+    return _forwarders[path]
+
+
+def bridge_of(text):
+    """Which glue bridge this file's `R` resolves to, or None when it is another library's R."""
+    m = IMPORT_R.search(text)
+    if m and m.group(1) in BRIDGES:
+        return BRIDGES[m.group(1)]
+    pkg_m = PKG.search(text)
+    if not pkg_m:
+        return None
+    pkg = pkg_m.group(1)
+    hit = next((b for b in sorted(BRIDGES, key=len, reverse=True)
+                if pkg == b or pkg.startswith(b + '.')), None)
+    return BRIDGES[hit] if hit else None
+
+use_re = re.compile(r'@\+id/(\w+)')
 sty_block_re = re.compile(r'<declare-styleable\s+name="([^"]+)"[^>]*>(.*?)</declare-styleable>', re.S)
 sty_attr_re = re.compile(r'<attr\s+name="([^"]+)"')
 def strip_comments(text):
@@ -51,7 +118,7 @@ def strip_comments(text):
 
 use_re = re.compile(r'@\+id/(\w+)')
 
-for base in RES_DIRS:
+for base in res_dirs():
     if not os.path.isdir(base):
         continue
     for dp, _, fns in os.walk(base):
@@ -96,12 +163,18 @@ for base in SRC:
                 text = open(path, encoding='utf-8', errors='ignore').read()
             except OSError:
                 continue
+            bridge = bridge_of(text)
             for lineno, line in enumerate(strip_comments(text).splitlines(), 1):
                 if 'com.devicehealth.app.R' in line or line.lstrip().startswith('import'):
                     continue
                 for vtype, name in use_re.findall(line):
                     pool = defined.get(vtype)
                     if pool is None or name.startswith(GENERATED):
+                        continue
+                    # the use site compiles only if the bridge forwards the name; a name with a
+                    # resource but no forwarder is still an unresolved reference in the code
+                    if bridge is not None and name not in forwarders(bridge):
+                        bad.append((vtype, name, path, lineno))
                         continue
                     if vtype == 'style' and name.replace('_', '.') in pool:
                         continue
