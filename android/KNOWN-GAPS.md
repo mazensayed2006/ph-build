@@ -62,3 +62,16 @@ where nobody wrote.
 - **Where the registration error sits.** It is its own red line now, not a grey footnote, but it
   still sits under the buttons at the bottom of the card. It belongs above them, next to what the
   person just pressed. Recorded here so it is not lost; not moved yet.
+
+## Made here because the reference has nothing
+
+Six names the ported layouts and themes use, and the reference app has no such resource at all. They
+are defined in `ported-res/values/ported_gaps_names.xml` and `ported_gaps_colors.xml` in the theme's
+own family, not as random values:
+
+- `color/blue`, `color/conversation_list_selected_color`, `color/conversation_scroll_to_bottom_foreground_color`,
+  `color/media_overview_toolbar_foreground`, `color/signal_colorOnWarning`, `color/signal_transparent_60`
+- `style/Signal.Widget.Button.Small.Primary` (a Material3 button at 32dp with 14sp text)
+- `drawable/ic_video_light` aliases `@drawable/ic_video`, the same camera mark this app already ships
+
+If the reference grows real versions of these, take theirs and drop these lines.

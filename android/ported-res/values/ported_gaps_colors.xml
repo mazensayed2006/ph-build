@@ -7,5 +7,5 @@
      the same colour the reference uses, without touching bubble-res. -->
 <resources>
     <color name="colorPrimary">@color/core_ultramarine</color>
-    <color name="colorPrimaryDark">@color/core_ultramarine</color>
+    <color name="background_secondary">@color/core_ultramarine</color>
 </resources>
