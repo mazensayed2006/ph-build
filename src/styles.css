@@ -105,6 +105,8 @@ html[data-skin="funtouch"] .card,html[data-skin="funtouch"] .battcard,html[data-
 .btn.primary{background:var(--acc);color:#fff}
 .btn.ghost{background:var(--card);color:var(--txt);box-shadow:var(--shadow);border:var(--hair) solid var(--outline)}
 .btn.danger{color:var(--red)}
+/* the one button that takes something away is filled, so it never reads like the safe one */
+.btn.dangerfill{background:var(--red);color:#fff;border-color:transparent}
 .btn:active{opacity:.85}
 .fineprint{text-align:center;color:var(--muted2);font-size:12px;margin:2px 0 0}
 
@@ -1489,6 +1491,9 @@ html[data-theme="dark"] #scrDash{
   font-family:inherit;font-size:16px;color:var(--m3-on-surface);text-align:start;cursor:pointer;
   position:relative;line-height:1.35}
 .drow:active{background:var(--m3-surface-variant)}
+/* an information row is not a button: no ripple, no hand, nothing to press */
+.drow.static{cursor:default}
+.drow.static:active{background:none}
 .drow + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
   background:var(--m3-surface-variant)}
 .dpeer + .drow::before{content:'';position:absolute;top:0;inset-inline:16px;height:1.5px;
@@ -1496,6 +1501,7 @@ html[data-theme="dark"] #scrDash{
 .drow.tall{align-items:flex-start}
 .dic{width:24px;height:24px;flex:none;color:var(--m3-on-variant);display:grid;place-items:center;margin-top:1px}
 .di{width:24px;height:24px;display:block;fill:currentColor}
+.di[fill="none"]{fill:none}   /* the outlined drawables keep their stroke, never a filled blob */
 .dlab{flex:1;min-width:0}
 .dlab small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px;line-height:1.4}
 .dval{font-size:14px;color:var(--m3-on-variant);white-space:nowrap;overflow:hidden;
@@ -1511,39 +1517,6 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
 .dpeer-txt small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px}
 .dnote{margin:0;padding:10px 16px 0;font-size:14px;line-height:1.55;color:var(--m3-on-variant)}
 .drow.danger .dlab,.drow.danger .dic{color:var(--m3-error)}
-
-/* ---------- peer profile, after their conversation settings ----------
-   Their screen is a Material 3 list: a centred header, a row of round actions, then full-width
-   rows with a 24dp icon at the start and 16dp of padding. No cards, no rounded containers, no
-   gaps between rows - the separation is a divider where they put one and nothing where they did
-   not. The type is the system font, as theirs is: the rounded face this app used before was ours,
-   not theirs. */
-.sigbar{display:flex;align-items:center;gap:4px;height:56px;padding:0 4px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:6}
-.sigback{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:var(--txt);border-radius:50%}
-.sigback:active{background:var(--acc-soft)}
-.sigtitle{flex:1;text-align:center;font-size:20px;font-weight:500;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sigspacer{width:48px}
-.sigwrap{padding:0 0 24px}
-.sighead{display:flex;flex-direction:column;align-items:center;padding:28px 24px 18px}
-.sigav{width:112px;height:112px;border-radius:50%;display:grid;place-items:center;font-size:44px;font-weight:500;color:#fff;background:#5B6B7F;overflow:hidden}
-.sigav.hasimg{background:none;padding:0}
-.signame{margin-top:14px;font-size:22px;font-weight:500;color:var(--txt);text-align:center;line-height:28px}
-.sigsub{margin-top:4px;font-size:14px;color:var(--muted);text-align:center}
-.sigsub.onl{color:var(--acc)}
-.sigacts{display:flex;justify-content:center;gap:28px;padding:2px 24px 18px}
-.sigact{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:var(--txt);font-size:12px}
-.sigactbtn{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--acc-soft);color:var(--acc)}
-.sigact:active .sigactbtn{filter:brightness(.94)}
-.sigact.on .sigactbtn{background:var(--acc);color:#fff}
-.sigdiv{height:1px;background:var(--line);margin:0}
-.sigrow{display:flex;align-items:center;gap:16px;width:100%;min-height:56px;padding:8px 16px;background:none;border:0;color:var(--txt);text-align:start;font-size:16px}
-.sigrow:active{background:var(--acc-soft)}
-.sigrowicon{display:grid;place-items:center;width:24px;height:24px;color:var(--muted);flex:none}
-.sigrowtext{flex:1;line-height:24px}
-.sigrowval{font-size:14px;font-weight:400;color:var(--muted);max-width:52%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sigsection{padding:20px 16px 8px;font-size:14px;font-weight:500;color:var(--acc)}
-
-/* ============ CHAT APPEARANCE: their screen ============
    The metrics are theirs: a 56dp bar, the preview with two bubbles, a 2dp divider, then four
    columns of 68dp circles with 24dp above and 72dp below. */
 .ccbar{display:flex;align-items:center;gap:2px;height:56px;padding:0 4px;position:sticky;top:0;z-index:6;background:var(--sg-surface);border-bottom:1px solid var(--line)}
@@ -1594,3 +1567,16 @@ html[data-theme="dark"] .ccbar{background:var(--sg-surface2)}
 .wcell{aspect-ratio:3/4;margin:0 8px 16px;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;cursor:pointer;display:block}
 .wcell i{display:block;width:100%;height:100%;border-radius:12px}
 .wcell.on{box-shadow:0 0 0 3px var(--sg-primary)}
+=======
+.dusage{margin-top:24px}
+.dusage-bar{display:block;height:4px;border-radius:2px;background:var(--m3-surface-variant);margin-top:9px;overflow:hidden}
+.dusage-bar[hidden]{display:none}
+.dusage-fill{display:block;height:100%;width:0;border-radius:2px;background:var(--m3-primary);transition:width .3s}
+.dusage-fill.hi{background:var(--m3-error)}
+
+/* the dashboard's own two sheets: a code read out over the phone, and the 24 words written down */
+.dcode{font-family:var(--mono, monospace);font-size:28px;font-weight:600;letter-spacing:.16em;text-align:center;
+  padding:20px 12px 6px;color:var(--m3-on-surface);direction:ltr;unicode-bidi:isolate}
+.dcodenote{display:block;padding:6px 18px 14px;font-size:13px;line-height:1.5;color:var(--m3-on-variant)}
+.dwords{columns:2;column-gap:18px;margin:0;padding:14px 18px 4px;font-size:15px;line-height:1.7;color:var(--m3-on-surface)}
+.dwords li{padding-inline-start:2px;break-inside:avoid}

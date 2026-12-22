@@ -427,10 +427,12 @@ async function currentUser(req, env){
 async function sessionUser(env, t){
   if(!t) return null;
   const row = await db(env).prepare(
-    'SELECT s.expires_at, u.id, u.username, u.display_name, u.app_seen, u.svc_seen, u.alarm_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+    'SELECT s.expires_at, s.created_at, u.id, u.username, u.display_name, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
   if(row){
     if(Number(row.expires_at) < Date.now()) return null;
+    /* a session opened before the moment the owner revoked this device is over */
+    if(Number(row.sess_after || 0) > Number(row.created_at || 0)) return null;
     return {id: row.id, username: row.username, displayName: row.display_name, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
   }
   /* the row lives in the database, the proof lives in the token: a deployment that has never
@@ -438,9 +440,12 @@ async function sessionUser(env, t){
   const claim = await sessionClaim(env, t);
   if(!claim) return null;
   const u = await db(env).prepare(
-    'SELECT id, username, display_name, app_seen, svc_seen, alarm_seen FROM users WHERE id = ?'
+    'SELECT id, username, display_name, app_seen, svc_seen, alarm_seen, sess_after FROM users WHERE id = ?'
   ).bind(claim.uid).first();
   if(!u) return null;
+  /* the token is signed, so deleting the row cannot stop it: the moment of the revoke can, and
+     a token issued before it does not come back */
+  if(Number(u.sess_after || 0) > Number(claim.iat || 0)) return null;
   try {
     await db(env).prepare('INSERT OR IGNORE INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
       .bind(t, u.id, Date.now(), claim.exp).run();
@@ -460,7 +465,7 @@ async function sessionMacKey(env){
 }
 async function sessionToken(env, userId){
   const exp = Date.now() + SESS_DAYS * 86400000;
-  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp})));
+  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp, i: Date.now()})));
   const k = await sessionMacKey(env);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(body)));
   return body + '.' + b64urlEncode(sig);
@@ -476,7 +481,7 @@ async function sessionClaim(env, token){
     if(!ok) return null;
     const p = JSON.parse(new TextDecoder().decode(b64urlDecode(body)));
     if(!(Number(p.e) > Date.now())) return null;
-    return {uid: Number(p.u), exp: Number(p.e)};
+    return {uid: Number(p.u), exp: Number(p.e), iat: Number(p.i) || 0};
   } catch(e){ return null; }
 }
 async function makeSession(env, userId){
@@ -884,16 +889,24 @@ function ensureSchema(env){
     'ALTER TABLE messages ADD COLUMN trim_end INTEGER',
     'ALTER TABLE messages ADD COLUMN muted INTEGER',
     'ALTER TABLE users ADD COLUMN hash_v INTEGER',
+    /* revoke and a password change have to kill a token that is signed rather than looked up */
+    'ALTER TABLE users ADD COLUMN sess_after INTEGER',
     /* the daily ledger: one row a day, written once a minute by each isolate */
     'CREATE TABLE IF NOT EXISTS usage_day (day INTEGER PRIMARY KEY, req INTEGER NOT NULL DEFAULT 0, stmt INTEGER NOT NULL DEFAULT 0, a70 INTEGER NOT NULL DEFAULT 0, a90 INTEGER NOT NULL DEFAULT 0, updated_at INTEGER)',
     /* indexes for the filters that run on every poll: the date jump and the purge walk
        created_at, and the push list is read by user on every message */
     'CREATE INDEX IF NOT EXISTS idx_msg_created ON messages (created_at)',
     'CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs (user_id)',
-    'CREATE INDEX IF NOT EXISTS idx_sess_exp ON sessions (expires_at)'
+    'CREATE INDEX IF NOT EXISTS idx_sess_exp ON sessions (expires_at)',
+    /* the dashboard's own fact: whether a device still has the right to read */
+    'ALTER TABLE users ADD COLUMN needs_provision INTEGER',
+    'CREATE TABLE IF NOT EXISTS devices (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device_id TEXT NOT NULL, first_seen INTEGER, last_seen INTEGER, revoked_at INTEGER, provisioned_at INTEGER)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_dev_one ON devices (user_id, device_id)',
+    'CREATE TABLE IF NOT EXISTS passkeys (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, spki TEXT NOT NULL, created_at INTEGER NOT NULL, last_used INTEGER)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_pk_user ON passkeys (user_id)'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '12') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '14') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -902,7 +915,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '12'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '14'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1190,6 +1203,116 @@ async function removedSince(env, meId, t){
 }
 
 /* ---------- API ---------- */
+
+/* ---------- what the owner dashboard writes ----------
+ *
+ * Five small pieces, and every one of them is the server's answer, not the screen's:
+ *
+ *   provision  an 8-character code, valid an hour, once, so the other phone can come back
+ *   revoke     the other device stops reading: its sessions are deleted and the account is held
+ *              at the door until the owner hands over a code. Hiding the phone's own screens
+ *              would be a picture of a revocation; this is one.
+ *   passkey    a P-256 key that lives on the owner's phone. The server keeps the public half and
+ *              answers a challenge only once, so the key can bring the account back.
+ *   recovery   the 24 words on paper. The words never come here: the server keeps a salted hash
+ *              of them, so the code can be checked and cannot be swapped without the old one.
+ *   usage      today's requests against the plan's allowance, counted here and nowhere else.
+ *
+ * No code, password or word from this file ever reaches a log line or an error message.
+ */
+
+/* these two records are small and are not media: they go straight to the key-value store, not
+   through the bucket routing the pictures and voice notes use */
+async function phKvGet(env, key){ try { return await env.MEDIA.get(key); } catch(e){ return null; } }
+async function phKvPut(env, key, v){ try { await env.MEDIA.put(key, String(v)); } catch(e){} }
+async function phKvDel(env, key){ try { await env.MEDIA.delete(key); } catch(e){} }
+
+const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
+const PROV_TTL = 60 * 60 * 1000;
+const PROV_LEN = 8;
+
+function provCode(){
+  const u = crypto.getRandomValues(new Uint8Array(PROV_LEN));
+  let out = '';
+  for(let i = 0; i < PROV_LEN; i++) out += PROV_ALPHABET[u[i] % PROV_ALPHABET.length];
+  return out;
+}
+function provKey(userId){ return 'prov/' + userId; }
+function provNorm(v){ return String(v == null ? '' : v).toUpperCase().replace(/[^0-9A-Z]/g, ''); }
+async function provIssue(env, userId){
+  const code = provCode();
+  const exp = Date.now() + PROV_TTL;
+  await phKvPut(env, provKey(userId), JSON.stringify({h: await sha256hex('prov:' + code), exp: exp}));
+  return {code: code, expiresAt: exp};
+}
+/* one use: the record is deleted the moment it is accepted, so a second try with the same code
+   is refused even inside the hour */
+async function provTake(env, userId, code){
+  const given = provNorm(code);
+  if(given.length !== PROV_LEN) return false;
+  const raw = await phKvGet(env, provKey(userId));
+  if(!raw) return false;
+  let rec = null; try { rec = JSON.parse(raw); } catch(e){ return false; }
+  if(!rec || Number(rec.exp) < Date.now()) return false;
+  if(!eq(await sha256hex('prov:' + given), String(rec.h))) return false;
+  await phKvDel(env, provKey(userId));
+  return true;
+}
+async function provDrop(env, userId){
+  await phKvDel(env, provKey(userId));
+}
+
+/* a device is a name the phone keeps for itself; the account row is what decides whether it may
+   still read. Two phones, two rows. */
+function devNorm(v){ return String(v || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64); }
+async function devTouch(env, userId, deviceId){
+  const d = devNorm(deviceId);
+  if(!d) return null;
+  const now = Date.now();
+  const row = await db(env).prepare('SELECT id, revoked_at FROM devices WHERE user_id = ? AND device_id = ?').bind(userId, d).first();
+  if(!row){
+    await db(env).prepare('INSERT INTO devices (user_id, device_id, first_seen, last_seen) VALUES (?,?,?,?)').bind(userId, d, now, now).run();
+    return {device: d, revoked: false};
+  }
+  await db(env).prepare('UPDATE devices SET last_seen = ? WHERE id = ?').bind(now, row.id).run();
+  return {device: d, revoked: !!Number(row.revoked_at || 0)};
+}
+async function devAllow(env, userId, deviceId){
+  const d = devNorm(deviceId);
+  if(!d) return;
+  await db(env).prepare('UPDATE devices SET revoked_at = NULL, provisioned_at = ? WHERE user_id = ? AND device_id = ?').bind(Date.now(), userId, d).run();
+}
+/* the door itself: an account held at the door, or a device that was revoked, needs a code from
+   the owner's phone before it gets a session. Returns null when the door opens. */
+async function devGate(env, userId, deviceId, code){
+  const flags = await db(env).prepare('SELECT needs_provision FROM users WHERE id = ?').bind(userId).first();
+  const held = !!(flags && Number(flags.needs_provision) === 1);
+  const dev = await devTouch(env, userId, deviceId);
+  if(!held && !(dev && dev.revoked)) return null;
+  const okCode = code ? await provTake(env, userId, code) : false;
+  if(!okCode) return 'provision';
+  await db(env).prepare('UPDATE users SET needs_provision = 0 WHERE id = ?').bind(userId).run();
+  if(dev && dev.device) await devAllow(env, userId, dev.device);
+  /* the phone that just came back starts clean: every older session of that account is gone */
+  await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  return null;
+}
+
+/* a passkey here is a P-256 key pair: the phone keeps the private half, this file keeps the public
+   half and a challenge that is good once. It is the same shape a platform passkey has, without a
+   platform that can hold it. */
+function pkBytes(b64){
+  try { return Uint8Array.from(atob(String(b64 || '')), c => c.charCodeAt(0)); } catch(e){ return null; }
+}
+async function pkVerify(spkiB64, sigB64, data){
+  try {
+    const spki = pkBytes(spkiB64), sig = pkBytes(sigB64);
+    if(!spki || !sig || spki.length < 40 || sig.length < 60) return false;
+    const key = await crypto.subtle.importKey('spki', spki, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+    return await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, key, sig, enc.encode(data));
+  } catch(e){ return false; }
+}
+
 async function api(req, env, url, ctx){
   const p = url.pathname;
   const m = req.method;
@@ -1340,7 +1463,6 @@ async function api(req, env, url, ctx){
               alt: String(env.STANDBY_URL || ''), max: accountCap(env)});
   }
 
-  /* every api call is safe to serve only once the columns and indexes exist */
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);
 
   if(p === '/api/push/key' && m === 'GET') return j({key: env.VAPID_PUBLIC});
@@ -1376,6 +1498,7 @@ async function api(req, env, url, ctx){
         .bind(username, displayName, salt, hash, Date.now(), KDF_VER).run();
     } catch(e){ return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409); }
     const id = res.meta.last_row_id;
+    try { await devTouch(env, id, b.deviceId); } catch(e){}
     const token = await makeSession(env, id);
     /* the answer carries the owner flag the same way /api/me does: a screen that hangs off it was
        hidden for a whole launch after a sign-up, because the flag only arrived on the next read */
@@ -1398,6 +1521,8 @@ async function api(req, env, url, ctx){
     if(!row) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
     if(!(await passVerify(env, password, row))) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
     if(Number(row.hash_v) < KDF_VER) await passUpgrade(env, row.id, password);
+    const gate = await devGate(env, row.id, b.deviceId, b.code);
+    if(gate === 'provision') return j({error: 'الجهاز ده مسحوب. محتاج كود من المالك عشان يرجع', code: 'provision', needsCode: true}, 403);
     const token = await makeSession(env, row.id);
     return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name, isOwner: await isOwner(env, row)}});
   }
@@ -1450,9 +1575,10 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'تغيير اسم المستخدم من حساب المالك فقط'}, 403);
     const b = await req.json().catch(() => ({}));
-    const row = await db(env).prepare('SELECT username, salt, hash FROM users WHERE id = ?').bind(me.id).first();
-    const cur = await hashPass(env, String(b.current || ''), row.salt);
-    if(!eq(cur, row.hash)) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
+    const row = await db(env).prepare('SELECT username, salt, hash, hash_v FROM users WHERE id = ?').bind(me.id).first();
+    /* passVerify, not a plain hash: a row that still carries the legacy hash has to verify the
+       same way every other password check does */
+    if(!(await passVerify(env, String(b.current || ''), row))) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
     const uname = String(b.username || '').trim().toLowerCase();
     if(!/^[a-z0-9_.-]{3,24}$/.test(uname)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
     if(await nameTaken(env, uname, me.id)) return j({error: 'الاسم مستخدم بالفعل'}, 409);
@@ -1500,12 +1626,95 @@ async function api(req, env, url, ctx){
       const salt = rndHex(16);
       const hash = await pbkdf2hex(pw, salt);
       const sealed = await pwSeal(env, pw);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, peer.id).run();
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ?, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, Date.now(), peer.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
       out.password = pw;
       relogin = true;
     }
     return j({ok: true, peer: out, relogin: relogin});
+  }
+
+  /* re-provision: an 8-character code for the other phone. The plain code goes back to the owner's
+     screen once and is kept nowhere - only its hash sits in the store, so a copy of the store
+     cannot be read out as a way in. */
+  if(p === '/api/manage/peer/provision' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+    const peer = await peerRow(env, me.id, 'id');
+    if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
+    const c = await provIssue(env, peer.id);
+    return j({ok: true, code: c.code, length: PROV_LEN, expiresAt: c.expiresAt, ttlSeconds: Math.round(PROV_TTL / 1000)});
+  }
+
+  /* revoke: the other device stops reading now. Its sessions are deleted, the account is held at
+     the door, and any code issued before this moment is dropped so it cannot be replayed. */
+  if(p === '/api/manage/peer/revoke' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
+    const peer = await peerRow(env, me.id, 'id');
+    if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
+    const now = Date.now();
+    await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
+    await db(env).prepare('UPDATE devices SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(now, peer.id).run();
+    await db(env).prepare('UPDATE users SET needs_provision = 1, sess_after = ? WHERE id = ?').bind(now, peer.id).run();
+    await provDrop(env, peer.id);
+    return j({ok: true, revoked: true, at: now});
+  }
+
+  /* the passkey: the public half of a P-256 key that lives on this phone */
+  if(p === '/api/passkey' && (m === 'GET' || m === 'POST' || m === 'DELETE')){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(m === 'GET'){
+      const row = await db(env).prepare('SELECT created_at, last_used FROM passkeys WHERE user_id = ?').bind(me.id).first();
+      return j({enrolled: !!row, createdAt: row ? Number(row.created_at) : null, lastUsed: row ? Number(row.last_used || 0) : null});
+    }
+    if(m === 'DELETE'){
+      await db(env).prepare('DELETE FROM passkeys WHERE user_id = ?').bind(me.id).run();
+      return j({ok: true, enrolled: false});
+    }
+    const b = await req.json().catch(() => ({}));
+    const spki = String(b.spki || '');
+    const raw = pkBytes(spki);
+    if(!raw || raw.length < 40 || raw.length > 200) return j({error: 'مفتاح غير صالح'}, 400);
+    await db(env).prepare('DELETE FROM passkeys WHERE user_id = ?').bind(me.id).run();
+    await db(env).prepare('INSERT INTO passkeys (user_id, spki, created_at) VALUES (?,?,?)').bind(me.id, spki, Date.now()).run();
+    return j({ok: true, enrolled: true});
+  }
+
+  /* a challenge, good once, five minutes. It is handed out before a session exists, because the
+     whole point of the key is to get a session when the password is gone. */
+  if(p === '/api/passkey/challenge' && m === 'POST'){
+    const b = await req.json().catch(() => ({}));
+    const uname = String(b.username || '').trim().toLowerCase();
+    const id = rndHex(16);
+    const challenge = rndHex(32);
+    await phKvPut(env, 'pkch/' + id, JSON.stringify({u: uname, c: challenge, exp: Date.now() + 5 * 60000}));
+    return j({id: id, challenge: challenge, data: 'ph-passkey:' + challenge});
+  }
+
+  if(p === '/api/passkey/login' && m === 'POST'){
+    const b = await req.json().catch(() => ({}));
+    const id = String(b.id || '');
+    const raw = await phKvGet(env, 'pkch/' + id);
+    if(!raw) return j({error: 'الطلب انتهى، جرب تاني'}, 400);
+    let rec = null; try { rec = JSON.parse(raw); } catch(e){ return j({error: 'bad'}, 400); }
+    await phKvDel(env, 'pkch/' + id);
+    if(!rec || Number(rec.exp) < Date.now()) return j({error: 'الطلب انتهى، جرب تاني'}, 400);
+    let row = await db(env).prepare('SELECT id, username, display_name FROM users WHERE username = ?').bind(String(rec.u || '')).first();
+    if(!row){
+      const alt = await aliasOwner(env, String(rec.u || ''));
+      if(alt) row = await db(env).prepare('SELECT id, username, display_name FROM users WHERE id = ?').bind(alt).first();
+    }
+    if(!row) return j({error: 'مفيش passkey على الحساب ده'}, 401);
+    const pk = await db(env).prepare('SELECT spki FROM passkeys WHERE user_id = ?').bind(row.id).first();
+    if(!pk) return j({error: 'مفيش passkey على الحساب ده'}, 401);
+    const okSig = await pkVerify(pk.spki, b.signature, 'ph-passkey:' + rec.c);
+    if(!okSig) return j({error: 'التوقيع مش مطابق'}, 403);
+    await db(env).prepare('UPDATE passkeys SET last_used = ? WHERE user_id = ?').bind(Date.now(), row.id).run();
+    const gate = await devGate(env, row.id, b.deviceId, b.code);
+    if(gate === 'provision') return j({error: 'الجهاز ده مسحوب. محتاج كود من المالك عشان يرجع', code: 'provision', needsCode: true}, 403);
+    const token = await makeSession(env, row.id);
+    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name}});
   }
 
   if(p === '/api/pin/set' && m === 'POST'){

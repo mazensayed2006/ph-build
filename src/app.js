@@ -34,7 +34,7 @@ const LOCALE = EN ? 'en-GB' : 'ar-EG';
 const DICT = {" أنوية": " cores", " جيجا": " GB", " جيجا · متاح ": " GB · free ", " د": " m", " س ": " h ", " ميجابت/ث": " Mbps", "--٪": "--%", "Device Health 1.4.2 — مراجعة صحة الجهاز": "Device Health 1.4.2 — device health review", "آخر فحص: ": "Last scan: ", "آمن": "Secure", "أدخل اسم المستخدم وكلمة المرور": "Enter username and password", "أدخل رقم PIN": "Enter PIN", "أمس": "Yesterday", "أنشئ حساب المزامنة. يُسمح بحسابين فقط على هذا الجهاز.": "Create the sync account. Only two accounts are allowed on this device.", "إخفاء": "Hide", "إدارة الحساب": "Account management", "إدارة حساب الطرف الآخر": "Manage the other account", "إرسال": "Send", "إشعارات عند تغيّر حالة الجهاز": "Alerts when device status changes", "إظهار": "Show", "إعادة الاتصال…": "Reconnecting…", "إعادة ترتيب الذاكرة": "Reordering memory", "إغلاق التطبيقات غير الضرورية": "Closing unnecessary apps", "إلغاء": "Cancel", "إنشاء الحساب": "Create account", "إنشاء حساب جديد": "Create new account", "اتركها فاضية لو مش عايز تغيّرها. لما تحفظ، صاحبك هيخرج ويدخل بالباسورد الجديد.": "Leave it empty to keep it. On save he signs out and back in with the new password.", "استرجاع القفل": "Recover lock", "اسم الطرف الآخر": "Other person's name", "اسم المستخدم": "Username", "اسم المستخدم الجديد": "New username", "اسمك": "Your name", "اكتب اسم المستخدم الجديد": "Enter the new username", "اكتب اسمك": "Enter your name", "اكتب كلمة المرور الأول": "Type the password first", "اكتمل": "Done", "الأمان": "Security", "الإشعارات غير مدعومة على هذا المتصفح": "Notifications are not supported in this browser", "الإصدار": "Version", "الإعدادات": "Settings", "الاسم الظاهر": "Display name", "الاسم الظاهر (اختياري)": "Display name (optional)", "البطارية": "Battery", "التأكيد لا يطابق": "Confirmation does not match", "التحسين التلقائي": "Auto optimisation", "التخزين": "Storage", "التطبيقات": "Apps", "الجهاز سليم": "Device is healthy", "الحالة العامة": "Overall status", "الحد الأقصى 25 ميجا": "Maximum 25 MB", "الحرارة": "Temperature", "الحساب المرتبط": "Linked account", "الحمل ": "Load ", "الذاكرة": "Memory", "الرقم الحالي": "Current PIN", "الرقم السري": "PIN", "الرقم السري (٤-٦ أرقام)": "PIN (4-6 digits)", "الرقم غير صحيح": "Wrong PIN", "الرقم لازم ٤-٦ أرقام": "PIN must be 4-6 digits", "الرقم ماتسجلش صح، جرب تاني": "PIN didn't save correctly, try again", "الشبكة": "Network", "العناية بالجهاز": "Device care", "المزامنة": "Sync", "المساحة مش كافية للصورة": "Not enough space for the image", "المظهر": "Appearance", "المعالج": "Processor", "المكالمات الصوتية هتتضاف في التحديث الجاي": "Voice calls are coming in the next update", "اليوم": "Today", "انتهت الجلسة": "Session expired", "انتهت الجلسة، سجّل الدخول من جديد": "Session expired, sign in again", "تأكيد الرقم": "Confirm PIN", "تأكيد كلمة المرور الجديدة": "Confirm new password", "تحتاج شحن": "Needs charging", "تحديد رقم سري للدردشة": "Set a chat PIN", "تحسين استهلاك البطارية": "Optimising battery use", "تحسين الجهاز": "Optimise device", "تسجيل الخروج": "Sign out", "تسجيل صوتي": "Record voice", "تعذر الاتصال، جرب تاني": "Could not connect, try again", "تعذر قراءة الصورة": "Could not read the image", "تعذّر الإرسال: ": "Send failed: ", "تعذّر الاتصال": "Could not connect", "تعذّر التحميل": "Could not load", "تعذّر الحفظ": "Could not save", "تغيير اسم المستخدم": "Change username", "تغيير الاسم الظاهر": "Change display name", "تغيير رقم قفل الدردشة": "Change chat lock PIN", "تغيير كلمة المرور": "Change password", "تلقائي": "Automatic", "تم": "Done", "تم إلغاء القفل": "Lock removed", "تم إيقاف تنبيهات الجهاز": "Device alerts turned off", "تم الحفظ": "Saved", "تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد": "Saved. He will sign in again with the new password", "تم تحسين الجهاز · تحرير ١٫٢ جيجا من الملفات المؤقتة": "Device optimised · 1.2 GB of cache freed", "تم تغيير اسم المستخدم إلى ": "Username changed to ", "تم تغيير الاسم الظاهر": "Display name changed", "تم تغيير الخلفية": "Wallpaper changed", "تم تغيير كلمة المرور": "Password changed", "تم تفعيل تنبيهات الجهاز": "Device alerts turned on", "تم تفعيل تنبيهات صحة الجهاز": "Device health alerts turned on", "تم تفعيل قفل الدردشة": "Chat lock turned on", "تنبيهات الجهاز": "Device alerts", "تنظيف الملفات المؤقتة يوميًا": "Clean cache daily", "جارٍ الإرسال…": "Sending…", "جارٍ الاتصال…": "Connecting…", "جارٍ الرفع…": "Uploading…", "جارٍ الفحص…": "Checking…", "جارٍ تحسين الجهاز…": "Optimising device…", "جارٍ فحص النظام": "Scanning the system", "جيدة": "Good", "حفظ": "Save", "حفظ كلمة المرور": "Save password", "خلفية الدردشة": "Chat wallpaper", "خيارات": "Options", "داكن": "Dark", "دودل": "Doodle", "ربط الجهاز": "Link device", "رجوع": "Back", "رسالة": "Message", "سجّل الدخول لمزامنة بيانات الجهاز بين أجهزتك.": "Sign in to sync device data across your devices.", "سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.": "Sign in to sync device health data across your devices.", "سليمة": "OK", "شاومي": "Xiaomi", "شبه ممتلئ": "Almost full", "شكل الواجهة": "Look", "شكل الواجهة: ": "Look: ", "صوتية · ": "Voice · ", "صورة": "Image", "ضغط عالٍ": "High pressure", "ضمن المعدل الطبيعي": "Within normal range", "طبيعية": "Normal", "عن التطبيق": "About", "فاتح": "Light", "فحص الجهاز": "Device scan", "فشل إرسال الصوت": "Voice send failed", "فشل الرفع: ": "Upload failed: ", "قاعدة البيانات": "Database", "قفل الجهاز": "Device lock", "قفل الدردشة برقم سري": "Chat lock with a PIN", "قيد الاستخدام": "In use", "قيد الشحن": "Charging", "كاميرا": "Camera", "كلمة المرور": "Password", "كلمة المرور الجديدة (٨ أحرف على الأقل)": "New password (8 characters or more)", "كلمة المرور الجديدة قصيرة": "New password is too short", "كلمة المرور الحالية": "Current password", "كلمة المرور غير صحيحة": "Wrong password", "كلمة مرور الحساب": "Account password", "كلمة مرور جديدة": "New password", "لا أخطاء": "No errors", "لا توجد تهديدات": "No threats", "لا يمكن الوصول للميكروفون": "Cannot access the microphone", "لديّ حساب بالفعل": "I already have an account", "لم يتم العثور على مشاكل": "No problems found", "لم يتم الفحص بعد": "Not scanned yet", "لم يتم تفعيل الإشعارات": "Notifications were not enabled", "لون": "Colour", "م": "M", "مالك": "Owner", "متبقي ": "Left ", "متزامنة مع الجهاز": "Synced with device", "متصل الآن": "Online now", "متصلة": "Connected", "محدّثة": "Up to date", "محمي": "Protected", "مرتفعة": "High", "مرتفعة قليلًا": "Slightly high", "مرفق": "Attach", "مزامنة": "Sync", "مزامنة الجهاز": "Device sync", "مسح الملفات المؤقتة": "Clearing cache", "مفيش تغيير": "Nothing changed", "مقفل": "Locked", "مكالمة صوتية (قريبًا)": "Voice call (soon)", "مكتملة": "Complete", "ملفات النظام": "System files", "ممتازة": "Excellent", "من أصل ": "of ", "منخفضة": "Low", "منذ آخر إعادة تشغيل": "Since last reboot", "مسح الكود": "Scan the code", "ارفع الكود": "Upload the code", "حفظ صورة الكود": "Save the code picture", "التحقق من كود الطرف التاني": "Verify the other person's code", "نسخ": "Copy", "نسيت الرقم؟": "Forgot PIN?", "وقت التشغيل": "Uptime", "يتبع إعداد النظام": "Follows system setting", "يتم تحليل مكونات الجهاز…": "Analysing device components…", "يعمل": "Working", "يكتمل الشحن قريبًا": "Charging almost complete", "يمكنك إيقافها من إعدادات المتصفح": "You can turn it off in browser settings", "٤ أرقام على الأقل": "At least 4 digits", "٪": "%", "الملف الشخصي": "Profile", "لا توجد عناصر": "Nothing here", "ميديا": "Media", "ملفات": "Files", "روابط": "Links", "كتم": "Mute", "إلغاء الكتم": "Unmute", "خدمة المراقبة": "Monitoring service", "محتاجة إذن": "Needs permission", "الرسايل بتوصل والتطبيق مقفول": "Messages arrive while the app is closed", "خدمة الطرف التاني": "Other phone service", "محتاجة ضبط": "Needs setup", "فتح ببصمة الصباع": "Fingerprint unlock", "افتح ببصمة الصباع": "Unlock with fingerprint", "تُحفظ الخلفية على هذا الجهاز فقط.": "Wallpaper is saved on this device only.", "اختر من الصور": "Choose from photos", "أرقام الأمان": "Safety numbers", "رقم الأمان": "Safety number", "النسخة الاحتياطية": "Backup", "المساحة والتخزين": "Storage", "القفز لتاريخ": "Jump to date", "التشفير": "Encryption", "تشفير الرسايل القديمة": "Encrypt old messages", "شكل الدردشة": "Chat appearance", "لون الدردشة": "Chat color", "الخلفية": "Wallpaper", "مفعّل": "On", "مش مفعّل": "Off", "استطلاع": "Poll", "الأمس": "Yesterday", "المعرض": "Gallery", "ملف": "File", "جهة اتصال": "Contact", "الموقع": "Location", "سؤال": "Question", "استطلاع جديد": "New poll", "إضافة خيار": "Add option", "إضافة وسائط": "Add media", "إضافة ميديا": "Add media", "صور متعددة": "Multiple photos", "اللون": "Colour", "قلم": "Pen", "ماركر": "Marker", "نص": "Text", "تمويه": "Blur", "قص وتدوير": "Crop & rotate", "تدوير": "Rotate", "فلاتر": "Filters", "قلب": "Flip", "تراجع": "Undo", "إعادة": "Redo", "تشغيل": "Play", "إيقاف مؤقت": "Pause", "تصوير": "Capture", "تبديل الكاميرا": "Switch camera", "إغلاق": "Close", "حذف": "Delete", "تحميل الميديا": "Load media", "جودة الوسائط": "Media quality", "أصلي": "Original", "عادي": "Standard", "أسرع، بيانات أقل": "Faster, less data", "أبطأ، بيانات أكثر": "Slower, more data", "نسبة الأبعاد": "Aspect ratio", "إظهار الكلمات": "Show the words", "نسخ الكود": "Copy the code", "كود الاسترجاع": "Recovery code", "التحقق": "Verify", "إعادة المحاولة": "Retry", "التالي": "Next", "النتيجة السابقة": "Previous result", "النتيجة التالية": "Next result", "بحث": "Search", "بحث في الرسايل": "Search messages", "إغلاق البحث": "Close search", "إلغاء الرد": "Cancel reply", "إضافة شرح توضيحي…": "Add a caption…", "اطرَح سؤالًا": "Ask a question", "كل": "All", "دائمًا": "Always", "اللغة": "Language", "العربية": "Arabic", "الإنجليزية": "English", "آخر الرسايل": "Latest messages", "أبدًا": "Never", "أخضر": "Green", "أزرق": "Blue", "إنشاء نسخة احتياطية": "Create a backup", "إيموجي": "Emoji", "استرجاع من نسخة": "Restore from a backup", "اسحب الصورة وظبط الكادر، وزوّم بالشريط تحت": "Drag the picture to frame it, and zoom with the slider below", "اسحب للإلغاء": "Slide to cancel", "افتح الإعدادات": "Open settings", "التغيّرات في رقم الأمان": "Changes in the safety number", "الخيارات": "Options", "الرسايل نفسها مش بتتمسح. الميديا بس بتتشال من التليفون وبتنزل تاني لما تفتحها.": "The messages themselves are not deleted. Only the media is removed from the phone, and it downloads again when you open it.", "السماح بالتصويت عدة مرّات": "Allow voting more than once", "الشات وكل الرسايل والصور والصوت من السيرفر ومن التليفونين.": "The chat, all the messages, pictures and voice notes, from the server and from both phones.", "الكود ده واحد ليكم انتوا الاتنين، وبيفتح النسخة الاحتياطية. اكتبوه أو صورتوه وحطوه برة الفون. لو ضاع من حد فيكم، التاني يديهوله.": "This code is one for both of you, and it opens the backup. Write it down or photograph it and keep it off the phone. If one of you loses it, the other gives it to him.", "المساحة اللي الشات واخدها على التليفون": "The space the chat takes on the phone", "امسح الكود ده بكاميرا التطبيق على فون الطرف التاني. لو الكودين اتطابقوا، يبقى المحادثة هي هي ومفيش حد في النص.": "Scan this code with the app camera on the other phone. If the two codes match, it is the same conversation and nobody is in the middle.", "تحويل": "Forward", "تعذّر تشغيل الفيديو": "Could not play the video", "صورة البروفايل": "Profile picture", "قبول": "Accept", "كتم الصوت": "Mute", "لسه معملتش نسخة.": "No backup made yet.", "مسح الميديا الأقدم من ٣٠ يوم": "Delete media older than 30 days", "مسح كل الشاتات": "Clear all chats", "مسح كل الميديا": "Delete all media", "مسح نهائي": "Delete for good", "مفيش رجوع في المسح.": "Deleting cannot be undone.", "ملصقات": "Stickers", "ملف واحد مشفّر بيتحفظ في التنزيلات على تليفونك: كل الرسايل والإعدادات. الكلمة اللي بتكتبها هي اللي بتفتحه — من غيرها مفيش حد يقدر يقراه.": "One encrypted file is saved to Downloads on your phone: every message and every setting. The word you type is what opens it - without it nobody can read it.", "هيتشال": "Will be removed", "واي فاي بس": "Wi-Fi only", "الحد الأقصى 10": "Maximum 10", "الرسايل والصور المصغّرة": "Messages and thumbnails", "الكيبورد": "Keyboard", "عدد الرسايل": "Number of messages", "اسحب لإعادة الترتيب": "Drag to reorder", "رسالة محفوظة على التليفون": "Message saved on the phone", "ميديا محفوظة على التليفون": "Media saved on the phone", "رسالة من عندك؟": "A message from you?", "رسالة للجميع؟": "Message for everyone?", "من غير نت": "No connection", "الأصلي": "Original", "قديم": "Old", "أبيض وأسود": "Black and white", "ميجا": "MB", "كيلو": "KB", "صوت": "Voice", "دقيقة": "minute", "خيار": "Option", "كمّل": "Continue", "وقف عند": "Stopped at", "اتمسح": "Deleted", "اترجعت": "Restored", "ناعم": "Soft", "دافئ": "Warm", "بارد": "Cool", "وجوه": "Faces", "إيدين وقلوب": "Hands & hearts", "حاجات": "Things", "ميديا فشلت": "Media failed", "ميديا — مفيش حاجة اختفت": "Media - nothing disappeared", " ملف · ": " File · "};
 
 /* the dashboard's words, for the English build */
-Object.assign(DICT, {"الداشبورد": "Dashboard", "تعديل الصورة": "Edit photo", "الاسم": "Name", "اسم المستخدم": "Username", "كلمة المرور": "Password", "تغيير": "Change", "قفل التطبيق": "App lock", "رقم سري": "PIN", "رقم سري + بصمة": "PIN + fingerprint", "مش مقفول": "Off", "الطرف التاني": "The other party", "إعادة تجهيز جهازه": "Re-provision his device", "كود ٨ حروف · صالح ساعة · مرة واحدة": "8 characters · an hour · once", "سحب الجهاز": "Revoke the device", "الجهاز القديم مش هيقرا حاجة جديدة": "The old device will not read anything new", "الخصوصية والتشفير": "Privacy and encryption", "التشفير قبل الرفع": "Encrypted before upload", "الصورة والصوت بيتقفلوا على التليفون قبل ما يسيبوه، والمفاتيح مش بتطلع منه": "Photos and voice are sealed on the phone before they leave it, and the keys never leave it", "الميديا على Backblaze B2": "Media on Backblaze B2", "١٠ جيجا مجانًا · bucket خاص · من غير كارت ولا رقم": "10 GB free · a private bucket · no card, no number", "السيرفر مش بيفتح حاجة، ومفيش نسخة من أي كود عنده. اللي يرجّع حسابك هو الـpasskey، أو الكود اللي على الورق.": "The server cannot open anything and keeps no copy of any code. Your passkey, or the code on paper, is what brings the account back.", "الاسترداد": "Recovery", "الـpasskey": "Passkey", "كود الاسترداد بتاعي": "My recovery code", "٢٤ كلمة · اطبعها وحطها برة الفون": "24 words · print it and keep it off the phone",   "مش مفعّل": "Off", "متصل الآن": "Online now"});
+Object.assign(DICT, {"الداشبورد": "Dashboard", "تعديل الصورة": "Edit photo", "الاسم": "Name", "اسم المستخدم": "Username", "كلمة المرور": "Password", "تغيير": "Change", "قفل التطبيق": "App lock", "رقم سري": "PIN", "رقم سري + بصمة": "PIN + fingerprint", "مش مقفول": "Off", "الاستخدام": "Usage", "الطرف التاني": "The other party", "إعادة تجهيز جهازه": "Re-provision his device", "كود ٨ حروف · صالح ساعة · مرة واحدة": "8 characters · an hour · once", "سحب الجهاز": "Revoke the device", "الجهاز القديم مش هيقرا حاجة جديدة": "The old device will not read anything new", "الخصوصية والتشفير": "Privacy and encryption", "التشفير قبل الرفع": "Encrypted before upload", "الصورة والصوت بيتقفلوا على التليفون قبل ما يسيبوه، والمفاتيح مش بتطلع منه": "Photos and voice are sealed on the phone before they leave it, and the keys never leave it", "الميديا على Backblaze B2": "Media on Backblaze B2", "١٠ جيجا مجانًا · bucket خاص · من غير كارت ولا رقم": "10 GB free · a private bucket · no card, no number", "السيرفر مش بيفتح حاجة، ومفيش نسخة من أي كود عنده. اللي يرجّع حسابك هو الـpasskey، أو الكود اللي على الورق.": "The server cannot open anything and keeps no copy of any code. Your passkey, or the code on paper, is what brings the account back.", "الاسترداد": "Recovery", "الـpasskey": "Passkey", "كود الاسترداد بتاعي": "My recovery code", "٢٤ كلمة · اطبعها وحطها برة الفون": "24 words · print it and keep it off the phone",   "مش مفعّل": "Off", "متصل الآن": "Online now"});
 function trText(s){
   if(!EN || !s) return s;
   const t = s.trim();
@@ -205,7 +205,11 @@ async function apiInner(path, opts){
   }
   const txt = await r.text();
   let data = null; try { data = txt ? JSON.parse(txt) : null; } catch(e){ data = {raw: txt}; }
-  if(!r.ok){ const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+  if(!r.ok){
+    const e = new Error((data && (data.error || data.message)) || ('HTTP ' + r.status));
+    e.status = r.status; e.data = data;
+    throw e;
+  }
   return data;
 }
 
@@ -768,20 +772,264 @@ function paintDash(){
   set('#dashPeerState', L('متصل الآن','Online now'));
   const pav = $('#dashPeerAv');
   if(pav && pn) pav.textContent = pn.trim().charAt(0);
-  set('#dashPkVal', L('مش مفعّل','Off'));   /* the passkey is not enrolled yet */
+  /* the passkey row says what the server says: a key on this account, or none yet */
+  (async () => {
+    const el = $('#dashPkVal'); if(!el) return;
+    try {
+      const st = await api('/api/passkey');
+      el.textContent = st && st.enrolled ? L('مفعّل','On') : L('مش مفعّل','Off');
+    } catch(e){ el.textContent = L('مش مفعّل','Off'); }
+  })();
+
+  /* the day's usage, from GET /api/usage: {used, limit, percent, level, degraded, exact}. The count
+     is the worker's own ledger, so it is shown as approximate (≈) and never as a measured number;
+     when the route is missing or answers null the line stays "—". */
+  (async () => {
+    const txt = $('#dashUsageText'), bar = $('#dashUsageBar'), fill = $('#dashUsageFill');
+    const dash = () => { if(txt) txt.textContent = '—'; if(bar) bar.hidden = true; };
+    try {
+      const u = await api('/api/usage');
+      const used = Number(u && u.used), limit = Number(u && u.limit);
+      if(!u || u.used === null || u.used === undefined || !isFinite(used) || !isFinite(limit) || limit <= 0) return dash();
+      const pct = (u.percent !== null && u.percent !== undefined && isFinite(Number(u.percent)))
+        ? Math.max(0, Math.min(100, Math.round(Number(u.percent))))
+        : Math.max(0, Math.min(100, Math.round(used / limit * 100)));
+      const nf = n => Number(n).toLocaleString(EN ? 'en-GB' : 'ar-EG');
+      let line = L('≈ ' + nf(used) + ' من ' + nf(limit) + ' · ' + pct + '٪',
+                   '≈ ' + nf(used) + ' of ' + nf(limit) + ' · ' + pct + '%');
+      if(u.degraded) line += L(' · الرقم تقديري', ' · estimated');
+      if(txt) txt.textContent = line;
+      const hot = pct >= 90 || String(u.level || '') === 'critical';
+      if(fill){ fill.style.width = pct + '%'; fill.classList.toggle('hi', hot); }
+      if(bar) bar.hidden = false;
+    } catch(e){ dash(); }
+  })();
 }
 function openDash(){
   try { show('dash'); paintDash(); } catch(e){}
 }
 window.__phDash = openDash;      /* the test hook: a screenshot harness opens the screen with it */
 window.__phProfile = openProfile;  /* the same hook for the peer profile */
-$('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
 /* the way in: one row on the settings page, and only the owner's page shows it. The dashboard
    itself changes nothing it does not have to - opening it reads and paints. */
 $('#dashRow') && $('#dashRow').addEventListener('click', () => openDash());
 function paintDashRow(){
   const row = $('#dashRow');
   if(row) row.classList.toggle('hidden', !(state.me && state.me.isOwner));
+}
+
+
+/* ---------- the dashboard's buttons ----------
+ * Each row here does the thing it names, and each thing is the server's answer, not the screen's.
+ * The password is never shown, never copied and never filled in for anyone: the row offers a change
+ * and nothing else. The provision code and the 24 words are shown once, to the person holding the
+ * phone, and are kept nowhere after that.
+ */
+function phDeviceId(){
+  try {
+    let v = localStorage.getItem('ph_dev');
+    if(!v || !/^[a-z0-9]{8,64}$/.test(v)){
+      const u = crypto.getRandomValues(new Uint8Array(16));
+      v = Array.from(u).map(b => b.toString(16).padStart(2, '0')).join('');
+      localStorage.setItem('ph_dev', v);
+    }
+    return v;
+  } catch(e){ return ''; }
+}
+function dashRefresh(){ try { paintDash(); } catch(e){} }
+
+/* one sheet for a code, one for the words, one that asks before something irreversible */
+function dashCode(title, code, note){
+  const t = $('#codeTitle'), v = $('#codeValue'), n = $('#codeNote');
+  if(t) t.textContent = title;
+  if(v) v.textContent = code;
+  if(n) n.textContent = note || '';
+  $('#codeCopy').onclick = async () => {
+    const ok = await copyText(code);
+    toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
+  };
+  $('#codeSheet').classList.remove('hidden');
+}
+let askYes = null;
+function dashAsk(title, text, yesLabel, onYes){
+  const t = $('#askTitle'), x = $('#askText'), y = $('#askYes');
+  if(t) t.textContent = title;
+  if(x) x.textContent = text;
+  if(y) y.textContent = yesLabel || L('تأكيد','Confirm');
+  askYes = onYes;
+  $('#askSheet').classList.remove('hidden');
+}
+$('#askNo') && $('#askNo').addEventListener('click', () => { askYes = null; $('#askSheet').classList.add('hidden'); });
+$('#askClose') && $('#askClose').addEventListener('click', () => { askYes = null; $('#askSheet').classList.add('hidden'); });
+$('#askYes') && $('#askYes').addEventListener('click', async () => {
+  const fn = askYes; askYes = null;
+  $('#askSheet').classList.add('hidden');
+  if(typeof fn === 'function'){ try { await fn(); } catch(e){ toast(e.message || L('تعذّر','Could not do it')); } }
+});
+$('#codeClose') && $('#codeClose').addEventListener('click', () => $('#codeSheet').classList.add('hidden'));
+$('#codeOk') && $('#codeOk').addEventListener('click', () => $('#codeSheet').classList.add('hidden'));
+
+/* the picture: the same picker and the same round crop the settings sheet uses */
+$('#dashPhotoBtn') && $('#dashPhotoBtn').addEventListener('click', () => { try { pickAvatar(); } catch(e){} });
+
+/* the name: display only, and the server is what changes it */
+$('#dashNameRow') && $('#dashNameRow').addEventListener('click', () => {
+  const me = state.me || {};
+  openForm(L('الاسم','Name'), [{key: 'name', label: L('الاسم الظاهر','Display name'), value: me.displayName || ''}], async v => {
+    const nm = String(v.name || '').trim();
+    if(!nm) throw new Error(L('اكتب الاسم','Type a name'));
+    const r = await api('/api/account/display', {method: 'POST', json: true, body: {displayName: nm}});
+    state.me = Object.assign({}, state.me, {displayName: r.displayName});
+    try { paintNames(); } catch(e){}
+    paintMyAvatar(); dashRefresh();
+    toast(L('تم تغيير الاسم','Name changed'));
+  });
+});
+
+/* the username: changeable, and the conversation does not ride on it */
+$('#dashUserRow') && $('#dashUserRow').addEventListener('click', () => {
+  const me = state.me || {};
+  openForm(L('اسم المستخدم','Username'), [
+    {key: 'current', label: L('كلمة المرور الحالية','Current password'), type: 'password'},
+    {key: 'username', label: L('اسم المستخدم الجديد','New username'), value: me.username || ''}
+  ], async v => {
+    const un = String(v.username || '').trim().toLowerCase();
+    if(!un) throw new Error(L('اكتب اسم المستخدم','Type a username'));
+    const r = await api('/api/account/username', {method: 'POST', json: true, body: {current: v.current || '', username: un}});
+    state.me = Object.assign({}, state.me, {username: r.username});
+    dashRefresh();
+    toast(L('تم. المحادثة زي ما هي','Changed. The conversation is untouched'));
+  });
+});
+
+/* the password: a change, never a look */
+$('#dashPwRow') && $('#dashPwRow').addEventListener('click', () => {
+  openForm(L('كلمة المرور','Password'), [
+    {key: 'current', label: L('كلمة المرور الحالية','Current password'), type: 'password'},
+    {key: 'next', label: L('كلمة المرور الجديدة','New password'), type: 'password', autocomplete: 'new-password'},
+    {key: 'confirm', label: L('تأكيد الجديدة','Repeat it'), type: 'password', autocomplete: 'new-password'}
+  ], async v => {
+    const next = String(v.next || '');
+    if(next.length < 8) throw new Error(L('كلمة المرور قصيرة (٨ أحرف على الأقل)','Too short (8 characters at least)'));
+    if(next !== v.confirm) throw new Error(L('التأكيد لا يطابق','The two do not match'));
+    await api('/api/password', {method: 'POST', json: true, body: {current: v.current || '', next: next}});
+    toast(L('اتغيرت كلمة المرور','Password changed'));
+  });
+});
+
+/* the lock: a PIN, and the fingerprint with it when the phone has one */
+$('#dashLockRow') && $('#dashLockRow').addEventListener('click', () => { try { pinSetupForm(() => dashRefresh()); } catch(e){} });
+
+/* the other side's username and password, both set from here */
+$('#dashPeerUserRow') && $('#dashPeerUserRow').addEventListener('click', () => {
+  const pe = state.peer || {};
+  openForm(L('اسم مستخدم الطرف التاني','Their username'), [{key: 'username', label: L('اسم المستخدم','Username'), value: pe.username || ''}], async v => {
+    const un = String(v.username || '').trim().toLowerCase();
+    if(!un) throw new Error(L('اكتب اسم المستخدم','Type a username'));
+    const r = await api('/api/manage/peer', {method: 'POST', json: true, body: {newUsername: un}});
+    if(r && r.peer){ state.peer = Object.assign({}, state.peer, {username: r.peer.username, displayName: r.peer.displayName}); }
+    mngPeer = r.peer;
+    dashRefresh();
+    toast(L('تم','Saved'));
+  });
+});
+$('#dashPeerPwRow') && $('#dashPeerPwRow').addEventListener('click', () => {
+  openForm(L('كلمة مرور الطرف التاني','Their password'), [
+    {key: 'next', label: L('كلمة المرور الجديدة','New password'), type: 'password', autocomplete: 'new-password'},
+    {key: 'confirm', label: L('تأكيد الجديدة','Repeat it'), type: 'password', autocomplete: 'new-password'}
+  ], async v => {
+    const next = String(v.next || '');
+    if(next.length < 8) throw new Error(L('كلمة المرور قصيرة (٨ أحرف على الأقل)','Too short (8 characters at least)'));
+    if(next !== v.confirm) throw new Error(L('التأكيد لا يطابق','The two do not match'));
+    const r = await api('/api/manage/peer', {method: 'POST', json: true, body: {newPassword: next}});
+    if(r && r.peer) mngPeer = r.peer;
+    toast(L('اتغيرت. هيدخل من جديد بالجديدة','Changed. They sign in again with the new one'));
+  });
+});
+
+/* re-provision: eight characters, an hour, once */
+$('#dashReprovRow') && $('#dashReprovRow').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/manage/peer/provision', {method: 'POST', json: true, body: {}});
+    const until = new Date(Number(r.expiresAt) || (Date.now() + 3600000));
+    const hh = String(until.getHours()).padStart(2, '0'), mm = String(until.getMinutes()).padStart(2, '0');
+    dashCode(L('إعادة تجهيز جهازه','Re-provision his device'), r.code,
+      L('صالح لحد ' + hh + ':' + mm + ' · مرة واحدة · اقروه بصوت',
+        'Valid until ' + hh + ':' + mm + ' · once · read it aloud'));
+  } catch(e){ toast(e.message || L('تعذّر','Could not do it')); }
+});
+
+/* revoke: the server stops the other phone, it is not a hidden button */
+$('#dashRevokeRow') && $('#dashRevokeRow').addEventListener('click', () => {
+  dashAsk(L('سحب الجهاز','Revoke the device'),
+    L('الجهاز التاني هيقف عن القراءة على السيرفر حالًا، ومش هيرجع غير بكود منك. الرسايل اللي عنده بتفضل عنده.',
+      'The other phone stops reading on the server at once, and only a code from you brings it back. What it already holds stays on it.'),
+    L('اسحب الجهاز','Revoke it'), async () => {
+      await api('/api/manage/peer/revoke', {method: 'POST', json: true, body: {}});
+      dashRefresh();
+      toast(L('اتسحب. اعمله كود من «إعادة تجهيز جهازه» لما يرجع','Revoked. Give it a code when it comes back'));
+    });
+});
+
+/* the passkey: a P-256 key on this phone, the public half on the server */
+function pkIdb(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('ph-keys', 1);
+    r.onupgradeneeded = () => { try { r.result.createObjectStore('k'); } catch(e){} };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function pkStore(key){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').put(key, 'pk'); t.oncomplete = () => res(true); t.onerror = () => rej(t.error); }); }
+async function pkLoad(){ const db = await pkIdb(); return await new Promise((res, rej) => { const t = db.transaction('k', 'readonly'); const q = t.objectStore('k').get('pk'); q.onsuccess = () => res(q.result || null); q.onerror = () => rej(q.error); }); }
+async function pkDrop(){ try { const db = await pkIdb(); await new Promise(res => { const t = db.transaction('k', 'readwrite'); t.objectStore('k').delete('pk'); t.oncomplete = () => res(true); t.onerror = () => res(false); }); } catch(e){} }
+function b64u8(u8){ let out = ''; for(const b of u8) out += String.fromCharCode(b); return btoa(out); }
+
+$('#dashPkRow') && $('#dashPkRow').addEventListener('click', async () => {
+  let st = null;
+  try { st = await api('/api/passkey'); } catch(e){ toast(e.message || L('تعذّر','Could not do it')); return; }
+  const local = await pkLoad().catch(() => null);
+  if(!st || !st.enrolled || !local){
+    /* no key on the account, or a key on the account whose private half is not on this phone:
+       either way a fresh pair is made here and the public half goes to the server */
+    try {
+      const kp = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+      const spki = new Uint8Array(await crypto.subtle.exportKey('spki', kp.publicKey));
+      await api('/api/passkey', {method: 'POST', json: true, body: {spki: b64u8(spki)}});
+      pkStore(kp.privateKey).catch(() => {});
+      dashRefresh();
+      toast(L('الـpasskey اتفعّل على الجهاز ده','The passkey is on this phone now'));
+    } catch(e){ toast(e.message || L('تعذّر تفعيل الـpasskey','Could not turn the passkey on')); }
+    return;
+  }
+  dashAsk(L('الـpasskey','Passkey'),
+    L('مفعّل على الجهاز ده. بترجّعك للحساب من غير كلمة المرور. لو شيلته، هتحتاج كلمة المرور أو كود الاسترداد.',
+      'It is on this phone and brings you back without the password. Take it off and you will need the password or the paper code.'),
+    L('شيل الـpasskey','Remove it'), async () => {
+      await api('/api/passkey', {method: 'DELETE'});
+      await pkDrop();
+      dashRefresh();
+      toast(L('اتشال','Removed'));
+    });
+});
+
+/* the paper code is the app's own: one code for the two phones, sealed to the other side's key and
+   kept as a box the server cannot open. The row opens that sheet rather than inventing a second
+   code beside it. */
+$('#dashOwnCodeRow') && $('#dashOwnCodeRow').addEventListener('click', () => { try { recOpen(); } catch(e){} });
+
+$('#dashBack') && $('#dashBack').addEventListener('click', () => show('settings'));
+/* the door to the dashboard is on the owner's own profile: the other side has no rows there to
+   press - every one of them writes to an account */
+$('#dashOpen') && $('#dashOpen').addEventListener('click', () => {
+  try { $('#sheet').classList.add('hidden'); } catch(e){}
+  try { openDash(); } catch(e){}
+});
+function dashEntryPaint(){
+  const b = $('#dashOpen'); if(!b) return;
+  let owner = false;
+  try { owner = !!(state.me && state.me.isOwner); } catch(e){}
+  b.classList.toggle('hidden', !owner);
 }
 
 /* ---------- native bridge (APK wrapper) ---------- */
@@ -863,6 +1111,7 @@ function paintHealth(){
   if(row){
     const iss = healthIssue(h);
     $('#setSvcVal').textContent = !h ? '—' : (iss ? L('محتاجة ضبط','Needs setup') : L('شغالة','Running'));
+    try { dashEntryPaint(); } catch(e){}
     if(iss){
       row.classList.remove('hidden');
       $('#setSvcFixWhy').textContent = iss.msg;
@@ -1853,6 +2102,7 @@ $('#authGo').addEventListener('click', doAuth);
 $('#uPass').addEventListener('keydown', e => { if(e.key === 'Enter') doAuth(); });
 ['uName','uPass','uDisp'].forEach(id => { const el = document.getElementById(id); if(el){ el.setAttribute('name', id === 'uName' ? 'username' : (id === 'uPass' ? 'password' : 'nickname')); el.setAttribute('autocorrect','off'); } });
 
+let authProvision = '';
 async function doAuth(){
   const username = $('#uName').value.trim();
   const password = $('#uPass').value;
@@ -1862,17 +2112,32 @@ async function doAuth(){
   $('#authGo').disabled = true;
   try {
     const path = state.authMode === 'register' ? '/api/register' : '/api/login';
-    const body = {username, password};
+    const body = {username, password, deviceId: phDeviceId()};
+    if(authProvision) body.code = authProvision;
     if(state.authMode === 'register') body.displayName = $('#uDisp').value.trim() || username;
     const r = await api(path, {method:'POST', json:true, body});
+    authProvision = '';
     state.token = r.token; localStorage.setItem('ph_t', r.token);
     state.me = r.user; state.lastId = 0; localStorage.setItem('ph_last', '0');
     try { const m = await api('/api/me'); state.me = m.user; state.peer = m.peer; state.hasPin = !!m.hasPin; } catch(e){}
+    try { dashEntryPaint(); } catch(e){}
     $('#uPass').value = '';
     if(('Notification' in window) && Notification.permission === 'granted') ensurePush().catch(()=>{});
     syncWatch();
     if(state.hasPin){ showPin(); } else { pinSetupForm(() => openChat()); }
   } catch(e){
+    /* the server refused because this device was revoked: it asks for the owner's code, and the
+       sign-in goes again with it. nothing here pretends the phone is still trusted. */
+    if(e && e.data && e.data.code === 'provision'){
+      openForm(L('الجهاز مسحوب','This device was revoked'), [{key: 'code', label: L('الكود اللي المالك قاله','The code the owner read to you')}], async v => {
+        authProvision = String(v.code || '').trim().toUpperCase();
+        if(authProvision.length !== 8) throw new Error(L('الكود ٨ حروف','The code is 8 characters'));
+        await doAuth();
+        authProvision = '';
+      }, L('دخول','Sign in'));
+      $('#authGo').disabled = false;
+      return;
+    }
     /* the worker's own words for a refused sign-in; "session expired" is only for a session that
        really expired, which cannot happen while signing in */
     err.textContent = e.message === 'auth' ? L('انتهت الجلسة','Session expired') : (e.message || L('تعذّر الاتصال','Could not connect'));
@@ -1940,6 +2205,7 @@ function paintNames(){
 function paintMyAvatar(){
   const letter = ((state.me && (state.me.displayName || state.me.username)) || '—').trim()[0] || '—';
   paintAvatar($('#sheetAvatar'), state.myAvatar || null, letter);
+  paintAvatar($('#dashAv'), state.myAvatar || null, letter);
   paintNames();
 }
 /* pick a picture, shrink it to a square avatar and put it on the server */
@@ -2381,6 +2647,7 @@ $('#chatMenu').addEventListener('click', () => {
   $('#sheetUser').textContent = n || '—';
   const owner = !!(state.me && state.me.isOwner);
   $('#sheet').classList.remove('hidden');
+  try { dashEntryPaint(); } catch(e){}
   try { bioRefresh(); bioRow(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
@@ -3923,10 +4190,12 @@ async function recStore(words){
   await idStoreWrite(blob);
 }
 async function recGenerate(){
+  /* 24 words: 256 bits of the phone's own randomness, one word per 11 bits, so the paper code is
+     as long as the design says it is. */
   const list = await wordLib();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const bytes = crypto.getRandomValues(new Uint8Array(24 * 2));
   const words = [];
-  for(let i = 0; i < 12; i++){
+  for(let i = 0; i < 24; i++){
     const hi = bytes[i * 2], lo = bytes[i * 2 + 1];
     words.push(list[((hi << 8) | lo) % 2048]);
   }
@@ -3997,7 +4266,9 @@ function recPaint(){
   const g = $('#recGrid'); if(!g) return;
   g.innerHTML = '';
   const words = (REC_WORDS || '').split(' ').filter(Boolean);
-  if(words.length !== 12){
+  /* a code written down before this change is twelve words and still opens the same box; only the
+     ones made now are twenty-four */
+  if(words.length !== 24 && words.length !== 12){
     const d = document.createElement('div'); d.className = 'wallnote';
     d.textContent = L('الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.',
                       'The code is made on the other phone and appears here as soon as it opens the app.');
@@ -11248,7 +11519,21 @@ const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', () => {
   profOpenFromHeader();
 });
 
-$('#mngBack').addEventListener('click', () => { try { window.phBack(); } catch(e){} });
+$('#mngBack').addEventListener('click', () => { $('#mngPass').value = ''; mngRevealSet(false); try { window.phBack(); } catch(e){} });
+$('#mngEye').addEventListener('click', () => mngRevealSet(!mngReveal));
+$('#mngCurEye') && $('#mngCurEye').addEventListener('click', () => { mngCurReveal = !mngCurReveal; mngCurPaint(); });
+$('#mngCurCopy') && $('#mngCurCopy').addEventListener('click', async () => {
+  const v = (mngPeer && mngPeer.password) || '';
+  if(!v){ toast(L('لسه مفيش باسورد محفوظ','No password saved yet')); return; }
+  const ok = await copyText(v);
+  toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
+});
+$('#mngCopy').addEventListener('click', async () => {
+  const v = $('#mngPass').value;
+  if(!v) { toast(L('اكتب كلمة المرور الأول','Type the password first')); return; }
+  const ok = await copyText(v);
+  toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
+});
 $('#mngSave').addEventListener('click', async () => {
   if(!mngPeer) return;
   const err = $('#mngErr'); err.classList.add('hidden');

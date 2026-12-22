@@ -68,6 +68,14 @@ run python3 "$HERE/check-phone-logs.py"
 run python3 "$HERE/check-color-refs.py"
 # a dropped forwarder must take its @JvmField with it, or Kotlin refuses the whole file
 run python3 "$HERE/check-jvmfield.py"
+# the Worker's own handlers on SQLite in memory: the dashboard's 47 checks and the username flow.
+# A box without node says so instead of pretending the tests passed.
+if command -v node >/dev/null 2>&1; then
+  run node --experimental-sqlite "$HERE/../test/dashboard.test.mjs"
+  run node --experimental-sqlite "$HERE/../test/username.test.mjs"
+else
+  echo "--- node is not on this box: the Worker tests did not run"
+fi
 run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 
