@@ -11,7 +11,7 @@ import java.util.Locale
  * Formats [LocalTime] as localized time. For example, "1:45 PM" or "13:45"
  */
 fun LocalTime.formatHours(context: Context): String {
-  return formatHours(is24Hour = DateFormat.is24HourFormat(context), locale = AppLocale.resolvedLocale)
+  return formatHours(is24Hour = DateFormat.is24HourFormat(context), locale = AppLocale.getResolvedLocale())
 }
 
 /**
