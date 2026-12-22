@@ -63,7 +63,7 @@ BRIDGES = {
 }
 
 USE = re.compile(r'\bR\.(\w+)\.([A-Za-z0-9_]+)')
-IMPORT_R = re.compile(r'^\s*import\s+([\w.]+)\.R\s*$', re.M)
+IMPORT_R = re.compile(r'^\s*import\s+([\w.]+)\.R(?:\s+as\s+(\w+))?\s*$', re.M)
 
 wanted = collections.defaultdict(lambda: collections.defaultdict(set))
 for d in SRC:
@@ -78,8 +78,13 @@ for d in SRC:
             m = IMPORT_R.search(txt)
             if not m or m.group(1) not in BRIDGES:
                 continue
-            for kind, name in USE.findall(txt):
-                wanted[m.group(1)][kind].add(name)
+            alias = m.group(2)
+            if alias:
+                for kind, name in re.findall(r'\b' + alias + r'\.(\w+)\.([A-Za-z0-9_]+)', txt):
+                    wanted[m.group(1)][kind].add(name)
+            else:
+                for kind, name in USE.findall(txt):
+                    wanted[m.group(1)][kind].add(name)
 
 apply = '--apply' in sys.argv
 total = 0

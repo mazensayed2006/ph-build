@@ -2131,7 +2131,7 @@ object SyncMessageProcessor {
       return -1
     }
 
-    val targetMessageId = (targetMessage as? MmsMessageRecord)?.latestRevisionId?.id ?: targetMessage.id
+    val targetMessageId = (targetMessage as? MmsMessageRecord)?.getLatestRevisionId()?.id ?: targetMessage.id
     val duration = if (pinMessage.pinDurationForever == true) MessageTable.PIN_FOREVER else pinMessage.pinDurationSeconds!!.toLong()
     val outgoingMessage = OutgoingMessage.pinMessage(
       threadRecipient = recipient,

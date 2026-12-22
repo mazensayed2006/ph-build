@@ -3138,6 +3138,14 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val AccountSettingsFragment__to_add_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_add_this_method_confirm_its_you
+        val AccountSettingsFragment__to_delete_your_account_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_delete_your_account_confirm_its_you
+        val AccountSettingsFragment__to_remove_this_method_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_remove_this_method_confirm_its_you
+        val AccountSettingsFragment__to_view_your_signal_login_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__to_view_your_signal_login_confirm_its_you
+        val AccountSettingsFragment__unlock_to_add_two_factor_method = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_add_two_factor_method
+        val AccountSettingsFragment__unlock_to_confirm_its_you = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_confirm_its_you
+        val AccountSettingsFragment__unlock_to_remove_two_factor_method = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_remove_two_factor_method
+        val AccountSettingsFragment__unlock_to_view_signal_login = com.devicehealth.app.R.string.AccountSettingsFragment__unlock_to_view_signal_login
         val AboutSheet__about = com.devicehealth.app.R.string.AboutSheet__about
         val AboutSheet__add_group_member_label = com.devicehealth.app.R.string.AboutSheet__add_group_member_label
         val AboutSheet__no_direct_message = com.devicehealth.app.R.string.AboutSheet__no_direct_message
