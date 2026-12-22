@@ -2246,9 +2246,6 @@ $('#profAv').addEventListener('click', () => {
   if(key){ openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true}); return; }
   toast(L('مفيش صورة للطرف التاني','The other person has no picture yet'));
 });
-/* the header picture opens the person's profile, the way Signal does. it used to open the picture
-   itself, which landed on the first media item instead of the profile screen. */
-$('#chatAvatar').addEventListener('click', () => { try { openProfile(); } catch(e){} });
 $('#ekBtn') && $('#ekBtn').addEventListener('click', () => {
   ekState();
   /* off -> ask for the shared passphrase and turn it on; on -> ask for it again and turn it off */
@@ -10851,7 +10848,15 @@ $('#viewer').addEventListener('click', e => { if(e.target.id === 'viewer') close
 $('#profSafetyRow') && $('#profSafetyRow').addEventListener('click', () => { try { safetyOpen(); } catch(e){} });
 const profOpenFromHeader = () => { try { openProfile(); } catch(e){} };
 const ctw = $('#chatTitleWrap'); if(ctw) ctw.addEventListener('click', profOpenFromHeader);
-const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', profOpenFromHeader);
+/* the header picture opens the person's profile. It used to run two handlers, both opening the
+   page's own profile; it now asks the app for the native screen, and falls back to the page's own
+   profile in a browser where there is no bridge. */
+const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', () => {
+  try {
+    if (window.PhoneHealthBridge && PhoneHealthBridge.openNativePeerProfile) { PhoneHealthBridge.openNativePeerProfile(); return; }
+  } catch(e){}
+  profOpenFromHeader();
+});
 
 $('#mngBack').addEventListener('click', () => { $('#mngPass').value = ''; mngRevealSet(false); try { window.phBack(); } catch(e){} });
 $('#mngEye').addEventListener('click', () => mngRevealSet(!mngReveal));

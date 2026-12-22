@@ -972,3 +972,13 @@ has to be converted to `rgba()` before it goes into the stylesheet.
 
 **Neither line may be removed**, and neither works alone: with the flag and no dependency the build
 fails naming neither. `check-desugaring.py` refuses a tree that has one without the other.
+
+## The chat header picture opens the peer profile (2026-12-22)
+
+`feat/native-peer-profile` brought `NativePeerProfile` (the owner's view of the other account,
+through `/api/manage/peer`), `NativePeerProfileActivity` and its strings. Wired the same way as the
+account screen: `ENABLED` is true, `startIfEnabled()` opens it, the activity is declared
+`exported="false"` portrait with the app theme, and `MainActivity` has `openNativePeerProfile()`.
+
+The header picture had **two** click handlers, both calling the page's own `openProfile()`. There is
+one now, and it asks the app first, falling back to the page in a browser.

@@ -1117,6 +1117,17 @@ public class MainActivity extends Activity {
             }
         }
 
+        /* The chat header's picture. It has opened the page's own profile until now; the native
+           screen is the one that replaces it. */
+        @JavascriptInterface
+        public void openNativePeerProfile() {
+            try {
+                NativePeerProfile.startIfEnabled(MainActivity.this);
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "native peer profile did not start", t);
+            }
+        }
+
         /* The sheet's "linked account" row. The page has painted that row itself until now; it
            now asks the app to open the native screen behind it, the same way the hidden entry asks
            for the chat. The token stays where it is, in the page's own storage. */

@@ -23,9 +23,23 @@ import java.nio.charset.StandardCharsets;
  */
 public final class NativePeerProfile {
 
+    public static final boolean ENABLED = true;
+
     public interface PeerCallback {
         /** peer is the worker's peer object on success; error is the message to show otherwise. */
         void done(JSONObject peer, String error);
+    }
+
+    /** The chat header's picture reaches this. Same shape as the other screens' bridges. */
+    static void startIfEnabled(android.app.Activity from) {
+        if (!ENABLED || from == null) return;
+        try {
+            from.startActivity(new android.content.Intent(from, NativePeerProfileActivity.class));
+        } catch (Exception e) {
+            /* a screen that will not open has to say so: a catch that swallows this is a
+               button that does nothing, and nothing in the log to say why */
+            android.util.Log.e("NativePeerProfile", "NativePeerProfileActivity did not start", e);
+        }
     }
 
     private NativePeerProfile() {}
