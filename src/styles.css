@@ -1509,8 +1509,6 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
   display:grid;place-items:center;font-size:16px;font-weight:500;flex:none;overflow:hidden}
 .dpeer-txt b{display:block;font-size:16px;font-weight:500}
 .dpeer-txt small{display:block;font-size:14px;color:var(--m3-on-variant);margin-top:2px}
-.dfoot{margin:0;padding:8px 16px 24px;font-size:14px;line-height:1.5;color:var(--m3-on-variant)}
-.dfoot b{font-weight:500;color:var(--m3-on-surface)}
 .dnote{margin:0;padding:10px 16px 0;font-size:14px;line-height:1.55;color:var(--m3-on-variant)}
 .drow.danger .dlab,.drow.danger .dic{color:var(--m3-error)}
 
