@@ -395,7 +395,19 @@ async function whoami(req, env) {
   const a = await auth(req, env);
   if (!a) return empty(401);
   await q(env, 'UPDATE bridge_accounts SET last_seen_at = ? WHERE id = ?', [now(), a.acc.id]);
-  return j({ uuid: a.acc.aci, pni: a.acc.pni, number: a.acc.e164, usernameHash: null, entitlements: null });
+
+  /* The other account on this server. The bridge is two people and a third registration is
+     refused, so "not me" is the whole answer; if more than one ever exists, the one this account
+     has received envelopes from wins and the oldest breaks the tie. Additive field: a client that
+     does not read `peer` sees exactly the body it saw before. */
+  const other = await one(env,
+    `SELECT e164 FROM bridge_accounts
+      WHERE id != ?
+      ORDER BY (SELECT count(*) FROM bridge_envelopes e WHERE e.destination_account = bridge_accounts.id) DESC,
+               created_at ASC
+      LIMIT 1`, [a.acc.id]);
+
+  return j({ uuid: a.acc.aci, pni: a.acc.pni, number: a.acc.e164, peer: other ? other.e164 : null, usernameHash: null, entitlements: null });
 }
 
 /* BRIDGE-DESIGN.md §3.4 — PUT /v2/keys?identity=aci|pni */
