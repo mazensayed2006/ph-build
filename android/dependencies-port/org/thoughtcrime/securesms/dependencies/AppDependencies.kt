@@ -616,4 +616,10 @@ object AppDependencies {
     fun provideKeyTransparencyApi(unauthWebSocket: SignalWebSocket.UnauthenticatedWebSocket): KeyTransparencyApi
     fun provideBlobs(): BlobProvider
   }
+
+  /* OURS: calls are not in this build, so this hands back the stand-in. It answers "no call" and
+     the two starters do nothing; nothing else in the tree holds a call. */
+  @JvmStatic
+  fun getSignalCallManager(): org.thoughtcrime.securesms.telecom.SignalCallManager =
+    org.thoughtcrime.securesms.telecom.SignalCallManager()
 }

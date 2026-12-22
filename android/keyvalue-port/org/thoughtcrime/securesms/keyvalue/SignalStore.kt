@@ -315,6 +315,9 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
     @JvmStatic
     fun phoneNumberPrivacy(): PhoneNumberPrivacyValues = phoneNumberPrivacy
     @JvmStatic
+    fun payments(): PaymentsValues = PaymentsValues()
+
+    @JvmStatic
     fun pin(): PinValues = pin
     @JvmStatic
     fun proxy(): ProxyValues = proxy
