@@ -35,6 +35,7 @@ final class NativeProfile {
         if (!ENABLED || from == null) return;
         try {
             from.startActivity(new Intent(from, NativeProfileActivity.class));
+            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */

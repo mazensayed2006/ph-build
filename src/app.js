@@ -1477,9 +1477,14 @@ function phCloseSheets(){
 let phDoorAt = 0;
 window.__phPinPassed = function(){
   phDoorAt = Date.now();
-  /* the native screen opened over the page's own lock: the PIN is accepted, so this unlock is done
-     and the page must not sit on its PIN screen waiting for the same digits a second time */
-  try { if(state.screen === 'pin'){ afterUnlock(); } } catch(e){}
+  /* The native screen accepted the PIN, and it is the app's door: the page was left on the health
+     cover underneath, so finishing the native screen alone put him back on the cover he unlocked
+     past. Passing the door now opens the hidden entry - the same path the five taps take - and the
+     page's own lock screen, if it was the one asking, finishes here instead of asking twice. */
+  try {
+    if(state.screen === 'pin'){ afterUnlock(); return; }
+    openHidden();
+  } catch(e){}
 };
 function phDoorPassed(){ return !!phDoorAt; }
 function phDoorClear(){ phDoorAt = 0; }

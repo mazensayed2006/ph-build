@@ -61,6 +61,7 @@ public class ScanActivity extends Activity {
         if (!ENABLED || from == null) return false;
         try {
             from.startActivity(new Intent(from, ScanActivity.class));
+            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
             return true;
         } catch (Throwable t) {
             Log.e("ScanActivity", "the scan screen did not start", t);
@@ -99,6 +100,12 @@ public class ScanActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
+           background, so the WebView behind it can never show through a transition */
+        try {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    getResources().getColor(R.color.bg, getTheme())));
+        } catch (Throwable t) {}
         /* screenshots work inside the app */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable t) {}
         if (!ENABLED) {

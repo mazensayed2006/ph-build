@@ -115,6 +115,7 @@ public class PinActivity extends Activity {
         if (web != null) page = new java.lang.ref.WeakReference<WebView>(web);
         try {
             a.startActivity(new Intent(a, PinActivity.class));
+            try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
         } catch (Throwable t) {
             /* a screen that will not open must not leave the app open */
             asking = false;
@@ -167,6 +168,12 @@ public class PinActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
+           background, so the WebView behind it can never show through a transition */
+        try {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    getResources().getColor(R.color.bg, getTheme())));
+        } catch (Throwable t) {}
         /* opened by gate() or by hand: either way it is on its way now */
         asking = true;
         /* screenshots work inside the app: nothing on this screen puts FLAG_SECURE on the window */

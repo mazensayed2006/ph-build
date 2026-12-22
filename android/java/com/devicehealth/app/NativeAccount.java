@@ -38,6 +38,7 @@ public final class NativeAccount {
         if (!ENABLED || from == null) return;
         try {
             from.startActivity(new android.content.Intent(from, NativeAccountActivity.class));
+            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */

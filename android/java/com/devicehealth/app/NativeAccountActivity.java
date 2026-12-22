@@ -59,11 +59,18 @@ public class NativeAccountActivity extends Activity {
     public static void startIfEnabled(Activity from) {
         if (NativeAccount.ENABLED) {
             from.startActivity(new Intent(from, NativeAccountActivity.class));
+            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
         }
     }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
+           background, so the WebView behind it can never show through a transition */
+        try {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    getResources().getColor(R.color.bg, getTheme())));
+        } catch (Throwable t) {}
         readPalette();
         setContentView(build());
         NativeAccount.checkRole(this, new NativeAccount.RoleCallback() {

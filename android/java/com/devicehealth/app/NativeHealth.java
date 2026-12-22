@@ -65,6 +65,7 @@ final class NativeHealth {
         if (!ENABLED || from == null) return false;
         try {
             from.startActivityForResult(new Intent(from, NativeHealthActivity.class), REQ_HEALTH);
+            try { from.overridePendingTransition(0, 0); } catch (Throwable t) {}
             return true;
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a

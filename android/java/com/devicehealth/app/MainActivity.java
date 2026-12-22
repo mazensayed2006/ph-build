@@ -368,6 +368,7 @@ public class MainActivity extends Activity {
         /* back in front: the window is visible to the user again, so screenshots work normally */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);
+        try { if (web != null) web.setVisibility(View.VISIBLE); } catch (Exception e) {}
         /* back from our own picker / permission dialog: the screen he was on has to come back,
            never the health screen. skipReset only suppresses the reset, not the restore. */
         boolean returning = skipReset;
@@ -412,6 +413,9 @@ public class MainActivity extends Activity {
            over the page in case the snapshot is taken before the web layer repaints */
         try { getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.VISIBLE);
+        /* a native screen is in front: the page is not drawn at all, so the two can never be seen
+           over each other - not during a transition, not under a dialog */
+        try { if (web != null) web.setVisibility(View.INVISIBLE); } catch (Exception e) {}
         if (skipReset) return;
         // hide the hidden screen right away so Recents never shows it, but keep a grace record
         // so a system overlay (autofill sheet, keyboard, permission dialog) can be restored

@@ -92,6 +92,12 @@ public class NativeHealthActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
+           background, so the WebView behind it can never show through a transition */
+        try {
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(
+                    getResources().getColor(R.color.bg, getTheme())));
+        } catch (Throwable t) {}
         if (!NativeHealth.ENABLED) { finish(); return; }
         /* a screen that cannot be built closes itself: the page's own health screen is underneath,
            so a failure here leaves him on that screen instead of on a blank one */
