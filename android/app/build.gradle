@@ -152,8 +152,13 @@ dependencies {
        with a com.googlecode group ships com.googlecode.mp4parser, which is a different package. */
     implementation 'org.mp4parser:isoparser:1.9.56'
     implementation 'org.mp4parser:streaming:1.9.56'
-    /* their layout inflater, off the main thread, and the TLS provider their socket code builds on */
+    /* the h265 and stream helpers the muxer imports (org.mp4parser.muxer.tracks.*) are a third
+       artifact of the same fork; without it those imports have nothing to resolve against */
+    implementation 'org.mp4parser:muxer:1.9.56'
+    /* their layout inflater, off the main thread, and the TLS provider their socket code builds on.
+       AsyncAppCompatFactory sits in the -appcompat artifact, not the base one. */
     implementation 'androidx.asynclayoutinflater:asynclayoutinflater:1.1.0'
+    implementation 'androidx.asynclayoutinflater:asynclayoutinflater-appcompat:1.1.0'
     implementation 'org.conscrypt:conscrypt-android:2.5.2'
     implementation 'androidx.lifecycle:lifecycle-reactivestreams:2.10.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0'
