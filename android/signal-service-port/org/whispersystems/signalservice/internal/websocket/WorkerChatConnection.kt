@@ -200,7 +200,7 @@ class WorkerChatConnection(
     }
 
     val body = JSONObject().put("id", response.id).toString()
-    val result = executeRaw("POST", ACK_PATH, body, timeoutSeconds = 15)
+    val result = executeRaw("POST", ACK_PATH, body.toByteArray(), timeoutSeconds = 15)
 
     if (result.status !in 200..299) {
       throw IOException("Ack failed with status ${result.status}")
