@@ -36,6 +36,7 @@ import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import java.io.IOException
+import java.security.SecureRandom
 
 /** The bridge account the link names: what the chat runs as (§2, `Identity`). */
 data class IdentityAccount(
@@ -161,15 +162,17 @@ object BridgeIdentityClient {
   suspend fun link(
     baseUrl: String,
     token: String,
-    proof: SeededAccount?,
+    password: String?,
+    e164: String?,
+    deviceId: Int = 1,
     client: OkHttpClient = BridgeSession.defaultClient()
   ): Identity = withContext(Dispatchers.IO) {
-    val json = JSONObject().put("deviceId", proof?.deviceId ?: 1)
+    val json = JSONObject().put("deviceId", deviceId)
 
-    if (proof != null) {
-      json.put("e164", proof.e164)
-      json.put("password", proof.password)
-    }
+    /* a number goes with a password only when this is a proof for an account that already exists;
+       a created account has a password this phone generated and no number in the body at all */
+    if (e164 != null) json.put("e164", e164)
+    if (password != null) json.put("password", password)
 
     val body = json.toString()
 
@@ -350,6 +353,29 @@ object StoreAccount {
     }
   }
 
+  /**
+   * Writes the account password this phone just generated, before anything is asked of the server.
+   *
+   * The order matters: a password the server made the account with and this phone did not keep is an
+   * account nobody can use again. So it is stored first, and a store that refuses means the request
+   * is not sent at all.
+   */
+  fun savePassword(password: String): Boolean {
+    return try {
+      SignalStore.account.setServicePassword(password)
+      true
+    } catch (t: Throwable) {
+      false
+    }
+  }
+
+  /** 24 random bytes, base64url without padding: 32 characters, the account's own credential. */
+  fun newPassword(): String {
+    val bytes = ByteArray(24)
+    SecureRandom().nextBytes(bytes)
+    return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+  }
+
   /** The account and its password together, or null when either is missing. */
   fun proof(): SeededAccount? {
     val account = read() ?: return null
@@ -390,11 +416,25 @@ object BridgeIdentityFlow {
 
     return when (val first = BridgeIdentityClient.read(baseUrl, token)) {
       is Identity.NotLinked -> {
-        /* nothing is linked: one POST, and the bearer alone is enough when the app user has no
-           bridge account yet. A stored account and its password go with it when they exist. */
+        /* nothing is linked, so this is the call that makes the account. The proof goes with it when
+           the store already has one; otherwise this phone generates the password, keeps it, and only
+           then asks - so nothing secret ever comes back from the server (§3.1, `{"password"}`). */
         val proof = StoreAccount.proof()
-        Log.i(TAG, "Nothing is linked yet; asking the server to link this account once")
-        BridgeIdentityClient.link(baseUrl, token, proof)
+
+        if (proof != null) {
+          Log.i(TAG, "Nothing is linked yet; proving the stored account once")
+          BridgeIdentityClient.link(baseUrl, token, password = proof.password, e164 = proof.e164, deviceId = proof.deviceId)
+        } else {
+          val password = StoreAccount.newPassword()
+
+          if (!StoreAccount.savePassword(password)) {
+            Log.w(TAG, "The generated password could not be stored; nothing was asked of the server")
+            Identity.Failed("password_not_stored")
+          } else {
+            Log.i(TAG, "Nothing is linked yet; creating the account with a password this phone keeps")
+            BridgeIdentityClient.link(baseUrl, token, password = password, e164 = null)
+          }
+        }
       }
 
       else -> first
