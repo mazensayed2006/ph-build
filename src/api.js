@@ -1121,14 +1121,9 @@ async function peerRow(env, meId, cols){
       if(p) return p;
     }
   } catch(e){}
-  /* An account that was never paired has no other device, and this used to answer with "the first
-     other account by id" - so a message from any unpaired account landed in that stranger's
-     conversation. Guessing is the bug: the caller gets null and refuses. The guess stays reachable
-     behind LEGACY_PEER_FALLBACK=1 only for a deployment whose accounts are still unpaired and whose
-     people are talking today, so turning it off is a decision and not an outage. */
-  if(String((env && env.LEGACY_PEER_FALLBACK) || '') === '1'){
-    return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(meId).first();
-  }
+  /* An account that was never paired has no other device. This used to answer with "the first
+     other account by id", and that guess put one person's messages in another person's
+     conversation: the caller gets null and refuses. There is no flag that brings the guess back. */
   return null;
 }
 
