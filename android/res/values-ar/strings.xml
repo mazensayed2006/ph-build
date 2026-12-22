@@ -4,7 +4,7 @@
          copied from src/index.html lines 204-221 and src/app.js lines 1663-1692, so the two
          screens read the same - except the button, which says دخول here instead of the page's
          مزامنة (Sync), a word that stops matching the action once the form has been toggled. -->
-    <string name="native_login_title">مزامنة الجهاز</string>
+    <string name="native_login_title">تسجيل الدخول</string>
     <string name="native_login_secure">آمن</string>
     <string name="native_login_back">رجوع</string>
     <string name="native_login_note_login">سجّل الدخول لمزامنة بيانات صحة الجهاز بين أجهزتك.</string>
@@ -16,6 +16,8 @@
     <string name="native_login_action_register">إنشاء الحساب</string>
     <string name="native_login_toggle_register">إنشاء حساب جديد</string>
     <string name="native_login_toggle_login">لديّ حساب بالفعل</string>
+    <string name="native_login_show">إظهار</string>
+    <string name="native_login_hide">إخفاء</string>
     <string name="native_login_err_empty">أدخل اسم المستخدم وكلمة المرور</string>
     <string name="native_login_err_credentials">بيانات الدخول غير صحيحة</string>
     <string name="native_login_err_session">انتهت الجلسة</string>
