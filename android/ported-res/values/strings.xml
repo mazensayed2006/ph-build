@@ -2070,16 +2070,4 @@
   <string name="verify_display_fragment__link" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
   <!-- The pack of built-in clock stickers. Our own wording. -->
   <string name="ScribbleStickersFragment__featured_stickers">Clocks</string>
-  <string name="AboutSheet__signal_connection">Connection</string>
-  <string name="AboutSheet__verified">Verified</string>
-  <string name="AboutSheet__profile_names_are_not_verified">Profile names are not verified</string>
-  <string name="AboutSheet__pending_message_request">Pending message request</string>
-  <string name="AboutSheet__no_direct_message">No direct messages with %1$s</string>
-  <string name="AboutSheet__s_is_in_your_system_contacts">%1$s is in your phone contacts</string>
-  <string name="AboutSheet__you_have_no_groups_in_common">No groups in common</string>
-  <string name="AboutSheet__review_requests_carefully">Review requests carefully</string>
-  <string name="AboutSheet__about">About</string>
-  <string name="AboutSheet__you">You</string>
-  <string name="AboutSheet__user_set_display_name_and_profile_name">%1$s (%2$s)</string>
-  <string name="AboutSheet__add_group_member_label">Add a member label</string>
 </resources>
