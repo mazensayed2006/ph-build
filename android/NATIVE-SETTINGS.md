@@ -2,9 +2,10 @@
 
 `NativeSettingsActivity` is the page's settings screen (src/index.html lines 157-179) and its
 handlers, native: the two switches, the appearance row, the monitoring service row with its fix
-row, the version, the database row and the about button. It is written and it is **off**:
-`NativeSettings.ENABLED` is `false`, nothing calls `startIfEnabled()`, and the activity is not
-declared in `AndroidManifest.xml`.
+row, the version, the database row and the about button. It is **the screen the app uses**: the page's settings button (`#sysMore`) calls
+`openNativeSettings()` on the bridge, `NativeSettings.ENABLED` is `true`, and the activity is
+declared in `AndroidManifest.xml`. A browser has no bridge, so the page paints its own screen
+there.
 
 Nothing about how the app behaves changes here. The switches write the same two keys the page
 writes, the monitoring row asks the same questions the page asks through the bridge, and the two
@@ -17,9 +18,10 @@ fix buttons open the same system screens the page opens.
 | تنبيهات الجهاز / Device alerts | writes `ph_notif` `'1'`/`'0'`, starts or stops `WatchService`, asks for `POST_NOTIFICATIONS` on API 33+ |
 | التحسين التلقائي / Auto optimisation | writes `ph_auto` `'1'`/`'0'` |
 | المظهر / Appearance | reads the phone's `uiMode`, shows داكن / فاتح - the row's own subtitle says it follows the system setting |
+| اللغة / Language | `Locale.getDefault()`, named in its own language. Display only: the app follows the device, like the appearance row |
 | خدمة المراقبة / Monitoring service | شغالة / محتاجة ضبط / —, from the same four facts the bridge reports |
 | محتاجة ضبط (only when it does) | the reason and the fix: open notification settings, open battery settings, or start the service |
-| الإصدار / Version | `1.4.2 (<code>)`, and the real `versionName (versionCode)` on a tap - the page's own disguise (src/app.js lines 10756-10768) |
+| الإصدار / Version | `BuildConfig.VERSION_NAME (VERSION_CODE)`, and the full name on a tap - the page's own disguise (src/app.js lines 10756-10768) |
 | قاعدة البيانات / Database | static, as the page has it: متزامنة مع الجهاز / محدّثة |
 | عن التطبيق / About | the page's toast |
 

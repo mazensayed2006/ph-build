@@ -2245,7 +2245,13 @@ $('#scanBtn').addEventListener('click', () => {
   openScan();
 });
 const sysMore = $('#sysMore');
-if(sysMore) sysMore.addEventListener('click', () => show('settings'));
+/* the app's own settings screen when the app has one (MainActivity.openNativeSettings); a browser
+   has no bridge and paints the page's own screen, which reads and writes the same two keys */
+function openNativeSettings(){
+  try { const b = nativeBridge(); if(b && typeof b.openNativeSettings === 'function'){ phIntentStart(); b.openNativeSettings(); return true; } } catch(e){}
+  return false;
+}
+if(sysMore) sysMore.addEventListener('click', () => { if(openNativeSettings()) return; show('settings'); });
 const setBack = $('#setBack');
 if(setBack) setBack.addEventListener('click', () => show('home'));
 let scanTaps = 0, scanTapT = 0;
