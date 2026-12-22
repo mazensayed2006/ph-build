@@ -1036,3 +1036,8 @@ buried in them. When a real class does arrive, drop its line from the list.
 
 The rule for the list: a class we wrote only to satisfy a reference. Not a ported screen, not our
 own code.
+
+The same guard also reads the imports inside those files: a stand-in that imports a class we never
+ported reads as ordinary code and fails only when the build reaches it. An import that some file
+outside the list also makes is left alone, because then something other than our own source is
+providing it.

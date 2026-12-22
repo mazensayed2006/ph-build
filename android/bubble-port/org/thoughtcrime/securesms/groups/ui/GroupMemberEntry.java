@@ -1,33 +1,47 @@
 package org.thoughtcrime.securesms.groups.ui;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import org.thoughtcrime.securesms.conversation.colors.NameColor;
+import org.thoughtcrime.securesms.groups.memberlabel.MemberLabel;
 import org.thoughtcrime.securesms.recipients.Recipient;
-import org.thoughtcrime.securesms.recipients.RecipientId;
 
 /**
  * OURS. A stand-in for their GroupMemberEntry, which was never ported.
  *
  * Groups are not part of this app, so nothing here is read for behaviour: the two nested types
  * exist because LiveGroup and the admins sheet name them, and a missing class stops the build.
+ * The members are the ones those two call sites use.
  */
 public abstract class GroupMemberEntry {
 
-  private final RecipientId recipientId;
-  private final String      displayName;
+  private final Recipient   member;
+  private final boolean     admin;
+  private final MemberLabel label;
+  private final NameColor   nameColor;
 
-  GroupMemberEntry(RecipientId recipientId, String displayName) {
-    this.recipientId = recipientId;
-    this.displayName = displayName;
+  GroupMemberEntry(@NonNull Recipient member, boolean admin, @Nullable MemberLabel label, @Nullable NameColor nameColor) {
+    this.member    = member;
+    this.admin     = admin;
+    this.label     = label;
+    this.nameColor = nameColor;
   }
 
-  public RecipientId getRecipientId() { return recipientId; }
-  public String getDisplayName() { return displayName; }
-  public Recipient getRecipient() { return Recipient.resolved(recipientId); }
+  public @NonNull Recipient getMember() { return member; }
+  public boolean isAdmin() { return admin; }
+  public @Nullable MemberLabel getLabel() { return label; }
+  public @Nullable NameColor getNameColor() { return nameColor; }
 
   public static final class FullMember extends GroupMemberEntry {
-    public FullMember(RecipientId recipientId, String displayName) { super(recipientId, displayName); }
+    public FullMember(@NonNull Recipient member, boolean admin, @Nullable MemberLabel label, @Nullable NameColor nameColor) {
+      super(member, admin, label, nameColor);
+    }
   }
 
   public static final class RequestingMember extends GroupMemberEntry {
-    public RequestingMember(RecipientId recipientId, String displayName) { super(recipientId, displayName); }
+    public RequestingMember(@NonNull Recipient member, boolean admin) {
+      super(member, admin, null, null);
+    }
   }
 }

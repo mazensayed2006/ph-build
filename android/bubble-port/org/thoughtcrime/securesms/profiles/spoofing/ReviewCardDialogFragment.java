@@ -2,7 +2,8 @@ package org.thoughtcrime.securesms.profiles.spoofing;
 
 import androidx.fragment.app.DialogFragment;
 
-import org.thoughtcrime.securesms.recipients.RecipientId;
+import org.signal.core.models.recipients.RecipientId;
+import org.thoughtcrime.securesms.groups.GroupId;
 
 /**
  * OURS. A stand-in for their ReviewCardDialogFragment, which was never ported.
@@ -18,7 +19,7 @@ public class ReviewCardDialogFragment extends DialogFragment {
     return new ReviewCardDialogFragment();
   }
 
-  public static ReviewCardDialogFragment createForReviewMembers(RecipientId groupId) {
+  public static ReviewCardDialogFragment createForReviewMembers(GroupId.V2 groupId) {
     return new ReviewCardDialogFragment();
   }
 

@@ -65,6 +65,97 @@ def declared_in_tree(fqcn, roots):
     return False
 
 
+
+
+PACKAGE_RE = re.compile(r"^\s*package\s+([\w.]+)", re.MULTILINE)
+TYPE_RE = re.compile(r"^\s*(?:(?:public|abstract|final|sealed|data|open|value|inner|enum|annotation|private|internal|protected)\s+)*(?:class|interface|object|record)\s+([A-Z]\w*)", re.MULTILINE)
+IMPORT_RE = re.compile(r"^\s*import\s+(?:static\s+)?([\w.]+)\s*;", re.MULTILINE)
+
+# Imports that come from a dependency or the platform rather than from a file here.
+LIBRARY_PREFIXES = (
+    "android.", "androidx.", "java.", "javax.", "kotlin.", "kotlinx.",
+    "com.google.android.", "com.google.common.", "com.google.protobuf.",
+    "dagger.", "io.reactivex", "org.jetbrains.", "org.json.", "org.xmlpull.",
+    "org.whispersystems.libsignal.", "org.signal.libsignal.",
+)
+
+
+def declared_types(roots):
+    """Every top-level type the tree declares, by fully-qualified name."""
+    declared = set()
+    for root in roots:
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for name in filenames:
+                if not name.endswith((".java", ".kt")):
+                    continue
+                try:
+                    text = open(os.path.join(dirpath, name), encoding="utf-8", errors="replace").read()
+                except OSError:
+                    continue
+                match = PACKAGE_RE.search(text)
+                if not match:
+                    continue
+                for type_match in TYPE_RE.finditer(text):
+                    declared.add(match.group(1) + "." + type_match.group(1))
+    return declared
+
+
+def bad_stub_imports(entries, roots):
+    """Stub files whose imports name a class this tree does not declare.
+
+    A stub that imports a class we never ported reads as ordinary code and fails only when the
+    build reaches it. Checking the stubs on their own keeps the answer short enough to act on.
+    """
+    declared = declared_types(roots)
+    stub_paths = set(os.path.join(HERE, rel) for _fqcn, rel in entries)
+    shared = shared_imports(roots, stub_paths)
+    problems = []
+    for _fqcn, rel in entries:
+        path = os.path.join(HERE, rel)
+        if not os.path.exists(path):
+            continue
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        for match in IMPORT_RE.finditer(text):
+            name = match.group(1)
+            if name.startswith(LIBRARY_PREFIXES) or name.endswith(".*"):
+                continue
+            if name in declared:
+                continue
+            if name.rsplit(".", 1)[0] in declared:
+                continue
+            if name in shared:
+                continue
+            problems.append((rel, name))
+    return problems
+
+
+def shared_imports(roots, stub_paths):
+    """Imports that a file outside the stub list also makes.
+
+    Something outside our own files provides those - a jar, a generated source, a dependency - and
+    a stub using them is no different from the rest of the tree using them.
+    """
+    shared = set()
+    for root in roots:
+        for dirpath, _dirnames, filenames in os.walk(root):
+            for name in filenames:
+                if not name.endswith((".java", ".kt")):
+                    continue
+                path = os.path.join(dirpath, name)
+                if path in stub_paths:
+                    continue
+                try:
+                    text = open(path, encoding="utf-8", errors="replace").read()
+                except OSError:
+                    continue
+                for match in IMPORT_RE.finditer(text):
+                    shared.add(match.group(1))
+    return shared
+
+
 def main():
     if not os.path.exists(MANIFEST):
         print("check-javac-stubs: stubs.txt is missing")
@@ -75,6 +166,7 @@ def main():
         print("check-javac-stubs: could not read source roots from app/build.gradle")
         return 1
 
+    entries = []
     missing = []
     resolved = []
     for line in open(MANIFEST, encoding="utf-8"):
@@ -86,6 +178,7 @@ def main():
             print("check-javac-stubs: bad line in stubs.txt: " + line)
             return 1
         fqcn, rel = parts[0], parts[1]
+        entries.append((fqcn, rel))
         if os.path.exists(os.path.join(HERE, rel)):
             continue
         if declared_in_tree(fqcn, roots):
@@ -100,6 +193,13 @@ def main():
         print("check-javac-stubs: " + str(len(missing)) + " stand-in class(es) gone and no real class behind them:")
         for fqcn in missing:
             print("  " + fqcn)
+        return 1
+
+    problems = bad_stub_imports(entries, roots)
+    if problems:
+        print("check-javac-stubs: " + str(len(problems)) + " stub import(s) name a class this tree does not declare:")
+        for rel, name in problems:
+            print("  " + rel + " -> " + name)
         return 1
 
     print("check-javac-stubs: ok")
