@@ -478,3 +478,9 @@ the screen it opens exists.
   link no longer shows a "View pack" action; both screens are gone, and the link itself still opens
   in a browser. A gift badge passes its tap through to the message instead of calling the removed
   gift sheets.
+
+## Nineteenth cut: the manage-stickers button in the media keyboard
+
+The sticker tab's top bar carried a "manage stickers" button that called
+`MediaKeyboardAction.StickerManagementClicked`, whose handler is empty because the management screen
+was removed. The button is gone; the sticker tab itself still lists what has been received.
