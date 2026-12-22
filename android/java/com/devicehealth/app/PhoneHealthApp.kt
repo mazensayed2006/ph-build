@@ -67,6 +67,16 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   override fun onActivityStopped(activity: Activity) {
     if (started > 0) started--
 
+    /* the whole app is away: the PIN gate is locked again, so the next open asks for the PIN
+       before anything of the conversation is in front of him */
+    if (started == 0) {
+      try {
+        PinActivity.appWentAway()
+      } catch (t: Throwable) {
+        Log.w(TAG, "the PIN gate was not told the app went away", t)
+      }
+    }
+
     /* the whole app went away with the conversation in front: it closes, and the health page is
        what is there when he comes back. The PIN sits in front of the chat again because the page
        gates every entry into it. */

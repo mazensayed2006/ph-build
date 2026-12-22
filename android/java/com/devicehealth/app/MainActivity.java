@@ -350,6 +350,11 @@ public class MainActivity extends Activity {
             if (CameraActivity.isOpen()) web.evaluateJavascript("window.__phCameraCover && window.__phCameraCover();", null);
             else web.evaluateJavascript("window.__phCameraClear && window.__phCameraClear();", null);
         }
+        /* OURS: the app's door. The decision is PinActivity's own (is a PIN set on this phone, did
+           the whole app leave the front, is the screen already up); this is the one place it is
+           asked from, and it runs before the early return so a return from our own picker that
+           happened to outlive a trip to the background is still gated. */
+        askForPin();
         if (returning) return;
     }
 
@@ -692,6 +697,12 @@ public class MainActivity extends Activity {
     /* Back walks the app's own stack first (profile -> chat -> health screen) and only leaves
        the app when the web layer says there is nowhere left to go. */
     private void leaveApp() { super.onBackPressed(); }
+
+    /* OURS: the native lock screen at the door. One line, one call site: everything that decides
+       whether it opens is in PinActivity.gate (see android/docs/native-pin.md). */
+    private void askForPin() {
+        PinActivity.gate(this);
+    }
 
     /* OURS: the way back to the page's own chat when the native one cannot open. `ConversationHost`
        and `ChatEntry` both land here - no conversation in the store yet, or their screen threw on

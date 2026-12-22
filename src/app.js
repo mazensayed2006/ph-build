@@ -1449,8 +1449,21 @@ function phCloseSheets(){
   try { document.querySelectorAll('.sheet').forEach(el => el.classList.add('hidden')); } catch(e){}
   try { document.querySelectorAll('.menu, .popmenu').forEach(el => el.classList.add('hidden')); } catch(e){}
 }
+/* ---------- the native door lock ----------
+   PinActivity asks for the PIN when the app opens or comes back to the front (MainActivity calls
+   PinActivity.gate), and it tells the page when it has opened: window.__phPinPassed. The page then
+   does not ask for the same PIN again in the same open - one open, one screen. The flag lives in
+   memory only and is dropped when the app leaves the front, so the next open is locked either way,
+   and a build with the native screen off never sets it and keeps this page's own lock. */
+let phDoorAt = 0;
+window.__phPinPassed = function(){ phDoorAt = Date.now(); };
+function phDoorPassed(){ return !!phDoorAt; }
+function phDoorClear(){ phDoorAt = 0; }
 window.__phPause = function(){
   try {
+    /* on the way out of the front the door is armed again: the next open asks, whichever screen
+       asked last time */
+    phDoorClear();
     /* our own trip to the camera or the picker: the system pauses us on the way out, and that is
        not him leaving the app. nothing closes, nothing moves. */
     if(phIntentActive()){ phDiag('cover-skip', {why: 'intent'}); return; }
@@ -1930,7 +1943,12 @@ async function openHidden(){
     if(e && e.status === 401){ show('auth'); return; }
     if(!cached) { openChat(); return; }
   }
-  if(state.hasPin || phPinOnPhone()){ showPin(); return; }
+  if(state.hasPin || phPinOnPhone()){
+    /* the native door lock already asked in this open: asking again here is the same PIN twice in
+       a row (PinActivity.gate, window.__phPinPassed) */
+    if(phDoorPassed()){ afterUnlock(); return; }
+    showPin(); return;
+  }
   /* no PIN on this phone: the chat does not open. The five taps are not a secret worth betting the
      conversation on, and an account without a PIN is one anybody who knows the taps can read. */
   pinSetupForm(() => afterUnlock());

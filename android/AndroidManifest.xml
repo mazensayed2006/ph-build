@@ -127,9 +127,10 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- OURS: the PIN gate and the scan screen. Nothing starts them today - the page paints both
-             itself - so declaring them changes nothing at runtime; it stops the guard below from
-             treating a screen that exists as a screen that cannot be opened. -->
+        <!-- OURS: the PIN gate and the scan screen. The gate is started by MainActivity.onResume
+             (PinActivity.gate) when the app opens or comes back to the front; the scan screen is still
+             painted by the page itself, so declaring it changes nothing at runtime. Both are declared
+             so the guard below does not treat a screen that exists as a screen that cannot be opened. -->
         <activity android:name=".PinActivity"
             android:exported="false"
             android:launchMode="singleTop"
