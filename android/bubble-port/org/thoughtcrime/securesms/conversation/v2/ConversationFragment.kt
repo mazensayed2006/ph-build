@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.conversation.v2
 import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
@@ -573,7 +574,7 @@ class ConversationFragment :
   private lateinit var layoutManager: ConversationLayoutManager
   private lateinit var markReadHelper: MarkReadHelper
   private lateinit var addToContactsLauncher: ActivityResultLauncher<Intent>
-  private lateinit var pickContactLauncher: ActivityResultLauncher<Void?>
+  private lateinit var pickContactLauncher: ActivityResultLauncher<Intent>
   private lateinit var conversationActivityResultContracts: ConversationActivityResultContracts
   private lateinit var scrollToPositionDelegate: ScrollToPositionDelegate
   private lateinit var adapter: ConversationAdapterV2
@@ -2111,9 +2112,10 @@ class ConversationFragment :
 
   private fun registerForResults() {
     addToContactsLauncher = registerForActivityResult(AddToContactsContract()) {}
-    pickContactLauncher = registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-      if (uri != null) {
-        val card = SystemContactCard.read(requireContext(), uri)
+    pickContactLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      val uri = result.data?.data
+      if (result.resultCode == Activity.RESULT_OK && uri != null) {
+        val card = SystemContactCard.readPickedPhone(requireContext(), uri)
         if (card != null) {
           sendMessageWithoutComposeInput(contacts = listOf(card))
         } else {
@@ -5706,7 +5708,7 @@ class ConversationFragment :
         when (button) {
           AttachmentKeyboardButton.GALLERY -> conversationActivityResultContracts.launchGallery(recipient.id, composeText.textTrimmed, inputPanel.quote.isPresent)
 
-          AttachmentKeyboardButton.CONTACT -> pickContactLauncher.launch(null)
+          AttachmentKeyboardButton.CONTACT -> pickContactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
 
           AttachmentKeyboardButton.LOCATION -> conversationActivityResultContracts.launchSelectLocation(recipient.chatColors)
 
