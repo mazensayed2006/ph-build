@@ -402,6 +402,138 @@
     </div>
   </div>
 
+  <!-- ============ OWNER DASHBOARD (hidden) ============ -->
+  <!-- one screen for everything that was agreed: the two accounts, what protects them, the terms
+       themselves and how they come back. It is not opened from anywhere yet: the look comes first. -->
+  <section id="scrDash" class="screen hidden">
+    <header class="sysbar">
+      <button class="iconbtn" id="dashBack" aria-label="رجوع">‹</button>
+      <div class="systitle">الداشبورد</div>
+      <span class="sysspacer" aria-hidden="true"></span>
+    </header>
+    <main class="wrap dashwrap">
+
+      <div class="card dashhero">
+        <div class="profav" id="dashAv">م</div>
+        <b class="dashname" id="dashName">—</b>
+        <small class="dashnum" id="dashNum" dir="ltr">—</small>
+        <span class="dashbadge">مالك الحساب</span>
+      </div>
+
+      <div class="wallsec">١ · حسابي</div>
+      <div class="slist">
+        <button class="srow" id="dashNameRow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></span>
+          <span class="slabel">الاسم</span><span class="svalue" id="dashNameVal">—</span><span class="chev">›</span>
+        </button>
+        <button class="srow" id="dashPhotoRow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13.4" r="3.4"/></svg></span>
+          <span class="slabel">الصورة</span><span class="svalue">تغيير</span><span class="chev">›</span>
+        </button>
+        <div class="srow">
+          <span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
+          <span class="slabel">الرقم</span><span class="svalue dashnum-inline" id="dashPhone" dir="ltr">—</span>
+        </div>
+        <button class="srow" id="dashPwRow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span>
+          <span class="slabel">كلمة المرور</span><span class="svalue">تغيير</span><span class="chev">›</span>
+        </button>
+        <button class="srow" id="dashPinRow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h.01M12 9h.01M16 9h.01M8 13h.01M12 13h.01M16 13h.01M9.5 17h5"/></svg></span>
+          <span class="slabel">الرقم السري</span><span class="svalue" id="dashPinVal">—</span><span class="chev">›</span>
+        </button>
+        <button class="srow" id="dashBioRow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4c-4.4 0-8 3.6-8 8 0 2 .3 3.3.8 4.5"/><path d="M12 7.5c-2.5 0-4.5 2-4.5 4.5 0 2.3.4 4 1.2 5.6"/><path d="M12 11c-.6 0-1 .4-1 1 0 2.6.5 5 1.6 7"/><path d="M15.5 19.4c1-2 1.5-4.2 1.5-7.4 0-2.5-2-4.5-4.5-4.5"/><path d="M20 12c0 2.6-.4 4.8-1.2 6.8"/></svg></span>
+          <span class="slabel">فتح ببصمة الصباع</span><span class="svalue" id="dashBioVal">—</span><span class="chev">›</span>
+        </button>
+        <button class="srow" id="dashPasskeyRow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></span>
+          <span class="slabel">الـpasskey</span><span class="svalue" id="dashPkVal">—</span><span class="chev">›</span>
+        </button>
+      </div>
+
+      <div class="wallsec">٢ · الطرف التاني</div>
+      <div class="slist">
+        <div class="dashpeer">
+          <div class="avatar" id="dashPeerAv">A</div>
+          <div class="dashpeer-txt"><b id="dashPeerName">—</b><small id="dashPeerSub">—</small></div>
+          <span class="dashstate" id="dashPeerState">—</span>
+        </div>
+        <button class="srow" id="dashPeerUserRow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v4.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.4 7"/></svg></span>
+          <span class="slabel">اسم المستخدم</span><span class="svalue" id="dashPeerUser" dir="ltr">—</span><span class="chev">›</span>
+        </button>
+        <button class="srow" id="dashPeerPwRow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span>
+          <span class="slabel">كلمة المرور</span><span class="svalue">تغيير</span><span class="chev">›</span>
+        </button>
+        <button class="srow tall" id="dashReprovRow">
+          <span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 4v5h-5"/></svg></span>
+          <span class="slabel">إعادة تجهيز جهازه<small class="sub">كود ٨ حروف · صالح ساعة · مرة واحدة</small></span><span class="chev">›</span>
+        </button>
+        <button class="srow tall danger" id="dashRevokeRow">
+          <span class="ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M4 4l16 16"/></svg></span>
+          <span class="slabel">سحب الجهاز<small class="sub">الجهاز القديم مش هيقرا حاجة جديدة</small></span><span class="chev">›</span>
+        </button>
+      </div>
+
+      <div class="wallsec">٣ · الخصوصية والتشفير</div>
+      <div class="slist dashfacts">
+        <div class="srow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/></svg></span>
+          <span class="slabel"><b>التشفير قبل الرفع</b><small>الصورة والصوت بيتقفلوا على التليفون قبل ما يسيبوه</small></span>
+        </div>
+        <div class="srow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.2"/><path d="M11.2 12H20M17 12v3M20 12v2.5"/></svg></span>
+          <span class="slabel"><b>المفاتيح مش بتطلع من الموبايل</b><small>السيرفر بيخزّن المشفّر، ومش قادر يفتحه</small></span>
+        </div>
+        <div class="srow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></span>
+          <span class="slabel"><b>الاسترداد بالـpasskey</b><small>تليفون جديد + نفس حساب جوجل = المفاتيح ترجع</small></span>
+        </div>
+        <div class="srow">
+          <span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1 0-8 5.6 5.6 0 0 1 10.7 1.4A3.6 3.6 0 0 1 17.5 18z"/></svg></span>
+          <span class="slabel"><b>الميديا على Backblaze B2</b><small>١٠ جيجا مجانًا · bucket خاص · من غير كارت ولا رقم</small></span>
+        </div>
+      </div>
+
+      <div class="wallsec">٤ · الشروط اللي اتفقنا عليها</div>
+      <div class="card dashterms">
+        <ol>
+          <li><b>السيرفر مش بيفتح حاجة.</b> بيخزّن بلوك مشفّر ومفتاحه مش عنده، ومفيش نسخة منه عند أي حد.</li>
+          <li><b>مفيش كود استرداد محفوظ على السيرفر</b> ولا في خزنة هو يقدر يوصلها.</li>
+          <li><b>الـpasskey هو الأساس.</b> تليفون جديد ونفس حساب جوجل، والمفاتيح ترجع من غير التليفون القديم.</li>
+          <li><b>كود ٢٤ كلمة على ورق</b> بيقفل نسخة تانية من نفس المفاتيح، للوقت اللي يضيع فيه حساب جوجل نفسه.</li>
+          <li><b>انت ماسك الطرف التاني:</b> تجهّز جهازه بكود ٨ حروف، صالح ساعة، ومرة واحدة بس.</li>
+          <li><b>وقبلنا إن ده معناه إنك تقدر توصل لرسايله.</b> ودي تمن إنك انت اللي ترجّعه.</li>
+          <li><b>الميديا مش استرداد لوحدها:</b> بترجع مع الهوية، لأن مفتاحها جوّه الرسالة نفسها.</li>
+          <li><b>الميديا متشفّرة على الموبايل قبل الرفع،</b> ومحفوظة على B2: ١٠ جيجا، من غير كارت ولا رقم.</li>
+        </ol>
+      </div>
+
+      <div class="wallsec">٥ · الاسترداد</div>
+      <div class="slist">
+        <button class="srow" id="dashPkRow">
+          <span class="ic purple"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-3 8-7 10-4-2-7-5.6-7-10V6z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></span>
+          <span class="slabel">الـpasskey</span><span class="svalue" id="dashPkState">—</span><span class="chev">›</span>
+        </button>
+        <button class="srow tall" id="dashOwnCodeRow">
+          <span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="3.2"/><path d="M11.2 12H20M17 12v3M20 12v2.5"/></svg></span>
+          <span class="slabel">كود الاسترداد بتاعي<small class="sub">٢٤ كلمة · محفوظ على ورق</small></span><span class="chev">›</span>
+        </button>
+        <button class="srow tall" id="dashPrintRow">
+          <span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><rect x="7.5" y="14" width="9" height="6" rx="1"/></svg></span>
+          <span class="slabel">نسخة ورقية<small class="sub">اطبعها وحطها برة الفون</small></span><span class="chev">›</span>
+        </button>
+        <button class="srow tall" id="dashPeerCodeRow">
+          <span class="ic amber"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg></span>
+          <span class="slabel">كود الطرف التاني<small class="sub">٨ حروف · ساعة · مرة واحدة</small></span><span class="chev">›</span>
+        </button>
+      </div>
+      <p class="wallnote">مفيش نسخة من أي كود عند السيرفر. الورق هو النسخة التانية.</p>
+    </main>
+  </section>
+
   <!-- ============ PEER PROFILE (hidden) ============ -->
   <section id="scrProfile" class="screen hidden">
     <header class="sysbar">

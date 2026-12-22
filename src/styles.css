@@ -1473,3 +1473,33 @@ html[data-theme="light"] .schedbar{background:#fff}
 /* a tile whose file this phone cannot open: a plain block, not a broken-image icon */
 .ptile.pblank{background:#161616}
 .ptile.pblank img{display:none}
+
+/* ============ OWNER DASHBOARD ============ */
+/* one page for the two accounts, what protects them, the terms and how they come back.
+   it borrows the app's own parts: the card, the row list, the icon tile, the section label. */
+.dashwrap{padding-bottom:30px}
+.dashhero{display:flex;flex-direction:column;align-items:center;gap:2px;padding:20px 16px 16px}
+.dashhero .profav{width:76px;height:76px;font-size:29px}
+.dashname{font-size:19px;font-weight:600;margin-top:10px;color:var(--txt)}
+.dashnum{font-size:12.5px;color:var(--muted);letter-spacing:.4px}
+.dashbadge{font-size:11.5px;font-weight:600;color:var(--grn);background:var(--grn-soft);border-radius:999px;padding:3px 11px;margin-top:8px}
+.dashnum-inline{font-size:14.5px;letter-spacing:.3px}
+.dashpeer{display:flex;align-items:center;gap:13px;padding:14px;border-bottom:.5px solid var(--line)}
+.dashpeer .avatar{width:44px;height:44px;font-size:18px}
+.dashpeer-txt{flex:1;min-width:0}
+.dashpeer-txt b{display:block;font-size:var(--row-size);font-weight:var(--row-w);color:var(--txt)}
+.dashpeer-txt small{display:block;font-size:var(--sub-size);color:var(--muted);margin-top:2px}
+.dashstate{font-size:11.5px;font-weight:600;color:var(--grn);background:var(--grn-soft);border-radius:999px;padding:4px 10px;white-space:nowrap}
+.srow .sub{display:block;font-size:11.5px;font-weight:400;color:var(--muted);margin-top:3px;line-height:1.45}
+.srow.tall{padding-top:12px;padding-bottom:12px;align-items:flex-start}
+.srow.tall .ic{margin-top:1px}
+.dashfacts .srow{cursor:default}
+.dashfacts .srow:active{background:none}
+.dashfacts .slabel{display:flex;flex-direction:column;gap:3px}
+.dashfacts .slabel b{font-weight:var(--row-w);font-size:var(--row-size);color:var(--txt)}
+.dashfacts .slabel small{font-size:11.5px;font-weight:400;color:var(--muted);line-height:1.45}
+.dashterms{padding:14px 18px}
+.dashterms ol{margin:0;padding-inline-start:22px;list-style-type:arabic-indic}
+.dashterms li{font-size:13.5px;line-height:1.85;color:var(--txt);margin-bottom:11px}
+.dashterms li:last-child{margin-bottom:0}
+.dashterms li b{font-weight:600}
