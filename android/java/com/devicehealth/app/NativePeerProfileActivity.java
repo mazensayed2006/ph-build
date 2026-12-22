@@ -389,27 +389,29 @@ public class NativePeerProfileActivity extends Activity {
             .show();
     }
 
-    /** The page keeps its mute in localStorage under ph_mute; the same key is read and written here. */
+    /**
+     * The mute, read from the phone instead of from a hidden WebView.
+     *
+     * It is one value with two readers: the app's copy of the page's key (WebSession, which the page
+     * reads back through the bridge) and the flag the notifications check before they post
+     * (WatchService reads ph/muted). Both are written together, so a mute set here is a mute that
+     * actually stops the notification.
+     */
     private void readMute() {
-        NativePeerProfile.evalJs(this, "localStorage.getItem('ph_mute')==='1'", new NativePeerProfile.ValueCallback() {
-            @Override public void onValue(String value) {
-                boolean on = "true".equals(value);
-                if (on != muted) {
-                    muted = on;
-                    setContentView(build());
-                }
-            }
-        });
+        boolean on = "1".equals(WebSession.read(this, "ph_mute"))
+                || getSharedPreferences("ph", MODE_PRIVATE).getBoolean("muted", false);
+        if (on != muted) {
+            muted = on;
+            setContentView(build());
+        }
     }
 
     private void toggleMute() {
         final boolean next = !muted;
         muted = next;
-        NativePeerProfile.evalJs(this, "localStorage.setItem('ph_mute'," + (next ? "'1'" : "'0'") + "),'ok'", new NativePeerProfile.ValueCallback() {
-            @Override public void onValue(String value) {
-                setContentView(build());
-            }
-        });
+        WebSession.write(this, "ph_mute", next ? "1" : "0");
+        try { getSharedPreferences("ph", MODE_PRIVATE).edit().putBoolean("muted", next).apply(); } catch (Exception e) {}
+        setContentView(build());
     }
 
     private void editNickname() {

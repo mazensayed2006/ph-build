@@ -344,7 +344,18 @@ let profItems = { media: [], files: [], links: [] };
 let viewerMsg = null;
 let profTab = 'media';
 
-function mutedPeer(){ try { return localStorage.getItem('ph_mute') === '1'; } catch(e){ return false; } }
+/* one value, two readers: the app's copy (WebSession, which the notifications follow) wins when it
+   has one, and localStorage is what this page shows before the bridge has been asked */
+function mutedPeer(){
+  try {
+    const b = nativeBridge();
+    if(b && typeof b.getPref === 'function'){
+      const v = b.getPref('ph_mute');
+      if(v === '1' || v === '0') return v === '1';
+    }
+  } catch(e){}
+  try { return localStorage.getItem('ph_mute') === '1'; } catch(e){ return false; }
+}
 function fmtBytes(n){
   n = Number(n) || 0;
   if(!n) return '';
@@ -1209,7 +1220,9 @@ function nativeBridge(){
 /* the page's keys a native screen reads: every write of one is pushed across the bridge into the
    app's own copy (WebSession), which is what the native screens read. 'ph_last_scan' is here so the
    native health screen and this page read one value for one scan, not two. */
-const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan'];
+/* 'ph_mute' is here too: the mute is one value, and the notifications read the app's copy of
+   it, so a mute set on the page has to reach that copy the moment it is set. */
+const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan', 'ph_mute'];
 function nativePrefPush(k, v){
   try { const b = nativeBridge(); if(b && typeof b.pref === 'function') b.pref(k, v == null ? '' : String(v)); } catch(e){}
 }
