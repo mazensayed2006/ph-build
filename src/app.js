@@ -1704,7 +1704,7 @@ function show(name){
   try { syncBars(); setTimeout(syncBars, 240); } catch(e){}
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
   if(name === 'chat') startPolling();
-  if(name === 'settings'){ try { paintDashRow(); } catch(e){} }
+  if(name === 'settings'){ try { paintDashRow(); } catch(e){} try { paintHealth(); } catch(e){} }
   /* coming back from the cover restores where he was, so the page is not sent to the top */
   if(!phRestoring) window.scrollTo(0,0);
 }
