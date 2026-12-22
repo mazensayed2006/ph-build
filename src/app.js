@@ -667,20 +667,7 @@ async function openProfile(){
     const uEl = $('#profUser'); if(uEl) uEl.textContent = p.username ? '@' + p.username : '—';
     setProfSeen(state.peerPresence);
     refreshMute();
-    /* the other person's password block lives here now, under the Username row: the owner's
-       to see and set, invisible to anyone else */
     paintDashRow();
-    const pb = $('#profPwBlock');
-    if(pb){
-      const isOwner = !!(state.me && state.me.isOwner);
-      pb.classList.toggle('hidden', !isOwner);
-      if(isOwner){
-        if(!mngPeer){ try { const r = await api('/api/manage/peer'); mngPeer = r.peer; } catch(e){} }
-        mngCurReveal = false; mngCurPaint(); mngRevealSet(false);
-        const np = $('#mngPass'); if(np) np.value = '';
-        const pe = $('#profPwErr'); if(pe) pe.classList.add('hidden');
-      }
-    }
     /* what the server already indexed last time is on the phone: the tabs are full before the call */
     if(!profLoad()) paintProfTab(); else paintProfTab();
     try { const pr = await api('/api/presence'); if(pr && pr.peer){ state.peerPresence = pr.peer; setProfSeen(pr.peer); } } catch(e){}
@@ -10742,7 +10729,7 @@ $('#bioBtn') && $('#bioBtn').addEventListener('click', () => {
 });
 
 /* manage the other account (owner only) */
-let mngPeer = null, mngReveal = false;
+let mngPeer = null;
 function mngPaint(){
   const name = mngPeer ? (mngPeer.displayName || '') : '—';
   $('#mngName').textContent = name || '—';
@@ -10769,39 +10756,14 @@ function mngSvcPaint(){
           : (svc ? L('آخر اتصال للخدمة من ' + ago + ' دقيقة — الرسايل هتتأخر','Service last seen ' + ago + ' min ago — messages will be late')
                  : L('الخدمة ما اتصلتش ولا مرة — الرسايل هتتأخر','The service never connected — messages will be late')));
 }
-function mngRevealSet(on){
-  mngReveal = !!on;
-  const i = $('#mngPass');
-  i.type = mngReveal ? 'text' : 'password';
-  $('#mngEye').textContent = mngReveal ? L('إخفاء','Hide') : L('إظهار','Show');
-}
-let mngCurReveal = false;
-function mngCurPaint(){
-  const v = (mngPeer && mngPeer.password) || '';
-  const i = $('#mngCurPass');
-  if(!i) return;
-  i.value = v;
-  i.type = mngCurReveal && v ? 'text' : 'password';
-  $('#mngCurEye').textContent = (mngCurReveal && v) ? L('إخفاء','Hide') : L('إظهار','Show');
-  $('#mngCurEye').disabled = !v;
-  $('#mngCurCopy').disabled = !v;
-  const h = $('#mngPwHint');
-  if(h) h.textContent = v
-    ? L('ده الباسورد اللي بيدخل بيه. تقدر تشوفه أو تنسخه في أي وقت.', 'This is the password he signs in with. Show or copy it any time.')
-    : L('لسه مفيش باسورد محفوظ. الباسورد القديم مش بيتقرأ لأنه متخزن مشفّر — أول مرة تحفظ باسورد جديد تحت، هو اللي هيظهر هنا.', 'No password saved yet. The old one cannot be read because it is stored hashed — the first new password you save below appears here.');
-}
 async function openManage(){
   $('#sheet').classList.add('hidden');
   $('#mngErr').classList.add('hidden');
-  $('#mngPass').value = '';
-  mngRevealSet(false);
-  mngCurReveal = false;
   show('manage');
   try {
     const r = await api('/api/manage/peer');
     mngPeer = r.peer;
     mngPaint();
-    mngCurPaint();
     mngSvcPaint();
     $('#mngUsername').value = mngPeer.username || '';
     $('#mngDisplay').value = mngPeer.displayName || '';
@@ -10968,21 +10930,7 @@ const cav = $('#chatAvatar'); if(cav) cav.addEventListener('click', () => {
   profOpenFromHeader();
 });
 
-$('#mngBack').addEventListener('click', () => { $('#mngPass').value = ''; mngRevealSet(false); try { window.phBack(); } catch(e){} });
-$('#mngEye').addEventListener('click', () => mngRevealSet(!mngReveal));
-$('#mngCurEye').addEventListener('click', () => { mngCurReveal = !mngCurReveal; mngCurPaint(); });
-$('#mngCurCopy').addEventListener('click', async () => {
-  const v = (mngPeer && mngPeer.password) || '';
-  if(!v){ toast(L('لسه مفيش باسورد محفوظ','No password saved yet')); return; }
-  const ok = await copyText(v);
-  toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
-});
-$('#mngCopy').addEventListener('click', async () => {
-  const v = $('#mngPass').value;
-  if(!v) { toast(L('اكتب كلمة المرور الأول','Type the password first')); return; }
-  const ok = await copyText(v);
-  toast(ok ? L('تم النسخ','Copied') : L('تعذّر النسخ','Could not copy'));
-});
+$('#mngBack').addEventListener('click', () => { try { window.phBack(); } catch(e){} });
 $('#mngSave').addEventListener('click', async () => {
   if(!mngPeer) return;
   const err = $('#mngErr'); err.classList.add('hidden');
@@ -10999,7 +10947,6 @@ $('#mngSave').addEventListener('click', async () => {
     mngPaint();
     $('#mngUsername').value = mngPeer.username || '';
     $('#mngDisplay').value = mngPeer.displayName || '';
-    mngCurReveal = false; mngCurPaint();
     if(state.peer) state.peer.displayName = mngPeer.displayName;
     const cp = $('#chatPeer'); if(cp) cp.textContent = mngPeer.displayName || '';
     toast(r.relogin ? L('تم الحفظ. صاحبك هيدخل من جديد بالباسورد الجديد','Saved. He will sign in again with the new password') : L('تم الحفظ','Saved'));
@@ -11007,22 +10954,6 @@ $('#mngSave').addEventListener('click', async () => {
     err.textContent = e.message || L('تعذّر الحفظ','Could not save');
     err.classList.remove('hidden');
   } finally { $('#mngSave').disabled = false; }
-});
-
-$('#profPwSave') && $('#profPwSave').addEventListener('click', async () => {
-  const err = $('#profPwErr'); if(err) err.classList.add('hidden');
-  const pw = ($('#mngPass') && $('#mngPass').value) || '';
-  if(!pw){ toast(L('اكتب كلمة المرور الجديدة','Type the new password')); return; }
-  const btn = $('#profPwSave'); btn.disabled = true;
-  try {
-    const r = await api('/api/manage/peer', {method:'POST', json:true, body:{newPassword: pw}});
-    mngPeer = r.peer;
-    $('#mngPass').value = ''; mngRevealSet(false);
-    mngCurReveal = false; mngCurPaint();
-    toast(r.relogin ? L('تم. صاحبك هيدخل من جديد بالباسورد الجديد','Saved. He will sign in again with the new password') : L('تم الحفظ','Saved'));
-  } catch(e){
-    if(err){ err.textContent = e.message || L('تعذّر الحفظ','Could not save'); err.classList.remove('hidden'); }
-  } finally { btn.disabled = false; }
 });
 
 /* push */

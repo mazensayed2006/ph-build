@@ -263,15 +263,6 @@ async function pwSeal(env, text){
   all.set(iv, 0); all.set(ct, iv.length);
   return u8b64(all);
 }
-async function pwOpen(env, sealed){
-  try {
-    if(!sealed) return null;
-    const k = await pwKey(env);
-    const all = b64u8(sealed);
-    const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: all.slice(0, 12)}, k, all.slice(12));
-    return new TextDecoder().decode(pt);
-  } catch(e){ return null; }
-}
 
 /* ---------- ownership: the first account is the owner; can be pinned in KV ---------- */
 async function purgeAt(env){
@@ -1101,10 +1092,11 @@ async function api(req, env, url){
   if(p === '/api/manage/peer' && (m === 'GET' || m === 'POST')){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
-    const peer = await peerRow(env, me.id, 'id, username, display_name, pw_enc, app_seen, svc_seen, alarm_seen');
+    const peer = await peerRow(env, me.id, 'id, username, display_name, app_seen, svc_seen, alarm_seen');
     if(!peer) return j({error: 'لا يوجد حساب آخر'}, 404);
+    /* the password is never part of an answer: it can be set from here, and nowhere is it read
+       back, so no screen and no copy of the page ever holds it */
     const out = {id: peer.id, username: peer.username, displayName: peer.display_name,
-                 password: await pwOpen(env, peer.pw_enc),
                  appSeen: Number(peer.app_seen) || 0, svcSeen: Number(peer.svc_seen) || 0, alarmSeen: Number(peer.alarm_seen) || 0};
     if(m === 'GET') return j({peer: out});
     const b = await req.json().catch(() => ({}));
