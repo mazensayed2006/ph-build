@@ -13,4 +13,10 @@ public class CalleeMustAcceptMessageRequestViewModel {
   public CalleeMustAcceptMessageRequestViewModel(Object... args) { }
 
   public Object getRecipient() { return null; }
+
+  /** OURS: the factory the call site builds this with. */
+  public static class Factory {
+    public Factory() { }
+    public Factory(Object... args) { }
+  }
 }

@@ -16,4 +16,6 @@ public class SignalCallManager {
   public void startOutgoingAudioCall(Object recipient) { }
 
   public void startPreJoinCall(Object... args) { }
+
+  public Object getCallLinkManager() { return null; }
 }

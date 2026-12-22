@@ -25,4 +25,10 @@ public class GroupLinkInviteFriendsViewModel {
   public boolean isBusy() { return false; }
 
   public Object toggleMemberApproval() { return null; }
+
+  /** OURS: the factory the call site builds this with. */
+  public static class Factory {
+    public Factory() { }
+    public Factory(Object... args) { }
+  }
 }
