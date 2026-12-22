@@ -195,8 +195,19 @@ object BridgeIdentityClient {
 
     return when {
       status == 401 -> Identity.NoSession
+
+      /* the route is not on the worker yet - a deployment that has not happened. That is "nothing is
+         linked", not an error: the chat falls back to the page exactly as it does before the first
+         link, and the next launch asks again. */
+      status == 404 && code.isEmpty() -> Identity.NotLinked
+
       status == 409 && code == Identity.CODE_NOT_LINKED -> Identity.NotLinked
       status == 409 && code == Identity.CODE_REVOKED -> Identity.Revoked
+
+      /* a worker having a bad day is one answer, not a reason to ask again: the caller acts once and
+         hands the chat to the page. Nothing in this file retries. */
+      status >= 500 -> Identity.Failed("server")
+
       code.isNotEmpty() -> Identity.Failed(code)
       else -> Identity.Failed("http")
     }
