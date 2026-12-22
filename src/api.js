@@ -1171,17 +1171,26 @@ async function peerRowAdmin(env, me, cols){
  * `where` is always one of the three literals below - never a caller's string. */
 const BRIDGE_LINK_COLS = 'l.id AS link_id, l.user_id, l.account_id, l.device_id, l.state, l.created_at, l.last_verified_at, l.revoked_at, a.aci, a.pni, a.e164';
 /* bridge_* live in Turso, while this worker's db() is D1-first (sessions, users, messages). The
- * recovery routes read bridge_accounts through db() and are therefore on the wrong side of that
- * split; this route does not repeat it. With no Turso configured it falls back to db(), which is the
- * one-database case (tests, a standby). */
+ * recovery routes read bridge_accounts through bridgeDb for the same reason; this route does too.
+ * With no Turso configured it falls back to db(), which is the one-database case (tests, a standby). */
 function bridgeDb(env){
   if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
   return db(env);
 }
+/* the same error shape the bridge worker answers with (docs/bridge-identity-contract.md §4): a stable
+ * `code` next to `error`, and a one-line `message` for a log. A client that branches on `code` gets
+ * the same answer from either worker. */
+function bridgeError(code, status, message){ return j({error: code, code: code, message: message || code}, status); }
+
 async function bridgeLinkRow(env, where, arg){
   try {
-    return await bridgeDb(env).prepare('SELECT ' + BRIDGE_LINK_COLS + ' FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE ' + where + ' ORDER BY l.id DESC LIMIT 1').bind(arg).first();
-  } catch(e){ return null; }   /* no table yet, or no row: both mean "nothing is linked" */
+    const row = await bridgeDb(env).prepare('SELECT ' + BRIDGE_LINK_COLS + ' FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE ' + where + ' ORDER BY l.id DESC LIMIT 1').bind(arg).first();
+    return {ok: true, row: row || null};
+  } catch(e){
+    /* a store that refused the read is not "nothing is linked", it is "I cannot tell" - the two
+       answer differently (503 identity_unavailable against 409 identity_not_linked) */
+    return {ok: false, row: null};
+  }
 }
 async function bridgeActiveLinkForUser(env, userId){ return await bridgeLinkRow(env, "l.user_id = ? AND l.state = 'active'", userId); }
 async function bridgeLatestLinkForUser(env, userId){ return await bridgeLinkRow(env, 'l.user_id = ?', userId); }
@@ -1192,7 +1201,8 @@ async function bridgePeerFor(env, userId, ownAccountId){
   try { u = await db(env).prepare('SELECT peer_id FROM users WHERE id = ?').bind(userId).first(); } catch(e){ u = null; }
   const peerId = Number(u && u.peer_id) || 0;
   if(!peerId) return {peer: null, peerState: 'unpaired'};
-  const l = await bridgeActiveLinkForUser(env, peerId);
+  const hit = await bridgeActiveLinkForUser(env, peerId);
+  const l = hit.ok ? hit.row : null;
   if(!l) return {peer: null, peerState: 'peer_not_linked'};
   if(Number(l.account_id) === Number(ownAccountId)) return {peer: null, peerState: 'self'};
   return {peer: {e164: String(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId}, peerState: 'ok'};
@@ -1705,14 +1715,17 @@ async function api(req, env, url, ctx){
   }
 
   if(p === '/api/bridge/identity' && (m === 'GET' || m === 'DELETE')){
-    if(!me) return j({error: 'unauthorized'}, 401);
-    const active = await bridgeActiveLinkForUser(env, me.id);
+    if(!me) return bridgeError('app_session_invalid', 401, 'the app session is missing, expired or revoked');
+    const mine = await bridgeActiveLinkForUser(env, me.id);
+    if(!mine.ok) return bridgeError('identity_unavailable', 503, 'the bridge store is not reachable');
+    const active = mine.row;
     if(m === 'GET'){
       if(active) return j(await bridgeIdentityBody(env, me, active));
       const latest = await bridgeLatestLinkForUser(env, me.id);
-      return latest
-        ? j({error: 'identity_link_revoked', code: 'identity_link_revoked'}, 409)
-        : j({error: 'identity_not_linked', code: 'identity_not_linked'}, 409);
+      if(!latest.ok) return bridgeError('identity_unavailable', 503, 'the bridge store is not reachable');
+      return latest.row
+        ? bridgeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password')
+        : bridgeError('identity_not_linked', 409, 'no bridge account is linked to this app account yet');
     }
     /* DELETE: the link becomes state, the row stays. The bridge account, its keys, its devices and
        its password are not touched - this says only that this app account no longer names it. */
@@ -1723,7 +1736,7 @@ async function api(req, env, url, ctx){
       const r = await bridgeDb(env).prepare("UPDATE bridge_links SET state = 'revoked', revoked_at = ?, revoked_reason = ? WHERE id = ? AND state = 'active'")
         .bind(at, 'app-revoke', active.link_id).run();
       changed = Number(r && r.meta && r.meta.changes) || 0;
-    } catch(e){ return j({error: 'server_error', code: 'server_error'}, 500); }
+    } catch(e){ return bridgeError('server_error', 500, 'server error'); }
     return j({ok: true, revoked: changed === 1, link: {id: Number(active.link_id), state: 'revoked',
       createdAt: Number(active.created_at) || 0, lastVerifiedAt: Number(active.last_verified_at) || 0, revokedAt: at}});
   }

@@ -242,8 +242,11 @@ linked account reads and writes only itself.
 For the web app (state + revoke without the bridge origin):
 
 - `GET /api/bridge/identity` (bearer) -> `200` with the 3.1 body, or `409 identity_not_linked` /
-  `409 identity_link_revoked`.
-- `DELETE /api/bridge/identity` (bearer) -> same as 3.3.
+  `409 identity_link_revoked` / `401 app_session_invalid` / `503 identity_unavailable`.
+- `DELETE /api/bridge/identity` (bearer) -> same as 3.3, with the same four failures.
+
+The error body here is the §4 shape and the §4 codes, character for character the same as the
+bridge's: a client branches on `code` and never has to know which worker answered.
 
 There is deliberately **no** `POST` here: linking needs the bridge password, which only the phone
 holds.
