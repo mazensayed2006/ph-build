@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
-import android.os.CancellationSignal;
 
 import java.security.KeyStore;
 
@@ -137,7 +136,10 @@ final class BioUnlock {
         return available(c) && enabled(c) && !"invalidated".equals(keyState()) && Build.VERSION.SDK_INT >= 28;
     }
 
-    /* shows the prompt. The result comes back on the main thread. */
+    /* shows the prompt. The result comes back on the main thread.
+       Below API 28 there is no prompt at all: the answer is "old", the screen keeps the PIN and the
+       fingerprint button is not drawn. The platform classes live in BioPrompt28, which is only
+       loaded inside the version check, so API 26/27 never resolve a class that is not there. */
     static void ask(final Activity act, final Result cb) {
         act.runOnUiThread(new Runnable() {
             public void run() {
@@ -150,42 +152,11 @@ final class BioUnlock {
                         cb.onResult(false, "invalidated");
                         return;
                     }
-                    java.util.concurrent.Executor ex = new java.util.concurrent.Executor() {
-                        public void execute(Runnable r) {
-                            act.runOnUiThread(r);
-                        }
-                    };
-                    android.hardware.biometrics.BiometricPrompt.Builder b =
-                            new android.hardware.biometrics.BiometricPrompt.Builder(act)
-                                    .setTitle(act.getString(R.string.pin_title))
-                                    .setSubtitle(act.getString(R.string.pin_bio))
-                                    .setNegativeButton(act.getString(R.string.pin_confirm_action), ex,
-                                            new android.content.DialogInterface.OnClickListener() {
-                                                public void onClick(android.content.DialogInterface d, int w) {
-                                                    cb.onResult(false, "cancel");
-                                                }
-                                            });
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        b.setAllowedAuthenticators(
-                                android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK);
-                    }
-                    b.build().authenticate(new CancellationSignal(), ex,
-                            new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                                public void onAuthenticationSucceeded(
-                                        android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
-                                    cb.onResult(true, "");
-                                }
-
-                                public void onAuthenticationFailed() {
-                                    /* the system draws its own "not recognised" hint */
-                                }
-
-                                public void onAuthenticationError(int code, CharSequence msg) {
-                                    cb.onResult(false, (code == 10 || code == 13) ? "cancel" : "error");
-                                }
-                            });
+                    BioPrompt28.show(act, cb);
                 } catch (Throwable t) {
-                    cb.onResult(false, "error");
+                    /* NoClassDefFoundError included: a phone that cannot show the prompt falls back
+                       to the PIN instead of taking the screen down */
+                    cb.onResult(false, "old");
                 }
             }
         });
