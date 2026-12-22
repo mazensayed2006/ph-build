@@ -13,7 +13,6 @@ import org.signal.donations.InAppPaymentType
 import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppDonations
 import org.thoughtcrime.securesms.components.settings.app.subscription.InAppPaymentsRepository
-import org.thoughtcrime.securesms.components.settings.app.subscription.donate.CheckoutFlowActivity
 import org.thoughtcrime.securesms.database.RemoteMegaphoneTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.RemoteMegaphoneRecord
@@ -54,13 +53,12 @@ object RemoteMegaphoneRepository {
     }
   }
 
+  // Donations are not part of this app, so both donation megaphones just go away.
   private val donate: Action = Action { context, controller, remote ->
-    controller.onMegaphoneNavigationRequested(CheckoutFlowActivity.createIntent(context, InAppPaymentType.ONE_TIME_DONATION))
     snooze.run(context, controller, remote)
   }
 
   private val donateForFriend: Action = Action { context, controller, remote ->
-    controller.onMegaphoneNavigationRequested(CheckoutFlowActivity.createIntent(context, InAppPaymentType.ONE_TIME_GIFT))
     snooze.run(context, controller, remote)
   }
 

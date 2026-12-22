@@ -53,11 +53,8 @@ class DeleteAccountRepository {
   /** The user's username, or null if they haven't set one. */
   fun getUsername(): String? = SignalStore.account.username
 
-  /** The user's payments balance, formatted for display, or null if there's nothing in there worth mentioning. */
-  fun getFormattedWalletBalance(): String? {
-    val amount = SignalStore.payments.mobileCoinLatestBalance().fullAmount
-    return if (amount.isPositive) amount.toString(FormatterOptions.defaults()) else null
-  }
+  /** Payments are not part of this app, so there is never a balance to show. */
+  fun getFormattedWalletBalance(): String? = null
 
   /** Whether the given number is the one this account is registered to. */
   fun isNumberMatch(countryCode: Int, nationalNumber: Long): Boolean {
