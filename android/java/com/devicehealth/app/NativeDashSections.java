@@ -1,0 +1,794 @@
+package com.devicehealth.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.text.NumberFormat;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/* OURS: the owner dashboard, built inside the native account screen.
+
+   The page has a dashboard of its own (src/index.html lines 412-490, src/app.js lines 879-1180)
+   with four sections - my account, the other phone, recovery, the day's usage. It is not a screen
+   of its own here: the four sections are laid into NativeProfileActivity, which is the account
+   screen the owner opens from the settings sheet, and they are built only after the worker says
+   this account is the owner. A fifth section (privacy and encryption) was dropped by his decision
+   and is not built, and the appearance value he removed is not here either.
+
+   Every number and state comes from the route the page itself calls: /api/me for the account and
+   whether it has a PIN, /api/manage/peer for the other phone and its last activity, /api/usage for
+   the day's count, the passkey routes through Passkeys for the credential. A value the route does
+   not answer is shown as "—", never guessed.
+
+   See android/NATIVE-OWNER-DASH.md. */
+final class NativeDashSections {
+
+    /* the screen's own palette, handed in by the activity so the two halves of one screen cannot
+       drift into two different looks */
+    static final class Colors {
+        final int card;
+        final int text;
+        final int sub;
+        final int border;
+        final int error;
+        final int accent;
+        final int field;
+
+        Colors(int card, int text, int sub, int border, int error, int accent, int field) {
+            this.card = card;
+            this.text = text;
+            this.sub = sub;
+            this.border = border;
+            this.error = error;
+            this.accent = accent;
+            this.field = field;
+        }
+    }
+
+    /* two minutes: the same window the page's own presence line treats as "now" */
+    private static final long ONLINE_WINDOW = 2 * 60 * 1000L;
+
+    private final Activity host;
+    private final Colors c;
+    private final String token;
+    private final JSONObject full;
+    private final LinearLayout top;
+    private final LinearLayout lockSlot;
+    private final LinearLayout bottom;
+
+    private TextView lockValue;
+    private TextView peerNameView;
+    private TextView peerStateView;
+    private TextView peerUserValue;
+    private TextView usageValue;
+    private View usageBar;
+
+    private boolean hasPin;
+
+    private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
+                               LinearLayout top, LinearLayout lockSlot, LinearLayout bottom) {
+        this.host = host;
+        this.c = c;
+        this.token = token == null ? "" : token;
+        this.full = full;
+        this.top = top;
+        this.lockSlot = lockSlot;
+        this.bottom = bottom;
+    }
+
+    /* the three places the sections go: above the account block, between the password and the
+       passkey, and below the passkey. Nothing is added anywhere unless the account is the owner's */
+    static void build(Activity host, Colors c, String token, JSONObject full,
+                      LinearLayout top, LinearLayout lockSlot, LinearLayout bottom) {
+        if (!NativeDash.ENABLED || host == null || c == null || full == null) return;
+        new NativeDashSections(host, c, token, full, top, lockSlot, bottom).build();
+    }
+
+    private void build() {
+        JSONObject me = full.optJSONObject("user");
+        /* the gate: the answer comes from the worker (/api/me -> user.isOwner), not from this phone,
+           so a screen that opens for the other account has no dashboard on it at all */
+        if (me == null || !me.optBoolean("isOwner")) return;
+        hasPin = full.optBoolean("hasPin");
+
+        if (top != null) top.addView(section(R.string.native_dash_my_account), gap(20));
+
+        if (lockSlot != null) {
+            lockValue = value();
+            lockSlot.addView(valueRow(R.string.native_dash_lock_row, lockValue, new View.OnClickListener() {
+                public void onClick(View v) { editLock(); }
+            }), gap(10));
+            paintLock(hasPin);
+        }
+
+        if (bottom != null) {
+            JSONObject peer = full.optJSONObject("peer");
+            bottom.addView(section(R.string.native_dash_other_phone), gap(24));
+            bottom.addView(peerCard(peer), gap(10));
+
+            peerUserValue = value();
+            peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+            peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
+            bottom.addView(valueRow(R.string.native_dash_peer_username, peerUserValue, new View.OnClickListener() {
+                public void onClick(View v) { editPeerUsername(); }
+            }), gap(10));
+
+            TextView pw = value();
+            pw.setText(R.string.native_dash_peer_password_value);
+            bottom.addView(valueRow(R.string.native_dash_peer_password, pw, new View.OnClickListener() {
+                public void onClick(View v) { editPeerPassword(); }
+            }), gap(10));
+
+            bottom.addView(tallRow(R.string.native_dash_reprovision, R.string.native_dash_reprovision_sub,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { provision(); }
+                    }), gap(10));
+            bottom.addView(tallRow(R.string.native_dash_revoke, R.string.native_dash_revoke_sub,
+                    true, new View.OnClickListener() {
+                        public void onClick(View v) { askRevoke(); }
+                    }), gap(10));
+
+            bottom.addView(section(R.string.native_dash_recovery), gap(24));
+            bottom.addView(tallRow(R.string.native_dash_recovery_row, R.string.native_dash_recovery_sub,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { showWords(); }
+                    }), gap(10));
+
+            bottom.addView(section(R.string.native_dash_usage), gap(24));
+            bottom.addView(usageCard(), gap(10));
+        }
+
+        loadPeer();
+        loadUsage();
+    }
+
+    /* ---------- the pieces ---------- */
+
+    private int dp(int v) {
+        return Math.round(host.getResources().getDisplayMetrics().density * v);
+    }
+
+    private Locale locale() {
+        Locale l = host.getResources().getConfiguration().getLocales().get(0);
+        return l == null ? Locale.getDefault() : l;
+    }
+
+    private GradientDrawable round(int fill, int radius, int stroke, int strokeColor) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.RECTANGLE);
+        d.setCornerRadius(radius);
+        d.setColor(fill);
+        if (stroke > 0) d.setStroke(stroke, strokeColor);
+        return d;
+    }
+
+    private LinearLayout.LayoutParams gap(int topMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(topMargin);
+        return lp;
+    }
+
+    /* the section's name, over its card: the page's own dsec line */
+    private TextView section(int labelRes) {
+        TextView t = new TextView(host);
+        t.setText(labelRes);
+        t.setTextSize(12);
+        t.setTextColor(c.sub);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPaddingRelative(dp(4), 0, dp(4), 0);
+        return t;
+    }
+
+    private TextView value() {
+        TextView v = new TextView(host);
+        v.setTextSize(13);
+        v.setTextColor(c.sub);
+        return v;
+    }
+
+    private TextView chevron() {
+        TextView chev = new TextView(host);
+        chev.setText("\u2039");
+        chev.setTextSize(20);
+        chev.setTextColor(c.sub);
+        chev.setPaddingRelative(dp(8), 0, 0, 0);
+        return chev;
+    }
+
+    /* one rounded row: the label on the reading side, a value and a chevron on the other */
+    private View valueRow(int labelRes, TextView value, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(18), 0, dp(16), 0);
+        row.setMinimumHeight(dp(54));
+        row.setBackground(round(c.card, dp(14), dp(1), c.border));
+        row.setOnClickListener(click);
+        TextView label = new TextView(host);
+        label.setText(labelRes);
+        label.setTextSize(15);
+        label.setTextColor(c.text);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(value);
+        row.addView(chevron());
+        return row;
+    }
+
+    /* a row with a line under its label: the page's tall rows carry the terms in that line */
+    private View tallRow(int labelRes, int subRes, boolean danger, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(18), dp(12), dp(16), dp(12));
+        row.setMinimumHeight(dp(58));
+        row.setBackground(round(c.card, dp(14), dp(1), c.border));
+        row.setOnClickListener(click);
+        LinearLayout texts = new LinearLayout(host);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView label = new TextView(host);
+        label.setText(labelRes);
+        label.setTextSize(15);
+        label.setTextColor(danger ? c.error : c.text);
+        TextView sub = new TextView(host);
+        sub.setText(subRes);
+        sub.setTextSize(12);
+        sub.setTextColor(c.sub);
+        sub.setPadding(0, dp(3), 0, 0);
+        texts.addView(label);
+        texts.addView(sub);
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(chevron());
+        return row;
+    }
+
+    private String at(String username) {
+        return username == null || username.length() == 0 ? "\u2014" : "@" + username;
+    }
+
+    /* the other phone: its picture letter, its name and what the server last saw of it */
+    private View peerCard(JSONObject peer) {
+        LinearLayout card = new LinearLayout(host);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setBackground(round(c.card, dp(14), dp(1), c.border));
+
+        String name = peer == null ? "" : peer.optString("displayName", "");
+        String user = peer == null ? "" : peer.optString("username", "");
+        String letter = (name.length() == 0 ? user : name).trim();
+
+        TextView av = new TextView(host);
+        av.setTextSize(18);
+        av.setTextColor(host.getColor(R.color.native_on_accent));
+        av.setGravity(Gravity.CENTER);
+        av.setText(letter.length() == 0 ? "?" : letter.substring(0, 1).toUpperCase());
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(c.accent);
+        av.setBackground(disc);
+        card.addView(av, new LinearLayout.LayoutParams(dp(40), dp(40)));
+
+        LinearLayout texts = new LinearLayout(host);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams textLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        textLp.setMarginStart(dp(14));
+        peerNameView = new TextView(host);
+        peerNameView.setTextSize(16);
+        peerNameView.setTextColor(c.text);
+        peerNameView.setTypeface(Typeface.DEFAULT_BOLD);
+        peerNameView.setText(name.length() == 0 ? (user.length() == 0 ? "\u2014" : user) : name);
+        peerStateView = new TextView(host);
+        peerStateView.setTextSize(12);
+        peerStateView.setTextColor(c.sub);
+        peerStateView.setText("\u2014");
+        texts.addView(peerNameView);
+        texts.addView(peerStateView);
+        card.addView(texts, textLp);
+        return card;
+    }
+
+    /* the day's usage: a fact, not a button - the page's own line and bar */
+    private View usageCard() {
+        LinearLayout card = new LinearLayout(host);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(14), dp(18), dp(14));
+        card.setBackground(round(c.card, dp(14), dp(1), c.border));
+
+        TextView label = new TextView(host);
+        label.setText(R.string.native_dash_usage);
+        label.setTextSize(15);
+        label.setTextColor(c.text);
+        usageValue = new TextView(host);
+        usageValue.setTextSize(12);
+        usageValue.setTextColor(c.sub);
+        usageValue.setText("\u2014");
+        usageValue.setPadding(0, dp(4), 0, 0);
+
+        ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgress(0);
+        bar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        barLp.topMargin = dp(10);
+        usageBar = bar;
+
+        card.addView(label);
+        card.addView(usageValue);
+        card.addView(bar, barLp);
+        return card;
+    }
+
+    /* ---------- what the screen shows ---------- */
+
+    private void loadPeer() {
+        if (peerStateView == null || token.length() == 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeDash.peer(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() { paintPeer(r); }
+                });
+            }
+        }).start();
+    }
+
+    private void paintPeer(NativeProfile.Result r) {
+        if (peerStateView == null) return;
+        if (r == null || r.kind != NativeProfile.OK || r.json == null) {
+            /* no answer: the state stays a dash rather than a guessed "online" */
+            peerStateView.setText("\u2014");
+            return;
+        }
+        JSONObject peer = r.json.optJSONObject("peer");
+        if (peer == null) { peerStateView.setText("\u2014"); return; }
+        String name = peer.optString("displayName", "");
+        String user = peer.optString("username", "");
+        if (peerNameView != null) {
+            peerNameView.setText(name.length() == 0 ? (user.length() == 0 ? "\u2014" : user) : name);
+        }
+        if (peerUserValue != null) peerUserValue.setText(at(user));
+        long seen = peer.optLong("appSeen", 0L);
+        if (seen <= 0) { peerStateView.setText("\u2014"); return; }
+        if (System.currentTimeMillis() - seen < ONLINE_WINDOW) {
+            peerStateView.setText(R.string.native_dash_online);
+            return;
+        }
+        SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
+        peerStateView.setText(host.getString(R.string.native_dash_last_seen, f.format(new Date(seen))));
+    }
+
+    private void loadUsage() {
+        if (usageValue == null || token.length() == 0) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeDash.usage(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() { paintUsage(r); }
+                });
+            }
+        }).start();
+    }
+
+    private void paintUsage(NativeProfile.Result r) {
+        if (usageValue == null) return;
+        JSONObject u = (r != null && r.kind == NativeProfile.OK) ? r.json : null;
+        if (u == null || u.isNull("used") || u.isNull("limit")) { dashUsage(); return; }
+        double used = u.optDouble("used", -1);
+        double limit = u.optDouble("limit", -1);
+        if (!(used >= 0) || !(limit > 0)) { dashUsage(); return; }
+        int pct = u.isNull("percent")
+                ? (int) Math.round(used / limit * 100)
+                : (int) Math.round(u.optDouble("percent", 0));
+        pct = Math.max(0, Math.min(100, pct));
+        NumberFormat nf = NumberFormat.getIntegerInstance(locale());
+        String line = host.getString(R.string.native_dash_usage_line,
+                nf.format((long) used), nf.format((long) limit), nf.format(pct));
+        if (u.optBoolean("degraded")) line = line + " " + host.getString(R.string.native_dash_usage_estimated);
+        usageValue.setText(line);
+        if (usageBar instanceof ProgressBar) {
+            ProgressBar bar = (ProgressBar) usageBar;
+            bar.setProgress(pct);
+            int tint = (pct >= 90 || "critical".equals(u.optString("level", ""))) ? c.error : c.accent;
+            bar.setProgressTintList(ColorStateList.valueOf(tint));
+            bar.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void dashUsage() {
+        if (usageValue == null) return;
+        usageValue.setText("\u2014");
+        if (usageBar != null) usageBar.setVisibility(View.GONE);
+    }
+
+    /* ---------- the lock ---------- */
+
+    private void paintLock(boolean on) {
+        hasPin = on;
+        if (lockValue == null) return;
+        if (!on) { lockValue.setText(R.string.native_dash_lock_off); return; }
+        lockValue.setText(BioUnlock.enabled(host)
+                ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin);
+    }
+
+    /* the page's pinSetupForm: a new PIN and its confirmation, and the current one first when a PIN
+       is already set. The server is what changes it; the phone's own record follows a good answer,
+       the same order the page uses */
+    private void editLock() {
+        final boolean on = hasPin;
+        Field[] fields = on
+                ? new Field[]{
+                    new Field(R.string.native_dash_old_pin, "", true, true),
+                    new Field(R.string.native_dash_new_pin, "", true, true),
+                    new Field(R.string.native_dash_confirm_pin, "", true, true)}
+                : new Field[]{
+                    new Field(R.string.native_dash_new_pin, "", true, true),
+                    new Field(R.string.native_dash_confirm_pin, "", true, true)};
+        int title = on ? R.string.native_dash_lock_title_change : R.string.native_dash_lock_title_set;
+        form(title, fields, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                int o = on ? 1 : 0;
+                final String oldPin = on ? in[0].getText().toString().trim() : "";
+                final String pin = in[o].getText().toString().trim();
+                final String confirm = in[o + 1].getText().toString().trim();
+                if (!pin.matches("[0-9]{4,6}")) { fail(err, host.getString(R.string.native_dash_pin_short)); return; }
+                if (!pin.equals(confirm)) { fail(err, host.getString(R.string.native_dash_pin_mismatch)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result set = NativeDash.pinSet(token, pin, oldPin);
+                        final NativeProfile.Result check = set.kind == NativeProfile.OK
+                                ? NativeDash.pinVerify(token, pin) : null;
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (set.kind == NativeProfile.OK && check != null && check.kind == NativeProfile.OK) {
+                                    PinStore.save(host, pin);
+                                    d.dismiss();
+                                    toast(R.string.native_dash_pin_saved);
+                                    paintLock(true);
+                                    return;
+                                }
+                                if (set.kind == NativeProfile.OK) {
+                                    fail(err, host.getString(R.string.native_dash_pin_unconfirmed));
+                                    return;
+                                }
+                                fail(err, message(set));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* ---------- the other phone ---------- */
+
+    private void editPeerUsername() {
+        form(R.string.native_dash_peer_username_title, new Field[]{
+                new Field(R.string.native_dash_new_username, "", false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                final String un = in[0].getText().toString().trim().toLowerCase();
+                if (un.length() == 0) { fail(err, host.getString(R.string.native_dash_username_required)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeDash.peerUsername(token, un);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    d.dismiss();
+                                    toast(R.string.native_dash_peer_username_saved);
+                                    loadPeer();
+                                    return;
+                                }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    private void editPeerPassword() {
+        form(R.string.native_dash_peer_password_title, new Field[]{
+                new Field(R.string.native_dash_new_password, "", true, false),
+                new Field(R.string.native_dash_confirm_password, "", true, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                final String next = in[0].getText().toString();
+                final String confirm = in[1].getText().toString();
+                if (next.length() < 8) { fail(err, host.getString(R.string.native_dash_password_short)); return; }
+                if (!next.equals(confirm)) { fail(err, host.getString(R.string.native_dash_password_mismatch)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeDash.peerPassword(token, next);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) { d.dismiss(); toast(R.string.native_dash_peer_password_saved); return; }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* the code: eight characters, an hour, once - shown to the person holding the phone and kept
+       nowhere after the sheet closes */
+    private void provision() {
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeDash.provision(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (r.kind != NativeProfile.OK || r.json == null) { toastText(message(r)); return; }
+                        String code = r.json.optString("code", "");
+                        if (code.length() == 0) { toastText(message(r)); return; }
+                        long until = r.json.optLong("expiresAt", System.currentTimeMillis() + 3600000L);
+                        SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
+                        showCode(host.getString(R.string.native_dash_reprovision_title), code,
+                                host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until))));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void askRevoke() {
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.native_dash_revoke_title)
+                .setMessage(R.string.native_dash_revoke_ask)
+                .setPositiveButton(R.string.native_dash_revoke_yes, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { revoke(); }
+                })
+                .setNegativeButton(R.string.native_dash_cancel, null)
+                .show();
+    }
+
+    private void revoke() {
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeDash.revoke(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (r.kind == NativeProfile.OK) {
+                            toast(R.string.native_dash_revoke_done);
+                            loadPeer();
+                            return;
+                        }
+                        toastText(message(r));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /* ---------- the recovery code ---------- */
+
+    /* the page makes the code and keeps it in its own storage; this screen shows that one rather
+       than making a second, and when the page has none yet it says so in the page's own sentence */
+    private void showWords() {
+        String raw = NativeDash.words(host);
+        String[] words = raw == null ? new String[0] : raw.trim().split("\\s+");
+        if (words.length != 24 && words.length != 12) {
+            sheet(R.string.native_dash_recovery_title, note(R.string.native_dash_recovery_note)).show();
+            return;
+        }
+        LinearLayout grid = new LinearLayout(host);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < words.length; i += 2) {
+            LinearLayout line = new LinearLayout(host);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.addView(wordCell(i + 1, words[i]),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (i + 1 < words.length) {
+                line.addView(wordCell(i + 2, words[i + 1]),
+                        new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
+            grid.addView(line);
+        }
+        sheet(R.string.native_dash_recovery_title, grid).show();
+    }
+
+    private View wordCell(int number, String word) {
+        LinearLayout cell = new LinearLayout(host);
+        cell.setOrientation(LinearLayout.HORIZONTAL);
+        cell.setGravity(Gravity.CENTER_VERTICAL);
+        cell.setPadding(0, dp(7), 0, dp(7));
+        TextView n = new TextView(host);
+        n.setTextSize(12);
+        n.setTextColor(c.sub);
+        n.setText(String.valueOf(number));
+        n.setMinWidth(dp(28));
+        TextView w = new TextView(host);
+        w.setTextSize(15);
+        w.setTextColor(c.text);
+        w.setText(word);
+        cell.addView(n);
+        cell.addView(w);
+        return cell;
+    }
+
+    /* ---------- the sheet and the form the page draws ---------- */
+
+    private AlertDialog sheet(int titleRes, View body) {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(8), pad, dp(4));
+        box.addView(body);
+        ScrollView sc = new ScrollView(host);
+        sc.addView(box);
+        return new AlertDialog.Builder(host)
+                .setTitle(titleRes)
+                .setView(sc)
+                .setPositiveButton(R.string.native_dash_close, null)
+                .create();
+    }
+
+    private TextView note(int res) {
+        TextView t = new TextView(host);
+        t.setText(res);
+        t.setTextSize(14);
+        t.setTextColor(c.text);
+        return t;
+    }
+
+    private void showCode(int titleRes, final String code, String noteText) {
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        box.setPadding(pad, dp(8), pad, dp(4));
+        TextView value = new TextView(host);
+        value.setText(code);
+        value.setTextSize(30);
+        value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+        value.setTextColor(c.accent);
+        value.setGravity(Gravity.CENTER);
+        value.setLetterSpacing(0.18f);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        value.setPadding(0, dp(10), 0, dp(10));
+        TextView n = new TextView(host);
+        n.setText(noteText);
+        n.setTextSize(13);
+        n.setTextColor(c.sub);
+        n.setGravity(Gravity.CENTER);
+        box.addView(value);
+        box.addView(n);
+        new AlertDialog.Builder(host)
+                .setTitle(titleRes)
+                .setView(box)
+                .setPositiveButton(R.string.native_dash_close, null)
+                .show();
+    }
+
+    private static final class Field {
+        final int label;
+        final String value;
+        final boolean password;
+        final boolean numeric;
+
+        Field(int label, String value, boolean password, boolean numeric) {
+            this.label = label;
+            this.value = value;
+            this.password = password;
+            this.numeric = numeric;
+        }
+    }
+
+    private interface Submit {
+        void submit(AlertDialog d, EditText[] in, TextView err);
+    }
+
+    private void form(int titleRes, Field[] fields, final Submit submit) {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(pad, dp(8), pad, 0);
+        final EditText[] inputs = new EditText[fields.length];
+        for (int i = 0; i < fields.length; i++) {
+            TextView label = new TextView(host);
+            label.setText(fields[i].label);
+            label.setTextSize(12);
+            label.setTextColor(c.sub);
+            box.addView(label);
+            EditText e = new EditText(host);
+            e.setSingleLine(true);
+            e.setText(fields[i].value);
+            e.setTextSize(16);
+            e.setTextColor(c.text);
+            e.setBackground(round(c.field, dp(12), dp(1), c.border));
+            e.setPadding(dp(12), dp(10), dp(12), dp(10));
+            if (fields[i].numeric) {
+                e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            } else if (fields[i].password) {
+                e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            } else {
+                e.setInputType(InputType.TYPE_CLASS_TEXT);
+            }
+            LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            eLp.topMargin = dp(6);
+            eLp.bottomMargin = dp(12);
+            box.addView(e, eLp);
+            inputs[i] = e;
+        }
+        final TextView err = new TextView(host);
+        err.setTextSize(13);
+        err.setTextColor(c.error);
+        err.setPadding(0, dp(8), 0, 0);
+        err.setVisibility(View.GONE);
+        box.addView(err);
+        ScrollView sc = new ScrollView(host);
+        sc.addView(box);
+        final AlertDialog d = new AlertDialog.Builder(host)
+                .setTitle(titleRes)
+                .setView(sc)
+                .setPositiveButton(R.string.native_profile_save, null)
+                .setNegativeButton(R.string.native_dash_cancel, null)
+                .create();
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) { submit.submit(d, inputs, err); }
+                });
+            }
+        });
+        d.show();
+    }
+
+    private void busy(AlertDialog d, boolean on) {
+        try { d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!on); } catch (Exception e) {}
+    }
+
+    private void fail(TextView err, String msg) {
+        err.setText(msg);
+        err.setVisibility(View.VISIBLE);
+    }
+
+    /* the worker's own words, or the sentence that fits when nothing came back */
+    private String message(NativeProfile.Result r) {
+        if (r == null) return host.getString(R.string.native_profile_network);
+        if (r.kind == NativeProfile.AUTH) {
+            NativeProfile.clearSession(host);
+            return host.getString(R.string.native_profile_session);
+        }
+        if (r.kind == NativeProfile.OFFLINE) return host.getString(R.string.native_profile_network);
+        if (r.message != null && r.message.length() > 0) return r.message;
+        return host.getString(R.string.native_profile_save_failed);
+    }
+
+    private void toast(int res) {
+        Toast.makeText(host, host.getString(res), Toast.LENGTH_SHORT).show();
+    }
+
+    private void toastText(String s) {
+        Toast.makeText(host, s, Toast.LENGTH_SHORT).show();
+    }
+}

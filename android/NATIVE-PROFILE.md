@@ -88,6 +88,17 @@ The account block is the one thing the page caches that this screen changes, so 
 re-reads `/api/me` and repaints it (`phAccountRefresh`, `src/app.js`): a name or a picture changed
 here is the one the sheet shows, without a reload.
 
+## The owner dashboard, inside this screen
+
+The page's owner dashboard is not a screen of its own: its four sections (my account, the other
+phone, recovery, the day's usage) are laid into this screen, between the header and the sign-out
+row, and they are built only when the worker's own answer (`GET api/me` -> `user.isOwner`) says the
+account is the owner's. The other account's screen is the screen it has always been. The app-lock
+row and the passkey state belong to the account block, so they sit with the rows above.
+
+The sections, the gate, the routes and the values that are a dash when nothing answers them are in
+`android/NATIVE-OWNER-DASH.md`.
+
 ## What it does not do
 
 * The page's **peer profile** screen (`openProfile`, `src/app.js` lines 639-668): the other

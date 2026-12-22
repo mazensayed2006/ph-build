@@ -88,3 +88,6 @@ java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
 java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
 java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFF1B1B1B);
 java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
+java/com/devicehealth/app/NativeDashSections.java	t.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeDashSections.java	peerNameView.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeDashSections.java	value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);

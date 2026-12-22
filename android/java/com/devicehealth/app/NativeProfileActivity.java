@@ -32,6 +32,8 @@ import android.widget.Toast;
 import com.devicehealth.app.passkey.PasskeyCallback;
 import com.devicehealth.app.passkey.PasskeyFailure;
 import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyState;
+import com.devicehealth.app.passkey.PasskeyStateCallback;
 import com.devicehealth.app.passkey.PasskeyText;
 import com.devicehealth.app.passkey.Passkeys;
 
@@ -68,6 +70,14 @@ public class NativeProfileActivity extends Activity {
     private TextView userView;
     private TextView errView;
     private View signOutRow;
+
+    /* the owner dashboard's three slots: above the account block, between the password and the
+       passkey, and below the passkey. They stay empty unless the worker says this is the owner's
+       account, so the other account's screen is the screen it was. */
+    private LinearLayout dashTop;
+    private LinearLayout dashLock;
+    private LinearLayout dashBottom;
+    private TextView passkeyValue;
 
     private int accent;
     private int textColor;
@@ -132,6 +142,11 @@ public class NativeProfileActivity extends Activity {
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         page.addView(head);
+
+        /* where the dashboard's own section name goes, once the worker says this is the owner */
+        dashTop = new LinearLayout(this);
+        dashTop.setOrientation(LinearLayout.VERTICAL);
+        page.addView(dashTop);
 
         /* the account block: the picture, the name, @username, and "الحساب المرتبط" under it */
         LinearLayout acct = new LinearLayout(this);
@@ -205,14 +220,29 @@ public class NativeProfileActivity extends Activity {
         page.addView(row(R.string.native_profile_password_row, false, new View.OnClickListener() {
             public void onClick(View v) { editPassword(); }
         }), gap(10));
+        /* where the dashboard's app-lock row goes: it belongs to the account block, next to the
+           password, exactly where the page puts it */
+        dashLock = new LinearLayout(this);
+        dashLock.setOrientation(LinearLayout.VERTICAL);
+        page.addView(dashLock);
+
         /* the passkey row, moved here from the account screen this replaces: the account's own
            credential and not an owner setting, so both accounts get it - and it is left out on a
            phone that cannot run the ceremony at all, rather than shown as a row that can only fail */
         if (Passkeys.isSupported(this)) {
-            page.addView(row(R.string.passkey_set_up, false, new View.OnClickListener() {
+            passkeyValue = new TextView(this);
+            passkeyValue.setTextSize(13);
+            passkeyValue.setTextColor(subColor);
+            passkeyValue.setText("\u2014");
+            page.addView(rowValue(R.string.passkey_set_up, passkeyValue, new View.OnClickListener() {
                 public void onClick(View v) { setUpPasskey(); }
             }), gap(10));
         }
+
+        /* and where the dashboard's other three sections go: the other phone, recovery, usage */
+        dashBottom = new LinearLayout(this);
+        dashBottom.setOrientation(LinearLayout.VERTICAL);
+        page.addView(dashBottom);
 
         signOutRow = row(R.string.native_profile_signout_row, true, new View.OnClickListener() {
             public void onClick(View v) { signOut(); }
@@ -262,6 +292,31 @@ public class NativeProfileActivity extends Activity {
         return row;
     }
 
+    /* the same row with a value on it: the account's own state (a passkey set up or not) belongs
+       beside the row that changes it, not on a screen of its own */
+    private View rowValue(int labelRes, TextView value, View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(18), 0, dp(16), 0);
+        row.setMinimumHeight(dp(54));
+        row.setBackground(round(cardColor, dp(14), dp(1), borderColor));
+        row.setOnClickListener(click);
+        TextView label = new TextView(this);
+        label.setText(labelRes);
+        label.setTextSize(15);
+        label.setTextColor(textColor);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(value);
+        TextView chev = new TextView(this);
+        chev.setText("\u2039");
+        chev.setTextSize(20);
+        chev.setTextColor(subColor);
+        chev.setPaddingRelative(dp(8), 0, 0, 0);
+        row.addView(chev);
+        return row;
+    }
+
     /* ---------- what the screen shows ---------- */
 
     private void load() {
@@ -291,6 +346,8 @@ public class NativeProfileActivity extends Activity {
         errView.setVisibility(View.GONE);
         me = r.json == null ? null : r.json.optJSONObject("user");
         if (me == null) return;
+        paintOwner(r.json);
+        paintPasskey();
         final String name = me.optString("displayName", "");
         final String user = me.optString("username", "");
         nameView.setText(name.length() == 0 ? user : name);
@@ -316,6 +373,35 @@ public class NativeProfileActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    /* The owner dashboard's four sections, and the one gate that decides whether they exist at all:
+       the worker's own answer (/api/me -> user.isOwner), never a row that opened this screen. An
+       account that is not the owner's gets the account screen it has always had, with nothing of
+       the dashboard on it. Rebuilt on every load, so a change made here is shown without leaving. */
+    private void paintOwner(JSONObject full) {
+        if (!NativeDash.ENABLED || dashTop == null || full == null) return;
+        dashTop.removeAllViews();
+        dashLock.removeAllViews();
+        dashBottom.removeAllViews();
+        NativeDashSections.Colors colors = new NativeDashSections.Colors(
+                cardColor, textColor, subColor, borderColor, errorColor, accent, fieldColor);
+        NativeDashSections.build(this, colors, token, full, dashTop, dashLock, dashBottom);
+    }
+
+    /* whether this account holds a passkey, asked of the app: the credential is the phone's and the
+       routes are the bridge's, so the answer comes from there rather than from this screen */
+    private void paintPasskey() {
+        if (passkeyValue == null) return;
+        if (token.length() == 0) { passkeyValue.setText("\u2014"); return; }
+        Passkeys.status(this, token, new PasskeyStateCallback() {
+            @Override public void onState(PasskeyState state) {
+                if (isFinishing() || passkeyValue == null) return;
+                passkeyValue.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
+                        : state.getRegistered() ? R.string.native_dash_passkey_registered
+                        : R.string.native_dash_passkey_none);
+            }
+        });
     }
 
     private Bitmap circle(Bitmap src, int size) {
@@ -543,6 +629,7 @@ public class NativeProfileActivity extends Activity {
                 if (outcome.getOk()) {
                     Toast.makeText(NativeProfileActivity.this,
                             PasskeyText.registered(NativeProfileActivity.this), Toast.LENGTH_LONG).show();
+                    paintPasskey();
                     return;
                 }
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
