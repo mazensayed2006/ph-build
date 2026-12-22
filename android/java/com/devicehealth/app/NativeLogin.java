@@ -52,6 +52,12 @@ final class NativeLogin {
         }
     }
 
+    /* The lock screen's session ended: open the sign-in with no result to wait for. Same switch as
+       the entry above, so a build with the screen off leaves the page's own form as the way in. */
+    static void startIfEnabled(Activity from) {
+        start(from, 0);
+    }
+
     /* the page keeps its session in localStorage under these keys (src/app.js lines 82, 1684) */
     static final String KEY_TOKEN = "ph_t";
     static final String KEY_LAST = "ph_last";
