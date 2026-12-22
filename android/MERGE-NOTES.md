@@ -746,3 +746,12 @@ Java class did not compile, and Kotlin reported six errors in three other direct
 classpath for missing or conflicting dependencies." The class was in the tree, in `srcDirs`, tracked
 and not hidden - the message reads like a classpath problem and is not one. When a Java class fails
 to compile, read the Java class.
+
+### A future tidier shape: the media viewer's message bodies
+
+`MediaViewerEvent.MessageBodiesResolved` carries `Map<Long, CharSequence>` and `MediaViewerViewModel`
+converts each body back to `StyledString` when it folds the event into the state. It works, and no
+style is lost, but the conversion belongs on the event side: `staged/viewer` declares
+`Map<Long, StyledString>` there and the state receives it ready. Moving it is a one-line change in
+the event plus deleting the map in the view model. Not done on purpose - the mechanical change would
+put a working screen at risk for tidiness, and this is not a screen anybody is looking at today.

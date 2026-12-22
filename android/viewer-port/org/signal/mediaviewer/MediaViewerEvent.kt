@@ -92,8 +92,11 @@ sealed interface MediaViewerEvent {
   /** The opened attachment is not part of the viewable gallery, so there is nothing to page through. */
   data object GalleryAnchorMissing : MediaViewerEvent
 
-  /* OUR EDIT: their StyledString is their styled-text component, which this app does not carry;
-     the caption bodies come to us as plain text. */
+  /* OUR EDIT: the event carries the caption bodies as plain CharSequence and MediaViewerViewModel
+     converts them back to StyledString when it folds them into the state. This app does carry
+     StyledString (uicomponents-port/.../styledtext/StyledString.kt) - the plain form here is a
+     choice about where the conversion happens, not a missing component. The tidier shape is
+     Map<Long, StyledString> at the event, as staged/viewer has it; see MERGE-NOTES. */
   data class MessageBodiesResolved(val bodies: Map<Long, CharSequence>) : MediaViewerEvent {
     override fun toString(): String = "MessageBodiesResolved(count=${bodies.size})"
   }
