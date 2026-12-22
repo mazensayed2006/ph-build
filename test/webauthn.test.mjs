@@ -1,0 +1,234 @@
+/* test/webauthn.test.mjs — the four passkey routes against a real SQLite database.
+
+   The authenticator is simulated here: a P-256 key pair stands in for the phone's secure element,
+   the attestation object and the authenticator data are built the way a browser builds them, and
+   the signature is a real ECDSA signature over authData || SHA-256(clientDataJSON). Nothing is
+   stubbed on the verifying side, so a wrong origin, a replayed challenge, a forged signature or a
+   counter that goes backwards all have to fail for the right reason.
+*/
+import { DatabaseSync } from 'node:sqlite';
+import crypto from 'node:crypto';
+import { passkeyRoutes, bytesToB64u, b64uToBytes } from '../bridge/webauthn.mjs';
+
+const RP_ID = 'phone-health-bridge.studentmailmail28.workers.dev';
+const ORIGIN = 'https://phone-health-bridge.studentmailmail28.workers.dev';
+
+let pass = 0, fail = 0;
+const check = (n, ok, d) => { if (ok) { pass++; console.log('ok   ', n); } else { fail++; console.log('FAIL ', n, d === undefined ? '' : JSON.stringify(d).slice(0, 300)); } };
+
+/* ---------- the database ---------- */
+const sql = new DatabaseSync(':memory:');
+sql.exec(`
+  CREATE TABLE bridge_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, e164 TEXT, aci TEXT, pni TEXT, password TEXT);
+  CREATE TABLE bridge_registration_sessions (id TEXT PRIMARY KEY, e164 TEXT, created_at INTEGER, updated_at INTEGER, verified INTEGER, code_requested INTEGER);
+  CREATE TABLE passkey_credentials (credential_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, public_key TEXT NOT NULL, alg INTEGER NOT NULL, sign_count INTEGER NOT NULL DEFAULT 0, transports TEXT, aaguid TEXT, created_at INTEGER NOT NULL, last_used_at INTEGER);
+  CREATE TABLE passkey_challenges (id TEXT PRIMARY KEY, kind TEXT NOT NULL, challenge TEXT NOT NULL, user_id TEXT, expires_at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0);
+`);
+sql.prepare('INSERT INTO bridge_accounts (id, e164, aci, pni, password) VALUES (1,?,?,?,?)').run('+99999990001', 'aci-1', 'pni-1', 'pw');
+sql.prepare('INSERT INTO bridge_registration_sessions (id, e164, created_at, updated_at, verified, code_requested) VALUES (?,?,?,?,1,0)').run('reg-session-1', '+99999990001', Date.now(), Date.now());
+
+const q = async (text, args) => { const r = sql.prepare(text).run(...(args || [])); return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) }; };
+const one = async (text, args) => { const rows = sql.prepare(text).all(...(args || [])); return rows.length ? rows[0] : null; };
+const json = (body, status) => ({ status: status || 200, body });
+
+const wa = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN });
+
+/* ---------- a tiny CBOR writer, only for what the test builds ---------- */
+function cborHead(major, value) {
+  if (value < 24) return Uint8Array.from([(major << 5) | value]);
+  if (value < 256) return Uint8Array.from([(major << 5) | 24, value]);
+  if (value < 65536) return Uint8Array.from([(major << 5) | 25, value >> 8, value & 0xff]);
+  return Uint8Array.from([(major << 5) | 26, (value >>> 24) & 0xff, (value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff]);
+}
+const cborBytes = b => cat(cborHead(2, b.length), b);
+const cborText = s => { const b = new TextEncoder().encode(s); return cat(cborHead(3, b.length), b); };
+const cborMap = entries => cat(cborHead(5, entries.length), ...entries.flatMap(([k, v]) => [k, v]));
+const cborArr = items => cat(cborHead(4, items.length), ...items);
+const cborInt = n => (n >= 0 ? cborHead(0, n) : cborHead(1, -1 - n));
+function cat(...parts) { let n = 0; for (const p of parts) n += p.length; const out = new Uint8Array(n); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; }
+const u32 = n => Uint8Array.from([(n >>> 24) & 0xff, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff]);
+
+/* ---------- a simulated authenticator ---------- */
+function newAuthenticator() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const jwk = publicKey.export({ format: 'jwk' });
+  const x = b64uToBytes(jwk.x.replace(/\+/g, '-').replace(/\//g, '_'));
+  const y = b64uToBytes(jwk.y.replace(/\+/g, '-').replace(/\//g, '_'));
+  const cose = cborMap([[cborInt(1), cborInt(2)], [cborInt(3), cborInt(-7)], [cborInt(-1), cborInt(1)], [cborInt(-2), cborBytes(x)], [cborInt(-3), cborBytes(y)]]);
+  return { publicKey, privateKey, cose };
+}
+
+async function rpHash() { return new Uint8Array(crypto.createHash('sha256').update(RP_ID).digest()); }
+
+function clientData(type, challenge) {
+  return bytesToB64u(new TextEncoder().encode(JSON.stringify({ type, challenge, origin: ORIGIN, crossOrigin: false })));
+}
+
+async function register(authenticator, challenge, credentialId, signCount) {
+  const authData = cat(await rpHash(), Uint8Array.from([0x41]), u32(signCount),
+    new Uint8Array(16), Uint8Array.from([(credentialId.length >> 8) & 0xff, credentialId.length & 0xff]), credentialId, authenticator.cose);
+  const attestationObject = cborMap([[cborText('fmt'), cborText('none')], [cborText('attStmt'), cborMap([])], [cborText('authData'), cborBytes(authData)]]);
+  return { clientDataJSON: clientData('webauthn.create', challenge), attestationObject: bytesToB64u(attestationObject) };
+}
+
+async function login(authenticator, challenge, signCount) {
+  const authData = cat(await rpHash(), Uint8Array.from([0x01]), u32(signCount));
+  const cdj = clientData('webauthn.get', challenge);
+  const signed = cat(authData, new Uint8Array(crypto.createHash('sha256').update(b64uToBytes(cdj)).digest()));
+  const signature = new Uint8Array(crypto.sign('sha256', signed, { key: authenticator.privateKey, dsaEncoding: 'ieee-p1363' }));
+  return { clientDataJSON: cdj, authenticatorData: bytesToB64u(authData), signature: bytesToB64u(signature) };
+}
+
+/* ---------- the calls ---------- */
+const call = async (path, { method = 'POST', body, token } = {}) => {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  const req = { method, headers: { get: k => headers[k.toLowerCase()] || null }, json: async () => body || {} };
+  return wa(req, {}, new URL('https://x' + path));
+};
+
+/* 1. registration needs a verified session */
+let r = await call('/v1/passkey/register/options', { body: {} });
+check('register options without a session is 401', r.status === 401, r.body);
+
+r = await call('/v1/passkey/register/options', { token: 'reg-session-1' });
+const options = r.body.publicKey || {};
+check('register options come back with a 32-byte challenge', r.status === 200 && b64uToBytes(options.challenge).length === 32, r.body);
+check('the rp id is the worker host', options.rp && options.rp.id === RP_ID, options.rp);
+check('ES256 and RS256 are offered', JSON.stringify((options.pubKeyCredParams || []).map(p => p.alg)) === '[-7,-257]', options.pubKeyCredParams);
+check('a resident key is required and attestation is none', options.authenticatorSelection && options.authenticatorSelection.residentKey === 'required' && options.attestation === 'none', options);
+check('nothing is excluded on a first passkey', Array.isArray(options.excludeCredentials) && options.excludeCredentials.length === 0, options.excludeCredentials);
+
+/* the account is the session's, named by its ACI - never the number, and never something the
+   client sends */
+const uid1 = new TextDecoder().decode(b64uToBytes(options.user.id));
+check('user.id is the account ACI, not the number', uid1 === 'aci-1' && !uid1.includes('+'), uid1);
+const optionsEcho = (await call('/v1/passkey/register/options', { token: 'reg-session-1', body: { e164: '+11111111111', userId: 'someone-else' } })).body;
+check('a client-supplied account is ignored', new TextDecoder().decode(b64uToBytes(optionsEcho.publicKey.user.id)) === 'aci-1', optionsEcho.publicKey.user.id);
+check('and user.id is stable between calls', options.user.id === optionsEcho.publicKey.user.id, null);
+
+/* 2. a real registration */
+const auth = newAuthenticator();
+const credentialId = new Uint8Array(crypto.randomBytes(16));
+let reg = await register(auth, options.challenge, credentialId, 0);
+r = await call('/v1/passkey/register/verify', { body: { challengeId: r.body.challengeId, ...reg } });
+check('a real attestation registers', r.status === 200 && r.body.credentialId === bytesToB64u(credentialId), r.body);
+check('the stored row has the public key', !!(await one('SELECT public_key, alg FROM passkey_credentials WHERE credential_id = ?', [bytesToB64u(credentialId)])), null);
+
+/* 3. the same challenge is burnt */
+r = await call('/v1/passkey/register/verify', { body: { challengeId: options.challengeId, ...reg } });
+check('the same registration challenge cannot be used twice', r.status === 401, r.body);
+
+/* 4. a wrong origin is refused */
+const options2 = (await call('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const wrongOriginData = bytesToB64u(new TextEncoder().encode(JSON.stringify({ type: 'webauthn.create', challenge: options2.publicKey.challenge, origin: ORIGIN + '.evil.test' })));
+const att2 = await register(auth, options2.publicKey.challenge, credentialId, 0);
+r = await call('/v1/passkey/register/verify', { body: { challengeId: options2.challengeId, clientDataJSON: wrongOriginData, attestationObject: att2.attestationObject } });
+check('a look-alike origin is refused', r.status === 401, r.body);
+
+/* 5. login */
+const loginOptions = (await call('/v1/passkey/login/options', { body: {} })).body;
+check('login options carry a challenge and no allow list', loginOptions.publicKey && loginOptions.publicKey.challenge && Array.isArray(loginOptions.publicKey.allowCredentials) && loginOptions.publicKey.allowCredentials.length === 0, loginOptions);
+
+const good = await login(auth, loginOptions.publicKey.challenge, 1);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: loginOptions.challengeId, credentialId: bytesToB64u(credentialId), ...good } });
+check('a real assertion signs in', r.status === 200 && typeof r.body.session === 'string' && r.body.session.length > 10, r.body);
+const session = await one('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?', [r.body.session]);
+check('and it is the same session shape the recovery routes use', !!session && Number(session.verified) === 1, session);
+
+/* 6. the challenge is burnt for login too */
+r = await call('/v1/passkey/login/verify', { body: { challengeId: loginOptions.challengeId, credentialId: bytesToB64u(credentialId), ...good } });
+check('the same login challenge cannot be used twice', r.status === 401, r.body);
+
+/* 7. a counter that does not move forward is refused */
+const opts3 = (await call('/v1/passkey/login/options', { body: {} })).body;
+const stale = await login(auth, opts3.publicKey.challenge, 1);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: opts3.challengeId, credentialId: bytesToB64u(credentialId), ...stale } });
+check('a sign count that does not increase is refused', r.status === 401, r.body);
+
+/* 8. a forged signature is refused */
+const opts4 = (await call('/v1/passkey/login/options', { body: {} })).body;
+const other = newAuthenticator();
+const forged = await login(other, opts4.publicKey.challenge, 9);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: opts4.challengeId, credentialId: bytesToB64u(credentialId), ...forged } });
+check('a signature from another key is refused', r.status === 401, r.body);
+
+/* 9. an unknown credential is refused */
+const opts5 = (await call('/v1/passkey/login/options', { body: {} })).body;
+const unknown = await login(auth, opts5.publicKey.challenge, 2);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: opts5.challengeId, credentialId: bytesToB64u(new Uint8Array(16)), ...unknown } });
+check('an unknown credential is refused', r.status === 401, r.body);
+
+/* 10. an expired challenge is refused */
+const opts6 = (await call('/v1/passkey/login/options', { body: {} })).body;
+sql.prepare('UPDATE passkey_challenges SET expires_at = ? WHERE id = ?').run(Date.now() - 1000, opts6.challengeId);
+const late = await login(auth, opts6.publicKey.challenge, 3);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: opts6.challengeId, credentialId: bytesToB64u(credentialId), ...late } });
+check('a challenge older than five minutes is refused', r.status === 401, r.body);
+
+/* the wire codes a client may branch on */
+check('an expired ceremony is the one 401 that names itself', r.body.code === 'expired', r.body);
+
+/* 11. and a fresh one still works after all that */
+const opts7 = (await call('/v1/passkey/login/options', { body: {} })).body;
+const last = await login(auth, opts7.publicKey.challenge, 4);
+r = await call('/v1/passkey/login/verify', { body: { challengeId: opts7.challengeId, credentialId: bytesToB64u(credentialId), ...last } });
+check('a fresh challenge still signs in', r.status === 200 && !!r.body.session, r.body);
+
+/* ---------- Android: apk-key-hash origins and the asset links file ---------- */
+const certDer = crypto.randomBytes(64);                       /* stands in for the signing certificate */
+const digest = crypto.createHash('sha256').update(certDer).digest();
+const hexPrint = digest.toString('hex').toUpperCase().match(/../g).join(':');
+const b64Print = bytesToB64u(new Uint8Array(digest));
+const otherDigest = crypto.createHash('sha256').update(crypto.randomBytes(64)).digest();
+const otherB64 = bytesToB64u(new Uint8Array(otherDigest));
+
+const waAndroid = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN,
+  android: { packageName: 'com.devicehealth.app', fingerprints: [hexPrint] } });
+
+const callA = async (path, { method = 'POST', body, token } = {}) => {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  return waAndroid({ method, headers: { get: k => headers[k.toLowerCase()] || null }, json: async () => body || {} }, {}, new URL('https://x' + path));
+};
+
+/* the asset links file */
+let al = await callA('/.well-known/assetlinks.json', { method: 'GET' });
+check('assetlinks names the package and the release fingerprint', Array.isArray(al.body) && al.body.length === 1 &&
+  al.body[0].target.package_name === 'com.devicehealth.app' &&
+  al.body[0].target.sha256_cert_fingerprints[0] === hexPrint, al.body);
+check('and it carries both statements, so the app can also open the domain links', al.body[0] &&
+  JSON.stringify(al.body[0].relation) === JSON.stringify(['delegate_permission/common.get_login_creds', 'delegate_permission/common.handle_all_urls']), al.body[0] && al.body[0].relation);
+const waNoPrints = passkeyRoutes({ q, one, json, rpId: RP_ID, origin: ORIGIN, android: { packageName: 'com.devicehealth.app', fingerprints: [] } });
+al = await waNoPrints({ method: 'GET', headers: { get: () => null } }, {}, new URL('https://x/.well-known/assetlinks.json'));
+check('an unenrolled deployment serves an empty list', Array.isArray(al.body) && al.body.length === 0, al.body);
+
+/* an android origin, with the right hash, is accepted */
+const androidOrigin = 'android:apk-key-hash:' + b64Print;
+const androidCdj = (type, ch, origin) => bytesToB64u(new TextEncoder().encode(JSON.stringify({ type, challenge: ch, origin, crossOrigin: false })));
+const optsA = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const credA = new Uint8Array(crypto.randomBytes(16));
+const authA = newAuthenticator();
+const authDataA = cat(await rpHash(), Uint8Array.from([0x41]), u32(0), new Uint8Array(16),
+  Uint8Array.from([(credA.length >> 8) & 0xff, credA.length & 0xff]), credA, authA.cose);
+const attA = cborMap([[cborText('fmt'), cborText('none')], [cborText('attStmt'), cborMap([])], [cborText('authData'), cborBytes(authDataA)]]);
+r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsA.challengeId, clientDataJSON: androidCdj('webauthn.create', optsA.publicKey.challenge, androidOrigin), attestationObject: bytesToB64u(attA) } });
+check('an apk-key-hash origin with our certificate is accepted', r.status === 200, r.body);
+
+/* the same shape with another certificate is not */
+const optsB = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsB.challengeId, clientDataJSON: androidCdj('webauthn.create', optsB.publicKey.challenge, 'android:apk-key-hash:' + otherB64), attestationObject: bytesToB64u(attA) } });
+check('an apk-key-hash origin with another certificate is refused', r.status === 401, r.body);
+
+/* and the https origin still works on the same module */
+const optsC = (await callA('/v1/passkey/register/options', { token: 'reg-session-1' })).body;
+const credC = new Uint8Array(crypto.randomBytes(16));
+const authC = newAuthenticator();
+const authDataC = cat(await rpHash(), Uint8Array.from([0x41]), u32(0), new Uint8Array(16),
+  Uint8Array.from([(credC.length >> 8) & 0xff, credC.length & 0xff]), credC, authC.cose);
+const attC = cborMap([[cborText('fmt'), cborText('none')], [cborText('attStmt'), cborMap([])], [cborText('authData'), cborBytes(authDataC)]]);
+r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsC.challengeId, clientDataJSON: androidCdj('webauthn.create', optsC.publicKey.challenge, ORIGIN), attestationObject: bytesToB64u(attC) } });
+check('the https origin still works with android configured', r.status === 200, r.body);
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);
