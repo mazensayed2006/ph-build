@@ -2843,31 +2843,24 @@ $('#chatMenu').addEventListener('click', () => {
   try { phAccountRefresh(); } catch(e){}
 });
 $('#sheetClose').addEventListener('click', () => $('#sheet').classList.add('hidden'));
-/* the linked-account row opens the app's own account screen. The page has painted this row itself
-   until now; the native screen is the one that will replace it. The avatar inside the row keeps
-   its own job (choosing a picture), so a tap that started there is left alone. */
+/* The account block opens the app's own account screen: the picture, the name, the username, the
+   password, the passkey and the sign-out. The page has painted this block itself until now. The
+   avatar inside it keeps its own job (choosing a picture), so a tap that started there is left
+   alone. A build from before this screen existed answers openNativeAccount instead, so the block
+   is never a dead tap while the page and the APK are out of step. */
 $('#acctRow') && $('#acctRow').addEventListener('click', (e) => {
   if (e.target.closest && e.target.closest('#sheetAvatar, #avBadge')) return;
   try {
-    if (window.PhoneHealthBridge && PhoneHealthBridge.openNativeAccount) {
+    const b = window.PhoneHealthBridge;
+    const open = b && (b.openNativeProfile || b.openNativeAccount);
+    if (open) {
       $('#sheet').classList.add('hidden');
-      PhoneHealthBridge.openNativeAccount();
+      open.call(b);
     }
-  } catch (err) { /* a browser has no bridge: the row stays as it was */ }
+  } catch (err) { /* a browser has no bridge: the block stays as it was */ }
 });
 $('#sheetAvatar').addEventListener('click', pickAvatar);
 if($('#avBadge')) $('#avBadge').addEventListener('click', pickAvatar);
-/* the account screen the app draws itself, on its own row. A build without it (the browser, an
-   older APK) keeps the row out of the sheet instead of leaving a row that does nothing. */
-(function(){
-  const row = $('#acctManageRow'); if(!row) return;
-  const b = window.PhoneHealthBridge;
-  if(!(b && typeof b.openNativeProfile === 'function')) return;
-  row.classList.remove('hidden');
-  row.addEventListener('click', () => {
-    try { $('#sheet').classList.add('hidden'); b.openNativeProfile(); } catch(e){}
-  });
-})();
 $('#profAv').addEventListener('click', () => {
   const key = state.peer && state.peer.avatar;
   if(key){ openViewer({mediaKey: key, mediaType: 'image/jpeg', mine: false, avatarOnly: true}); return; }

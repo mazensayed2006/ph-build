@@ -1,8 +1,8 @@
 # Native account screen
 
-`NativeProfileActivity` is the account block and the four rows of the page's settings sheet, native:
-the picture, the display name, the username, the password, and sign out. It is **on**: the page's
-settings sheet opens it from its own row (`#acctManageRow`, `إدارة الحساب`), which reaches the app
+`NativeProfileActivity` is the account block and the page's settings sheet rows, native: the
+picture, the display name, the username, the password, the passkey, and sign out. It is **on**: the
+page's settings sheet opens it from the account block itself (`#acctRow`), which reaches the app
 through `MainActivity`'s `openNativeProfile` bridge; `NativeProfile.ENABLED` is `true` and the
 activity is declared in `AndroidManifest.xml`.
 
@@ -65,11 +65,20 @@ upload and waits for a yes (`native_profile_picture_confirm`) before a byte leav
 2. `NativeProfileActivity` is declared in `AndroidManifest.xml`, `exported="false"`, portrait.
 3. `MainActivity`'s bridge has one method, `openNativeProfile()`, whose one line calls
    `NativeProfile.startIfEnabled(MainActivity.this)` - the same shape as `openNativeAccount()`.
-4. The page's settings sheet carries the row: `#acctManageRow` in `src/index.html`, wired in
-   `src/app.js` next to the linked-account row. The row is `hidden` in the markup and only shown
-   when `PhoneHealthBridge.openNativeProfile` exists, so the browser build and an older APK keep
-   the sheet they had. The page closes the sheet before it opens the screen, so the screen is not
-   sitting behind an open sheet when it comes back.
+4. The page's settings sheet opens it from the account block itself (`#acctRow`: the picture, the
+   name and "الحساب المرتبط"), wired in `src/app.js`. The avatar inside the block keeps its own job
+   (choosing a picture), and a build from before this screen answers `openNativeAccount()` instead,
+   so the block is never a dead tap while the page and the APK are out of step. The page closes the
+   sheet before it opens the screen, so the screen is not sitting behind an open sheet when it
+   comes back.
+
+This is now the only account screen the app opens. `NativeAccountActivity` stays in the tree, and
+`openNativeAccount()` stays on the bridge for the page that predates this screen, but nothing else
+reaches it.
+
+The passkey row was moved here from that screen: `Passkeys.isSupported()` decides whether it is
+drawn at all, and the ceremony takes the session this screen already read - no second WebView, no
+second read of the same key.
 
 A session that ends on this screen is the page's own problem too: the mirror it reads is cleared,
 and the page signs out the next time it asks the worker anything (a 401 signs it out everywhere).

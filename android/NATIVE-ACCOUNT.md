@@ -1,4 +1,12 @@
-# Native account screen
+# Native account screen (retired)
+
+**This screen is no longer the account screen the app opens.** The settings sheet's account block
+now opens `NativeProfileActivity` (see `NATIVE-PROFILE.md`), which carries the same rows plus a
+working picture and the sign-out. `NativeAccountActivity` and `NativeAccount` stay in the tree, and
+`MainActivity`'s `openNativeAccount()` stays on the bridge, only so a page deployed before
+`openNativeProfile` existed still opens something instead of a dead block. Nothing else reaches it.
+
+---
 
 A framework-views transfer of their profile screen (`EditProfileScreen`), with About, Badges and the
 QR/link row removed, plus one row that is ours: Change password.

@@ -29,18 +29,24 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyFailure;
+import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyText;
+import com.devicehealth.app.passkey.Passkeys;
+
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 
-/* OURS: the native account screen - the account block and the four rows of the page's settings
-   sheet (src/index.html lines 501-521, src/app.js lines 10581-10626 and 1705-1709), against the
-   worker's account routes.
+/* OURS: the native account screen - the account block and the rows of the page's settings sheet
+   (src/index.html lines 501-521, src/app.js lines 10581-10626 and 1705-1709), against the
+   worker's account routes, plus the passkey row moved here from the account screen this replaces.
 
-   It is the screen the page's settings sheet opens from its own "إدارة الحساب" row: MainActivity's
-   openNativeProfile bridge calls NativeProfile.startIfEnabled(), and this activity is declared in
-   AndroidManifest.xml. See android/NATIVE-PROFILE.md.
+   It is the screen the page's account block opens: MainActivity's openNativeProfile bridge calls
+   NativeProfile.startIfEnabled(), and this activity is declared in AndroidManifest.xml. See
+   android/NATIVE-PROFILE.md.
 
    The look is the app's own (the green #03CF78, rounded rows, light and dark), the words are the
    page's. Nothing here changes how the app behaves around it: no window flags, so screenshots keep
@@ -193,6 +199,14 @@ public class NativeProfileActivity extends Activity {
         page.addView(row(R.string.native_profile_password_row, false, new View.OnClickListener() {
             public void onClick(View v) { editPassword(); }
         }), gap(10));
+        /* the passkey row, moved here from the account screen this replaces: the account's own
+           credential and not an owner setting, so both accounts get it - and it is left out on a
+           phone that cannot run the ceremony at all, rather than shown as a row that can only fail */
+        if (Passkeys.isSupported(this)) {
+            page.addView(row(R.string.passkey_set_up, false, new View.OnClickListener() {
+                public void onClick(View v) { setUpPasskey(); }
+            }), gap(10));
+        }
 
         signOutRow = row(R.string.native_profile_signout_row, true, new View.OnClickListener() {
             public void onClick(View v) { signOut(); }
@@ -508,6 +522,28 @@ public class NativeProfileActivity extends Activity {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /* ---------- the passkey ---------- */
+
+    /* Registering needs the session the page holds. This screen already has it in `token`, read from
+       the same copy every other call here uses, so it goes to the ceremony as it is - no second
+       WebView, no second read of the same key. */
+    private void setUpPasskey() {
+        final String t = token;
+        if (t.length() == 0) { showError(getString(R.string.passkey_err_session)); return; }
+        Passkeys.register(this, t, new PasskeyCallback() {
+            @Override public void onResult(PasskeyOutcome outcome) {
+                if (outcome.getOk()) {
+                    Toast.makeText(NativeProfileActivity.this,
+                            PasskeyText.registered(NativeProfileActivity.this), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
+                Toast.makeText(NativeProfileActivity.this,
+                        PasskeyText.message(NativeProfileActivity.this, outcome), Toast.LENGTH_LONG).show();
+            }
+        });
     }
 
     /* ---------- sign out ---------- */

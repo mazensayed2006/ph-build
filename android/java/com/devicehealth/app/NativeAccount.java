@@ -19,11 +19,12 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Data layer for the native account screen.
+ * Data layer for the retired account screen.
  *
- * Wired in from the page's "linked account" row: MainActivity's openNativeAccount() bridge calls
- * startIfEnabled(), and NativeAccountActivity is declared in the manifest. ENABLED is the switch
- * that decides whether that call opens the screen or does nothing.
+ * Retired: the page's account block opens NativeProfileActivity now (NATIVE-PROFILE.md). This is
+ * kept for one case only - a page deployed before that screen existed still calls
+ * MainActivity's openNativeAccount() bridge, which reaches startIfEnabled() here. ENABLED is the
+ * switch that decides whether that call opens the screen or does nothing.
  *
  * The session token is the same one the page keeps in localStorage under "ph_t"; it is read from
  * the WebView store, never written, and the password is never stored on the device.
@@ -32,7 +33,7 @@ public final class NativeAccount {
 
     public static final boolean ENABLED = true;
 
-    /** The page's "linked account" row reaches this. Same shape as the other screens' bridge. */
+    /** The old page's "linked account" row still reaches this; the new one opens NativeProfile. */
     static void startIfEnabled(android.app.Activity from) {
         if (!ENABLED || from == null) return;
         try {
