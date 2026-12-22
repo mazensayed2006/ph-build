@@ -10866,6 +10866,32 @@ function ccBuild(){
   }));
 }
 
+const WALL_SOLIDS = [
+  ['blush', '#E26983'],
+  ['copper', '#DF9171'],
+  ['dust', '#9E9887'],
+  ['celadon', '#89AE8F'],
+  ['rainforest', '#146148'],
+  ['pacific', '#32C7E2'],
+  ['frost', '#7C99B6'],
+  ['navy', '#403B91'],
+  ['lilac', '#C988E7'],
+  ['pink', '#E297C3'],
+  ['eggplant', '#624249'],
+  ['silver', '#A2A2AA']
+];
+const WALL_GRADS = [
+  ['sunset', 168, '#f3dc47 0%, #f3da47 8.07%, #f2d546 15.54%, #f2cc46 22.5%, #f1c146 29.04%, #efb445 35.26%, #eea544 41.25%, #ec9644 47.1%, #eb8743 52.9%, #e97743 58.75%, #e86942 64.74%, #e65c41 70.96%, #e55041 77.5%, #e54841 84.46%, #e44240 91.93%, #e44040 100%'],
+  ['noir', 180, '#16161d 0%, #17171e 8.07%, #1a1a22 15.54%, #1f1f28 22.5%, #26262f 29.04%, #2d2d38 35.26%, #353542 41.25%, #3e3e4c 47.1%, #474757 52.9%, #4f4f61 58.75%, #57576b 64.74%, #5f5f74 70.96%, #65657c 77.5%, #6a6a82 84.46%, #6d6d85 91.93%, #6e6e87 100%'],
+  ['heatmap', 192, '#f53844 0%, #f33845 0.75%, #ec3848 2.92%, #e2384c 6.37%, #d63851 10.97%, #c73857 16.59%, #b6385e 23.1%, #a43866 30.37%, #93376d 38.27%, #813775 46.66%, #70377c 55.41%, #613782 64.39%, #553787 73.47%, #4b378b 82.52%, #44378e 91.41%, #42378f 100%'],
+  ['aqua', 180, '#0093e9 0%, #0294e9 8.07%, #0696e7 15.54%, #0d99e5 22.5%, #169ee3 29.04%, #21a3e0 35.26%, #2da8dd 41.25%, #3aaeda 47.1%, #46b5d6 52.9%, #53bbd3 58.75%, #5fc0d0 64.74%, #6ac5cd 70.96%, #73cacb 77.5%, #7acdc9 84.46%, #7ecfc7 91.93%, #80d0c7 100%'],
+  ['iridescent', 192, '#f04ce6 0%, #ee4be6 8.07%, #e54ae5 15.54%, #d949e5 22.5%, #c946e4 29.04%, #b644e3 35.26%, #a141e3 41.25%, #8b3fe2 47.1%, #743ce1 52.9%, #5e39e0 58.75%, #4936df 64.74%, #3634de 70.96%, #2632dd 77.5%, #1930dd 84.46%, #112fdd 91.93%, #0e2fdd 100%'],
+  ['monstera', 180, '#65cdac 0%, #64cdab 8.07%, #60cba8 15.54%, #5bc8a3 22.5%, #55c49d 29.04%, #4dc096 35.26%, #45bb8f 41.25%, #3cb687 47.1%, #33b17f 52.9%, #2aac76 58.75%, #21a76f 64.74%, #1aa268 70.96%, #139f62 77.5%, #0e9c5e 84.46%, #0b9a5b 91.93%, #0a995a 100%'],
+  ['bliss', 180, '#d8e1fa 0%, #d8e0f9 8.07%, #d8def7 15.54%, #d8dbf3 22.5%, #d8d6ee 29.04%, #d7d1e8 35.26%, #d7cce2 41.25%, #d7c6db 47.1%, #d7bfd4 52.9%, #d7b9cd 58.75%, #d6b4c7 64.74%, #d6afc1 70.96%, #d6aabc 77.5%, #d6a7b8 84.46%, #d6a5b6 91.93%, #d6a4b5 100%'],
+  ['sky', 180, '#d8ebfd 0%, #d7eafd 8.07%, #d5e9fd 15.54%, #d2e7fd 22.5%, #cde5fd 29.04%, #c8e3fd 35.26%, #c3e0fd 41.25%, #bdddfc 47.1%, #b7dafc 52.9%, #b2d7fc 58.75%, #acd4fc 64.74%, #a7d1fc 70.96%, #a3cffb 77.5%, #a0cdfb 84.46%, #9eccfb 91.93%, #9dccfb 100%'],
+  ['peach', 192, '#ffe5c2 0%, #ffe4c1 8.07%, #ffe2bf 15.54%, #ffdfbd 22.5%, #fedbb9 29.04%, #fed6b5 35.26%, #fed1b1 41.25%, #fdccac 47.1%, #fdc6a8 52.9%, #fdc0a3 58.75%, #fcbb9f 64.74%, #fcb69b 70.96%, #fcb297 77.5%, #fcaf95 84.46%, #fcad93 91.93%, #fcac92 100%']
+];
+
 /* ---------- chat wallpaper: their three kinds and no others ---------- */
 /* Their model is single colour, linear gradient, or a picture off the phone (ChatWallpaperFactory).
    There is no artwork to bring: their app ships none, so neither does ours. */
@@ -10876,6 +10902,7 @@ function wallGet(){
     if(w && w.k === 'image' && /^data:image\//.test(String(w.v || ''))) return w;
     if(w && w.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(w.v || ''))) return w;
     if(w && w.k === 'grad' && ccGrad(w.id)) return w;
+    if(w && w.k === 'grad' && WALL_GRADS.some(x => x[0] === w.preset)) return w;
   } catch(e){}
   return WALL_DEFAULT;
 }
@@ -10885,97 +10912,56 @@ function wallApply(){
   if(scr) scr.dataset.wall = w.k;
   const wall = $('#wall');
   if(wall){
-    if(w.k === 'solid'){ wall.style.backgroundImage = 'none'; wall.style.backgroundColor = w.v; }
-    else if(w.k === 'grad'){ const g = ccGrad(w.id); wall.style.backgroundColor = '#000'; wall.style.backgroundImage = g ? ccCss(g) : 'none'; }
-    else if(w.k === 'image'){ wall.style.backgroundColor = '#000'; wall.style.backgroundImage = 'url("' + w.v + '")'; }
-    else { wall.style.backgroundImage = 'none'; wall.style.backgroundColor = 'transparent'; }
+    const css = wallCss(w);
+    if(!css || w.k === 'none'){ wall.style.backgroundImage = 'none'; wall.style.backgroundColor = 'transparent'; }
+    else if(w.k === 'image'){ wall.style.backgroundColor = '#000'; wall.style.backgroundImage = css; }
+    else { wall.style.backgroundImage = 'none'; wall.style.backgroundColor = css.indexOf('gradient') >= 0 ? 'transparent' : css;
+           if(css.indexOf('gradient') >= 0) wall.style.backgroundImage = css; }
   }
   const lv = $('#wallVal');
   if(lv) lv.textContent = w.k === 'image' ? 'صورة' : (w.k === 'solid' ? 'لون' : (w.k === 'grad' ? 'تدرّج' : 'بدون'));
-  document.querySelectorAll('#ccWall .cccw').forEach(el => {
-    el.classList.toggle('on', (el.dataset.k === 'solid' && w.k === 'solid' && el.dataset.v === w.v)
-      || (el.dataset.k === 'grad' && w.k === 'grad' && el.dataset.v === w.id)
-      || (el.dataset.k === 'image' && w.k === 'image'));
-  });
 }
 function wallSet(w){
   try { localStorage.setItem('ph_wall', JSON.stringify(w)); } catch(e){ toast('المساحة مش كافية للصورة'); return; }
   wallApply();
 }
+/* Their selection screen (chat_wallpaper_selection_fragment.xml): a row that opens the phone's
+   photos, a divider, the "Presets" label, then their built-in wallpapers in three columns. */
+function wallPresets(){
+  const out = [];
+  WALL_SOLIDS.forEach(([name, hex]) => out.push({ k:'solid', v:hex, css:hex, name:name }));
+  WALL_GRADS.forEach(([name, rot, css]) => out.push({ k:'grad', stops:[], css:'linear-gradient(' + rot + 'deg,' + css + ')', name:name, preset:name }));
+  return out;
+}
+function wallCss(w){
+  if(w.k === 'solid') return w.v;
+  if(w.k === 'grad'){
+    if(Array.isArray(w.stops) && w.stops.length) return 'linear-gradient(' + (w.rot || 180) + 'deg,' + w.stops.join(',') + ')';
+    const g = WALL_GRADS.find(x => x[0] === w.preset);
+    if(g) return 'linear-gradient(' + g[1] + 'deg,' + g[2] + ')';
+    const c = ccGrad(w.id);
+    if(c) return ccCss(c);
+  }
+  if(w.k === 'image') return 'url("' + w.v + '")';
+  return '';
+}
 function ccWallBuild(){
   const box = $('#ccWall');
   if(!box || box.dataset.built) return;
   box.dataset.built = '1';
-  const cells = [];
-  cells.push('<button class="cccw cnone" data-k="none" aria-label="بدون"><span>بدون</span></button>');
-  CC_SOLIDS.forEach(([id, hex]) => {
-    cells.push('<button class="cccw" data-k="solid" data-v="' + hex + '" aria-label="' + id + '"><i style="background:' + hex + '"></i></button>');
-  });
-  CC_GRADS.forEach(g => {
-    cells.push('<button class="cccw" data-k="grad" data-v="' + g[0] + '" aria-label="' + g[0] + '"><i style="background:' + ccCss(g) + '"></i></button>');
-  });
-  cells.push('<button class="cccw cplus" data-k="image" aria-label="صورة"><span>صورة</span></button>');
-  box.innerHTML = cells.join('');
-  box.querySelectorAll('.cccw').forEach(b => b.addEventListener('click', () => {
-    if(b.dataset.k === 'none') return wallSet({k:'none'});
-    if(b.dataset.k === 'solid') return wallSet({k:'solid', v: b.dataset.v});
-    if(b.dataset.k === 'grad') return wallSet({k:'grad', id: b.dataset.v});
-    if(b.dataset.k === 'image'){ const f = $('#ccFile'); if(f) f.click(); }
+  const rows = wallPresets().map((w, n) =>
+    '<button class="wcell" data-n="' + n + '" aria-label="' + w.name + '"><i style="background:' + w.css + '"></i></button>').join('');
+  box.innerHTML = '<button class="wphoto" id="ccPhoto"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 18 5-5 3.5 3.5L17 13l2 2"/></svg><span>اختار من الصور</span></button>'
+    + '<div class="wdiv"></div><div class="wlabel">خلفيات جاهزة</div><div class="wgrid">' + rows + '</div>';
+  const ph = $('#ccPhoto');
+  if(ph) ph.addEventListener('click', () => { const f = $('#ccFile'); if(f) f.click(); });
+  box.querySelectorAll('.wcell').forEach(b => b.addEventListener('click', () => {
+    const w = wallPresets()[parseInt(b.dataset.n, 10)];
+    if(!w) return;
+    if(w.k === 'solid') return wallSet({k:'solid', v:w.v});
+    return wallSet({k:'grad', preset:w.preset, stops:[], rot:0});
   }));
 }
-/* ---------- their custom colour creator ---------- */
-/* Two pages, like CustomChatColorPagerAdapter: one colour, then a gradient. Hue and saturation are
-   the two controls their page carries (custom_chat_color_creator_fragment_page.xml), and Save is
-   the pill in the corner. */
-function hslHex(h, s){
-  const a = s / 100;
-  const f = (n) => {
-    const k = (n + h / 30) % 12;
-    const c = 1 - Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    const v = 1 - a * c;
-    return Math.round(255 * v).toString(16).padStart(2, '0');
-  };
-  return '#' + f(0) + f(8) + f(4);
-}
-let cxTab = 'single';
-function cxColour(){
-  const h = parseInt(($('#cxHue1') || {}).value || '214', 10);
-  const sa = parseInt(($('#cxSat1') || {}).value || '88', 10);
-  const h2 = parseInt(($('#cxHue2') || {}).value || '280', 10);
-  const sa2 = parseInt(($('#cxSat2') || {}).value || '70', 10);
-  return { single: hslHex(h, sa), grad: [hslHex(h, sa), hslHex(h2, sa2)] };
-}
-function cxPaint(){
-  const c = cxColour();
-  const a = $('#cxBubOut'), b = $('#cxBubOut2');
-  if(a) a.style.background = cxTab === 'grad' ? 'linear-gradient(135deg,' + c.grad[0] + ',' + c.grad[1] + ')' : c.single;
-  if(b) b.style.background = c.single;
-  document.querySelectorAll('#cxTabs .cxtab').forEach(t => t.classList.toggle('on', t.dataset.t === cxTab));
-  const s2 = $('#cxStop2'); if(s2) s2.classList.toggle('hidden', cxTab !== 'grad');
-}
-function openCustomColor(){
-  cxPaint();
-  show('customcolor');
-}
-window.__phCustomColor = openCustomColor;
-$('#cxBack') && $('#cxBack').addEventListener('click', () => { show('chatcolor'); });
-$('#cxTabs') && $('#cxTabs').addEventListener('click', e => {
-  const t = e.target.closest('.cxtab'); if(!t) return;
-  cxTab = t.dataset.t === 'grad' ? 'grad' : 'single';
-  cxPaint();
-});
-['cxHue1','cxSat1','cxHue2','cxSat2'].forEach(id => {
-  const el = $('#' + id);
-  if(el) el.addEventListener('input', cxPaint);
-});
-$('#cxSave') && $('#cxSave').addEventListener('click', () => {
-  const c = cxColour();
-  if(cxTab === 'grad') ccSet({k:'grad', stops: c.grad, rot: 180});
-  else ccSet({k:'solid', v: c.single});
-  show('chatcolor');
-  toast('تم حفظ اللون');
-});
-
 function openChatColor(){
   ccBuild(); ccWallBuild(); ccPaint(); wallApply();
   show('chatcolor');

@@ -1557,8 +1557,8 @@ html[dir="rtl"] .dchev .di{transform:scaleX(-1)}
 .ccbub.out{background:var(--sg-chatOut,#315FF4);color:#fff;align-self:flex-end;border-start-end-radius:6px}
 .ccdiv{height:2px;background:var(--line)}
 /* their RecyclerView: four equal columns, 24dp above, 72dp below, and 20dp under every item */
-.ccgrid,.ccwall{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;row-gap:20px;padding:24px 0 72px}
-.ccwall{padding:24px 0 72px}
+.ccgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;row-gap:20px;padding:24px 0 72px}
+.ccwall{padding:0 0 40px}
 .cccw{width:68px;height:68px;padding:6px;border:0;background:none;border-radius:50%;cursor:pointer;display:grid;place-items:center;position:relative}
 .cccw i{display:block;width:100%;height:100%;border-radius:50%}
 .cccw span{font-size:13px;font-weight:600;color:var(--muted)}
@@ -1586,3 +1586,13 @@ html[data-theme="dark"] .ccbar{background:var(--sg-surface2)}
 .perfsec{font-size:13px;font-weight:700;color:var(--muted);padding:14px 0 6px}
 .perfrow{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;color:var(--txt)}
 .perfrow b{font-variant-numeric:tabular-nums;color:var(--muted)}
+
+/* their wallpaper selection screen: a photo row, a divider, the label, then three columns */
+.wphoto{display:flex;align-items:center;gap:26px;width:100%;min-height:56px;margin-top:16px;padding:0 18px;border:0;background:none;color:var(--txt);font-size:16px;font-family:inherit;cursor:pointer;text-align:start}
+.wphoto svg{flex:none;color:var(--muted)}
+.wdiv{height:2px;margin-top:16px;background:var(--line)}
+.wlabel{min-height:48px;display:flex;align-items:center;padding:16px 18px 12px;font-size:16px;font-weight:700;color:var(--txt)}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 4px}
+.wcell{aspect-ratio:3/4;margin:0 8px 16px;padding:0;border:0;background:none;border-radius:12px;overflow:hidden;cursor:pointer;display:block}
+.wcell i{display:block;width:100%;height:100%;border-radius:12px}
+.wcell.on{box-shadow:0 0 0 3px var(--sg-primary)}
