@@ -2,8 +2,14 @@
 
 `NativeLoginActivity` is a native username + password screen that signs in and registers against
 the same worker the web form talks to, and leaves the app in the same state the web form leaves
-it in. It is written and it is **off**: no manifest entry, no navigation, `NativeLogin.ENABLED`
-is `false`. Nothing in the running app can reach it.
+it in.
+
+It is written and it is **off**: no manifest entry, no navigation, `NativeLogin.ENABLED` is
+`false`. Nothing in the running app can reach it.
+
+Its button reads دخول / *Sign in* (`إنشاء الحساب` / *Create account* in register mode) where the
+web form's reads مزامنة / *Sync*: that word stops matching the action once the form has been
+toggled, and the native screen does not repeat it.
 
 ## The endpoints
 
@@ -47,20 +53,24 @@ Writing `ph_t` from outside a page needs the page's origin, so `NativeLogin.save
 `WebStorage` first (no page load, works once the site's storage exists on the phone) and falls back
 to a hidden `WebView` that loads the site and writes both keys from inside it.
 
-## Errors, exactly as the web form shows them
+## Errors
 
 | case | what the screen shows |
 |---|---|
 | a field is empty | `أدخل اسم المستخدم وكلمة المرور` / *Enter username and password* |
-| the worker answers 401 | `انتهت الجلسة` / *Session expired* |
-| any other non-2xx | the worker's own `error` string, verbatim |
+| the worker refuses the credentials (401 on the sign-in) | the worker's own words: `بيانات الدخول غير صحيحة` / *Incorrect username or password* |
+| any other non-2xx | the worker's own `error` string, verbatim (`اسم مستخدم غير صالح`, `كلمة المرور قصيرة`, `اكتمل عدد الحسابات على هذا الخادم`, `اسم المستخدم مستخدم بالفعل`) |
+| a 401 from anything that is not the sign-in | `انتهت الجلسة` / *Session expired*, and the stored token is dropped |
 | nothing came back | `تعذّر الاتصال` / *Could not connect* |
 | the token could not be stored | `تعذّر الحفظ` / *Could not save* |
 
-The 401 row is the web form's own behaviour, not a simplification: `api()` (`src/app.js` lines
-124-127) treats every 401 as a possibly-dead session, asks `/api/me` who it is, and only when that
-is refused too does it throw `auth`, which `doAuth` shows as "session expired". On a sign-in every
-401 is refused, so a wrong password reads "session expired" in the web form as well.
+The 401 line is the one place this screen reads the answer differently from the web form. `api()`
+in the page (`src/app.js` lines 124-127) treats every 401 as a possibly-dead session, asks
+`/api/me` who it is, and when that is refused too throws `auth`, which `doAuth` shows as "session
+expired" - so today the web form answers a wrong password with "session expired" instead of the
+worker's `بيانات الدخول غير صحيحة`. That is a bug in the page, not a behaviour worth copying:
+`NativeLogin.call(path, body, signInCall)` keeps the two apart, and only a 401 from an endpoint
+other than the sign-in becomes `AUTH`.
 
 ## Turning it on
 
@@ -68,6 +78,11 @@ is refused too does it throw `auth`, which `doAuth` shows as "session expired". 
 2. Add to `AndroidManifest.xml`, inside `<application>`:
    `<activity android:name=".NativeLoginActivity" android:exported="false" android:theme="@style/AppTheme"/>`
 3. Open it where the sign-in belongs, e.g. `NativeLogin.startIfEnabled(this)`.
+4. **Reload the WebView after the screen returns.** The page reads `ph_t` exactly once, at startup
+   (`src/app.js` line 82: `token: localStorage.getItem('ph_t') || ''`), and nothing watches the key
+   for changes. A token the native screen has just written is invisible to a page that is already
+   loaded, so whatever wires this in has to load or reload the page on `RESULT_OK` - otherwise the
+   app carries on as signed out.
 
 Until step 1 the activity finishes itself in `onCreate`, so an accidental manifest entry cannot
 open a blank screen.
