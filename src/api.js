@@ -319,6 +319,47 @@ async function notifyUsage(env, pct, which){
     }
   } catch(e){}
 }
+/* ---------- what the day has cost ----------
+   The dashboard draws one line from this: requests used, the allowance, the percentage, and when it
+   starts again. The numbers are the governor's own - one row per UTC day in usage_day plus this
+   isolate's unflushed delta - so the answer costs one read at most once a minute and nothing else.
+
+   What it is not: an exact reading of Cloudflare's counter. A request the edge refused before the
+   script ran is one we never counted, so this can read a little low and never high. `exact` says so
+   and `source` names where it came from, because a dashboard that quietly pretends to be exact is
+   worse than one that says where its number came from. */
+async function usageAnswer(req, env, degraded){
+  let me = null;
+  if(!degraded){
+    try { me = await currentUser(req, env); }
+    catch(e){ degraded = true; }         /* the database is refusing: answer from memory */
+    if(!me && !degraded) return j({error: 'unauthorized'}, 401);
+  }
+  try { await qRead(env); } catch(e){}
+  const snap = qSnapshot();
+  const gov = qGovernor();
+  const day = Math.floor(Date.now() / 86400000);
+  const resetAt = (day + 1) * 86400000;
+  return j({
+    used: snap.req,
+    limit: Q_LIMIT.req,
+    percent: qPct(snap.req, Q_LIMIT.req),
+    resetsAt: resetAt,
+    resetsInSeconds: Math.max(0, Math.round((resetAt - Date.now()) / 1000)),
+    /* the governor's level is the worse of requests and statements, which is what decides the poll
+       interval; `percent` above is the requests line the dashboard draws */
+    level: gov.level,
+    retryAfter: gov.retry,
+    requests: {used: snap.req, limit: Q_LIMIT.req},
+    reads: {used: snap.stmt, limit: Q_LIMIT.read},
+    /* D1 rows written are not counted anywhere, so this is the allowance and no reading */
+    writes: {used: null, limit: Q_LIMIT.write},
+    exact: false,
+    source: 'ledger',
+    degraded: !!degraded
+  });
+}
+
 /* the limit itself: D1 answers every query past its daily allowance with an error, so this
    is where that error stops being a 500 that looks like a broken server */
 function qIsLimit(msg){
@@ -2719,10 +2760,18 @@ export default {
       try { return await recoveryApi(req, env, url); }
       catch(e){ return j({error: String(e && e.message || e)}, 500); }
     }
+    /* answered here, not inside api(): at the cap the session lookup itself throws, and this is
+       the one answer that has to arrive anyway */
+    if(url.pathname === '/api/usage' && req.method === 'GET'){
+      try { return qStamp(await usageAnswer(req, env), qGovernor()); }
+      catch(e){ return qStamp(await usageAnswer(req, env, true), qGovernor()); }
+    }
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       /* the limit was reached within the last minute: answer without touching the database
          at all, so a phone that keeps knocking costs nothing */
-      if(Q.hit && Date.now() - Q.hit < 60000 && url.pathname !== '/api/ping'){
+      /* the usage line and the ping are the two answers that must survive the limit: one says how
+         far the day has gone, the other tells the client how often to poll. Neither touches D1. */
+      if(Q.hit && Date.now() - Q.hit < 60000 && url.pathname !== '/api/ping' && url.pathname !== '/api/usage'){
         return qStamp(qQuotaResponse(120), gov);
       }
       later(qFlush(env).catch(() => {}));
