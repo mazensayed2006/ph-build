@@ -139,12 +139,26 @@ Object.assign(DICT, {
   "بيانات ناقصة": "Some details are missing"
 });
 
+/* every string the sweep could not translate, named once: an Arabic string must never sit on an
+   English phone without anyone knowing which key is missing */
+const AR_TEXT = /[\u0600-\u06FF]/;
+const langMissSeen = new Set();
+const langMiss = [];
+let langTranslated = 0;
+function missKey(t){
+  if(langMissSeen.has(t)) return;
+  langMissSeen.add(t);
+  if(langMiss.length < 400) langMiss.push(t);
+  try { console.warn('[i18n] no key for: ' + t); } catch(e){}
+}
 function trText(s){
   if(!EN || !s) return s;
   const t = s.trim();
   if(!t) return s;
-  let out = Object.prototype.hasOwnProperty.call(DICT, t) ? DICT[t] : t;
+  const hit = Object.prototype.hasOwnProperty.call(DICT, t);
+  let out = hit ? DICT[t] : t;
   out = out.replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660)).replace(/\u066B/g, '.').replace(/\u066A/g, '%');
+  if(!hit && AR_TEXT.test(t)) missKey(t);
   if(out === t) return s;
   const lead = s.match(/^\s*/)[0], trail = s.match(/\s*$/)[0];
   return lead + out + trail;
@@ -155,7 +169,7 @@ function trNode(n){
   const tag = p.tagName;
   if(tag === 'SCRIPT' || tag === 'STYLE') return;
   const v = trText(n.nodeValue);
-  if(v !== n.nodeValue) n.nodeValue = v;
+  if(v !== n.nodeValue){ n.nodeValue = v; langTranslated++; }
 }
 function trAll(root){
   if(!EN || !root) return;
@@ -163,14 +177,18 @@ function trAll(root){
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let n; while((n = w.nextNode())) trNode(n);
   if(root.querySelectorAll){
-    root.querySelectorAll('[placeholder],[aria-label],[title]').forEach(el => {
-      ['placeholder','aria-label','title'].forEach(a => {
+    root.querySelectorAll('[placeholder],[aria-label],[title],[alt]').forEach(el => {
+      ['placeholder','aria-label','title','alt'].forEach(a => {
         const v = el.getAttribute(a);
-        if(v){ const t = trText(v); if(t !== v) el.setAttribute(a, t); }
+        if(v){ const t = trText(v); if(t !== v){ el.setAttribute(a, t); langTranslated++; } }
       });
     });
   }
 }
+function langStats(){
+  return { lang: EN ? 'en' : 'ar', dictKeys: Object.keys(DICT).length, translated: langTranslated, missing: langMiss.length, missingKeys: langMiss.slice(0, 200) };
+}
+try { window.__phLangStats = langStats; } catch(e){}
 function initLang(){
   document.documentElement.lang = EN ? 'en' : 'ar';
   document.documentElement.dir = EN ? 'ltr' : 'rtl';
@@ -1703,6 +1721,7 @@ function show(name){
   if(name !== 'chat'){ stopPolling(); try { setReply(null); } catch(e){} }
   if(name === 'chat') startPolling();
   if(name === 'settings'){ try { paintDashRow(); } catch(e){} try { paintHealth(); } catch(e){} }
+  try { trAll(document.body); } catch(e){}
   /* coming back from the cover restores where he was, so the page is not sent to the top */
   if(!phRestoring) window.scrollTo(0,0);
 }

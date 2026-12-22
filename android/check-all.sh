@@ -91,6 +91,7 @@ run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 run python3 "$HERE/check-stub-observers.py"
 run python3 "$HERE/check-i18n.py"
+run python3 "$HERE/check-i18n-sweep.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
 run python3 "$HERE/check-stray-filenames.py"
 run python3 "$HERE/check-xml-refs.py"
