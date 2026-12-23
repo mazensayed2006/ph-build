@@ -47,7 +47,7 @@ object StoreInit {
         SignalDatabase.init(
           app,
           DatabaseSecretProvider.getOrCreateDatabaseSecret(app),
-          AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore.INSTANCE).getOrCreateAttachmentSecret()
+          AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
         )
         SignalStore.init(app)
         Log.i(TAG, "the store opened")

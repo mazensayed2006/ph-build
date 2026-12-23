@@ -383,6 +383,8 @@ object BridgeIdentityClient {
  */
 object StoreAccount {
 
+  private val TAG = Log.tag(StoreAccount::class)
+
   /** The stored identity, or null when this install has no account yet. */
   fun read(): IdentityAccount? {
     return try {
@@ -492,7 +494,7 @@ object BridgeIdentityFlow {
   suspend fun resolve(context: Context, baseUrl: String = BuildConfig.SIGNAL_URL): Identity {
     /* the store is opened on its own thread at app start; this is the first thing that asks it
        anything, so it waits - with a ceiling, and with the reason when it did not open */
-    when (val ready = com.devicehealth.app.StoreInit.await(5000)) {
+    when (val ready = com.devicehealth.app.StoreInit.await(5000L)) {
       is com.devicehealth.app.StoreInit.State.Failed -> return Identity.Failed("store_init_failed: " + ready.reason)
       is com.devicehealth.app.StoreInit.State.Pending -> return Identity.Failed("store_init_pending: the database was still opening after 5s")
       else -> { /* ready */ }
