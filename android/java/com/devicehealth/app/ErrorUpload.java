@@ -58,7 +58,7 @@ final class ErrorUpload {
                 }
             }
         }, "error-upload");
-        worker.isDaemon = true;
+        worker.setDaemon(true);
         worker.start();
     }
 
