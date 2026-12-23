@@ -104,6 +104,10 @@ run python3 "$HERE/check-local-helpers.py"
 run python3 "$HERE/check-wire-builders.py"
 run python3 "$HERE/check-recovery-wiring.py"
 run bash "$HERE/check-java-compile.sh"
+# javac in the line above only reaches the files the stubs cover; MainActivity is not one of them,
+# and a missing import there cost a full build ("cannot find symbol: variable Toast"). This reads
+# every file in java/ and refuses a capitalised name used as a type without an import.
+run python3 "$HERE/check-unimported-types.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

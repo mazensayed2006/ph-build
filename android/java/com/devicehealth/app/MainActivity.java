@@ -1449,8 +1449,8 @@ public class MainActivity extends Activity {
                     if (!NativeLogin.start(MainActivity.this, REQ_LOGIN)) {
                         /* a screen that will not start says so natively: the page is not told, and
                            it is not asked to paint its own form either */
-                        Toast.makeText(MainActivity.this, R.string.native_login_failed,
-                                Toast.LENGTH_SHORT).show();
+                        android.widget.Toast.makeText(MainActivity.this, R.string.native_login_failed,
+                                android.widget.Toast.LENGTH_SHORT).show();
                     }
                 }
             });
