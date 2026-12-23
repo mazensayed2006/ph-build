@@ -13,6 +13,7 @@
   <string name="native_login_display">Display name (optional)</string>
   <string name="native_login_action_login">Sign in</string>
   <string name="native_login_action_register">Create account</string>
+  <string name="native_login_failed">Could not open the sign-in</string>
   <string name="native_login_toggle_register">Create new account</string>
   <string name="native_login_toggle_login">I already have an account</string>
   <string name="native_login_show">Show</string>

@@ -143,9 +143,8 @@ public class NativeSettingsActivity extends Activity {
         serviceValue = new TextView(this);
         card.addView(valueRow(getString(R.string.native_settings_service), getString(R.string.native_settings_service_sub), serviceValue), rowGap(0));
 
-        /* the app's own lock: the same PIN the hidden entry asks for, set or changed from here
-           instead of from the page's sheet. One record, two writers - PinStore on the phone, and
-           the page's copy pushed from MainActivity (PinWebMirror). */
+        /* the app's own lock: the same PIN the hidden entry asks for, set or changed from here.
+           One record, one writer: PinStore, on this phone. */
         pinValue = new TextView(this);
         LinearLayout pinRow = valueRow(getString(R.string.native_settings_pin),
                 getString(R.string.native_settings_pin_sub), pinValue);
@@ -162,9 +161,8 @@ public class NativeSettingsActivity extends Activity {
         });
         card.addView(pinRow, rowGap(0));
 
-        /* The account screen has no row here any more (his decision): it opens from the chat's own
-           settings, and the health screen has no way into it. */
-
+        /* No account row here (his decision, 12:17): the account screen opens from the chat's own
+           settings, and this screen has no row for it. */
         /* the row that only appears when the monitoring service needs something */
         fixBox = new LinearLayout(this);
         fixBox.setOrientation(LinearLayout.VERTICAL);
