@@ -7,6 +7,7 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.print.PrintManager;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +15,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ImageView;
@@ -1169,16 +1171,40 @@ final class NativeDashSections {
         final LinearLayout holder = new LinearLayout(host);
         holder.setOrientation(LinearLayout.VERTICAL);
         holder.addView(ready ? gridOf(have) : note(R.string.native_dash_recovery_note));
+
+        /* Share and print, in the sheet's own body: the same words, the same lock. The body is
+           rebuilt when the code arrives, so the two buttons live in a wrapper beside it rather than
+           in it, and they start disabled exactly like Copy. */
+        final Button shareBtn = new Button(host);
+        shareBtn.setText(R.string.native_dash_recovery_share);
+        final Button printBtn = new Button(host);
+        printBtn.setText(R.string.native_dash_recovery_print);
+        LinearLayout extras = new LinearLayout(host);
+        extras.setOrientation(LinearLayout.HORIZONTAL);
+        extras.addView(shareBtn);
+        extras.addView(printBtn);
+        final LinearLayout wrap = new LinearLayout(host);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(holder);
+        wrap.addView(extras);
         /* the words on paper: the sheet copies what it is showing and nothing else, so the button
            is dead until there are words on it - the page's own recCopy does the same, and it is
            how the printed copy he asked for gets made */
         final String[] shown = new String[]{ready ? joined(have) : null};
-        final AlertDialog d = sheet(R.string.native_dash_recovery_title, holder,
+        final AlertDialog d = sheet(R.string.native_dash_recovery_title, wrap,
                 R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
                 });
         d.setOnShowListener(new DialogInterface.OnShowListener() {
             public void onShow(DialogInterface di) { copyEnabled(d, shown[0] != null); }
+        });
+        shareBtn.setEnabled(shown[0] != null);
+        printBtn.setEnabled(shown[0] != null);
+        shareBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shareWords(shown[0]); }
+        });
+        printBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { printWords(shown[0]); }
         });
         d.show();
         if (ready) return;
@@ -1198,6 +1224,8 @@ final class NativeDashSections {
                         if (words.size() == 24 || words.size() == 12) {
                             holder.addView(gridOf(words));
                             shown[0] = joined(words);
+                            shareBtn.setEnabled(true);
+                            printBtn.setEnabled(true);
                             copyEnabled(d, true);
                         } else {
                             holder.addView(note(result.waiting
@@ -1233,6 +1261,84 @@ final class NativeDashSections {
         if (cm == null) { toast(R.string.native_dash_recovery_copy_failed); return; }
         cm.setPrimaryClip(ClipData.newPlainText("recovery", words));
         toast(R.string.native_dash_recovery_copied);
+    }
+
+    /* Share: the words on their own, into the system's own chooser. The lock has already been
+       answered by the time this sheet exists - there is no path to this method that skips it. */
+    private void shareWords(String words) {
+        if (words == null || words.length() == 0) return;
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, words);
+            host.startActivity(Intent.createChooser(send, host.getString(R.string.native_dash_recovery_share)));
+        } catch (Throwable t) {
+            toast(R.string.native_dash_recovery_copy_failed);
+        }
+    }
+
+    /* Print: one page, the words, nothing else - no app name, no logo, no header, and a job name that
+       says what the page is rather than what the app is. */
+    private void printWords(String words) {
+        if (words == null || words.length() == 0) return;
+        try {
+            PrintManager pm = (PrintManager) host.getSystemService(Context.PRINT_SERVICE);
+            if (pm == null) { toast(R.string.native_dash_recovery_copy_failed); return; }
+            pm.print(host.getString(R.string.native_dash_recovery_print_job), new WordsPrintAdapter(words), null);
+        } catch (Throwable t) {
+            toast(R.string.native_dash_recovery_copy_failed);
+        }
+    }
+
+    /** The page a printer gets: the numbered words, two to a line, and nothing that names the app. */
+    private final class WordsPrintAdapter extends android.print.PrintDocumentAdapter {
+        private final String words;
+
+        WordsPrintAdapter(String words) { this.words = words; }
+
+        @Override
+        public void onLayout(android.print.PrintAttributes oldAttributes, android.print.PrintAttributes newAttributes,
+                             android.os.CancellationSignal cancellation, LayoutResultCallback callback,
+                             android.os.Bundle extras) {
+            if (cancellation != null && cancellation.isCanceled()) { callback.onLayoutCancelled(); return; }
+            android.print.PrintDocumentInfo info = new android.print.PrintDocumentInfo.Builder("recovery.pdf")
+                    .setContentType(android.print.PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(1)
+                    .build();
+            callback.onLayoutFinished(info, true);
+        }
+
+        @Override
+        public void onWrite(android.print.PageRange[] pages, android.os.ParcelFileDescriptor dest,
+                            android.os.CancellationSignal cancellation, WriteResultCallback callback) {
+            android.graphics.pdf.PdfDocument pdf = new android.graphics.pdf.PdfDocument();
+            try {
+                android.graphics.pdf.PdfDocument.PageInfo pi =
+                        new android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create();
+                android.graphics.pdf.PdfDocument.Page page = pdf.startPage(pi);
+                android.graphics.Paint paint = new android.graphics.Paint();
+                paint.setAntiAlias(true);
+                paint.setTextSize(16f);
+                paint.setColor(android.graphics.Color.BLACK);
+                String[] parts = words.trim().split("\\s+");
+                int y = 96;
+                for (int i = 0; i < parts.length; i += 2) {
+                    StringBuilder line = new StringBuilder();
+                    line.append(i + 1).append(". ").append(parts[i]);
+                    if (i + 1 < parts.length) line.append("        ").append(i + 2).append(". ").append(parts[i + 1]);
+                    page.getCanvas().drawText(line.toString(), 56, y, paint);
+                    y += 30;
+                }
+                pdf.finishPage(page);
+                java.io.FileOutputStream out = new java.io.FileOutputStream(dest.getFileDescriptor());
+                try { pdf.writeTo(out); out.flush(); } finally { out.close(); }
+                callback.onWriteFinished(new android.print.PageRange[]{android.print.PageRange.ALL_PAGES});
+            } catch (Throwable t) {
+                callback.onWriteFailed(null);
+            } finally {
+                try { pdf.close(); } catch (Throwable ignored) {}
+            }
+        }
     }
 
     /** The 24 (or the older 12) words, two to a line. */

@@ -258,6 +258,9 @@
   <string name="native_dash_recovery_copy">نسخ الكلمات</string>
   <string name="native_dash_recovery_copied">اتنسخ</string>
   <string name="native_dash_recovery_copy_failed">تعذّر النسخ</string>
+  <string name="native_dash_recovery_share">مشاركة</string>
+  <string name="native_dash_recovery_print">طباعة</string>
+  <string name="native_dash_recovery_print_job">كود الاسترداد</string>
   <string name="native_dash_recovery_pin_title">الرقم السري</string>
   <string name="native_dash_recovery_pin_label">اكتب الرقم السري لعرض الكود</string>
   <string name="native_dash_recovery_pin_confirm">تأكيد</string>

@@ -260,6 +260,9 @@
   <string name="native_dash_recovery_copy">Copy the words</string>
   <string name="native_dash_recovery_copied">Copied</string>
   <string name="native_dash_recovery_copy_failed">Could not copy</string>
+  <string name="native_dash_recovery_share">Share</string>
+  <string name="native_dash_recovery_print">Print</string>
+  <string name="native_dash_recovery_print_job">Recovery code</string>
   <string name="native_dash_recovery_pin_title">PIN</string>
   <string name="native_dash_recovery_pin_label">Enter the PIN to show the code</string>
   <string name="native_dash_recovery_pin_confirm">Confirm</string>
