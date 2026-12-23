@@ -126,37 +126,20 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme"/>
-        <!-- OURS: the retired number screen. There is no phone number in this app any more (his
-             decision, 225083161), so it is declared with android:enabled="false": it stays in the
-             tree, and nothing can start it. -->
-        <activity android:name=".NativePhoneActivity"
-            android:exported="false"
-            android:enabled="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/AppTheme"/>
         <activity android:name=".NativeSettingsActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- OURS: the PIN gate and the retired scan screen. The gate is started by MainActivity's
-             askPinNow (PinActivity.gate) and by the five taps (PinActivity.gateForChat); the scan
-             screen is retired - the app's one scan is NativeHealthActivity's own scan step - so it is
-             declared with android:enabled="false": it stays in the tree, and nothing can start it. -->
+        <!-- OURS: the PIN gate. It is started by the five taps (PinActivity.gateForChat) and by the
+             settings screen's setup row. -->
         <activity android:name=".PinActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/AppTheme"/>
-        <activity android:name=".ScanActivity"
-            android:exported="false"
-            android:enabled="false"
-            android:launchMode="singleTop"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
         <!-- their player and their trim bar, for a clip on its way out -->
         <activity android:name=".VideoEditActivity"
