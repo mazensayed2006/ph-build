@@ -452,6 +452,24 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       /* the screen it was already showing, rebuilt with the button switched on again */
       Route.Unreachable -> showUnreachable()
 
+      /* the worker answered and this app has no way on: the status and the code on the screen */
+      is Route.Refused -> {
+        retry = null
+        showRefused(route.status.toString() + " " + route.code)
+      }
+
+      /* the link is fine, this install is not: the step that stopped, and the same question again */
+      is Route.NotReady -> {
+        retry = null
+        showNotReady(route.step)
+      }
+
+      /* 401: the session is gone, and the sign-in is the way on */
+      Route.SessionEnded -> {
+        retry = null
+        showSessionEnded()
+      }
+
       Route.ToPage -> {
         retry = null
         fallBackToPage()

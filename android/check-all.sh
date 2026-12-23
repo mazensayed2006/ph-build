@@ -57,6 +57,8 @@ run python3 "$HERE/check-conflict-markers.py"
 run python3 "$HERE/check-declared-components.py"
 # the release APK is 220 MB only because libsignal's desktop and testing natives are excluded
 run python3 "$HERE/check-packaging-natives.py"
+# a sealed Route with a `when` that misses a member is a build failure minutes later
+run python3 "$HERE/check-route-exhaustive.py"
 # `by` needs an operator import whose name never appears in the file
 run python3 "$HERE/check-delegate-imports.py"
 # a colour written in code cannot follow their theme
