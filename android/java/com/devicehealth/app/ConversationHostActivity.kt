@@ -97,6 +97,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     /* 401 app_session_invalid: the session is gone. The one way on is the sign-in, so this screen
        says that and opens it - not the page's chat, and not "cannot reach the server". */
     const val NOTICE_SESSION_ENDED = "session_ended"
+
+    /* The link is fine and this install cannot run the chat yet: the keys were not registered, or
+       the store holds another account. One extra, one value: the step that stopped, a word from
+       ChatEntry, never a sentence from a server. */
+    const val NOTICE_NOT_READY = "not_ready"
     private const val EXTRA_NOTICE_DETAIL = "notice_detail"
 
     /* The link is active and nobody has paired yet: the chat opens empty and says so. One extra, one
@@ -183,6 +188,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
         NOTICE_UNREACHABLE -> showUnreachable()
         NOTICE_REFUSED -> showRefused(intent.getStringExtra(EXTRA_NOTICE_DETAIL).orEmpty())
         NOTICE_SESSION_ENDED -> showSessionEnded()
+        NOTICE_NOT_READY -> showNotReady(intent.getStringExtra(EXTRA_NOTICE_DETAIL).orEmpty())
         else -> fallBackToPage()
       }
       return
@@ -563,6 +569,56 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     })
 
     val again = button(R.string.native_chat_retry, accent, onAccent) { repaint() }
+    retry = again
+    page.addView(again, gap(18))
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    container.addView(page)
+    setContentView(container)
+    hideFromRecents()
+  }
+
+  /**
+   * The chat is not ready yet, and the reason is a step this app can name: keys that were not
+   * registered, a store holding another account. One sentence, the step, and the same question
+   * again - this is the one case where asking twice is the right button.
+   */
+  private fun showNotReady(step: String) {
+    val bg = getColor(R.color.native_dash_bg)
+    val textColor = getColor(R.color.native_dash_text)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(bg)
+      setPadding(dp(28), dp(28), dp(28), dp(28))
+    }
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_not_ready_title)
+      textSize = 20f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    })
+
+    page.addView(TextView(this).apply {
+      setText(getString(R.string.native_chat_not_ready_body, step))
+      textSize = 16f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    }, gap(10))
+
+    val again = button(R.string.native_chat_retry, accent, onAccent) {
+      try { org.thoughtcrime.securesms.bridge.ChatEntry.open(this) } catch (t: Throwable) {
+        Log.w(TAG, "the chat entry could not be asked again", t)
+      }
+      finish()
+    }
     retry = again
     page.addView(again, gap(18))
 

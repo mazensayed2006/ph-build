@@ -713,7 +713,13 @@ public class PinActivity extends Activity {
                 final int code = PinServer.verify(PinActivity.this, pin);
                 /* PBKDF2 at 120000 iterations takes a second or two on a mid-range phone: it is
                    made here, on this thread, and never on the one drawing the screen */
-                if (code == 200) PinStore.save(PinActivity.this, pin);
+                if (code == 200) {
+                    /* the record is rewritten from the PIN he typed, so its account is read first
+                       and written back with it */
+                    String owner = PinStore.owner(PinActivity.this);
+                    PinStore.save(PinActivity.this, pin, owner);
+                    bindToAccount(pin, owner);
+                }
                 /* no answer from the server: the phone's own record answers instead, and that
                    derivation is made here too, not on the thread drawing the screen */
                 final int local = (code == 200 || code == 403 || code == 401)
@@ -752,6 +758,31 @@ public class PinActivity extends Activity {
         }).start();
     }
 
+    /* Off the UI thread, after a PIN was accepted. Two outcomes and nothing else:
+         - the server checked these digits against this account's PIN, so the phone's record is
+           this account's, and it is written down as such;
+         - the account has no PIN while this phone's record was made for it (a clear or a reset on
+           the server), so the PIN he just typed is the same lock and one set call puts it back.
+           Without this the server said "no PIN" at the next sign-in, the record was dropped, and
+           he was asked to make a PIN again - the loop he filmed.
+       A record from before the field existed is left alone: it is not claimed for an account it
+       cannot be proved to belong to. */
+    private void bindToAccount(String pin, String owner) {
+        try {
+            org.json.JSONObject me = PinServer.me(this);
+            if (me == null) return;
+            String uid = "";
+            org.json.JSONObject u = me.optJSONObject("user");
+            if (u != null) uid = u.optString("id", "");
+            if (uid.length() == 0) return;
+            if (me.optBoolean("hasPin", true)) {
+                PinStore.bindOwner(this, uid);
+            } else if (owner.length() > 0 && owner.equals(uid)) {
+                PinServer.set(this, pin, "");
+            }
+        } catch (Throwable t) {}
+    }
+
     /* The server decides whether this account has a lock. A new account on a phone that was locked
        before must not be asked for a PIN it never set: when the server says there is no PIN, both
        copies go and this screen closes itself. A server that cannot answer leaves the phone's
@@ -762,6 +793,12 @@ public class PinActivity extends Activity {
             public void run() {
                 final Boolean has = PinServer.hasPinOnAccount(PinActivity.this);
                 if (has == null || has.booleanValue()) return;
+                /* the record goes only when it was made for a different account. An account with no
+                   PIN that owns this record is not a reason to throw his lock away and ask for a
+                   new one: the next unlock puts the PIN back on the account (bindToAccount). */
+                final String owner = PinStore.owner(PinActivity.this);
+                final String uid = PinServer.accountId(PinActivity.this);
+                if (owner.length() == 0 || uid.length() == 0 || owner.equals(uid)) return;
                 runOnUiThread(new Runnable() {
                     public void run() {
                         try { PinStore.clear(PinActivity.this); } catch (Throwable t) {}
@@ -805,7 +842,7 @@ public class PinActivity extends Activity {
                 final int set = PinServer.set(PinActivity.this, pin, oldPinSent);
                 int code = set;
                 if (set == 200) code = PinServer.verify(PinActivity.this, pin);
-                if (code == 200) PinStore.save(PinActivity.this, pin);
+                if (code == 200) PinStore.save(PinActivity.this, pin, PinServer.accountId(PinActivity.this));
                 final int result = code;
                 runOnUiThread(new Runnable() {
                     public void run() {
@@ -866,12 +903,20 @@ public class PinActivity extends Activity {
                 } catch (Throwable t) {
                     android.util.Log.w(TAG, "the conversation did not start after the PIN", t);
                 }
-            } else if (web != null) {
-                /* the signal that keeps the page from asking for the same PIN a second time in this
-                   open, and its own way on */
-                try {
-                    web.evaluateJavascript("window.__phPinPassed && window.__phPinPassed();", null);
-                } catch (Throwable t) {}
+            } else {
+                /* The app opened on the health screen and the lock was drawn over it, so finishing
+                   this screen alone put the health screen back in front - the chat opened behind it
+                   and he never saw it. The lock is the door: the health screen closes here, and the
+                   page's own way on decides where he lands (the conversation, or the screen he was
+                   on). A health screen he opens himself from now on is his own trip. */
+                try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
+                if (web != null) {
+                    /* the signal that keeps the page from asking for the same PIN a second time in
+                       this open, and its own way on */
+                    try {
+                        web.evaluateJavascript("window.__phPinPassed && window.__phPinPassed();", null);
+                    } catch (Throwable t) {}
+                }
             }
         }
         setResult(result);

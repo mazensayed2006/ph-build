@@ -12,6 +12,9 @@
     <string name="native_chat_refused_body">السيرفر رد بـ%1$s. ده رد، مش مشكلة اتصال: المحادثة دي مش هتفتح كده. محادثة الصفحة لسه شغالة.</string>
     <string name="native_chat_open_page">افتح محادثة الصفحة</string>
     <!-- 401 from the worker: the account's session is gone, not the connection -->
+    <!-- the link is fine, this install is not ready: the step is named on the screen -->
+    <string name="native_chat_not_ready_title">المحادثة لسه مش جاهزة</string>
+    <string name="native_chat_not_ready_body">المحادثة لسه مش جاهزة (%1$s). مفيش حاجة ضاعت — جرّب تاني، والمحاولة الجاية بتكمل من نفس المكان.</string>
     <string name="native_chat_session_ended_title">الجلسة انتهت</string>
     <string name="native_chat_session_ended_body">السيرفر مش بيقبل الجلسة دي خلاص. سجّل الدخول تاني عشان تفتح المحادثة.</string>
     <string name="native_chat_sign_in">سجّل الدخول</string>

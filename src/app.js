@@ -2125,7 +2125,13 @@ async function openHidden(){
   try {
     const r = await api('/api/me');
     state.me = r.user; state.peer = r.peer; state.hasPin = !!r.hasPin;
-    if(!r.hasPin) phPinDropLocal();
+    /* An account with no PIN drops this phone's record only when the record was made for another
+       account. The same account keeps it: his lock is his, and the unlock that follows puts the PIN
+       back on the account. Dropping it here is what asked him to make a new PIN on every sign-in. */
+    if(!r.hasPin){
+      const owner = phPinOwner(), uid = String((r.user && r.user.id) || '');
+      if(owner && uid && owner !== uid) phPinDropLocal();
+    }
     state.myAvatar = r.avatar || null;
     meSave(r);
     paintMyAvatar();
@@ -2215,8 +2221,17 @@ async function pinLocalSave(pin){
   try {
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const h = pinHex(await pinBits(pin, salt));
-    localStorage.setItem(PIN_LOCAL, JSON.stringify({s: pinHex(salt), h: h}));
+    /* the record carries the account it was made for: a sign-in as the same account keeps the lock,
+       a sign-in as another one drops it (openHidden) */
+    const rec = {s: pinHex(salt), h: h};
+    const uid = state.me && state.me.id;
+    if(uid) rec.u = String(uid);
+    localStorage.setItem(PIN_LOCAL, JSON.stringify(rec));
   } catch(e){}
+}
+/* the account this phone's record was made for, or '' when it does not say */
+function phPinOwner(){
+  try { const rec = JSON.parse(localStorage.getItem(PIN_LOCAL) || 'null'); return (rec && rec.u) ? String(rec.u) : ''; } catch(e){ return ''; }
 }
 async function pinLocalCheck(pin){
   /* true: matches, false: wrong, null: nothing stored on this phone yet */
@@ -2326,7 +2341,13 @@ async function submitPin(){
   if(pinBuf.length < 4){ toast('٤ أرقام على الأقل'); return; }
   const pin = pinBuf;
   try {
-    await api('/api/pin/verify', {method:'POST', json:true, body:{pin: pin}});
+    const v = await api('/api/pin/verify', {method:'POST', json:true, body:{pin: pin}});
+    /* the account has no PIN of its own: the digits he just typed are the lock, so they become the
+       account's PIN too, once. Otherwise the next sign-in was told "no PIN", the record was dropped
+       and he was asked to make one again. */
+    if(v && v.hasPin === false){
+      try { await api('/api/pin/set', {method:'POST', json:true, body:{pin: pin, old_pin: ''}}); } catch(e){}
+    }
     pinLocalSave(pin);                 /* remembered on this phone for the next offline unlock */
     bioReArm();                        /* a new fingerprint on the phone: the key is made again */
     pinBuf = '';

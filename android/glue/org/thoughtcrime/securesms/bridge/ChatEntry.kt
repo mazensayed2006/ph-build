@@ -66,6 +66,14 @@ sealed interface Route {
   data object Unreachable : Route
 
   /**
+   * The link is fine and this install cannot run the chat yet: the keys were not registered, or the
+   * store holds another account. A screen that names the step and asks the same question again -
+   * not the page's chat, which is what this used to fall back to in silence, and not "cannot reach
+   * the server", which is not what happened.
+   */
+  data class NotReady(val step: String) : Route
+
+  /**
    * 401 `app_session_invalid`: the session is gone - expired, signed out, or revoked on the server.
    * A screen that says so with one way on, the sign-in. Not the page's chat (which would look like
    * a working chat that cannot send) and not "cannot reach the server" (which sends him looking at
@@ -137,6 +145,8 @@ object ChatEntry {
       Route.Unreachable -> startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
 
       Route.SessionEnded -> startNotice(app, ConversationHostActivity.NOTICE_SESSION_ENDED)
+
+      is Route.NotReady -> startNotice(app, ConversationHostActivity.NOTICE_NOT_READY, route.step)
 
       is Route.Refused -> startNotice(
         app,
@@ -217,11 +227,14 @@ object ChatEntry {
       return Route.ToPage
     }
 
-    if (needsKeys(session) && !registerKeys(app, session)) {
-      /* the account exists but has no device row yet: the chat cannot run as it, so the page takes
-         the tap and the next one carries on */
-      Log.w(TAG, "The account is not ready; the page's chat takes the tap")
-      return Route.ToPage
+    if (needsKeys(session)) {
+      val step = registerKeys(app, session)
+      if (step != null) {
+        /* the account exists but the keys are not in: the chat cannot run as it. The screen says
+           which step stopped and asks again; it is retryable, so it is not a refusal. */
+        Log.w(TAG, "The account is not ready at step '$step'; the screen offers a retry")
+        return Route.NotReady(step)
+      }
     }
 
     return when (val answer = target(app, session)) {
@@ -233,8 +246,8 @@ object ChatEntry {
       }
 
       ChatTarget.Closed -> {
-        Log.w(TAG, "The store cannot run this conversation; the page's chat takes the tap")
-        Route.ToPage
+        Log.w(TAG, "The store cannot run this conversation; the screen says which step")
+        Route.NotReady("store")
       }
     }
   }
@@ -256,20 +269,26 @@ object ChatEntry {
     }
   }
 
-  /** The keys, the store and one `whoami`: what a just-created account still needs (§3.1). */
-  private fun registerKeys(app: Context, session: IdentitySession): Boolean {
+  /**
+   * The keys, the store and one `whoami`: what a just-created account still needs (§3.1).
+   *
+   * Answers the step that stopped, or null when the account is ready. The step is what the screen
+   * shows: "the page's chat" said nothing at all, and the next tap looked identical to the first.
+   */
+  private fun registerKeys(app: Context, session: IdentitySession): String? {
     return try {
       val result = runBlocking { BridgeOnboarding.complete(app, session, BuildConfig.SIGNAL_URL) }
 
       if (result is BridgeOnboarding.Result.Ready) {
-        true
+        null
       } else {
-        Log.w(TAG, "The account is not ready: ${(result as BridgeOnboarding.Result.NotReady).step}")
-        false
+        val step = (result as BridgeOnboarding.Result.NotReady).step
+        Log.w(TAG, "The account is not ready: $step")
+        step
       }
     } catch (t: Throwable) {
       Log.w(TAG, "The account setup did not finish", t)
-      false
+      "setup"
     }
   }
 

@@ -59,6 +59,36 @@ final class NativeHealth {
     /* MainActivity's request code for this screen */
     static final int REQ_HEALTH = 1300;
 
+    /* The screen that is on, if any. The lock screen needs it: the app opens on the health screen
+       and the lock is drawn over it, so a PIN accepted has to close it or the health screen comes
+       back in front of the conversation the unlock just opened. Held weakly: the activity owns its
+       own life, and this is only a way to ask it to close. */
+    private static java.lang.ref.WeakReference<NativeHealthActivity> live;
+
+    static void attach(NativeHealthActivity a) {
+        live = a == null ? null : new java.lang.ref.WeakReference<NativeHealthActivity>(a);
+    }
+
+    static void detach(NativeHealthActivity a) {
+        try {
+            if (live != null && live.get() == a) live = null;
+        } catch (Throwable t) {}
+    }
+
+    /* the PIN was accepted: the health screen the app opened on is not where he is going */
+    static void closeIfOpen() {
+        try {
+            final NativeHealthActivity a = live == null ? null : live.get();
+            if (a == null || a.isFinishing()) return;
+            live = null;
+            a.runOnUiThread(new Runnable() {
+                public void run() {
+                    try { if (!a.isFinishing()) a.finish(); } catch (Throwable t) {}
+                }
+            });
+        } catch (Throwable t) {}
+    }
+
     /* The page's own "Device scan" opens this screen on its scan step (src/app.js nativeScan), so
        there is one scan in the app and not two: this screen's, whether it was reached from the
        page's button or from the health screen's own. */

@@ -83,6 +83,22 @@ final class PinServer {
        account was asked for a PIN it never set. TRUE/FALSE from GET /api/me, null when the server
        could not answer (the phone's record then stands). */
     static Boolean hasPinOnAccount(Context c) {
+        JSONObject me = me(c);
+        if (me == null) return null;
+        return me.optBoolean("hasPin", false) ? Boolean.TRUE : Boolean.FALSE;
+    }
+
+    /* the account this session belongs to, or "" when the server cannot say */
+    static String accountId(Context c) {
+        JSONObject me = me(c);
+        if (me == null) return "";
+        JSONObject u = me.optJSONObject("user");
+        return u == null ? "" : u.optString("id", "");
+    }
+
+    /* GET /api/me, parsed: {user:{id,username,...}, peer, hasPin}. null when there is no session or
+       no answer, which every caller reads as "the phone's own record decides". */
+    static JSONObject me(Context c) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(base(c) + "api/me");
@@ -101,8 +117,7 @@ final class PinServer {
             int n;
             while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
             in.close();
-            JSONObject o = new JSONObject(bos.toString("UTF-8"));
-            return o.optBoolean("hasPin", false) ? Boolean.TRUE : Boolean.FALSE;
+            return new JSONObject(bos.toString("UTF-8"));
         } catch (Throwable t) {
             return null;
         } finally {

@@ -386,6 +386,12 @@ public class MainActivity extends Activity {
         /* a PIN set from the settings screen (no page behind it) is pushed into the page's own
            storage here, the first time the page is in front again */
         try { PinWebMirror.pushPending(this, web); } catch (Throwable t) {}
+        /* THE DOOR. The lock's own comment says it is asked on every open, and the call that does
+           it belongs here: without it the PIN was asked only when the page decided to, which is
+           why the app opened on the health screen and the username and password came back instead
+           of the PIN. gate() makes every decision itself (armed, already asking, no record on this
+           phone), so this is one line and no second lock. */
+        try { PinActivity.gate(this); } catch (Throwable t) {}
         /* back from our own picker / permission dialog: the screen he was on has to come back,
            never the health screen. skipReset only suppresses the reset, not the restore. */
         boolean returning = skipReset;

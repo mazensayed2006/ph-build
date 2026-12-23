@@ -104,6 +104,7 @@ public class NativeHealthActivity extends Activity {
                     getResources().getColor(R.color.bg, getTheme())));
         } catch (Throwable t) {}
         if (!NativeHealth.ENABLED) { finish(); return; }
+        NativeHealth.attach(this);
         try {
             if (getIntent() != null) {
                 String s = getIntent().getStringExtra(NativeHealth.EXTRA_FROM);
@@ -132,6 +133,11 @@ public class NativeHealthActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        NativeHealth.detach(this);
+        super.onDestroy();
+    }
+
     protected void onResume() {
         super.onResume();
         Recents.show(this);

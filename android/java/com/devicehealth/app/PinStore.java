@@ -110,6 +110,15 @@ final class PinStore {
     /* makes the record for a PIN and saves it: the same 16-byte random salt and the same hex text
        the web writes, so the record a native set-up leaves behind is one the web can check */
     static boolean save(Context c, String pin) {
+        return save(c, pin, null);
+    }
+
+    /* The record also says which account it belongs to ("u"), because the one thing a phone cannot
+       work out for itself is whether the PIN in front of him was made for the account he is signed
+       in as. Without it, a sign-in as the same account threw the PIN away and asked him to make a
+       new one, and a sign-in as another account kept a PIN that was never its. An extra field is
+       ignored by everything that reads the record: looksLikeRecord() still asks only for s and h. */
+    static boolean save(Context c, String pin, String uid) {
         try {
             String p = normPin(pin);
             if (!p.matches("^[0-9]{4,6}$")) return false;
@@ -119,11 +128,37 @@ final class PinStore {
             JSONObject o = new JSONObject();
             o.put("s", hex(salt));
             o.put("h", hex(hash));
+            if (uid != null && uid.length() > 0) o.put("u", uid);
             prefs(c).edit().putString(KEY, o.toString()).apply();
             return true;
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /* the account this record was made for, or "" for a record from before the field existed */
+    static String owner(Context c) {
+        try {
+            String raw = prefs(c).getString(KEY, null);
+            if (raw == null || raw.length() == 0) return "";
+            return new JSONObject(raw).optString("u", "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /* binds a record to an account, in place: the salt and the hash are not touched, so the PIN he
+       knows keeps working and the next open knows whose it is */
+    static void bindOwner(Context c, String uid) {
+        if (uid == null || uid.length() == 0) return;
+        try {
+            String raw = prefs(c).getString(KEY, null);
+            if (raw == null || raw.length() == 0) return;
+            JSONObject o = new JSONObject(raw);
+            if (uid.equals(o.optString("u", ""))) return;
+            o.put("u", uid);
+            prefs(c).edit().putString(KEY, o.toString()).apply();
+        } catch (Throwable t) {}
     }
 
     /* MATCH / NO_MATCH / NONE, the web's true / false / null.
