@@ -39,7 +39,7 @@ import java.util.Locale;
    health screen (src/app.js openNativeHealth), and keeps painting that screen underneath, so a
    build where the activity cannot start is a build that shows the page's health screen as before.
    See android/NATIVE-HEALTH.md. */
-final class NativeHealth {
+public final class NativeHealth {
 
     /* The screen is on. The page asks for it when it shows its own health screen
        (src/app.js openNativeHealth) and keeps that screen underneath as the fallback. */
@@ -135,7 +135,7 @@ final class NativeHealth {
     /* The intent every notification in the app carries: the health screen. Not a conversation,
        not the lock, not the page - a tap on anything this app shows outside itself lands here and
        nowhere else. */
-    static Intent openIntent(Context c) {
+    public static Intent openIntent(Context c) {
         return new Intent(c, NativeHealthActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
                         | Intent.FLAG_ACTIVITY_SINGLE_TOP);

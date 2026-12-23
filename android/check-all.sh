@@ -108,6 +108,9 @@ run bash "$HERE/check-java-compile.sh"
 # and a missing import there cost a full build ("cannot find symbol: variable Toast"). This reads
 # every file in java/ and refuses a capitalised name used as a type without an import.
 run python3 "$HERE/check-unimported-types.py"
+# the other half of the same lost build: a class of ours declared package-private and called from
+# Kotlin in another package ("cannot access 'NativeHealth': it is package-private")
+run python3 "$HERE/check-public-cross-package.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
