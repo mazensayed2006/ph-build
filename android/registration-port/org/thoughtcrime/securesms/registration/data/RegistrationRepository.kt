@@ -466,7 +466,9 @@ object RegistrationRepository {
           uuid = accountRegistrationResponse.uuid!!,
           pni = accountRegistrationResponse.pni!!,
           storageCapable = accountRegistrationResponse.storageCapable,
-          number = accountRegistrationResponse.number!!,
+          /* OURS (bridge patch): an account with no number answers number: null, so this is "" and
+             never a crash - the local e164 written below comes from registrationData anyway (§3.1). */
+          number = accountRegistrationResponse.number.orEmpty(),
           masterKey = masterKey,
           pin = pin,
           aciPreKeyCollection = aciPreKeyCollection,
