@@ -194,6 +194,10 @@
   <string name="native_dash_lock_off">مش مقفول</string>
   <string name="native_dash_lock_pin">رقم سري</string>
   <string name="native_dash_lock_both">رقم سري + بصمة</string>
+  <string name="native_dash_signout_row">تسجيل الخروج</string>
+  <string name="native_dash_signout_title">تسجيل الخروج</string>
+  <string name="native_dash_signout_ask">هتقفل الجلسة على الفون ده، وهتحتاج تدخل تاني. الرسايل اللي على الفون تفضل زي ما هي.</string>
+  <string name="native_dash_signout_yes">اخرج</string>
   <string name="native_dash_lock_title_set">حدد رقم سري</string>
   <string name="native_dash_lock_title_change">تغيير الرقم السري</string>
   <string name="native_dash_old_pin">الرقم الحالي</string>

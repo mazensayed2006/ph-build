@@ -196,6 +196,10 @@
   <string name="native_dash_lock_off">Not locked</string>
   <string name="native_dash_lock_pin">PIN</string>
   <string name="native_dash_lock_both">PIN + fingerprint</string>
+  <string name="native_dash_signout_row">Sign out</string>
+  <string name="native_dash_signout_title">Sign out</string>
+  <string name="native_dash_signout_ask">This phone\'s session ends and you will need to sign in again. The messages already on the phone stay as they are.</string>
+  <string name="native_dash_signout_yes">Sign out</string>
   <string name="native_dash_lock_title_set">Set a PIN</string>
   <string name="native_dash_lock_title_change">Change the PIN</string>
   <string name="native_dash_old_pin">Current PIN</string>

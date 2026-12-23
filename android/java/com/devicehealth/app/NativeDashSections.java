@@ -102,6 +102,8 @@ final class NativeDashSections {
     private View usageBar;
 
     private boolean hasPin;
+    /* one sign-out at a time: the call goes out once, whatever the button does */
+    private boolean signingOut;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
                                LinearLayout column, Runnable reload) {
@@ -192,6 +194,14 @@ final class NativeDashSections {
                     public void onClick(View v) { editLock(); }
                 }, 0), gap(10));
         paintLock(hasPin);
+
+        /* The profile screen's last row, moved here with everything else it had: the way out of the
+           account on this phone. Red like the row it was, in the same section, and it asks first -
+           the session on this phone ends and the next open asks him to sign in. */
+        column.addView(actionRow(0, R.string.native_dash_signout_row, true,
+                new View.OnClickListener() {
+                    public void onClick(View v) { askSignOut(); }
+                }, 0), gap(10));
 
         /* 2. the other phone */
         JSONObject peer = full.optJSONObject("peer");
@@ -861,6 +871,39 @@ final class NativeDashSections {
                         SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
                         showCode(R.string.native_dash_reprovision_title, code,
                                 host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until))));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /* ---------- the way out ---------- */
+
+    /* the profile screen's logoutBtn, in one dialog: the call first, then the phone's own sign-out,
+       and a call that failed is not a reason to stay signed in on this phone */
+    private void askSignOut() {
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.native_dash_signout_title)
+                .setMessage(R.string.native_dash_signout_ask)
+                .setPositiveButton(R.string.native_dash_signout_yes, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { signOut(); }
+                })
+                .setNegativeButton(R.string.native_dash_cancel, null)
+                .show();
+    }
+
+    private void signOut() {
+        if (signingOut) return;
+        signingOut = true;
+        new Thread(new Runnable() {
+            public void run() {
+                NativeProfile.logout(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        NativeProfile.clearSession(host);
+                        try { host.stopService(new Intent(host, WatchService.class)); } catch (Exception e) {}
+                        host.setResult(Activity.RESULT_OK);
+                        host.finish();
                     }
                 });
             }
