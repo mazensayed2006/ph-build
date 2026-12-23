@@ -748,3 +748,78 @@ no `run()` at all. It is a `GET`; a `POST` to it is not answered as a list.
 `test/admin-accounts.test.mjs` (24 checks): the three refusals, both ways in, the shape of a row,
 the owner, a query and a POST changing nothing, the call writing nothing, the unbound-code case, and
 an empty database.
+
+## 13. The cleanup by account id (`POST /api/admin/cleanup-accounts`)
+
+The cleanup in §10 names its accounts by name and number. The accounts that were made on the
+deployed server are known by id, so this route names them the same way they appear in the account
+list (§12): as numbers in the source.
+
+### 13.1 Who may call it
+
+`x-cleanup-code` equal to the `CLEANUP_CODE` binding, or `x-key` equal to `ADMIN_KEY`. Anything else
+is `401 {code:"unauthorized"}`. With `CLEANUP_CODE` unbound the code path is closed and the admin
+key still works.
+
+### 13.2 What it may delete
+
+`CLEANUP_ACCOUNT_IDS` in `src/api.js`:
+
+| id | account |
+| --- | --- |
+| 18 | test_1 |
+| 19 | test_2 |
+| 20 | test_emu_1 |
+| 21 | test_emu_2 |
+| 22 | test_pair_a |
+| 23 | test_pair_b |
+| 24 | test_lone |
+| 26 | amoon |
+| 27 | mazen-test |
+| 30 | mazx |
+
+Note that `ammon` (id 6) is not on this list and `amoon` (id 26) is: the names are one letter apart
+and the ids are what decide. Nothing in a body or a query can add an id to the list.
+
+What goes with each id: its `sessions`, and every bridge account that belongs to it - found through
+`bridge_links.user_id` (any state) or the display-only `bridge_accounts.user_id` mirror - with that
+account's `bridge_links`, `bridge_devices`, `bridge_prekeys`, `bridge_envelopes`,
+`bridge_push_tokens` and `bridge_key_backups`. A bridge account that belongs to nobody on the list is
+not touched, and neither is any account outside the list.
+
+### 13.3 What stops the run
+
+Checked before the first delete; a refusal deletes nothing at all:
+
+| condition | reason in `blocked` |
+| --- | --- |
+| an id on the list is the owner | `owner` |
+| an id on the list has a non-empty `peer_id` | `paired` |
+| an account **outside** the list has a `peer_id` pointing at one of these | `paired with an account on the list` |
+| a bridge account that belongs to one of these is actively linked to an account outside the list | `in use outside the list`, with the user ids |
+
+The third row is one step past the two guards that were asked for, and it is there for the same
+reason the second one is: deleting an account that somebody else is paired with would leave that
+account pointing at a row that no longer exists. If the id list is the only thing that should decide,
+say so and it comes out.
+
+### 13.4 The answer
+
+```json
+{ "ok": true,
+  "deleted": { "users": 10, "sessions": 10, "bridge_accounts": 2, "bridge_links": 2,
+               "bridge_devices": 2, "bridge_prekeys": 2, "bridge_envelopes": 2,
+               "bridge_push_tokens": 2, "bridge_key_backups": 2 },
+  "accounts": [ { "kind": "app", "id": 18, "username": "test_1" }, { "kind": "bridge", "id": 101 } ],
+  "skipped": [ { "kind": "app", "id": 27, "reason": "not found" } ] }
+```
+
+An id on the list that the server does not have is reported in `skipped` and does not stop the run -
+a second run is a `200` with zeros and ten "not found" notes. `messages`, `push_subs` and the rest of
+the conversation tables are not touched, for the reason in §10.5.
+
+### 13.5 The test
+
+`test/admin-cleanup-accounts.test.mjs` (43 checks): the refusals, the run with the ten ids and the
+rows around them, the kept accounts still working, each of the four guards proving it deletes
+nothing, a body and a query naming kept accounts, a missing id, and the unbound-code case.
