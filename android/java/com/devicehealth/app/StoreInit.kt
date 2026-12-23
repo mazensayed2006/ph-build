@@ -1,0 +1,102 @@
+package com.devicehealth.app
+
+import android.app.Application
+import android.util.Log
+import org.signal.core.util.crypto.AttachmentSecretProvider
+import org.signal.storage.database.DatabaseSecretProvider
+import org.signal.storage.database.SqlCipherLibraryLoader
+import org.thoughtcrime.securesms.crypto.AppAttachmentSecretStore
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+
+/**
+ * OURS. The store's bootstrap, which nothing was calling.
+ *
+ * Their `ApplicationContext.onCreate` opens the database before anything touches it
+ * (`bubble-port/.../ApplicationContext.java:179-183`): `SqlCipherLibraryLoader.load()`, then
+ * `SignalDatabase.init(...)`, then `SignalStore.init(this)`. This app does not use their
+ * `ApplicationContext` - it has `PhoneHealthApp` - and `AppDependencies.init` does not touch the
+ * store at all. So the database was never opened, and the first store call (the account password,
+ * on any account, new or old) threw, which the chat reported as `password_not_stored`.
+ *
+ * The order is theirs and it matters: library, database, store. The work runs on its own thread so
+ * the health page opens at once; anything that needs the store waits for [await] and gets the reason
+ * when it failed, instead of a silent page.
+ */
+object StoreInit {
+
+  private const val TAG = "StoreInit"
+
+  /** What a caller is told: ready, still working, or why it failed. */
+  sealed class State {
+    object Pending : State()
+    object Ready : State()
+    class Failed(val reason: String) : State()
+  }
+
+  @Volatile
+  private var state: State = State.Pending
+
+  private val lock = Object()
+
+  @JvmStatic
+  fun start(app: Application) {
+    val worker = Thread({
+      val result = try {
+        SqlCipherLibraryLoader.load()
+        SignalDatabase.init(
+          app,
+          DatabaseSecretProvider.getOrCreateDatabaseSecret(app),
+          AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore.INSTANCE).getOrCreateAttachmentSecret()
+        )
+        SignalStore.init(app)
+        Log.i(TAG, "the store opened")
+        State.Ready
+      } catch (t: Throwable) {
+        /* the reason travels to the screen: on this phone there is no log to read */
+        Log.e(TAG, "the store did not open", t)
+        State.Failed(describe(t))
+      }
+      synchronized(lock) {
+        state = result
+        lock.notifyAll()
+      }
+    }, "store-init")
+    worker.isDaemon = true
+    worker.start()
+  }
+
+  /** Waits up to [millis] for the store, and answers what happened. Never blocks longer than that. */
+  @JvmStatic
+  fun await(millis: Long = 5000): State {
+    synchronized(lock) {
+      val deadline = System.currentTimeMillis() + millis
+      while (state is State.Pending) {
+        val left = deadline - System.currentTimeMillis()
+        if (left <= 0) return State.Pending
+        try {
+          lock.wait(left)
+        } catch (e: InterruptedException) {
+          Thread.currentThread().interrupt()
+          return state
+        }
+      }
+      return state
+    }
+  }
+
+  /** "Type: message <- Type: message ..." - the whole chain, because the first one rarely says it. */
+  @JvmStatic
+  fun describe(t: Throwable): String {
+    val parts = ArrayList<String>()
+    var cur: Throwable? = t
+    var guard = 0
+    while (cur != null && guard < 6) {
+      val message = cur.message
+      parts.add(cur.javaClass.simpleName + ": " + (if (message.isNullOrBlank()) "no message" else message))
+      cur = cur.cause
+      guard++
+    }
+    return parts.joinToString(" <- ")
+  }
+}

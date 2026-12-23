@@ -27,6 +27,7 @@ package com.devicehealth.app
 
 import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.os.Bundle
 import android.util.Log
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -58,6 +59,17 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   /** Activities of this app that are started and not yet stopped. Zero means the app is away. */
   private var started = 0
 
+  override fun attachBaseContext(base: Context) {
+    /* their plain-text key/value store is read before anything else (their
+       ApplicationContext.attachBaseContext does the same, line 657); it needs no database */
+    try {
+      org.signal.storage.keyvalue.PlainTextKeyValueStore.init(base, BuildConfig.VERSION_CODE)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the plain-text store did not start", t)
+    }
+    super.attachBaseContext(base)
+  }
+
   override fun onCreate() {
     /* a theme chosen by hand is the app's, and AppCompat carries it to every screen after this */
     NativeTheme.applyStored(this)
@@ -72,6 +84,14 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
          and the reason is kept, because a store that did not start is why the chat cannot open */
       Log.e(TAG, "their dependency graph did not start", t)
       initFailure = describe(t)
+    }
+
+    /* the database and the store, in their order, off this thread: the health page opens now and
+       anything that needs the store waits for it (StoreInit.await) */
+    try {
+      StoreInit.start(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the store bootstrap did not start", t)
     }
 
     try {
