@@ -223,6 +223,22 @@ public class NativeLoginActivity extends Activity {
         passkeyButton.setTextSize(15);
         passkeyButton.setTextColor(accent);
         passkeyButton.setBackground(round(Color.TRANSPARENT, dp(14), dp(1), borderColor));
+        /* the Material Symbols "passkey" mark (res/drawable/passkey_rounded.xml), on the side the
+           words start on - right in Arabic, left in English - at 20dp, in the button's own colour,
+           8dp from the text. The bounds are set here so the size is 20dp whatever the vector's own
+           width says, and the tint is the same value as setTextColor above, so the mark and the
+           words can never disagree. The button's height is untouched (48dp). */
+        try {
+            android.graphics.drawable.Drawable mark =
+                    getResources().getDrawable(R.drawable.passkey_rounded, getTheme());
+            mark.setBounds(0, 0, dp(20), dp(20));
+            mark.setTintList(android.content.res.ColorStateList.valueOf(accent));
+            passkeyButton.setCompoundDrawablesRelative(mark, null, null, null);
+            passkeyButton.setCompoundDrawablePadding(dp(8));
+        } catch (Throwable t) {
+            /* a build without the drawable still has the button: the words are the door */
+            android.util.Log.w("NativeLogin", "the passkey mark did not load", t);
+        }
         passkeyButton.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { passkeySignIn(); }
         });

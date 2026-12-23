@@ -2,7 +2,7 @@
 <!-- OURS: النسخة العربية من نصوص مفتاح المرور، ومفاتيحها هي نفس مفاتيح
      res/values/strings-passkey.xml واحد بواحد. -->
 <resources>
-  <string name="passkey_sign_in">الدخول بمفتاح مرور</string>
+  <string name="passkey_sign_in">الدخول بمفتاح مرور جوجل</string>
   <string name="passkey_set_up">إعداد مفتاح مرور</string>
   <string name="passkey_ok_signed_in">تم الدخول بمفتاح المرور</string>
   <string name="passkey_ok_registered">تمت إضافة مفتاح المرور</string>

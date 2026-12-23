@@ -4,7 +4,7 @@
      from either side. The six server lines are the contract's own table (bridge/PASSKEY-API.md);
      the rest are the states only the device can see. -->
 <resources>
-  <string name="passkey_sign_in">Sign in with a passkey</string>
+  <string name="passkey_sign_in">Sign in with a Google passkey</string>
   <string name="passkey_set_up">Set up a passkey</string>
   <string name="passkey_ok_signed_in">Signed in with a passkey</string>
   <string name="passkey_ok_registered">Passkey added</string>
