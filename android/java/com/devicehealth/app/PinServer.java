@@ -39,8 +39,15 @@ final class PinServer {
 
     static String token(Context c) {
         try {
-            String t = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString("token", "");
-            return t == null ? "" : t;
+            /* The page's own copy first. It is written on every sign-in (WebSession, the page's pref
+               hook: 'ph_t'), and it is the same one the dashboard reads. The watch service's copy in
+               "ph" is the fallback, and it only exists once monitoring has been started - which is
+               why a PIN checked before that went to the server with no token at all and came back
+               401, read as "session ended" while the session was perfectly alive. */
+            String t = WebSession.read(c, "ph_t");
+            if (t != null && t.length() >= 10) return t;
+            String watched = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString("token", "");
+            return watched == null ? "" : watched;
         } catch (Throwable t) {
             return "";
         }
@@ -83,7 +90,10 @@ final class PinServer {
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(10000);
-            conn.setRequestProperty("Authorization", "Bearer " + token(c));
+            String tok = token(c);
+            /* no token is no session, not an ended one: null leaves the phone's own record standing */
+            if (tok.length() < 10) return null;
+            conn.setRequestProperty("Authorization", "Bearer " + tok);
             if (conn.getResponseCode() != 200) return null;
             InputStream in = conn.getInputStream();
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
@@ -114,6 +124,10 @@ final class PinServer {
     private static int post(Context c, String path, String json) {
         HttpURLConnection conn = null;
         try {
+            /* an unauthenticated call can only answer 401, and 401 is what this app reads as "your
+               session ended" - so it is not made. The caller treats NETWORK as "ask the phone",
+               which is the record that actually belongs to this lock. */
+            if (token(c).length() < 10) return NETWORK;
             URL url = new URL(base(c) + path);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");

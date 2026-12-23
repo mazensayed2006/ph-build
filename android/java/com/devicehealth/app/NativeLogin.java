@@ -56,7 +56,10 @@ final class NativeLogin {
     /* The lock screen's session ended: open the sign-in with no result to wait for. Same switch as
        the entry above, so a build with the screen off leaves the page's own form as the way in. */
     static void startIfEnabled(Activity from) {
-        start(from, 0);
+        /* the same request code the entry uses: MainActivity.onActivityResult only answers
+           REQ_LOGIN, so a sign-in opened from the lock screen used to finish with nobody listening -
+           the token never reached the page and he landed on the health screen, signed out. */
+        start(from, MainActivity.REQ_LOGIN);
     }
 
     /* the page keeps its session in localStorage under these keys (src/app.js lines 82, 1684) */

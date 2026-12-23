@@ -115,11 +115,50 @@ public class PinActivity extends Activity {
 
     static void gateForChat(Activity a) {
         if (!ENABLED || a == null) return;
-        /* the same two flags open() keeps, for the same reason: the caller resumes before this
-           screen does, and a second gate must not put a plain lock on top of this one */
         if (asking) return;
+        final WebView web = webOf(a);
+        if (PinStore.has(a)) {
+            openForChat(a, web);
+            return;
+        }
+        if (web == null) {
+            openForChat(a, null);
+            return;
+        }
+        /* the record may live only in the page (a PIN set from the web form before this build):
+           read it before deciding there is no lock on this phone */
+        PinWebMirror.pull(web, a, new PinWebMirror.Done() {
+            public void onRecord(String json) {
+                openForChat(a, web);
+            }
+        });
+    }
+
+    /**
+     * The door behind the hidden entry, decided by what this phone actually has.
+     *
+     * It used to open the lock screen unconditionally, so a phone with no PIN and no account was
+     * asked for digits that were never set - and every attempt went to the server with no token and
+     * came back "session ended". Three states, three screens:
+     *
+     * - a PIN on this phone: the lock, as before;
+     * - an account but no PIN: the setup screen, because the chat needs a PIN to open at all;
+     * - no account: the sign-in, because there is nothing to lock yet.
+     */
+    private static void openForChat(Activity a, WebView web) {
+        if (!ENABLED || a == null) return;
+        if (asking) return;
+        if (!PinStore.has(a)) {
+            if (PinServer.hasSession(a)) {
+                startSetup(a);
+            } else {
+                NativeLogin.startIfEnabled(a);
+            }
+            return;
+        }
         asking = true;
         armed = false;
+        if (web != null) page = new java.lang.ref.WeakReference<WebView>(web);
         try {
             Intent i = new Intent(a, PinActivity.class);
             i.putExtra(EXTRA_FOR_CHAT, true);
@@ -127,6 +166,7 @@ public class PinActivity extends Activity {
             try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
         } catch (Throwable t) {
             asking = false;
+            armed = true;
             android.util.Log.e(TAG, "the lock screen did not open", t);
         }
     }
@@ -234,6 +274,14 @@ public class PinActivity extends Activity {
         }
         Intent it = getIntent();
         if (it != null && MODE_SETUP.equals(it.getStringExtra(EXTRA_MODE))) mode = MODE_SETUP;
+        /* Nothing to ask against: no record on this phone and no session to ask the server with.
+           A verify screen here asks for a PIN that was never set - the one he saw with no PIN and
+           no account - so it does not open at all. */
+        if (MODE_VERIFY.equals(mode) && !PinStore.has(this) && !PinServer.hasSession(this)) {
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
         if (MODE_VERIFY.equals(mode)) reconcileWithServer();
 
         dark = (getResources().getConfiguration().uiMode
