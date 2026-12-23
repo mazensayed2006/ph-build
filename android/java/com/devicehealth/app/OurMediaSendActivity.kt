@@ -15,6 +15,19 @@
  * - a `MediaSendActivityResult` carrying that list, the picker's caption as the message body, the
  *   one-to-one send type this app has, and no story, view-once, mention or body range.
  *
+ * A recorded clip takes one more screen before it leaves. Their camera records video (a hold on the
+ * shutter, or on a volume key), and the page sent every clip it recorded through their trim screen
+ * before uploading it - `__phCamVideo` -> `openVideoEditor` -> `VideoEditActivity` - because the
+ * order matters to the person using it: record, cut, send, never "it went up the moment the screen
+ * opened". The clip now takes that same road here, and the range and the mute it comes back with
+ * ride to the upload as their own `TransformProperties`, which their compression job reads to cut
+ * the file once. If the trim screen cannot open, the clip goes out as it was recorded rather than
+ * nowhere.
+ *
+ * The camera is asked for before it is opened, the way the page's own camera entry did it
+ * (MainActivity.startCam): a phone that never granted CAMERA used to open a screen with nothing
+ * behind it.
+ *
  * Cancelling is cancelling: the conversation gets RESULT_CANCELED and sends nothing. A file that
  * cannot be read is dropped rather than sent as a broken attachment, and an empty answer cancels.
  *
@@ -23,16 +36,20 @@
 
 package com.devicehealth.app
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import org.json.JSONArray
 import org.signal.core.models.media.Media
+import org.signal.core.models.media.TransformProperties
 import org.signal.core.models.recipients.RecipientId
 import org.thoughtcrime.securesms.conversation.MessageSendType
 import org.thoughtcrime.securesms.database.model.StoryType
@@ -55,6 +72,8 @@ class OurMediaSendActivity : Activity() {
 
     private const val REQ_CAMERA = 41
     private const val REQ_PICK = 42
+    private const val REQ_TRIM = 43
+    private const val REQ_CAMERA_PERM = 44
 
     /** The only way in: their launcher builds this, with the recipient it was given. */
     fun intent(context: Context, mode: String, recipientId: Long, isReply: Boolean): Intent {
@@ -67,6 +86,10 @@ class OurMediaSendActivity : Activity() {
 
   private var recipientId: Long = 0L
 
+  /** the phone's language, so a toast on an English phone is not Arabic */
+  private fun L(arabic: String, english: String): String =
+    if (java.util.Locale.getDefault().language.startsWith("ar")) arabic else english
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     Recents.on(this)
@@ -77,7 +100,49 @@ class OurMediaSendActivity : Activity() {
        still there and answers this activity when it returns */
     if (savedInstanceState != null) return
 
-    if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) openCamera() else openPicker()
+    if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) askCameraThenOpen() else openPicker()
+  }
+
+  /* ---------- the camera, and the permission it needs ---------- */
+
+  /**
+   * The camera before the camera: their own screen binds CameraX on open and has nothing to say
+   * when the grant is missing, so the ask is here - the same place the page's camera entry made it
+   * (MainActivity.startCam, which asks and then opens).
+   */
+  private fun askCameraThenOpen() {
+    val granted = try {
+      checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    } catch (t: Throwable) {
+      true
+    }
+
+    if (granted) {
+      openCamera()
+      return
+    }
+
+    try {
+      requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA_PERM)
+    } catch (t: Throwable) {
+      /* no dialog could be raised: opening it anyway is what happened before this ask existed */
+      openCamera()
+    }
+  }
+
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+    if (requestCode != REQ_CAMERA_PERM) return
+
+    if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+      openCamera()
+    } else {
+      /* refused: said out loud, then back to the conversation, which is what the page's own
+         camera button did when its ask came back refused (__phCamFail) */
+      Toast.makeText(this, L("تعذّر فتح الكاميرا", "Could not open the camera"), Toast.LENGTH_SHORT).show()
+      cancelled()
+    }
   }
 
   private fun openCamera() {
@@ -95,6 +160,22 @@ class OurMediaSendActivity : Activity() {
     } catch (t: Throwable) {
       Log.w(TAG, "the picker did not open", t)
       cancelled()
+    }
+  }
+
+  /* ---------- the clip's screen ---------- */
+
+  /**
+   * Their trim screen, the one the page opened for every recorded clip. It hands back the path, the
+   * range, the mute and the quality it was left on; the range becomes the trim their compressor
+   * performs, so the file is cut once, at upload, and not twice.
+   */
+  private fun openTrim(path: String) {
+    try {
+      startActivityForResult(Intent(this, VideoEditActivity::class.java).putExtra("path", path), REQ_TRIM)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the clip's trim screen did not open; the clip goes out as it was recorded", t)
+      deliverClip(path, 0L, 0L, false, false, "")
     }
   }
 
@@ -121,8 +202,28 @@ class OurMediaSendActivity : Activity() {
           return
         }
 
-        val video = data.getStringExtra("kind") == "video"
-        deliver(listOf(media(File(path), if (video) "video/mp4" else "image/jpeg")), "")
+        if (data.getStringExtra("kind") == "video") {
+          openTrim(path)
+        } else {
+          deliver(listOf(media(File(path), "image/jpeg", null)), "")
+        }
+      }
+
+      REQ_TRIM -> {
+        val path = data.getStringExtra("path")
+        if (path.isNullOrBlank()) {
+          cancelled()
+          return
+        }
+
+        deliverClip(
+          path = path,
+          startMs = data.getLongExtra("trimStart", 0L),
+          endMs = data.getLongExtra("trimEnd", 0L),
+          muted = data.getBooleanExtra("muted", false),
+          high = data.getStringExtra("quality") == "high",
+          caption = data.getStringExtra("caption").orEmpty()
+        )
       }
 
       REQ_PICK -> deliver(picked(data), data.getStringExtra("caption").orEmpty())
@@ -147,8 +248,8 @@ class OurMediaSendActivity : Activity() {
         if (!file.exists() || file.length() == 0L) continue
 
         val kind = item.optString("kind")
-        val mime = item.optString("mime").ifEmpty { if (kind == "video") "video/mp4" else "image/jpeg" }
-        out.add(media(file, mime))
+        val mime = item.optString("mime").ifEmpty { if (kind == "video") OurVideoClip.MIME else "image/jpeg" }
+        out.add(media(file, mime, null))
       }
     } catch (t: Throwable) {
       Log.w(TAG, "the picker's answer could not be read", t)
@@ -158,46 +259,68 @@ class OurMediaSendActivity : Activity() {
   }
 
   /**
-   * One file, as their [Media] wants it. The size and the pixel size are read from the file rather
-   * than guessed: a zero width is a picture their screen cannot lay out.
+   * A clip that has been through their trim screen: the file as recorded, and what was chosen about
+   * it. Nothing chosen means no properties at all, so their compressor takes the clip as it is.
    */
-  private fun media(file: File, mime: String): Media {
-    var width = 0
-    var height = 0
-    var duration = 0L
+  private fun deliverClip(path: String, startMs: Long, endMs: Long, muted: Boolean, high: Boolean, caption: String) {
+    val file = File(path)
+    if (!file.exists() || file.length() == 0L) {
+      cancelled()
+      return
+    }
 
+    val shape = shapeOf(file, OurVideoClip.MIME)
+    val plan = OurVideoClip.plan(shape.duration, startMs, endMs, muted, high)
+    val transform = plan?.let { OurVideoClip.properties(it) }
+
+    deliver(listOf(media(file, OurVideoClip.MIME, transform, shape)), caption)
+  }
+
+  /** A file's own numbers: the pixel size for a picture, and the length as well for a clip. */
+  private class Shape(val width: Int, val height: Int, val duration: Long)
+
+  private fun shapeOf(file: File, mime: String): Shape {
     if (mime.startsWith("video")) {
       val retriever = MediaMetadataRetriever()
       try {
         retriever.setDataSource(file.absolutePath)
-        width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
-        height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
-        duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        val d = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        return Shape(w, h, d)
       } catch (t: Throwable) {
         Log.w(TAG, "the video's own numbers could not be read", t)
+        return Shape(0, 0, 0L)
       } finally {
         try { retriever.release() } catch (t: Throwable) { }
       }
-    } else {
-      try {
-        val options = BitmapFactory.Options()
-        options.inJustDecodeBounds = true
-        BitmapFactory.decodeFile(file.absolutePath, options)
-        width = options.outWidth
-        height = options.outHeight
-      } catch (t: Throwable) {
-        Log.w(TAG, "the picture's own numbers could not be read", t)
-      }
     }
 
+    try {
+      val options = BitmapFactory.Options()
+      options.inJustDecodeBounds = true
+      BitmapFactory.decodeFile(file.absolutePath, options)
+      return Shape(options.outWidth, options.outHeight, 0L)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the picture's own numbers could not be read", t)
+      return Shape(0, 0, 0L)
+    }
+  }
+
+  /**
+   * One file, as their [Media] wants it. The size and the pixel size are read from the file rather
+   * than guessed: a zero width is a picture their screen cannot lay out.
+   */
+  private fun media(file: File, mime: String, transform: TransformProperties?, shape: Shape = shapeOf(file, mime)): Media {
     return MediaBuilder.buildMedia(
       uri = Uri.fromFile(file),
       mimeType = mime,
       date = file.lastModified(),
-      width = width,
-      height = height,
+      width = shape.width,
+      height = shape.height,
       size = file.length(),
-      duration = duration,
+      duration = shape.duration,
+      transformProperties = Optional.ofNullable(transform),
       fileName = Optional.of(file.name)
     )
   }
