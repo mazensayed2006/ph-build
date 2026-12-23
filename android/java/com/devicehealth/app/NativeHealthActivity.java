@@ -275,8 +275,10 @@ public class NativeHealthActivity extends Activity {
                     long armedAt = accountArmedAt;
                     if (armedAt == 0 || System.currentTimeMillis() - armedAt > ACCOUNT_WINDOW_MS) return;
                     accountArmedAt = 0;
+                    /* no PIN on this screen (his decision): he is the only one who uses the app,
+                       and the lock stays where he put it - on the chat and on the recovery code */
                     try {
-                        PinActivity.gateForDash(NativeHealthActivity.this);
+                        NativeDash.startIfEnabled(NativeHealthActivity.this);
                     } catch (Throwable t) {
                         android.util.Log.w("NativeHealth", "the account screen did not open", t);
                     }
