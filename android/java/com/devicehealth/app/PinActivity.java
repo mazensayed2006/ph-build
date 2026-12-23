@@ -113,6 +113,9 @@ public class PinActivity extends Activity {
        page's chat. Everything about how the PIN is checked is shared - this only says where it goes. */
     static final String EXTRA_FOR_CHAT = "for_chat";
 
+    /* set when this screen must not close on its own: the chat screen is starting behind it */
+    private boolean deferred = false;
+
     static void gateForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
@@ -898,9 +901,19 @@ public class PinActivity extends Activity {
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
                conversation. The page's own door is untouched - it asks with gate(), not here. */
             if (doorForChat && NativeDoor.ENABLED) {
+                /* the chat opens off this thread, so finishing here first put the health page back
+                   in front and the chat behind it: the lock now stays until ChatEntry says a screen
+                   was started (or that the page took it), and only then closes */
+                deferred = true;
                 try {
-                    org.thoughtcrime.securesms.bridge.ChatEntry.open(this);
+                    org.thoughtcrime.securesms.bridge.ChatEntry.open(this, new kotlin.jvm.functions.Function1<Boolean, kotlin.Unit>() {
+                        public kotlin.Unit invoke(Boolean started) {
+                            if (started != null && started) closeAfterChat();
+                            return kotlin.Unit.INSTANCE;
+                        }
+                    });
                 } catch (Throwable t) {
+                    deferred = false;
                     android.util.Log.w(TAG, "the conversation did not start after the PIN", t);
                 }
             } else {
@@ -919,8 +932,20 @@ public class PinActivity extends Activity {
                 }
             }
         }
-        setResult(result);
-        finish();
+        if (!deferred) {
+            setResult(result);
+            finish();
+        }
+    }
+
+    /* the chat was started: the lock closes behind it, never in front of it */
+    private void closeAfterChat() {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                setResult(RESULT_OK);
+                finish();
+            }
+        });
     }
 
     /* The session is over: the sign-in screen, not a toast and a dead end. The page does the same

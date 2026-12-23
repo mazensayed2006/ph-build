@@ -119,15 +119,26 @@ object ChatEntry {
 
   @JvmStatic
   fun open(context: Context) {
+    open(context, null)
+  }
+
+  /**
+   * The same, with the answer: [done] hears true when a screen was started - a conversation, a
+   * closed chat with its reason, or the reason screen after a failure - and false when the page
+   * took the tap instead. A caller that must not leave the user on whatever is underneath (the
+   * lock, over the health page) waits for this instead of finishing first.
+   */
+  @JvmStatic
+  fun open(context: Context, done: ((Boolean) -> Unit)?) {
     val app = context.applicationContext
-    worker.execute { attempt(app) }
+    worker.execute { attempt(app, done) }
   }
 
   /**
    * One attempt per tap, and one answer: open the native screen, close it with a message, or hand
    * the chat back to the page. Nothing in here loops, waits or tries again.
    */
-  private fun attempt(app: Context) {
+  private fun attempt(app: Context, done: ((Boolean) -> Unit)? = null) {
     /* one place where an unexpected failure becomes a screen instead of silence: a throw from
        route() used to kill the worker thread and leave the user on whatever was beneath - the
        health page - with nothing to read and nothing in the log */
@@ -158,11 +169,17 @@ object ChatEntry {
         route.status.toString() + " " + route.code
       )
 
-      Route.ToPage -> openPage(app)
+      Route.ToPage -> {
+        openPage(app)
+        done?.invoke(false)
+        return
+      }
     }
+    done?.invoke(true)
     } catch (t: Throwable) {
       Log.e(TAG, "the chat entry failed before it could route - this is why no chat opened", t)
       startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+      done?.invoke(true)
     }
   }
 
