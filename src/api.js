@@ -1380,6 +1380,14 @@ async function phKvGet(env, key){ try { return await env.MEDIA.get(key); } catch
 async function phKvPut(env, key, v){ try { await env.MEDIA.put(key, String(v)); } catch(e){} }
 async function phKvDel(env, key){ try { await env.MEDIA.delete(key); } catch(e){} }
 
+/* The only accounts the cleanup route may touch (docs/bridge-identity-contract.md §10). This list is
+   the whole authority: it is code, it is not read from the request, and nothing outside it can be
+   named by a body, a query or a header. */
+const CLEANUP_USERNAMES = ['test_pk_19528f', 'nophone_1797987681', 'nophone_b_1291e8'];
+const CLEANUP_E164_EXACT = ['+20100000001', '+20100000002', '+20100000003', '+20100000004', '+20100000005', '+20100000006',
+                            '+20100000007', '+20100000008', '+20100000009', '+20100000010', '+20100000011', '+20100000012'];
+const CLEANUP_E164_LIKE = ['app:28:%', 'app:29:%'];
+
 const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
 const PROV_TTL = 60 * 60 * 1000;
 /* a pairing code lives as long as a provision code: an hour, once (docs/bridge-identity-contract.md §9) */
@@ -1708,6 +1716,102 @@ async function api(req, env, url, ctx){
   const ck = url.searchParams.get('k');
   const clientKind = (ck === 'svc') ? 'svc' : (ck === 'alarm' ? 'alarm' : 'app');
   if(me && p !== '/api/me') await touchPresence(env, me, clientKind);
+
+  /* ---------- the one cleanup route (docs/bridge-identity-contract.md §10) ----------
+     It exists to remove accounts made while testing, and it can remove nothing else: the list is in
+     this file, not in the request. No body, query or header can name a row, and there is no second
+     route that deletes an account. A row in the list that turns out to be the owner, to be paired, or
+     to be attached to an app account outside the list stops the whole run with 409 and deletes
+     nothing. */
+  if(p === '/api/admin/cleanup-test-accounts' && m === 'POST'){
+    const want = String(env.CLEANUP_CODE || '');
+    const given = String(req.headers.get('x-cleanup-code') || '');
+    const byCode = !!want && !!given && recSameText(given, want);
+    if(!byCode && !me) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
+    if(!byCode && !(await isOwner(env, me))) return j({error: 'owner only', code: 'owner_only'}, 403);
+
+    /* the two stores, each through the accessor that reaches it */
+    const appStore = db(env);
+    const bridge = bridgeDb(env);
+    const bindArgs = function(store, sql, args){
+      const st = store.prepare(sql);
+      return (args && args.length) ? st.bind.apply(st, args) : st;
+    };
+    const rowsOf = async function(store, sql, args){
+      const r = await bindArgs(store, sql, args).all();
+      return (r && r.results) || [];
+    };
+    const del = async function(store, sql, args){
+      const r = await bindArgs(store, sql, args).run();
+      return Number(r && r.meta && r.meta.changes) || 0;
+    };
+    const marks = function(n){ return new Array(n).fill('?').join(','); };
+
+    const owner = await ownerName(env);
+    const blocked = [];
+    const skipped = [];
+
+    /* --- the app accounts, by name, exactly --- */
+    const appRows = await rowsOf(appStore, 'SELECT id, username, peer_id FROM users WHERE username IN (' + marks(CLEANUP_USERNAMES.length) + ')', CLEANUP_USERNAMES);
+    const appIds = [];
+    appRows.forEach(function(u){
+      const name = String(u.username || '').toLowerCase();
+      if(owner && name === owner) blocked.push({kind: 'app', id: Number(u.id), username: u.username, reason: 'owner'});
+      else if(Number(u.peer_id || 0)) blocked.push({kind: 'app', id: Number(u.id), username: u.username, reason: 'paired'});
+      else appIds.push(Number(u.id));
+    });
+
+    /* --- the bridge accounts, by number, exactly --- */
+    const exact = marks(CLEANUP_E164_EXACT.length);
+    const like = CLEANUP_E164_LIKE.map(function(){ return 'e164 LIKE ?'; }).join(' OR ');
+    let accRows = [];
+    try {
+      accRows = await rowsOf(bridge, 'SELECT id, e164, aci, user_id FROM bridge_accounts WHERE e164 IN (' + exact + ') OR ' + like,
+        CLEANUP_E164_EXACT.concat(CLEANUP_E164_LIKE));
+    } catch(e){ accRows = []; }
+    const accIds = [];
+    const accGone = [];
+    for(const a of accRows){
+      const id = Number(a.id);
+      /* a bridge account a person outside the list is using is not a test row, whatever its number
+         says: its mirror or an active link has to point inside the list too */
+      let linked = [];
+      try { linked = (await rowsOf(bridge, "SELECT user_id FROM bridge_links WHERE account_id = ? AND state = 'active'", [id])).map(function(r){ return Number(r.user_id); }); }
+      catch(e){ linked = []; }
+      const mirror = Number(a.user_id || 0);
+      const outside = (mirror && appIds.indexOf(mirror) < 0) || linked.some(function(u){ return appIds.indexOf(u) < 0; });
+      if(outside) blocked.push({kind: 'bridge', id: id, e164: String(a.e164), aci: String(a.aci || ''), reason: 'in use outside the list'});
+      else { accIds.push(id); accGone.push({kind: 'bridge', id: id, e164: String(a.e164), aci: String(a.aci || '')}); }
+    }
+
+    if(blocked.length) return j({error: 'cleanup_blocked', code: 'cleanup_blocked', blocked: blocked}, 409);
+
+    const deleted = {users: 0, sessions: 0, bridge_accounts: 0, bridge_links: 0, bridge_devices: 0, bridge_prekeys: 0, bridge_envelopes: 0, bridge_push_tokens: 0, bridge_key_backups: 0};
+
+    if(accIds.length){
+      const q = marks(accIds.length);
+      deleted.bridge_envelopes = await del(bridge, 'DELETE FROM bridge_envelopes WHERE destination_account IN (' + q + ')', accIds);
+      let devIds = [];
+      try { devIds = (await rowsOf(bridge, 'SELECT id FROM bridge_devices WHERE account_id IN (' + q + ')', accIds)).map(function(r){ return Number(r.id); }); } catch(e){ devIds = []; }
+      if(devIds.length) deleted.bridge_prekeys = await del(bridge, 'DELETE FROM bridge_prekeys WHERE device_row_id IN (' + marks(devIds.length) + ')', devIds);
+      deleted.bridge_devices = await del(bridge, 'DELETE FROM bridge_devices WHERE account_id IN (' + q + ')', accIds);
+      deleted.bridge_links = await del(bridge, 'DELETE FROM bridge_links WHERE account_id IN (' + q + ')', accIds);
+      deleted.bridge_push_tokens = await del(bridge, 'DELETE FROM bridge_push_tokens WHERE account_id IN (' + q + ')', accIds);
+      deleted.bridge_key_backups = await del(bridge, 'DELETE FROM bridge_key_backups WHERE account_id IN (' + q + ')', accIds);
+      deleted.bridge_accounts = await del(bridge, 'DELETE FROM bridge_accounts WHERE id IN (' + q + ')', accIds);
+    }
+    if(appIds.length){
+      const q = marks(appIds.length);
+      deleted.sessions = await del(appStore, 'DELETE FROM sessions WHERE user_id IN (' + q + ')', appIds);
+      deleted.users = await del(appStore, 'DELETE FROM users WHERE id IN (' + q + ')', appIds);
+    }
+
+    const accounts = appRows.filter(function(u){ return appIds.indexOf(Number(u.id)) >= 0; })
+      .map(function(u){ return {kind: 'app', id: Number(u.id), username: u.username}; }).concat(accGone);
+    try { console.log('cleanup: by=' + (byCode ? 'code' : 'owner') + ' users=' + deleted.users + ' bridge=' + deleted.bridge_accounts); } catch(e){}
+    return j({ok: true, deleted: deleted, accounts: accounts, skipped: skipped});
+  }
+
 
   /* the profile picture: a picture key, the same for both phones */
   if(p === '/api/account/avatar' && m === 'POST'){

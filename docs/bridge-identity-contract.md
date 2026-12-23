@@ -176,10 +176,13 @@ Behaviour, in order:
    `lastVerifiedAt`). If a password came with it, it has to be that account's:
    - `e164` names a different account -> `409 identity_account_mismatch`.
    - the password does not match -> `403 identity_proof_invalid`.
-5. No active link, **no password** -> **create** the account, link it, `200` with `created: true`.
-   No number is read or written, so nothing here can answer `phone_missing`. A revoked link does not
-   block creation: the old account stays where it is (unlinked, not deleted, not reactivated) and the
-   session gets a new one, because with no number there is no other way back into the chat.
+5. No active link, **no password**:
+   - the account has been linked before (its newest link is `revoked`) -> **re-open that account**:
+     a new active link on the same `account_id`, same `aci`, same `pni`, same device row and keys,
+     `200` with `created: false`. Nothing is copied, nothing is minted, and no password is returned
+     (the client that revoked still holds it; a client that lost it lost the device keys with it).
+   - no link history at all -> **create** the account, link it, `200` with `created: true`.
+   No number is read or written, so nothing here can answer `phone_missing`.
 6. No active link, **password but no e164** -> create the account with that password, `200`,
    `created: true`. Nothing secret is returned: the client already holds it.
 7. No active link, **e164 + password** (the proof path):
@@ -198,7 +201,7 @@ The app needs one answer for "not linked", and there is exactly one:
 | --- | --- |
 | `GET /v1/identity/session` (bearer) | `409 {"error":"identity_not_linked","code":"identity_not_linked","message":"no bridge account is linked to this app account yet"}` |
 | `GET /v1/identity/session` after a revoke | `409 {"error":"identity_link_revoked","code":"identity_link_revoked","message":"the link was revoked; link again with the bridge password"}` |
-| `POST /v1/identity/session {}` | `200` with `created: true` - it makes one. This route never answers `identity_not_linked`. |
+| `POST /v1/identity/session {}` | `200` with `created: true` (no history) or `created: false` on the same account (a revoked link). This route never answers `identity_not_linked`. |
 | `GET /api/bridge/identity` (bearer) | the same two `409`s |
 | `whoami` (Basic on the bridge account) | `200` with `link.state: "none"` (or `"revoked"`), `peer: null`, `peerAci: null`. `whoami` reports state and never 409s. |
 
@@ -272,6 +275,12 @@ Authorization: Bearer <app session token>
 Revoking does not delete the row, does not clear the mirror, does not touch keys, devices,
 envelopes or the password. It only means: this app account no longer names that bridge account, so
 `peer` stops resolving on both sides.
+
+**A revoke is kept, not a reset.** The account is not thrown away: `POST /v1/identity/session {}` from
+the same session re-opens it (`created: false`, same `aci`/`pni`, same device and keys), the
+conversation it had is still its own, and anything already in its queue is still there to read. A new
+account is made only for an app account that has no link history at all. There is deliberately no
+"start over" switch.
 
 ### 3.4 `GET /v1/accounts/whoami` - the Signal contract, peer from the link
 
@@ -376,10 +385,11 @@ unknown path, 422 for a malformed registration).
    supplies its own password gets nothing back.
 5. **The peer is never guessed.** Only the link chain in section 1 produces a `peer`; the old
    "any account but mine" query is removed from the code, not disabled by a flag.
-6. **Revocation is real and one-directional.** After `DELETE`, `whoami` on that account answers
-   `peer: null` with `link.state: "revoked"`, and the identity endpoints answer
-   `409 identity_link_revoked` until a fresh proof re-links. A revoked link never silently
-   reactivates.
+6. **Revocation is real, and only the same session undoes it.** After `DELETE`, `whoami` on that
+   account answers `peer: null` with `link.state: "revoked"`, and `GET /v1/identity/session` answers
+   `409 identity_link_revoked` until a `POST` arrives. That `POST` re-opens the same account (a new
+   active link row, the old revoked row kept as history); it never silently reactivates the old row
+   and never mints a replacement account.
 7. **A re-registration revokes the link it invalidates.** `POST /v1/registration` on an account that
    has an active link marks that link `revoked` with reason `reregistration`: the password the link
    was proven with no longer works, so the old assertion is not left standing. The new client has to
@@ -533,3 +543,90 @@ one row pairs.
   `unpaired` otherwise).
 - After a revoke both rows have `peer_id` null, `paired` is false on both, and the identity body says
   `peerState: "unpaired"`.
+
+## 10. Cleaning up the test accounts (`POST /api/admin/cleanup-test-accounts`)
+
+The accounts made while testing this bridge are noise in a real database, and a person clicking
+"delete" on a screen is not how they should go. This route deletes them and nothing else. It is the
+only route that deletes an account: `POST /api/admin/reset` still exists for a wipe of the whole
+database, but it is the owner's blunt tool, not a per-account one, and nothing here calls it.
+
+### 10.1 Who may call it
+
+| proof | result |
+| --- | --- |
+| header `x-cleanup-code` equal to the worker's binding `CLEANUP_CODE` | allowed |
+| a session whose account is the owner | allowed |
+| a session that is not the owner | `403 {code: "owner_only"}` |
+| neither | `401 {code: "unauthorized"}` |
+
+A wrong code never lifts a non-owner session: the two proofs are checked separately, and the header
+alone decides nothing when the session says no. If `CLEANUP_CODE` is unset, only the owner's session
+works, and an empty header is not a match.
+
+### 10.2 What it may delete
+
+The list is in the source (`CLEANUP_USERNAMES`, `CLEANUP_E164_EXACT`, `CLEANUP_E164_LIKE` in
+`src/api.js`), not in the request. No body, query or header names a row, so there is nothing to get
+wrong about which account was meant.
+
+App accounts (D1 `users`, matched on the exact name, plus the `sessions` rows of each):
+
+```
+test_pk_19528f   nophone_1797987681   nophone_b_1291e8
+```
+
+Bridge accounts (matched on `bridge_accounts.e164`, plus their `bridge_links`, `bridge_devices`,
+`bridge_prekeys`, `bridge_envelopes`, `bridge_push_tokens`, `bridge_key_backups`):
+
+```
++20100000001 … +20100000012          the numbers used while testing registration
+app:28:%   app:29:%                  the internal placeholders of those test accounts
+```
+
+A name that only starts the same (`test_pk_19528f2`) is not on the list. A real number is not on the
+list. `app:2a:…` is not on the list.
+
+### 10.3 What stops the run
+
+Checked before anything is deleted, so a refusal costs nothing:
+
+| condition | answer |
+| --- | --- |
+| a listed app account is the owner | `409 {code: "cleanup_blocked", blocked: [{kind:"app", id, username, reason:"owner"}]}` |
+| a listed app account has a non-empty `peer_id` | `409 … reason: "paired"` |
+| a listed bridge account is linked to, or mirrored by, an app account outside the list | `409 … reason: "in use outside the list"` |
+
+`blocked` names every row that stopped it, so the next step is a person reading it, not a log hunt.
+Nothing is deleted in a blocked run - not the safe rows either.
+
+### 10.4 The answer
+
+```json
+{ "ok": true,
+  "deleted": { "users": 3, "sessions": 3, "bridge_accounts": 14, "bridge_links": 0,
+               "bridge_devices": 14, "bridge_prekeys": 14, "bridge_envelopes": 14,
+               "bridge_push_tokens": 14, "bridge_key_backups": 14 },
+  "accounts": [ { "kind": "app", "id": 4, "username": "test_pk_19528f" },
+                { "kind": "bridge", "id": 9, "e164": "+20100000001", "aci": "…" } ],
+  "skipped": [] }
+```
+
+Counts are per table (`meta.changes`, so a row that was not there is a 0), `accounts` is what went,
+`skipped` is what was deliberately left with the reason. A run with nothing to delete is `200` with
+zeros, not a 404: running it twice is safe.
+
+### 10.5 What it does not touch
+
+- `messages`, `push_subs`, `reactions` and the other conversation tables. A test account's messages
+  are the other side of somebody's conversation, and the list does not name them. (Ask for them if
+  they are wanted; they are not deleted today.)
+- Any account not on the list, its sessions, its devices, its links.
+- No deploy, no schema change, no binding change. `CLEANUP_CODE` is optional; the owner's session
+  works without it.
+
+### 10.6 The test
+
+`test/admin-cleanup.test.mjs` (53 checks): who reaches it, that a request cannot name an account, the
+three guards each stopping the whole run, the happy path with its counts, the rows left behind, and a
+second run with zeros.
