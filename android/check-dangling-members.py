@@ -23,6 +23,12 @@ OURS = "com.devicehealth.app"
 
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;?", re.M)
 DECL = re.compile(r"^(?:(?:public|protected|private|abstract|final|strictfp|static)\s+)*(?:class|interface|enum|record)\s+([A-Z]\w*)", re.M)
+KT_DECL = re.compile(
+    r"^(?:@\w+(?:\([^)]*\))?\s*)*"
+    r"(?:(?:public|internal|private|protected|abstract|open|final|data|sealed|annotation|value|inline|enum|fun|companion)\s+)*"
+    r"(?:class|object|interface)\s+([A-Z]\w*)",
+    re.M,
+)
 # Kotlin has no `this`-free rule of its own: these are not members of the class we are looking at
 SKIP = {"this", "class", "Companion", "INSTANCE", "super", "java", "kotlin"}
 ALLOW = os.path.join(HERE, "dangling-members-allow.txt")
@@ -87,8 +93,29 @@ def strip_noise(text):
     return "".join(out)
 
 
+def package_types():
+    """package -> the type names declared in it, Java and Kotlin, so a local name wins.
+
+    `MessageSender.java` names `UploadDependencyGraph.Node`, and the class it means is the Kotlin
+    one in its own package. A same-named class of ours in another package is a different type, and
+    reading the reference against it was this check's first false positive.
+    """
+    table = {}
+    for ext in (".java", ".kt"):
+        for path in sources(ext):
+            raw = open(path, encoding="utf-8", errors="ignore").read()
+            pkg = PACKAGE.search(raw)
+            if not pkg:
+                continue
+            body = strip_noise(raw)
+            names = set(DECL.findall(body)) | set(KT_DECL.findall(body)) | {os.path.basename(path).split(".")[0]}
+            table.setdefault(pkg.group(1), set()).update(names)
+    return table
+
+
 def main():
     # every word that appears in one of our Java classes, per class
+    pkgs = package_types()
     words = {}
     for path in sources(".java"):
         raw = open(path, encoding="utf-8", errors="ignore").read()
@@ -97,7 +124,8 @@ def main():
             continue
         body = strip_noise(raw)
         for name in DECL.findall(raw):
-            words.setdefault(name, set()).update(re.findall(r"[A-Za-z_]\w*", body))
+            entry = words.setdefault(name, {"package": pkg.group(1), "tokens": set()})
+            entry["tokens"].update(re.findall(r"[A-Za-z_]\w*", body))
 
     use = re.compile(r"(?<![\w.$])([A-Z]\w*)\s*\.\s*([A-Za-z_]\w*)")
     allow = allowed()
@@ -105,11 +133,19 @@ def main():
     for ext in (".java", ".kt"):
         for path in sources(ext):
             raw = open(path, encoding="utf-8", errors="ignore").read()
+            pkg = PACKAGE.search(raw)
+            pkg = pkg.group(1) if pkg else ""
             text = strip_noise(raw).replace(OURS + ".", "")
             for m in use.finditer(text):
                 cls, member = m.group(1), m.group(2)
-                known = words.get(cls)
-                if known is None or member in SKIP or member in known:
+                info = words.get(cls)
+                if info is None:
+                    continue
+                # a same-named type declared in THIS file's package wins over ours: the Kotlin
+                # UploadDependencyGraph in the ported sms package is not our stand-in
+                if pkg != info["package"] and cls in pkgs.get(pkg, set()):
+                    continue
+                if member in SKIP or member in info["tokens"]:
                     continue
                 if cls + "." + member in allow:
                     continue
