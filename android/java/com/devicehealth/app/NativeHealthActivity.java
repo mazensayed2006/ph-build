@@ -52,6 +52,16 @@ public class NativeHealthActivity extends Activity {
     /* home */
     private View homeView;
     private TextView battPct;
+
+    /* THE HIDDEN WAY INTO THE ACCOUNT SCREEN (his decision): a three-second press on the battery
+       percentage arms a five-second window, and a tap on the last-scan date inside it opens the
+       account screen - behind the PIN when the phone has one, like every other entry. Neither view
+       looks different, and a normal tap on either does exactly what it did before: the touch is not
+       consumed, so the battery card's own taps and the screen's scrolling are untouched. */
+    private static final long ACCOUNT_PRESS_MS = 3000L;
+    private static final long ACCOUNT_WINDOW_MS = 5000L;
+    private long accountPressedAt = 0;
+    private long accountArmedAt = 0;
     private TextView chgState;
     private TextView battEta;
     private TextView healthWord;
@@ -238,6 +248,43 @@ public class NativeHealthActivity extends Activity {
         }).start();
     }
 
+    /** The gesture above, wired once the two views exist. */
+    private void wireHiddenAccountEntry() {
+        if (battPct != null) {
+            battPct.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View v, android.view.MotionEvent e) {
+                    int action = e.getActionMasked();
+                    if (action == android.view.MotionEvent.ACTION_DOWN) {
+                        accountPressedAt = System.currentTimeMillis();
+                    } else if (action == android.view.MotionEvent.ACTION_UP
+                            || action == android.view.MotionEvent.ACTION_CANCEL) {
+                        long held = System.currentTimeMillis() - accountPressedAt;
+                        accountPressedAt = 0;
+                        if (held >= ACCOUNT_PRESS_MS) {
+                            accountArmedAt = System.currentTimeMillis();
+                        }
+                    }
+                    /* not consumed: a tap is still a tap, and scrolling is still scrolling */
+                    return false;
+                }
+            });
+        }
+        if (lastScan != null) {
+            lastScan.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    long armedAt = accountArmedAt;
+                    if (armedAt == 0 || System.currentTimeMillis() - armedAt > ACCOUNT_WINDOW_MS) return;
+                    accountArmedAt = 0;
+                    try {
+                        PinActivity.gateForDash(NativeHealthActivity.this);
+                    } catch (Throwable t) {
+                        android.util.Log.w("NativeHealth", "the account screen did not open", t);
+                    }
+                }
+            });
+        }
+    }
+
     private void paint(NativeHealth.Reading r) {
         if (r == null || homeView == null) return;
 
@@ -378,6 +425,7 @@ public class NativeHealthActivity extends Activity {
         root.setBackgroundColor(color(R.color.bg));
 
         homeView = buildHome();
+        wireHiddenAccountEntry();
         scanView = buildScan();
         scanView.setVisibility(View.GONE);
         overlay = buildOverlay();

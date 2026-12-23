@@ -79,6 +79,7 @@ public class PinActivity extends Activity {
     /* true when the five taps opened this lock: the way out is the native chat, not the page.
        Set only by gateForChat(); every other caller leaves it false. */
     private boolean doorForChat;
+    private boolean doorForDash;
 
     /* the whole app left the foreground: the next open asks again */
     static void appWentAway() {
@@ -101,6 +102,32 @@ public class PinActivity extends Activity {
     /* The hidden door asks for the same PIN and ends somewhere else: the native conversation, not the
        page's chat. Everything about how the PIN is checked is shared - this only says where it goes. */
     static final String EXTRA_FOR_CHAT = "for_chat";
+
+    /* The account screen's door: the same lock, and it ends on NativeOwnerDashActivity. Reached from
+       the hidden gesture on the health screen, so it has to ask exactly like every other entry does. */
+    static final String EXTRA_FOR_DASH = "for_dash";
+
+    static void gateForDash(Activity a) {
+        if (!ENABLED || a == null) return;
+        if (asking) return;
+        if (!PinStore.has(a)) {
+            /* no PIN on this phone: there is nothing to ask, and the account screen is what opens */
+            NativeDash.startIfEnabled(a);
+            return;
+        }
+        asking = true;
+        armed = false;
+        try {
+            Intent i = new Intent(a, PinActivity.class);
+            i.putExtra(EXTRA_FOR_DASH, true);
+            a.startActivity(i);
+            try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
+        } catch (Throwable t) {
+            asking = false;
+            armed = true;
+            android.util.Log.e(TAG, "the lock screen did not open", t);
+        }
+    }
 
     /* set when this screen must not close on its own: the chat screen is starting behind it */
     private boolean deferred = false;
@@ -226,6 +253,10 @@ public class PinActivity extends Activity {
             doorForChat = getIntent() != null
                     && getIntent().getBooleanExtra(EXTRA_FOR_CHAT, false);
         } catch (Throwable t) { doorForChat = false; }
+        try {
+            doorForDash = getIntent() != null
+                    && getIntent().getBooleanExtra(EXTRA_FOR_DASH, false);
+        } catch (Throwable t) { doorForDash = false; }
         /* screenshots work inside the app: nothing on this screen puts FLAG_SECURE on the window */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable t) {}
         if (!ENABLED) {
@@ -862,6 +893,11 @@ public class PinActivity extends Activity {
                 } catch (Throwable t) {
                     deferred = false;
                     android.util.Log.w(TAG, "the conversation did not start after the PIN", t);
+                }
+            } else if (doorForDash) {
+                /* the account screen: opened here, and this screen closes behind it on its way out */
+                try { NativeDash.startIfEnabled(this); } catch (Throwable t) {
+                    android.util.Log.w(TAG, "the account screen did not open after the PIN", t);
                 }
             } else {
                 /* The app opened on the health screen and the lock was drawn over it, so finishing
