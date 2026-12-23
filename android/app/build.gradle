@@ -49,6 +49,10 @@ android {
     namespace 'com.devicehealth.app'
     /* 37 because their compose ui 1.12.1 states minCompileSdk=37 and camera-core 1.6.1 states 36 */
     compileSdk 37
+    /* the strip task finds llvm-strip through the NDK: without ndkVersion AGP cannot locate it, so
+       stripReleaseDebugSymbols copies libsignal_jni.so as it is and the APK carries its symbols
+       (132 MB for arm64 alone). This is the version already installed on the build runner. */
+    ndkVersion "27.0.12077973"
 
     defaultConfig {
         /* The app's own identity, decided: it installs as this app, not beside it. The namespace below is the
