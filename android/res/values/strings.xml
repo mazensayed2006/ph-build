@@ -227,7 +227,7 @@
   <string name="native_dash_reprovision_sub">8 characters · valid for an hour · works once</string>
   <string name="native_dash_reprovision_title">Re-provision his device</string>
   <string name="native_dash_reprovision_note">Valid until %1$s · once · read it aloud</string>
-  <string name="native_dash_revoke">Revoke the device</string>
+  <string name="native_dash_revoke">Remove the device</string>
   <string name="native_dash_revoke_sub">The old device will not read anything new</string>
   <string name="native_dash_revoke_title">Remove the device</string>
   <string name="native_dash_revoke_ask">The other phone stops reading on the server at once, and only a code from you brings it back. What it already holds stays on it.</string>
