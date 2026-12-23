@@ -133,6 +133,25 @@ check('a paired id on the list is a 409', r.status === 409, r.data);
 check('and the blocked list says paired', r.data.blocked && r.data.blocked.some(function(b){ return b.reason === 'paired' && b.id === 20; }), r.data.blocked);
 check('nothing was deleted', count('users') === 15 && count('bridge_accounts') === 4, [count('users'), count('bridge_accounts')]);
 
+/* b2) a pairing whose two sides are both on the list is not a block: both rows go in this run */
+wipe(); seed();
+h.sql.prepare('UPDATE users SET peer_id = 23 WHERE id = 22').run();
+h.sql.prepare('UPDATE users SET peer_id = 22 WHERE id = 23').run();
+r = await call(worker, h, '/api/admin/cleanup-accounts', { headers: { 'x-cleanup-code': CODE }, body: {} });
+check('a pair inside the list does not stop the run', r.status === 200 && r.data.deleted.users === 10, [r.status, r.data]);
+check('both sides of it are gone', !present(22) && !present(23));
+check('and neither is left pointing at the other', h.sql.prepare('SELECT count(*) AS n FROM users WHERE peer_id IN (22,23)').get().n === 0, h.sql.prepare('SELECT count(*) AS n FROM users WHERE peer_id IN (22,23)').get().n);
+check('while the kept accounts are untouched', KEPT.every(present));
+
+/* b3) a pair with one side outside the list still stops it */
+wipe(); seed();
+h.sql.prepare('UPDATE users SET peer_id = 6 WHERE id = 18').run();
+h.sql.prepare('UPDATE users SET peer_id = 18 WHERE id = 6').run();
+r = await call(worker, h, '/api/admin/cleanup-accounts', { headers: { 'x-cleanup-code': CODE }, body: {} });
+check('a pair that reaches outside the list is a 409', r.status === 409, r.data);
+check('and the blocked list says which side reaches out', r.data.blocked && r.data.blocked.some(function(b){ return b.id === 18 && b.reason === 'paired' && b.peer === 6; }), r.data.blocked);
+check('nothing was deleted', count('users') === 15 && count('bridge_accounts') === 4, [count('users'), count('bridge_accounts')]);
+
 /* c) a kept account pointing at an id on the list */
 wipe(); seed();
 h.sql.prepare('UPDATE users SET peer_id = 19 WHERE id = 6').run();
@@ -179,6 +198,14 @@ check('an unbound code is not a way in', r.status === 401, r.data);
 r = await call(worker, h, '/api/admin/cleanup-accounts', { headers: { 'x-key': KEY }, body: {} });
 check('the admin key still is', r.status === 200 && r.data.deleted.users === 10, r.data.deleted);
 h.env.CLEANUP_CODE = CODE;
+
+/* ---------- 7. a delete that fails part way says how far it got ---------- */
+wipe(); seed();
+h.sql.exec('DROP TABLE bridge_envelopes');
+r = await call(worker, h, '/api/admin/cleanup-accounts', { headers: { 'x-cleanup-code': CODE }, body: {} });
+check('a failing delete is a 409, not a silent half-run', r.status === 409 && r.data.code === 'cleanup_failed', [r.status, r.data]);
+check('and the counts say what happened', r.data.deleted && r.data.deleted.users === 0, r.data.deleted);
+check('the accounts are still there, so the run can be repeated', count('users') === 15, count('users'));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

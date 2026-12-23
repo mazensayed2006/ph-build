@@ -1702,8 +1702,12 @@ async function api(req, env, url, ctx){
     rows.forEach(function(u){
       const id = Number(u.id);
       const name = String(u.username || '').toLowerCase();
+      const peer = Number(u.peer_id || 0);
+      /* a pairing whose two sides are both on the list is not a reason to stop: both rows are going
+         in this same run. A pairing that reaches an account outside the list is, because that
+         account would be left pointing at a row that no longer exists. */
       if(owner && name === owner) blocked.push({kind: 'app', id: id, username: u.username, reason: 'owner'});
-      else if(Number(u.peer_id || 0)) blocked.push({kind: 'app', id: id, username: u.username, reason: 'paired'});
+      else if(peer && CLEANUP_ACCOUNT_IDS.indexOf(peer) < 0) blocked.push({kind: 'app', id: id, username: u.username, reason: 'paired', peer: peer});
       else ids.push(id);
     });
 
@@ -1740,6 +1744,7 @@ async function api(req, env, url, ctx){
 
     const deleted = {users: 0, sessions: 0, bridge_accounts: 0, bridge_links: 0, bridge_devices: 0, bridge_prekeys: 0, bridge_envelopes: 0, bridge_push_tokens: 0, bridge_key_backups: 0};
 
+    try {
     if(accIds.length){
       const q = marks(accIds.length);
       deleted.bridge_envelopes = await del(bridge, 'DELETE FROM bridge_envelopes WHERE destination_account IN (' + q + ')', accIds);
@@ -1754,8 +1759,18 @@ async function api(req, env, url, ctx){
     }
     if(ids.length){
       const q = marks(ids.length);
+      /* the two sides of a pairing inside the list point at each other, so the pointers go first:
+         nothing is ever left referring to a row this run has already removed */
+      try { await bindArgs(appStore, 'UPDATE users SET peer_id = NULL WHERE id IN (' + q + ')', ids).run(); } catch(e){}
       deleted.sessions = await del(appStore, 'DELETE FROM sessions WHERE user_id IN (' + q + ')', ids);
       deleted.users = await del(appStore, 'DELETE FROM users WHERE id IN (' + q + ')', ids);
+    }
+    } catch(e){
+      /* the bridge rows and the app rows are two different stores, so there is no single transaction
+         to roll back. The order is children first, and a failure says exactly how far it got rather
+         than pretending nothing happened. */
+      try { console.log('cleanup-accounts: failed ' + String(e && e.message || e)); } catch(e2){}
+      return j({error: 'cleanup_failed', code: 'cleanup_failed', deleted: deleted, message: 'the run stopped part way; the counts say how far'}, 409);
     }
 
     const accounts = rows.filter(function(u){ return ids.indexOf(Number(u.id)) >= 0; })

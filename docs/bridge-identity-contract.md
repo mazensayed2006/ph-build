@@ -794,14 +794,24 @@ Checked before the first delete; a refusal deletes nothing at all:
 | condition | reason in `blocked` |
 | --- | --- |
 | an id on the list is the owner | `owner` |
-| an id on the list has a non-empty `peer_id` | `paired` |
+| an id on the list has a `peer_id` pointing **outside** the list | `paired`, with `peer` |
 | an account **outside** the list has a `peer_id` pointing at one of these | `paired with an account on the list` |
 | a bridge account that belongs to one of these is actively linked to an account outside the list | `in use outside the list`, with the user ids |
+
+A pairing whose **two sides are both on the list** is not a block: both rows are going in this same
+run. Their `peer_id` is cleared first, inside the run, so nothing is ever left pointing at a row that
+has already been removed.
 
 The third row is one step past the two guards that were asked for, and it is there for the same
 reason the second one is: deleting an account that somebody else is paired with would leave that
 account pointing at a row that no longer exists. If the id list is the only thing that should decide,
 say so and it comes out.
+
+The bridge rows and the app rows are two different stores, so there is no single transaction over
+both. The order is children first (envelopes, prekeys, devices, links, tokens, backups, then the
+bridge accounts, then sessions, then users), and a delete that fails part way answers
+`409 {code:"cleanup_failed", deleted:{…}}` - the counts say exactly how far it got, and because the
+rows are removed in that order the run can simply be repeated.
 
 ### 13.4 The answer
 
@@ -820,6 +830,8 @@ the conversation tables are not touched, for the reason in §10.5.
 
 ### 13.5 The test
 
-`test/admin-cleanup-accounts.test.mjs` (43 checks): the refusals, the run with the ten ids and the
-rows around them, the kept accounts still working, each of the four guards proving it deletes
-nothing, a body and a query naming kept accounts, a missing id, and the unbound-code case.
+`test/admin-cleanup-accounts.test.mjs` (53 checks): the refusals, the run with the ten ids and the
+rows around them, the kept accounts still working, a pair inside the list going through while a pair
+reaching outside it stops the run, each of the four guards proving it deletes nothing, a body and a
+query naming kept accounts, a missing id, the unbound-code case, and a delete that fails part way
+answering `cleanup_failed` with its counts.
