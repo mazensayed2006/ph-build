@@ -221,9 +221,9 @@
   <string name="native_dash_password_short">كلمة المرور قصيرة</string>
   <string name="native_dash_password_mismatch">التأكيد لا يطابق</string>
   <string name="native_dash_peer_password_saved">اتغيرت. هيدخل من جديد بالجديدة</string>
-  <string name="native_dash_reprovision">إعادة تجهيز جهازه</string>
+  <string name="native_dash_reprovision">ربط جهاز جديد</string>
   <string name="native_dash_reprovision_sub">كود ٨ حروف · صالح ساعة · مرة واحدة</string>
-  <string name="native_dash_reprovision_title">إعادة تجهيز جهازه</string>
+  <string name="native_dash_reprovision_title">ربط جهاز جديد</string>
   <string name="native_dash_reprovision_note">صالح لحد %1$s · مرة واحدة · اقروه بصوت</string>
   <string name="native_dash_revoke">إزالة الجهاز</string>
   <string name="native_dash_revoke_sub">الجهاز القديم مش هيقرا أي جديد</string>

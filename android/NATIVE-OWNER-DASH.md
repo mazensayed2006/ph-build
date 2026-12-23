@@ -24,7 +24,7 @@ Nothing new is stored and nothing is a second session: every call goes through
 | --- | --- | --- |
 | **the avatar** (no section) | the letter, the picture when there is one, and **تعديل الصورة / Edit photo** | the picture is the account's: the button opens `NativePicture`, the same picker, square, confirm and upload the account screen uses |
 | **حسابي / My account** | الاسم (person) · اسم المستخدم (@) · كلمة المرور (lock) · قفل التطبيق (face) | الاسم opens the shared display-name form, اسم المستخدم the shared username form, كلمة المرور the shared password form. قفل التطبيق is the PIN row: its value is "مش مقفول" / "Not locked", "رقم سري" / "PIN", or "رقم سري + بصمة" / "PIN + fingerprint" |
-| **الطرف التاني / The other party** | the card (letter, name, "متصل الآن" / "آخر ظهور") · اسم المستخدم (@) · كلمة المرور (lock) · إعادة تجهيز جهازه (circular arrow) · إزالة الجهاز (phone, red) | `GET api/manage/peer` for the state, `POST api/manage/peer` for the username and the password, `POST api/manage/peer/provision` for the eight-character code, `POST api/manage/peer/revoke` for the removal |
+| **الطرف التاني / The other party** | the card (letter, name, "متصل الآن" / "آخر ظهور") · اسم المستخدم (@) · كلمة المرور (lock) · ربط جهاز جديد (circular arrow) · إزالة الجهاز (phone, red) | `GET api/manage/peer` for the state, `POST api/manage/peer` for the username and the password, `POST api/manage/peer/provision` for the eight-character code, `POST api/manage/peer/revoke` for the removal |
 | **الاسترداد / Recovery** | مفتاح المرور (passkey) (key) · كود الاسترداد بتاعي (QR) | the passkey row asks `Passkeys.status` and runs the ceremony on tap; the recovery row shows the words the page already holds (`ph_rec_words`), numbered in two columns |
 | **الاستخدام / Usage** | one line and a thin bar (clock) | `GET api/usage`, shown as `≈ used of limit · percent`, with the page's own "estimated" note when the answer is degraded. No card title: the section header says what it is |
 
@@ -71,7 +71,7 @@ a message and a positive button.
 
 | row | sentence (Arabic) |
 | --- | --- |
-| إعادة تجهيز جهازه | كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل. |
+| ربط جهاز جديد | كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل. |
 | إزالة الجهاز | بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد. |
 | كود الاسترداد بتاعي | بيسترجع المفاتيح على جهاز جديد من غير ما تطلب من حد. |
 | الاستخدام | نسبة الاستهلاك من الحد، وبتتحدّث لوحدها. |

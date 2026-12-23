@@ -223,9 +223,9 @@
   <string name="native_dash_password_short">New password is too short</string>
   <string name="native_dash_password_mismatch">The two do not match</string>
   <string name="native_dash_peer_password_saved">Changed. They sign in again with the new one</string>
-  <string name="native_dash_reprovision">Set up his device again</string>
+  <string name="native_dash_reprovision">Link a new device</string>
   <string name="native_dash_reprovision_sub">8 characters · valid for an hour · works once</string>
-  <string name="native_dash_reprovision_title">Re-provision his device</string>
+  <string name="native_dash_reprovision_title">Link a new device</string>
   <string name="native_dash_reprovision_note">Valid until %1$s · once · read it aloud</string>
   <string name="native_dash_revoke">Remove the device</string>
   <string name="native_dash_revoke_sub">The old device will not read anything new</string>
