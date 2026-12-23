@@ -143,7 +143,12 @@ class SignalServiceNetworkAccess(context: Context) {
     private val MAYBE_CENSORED_DIRECT_FAILURE_COOLDOWN = 5.minutes
   }
 
-  private val serviceTrustStore: TrustStore = SignalServiceTrustStore(context)
+  /* OURS: the bridge's certificate chains to a public CA (Let's Encrypt, up to ISRG Root X1). The
+     Signal trust store holds a single anchor, signal-messenger-ca, and every request to our own
+     domain died at the handshake: "Trust anchor for certification path not found". A null store
+     means the platform's own anchors (BlacklistingTrustManager.createFor). This is the only place a
+     TrustStore is chosen for the bridge; the domain-fronting stores below are untouched. */
+  private val bridgeTrustStore: TrustStore? = null
   private val gTrustStore: TrustStore = DomainFrontingTrustStore(context)
   private val fTrustStore: TrustStore = DomainFrontingDigicertTrustStore(context)
 
@@ -260,15 +265,15 @@ class SignalServiceNetworkAccess(context: Context) {
   )
 
   val uncensoredConfiguration: SignalServiceConfiguration = SignalServiceConfiguration(
-    signalServiceUrls = arrayOf(SignalServiceUrl(BuildConfig.SIGNAL_URL, serviceTrustStore)),
+    signalServiceUrls = arrayOf(SignalServiceUrl(BuildConfig.SIGNAL_URL, bridgeTrustStore)),
     signalCdnUrlMap = mapOf(
-      0 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN_URL, serviceTrustStore)),
-      2 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN2_URL, serviceTrustStore)),
-      3 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN3_URL, serviceTrustStore))
+      0 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN_URL, bridgeTrustStore)),
+      2 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN2_URL, bridgeTrustStore)),
+      3 to arrayOf(SignalCdnUrl(BuildConfig.SIGNAL_CDN3_URL, bridgeTrustStore))
     ),
-    signalStorageUrls = arrayOf(SignalStorageUrl(BuildConfig.STORAGE_URL, serviceTrustStore)),
-    signalCdsiUrls = arrayOf(SignalCdsiUrl(BuildConfig.SIGNAL_CDSI_URL, serviceTrustStore)),
-    signalSvr2Urls = arrayOf(SignalSvr2Url(BuildConfig.SIGNAL_SVR2_URL, serviceTrustStore)),
+    signalStorageUrls = arrayOf(SignalStorageUrl(BuildConfig.STORAGE_URL, bridgeTrustStore)),
+    signalCdsiUrls = arrayOf(SignalCdsiUrl(BuildConfig.SIGNAL_CDSI_URL, bridgeTrustStore)),
+    signalSvr2Urls = arrayOf(SignalSvr2Url(BuildConfig.SIGNAL_SVR2_URL, bridgeTrustStore)),
     networkInterceptors = interceptors + directFetchFailureInterceptor,
     dns = Optional.of(DNS),
     signalProxy = if (SignalStore.proxy.isProxyEnabled) Optional.ofNullable(SignalStore.proxy.proxy) else Optional.empty(),

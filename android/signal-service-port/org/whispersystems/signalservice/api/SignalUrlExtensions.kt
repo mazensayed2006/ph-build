@@ -53,7 +53,8 @@ fun <T : SignalUrl> T.buildOkHttpClient(configuration: SignalServiceConfiguratio
   return builder.build()
 }
 
-private fun createTlsSocketFactory(trustStore: TrustStore): Pair<SSLSocketFactory, X509TrustManager> {
+private fun createTlsSocketFactory(trustStore: TrustStore?): Pair<SSLSocketFactory, X509TrustManager> {
+  /* OURS: null is the platform's own trust anchors; see BlacklistingTrustManager.createFor. */
   return try {
     val context = SSLContext.getInstance("TLS")
     val trustManagers = BlacklistingTrustManager.createFor(trustStore)

@@ -97,6 +97,12 @@ run python3 "$HERE/check-zkgroup-params.py"
 # registration demanded a verification session this server never issues, and the chat said
 # "not ready (registration: UnknownError)" for every attempt
 run python3 "$HERE/check-registration-nosms.py"
+# every Signal URL in this build is the bridge, and it was handed Signal's own one-CA trust store:
+# every request died at the handshake with "Trust anchor for certification path not found"
+run python3 "$HERE/check-bridge-trust.py"
+# the other half of the same failure: the host the APK ships with answers HTTPS to a default trust
+# context. A box with no route to the internet says so and moves on.
+run python3 "$HERE/check-bridge-tls.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices

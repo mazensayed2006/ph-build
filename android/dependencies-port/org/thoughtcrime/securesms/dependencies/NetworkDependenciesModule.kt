@@ -33,7 +33,6 @@ import org.signal.network.api.RemoteConfigApi
 import org.signal.network.api.SvrBApi
 import org.signal.network.api.UsernameApi
 import org.signal.network.config.NetworkProxyState
-import org.signal.network.config.TrustStore
 import org.signal.network.rest.SignalRestClient
 import org.signal.network.service.ArchiveService
 import org.signal.network.service.CdnService
@@ -51,7 +50,6 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.messages.ConnectionCooldown
 import org.thoughtcrime.securesms.messages.IncomingMessageObserver
 import org.thoughtcrime.securesms.push.SignalServiceNetworkAccess
-import org.thoughtcrime.securesms.push.SignalServiceTrustStore
 import org.whispersystems.signalservice.api.SignalServiceAccountManager
 import org.whispersystems.signalservice.api.SignalServiceMessageReceiver
 import org.whispersystems.signalservice.api.SignalServiceMessageSender
@@ -274,8 +272,9 @@ class NetworkDependenciesModule(
     try {
       val baseClient = okHttpClient
       val sslContext = SSLContext.getInstance("TLS")
-      val trustStore: TrustStore = SignalServiceTrustStore(application)
-      val trustManagers = BlacklistingTrustManager.createFor(trustStore)
+      /* OURS: every request this client makes goes to the bridge, whose chain is public; Signal's
+         own store would refuse it at the handshake. The platform's anchors are the right ones. */
+      val trustManagers = BlacklistingTrustManager.createForDefaultTrustStore()
 
       sslContext.init(null, trustManagers, null)
 

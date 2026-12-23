@@ -6,6 +6,7 @@
 
 package org.whispersystems.signalservice.internal.util;
 
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.signal.core.util.CryptoUtil;
 import org.signal.core.util.Hex;
@@ -89,7 +90,17 @@ public class BlacklistingTrustManager implements X509TrustManager {
     }
   }
 
-  public static TrustManager[] createFor(TrustStore trustStore) {
+  /**
+   * OURS: a null trust store means the platform's own trust anchors. This app's only server is the
+   * bridge, whose certificate chains to a public CA; Signal's bundled store holds one anchor of its
+   * own, so a bridge request through it fails at the handshake with
+   * "Trust anchor for certification path not found" and never leaves the phone.
+   */
+  public static TrustManager[] createFor(@Nullable TrustStore trustStore) {
+    if (trustStore == null) {
+      return new TrustManager[] { createForDefaultTrustStore() };
+    }
+
     try {
       InputStream keyStoreInputStream = trustStore.getKeyStoreInputStream();
       KeyStore    keyStore            = KeyStore.getInstance("BKS");
