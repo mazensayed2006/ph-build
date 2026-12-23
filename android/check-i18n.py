@@ -249,7 +249,10 @@ def code_problems(allowed):
 
 def main():
     allowed = allow_list()
-    problems = android_problems(allowed) + web_problems(allowed) + worker_problems(allowed) + code_problems(allowed)
+    # the page is gone from the repository (the app is native), so there are no page strings to
+    # compare the Android and worker strings against. web_dict/web_problems/worker_problems stay
+    # for the record; what runs is the Android strings and the code that names them.
+    problems = android_problems(allowed) + code_problems(allowed)
 
     if problems:
         print("check-i18n: " + str(len(problems)) + " problem(s)")

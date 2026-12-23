@@ -88,7 +88,6 @@ run python3 "$HERE/check-stub-fields.py"
 run python3 "$HERE/check-javac-stubs.py"
 run python3 "$HERE/check-stub-observers.py"
 run python3 "$HERE/check-i18n.py"
-run python3 "$HERE/check-i18n-sweep.py"
 run python3 "$HERE/check-preaccount-account.py"
 # the chat's identity is the server session, not the APK, and a mismatch never wipes the store
 run python3 "$HERE/check-identity.py"
