@@ -111,10 +111,35 @@ sealed interface Identity {
   /** 401 `app_session_invalid`: no bearer, expired, signed out. The page's sign-in is the way back. */
   data object NoSession : Identity
 
-  /** Any other answer, or a transport failure. [code] is the contract's stable code, never a body. */
-  data class Failed(val code: String) : Identity
+  /**
+   * Any other answer, or a transport failure. [code] is the contract's stable code, never a body.
+   *
+   * [status] and [kind] are here because the two failures are not the same failure: a request that
+   * never reached the worker is the network, and asking again is the whole answer; a 4xx is the
+   * worker answering, and asking again produces the same sentence - it means the URL, the session or
+   * the proof is wrong. The screen says which one it is instead of calling both "cannot reach the
+   * server", which is how a clear 403 from the server was read as no connection at all.
+   */
+  data class Failed(
+    val code: String,
+    val status: Int = 0,
+    val kind: String = KIND_SERVER
+  ) : Identity {
+    /** transport, or a worker having a bad day: the same question may answer differently */
+    val retryable: Boolean
+      get() = kind == KIND_TRANSPORT || status >= 500
+  }
 
   companion object {
+    /** the request did not come back at all: no status, no body */
+    const val KIND_TRANSPORT = "transport"
+    /** the worker answered with a status this app has no branch for */
+    const val KIND_SERVER = "server"
+    /** a 200 this app could not read as an identity */
+    const val KIND_HTTP = "http"
+    /** a 404 for a number with no bridge account behind it */
+    const val CODE_BRIDGE_UNKNOWN = "bridge_account_unknown"
+
     const val LINK_ACTIVE = "active"
     const val LINK_REVOKED = "revoked"
     const val PEER_OK = "ok"
@@ -196,15 +221,25 @@ object BridgeIdentityClient {
   private fun url(baseUrl: String): String = baseUrl.trimEnd('/') + PATH
 
   private fun call(client: OkHttpClient, request: Request, what: String): Identity {
+    val url = request.url.toString()
     return try {
       client.newCall(request).execute().use { response ->
         val body = response.body?.string().orEmpty()
-        parse(response.code, body)
+        val answer = parse(response.code, body)
+        /* one line per answer: the endpoint, the status, and the stable code when there is one.
+           Never the token (it is a header and is not read back here) and never the body. */
+        val line = "identity " + what + " " + url + " -> " + response.code +
+          if (answer is Identity.Failed) " (" + answer.code + ")" else ""
+        if (answer is Identity.Failed && answer.retryable) Log.w(TAG, line) else Log.i(TAG, line)
+        answer
       }
     } catch (e: IOException) {
-      /* the reason is the whole message: a body or an id in it would be a body or an id in logcat */
-      Log.w(TAG, "The identity $what could not reach the worker", e)
-      Identity.Failed("transport")
+      /* the whole reason, and the endpoint it was for: an exception class with no URL is a guess
+         about which call failed. A body or an id would be a body or an id in logcat, so neither is
+         here. */
+      Log.w(TAG, "identity " + what + " " + url + " -> no answer (" +
+        e.javaClass.simpleName + ": " + e.message + ")")
+      Identity.Failed("transport", 0, Identity.KIND_TRANSPORT)
     }
   }
 
@@ -217,7 +252,7 @@ object BridgeIdentityClient {
   private fun parse(status: Int, body: String): Identity {
     if (status == 200) {
       val session = parseSession(body)
-      return if (session == null) Identity.Failed("bad_answer") else Identity.Linked(session)
+      return if (session == null) Identity.Failed("bad_answer", 200, Identity.KIND_HTTP) else Identity.Linked(session)
     }
 
     val code = code(body)
@@ -230,9 +265,13 @@ object BridgeIdentityClient {
          "nothing is linked": the page's chat takes the tap and the next launch asks again. */
       status == 404 && code == "phone_missing" -> Identity.NotLinked
 
-      /* the account exists and nothing links it: only its own password can prove it */
-      status == 403 && code == Identity.CODE_PASSWORD_REQUIRED &&
-        details(body) == Identity.DETAILS_PASSWORD_REQUIRED -> Identity.PasswordRequired
+      /* The account exists and nothing links it, or the proof it was given does not match: only
+         its own password can prove it. The worker's answer is a 403 with `identity_proof_invalid`
+         and NO `details` field (src/bridge.js identityLink: codeError(code, status, message)), so
+         asking for `details == "password_required"` here could never match and every one of these
+         landed on the "cannot reach the server" screen. The code is the contract; the details are
+         read when a worker sends them. */
+      status == 403 && code == Identity.CODE_PASSWORD_REQUIRED -> Identity.PasswordRequired
 
       /* the route is not on the worker yet - a deployment that has not happened. That is "nothing is
          linked", not an error: the chat falls back to the page exactly as it does before the first
@@ -244,10 +283,14 @@ object BridgeIdentityClient {
 
       /* a worker having a bad day is one answer, not a reason to ask again: the caller acts once and
          hands the chat to the page. Nothing in this file retries. */
-      status >= 500 -> Identity.Failed("server")
+      status >= 500 -> Identity.Failed("server", status)
 
-      code.isNotEmpty() -> Identity.Failed(code)
-      else -> Identity.Failed("http")
+      /* a number with no bridge account behind it is "nothing is linked", the same answer as an
+         unlinked account: the page's chat takes the tap and a pairing is what changes it */
+      status == 404 && code == Identity.CODE_BRIDGE_UNKNOWN -> Identity.NotLinked
+
+      code.isNotEmpty() -> Identity.Failed(code, status)
+      else -> Identity.Failed("http", status, Identity.KIND_HTTP)
     }
   }
 
@@ -256,7 +299,13 @@ object BridgeIdentityClient {
     return field(body, "code")
   }
 
-  /** The contract's `details` field (a short stable word, never a sentence), or "". */
+  /**
+   * The contract's `details` field (a short stable word, never a sentence), or "".
+   *
+   * Not used to decide `PasswordRequired` any more: the deployed worker does not send it, and a
+   * branch that needed it could never run. Kept because the field is part of the contract and a
+   * worker that starts sending it should be readable without a second parser.
+   */
   private fun details(body: String): String {
     return field(body, "details")
   }

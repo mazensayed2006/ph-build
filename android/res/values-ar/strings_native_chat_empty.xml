@@ -8,6 +8,13 @@
     <string name="native_chat_send_locked">الإرسال مقفول لحد ما الربط يتم</string>
     <string name="native_chat_unreachable_body">مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.</string>
     <string name="native_chat_retry">حاول تاني</string>
+    <!-- the worker answered and this app has no way on: the status and the code, not "no connection" -->
+    <string name="native_chat_refused_body">السيرفر رد بـ%1$s. ده رد، مش مشكلة اتصال: المحادثة دي مش هتفتح كده. محادثة الصفحة لسه شغالة.</string>
+    <string name="native_chat_open_page">افتح محادثة الصفحة</string>
+    <!-- 401 from the worker: the account's session is gone, not the connection -->
+    <string name="native_chat_session_ended_title">الجلسة انتهت</string>
+    <string name="native_chat_session_ended_body">السيرفر مش بيقبل الجلسة دي خلاص. سجّل الدخول تاني عشان تفتح المحادثة.</string>
+    <string name="native_chat_sign_in">سجّل الدخول</string>
     <string name="native_chat_send">إرسال</string>
     <string name="native_chat_settings">الإعدادات</string>
 </resources>

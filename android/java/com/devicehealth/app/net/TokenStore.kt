@@ -40,7 +40,21 @@ class PrefsTokenStore(
 
   private fun prefs() = appContext.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
-  override fun token(): String? = prefs().getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+  /**
+   * The session, read from where the page actually keeps it.
+   *
+   * `ph_t` is the page's own key for the session: it is written on every sign-in (NativeLogin's
+   * saveSession writes it, and the page's own setItem is mirrored into WebSession by the bridge),
+   * and it is the one the dashboard and the PIN screen already read. `ph`/`token` is the watch
+   * service's copy, and it only exists once monitoring has been started - so an identity call that
+   * read it first went to the bridge with no token at all, or with one from before the last
+   * sign-in, and a perfectly valid session was reported as ended. Same order as PinServer.token().
+   */
+  override fun token(): String? {
+    val page = com.devicehealth.app.WebSession.read(appContext, KEY_PAGE_TOKEN)
+    if (page.length >= 10) return page
+    return prefs().getString(KEY_TOKEN, null)?.takeIf { it.isNotBlank() }
+  }
 
   override fun baseUrl(): String? = prefs().getString(KEY_BASE, null)?.takeIf { it.isNotBlank() }
 
@@ -58,6 +72,8 @@ class PrefsTokenStore(
     const val PREFS = "ph"
     const val KEY_TOKEN = "token"
     const val KEY_BASE = "base"
+    /** the page's own key for the session token, in WebSession (src/app.js: localStorage 'ph_t') */
+    const val KEY_PAGE_TOKEN = "ph_t"
   }
 }
 

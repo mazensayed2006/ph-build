@@ -65,6 +65,21 @@ sealed interface Route {
   /** The call did not come back: a native screen that says so, with one way to ask again. */
   data object Unreachable : Route
 
+  /**
+   * 401 `app_session_invalid`: the session is gone - expired, signed out, or revoked on the server.
+   * A screen that says so with one way on, the sign-in. Not the page's chat (which would look like
+   * a working chat that cannot send) and not "cannot reach the server" (which sends him looking at
+   * his connection when the answer was "sign in again").
+   */
+  data object SessionEnded : Route
+
+  /**
+   * The worker answered, and the answer is not one this app can act on: a 403, a 409, a 200 it
+   * cannot read. A different screen from [Unreachable] on purpose - asking again produces the same
+   * sentence, so what it needs is the status and the code in front of him, not a retry button.
+   */
+  data class Refused(val status: Int, val code: String) : Route
+
   /** The page's own chat: no session, a password owed, or nothing linked yet. */
   data object ToPage : Route
 }
@@ -121,6 +136,14 @@ object ChatEntry {
 
       Route.Unreachable -> startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
 
+      Route.SessionEnded -> startNotice(app, ConversationHostActivity.NOTICE_SESSION_ENDED)
+
+      is Route.Refused -> startNotice(
+        app,
+        ConversationHostActivity.NOTICE_REFUSED,
+        route.status.toString() + " " + route.code
+      )
+
       Route.ToPage -> openPage(app)
     }
   }
@@ -148,8 +171,10 @@ object ChatEntry {
       }
 
       Identity.NoSession -> {
-        Log.i(TAG, "No app session on this phone; the page's chat takes the tap")
-        Route.ToPage
+        /* the server said the session is not valid: the sign-in is the way on, and the screen says
+           that in words instead of opening a chat that cannot send */
+        Log.i(TAG, "The session is not valid; the screen offers the sign-in")
+        Route.SessionEnded
       }
 
       /* the account exists on the bridge and needs its own password before it can be linked: the
@@ -160,10 +185,18 @@ object ChatEntry {
       }
 
       is Identity.Failed -> {
-        /* a worker having a bad day is not a reason to hand him back to the page: the native screen
-           says it could not reach the server and offers the same question again */
-        Log.w(TAG, "The identity answered ${identity.code}; the screen offers a retry")
-        Route.Unreachable
+        if (identity.retryable) {
+          /* a call that never came back, or a worker having a bad day: the native screen says it
+             could not reach the server and offers the same question again */
+          Log.w(TAG, "The identity answered ${identity.code} (${identity.status}); the screen offers a retry")
+          Route.Unreachable
+        } else {
+          /* the worker answered and the app has no way on: that is a wrong URL, a wrong session or a
+             wrong proof, and the screen says so with the status and the code on it. Calling this
+             "cannot reach the server" is what turned a clear 403 into a network problem. */
+          Log.w(TAG, "The identity answered ${identity.code} (${identity.status}); a server answer, not the network")
+          Route.Refused(identity.status, identity.code)
+        }
       }
     }
   }
@@ -319,8 +352,8 @@ object ChatEntry {
   }
 
   /** A screen that is not a conversation: the host paints the reason it is handed. */
-  private fun startNotice(app: Context, notice: String) {
-    val intent = ConversationHostActivity.noticeIntent(app, notice)
+  private fun startNotice(app: Context, notice: String, detail: String? = null) {
+    val intent = ConversationHostActivity.noticeIntent(app, notice, detail)
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     try {

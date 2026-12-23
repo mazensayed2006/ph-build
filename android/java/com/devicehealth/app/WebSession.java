@@ -13,7 +13,7 @@ import android.content.SharedPreferences;
  * pref(), src/app.js's one hook) and this holds the copy. Reads are synchronous, which is what a
  * switch on a settings screen needs, and the page is still the only thing that decides a value.
  */
-final class WebSession {
+public final class WebSession {
 
     private static final String PREFS = "ph_web";
 
@@ -23,7 +23,9 @@ final class WebSession {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    static String read(Context c, String key) {
+    /* public because the bridge's identity call needs the session too (net/TokenStore.kt): the same
+       token, read from the same place, not a second copy that can drift */
+    public static String read(Context c, String key) {
         if (c == null || key == null) return "";
         String v = prefs(c).getString(key, "");
         return v == null ? "" : v;

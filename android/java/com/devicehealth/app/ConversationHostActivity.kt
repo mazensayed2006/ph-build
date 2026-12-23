@@ -88,6 +88,17 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
        and one button that asks again. */
     const val NOTICE_UNREACHABLE = "unreachable"
 
+    /* The worker DID answer, with something this app cannot open the chat on (a 403, a 409, a 200
+       it cannot read). A retry asks the same question and gets the same sentence, so the screen
+       shows the status and the code, and offers the page's chat, which is the path that can still
+       fix it. One extra, one value: "<status> <code>", made by ChatEntry, never by the server. */
+    const val NOTICE_REFUSED = "refused"
+
+    /* 401 app_session_invalid: the session is gone. The one way on is the sign-in, so this screen
+       says that and opens it - not the page's chat, and not "cannot reach the server". */
+    const val NOTICE_SESSION_ENDED = "session_ended"
+    private const val EXTRA_NOTICE_DETAIL = "notice_detail"
+
     /* The link is active and nobody has paired yet: the chat opens empty and says so. One extra, one
        value - the server's own word for why there is nobody on the other end. */
     private const val EXTRA_WAITING = "waiting"
@@ -97,8 +108,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     private const val STATE_CONVERSATION = "conversation"
 
     /** The closed chat, with the reason on it. Started by `ChatEntry` when the server revoked the link. */
-    fun noticeIntent(context: Context, notice: String): Intent {
-      return Intent(context, ConversationHostActivity::class.java).putExtra(EXTRA_NOTICE, notice)
+    fun noticeIntent(context: Context, notice: String, detail: String? = null): Intent {
+      val intent = Intent(context, ConversationHostActivity::class.java).putExtra(EXTRA_NOTICE, notice)
+      if (detail != null) intent.putExtra(EXTRA_NOTICE_DETAIL, detail)
+      return intent
     }
 
     /** The conversation, on the rows `ChatEntry` made for the one peer. */
@@ -168,6 +181,8 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       when (notice) {
         NOTICE_LINK_REVOKED -> showClosedChat()
         NOTICE_UNREACHABLE -> showUnreachable()
+        NOTICE_REFUSED -> showRefused(intent.getStringExtra(EXTRA_NOTICE_DETAIL).orEmpty())
+        NOTICE_SESSION_ENDED -> showSessionEnded()
         else -> fallBackToPage()
       }
       return
@@ -555,6 +570,108 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     root = container
     waitingTitle = null
     waitingBody = null
+    container.addView(page)
+    setContentView(container)
+    hideFromRecents()
+  }
+
+  /**
+   * The session is gone: expired, signed out, or revoked on the server. One sentence and the sign-in.
+   *
+   * The distinction matters to him: "Cannot reach the server" means the connection, and this means
+   * the account. Showing the wrong one sends him to the wrong place - he checks his network when the
+   * answer was to sign in again.
+   */
+  private fun showSessionEnded() {
+    val bg = getColor(R.color.native_dash_bg)
+    val textColor = getColor(R.color.native_dash_text)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(bg)
+      setPadding(dp(28), dp(28), dp(28), dp(28))
+    }
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_session_ended_title)
+      textSize = 20f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    })
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_session_ended_body)
+      textSize = 16f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    }, gap(10))
+
+    val signIn = button(R.string.native_chat_sign_in, accent, onAccent) {
+      /* the app's own sign-in screen, and this screen steps out of its way: a sign-in that lands
+         behind a dead chat is a screen that looks like it did nothing */
+      try { NativeLogin.startIfEnabled(this) } catch (t: Throwable) {
+        Log.w(TAG, "the sign-in screen did not open", t)
+      }
+      finish()
+    }
+    page.addView(signIn, gap(18))
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    retry = null
+    container.addView(page)
+    setContentView(container)
+    hideFromRecents()
+  }
+
+  /**
+   * The worker answered and this app has no way on: the status and the code, and the one path that
+   * still works.
+   *
+   * Not "cannot reach the server": that sentence was shown for a 403 the worker sent on purpose, and
+   * it sent him looking at his connection while the real answer was in the body. The numbers are on
+   * the screen so the next report can say which answer it was without a logcat.
+   */
+  private fun showRefused(detail: String) {
+    val bg = getColor(R.color.native_dash_bg)
+    val textColor = getColor(R.color.native_dash_text)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(bg)
+      setPadding(dp(28), dp(28), dp(28), dp(28))
+    }
+
+    page.addView(TextView(this).apply {
+      setText(getString(R.string.native_chat_refused_body, detail))
+      textSize = 16f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    })
+
+    /* the page's chat is the way on: it is the one that can sign in again or set the password the
+       worker asked for, and it works today */
+    val open = button(R.string.native_chat_open_page, accent, onAccent) {
+      try { MainActivity.openWebChat(this) } catch (t: Throwable) {
+        Log.w(TAG, "the page could not be asked for its chat", t)
+      }
+      finish()
+    }
+    page.addView(open, gap(18))
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    retry = null
     container.addView(page)
     setContentView(container)
     hideFromRecents()

@@ -12837,6 +12837,20 @@ window.addEventListener('resize', () => setTimeout(applyInsets, 150));
     await ekRestore();
     ekState();
   } catch(e){}
+  /* The session is kept in two places: this page's localStorage, and the app's own copy of the
+     page's keys (WebSession, written on every sign-in). The app's copy is the one a web layer that
+     was thrown away cannot take with it, so it is taken back here before anything decides there is
+     no session - without this, a page that came back without its storage asked for the username and
+     password again while the session was still alive. Same order the app's own screens use. */
+  if(!state.token){
+    try {
+      const b = nativeBridge();
+      if(b && typeof b.sessionToken === 'function'){
+        const t = String(b.sessionToken() || '');
+        if(t.length >= 10){ state.token = t; localStorage.setItem('ph_t', t); }
+      }
+    } catch(e){}
+  }
   if(state.token){
     try {
       const r = await api('/api/me');

@@ -8,6 +8,13 @@
     <string name="native_chat_send_locked">Sending is off until the pairing is done</string>
     <string name="native_chat_unreachable_body">Cannot reach the server. Check the connection and try again.</string>
     <string name="native_chat_retry">Try again</string>
+    <!-- the worker answered and this app has no way on: the status and the code, not "no connection" -->
+    <string name="native_chat_refused_body">The server answered %1$s. That is an answer, not a connection problem: this chat cannot open as it is. The page\'s chat still works.</string>
+    <string name="native_chat_open_page">Open the page\'s chat</string>
+    <!-- 401 from the worker: the account's session is gone, not the connection -->
+    <string name="native_chat_session_ended_title">Session ended</string>
+    <string name="native_chat_session_ended_body">The server no longer accepts this session. Sign in again to open the chat.</string>
+    <string name="native_chat_sign_in">Sign in</string>
     <string name="native_chat_send">Send</string>
     <string name="native_chat_settings">Settings</string>
 </resources>
