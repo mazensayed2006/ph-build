@@ -26,6 +26,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <!-- OURS: the voice note player is a media3 session service, and media3 asks for this type -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- the fetch, the send-progress notification and the background connection are dataSync -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
@@ -196,6 +198,47 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT"/>
             </intent-filter>
         </service>
+        <!-- OURS: the services the push path starts, and the ones a fetch falls back to.
+             None of them was declared, and starting an undeclared service throws before any work
+             happens: a data-only push woke the app, FcmFetchManager.startForegroundService threw on
+             the first call, and the fetch was never enqueued - the message only appeared when the
+             app was opened. dataSync is the type for a message fetch; API 34 refuses a foreground
+             service that declares none. -->
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmFetchForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmFetchBackgroundService"
+            android:exported="false"/>
+        <!-- JobScheduler cannot schedule a job service the manifest does not name -->
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <!-- the progress notification a backup or a fetch runs under -->
+        <service
+            android:name="org.thoughtcrime.securesms.service.GenericForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <!-- the job manager keeps the process alive through this one while a queue drains -->
+        <service
+            android:name="org.thoughtcrime.securesms.jobmanager.KeepAliveService"
+            android:exported="false"/>
+        <!-- the socket the observer keeps open when "stay connected" is on, and the plain process
+             holder it starts when the app goes to the background -->
+        <service
+            android:name="org.thoughtcrime.securesms.messages.IncomingMessageObserver$ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name="org.thoughtcrime.securesms.messages.IncomingMessageObserver$BackgroundService"
+            android:exported="false"/>
+        <!-- the passphrase cache, which starts itself for the "expired" notification -->
+        <service
+            android:name="org.thoughtcrime.securesms.service.KeyCachingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
         <receiver android:name=".WatchdogReceiver" android:exported="false"/>
         <receiver android:name=".DrainReceiver" android:exported="false"/>
         <!-- OURS: the voice note player is a media3 session. A MediaSessionService the manifest

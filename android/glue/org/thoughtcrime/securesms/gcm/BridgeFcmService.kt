@@ -104,27 +104,46 @@ class BridgeFcmService : FirebaseMessagingService() {
     }.getOrNull()
 
     private fun reportToken(token: String, account: AccountValues) {
-      val aci = runCatching { account.aci }.getOrNull() ?: return
+      SignalExecutors.UNBOUNDED.execute {
+        val code = report(token, account)
+        if (code != 0) {
+          Log.i(TAG, "Token reported to the bridge: HTTP $code")
+        }
+      }
+    }
+
+    /**
+     * The bridge's token route, synchronously: the refresh job needs an answer to decide whether to
+     * retry. Returns the HTTP status, or 0 when the call could not be made at all (no account, no
+     * password, no network).
+     */
+    @JvmStatic
+    fun reportTokenNow(context: Context, token: String): Int {
+      if (token.isEmpty()) return 0
+      storeToken(context, token)
+      val account = registeredAccount() ?: return 0
+      return report(token, account)
+    }
+
+    private fun report(token: String, account: AccountValues): Int {
+      val aci = runCatching { account.aci }.getOrNull() ?: return 0
       val password = runCatching { account.servicePassword }.getOrNull()
-      if (password.isNullOrEmpty()) return
+      if (password.isNullOrEmpty()) return 0
 
       val url = BuildConfig.SIGNAL_URL.trimEnd('/') + "/v1/push/token"
       val body = JSONObject().put("token", token).toString().toRequestBody(JSON)
 
-      SignalExecutors.UNBOUNDED.execute {
-        try {
-          val request = Request.Builder()
-            .url(url)
-            .header("Authorization", Credentials.basic(aci.toString(), password))
-            .post(body)
-            .build()
+      return try {
+        val request = Request.Builder()
+          .url(url)
+          .header("Authorization", Credentials.basic(aci.toString(), password))
+          .post(body)
+          .build()
 
-          CLIENT.newCall(request).execute().use { response ->
-            Log.i(TAG, "Token reported to the bridge: HTTP ${response.code}")
-          }
-        } catch (e: Exception) {
-          Log.w(TAG, "Could not report the token to the bridge.", e)
-        }
+        CLIENT.newCall(request).execute().use { response -> response.code }
+      } catch (e: Exception) {
+        Log.w(TAG, "Could not report the token to the bridge.", e)
+        0
       }
     }
 

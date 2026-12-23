@@ -24,16 +24,15 @@ import com.google.android.gms.common.GoogleApiAvailability;
 
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
+import org.thoughtcrime.securesms.gcm.BridgeFcmService;
 import org.thoughtcrime.securesms.gcm.FcmUtil;
 import org.thoughtcrime.securesms.jobmanager.Job;
 import org.thoughtcrime.securesms.jobmanager.impl.NetworkConstraint;
 import org.thoughtcrime.securesms.keyvalue.SettingsValues.ForceWebsocketMode;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
 import org.thoughtcrime.securesms.messages.IncomingMessageObserver;
-import org.thoughtcrime.securesms.net.SignalNetwork;
 import org.thoughtcrime.securesms.transport.RetryLaterException;
 import org.signal.core.util.PlayServicesUtil;
-import org.whispersystems.signalservice.api.RequestResultUtil;
 import org.signal.network.exceptions.NonSuccessfulResponseCodeException;
 
 import java.io.IOException;
@@ -100,7 +99,13 @@ public class FcmRefreshJob extends BaseJob {
         Log.i(TAG, "Token didn't change.");
       }
 
-      RequestResultUtil.successOrThrowNoError(SignalNetwork.accountApi().setFcmToken(token.get()));
+      /* The bridge's own route, not the Signal one: `AccountApiV2.setFcmToken` goes through
+         `runWithChatConnection`, which this transport does not have, so it threw on every launch
+         and the token never reached the worker. A non-2xx is worth another try later. */
+      int code = BridgeFcmService.reportTokenNow(context, token.get());
+      if (code < 200 || code > 299) {
+        throw new RetryLaterException(new IOException("The bridge did not take the push token: HTTP " + code));
+      }
       SignalStore.account().setFcmToken(token.get());
 
       if (!SignalStore.account().isFcmEnabled()) {

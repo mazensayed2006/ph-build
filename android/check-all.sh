@@ -54,7 +54,7 @@ run python3 "$HERE/check-brand-urls.py"
 # a marker left in an xml or md file builds fine and ships
 run python3 "$HERE/check-conflict-markers.py"
 # an activity that exists and no <activity> names is a button that does nothing
-run python3 "$HERE/check-declared-activities.py"
+run python3 "$HERE/check-declared-components.py"
 # `by` needs an operator import whose name never appears in the file
 run python3 "$HERE/check-delegate-imports.py"
 # a colour written in code cannot follow their theme
