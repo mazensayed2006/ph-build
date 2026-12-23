@@ -44,6 +44,30 @@ final class RecoveryBlob {
         return t.substring(0, close) + (empty ? "" : ",") + "\"rec\":" + entry + "}";
     }
 
+    /** The raw text of a value: the inside of a string, or a number's digits. "" when absent. */
+    static String scalarIn(String json, String key) {
+        if (json == null || json.length() == 0) return "";
+        String needle = "\"" + key + "\"";
+        int from = 0;
+        while (true) {
+            int at = json.indexOf(needle, from);
+            if (at < 0) return "";
+            from = at + needle.length();
+            if (!isKeyPosition(json, at)) continue;
+            int colon = skipSpace(json, from);
+            if (colon >= json.length() || json.charAt(colon) != ':') continue;
+            int v = skipSpace(json, colon + 1);
+            if (v >= json.length()) return "";
+            if (json.charAt(v) == '"') {
+                int end = json.indexOf('"', v + 1);
+                return end < 0 ? "" : json.substring(v + 1, end);
+            }
+            int e = v;
+            while (e < json.length() && "-+.eE0123456789".indexOf(json.charAt(e)) >= 0) e++;
+            return json.substring(v, e);
+        }
+    }
+
     /** The raw text of a nested object value, or "" - `id.priv` is a JWK object, not a string. */
     static String objectIn(String json, String name) {
         if (json == null || json.length() == 0) return "";

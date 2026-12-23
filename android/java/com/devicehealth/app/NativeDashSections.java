@@ -1058,27 +1058,56 @@ final class NativeDashSections {
 
     /* the page makes the code and keeps it in its own storage; this screen shows that one rather
        than making a second, and when the page has none yet it says so in the page's own sentence */
+    /* the code lives in this phone's identity blob; when it is not there yet the phone with the
+       lower id makes it and the other one waits, so the sheet opens first and is filled in when the
+       answer comes back - a slow or dead network leaves the sheet readable, never a crash */
     private void showWords() {
-        String raw = NativeDash.words(host);
-        String[] words = raw == null ? new String[0] : raw.trim().split("\\s+");
-        if (words.length != 24 && words.length != 12) {
-            sheet(R.string.native_dash_recovery_title, note(R.string.native_dash_recovery_note)).show();
-            return;
-        }
+        java.util.List<String> have = Recovery.split(NativeDash.words(host));
+        boolean ready = have.size() == 24 || have.size() == 12;
+        final LinearLayout holder = new LinearLayout(host);
+        holder.setOrientation(LinearLayout.VERTICAL);
+        holder.addView(ready ? gridOf(have) : note(R.string.native_dash_recovery_note));
+        sheet(R.string.native_dash_recovery_title, holder).show();
+        if (ready) return;
+        new Thread(new Runnable() {
+            public void run() {
+                RecoverySync.Result r;
+                try {
+                    r = RecoverySync.ensure(host);
+                } catch (Throwable t) {
+                    r = RecoverySync.Result.failed();
+                }
+                final RecoverySync.Result result = r;
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        holder.removeAllViews();
+                        java.util.List<String> words = Recovery.split(result.words);
+                        if (words.size() == 24 || words.size() == 12) holder.addView(gridOf(words));
+                        else holder.addView(note(result.waiting
+                                ? R.string.native_dash_recovery_wait
+                                : R.string.native_dash_recovery_offline));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /** The 24 (or the older 12) words, two to a line. */
+    private View gridOf(java.util.List<String> words) {
         LinearLayout grid = new LinearLayout(host);
         grid.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < words.length; i += 2) {
+        for (int i = 0; i < words.size(); i += 2) {
             LinearLayout line = new LinearLayout(host);
             line.setOrientation(LinearLayout.HORIZONTAL);
-            line.addView(wordCell(i + 1, words[i]),
+            line.addView(wordCell(i + 1, words.get(i)),
                     new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (i + 1 < words.length) {
-                line.addView(wordCell(i + 2, words[i + 1]),
+            if (i + 1 < words.size()) {
+                line.addView(wordCell(i + 2, words.get(i + 1)),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             grid.addView(line);
         }
-        sheet(R.string.native_dash_recovery_title, grid).show();
+        return grid;
     }
 
     private View wordCell(int number, String word) {
