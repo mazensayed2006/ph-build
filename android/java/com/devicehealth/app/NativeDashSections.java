@@ -2,7 +2,11 @@ package com.devicehealth.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -125,11 +129,33 @@ final class NativeDashSections {
 
     private void build() {
         JSONObject me = full.optJSONObject("user");
-        /* the gate: the answer comes from the worker (/api/me -> user.isOwner), not from this phone,
-           so a screen that opens for the other account has no dashboard on it at all */
-        if (me == null || !me.optBoolean("isOwner")) return;
+        /* the gate: the answer comes from the worker (/api/me -> user.isOwner), not from this phone.
+           The sections below it are the owner's; an account that is not the owner gets the one thing
+           it needs here - the invite code that pairs it - and no owner row at all (225083161). */
+        if (me == null) return;
         hasPin = full.optBoolean("hasPin");
         if (column == null) return;
+
+        if (!me.optBoolean("isOwner")) {
+            boolean linked = full.optBoolean("paired", full.optJSONObject("peer") != null);
+            column.addView(section(R.string.native_inv_pairing), gap(4));
+            if (linked) {
+                TextView linkedValue = value();
+                linkedValue.setText(R.string.native_inv_paired_value);
+                column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_inv_paired_row,
+                        linkedValue, null, 0), gap(10));
+            } else {
+                column.addView(actionRow(R.drawable.symbol_link_24, R.string.native_inv_enter, false,
+                        new View.OnClickListener() {
+                            public void onClick(View v) { enterCode(); }
+                        }, 0), gap(10));
+            }
+            return;
+        }
+
+        /* paired comes from the worker, not from the peer object: the owner is shown a peer row even
+           when nothing is paired, and only this flag says whether a code would be accepted */
+        boolean paired = full.optBoolean("paired", full.optJSONObject("peer") != null);
 
         /* 1. my account - the four rows the account itself is edited through */
         column.addView(section(R.string.native_dash_my_account), gap(4));
@@ -172,29 +198,38 @@ final class NativeDashSections {
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
 
-        peerUserValue = value();
-        peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
-        peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
-        column.addView(valueRow(R.drawable.symbol_at_24, R.string.native_dash_peer_username,
-                peerUserValue, new View.OnClickListener() {
-                    public void onClick(View v) { editPeerUsername(); }
-                }, 0), gap(10));
+        if (paired) {
+            peerUserValue = value();
+            peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+            peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
+            column.addView(valueRow(R.drawable.symbol_at_24, R.string.native_dash_peer_username,
+                    peerUserValue, new View.OnClickListener() {
+                        public void onClick(View v) { editPeerUsername(); }
+                    }, 0), gap(10));
 
-        TextView pw = value();
-        pw.setText(R.string.native_dash_peer_password_value);
-        column.addView(valueRow(R.drawable.symbol_lock_24, R.string.native_dash_peer_password,
-                pw, new View.OnClickListener() {
-                    public void onClick(View v) { editPeerPassword(); }
-                }, 0), gap(10));
+            TextView pw = value();
+            pw.setText(R.string.native_dash_peer_password_value);
+            column.addView(valueRow(R.drawable.symbol_lock_24, R.string.native_dash_peer_password,
+                    pw, new View.OnClickListener() {
+                        public void onClick(View v) { editPeerPassword(); }
+                    }, 0), gap(10));
 
-        column.addView(actionRow(R.drawable.symbol_refresh_24, R.string.native_dash_reprovision,
-                false, new View.OnClickListener() {
-                    public void onClick(View v) { provision(); }
-                }, R.string.native_dash_info_reprovision), gap(10));
-        column.addView(actionRow(R.drawable.symbol_device_phone_24, R.string.native_dash_revoke,
-                true, new View.OnClickListener() {
-                    public void onClick(View v) { askRevoke(); }
-                }, R.string.native_dash_info_revoke), gap(10));
+            column.addView(actionRow(R.drawable.symbol_refresh_24, R.string.native_dash_reprovision,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { provision(); }
+                    }, R.string.native_dash_info_reprovision), gap(10));
+            column.addView(actionRow(R.drawable.symbol_device_phone_24, R.string.native_dash_revoke,
+                    true, new View.OnClickListener() {
+                        public void onClick(View v) { askRevoke(); }
+                    }, R.string.native_dash_info_revoke), gap(10));
+        } else {
+            /* nothing is paired yet: the row that makes the pairing, and no row that needs one.
+               No little i: the row says what it does (his decision, 225083161) */
+            column.addView(actionRow(R.drawable.symbol_link_24, R.string.native_inv_invite, false,
+                    new View.OnClickListener() {
+                        public void onClick(View v) { invite(); }
+                    }, 0), gap(10));
+        }
 
         /* 3. recovery: the passkey and the words */
         column.addView(section(R.string.native_dash_recovery), gap(24));
@@ -861,6 +896,150 @@ final class NativeDashSections {
         }).start();
     }
 
+    /* ---------- the invite code ---------- */
+
+    /* The owner's code: eight characters, an hour, once (docs/bridge-identity-contract.md §9). A
+       second invite retires the first, so the only code that works is the one on this screen. The
+       code is shown, copied and shared; nothing about it is stored on this phone. */
+    private void invite() {
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeDash.invite(token);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (r.kind != NativeProfile.OK || r.json == null) { toastText(inviteMessage(r)); return; }
+                        String code = r.json.optString("code", "");
+                        if (code.length() == 0) { toastText(inviteMessage(r)); return; }
+                        long until = r.json.optLong("expiresAt", System.currentTimeMillis() + 3600000L);
+                        SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
+                        showInvite(code, host.getString(R.string.native_inv_note, f.format(new Date(until))));
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private void showInvite(final String code, String noteText) {
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(20);
+        box.setPadding(pad, dp(8), pad, dp(4));
+        TextView value = new TextView(host);
+        value.setText(code);
+        value.setTextSize(30);
+        value.setTextAppearance(R.style.NativeInviteCode);
+        value.setTextColor(c.accent);
+        value.setGravity(Gravity.CENTER);
+        value.setLetterSpacing(0.18f);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        value.setPadding(0, dp(10), 0, dp(10));
+        TextView n = new TextView(host);
+        n.setText(noteText);
+        n.setTextSize(13);
+        n.setTextColor(c.sub);
+        n.setGravity(Gravity.CENTER);
+        box.addView(value);
+        box.addView(n);
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.native_inv_title)
+                .setView(box)
+                .setPositiveButton(R.string.native_inv_copy, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { copy(code); }
+                })
+                .setNeutralButton(R.string.native_inv_share, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { share(code); }
+                })
+                .setNegativeButton(R.string.native_inv_close, null)
+                .show();
+    }
+
+    private void copy(String code) {
+        try {
+            ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("invite", code));
+            toast(R.string.native_inv_copied);
+        } catch (Exception e) {
+            android.util.Log.w("NativeDash", "the code could not be copied", e);
+        }
+    }
+
+    private void share(String code) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_TEXT, host.getString(R.string.native_inv_share_text, code));
+            host.startActivity(Intent.createChooser(send, host.getString(R.string.native_inv_share)));
+        } catch (Exception e) {
+            android.util.Log.w("NativeDash", "no app took the share", e);
+        }
+    }
+
+    /* The invited side: one field, eight characters, and a sentence per answer the worker gives. */
+    private void enterCode() {
+        form(R.string.native_inv_enter_title, R.string.native_inv_join, new Field[]{
+                new Field(R.string.native_inv_code_label, "", false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                final String code = normalizeCode(in[0].getText().toString());
+                if (code.length() != 8) { fail(err, host.getString(R.string.native_inv_code_short)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeDash.accept(token, code);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    d.dismiss();
+                                    toast(R.string.native_inv_ok);
+                                    if (reload != null) reload.run();
+                                    return;
+                                }
+                                int known = acceptError(r);
+                                fail(err, known != 0 ? host.getString(known) : message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* the server takes small letters, spaces and dashes; the field and this screen show eight
+       capitals from the alphabet the codes are made of */
+    private static String normalizeCode(String raw) {
+        if (raw == null) return "";
+        StringBuilder out = new StringBuilder(8);
+        for (int i = 0; i < raw.length() && out.length() < 8; i++) {
+            char ch = Character.toUpperCase(raw.charAt(i));
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= '2' && ch <= '9')) out.append(ch);
+        }
+        return out.toString();
+    }
+
+    /* one sentence per answer: wrong, used, expired, already paired, your own, owner only - and a
+       quiet one for a worker that does not have the route yet */
+    private int acceptError(NativeProfile.Result r) {
+        String code = r == null || r.json == null ? "" : r.json.optString("code", "");
+        if ("invalid_code".equals(code)) return R.string.native_inv_err_invalid;
+        if ("code_used".equals(code)) return R.string.native_inv_err_used;
+        if ("code_expired".equals(code)) return R.string.native_inv_err_expired;
+        if ("already_paired".equals(code)) return R.string.native_inv_err_paired;
+        if ("self_invite".equals(code)) return R.string.native_inv_err_self;
+        if ("owner_only".equals(code)) return R.string.native_inv_err_owner;
+        if (r != null && r.message != null && r.message.startsWith("HTTP 404")) return R.string.native_inv_unavailable;
+        return 0;
+    }
+
+    /* the invite's own words: the same mapping, without the session ending it would hide */
+    private String inviteMessage(NativeProfile.Result r) {
+        String code = r == null || r.json == null ? "" : r.json.optString("code", "");
+        if ("already_paired".equals(code)) return host.getString(R.string.native_inv_err_paired);
+        if ("owner_only".equals(code)) return host.getString(R.string.native_inv_err_owner);
+        if (r != null && r.message != null && r.message.startsWith("HTTP 404")) return host.getString(R.string.native_inv_unavailable);
+        return message(r);
+    }
+
     /* ---------- the recovery code ---------- */
 
     /* the page makes the code and keeps it in its own storage; this screen shows that one rather
@@ -979,6 +1158,10 @@ final class NativeDashSections {
     }
 
     private void form(int titleRes, Field[] fields, final Submit submit) {
+        form(titleRes, R.string.native_profile_save, fields, submit);
+    }
+
+    private void form(int titleRes, int positiveRes, Field[] fields, final Submit submit) {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1022,7 +1205,7 @@ final class NativeDashSections {
         final AlertDialog d = new AlertDialog.Builder(host)
                 .setTitle(titleRes)
                 .setView(sc)
-                .setPositiveButton(R.string.native_profile_save, null)
+                .setPositiveButton(positiveRes, null)
                 .setNegativeButton(R.string.native_dash_cancel, null)
                 .create();
         d.setOnShowListener(new DialogInterface.OnShowListener() {

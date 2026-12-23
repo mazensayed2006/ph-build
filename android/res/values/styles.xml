@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- OURS: the invite code's own line - monospaced and bold, the way the code the owner reads out
+         is drawn. It is a style, not a Typeface call, so the screens do not spell a typeface out. -->
+    <style name="NativeInviteCode" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>

@@ -45,6 +45,7 @@ public class NativeSettingsActivity extends Activity {
     private TextView serviceValue;
     private TextView pinValue;
     private LinearLayout ownerRow;
+    private LinearLayout pairRow;
     private LinearLayout fixBox;
     private TextView fixTitle;
     private TextView fixWhy;
@@ -174,6 +175,17 @@ public class NativeSettingsActivity extends Activity {
             public void onClick(View v) { NativeDash.startIfEnabled(NativeSettingsActivity.this); }
         });
         card.addView(ownerRow, rowGap(0));
+
+        /* the invited side: the same screen, under the name that fits an account that is not the
+           owner. One of the two rows is drawn, never both - and the screen itself decides what an
+           account may see once it is open (225083161). */
+        pairRow = valueRow(getString(R.string.native_settings_pair),
+                getString(R.string.native_settings_pair_sub), new TextView(this));
+        pairRow.setVisibility(View.GONE);
+        pairRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { NativeDash.startIfEnabled(NativeSettingsActivity.this); }
+        });
+        card.addView(pairRow, rowGap(0));
 
         /* the row that only appears when the monitoring service needs something */
         fixBox = new LinearLayout(this);
@@ -384,6 +396,7 @@ public class NativeSettingsActivity extends Activity {
                         boolean owner = r != null && r.kind == NativeProfile.OK
                                 && user != null && user.optBoolean("isOwner");
                         ownerRow.setVisibility(owner ? View.VISIBLE : View.GONE);
+                        if (pairRow != null) pairRow.setVisibility(owner ? View.GONE : View.VISIBLE);
                     }
                 });
             }

@@ -970,13 +970,17 @@ function ensureSchema(env){
     'CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = \'active\'',
     'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
     'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)',
-    /* the number a bridge account is created on (docs/bridge-identity-contract.md §3.1). Nullable:
-       an account that never sets it simply cannot create a bridge account, and says so with
-       phone_missing instead of guessing a number. */
-    'ALTER TABLE users ADD COLUMN phone TEXT'
+    /* the number a bridge account is created on. Kept for a deployment that wants numbers; the
+       identity path does not read it (docs/bridge-identity-contract.md §3.1). */
+    'ALTER TABLE users ADD COLUMN phone TEXT',
+    /* pairing by invite code (docs/bridge-identity-contract.md §9): one row per code, one use,
+       an hour, and no phone number anywhere. The row is kept after use so a second try can be
+       told "used" instead of "invalid". */
+    'CREATE TABLE IF NOT EXISTS peer_invites (code TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, used_by INTEGER)',
+    'CREATE INDEX IF NOT EXISTS idx_invite_owner ON peer_invites (owner_id, used_at)'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '16') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '17') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -985,7 +989,7 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '16'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '17'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1378,6 +1382,8 @@ async function phKvDel(env, key){ try { await env.MEDIA.delete(key); } catch(e){
 
 const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
 const PROV_TTL = 60 * 60 * 1000;
+/* a pairing code lives as long as a provision code: an hour, once (docs/bridge-identity-contract.md §9) */
+const INVITE_TTL = 60 * 60 * 1000;
 const PROV_LEN = 8;
 
 function provCode(){
@@ -1717,15 +1723,18 @@ async function api(req, env, url, ctx){
     /* the owner's own screen shows the other account even before a pairing exists - the same rule
        the dashboard routes follow. Anyone else only ever sees a real pairing. */
     const peer = await peerRowAdmin(env, me, 'id, username, display_name, avatar_key');
-    const mineRow = await db(env).prepare('SELECT avatar_key FROM users WHERE id = ?').bind(me.id).first();
+    const mineRow = await db(env).prepare('SELECT avatar_key, peer_id FROM users WHERE id = ?').bind(me.id).first();
     const pinRow = await db(env).prepare('SELECT pin_hash FROM users WHERE id = ?').bind(me.id).first();
     const phoneRow = await db(env).prepare('SELECT phone FROM users WHERE id = ?').bind(me.id).first();
     return j({user: {id: me.id, username: me.username, displayName: me.displayName, isOwner: await isOwner(env, me)},
       hasPin: !!(pinRow && pinRow.pin_hash),
       avatar: (mineRow && mineRow.avatar_key) || null,
-      /* the number a bridge account would be created on (docs/bridge-identity-contract.md §3.1):
-         null until the phone sets it, and never derived from anything else */
+      /* the number a bridge account would be created on: null until the phone sets it, and never
+         derived from anything else. The identity path does not read it (contract §3.1). */
       phone: (phoneRow && phoneRow.phone) || null,
+      /* whether this account is paired. `peer` below is the owner dashboard's view and names the
+         other account even when nothing is paired, so a client that needs the truth reads this. */
+      paired: !!(mineRow && Number(mineRow.peer_id || 0)),
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
   }
 
@@ -1938,6 +1947,68 @@ async function api(req, env, url, ctx){
       }
     } catch(e){}
     return j({ok: true, owner: {id: mine.id, username: mine.username}, peer: {id: other.id, username: other.username}});
+  }
+
+  /* ---------- pairing by invite code (docs/bridge-identity-contract.md §9) ----------
+     The owner is the one account that may invite. The code carries a pairing, never an ownership:
+     it is the same users.peer_id write the pair route makes, reached without a username and
+     without a phone number, once, inside an hour. */
+  if(p === '/api/peer/invite' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
+    if(!(await isOwner(env, me))) return j({error: 'owner only', code: 'owner_only'}, 403);
+    const mine = await db(env).prepare('SELECT id, peer_id FROM users WHERE id = ?').bind(me.id).first();
+    if(mine && Number(mine.peer_id || 0)) return j({error: 'this account is already paired', code: 'already_paired'}, 409);
+    /* a code is cheap to make and worth guessing at, so the maker is metered too */
+    if(!qTry('invite:' + me.id, 10, 10 * 60 * 1000)) return j({error: 'slow down', code: 'rate_limited'}, 429);
+    /* one live code per owner: issuing a new one retires the old, so a leaked old code cannot
+       outlive the one the owner is reading out loud */
+    await db(env).prepare('DELETE FROM peer_invites WHERE owner_id = ? AND used_at IS NULL').bind(me.id).run();
+    const exp = Date.now() + INVITE_TTL;
+    let code = '';
+    for(let i = 0; i < 5; i++){
+      code = provCode();
+      try {
+        await db(env).prepare('INSERT INTO peer_invites (code, owner_id, created_at, expires_at) VALUES (?,?,?,?)')
+          .bind(code, me.id, Date.now(), exp).run();
+        return j({code: code, expiresAt: exp, expiresInSec: Math.floor(INVITE_TTL / 1000)});
+      } catch(e){ code = ''; }   /* a collision on 8 characters: draw again */
+    }
+    return j({error: 'could not make a code, try again', code: 'server_error'}, 500);
+  }
+
+  if(p === '/api/peer/accept' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
+    if(!qTry('accept:' + me.id, 20, 10 * 60 * 1000)) return j({error: 'slow down', code: 'rate_limited'}, 429);
+    const b = await req.json().catch(() => ({}));
+    const code = provNorm(b && b.code);
+    if(code.length !== PROV_LEN) return j({error: 'invalid code', code: 'invalid_code'}, 404);
+    const self = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(me.id).first();
+    if(!self) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
+    if(Number(self.peer_id || 0)) return j({error: 'this account is already paired', code: 'already_paired'}, 409);
+
+    const inv = await db(env).prepare('SELECT code, owner_id, expires_at, used_at, used_by FROM peer_invites WHERE code = ?').bind(code).first();
+    if(!inv) return j({error: 'invalid code', code: 'invalid_code'}, 404);
+    if(inv.used_at) return j({error: 'this code was already used', code: 'code_used'}, 409);
+    if(Number(inv.expires_at) < Date.now()) return j({error: 'this code has expired', code: 'code_expired'}, 410);
+    const ownerId = Number(inv.owner_id);
+    if(ownerId === Number(me.id)) return j({error: 'that is your own code', code: 'self_invite'}, 400);
+    const owner = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(ownerId).first();
+    if(!owner) return j({error: 'invalid code', code: 'invalid_code'}, 404);
+    if(Number(owner.peer_id || 0)) return j({error: 'the inviter is already paired', code: 'already_paired'}, 409);
+
+    /* one use, decided by the write: only one request can take the row */
+    const at = Date.now();
+    const claim = await db(env).prepare('UPDATE peer_invites SET used_at = ?, used_by = ? WHERE code = ? AND used_at IS NULL AND expires_at > ?')
+      .bind(at, me.id, code, at).run();
+    const took = Number(claim && claim.meta && claim.meta.changes) || 0;
+    if(took !== 1) return j({error: 'this code was already used', code: 'code_used'}, 409);
+
+    await db(env).prepare('UPDATE users SET peer_id = ? WHERE id = ?').bind(ownerId, me.id).run();
+    await db(env).prepare('UPDATE users SET peer_id = ? WHERE id = ?').bind(me.id, ownerId).run();
+    /* the pairing is the whole write: the invitee's device is not touched, their session is not
+       dropped, and needs_provision is left exactly as it was. A code pairs; it does not hold. */
+    try { console.log('pair: via-invite owner=' + ownerId + ' peer=' + Number(me.id)); } catch(e){}
+    return j({ok: true, peer: {id: ownerId, username: owner.username}, pairedAt: at});
   }
 
   if(p === '/api/manage/peer/provision' && m === 'POST'){

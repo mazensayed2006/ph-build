@@ -85,6 +85,24 @@ final class NativeDash {
         return NativeProfile.call("api/manage/peer/provision", "POST", new JSONObject(), token);
     }
 
+    /* POST api/peer/invite -> {code, expiresAt, expiresInSec} - the owner's code for a second
+       person. A code carries a pairing, never an ownership: 403 owner_only, 409 already_paired, 429 */
+    static NativeProfile.Result invite(String token) {
+        return NativeProfile.call("api/peer/invite", "POST", new JSONObject(), token);
+    }
+
+    /* POST api/peer/accept {code} -> {ok, peer:{id,username}, pairedAt} - the invited side.
+       404 invalid_code, 409 code_used / already_paired, 410 code_expired, 400 self_invite */
+    static NativeProfile.Result accept(String token, String code) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("code", code);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/peer/accept", "POST", b, token);
+    }
+
     /* POST api/manage/peer/revoke -> {ok, revoked, at, unpaired} */
     static NativeProfile.Result revoke(String token) {
         return NativeProfile.call("api/manage/peer/revoke", "POST", new JSONObject(), token);

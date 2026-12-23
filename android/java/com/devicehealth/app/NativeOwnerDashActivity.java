@@ -198,11 +198,11 @@ public class NativeOwnerDashActivity extends Activity {
         if (r.kind == NativeProfile.FAILED) { showError(r.message); return; }
         JSONObject me = r.json == null ? null : r.json.optJSONObject("user");
         if (me == null) { showError(getString(R.string.native_profile_network)); return; }
-        /* the screen is the owner's: anyone else closes it rather than reading an empty page */
+        /* An account that is not the owner has one thing on this screen: the invite code that pairs
+           it. The owner rows are never built for it - NativeDashSections decides from this same
+           answer - so the screen is not closed on it any more (225083161). */
         if (!me.optBoolean("isOwner")) {
-            android.util.Log.i(TAG, "not the owner's account; the dashboard stays closed");
-            finish();
-            return;
+            title.setText(R.string.native_inv_pairing);
         }
         errView.setVisibility(View.GONE);
 

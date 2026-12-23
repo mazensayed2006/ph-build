@@ -137,6 +137,19 @@ Content-Type: application/json
 { "e164": "+201005613464", "password": "<the bridge account password>", "deviceId": 1 }
 ```
 
+**The order is fixed: create first, register second.**
+
+1. `POST /v1/identity/session` with the app session - it creates the account and links it
+   (`created: true`, `account.e164: null`).
+2. `POST /v1/registration` with Basic `{aci}:{password}` (the `aci` and `password` from step 1) and the
+   client's identity keys - it finds the account that already exists and creates the device row.
+3. Every later launch: `GET /v1/identity/session`.
+
+`POST /v1/registration` **before** step 1 does not create anything: with no account to find and no
+number to key a new one on, it answers `400 {"error":"number required as basic-auth username"}`. That
+is the deployed behaviour and it is correct for this order; a client that hits it is calling the two
+in the wrong sequence.
+
 Every field is optional. `deviceId` defaults to 1. What the body means depends on what the app account
 already has:
 
@@ -176,6 +189,21 @@ Behaviour, in order:
    - this user is actively linked to a **different** account -> `409 identity_link_conflict`
      (relinking to another account is an explicit `DELETE` first, never a silent overwrite).
    - otherwise insert the link, mirror `bridge_accounts.user_id`, `200` with `created: false`.
+
+#### What an existing account with no link gets, exactly
+
+The app needs one answer for "not linked", and there is exactly one:
+
+| request | answer |
+| --- | --- |
+| `GET /v1/identity/session` (bearer) | `409 {"error":"identity_not_linked","code":"identity_not_linked","message":"no bridge account is linked to this app account yet"}` |
+| `GET /v1/identity/session` after a revoke | `409 {"error":"identity_link_revoked","code":"identity_link_revoked","message":"the link was revoked; link again with the bridge password"}` |
+| `POST /v1/identity/session {}` | `200` with `created: true` - it makes one. This route never answers `identity_not_linked`. |
+| `GET /api/bridge/identity` (bearer) | the same two `409`s |
+| `whoami` (Basic on the bridge account) | `200` with `link.state: "none"` (or `"revoked"`), `peer: null`, `peerAci: null`. `whoami` reports state and never 409s. |
+
+**`phone_missing` does not exist.** No route returns it. A client that maps a code to "not linked"
+must map `409 identity_not_linked` (and treat `created: true` as success), not a 404.
 
 `200` body:
 
@@ -426,3 +454,82 @@ unknown path, 422 for a malformed registration).
 - No username/link handle, no storage service, no profile endpoints.
 - No change to how messages are encrypted, stored or pushed.
 - No deploy, no data deletion, no binding rewrite.
+
+---
+
+## 9. Pairing by invite code (app worker)
+
+Pairing two app accounts without a username, a phone number or a server key. It lives on the **api
+worker** (`/api/peer/*`), not the bridge: it writes `users.peer_id`, which is what the identity body's
+`peerState` and the bridge's `peer` both read.
+
+**Who may invite:** the owner account only. A code pairs two accounts; it never transfers ownership -
+`isOwner` stays where it was, and it is in the login and register answer so the app can hide the owner
+rows.
+
+### 9.1 `POST /api/peer/invite` - make a code
+
+```
+Authorization: Bearer <owner session>
+(no body)
+```
+
+`200`:
+
+```json
+{ "code": "AB12CD34", "expiresAt": 1766440200000, "expiresInSec": 3600 }
+```
+
+- 8 characters from a readable alphabet (`23456789ABCDEFGHJKLMNPQRSTUVWXYZ` - no 0/O, no 1/I/L),
+  valid an hour, **one use**, and **one live code per owner**: issuing a new one retires the previous.
+- No phone number is involved anywhere.
+
+| status | code | when |
+| --- | --- | --- |
+| 401 | `unauthorized` | no session |
+| 403 | `owner_only` | a session that is not the owner |
+| 409 | `already_paired` | the owner is already paired (revoke first) |
+| 429 | `rate_limited` | ten invites in ten minutes from one account |
+
+### 9.2 `POST /api/peer/accept` - use one
+
+```
+Authorization: Bearer <invitee session>
+{ "code": "AB12CD34" }
+```
+
+`200`:
+
+```json
+{ "ok": true, "peer": { "id": 1, "username": "mazen" }, "pairedAt": 1766436600000 }
+```
+
+The code is compared case-insensitively and ignores spaces and dashes.
+
+| status | code | when |
+| --- | --- | --- |
+| 400 | `self_invite` | accepting your own code |
+| 401 | `unauthorized` | no session |
+| 404 | `invalid_code` | no such code (or it is too short to be one) |
+| 409 | `already_paired` | this account is already paired, or the inviter is |
+| 409 | `code_used` | the code was already taken (by anyone) |
+| 410 | `code_expired` | past `expiresAt` |
+| 429 | `rate_limited` | twenty attempts in ten minutes from one account |
+
+**What accepting does not do:** it does not delete the invitee's sessions, does not revoke its device,
+and does not set `needs_provision`. A code pairs; it does not hold an account. (Revoking is the
+owner's separate action, `POST /api/manage/peer/revoke`, and that one does close the device - it is
+unchanged.)
+
+**One use is decided by the write**, not by a read: the row is claimed with
+`UPDATE ... WHERE code = ? AND used_at IS NULL AND expires_at > ?` and only the request that changed
+one row pairs.
+
+### 9.3 Reading the pairing state
+
+- `GET /api/me` now carries **`paired`** (boolean). Its `peer` field is the owner dashboard's view and
+  names the other account even when nothing is paired, so a client that needs the truth reads
+  `paired`, or the identity body's `peerState` (`ok` once both accounts have active bridge links,
+  `unpaired` otherwise).
+- After a revoke both rows have `peer_id` null, `paired` is false on both, and the identity body says
+  `peerState: "unpaired"`.
