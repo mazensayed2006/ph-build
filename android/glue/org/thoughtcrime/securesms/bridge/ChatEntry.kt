@@ -418,7 +418,8 @@ object ChatEntry {
   /** The page's own chat, the one that works today, whenever the native one must not open. */
   private fun openPage(app: Context) {
     try {
-      MainActivity.openWebChat(app)
+      /* there is no page to hand this to any more: the closed chat with its reason is the answer */
+      startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
     } catch (t: Throwable) {
       Log.w(TAG, "the page did not take the chat either", t)
     }

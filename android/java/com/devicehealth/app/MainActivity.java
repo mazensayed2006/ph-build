@@ -596,17 +596,13 @@ public class MainActivity extends Activity {
         if (req == NativeHealth.REQ_HEALTH) {
             healthOpen = false;
             if (res == NativeHealth.RESULT_HIDDEN) {
-                if (NativeDoor.ENABLED) {
-                    /* the native door: the same lock screen, and what it opens is the native
-                       conversation. The page is not touched on the way, so nothing can put its
-                       own chat in front of this one. */
-                    PinActivity.gateForChat(MainActivity.this);
-                } else {
-                    /* the page's own gate in front of the chat: /api/me, the PIN, then the chat host */
-                    askPage("window.__phHiddenEntry && window.__phHiddenEntry();");
-                }
+                /* the native door, always: the same lock screen, and what it opens is the native
+                   conversation. There is no page branch left to fall into. */
+                PinActivity.gateForChat(MainActivity.this);
             } else if (res == NativeHealth.RESULT_SETTINGS) {
-                askPage("window.__phOpenSettings && window.__phOpenSettings();");
+                /* the settings screen is native too: a tap that has nowhere native to go says
+                   nothing rather than handing the user to the page */
+                NativeSettings.startIfEnabled(MainActivity.this);
             } else if (res == NativeHealth.RESULT_BACK) {
                 /* back on the health screen leaves the app, exactly as the page's own back does */
                 leaveApp();
