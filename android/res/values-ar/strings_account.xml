@@ -8,7 +8,6 @@
     <string name="native_account_edit_photo">تعديل الصورة</string>
     <string name="native_account_set_avatar">تعيين الصورة</string>
     <string name="native_account_profile_footer">ملفك الشخصي والتغييرات عليه ستكون مرئية للأشخاص الذين تراسلهم وجهات الاتصال والمجموعات.</string>
-    <string name="native_account_username_footer">يمكن للناس مراسلتك باستخدام اسم مستخدم اختياري بدلًا من رقم الهاتف.</string>
     <string name="native_account_current_password">كلمة المرور الحالية</string>
     <string name="native_account_new_password">كلمة المرور الجديدة</string>
     <string name="native_account_saved">تم الحفظ</string>

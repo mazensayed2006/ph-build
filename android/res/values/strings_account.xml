@@ -9,7 +9,6 @@
     <string name="native_account_edit_photo">Edit photo</string>
     <string name="native_account_set_avatar">Set avatar</string>
     <string name="native_account_profile_footer">Your profile and changes to it will be visible to people you message, contacts, and groups.</string>
-    <string name="native_account_username_footer">People can message you using an optional username instead of a phone number.</string>
     <string name="native_account_current_password">Current password</string>
     <string name="native_account_new_password">New password</string>
     <string name="native_account_saved">Saved</string>
