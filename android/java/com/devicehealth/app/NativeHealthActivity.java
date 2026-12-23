@@ -2,6 +2,7 @@ package com.devicehealth.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -97,6 +98,19 @@ public class NativeHealthActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Recents.on(this);
+
+        /* THE CRASH SCREEN, on the next launch. This was MainActivity's line, and MainActivity is
+           gone: a crash is still written by Crash.install in PhoneHealthApp, and this screen is now
+           the only one every cold start passes through, so this is where the record is read and
+           shown. CrashActivity finishes itself when there is nothing to show and shows one crash per
+           process, so a launch that has nothing to say is unchanged. The health screen is behind it,
+           and clearing the crash lands there. */
+        try {
+            if (Crash.has(this)) startActivity(new Intent(this, CrashActivity.class));
+        } catch (Throwable t) {
+            android.util.Log.w("NativeHealth", "the crash screen did not open", t);
+        }
+
         /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
            background, so the WebView behind it can never show through a transition */
         try {
