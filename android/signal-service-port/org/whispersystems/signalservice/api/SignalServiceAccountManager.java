@@ -39,7 +39,7 @@ public class SignalServiceAccountManager {
   private static final String TAG = SignalServiceAccountManager.class.getSimpleName();
 
   private final PushServiceSocket                      pushServiceSocket;
-  private final GroupsV2Operations                     groupsV2Operations;
+  private final @Nullable GroupsV2Operations           groupsV2Operations;
   private final SignalServiceConfiguration             configuration;
   private final SignalWebSocket.AuthenticatedWebSocket authWebSocket;
   private final AccountApi                             accountApi;
@@ -65,7 +65,17 @@ public class SignalServiceAccountManager {
                                                                         int maxGroupSize)
   {
     StaticCredentialsProvider credentialProvider = new StaticCredentialsProvider(aci, pni, e164, deviceId, password);
-    GroupsV2Operations        gv2Operations      = new GroupsV2Operations(ClientZkOperations.create(configuration), maxGroupSize);
+    /* The zk group parameters are a constant of the build, and this build has none:
+       BuildConfig.ZKGROUP_SERVER_PUBLIC_PARAMS is "". Parsing an empty ServerPublicParams throws
+       InvalidInputException from the native side, libsignal's FilterExceptions turns that into
+       "AssertionError: Unexpected checked exception class ...", and because this constructor runs
+       inside AccountManagerFactory.createUnauthenticated it took the whole registration with it:
+       the chat could never open. Registration is one-to-one messaging and uses no groups, so the
+       operations are built when something asks for them - and asking in a build without the
+       parameters is a clear error instead of an AssertionError at sign-up. */
+    GroupsV2Operations        gv2Operations      = hasZkGroupParams(configuration)
+        ? new GroupsV2Operations(ClientZkOperations.create(configuration), maxGroupSize)
+        : null;
 
     return new SignalServiceAccountManager(
         null,
@@ -87,6 +97,12 @@ public class SignalServiceAccountManager {
     this.groupsV2Operations  = groupsV2Operations;
     this.pushServiceSocket   = pushServiceSocket;
     this.configuration       = pushServiceSocket.getConfiguration();
+  }
+
+  /** Whether this build carries the zk group server parameters at all. Empty is the normal case here. */
+  public static boolean hasZkGroupParams(@Nonnull SignalServiceConfiguration configuration) {
+    byte[] params = configuration.getZkGroupServerPublicParams();
+    return params != null && params.length > 0;
   }
 
   public SecureValueRecoveryV2 getSecureValueRecoveryV2(String mrEnclave) {
@@ -122,6 +138,9 @@ public class SignalServiceAccountManager {
   }
 
   public GroupsV2Api getGroupsV2Api() {
+    if (groupsV2Operations == null) {
+      throw new IllegalStateException("this build has no zk group parameters; groups are not available");
+    }
     return new GroupsV2Api(authWebSocket, pushServiceSocket, groupAvatarUploader, groupsV2Operations);
   }
 

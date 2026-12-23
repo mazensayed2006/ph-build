@@ -91,6 +91,9 @@ run python3 "$HERE/check-i18n.py"
 run python3 "$HERE/check-preaccount-account.py"
 # the chat's identity is the server session, not the APK, and a mismatch never wipes the store
 run python3 "$HERE/check-identity.py"
+# a build with no zk group parameters parsed them on the way to a chat, and the chat said
+# "not ready (registration: AssertionError ...)" for every attempt
+run python3 "$HERE/check-zkgroup-params.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
