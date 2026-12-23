@@ -11,11 +11,11 @@ public class NativeMediaTest {
 
     @Test
     public void aRecordingIsInExactlyOneState() {
-        assertEquals(NativeMedia.RECORDING, NativeMedia.state("recording"));
-        assertEquals(NativeMedia.STOPPED, NativeMedia.state(" STOPPED "));
-        assertEquals(NativeMedia.NONE, NativeMedia.state(""));
-        assertEquals(NativeMedia.NONE, NativeMedia.state(null));
-        assertEquals(NativeMedia.NONE, NativeMedia.state("paused"));
+        assertEquals(NativeMedia.RECORDING, NativeMedia.normalized("recording"));
+        assertEquals(NativeMedia.STOPPED, NativeMedia.normalized(" STOPPED "));
+        assertEquals(NativeMedia.NONE, NativeMedia.normalized(""));
+        assertEquals(NativeMedia.NONE, NativeMedia.normalized(null));
+        assertEquals(NativeMedia.NONE, NativeMedia.normalized("paused"));
     }
 
     @Test

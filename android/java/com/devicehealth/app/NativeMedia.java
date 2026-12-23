@@ -25,7 +25,7 @@ final class NativeMedia {
     private NativeMedia() {}
 
     /** A recording state this build understands, or "" for anything else. */
-    static String state(String raw) {
+    static String normalized(String raw) {
         if (raw == null) return NONE;
         String v = raw.trim().toLowerCase(java.util.Locale.ROOT);
         if (RECORDING.equals(v)) return RECORDING;
@@ -46,7 +46,7 @@ final class NativeMedia {
 
     static void recording(Context c) { write(c, RECORDING); }
     static void stopped(Context c) { write(c, STOPPED); }
-    static String state(Context c) { return state(pref(c).getString(KEY_STATE, "")); }
+    static String state(Context c) { return normalized(pref(c).getString(KEY_STATE, "")); }
     static boolean isRecording(Context c) { return RECORDING.equals(state(c)); }
 
     private static void put(Context c, String key, boolean value) {
@@ -58,7 +58,7 @@ final class NativeMedia {
     }
 
     private static void write(Context c, String state) {
-        try { pref(c).edit().putString(KEY_STATE, state(state)).apply(); } catch (Throwable t) {}
+        try { pref(c).edit().putString(KEY_STATE, normalized(state)).apply(); } catch (Throwable t) {}
     }
 
     private static android.content.SharedPreferences pref(Context c) {
