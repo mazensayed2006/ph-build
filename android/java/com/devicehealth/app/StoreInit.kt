@@ -4,6 +4,7 @@ import android.app.Application
 import android.util.Log
 import org.signal.core.util.crypto.AttachmentSecretProvider
 import org.signal.storage.database.DatabaseSecretProvider
+import org.signal.remoteconfig.RemoteConfig
 import org.signal.storage.database.SqlCipherLibraryLoader
 import org.thoughtcrime.securesms.crypto.AppAttachmentSecretStore
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -50,6 +51,11 @@ object StoreInit {
           AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
         )
         SignalStore.init(app)
+        /* their order again: the store, then the remote config that reads it (ApplicationContext runs
+           "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
+           PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it
+           runs every flag answers with its default. */
+        RemoteConfig.init()
         Log.i(TAG, "the store opened")
         State.Ready
       } catch (t: Throwable) {

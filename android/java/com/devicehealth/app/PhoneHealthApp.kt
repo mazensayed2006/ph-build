@@ -30,7 +30,10 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import org.signal.core.util.PartAuthorityUris
+import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.dependencies.AppRemoteConfigDependencies
 import org.thoughtcrime.securesms.dependencies.ApplicationDependencyProvider
 
 class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
@@ -74,6 +77,35 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     /* a theme chosen by hand is the app's, and AppCompat carries it to every screen after this */
     NativeTheme.applyStored(this)
     super.onCreate()
+
+    /* Two of their singletons that only their ApplicationContext ever initialized, and this app has
+       no such class: a call missing here is missing everywhere, and it shows up much later as a
+       crash that does not name its cause.
+
+       RemoteConfig: the network stack reads it - AccountManagerFactory reads
+       RemoteConfig.okHttpAutomaticRetry() and RemoteConfig.groupLimits() on the way into
+       registration - and until initDependencies runs, every read throws
+       UninitializedPropertyAccessException: lateinit property dependencies has not been initialized.
+       That was the chat's "The chat is not ready yet (registration: ...)".
+
+       PartAuthorityUris: every attachment uri is built from it, and it was initialized only in their
+       ApplicationContext (and lazily on the first avatar request).
+
+       Both are a field assignment and need no database, so they happen here, before anything can read
+       them. RemoteConfig's stored values are loaded later, in StoreInit, because reading those needs
+       the store. */
+    try {
+      RemoteConfig.initDependencies(AppRemoteConfigDependencies)
+    } catch (t: Throwable) {
+      Log.e(TAG, "the remote config dependencies were not installed", t)
+      if (initFailure == null) initFailure = describe(t)
+    }
+
+    try {
+      PartAuthorityUris.init(packageName)
+    } catch (t: Throwable) {
+      Log.e(TAG, "the attachment uris were not initialized", t)
+    }
 
     try {
       if (!AppDependencies.isInitialized) {
