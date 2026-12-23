@@ -813,6 +813,11 @@ public class MainActivity extends Activity {
     }
 
     private void askWebChat() {
+        /* the host asking for the chat: while the native door is on, the native conversation takes
+           it, so the two entries that reach here (an intent from outside, and a page that finished
+           loading with a chat pending) land on the same screen as the five taps do. With the switch
+           off nothing changes: the page's own chat is asked, exactly as before. */
+        if (NativeDoor.openConversation(this)) return;
         try {
             if (web == null) { pendingWebChat = true; return; }
             web.evaluateJavascript("window.__phOpenWebChat && window.__phOpenWebChat();", null);

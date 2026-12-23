@@ -27,4 +27,25 @@ final class NativeDoor {
     static final boolean ENABLED = true;
 
     private NativeDoor() {}
+
+    /* The three things the page used to do for the host, as calls a native screen can make. They
+       are additive: the page keeps its own versions, and with ENABLED off nothing here is reached. */
+
+    /** Back to the root, the health page - the page's `__phHome`. The chat's back does the same. */
+    static void goHome(android.app.Activity a) {
+        if (a == null) return;
+        try { a.finishAffinity(); } catch (Throwable t) {}
+    }
+
+    /** The native conversation, whichever screen asks - the page's `__phOpenWebChat`, natively. */
+    static boolean openConversation(android.app.Activity a) {
+        if (!ENABLED || a == null) return false;
+        try {
+            org.thoughtcrime.securesms.bridge.ChatEntry.open(a);
+            return true;
+        } catch (Throwable t) {
+            android.util.Log.w("NativeDoor", "the native conversation did not open", t);
+            return false;
+        }
+    }
 }
