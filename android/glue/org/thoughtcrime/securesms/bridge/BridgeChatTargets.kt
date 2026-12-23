@@ -43,6 +43,17 @@ interface BridgeChatTargets {
   /** Creates the recipient row for [e164] and returns the id the store assigned. */
   fun insertRecipient(e164: String): String
 
+  /**
+   * The store's id for the peer's ACI, or null when no recipient row holds it.
+   *
+   * An account with no number has no e164 to key its row by, and the ACI is the only name it has
+   * (contract §3.1: `peer.aci`, `peer` null).
+   */
+  fun recipientIdForAci(aci: String): String?
+
+  /** Creates the recipient row for [aci] and returns the id the store assigned. */
+  fun insertRecipientAci(aci: String): String
+
   /** The thread id [recipientId] already has, or null. */
   fun threadIdFor(recipientId: String): Long?
 
@@ -82,7 +93,27 @@ object BridgeChatSeeder {
    * @param e164 the peer's number, which is what the recipient row is keyed by.
    */
   fun seed(targets: BridgeChatTargets, recipientId: String, threadId: Long, e164: String): Outcome {
-    val knownRecipientId = targets.recipientIdFor(e164)
+    return seed(targets, recipientId, threadId, e164 = e164, aci = null)
+  }
+
+  /**
+   * The same seed for a peer that may have no number: [e164] when the server named one, [aci]
+   * otherwise - the row is keyed by whichever name the peer actually has.
+   */
+  fun seed(targets: BridgeChatTargets, recipientId: String, threadId: Long, e164: String?, aci: String?): Outcome {
+    val number = e164.orEmpty()
+    val serviceId = aci.orEmpty()
+
+    if (number.isBlank() && serviceId.isBlank()) {
+      Log.w(TAG, "The peer has neither a number nor an ACI; nothing to key a conversation by")
+      return Outcome.Refused("The peer has no name")
+    }
+
+    val knownRecipientId = if (number.isNotBlank()) {
+      targets.recipientIdFor(number)
+    } else {
+      targets.recipientIdForAci(serviceId)
+    }
     val knownThreadId = knownRecipientId?.let { targets.threadIdFor(it) }
 
     if (targets.hasRealData(knownThreadId)) {
@@ -91,13 +122,15 @@ object BridgeChatSeeder {
     }
 
     val insertedRecipient = knownRecipientId == null
-    val resolvedRecipientId = knownRecipientId ?: targets.insertRecipient(e164)
+    val resolvedRecipientId = knownRecipientId ?: (
+      if (number.isNotBlank()) targets.insertRecipient(number) else targets.insertRecipientAci(serviceId)
+      )
 
     val insertedThread = knownThreadId == null
     val resolvedThreadId = knownThreadId ?: targets.insertThread(resolvedRecipientId)
 
     if (resolvedRecipientId != recipientId || resolvedThreadId != threadId) {
-      Log.i(TAG, "The store holds recipient $resolvedRecipientId / thread $resolvedThreadId for the number; the caller expected $recipientId / $threadId")
+      Log.i(TAG, "The store holds recipient $resolvedRecipientId / thread $resolvedThreadId for the peer; the caller expected $recipientId / $threadId")
     }
 
     Log.i(TAG, "The one conversation is in the store: recipient $resolvedRecipientId (inserted=$insertedRecipient), thread $resolvedThreadId (inserted=$insertedThread)")

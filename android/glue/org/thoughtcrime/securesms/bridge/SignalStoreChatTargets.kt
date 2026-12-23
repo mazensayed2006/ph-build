@@ -6,6 +6,7 @@
 
 package org.thoughtcrime.securesms.bridge
 
+import org.signal.core.models.ServiceId
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -37,6 +38,16 @@ class SignalStoreChatTargets : BridgeChatTargets {
 
   override fun insertRecipient(e164: String): String {
     return SignalDatabase.recipients.getOrInsertFromE164(e164).serialize()
+  }
+
+  /* the row of an account that has no number: the ACI is its only name */
+  override fun recipientIdForAci(aci: String): String? {
+    val id = SignalDatabase.recipients.getByServiceId(ServiceId.ACI.parseOrThrow(aci))
+    return if (id.isPresent) id.get().serialize() else null
+  }
+
+  override fun insertRecipientAci(aci: String): String {
+    return SignalDatabase.recipients.getOrInsertFromServiceId(ServiceId.ACI.parseOrThrow(aci)).serialize()
   }
 
   override fun threadIdFor(recipientId: String): Long? {

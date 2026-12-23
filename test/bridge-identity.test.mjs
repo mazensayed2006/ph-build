@@ -209,8 +209,6 @@ r = await call('DELETE', '/v1/identity/session', { bearer: OWNER });
 check('revoking twice is not an error', r.status === 200 && r.data.revoked === false, r.data);
 r = await call('GET', '/v1/identity/session', { bearer: OWNER });
 check('after a revoke the identity route says so', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
-r = await call('POST', '/v1/identity/session', { bearer: OWNER });
-check('and a bare bearer cannot bring it back', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
 r = await call('GET', '/v1/accounts/whoami', { basic: A.e164 + ':' + A.password });
 check('whoami on the revoked account names no peer', r.status === 200 && r.data.peer === null && r.data.link.state === 'revoked', r.data);
 r = await call('GET', '/v1/accounts/whoami', { basic: B.e164 + ':' + B.password });
@@ -265,20 +263,20 @@ r = await call('GET', '/v1/identity/session', { bearer: signed });
 check('and refused when the key is not bound', r.status === 401, r.data);
 
 
-/* ---------- 12. the session is the identity: creation without a proof ---------- */
-function addUser(id, username, token, phone) {
-  appSql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at, phone) VALUES (?,?,?,?,?,?,?)').run(id, username, username, 's', 'h', t0, phone);
+/* ---------- 12. the session is the identity: creation with no number at all ---------- */
+function addUser(id, username, token) {
+  appSql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (?,?,?,?,?,?)').run(id, username, username, 's', 'h', t0);
   appSql.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)').run(token, id, t0, Date.now() + 86400000);
   return token;
 }
-const NEWBIE = addUser(4, 'newbie', 'tok-newbie-dddddddddd', '+201333333333');
-const SAME_PHONE = addUser(5, 'samephone', 'tok-same-eeeeeeeeee', '+201333333333');
-const NO_PHONE = addUser(6, 'nophone', 'tok-nophone-ffffffff', null);
-const OWN_PW = addUser(7, 'ownpw', 'tok-ownpw-gggggggggg', '+201444444444');
+const NEWBIE = addUser(4, 'newbie', 'tok-newbie-dddddddddd');
+const PARTNER = addUser(5, 'partner', 'tok-partner-eeeeeeeee');
+const OWN_PW = addUser(7, 'ownpw', 'tok-ownpw-gggggggggg');
 
-function registerKeys(e164, password, tag) {
+/* registration, presented with the ACI when the account has no number */
+function registerKeys(who, password, tag) {
   return call('POST', '/v1/registration', {
-    basic: e164 + ':' + password,
+    basic: who + ':' + password,
     body: {
       sessionId: crypto.randomUUID(),
       accountAttributes: { registrationId: 777, pniRegistrationId: 888, fetchesMessages: true },
@@ -287,13 +285,10 @@ function registerKeys(e164, password, tag) {
   });
 }
 
-r = await call('POST', '/v1/identity/session', { bearer: NO_PHONE });
-check('no number on the app account -> 404 phone_missing', r.status === 404 && r.data.code === 'phone_missing', r.data);
-check('and nothing was created for it', sql.prepare("SELECT count(*) AS n FROM bridge_accounts WHERE e164 = '+201444444444'").get().n === 0);
-
 r = await call('POST', '/v1/identity/session', { bearer: NEWBIE });
-check('a user with a number and no account gets one', r.status === 200 && r.data.created === true && r.data.link.state === 'active', r.data);
-check('on the number the app account carries', r.data.account.e164 === '+201333333333' && r.data.account.aci && r.data.account.pni, r.data.account);
+check('a user with no number at all still gets an account', r.status === 200 && r.data.created === true && r.data.link.state === 'active', r.data);
+check('and no number is invented for it', r.data.account.e164 === null, r.data.account);
+check('the identity is the aci and the pni', !!r.data.account.aci && !!r.data.account.pni, r.data.account);
 check('with the password the native client will need, once', typeof r.data.account.password === 'string' && r.data.account.password.length >= 32, r.data.account);
 check('and no peer yet', r.data.peer === null && r.data.peerState === 'unpaired', r.data);
 const mintedPw = r.data.account.password, mintedAci = r.data.account.aci;
@@ -301,56 +296,82 @@ const mintedPw = r.data.account.password, mintedAci = r.data.account.aci;
 r = await call('POST', '/v1/identity/session', { bearer: NEWBIE });
 check('the second call resumes the same account, it does not create another', r.status === 200 && r.data.created === false && r.data.account.aci === mintedAci, r.data);
 check('and the password is not handed out again', r.data.account.password === undefined, r.data.account);
-check('there is exactly one account on that number', sql.prepare("SELECT count(*) AS n FROM bridge_accounts WHERE e164 = '+201333333333'").get().n === 1);
-check('and exactly one link for it', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE user_id = 4 AND state = 'active'").get().n === 1);
+check('there is exactly one link for it', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE user_id = 4 AND state = 'active'").get().n === 1);
 
 /* the account exists, but it has no device yet: the client uploads its identity keys with the
-   registration it already knows, and that call keeps the link because the password is unchanged */
-r = await call('GET', '/v1/accounts/whoami', { basic: '+201333333333:' + mintedPw });
+   registration it already knows, presenting its ACI because there is no number to present */
+r = await call('GET', '/v1/accounts/whoami', { basic: mintedAci + ':' + mintedPw });
 check('whoami refuses until the device exists', r.status === 401, r.status);
 
-r = await registerKeys('+201333333333', mintedPw, 'newbie');
-check('registration with the same password succeeds', r.status === 200 && r.data.reregistration === true, r.data);
-check('and creates the device row', sql.prepare("SELECT count(*) AS n FROM bridge_devices WHERE account_id = (SELECT id FROM bridge_accounts WHERE e164 = '+201333333333')").get().n === 1);
-r = await call('GET', '/v1/accounts/whoami', { basic: '+201333333333:' + mintedPw });
-check('the minted password is the account password', r.status === 200 && r.data.uuid === mintedAci, r.data);
+r = await registerKeys(mintedAci, mintedPw, 'newbie');
+check('registration by ACI completes the setup', r.status === 200 && r.data.reregistration === true, r.data);
+check('and creates the device row', sql.prepare("SELECT count(*) AS n FROM bridge_devices WHERE account_id = (SELECT id FROM bridge_accounts WHERE aci = ?)").get(mintedAci).n === 1);
+r = await call('GET', '/v1/accounts/whoami', { basic: mintedAci + ':' + mintedPw });
+check('whoami answers with number null, not a placeholder', r.status === 200 && r.data.uuid === mintedAci && r.data.number === null, r.data);
 check('and the link survived the setup registration', r.data.link.state === 'active', r.data.link);
 
-r = await call('POST', '/v1/identity/session', { bearer: SAME_PHONE });
-check('another app account on the same number cannot take it', r.status === 403 && r.data.code === 'identity_proof_invalid', r.data);
-check('and is told why, in a field a client can branch on', r.data.details === 'password_required', r.data);
-check('the first link survived that', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE user_id = 4 AND state = 'active'").get().n === 1);
+/* the other side, also with no number, and the peer resolved from the links alone */
+r = await call('POST', '/v1/identity/session', { bearer: PARTNER });
+check('the other user gets its own account', r.status === 200 && r.data.created === true && r.data.account.aci !== mintedAci, r.data);
+const partnerAci = r.data.account.aci, partnerPw = r.data.account.password;
+check('two creations are two accounts', sql.prepare("SELECT count(*) AS n FROM bridge_accounts WHERE aci IN (?,?)").get(mintedAci, partnerAci).n === 2);
+check('a second app account cannot take an account that already exists', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE user_id = 5 AND account_id = (SELECT id FROM bridge_accounts WHERE aci = ?)").get(mintedAci).n === 0);
+
+r = await registerKeys(partnerAci, partnerPw, 'partner');
+check('the partner completes its setup too', r.status === 200, r.data);
+
+appSql.prepare('UPDATE users SET peer_id = 5 WHERE id = 4').run();
+appSql.prepare('UPDATE users SET peer_id = 4 WHERE id = 5').run();
+
+r = await call('GET', '/v1/identity/session', { bearer: NEWBIE });
+check('the peer now resolves with no number on either side', r.status === 200 && r.data.peer && r.data.peer.aci === partnerAci && r.data.peer.e164 === null && r.data.peerState === 'ok', r.data);
+r = await call('GET', '/v1/identity/session', { bearer: PARTNER });
+check('and back the other way', r.status === 200 && r.data.peer && r.data.peer.aci === mintedAci && r.data.peer.e164 === null, r.data);
+
+r = await call('GET', '/v1/accounts/whoami', { basic: mintedAci + ':' + mintedPw });
+check('whoami names the peer by ACI when there is no number', r.status === 200 && r.data.peer === null && r.data.peerAci === partnerAci && r.data.peerState === 'ok', r.data);
+r = await call('GET', '/v1/accounts/whoami', { basic: partnerAci + ':' + partnerPw });
+check('and the same on the other side', r.status === 200 && r.data.number === null && r.data.peerAci === mintedAci, r.data);
+
+/* the send guard still works with no numbers: the destination is resolved by ACI */
+const destAci = encodeURIComponent(partnerAci);
+const msgNoNumber = { messages: [{ destinationDeviceId: 1, type: 1, content: Buffer.from('hello').toString('base64') }], timestamp: Date.now() };
+r = await call('PUT', '/v1/messages/' + destAci, { basic: mintedAci + ':' + mintedPw, body: msgNoNumber });
+check('a numberless account sends to its peer by ACI', r.status === 200, r.data);
 
 /* a client that brings its own password gets nothing back */
 r = await call('POST', '/v1/identity/session', { bearer: OWN_PW, body: { password: 'client-generated-secret' } });
-check('a client-supplied password creates the account too', r.status === 200 && r.data.created === true && r.data.account.e164 === '+201444444444', r.data);
+check('a client-supplied password creates the account too', r.status === 200 && r.data.created === true, r.data);
 check('and nothing secret comes back', r.data.account.password === undefined, r.data.account);
-r = await registerKeys('+201444444444', 'client-generated-secret', 'own');
+const ownAci = r.data.account.aci;
+r = await registerKeys(ownAci, 'client-generated-secret', 'own');
 check('the setup registration takes the client password', r.status === 200, r.data);
-r = await call('GET', '/v1/accounts/whoami', { basic: '+201444444444:client-generated-secret' });
-check('the client-supplied password is the one that works', r.status === 200 && r.data.number === '+201444444444', r.data);
+r = await call('GET', '/v1/accounts/whoami', { basic: ownAci + ':client-generated-secret' });
+check('the client-supplied password is the one that works', r.status === 200 && r.data.uuid === ownAci, r.data);
 
-r = await call('POST', '/v1/registration', {
-  basic: '+201444444444:somebody-elses-password',
-  body: {
-    sessionId: crypto.randomUUID(),
-    accountAttributes: { registrationId: 999, pniRegistrationId: 1000, fetchesMessages: true },
-    aciIdentityKey: 'aci-x', pniIdentityKey: 'pni-x'
-  }
-});
-check('a registration that replaces the password still works (a real takeover path)', r.status === 200, r.data);
+/* a revoke is not a lockout: the same session can create a fresh account, and the old one is left
+   exactly where it is (unlinked, not deleted, not reactivated) */
+r = await call('DELETE', '/v1/identity/session', { bearer: OWN_PW });
+check('revoking works on a numberless account', r.status === 200 && r.data.revoked === true, r.data);
 r = await call('GET', '/v1/identity/session', { bearer: OWN_PW });
-check('and that one revokes the link', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
+check('and the read says so', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
+r = await call('POST', '/v1/identity/session', { bearer: OWN_PW });
+check('creating again after a revoke gives a new account', r.status === 200 && r.data.created === true && r.data.account.aci !== ownAci, r.data);
+check('the old account was not reactivated', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE account_id = (SELECT id FROM bridge_accounts WHERE aci = ?) AND state = 'active'").get(ownAci).n === 0);
+check('and the old account row is still there', sql.prepare('SELECT count(*) AS n FROM bridge_accounts WHERE aci = ?').get(ownAci).n === 1);
 
 /* ---------- 10. the password is never in a response ---------- */
 const bodies = seen.join('\n');
 check('no response ever carried a bridge password', !bodies.includes('pw-owner-9f2c') && !bodies.includes('pw-peer-4a71') && !bodies.includes('pw-owner-new-3d90'), bodies.slice(0, 300));
-check('the only password ever returned is the one minted at creation, once', (bodies.match(/"password":/g) || []).length === 1, (bodies.match(/"password":/g) || []).length);
-const pwHits = bodies.match(/"password":"([^"]*)"/g) || [];
-check('the only password field in any response is the one minted at creation', pwHits.length === 1 && pwHits[0] === '"password":"' + mintedPw + '"', pwHits);
+const mintedHits = bodies.match(/"password":"([0-9a-f]{32})"/g) || [];
+check('a password only ever leaves the server on a creation that asked it to mint one', mintedHits.length === 3 && (bodies.match(/"password":/g) || []).length === mintedHits.length, [mintedHits.length, (bodies.match(/"password":/g) || []).length]);
+check('the internal account placeholder never appears in any response', !/app:\d+:/.test(bodies), (bodies.match(/app:\d+:[0-9a-f]+/g) || []).slice(0, 3));
+check('a resume never carries a password', !/"password"/.test((await call('POST', '/v1/identity/session', { bearer: NEWBIE })).text));
+check('a read never carries a password', !/"password"/.test((await call('GET', '/v1/identity/session', { bearer: NEWBIE })).text));
+check('whoami never carries a password', !/"password"/.test((await call('GET', '/v1/accounts/whoami', { basic: mintedAci + ':' + mintedPw })).text));
 
 /* ---------- 11. the device and key tables are untouched by every route above ---------- */
-check('every account that registered has its one device', sql.prepare('SELECT count(*) AS n FROM bridge_devices').get().n === 5, sql.prepare('SELECT count(*) AS n FROM bridge_devices').get());
+check('every account that registered has its one device', sql.prepare('SELECT count(*) AS n FROM bridge_devices').get().n === 6, sql.prepare('SELECT count(*) AS n FROM bridge_devices').get());
 check('and the prekeys uploaded after the re-link are still there', sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get().n === 3, sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get());
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -99,9 +99,6 @@ sealed interface Identity {
    */
   data object PasswordRequired : Identity
 
-  /** 404 `phone_missing`: this app account has no number on the server, so there is no bridge account to make. */
-  data object PhoneMissing : Identity
-
   /** 401 `app_session_invalid`: no bearer, expired, signed out. The page's sign-in is the way back. */
   data object NoSession : Identity
 
@@ -121,7 +118,6 @@ sealed interface Identity {
     const val CODE_REVOKED = "identity_link_revoked"
     const val CODE_PASSWORD_REQUIRED = "identity_proof_invalid"
     const val DETAILS_PASSWORD_REQUIRED = "password_required"
-    const val CODE_PHONE_MISSING = "phone_missing"
   }
 }
 
@@ -171,9 +167,10 @@ object BridgeIdentityClient {
   ): Identity = withContext(Dispatchers.IO) {
     val json = JSONObject().put("deviceId", deviceId)
 
-    /* a number goes with a password only when this is a proof for an account that already exists;
-       a created account has a password this phone generated and no number in the body at all */
-    if (e164 != null) json.put("e164", e164)
+    /* A number goes in the body only when this phone actually has one. A created account has a
+       password this phone generated and no number at all, and an install that never had a number
+       sends none either - the server reads the account from the bearer. */
+    if (!e164.isNullOrBlank()) json.put("e164", e164)
     if (password != null) json.put("password", password)
 
     val body = json.toString()
@@ -219,8 +216,10 @@ object BridgeIdentityClient {
     return when {
       status == 401 -> Identity.NoSession
 
-      /* the app account has no number, so there is nothing on the bridge to make or link */
-      status == 404 && code == Identity.CODE_PHONE_MISSING -> Identity.PhoneMissing
+      /* An older worker asks this app account for a number before it can link it. This app has no
+         number and no number screen (his decision, 225083161), so that answer is the same as
+         "nothing is linked": the page's chat takes the tap and the next launch asks again. */
+      status == 404 && code == "phone_missing" -> Identity.NotLinked
 
       /* the account exists and nothing links it: only its own password can prove it */
       status == 403 && code == Identity.CODE_PASSWORD_REQUIRED &&
@@ -273,19 +272,25 @@ object BridgeIdentityClient {
       val link = json.optJSONObject("link") ?: return null
 
       val aci = account.optString("aci", "")
+      /* `number: null` is a real answer now (225083161): the account has no number, and that is not
+         a malformed body. It stays "" here and nothing downstream requires it. */
       val e164 = account.optString("e164", "")
       val state = link.optString("state", "")
 
-      if (aci.isEmpty() || e164.isEmpty() || state.isEmpty()) return null
+      if (aci.isEmpty() || state.isEmpty()) return null
 
+      /* A peer is named by its ACI now: two accounts with no numbers still have a conversation, and
+         `e164` is "" when neither of them has one (contract §3.1, `peer.aci`). */
       val peer = json.optJSONObject("peer")?.let { p ->
+        val peerAci = p.optString("aci", "")
         val peerE164 = p.optString("e164", "")
-        if (peerE164.isEmpty()) {
+
+        if (peerAci.isEmpty()) {
           null
         } else {
           IdentityPeer(
             e164 = peerE164,
-            aci = p.optString("aci", ""),
+            aci = peerAci,
             deviceId = p.optInt("deviceId", 1),
             appUserId = if (p.has("appUserId") && !p.isNull("appUserId")) p.optLong("appUserId") else null
           )

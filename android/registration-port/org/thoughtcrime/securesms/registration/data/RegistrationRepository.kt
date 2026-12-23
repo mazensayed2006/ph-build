@@ -416,7 +416,10 @@ object RegistrationRepository {
    */
   suspend fun registerAccount(context: Context, sessionId: String?, registrationData: RegistrationData, pin: String? = null, masterKeyProducer: MasterKeyProducer? = null): RegisterAccountResult = withContext(Dispatchers.IO) {
     Log.v(TAG, "registerAccount()")
-    val api: RegistrationApi = AccountManagerFactory.getInstance().createUnauthenticated(context, registrationData.e164, SignalServiceAddress.DEFAULT_DEVICE_ID, registrationData.password).registrationApi
+    /* OURS (bridge patch): the username is the number, except for an account that has none - that
+       one presents its ACI, which is what the bridge worker reads (§3.1). */
+    val username = registrationData.username?.takeIf { it.isNotBlank() } ?: registrationData.e164
+    val api: RegistrationApi = AccountManagerFactory.getInstance().createUnauthenticated(context, username, SignalServiceAddress.DEFAULT_DEVICE_ID, registrationData.password).registrationApi
 
     val universalUnidentifiedAccess: Boolean = SignalStore.settings.isUniversalUnidentifiedAccess
     val unidentifiedAccessKey: ByteArray = UnidentifiedAccess.deriveAccessKeyFrom(registrationData.profileKey)

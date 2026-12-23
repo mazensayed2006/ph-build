@@ -336,8 +336,6 @@ async function registration(req, env) {
   try { body = await req.json(); } catch (e) { return j({ error: 'bad body' }, 400); }
   const a = await authNoDevice(req, env);
   if (!a) return empty(401);
-  if (!isE164(a.username)) return j({ error: 'number required as basic-auth username' }, 400);
-  const e164 = a.username;
   const password = a.password;
   const attrs = (body && body.accountAttributes) || {};
   const registrationId = Number(attrs.registrationId);
@@ -345,7 +343,20 @@ async function registration(req, env) {
   if (!Number.isFinite(registrationId) || !Number.isFinite(pniRegistrationId)) return j({ error: 'registration ids required' }, 422);
   if (!body || !body.aciIdentityKey || !body.pniIdentityKey) return j({ error: 'identity keys required' }, 422);
 
-  let acc = await one(env, 'SELECT * FROM bridge_accounts WHERE e164 = ?', [e164]);
+  /* The Basic username is the number for a new account, and either the number or the ACI for an
+     existing one: an account created by the identity path has no number at all, so the client that
+     finishes its setup presents its ACI instead. */
+  let acc = null;
+  let e164 = '';
+  if (isE164(a.username)) {
+    e164 = a.username;
+    acc = await one(env, 'SELECT * FROM bridge_accounts WHERE e164 = ?', [e164]);
+  } else if (isUuid(a.username)) {
+    acc = await one(env, 'SELECT * FROM bridge_accounts WHERE aci = ? OR pni = ?', [a.username, a.username]);
+    if (acc) e164 = String(acc.e164);
+  }
+  if (!acc && !isE164(e164)) return j({ error: 'number required as basic-auth username' }, 400);
+
   const reregistration = !!acc;
   /* the credential the link was proven with is the password on the row: a registration that sends
      the same one is the same owner finishing its setup (an account this server just created has no
@@ -390,7 +401,8 @@ async function registration(req, env) {
   return j({
     uuid: acc.aci,
     pni: acc.pni,
-    number: acc.e164,
+    /* null for an account created by the identity path: the internal placeholder is not a number */
+    number: shownNumber(acc.e164),
     usernameHash: null,
     usernameLinkHandle: null,
     storageCapable: false,
@@ -624,7 +636,7 @@ async function peerForUser(env, userId, ownAccountId) {
   if (!l) return { peer: null, peerState: 'peer_not_linked' };
   if (Number(l.account_id) === Number(ownAccountId)) return { peer: null, peerState: 'self' };
   return {
-    peer: { e164: String(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId },
+    peer: { e164: shownNumber(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId },
     peerState: 'ok'
   };
 }
@@ -648,7 +660,8 @@ async function identityBody(env, user, link) {
     created: false,
     link: linkJson(link),
     app: { id: user.id, username: user.username },
-    account: { aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1 },
+    /* e164 is null for an account with no number, and the internal placeholder never appears here */
+    account: { aci: String(link.aci), pni: String(link.pni), e164: shownNumber(link.e164), deviceId: Number(link.device_id) || 1 },
     peer: p.peer,
     peerState: p.peerState
   };
@@ -671,26 +684,25 @@ function randomHex(n) {
   return s;
 }
 
-/* The creation path: the app session is the identity, so a user with no bridge account gets one,
-   on the number the app account carries. It creates and links in one step, once.
+/* The account's number, when it is one a person could recognise. An account created by the identity
+   path has no number at all: bridge_accounts.e164 is NOT NULL and UNIQUE, so it carries an internal
+   placeholder instead (app:<userId>:<hex>), and that placeholder must never leave this file - not in
+   a response, not on a screen, not in a comparison that decides who may talk to whom. */
+function internalNumber(userId) { return 'app:' + Number(userId) + ':' + randomHex(4); }
+function shownNumber(v) { return isE164(v) ? String(v) : null; }
 
-   What it deliberately does NOT do: invent a number (no users.phone -> 404 phone_missing), take
-   over an account that already exists (that one needs its password: 403 password_required), or
-   create a device row (a device row holds the identity keys, and a placeholder there would make
-   every message to this account undecryptable - the client uploads its real keys with
-   POST /v1/registration, which keeps this link when the password is unchanged). */
+/* The creation path: the app session is the identity, so a user with no bridge account gets one.
+
+   No number is asked for and none is invented that could reach a phone: the account is keyed by an
+   internal placeholder that is never shown, and the peer comes from bridge_links, never from a
+   number. It creates and links in one step, once.
+
+   What it deliberately does NOT do: create a device row (a device row holds the identity keys, and a
+   placeholder there would make every message to this account undecryptable - the client uploads its
+   real keys with POST /v1/registration, which keeps this link when the password is unchanged), or
+   touch users.phone, which stays in the schema for a deployment that wants numbers and plays no part
+   here. */
 async function identityCreate(env, user, password, deviceId) {
-  const phone = await appRow(env, 'SELECT phone FROM users WHERE id = ?', [user.id]);
-  const e164 = phone.ok && phone.row ? String(phone.row.phone || '').trim() : '';
-  if (!isE164(e164)) return codeError('phone_missing', 404, 'this app account has no phone number to register');
-
-  const existing = await one(env, 'SELECT id, e164 FROM bridge_accounts WHERE e164 = ?', [e164]);
-  if (existing) {
-    /* an account is already on this number and it is not linked to this user (a link would have
-       been resumed above). It can only be claimed by proving its password. */
-    return codeError('identity_proof_invalid', 403, 'that number already has a bridge account; link it with its password', { details: 'password_required' });
-  }
-
   await ensureLinks(env);
   const minted = !password;
   const pass = minted ? randomHex(16) : password;
@@ -703,10 +715,10 @@ async function identityCreate(env, user, password, deviceId) {
   try {
     const r = await q(env,
       'INSERT INTO bridge_accounts (e164, aci, pni, password, registration_id, pni_registration_id, fetches_messages, discoverable, created_at, last_seen_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-      [e164, aci, pni, pass, registrationId, pniRegistrationId, 1, 1, now(), now()]);
+      [internalNumber(user.id), aci, pni, pass, registrationId, pniRegistrationId, 1, 1, now(), now()]);
     acc = await one(env, 'SELECT * FROM bridge_accounts WHERE id = ?', [r.lastId]);
   } catch (e) {
-    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'that number was just registered; try again');
+    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'could not allocate an account; try again');
     throw e;
   }
 
@@ -777,9 +789,10 @@ async function identityLink(req, env) {
 
   const latest = await latestLinkForUser(env, user.id);
   if (!hasPassword) {
-    /* a link existed and was revoked: that is a deliberate act, and only the proof undoes it */
-    if (latest) return codeError('identity_link_revoked', 409, 'the link was revoked; link again with the bridge password');
-    /* never linked, no proof: the session is the identity, so the account is created here */
+    /* No link, no proof: the session is the identity, so the account is created here. A revoked link
+       does not block that - with no number there is no other way back in, and creating a new account
+       does not resurrect the old link (the old account stays where it is, unlinked and untouched). */
+    void latest;
     return await identityCreate(env, user, '', deviceId);
   }
   /* a password but no number: the client brought its own credential and wants an account made */
@@ -868,8 +881,12 @@ async function whoami(req, env) {
   }
 
   return j({
-    uuid: a.acc.aci, pni: a.acc.pni, number: a.acc.e164,
-    peer: peer ? String(peer.e164) : null,
+    uuid: a.acc.aci, pni: a.acc.pni,
+    /* an account created by the identity path has no number: null, never the internal placeholder */
+    number: shownNumber(a.acc.e164),
+    peer: peer ? shownNumber(peer.e164) : null,
+    /* the peer's ACI, so a client can open the conversation when neither side has a number */
+    peerAci: peer ? String(peer.aci) : null,
     link: linkOut,
     peerState: peerState,
     usernameHash: null, entitlements: null

@@ -55,9 +55,14 @@ object BridgeOnboarding {
 
     val number = session.account.e164
 
-    if (number.isBlank()) {
-      Log.w(TAG, "The link names no number; there is nothing to register")
-      return Result.NotReady("number")
+    /* An account with no number is the normal case now (his decision, 225083161): nothing is refused
+       for the missing number. The Basic username of the registration is the ACI, which is the name
+       the bridge worker finds the row by when there is no e164 to present (§3.1). */
+    val username = number.ifBlank { session.account.aci }
+
+    if (username.isBlank()) {
+      Log.w(TAG, "The link names neither a number nor an ACI; there is nothing to register")
+      return Result.NotReady("name")
     }
 
     /* the same body the ported registration flow sends, and the same password it was created with */
@@ -69,7 +74,8 @@ object BridgeOnboarding {
       profileKey = RegistrationRepository.getProfileKey(number),
       fcmToken = RegistrationRepository.getFcmToken(context),
       pniRegistrationId = RegistrationRepository.getPniRegistrationId(),
-      recoveryPassword = null
+      recoveryPassword = null,
+      username = username
     )
 
     val registered = try {

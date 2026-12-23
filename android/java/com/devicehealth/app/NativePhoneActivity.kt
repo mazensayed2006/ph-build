@@ -1,5 +1,15 @@
 /*
- * OURS. The one number the chat account is created on, and the screen that asks for it.
+ * RETIRED, and kept in the tree on purpose. His decision (225083161): there is no phone number
+ * anywhere in the app - no real one and no made-up one. The identity route no longer waits for a
+ * number, an older worker's `phone_missing` is read as "nothing is linked", and nothing opens this
+ * screen any more: ChatEntry used to, and that call is gone. ENABLED is false and the manifest
+ * declares it with android:enabled="false", which is what makes it unreachable rather than merely
+ * unused.
+ *
+ * To bring it back: set ENABLED true here, drop android:enabled from its <activity>, and start it
+ * from ChatEntry again. Nothing else in it has been changed.
+ *
+ * OURS, for the record. The one number the chat account is created on, and the screen that asks for it.
  *
  * The identity route makes a bridge account on `users.phone`, and it refuses with `404 phone_missing`
  * when the app account has none (BRIDGE-IDENTITY-CONTRACT.md §3.1). Nothing can derive that number,
@@ -37,6 +47,9 @@ class NativePhoneActivity : AppCompatActivity() {
   companion object {
     private const val TAG = "NativePhone"
 
+    /* the switch: false, and nothing opens this screen (see the header) */
+    const val ENABLED = false
+
     /** `+` and 7 to 15 digits: the worker's own rule, so the two agree. */
     private val NUMBER = Regex("^\\+[1-9]\\d{6,14}$")
 
@@ -55,6 +68,10 @@ class NativePhoneActivity : AppCompatActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    if (!ENABLED) {
+      finish()
+      return
+    }
     Recents.on(this)
     setContentView(build())
   }

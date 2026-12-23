@@ -88,6 +88,13 @@ check('the revoked row is still there', h.sql.prepare('SELECT count(*) AS n FROM
 r = await call(worker, h, '/api/bridge/identity', { token: tA });
 check('a revoked peer stops resolving on the other side too', r.status === 200 && r.data.peer === null && r.data.peerState === 'peer_not_linked', r.data);
 
+/* a numberless account never shows its internal placeholder through this worker either */
+h.sql.exec("INSERT INTO bridge_accounts (id, e164, aci, pni, password, created_at) VALUES (3, 'app:2:9f3c', 'aci-c', 'pni-c', 'secret-c', 1)");
+h.sql.exec("INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via) VALUES (2, 3, 1, 'active', 2, 'app-session')");
+r = await call(worker, h, '/api/bridge/identity', { token: tB });
+check('a numberless account answers e164 null', r.status === 200 && r.data.account.e164 === null, r.data.account);
+check('and its internal placeholder never appears', !/app:\d+:/.test(r.text), r.text.slice(0, 200));
+
 /* a store that refuses the read is identity_unavailable, not identity_not_linked: the two mean
    different things and a client branches on the code. Dropped here, last, because the worker's
    schema bootstrap is cached after the first request. */

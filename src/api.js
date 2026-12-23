@@ -1185,6 +1185,10 @@ function bridgeDb(env){
  * `code` next to `error`, and a one-line `message` for a log. A client that branches on `code` gets
  * the same answer from either worker. */
 function bridgeError(code, status, message){ return j({error: code, code: code, message: message || code}, status); }
+/* an account created by the identity path has no number: bridge_accounts.e164 holds an internal
+ * placeholder (app:<userId>:<hex>) that must never reach a client. A real number is E164; anything
+ * else is null here. */
+function bridgeShownNumber(v){ return /^\+[1-9]\d{6,14}$/.test(String(v || '')) ? String(v) : null; }
 
 async function bridgeLinkRow(env, where, arg){
   try {
@@ -1209,7 +1213,7 @@ async function bridgePeerFor(env, userId, ownAccountId){
   const l = hit.ok ? hit.row : null;
   if(!l) return {peer: null, peerState: 'peer_not_linked'};
   if(Number(l.account_id) === Number(ownAccountId)) return {peer: null, peerState: 'self'};
-  return {peer: {e164: String(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId}, peerState: 'ok'};
+  return {peer: {e164: bridgeShownNumber(l.e164), aci: String(l.aci), deviceId: Number(l.device_id) || 1, appUserId: peerId}, peerState: 'ok'};
 }
 function bridgeLinkJson(row){
   return {id: Number(row.link_id), state: String(row.state), createdAt: Number(row.created_at) || 0,
@@ -1223,7 +1227,7 @@ async function bridgeIdentityBody(env, me, link){
     created: false,
     link: bridgeLinkJson(link),
     app: {id: me.id, username: me.username},
-    account: {aci: String(link.aci), pni: String(link.pni), e164: String(link.e164), deviceId: Number(link.device_id) || 1},
+    account: {aci: String(link.aci), pni: String(link.pni), e164: bridgeShownNumber(link.e164), deviceId: Number(link.device_id) || 1},
     peer: p.peer, peerState: p.peerState};
 }
 

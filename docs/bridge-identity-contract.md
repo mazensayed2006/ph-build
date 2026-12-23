@@ -33,10 +33,10 @@ guesses the peer, which is how a conversation can open on the wrong party.
 One new table, `bridge_links`. A link is the assertion "app user *U* is the owner of bridge account
 *A*", and it is written in exactly two situations:
 
-1. **Creation.** *U*'s session asks for an account and *U* has none: the server makes the account on
-   *U*'s own number (`users.phone`) and links it in the same request. The session is the identity;
-   there is nothing else to prove, because the account did not exist a moment ago and the number came
-   from *U*'s own row.
+1. **Creation.** *U*'s session asks for an account and *U* has none: the server makes the account and
+   links it in the same request. The session is the identity; there is nothing else to prove, because
+   the account did not exist a moment ago. **No phone number is asked for, stored or invented** (see
+   the note under §3.1).
 2. **Claiming an account that already exists.** Then **two independent proofs** have to arrive in the
    same request:
    - **the app session** - `Authorization: Bearer <session token>` from `/api/login` or
@@ -146,8 +146,12 @@ already has:
 | `{"password": "..."}` | create, with a credential the client generated itself |
 | `{"e164": "...", "password": "..."}` | link an **existing** bridge account to this app account (the proof) |
 
-The number a created account gets is `users.phone` on the app account, set once by the phone with
-`POST /api/account/phone`. It is never taken from the request body and never guessed.
+**No number is involved.** An account created this way has no phone number. `bridge_accounts.e164`
+is `NOT NULL UNIQUE` in the schema, so the row carries an internal placeholder
+(`app:<userId>:<hex>`) that never leaves the server: not in a response, not on a screen, and never
+in a comparison that decides who may talk to whom. `users.phone` and `POST /api/account/phone` stay
+in the code for a deployment that wants numbers, but this path does not read them and never answers
+`phone_missing`. The peer comes from `bridge_links` alone.
 
 Behaviour, in order:
 
@@ -159,13 +163,10 @@ Behaviour, in order:
    `lastVerifiedAt`). If a password came with it, it has to be that account's:
    - `e164` names a different account -> `409 identity_account_mismatch`.
    - the password does not match -> `403 identity_proof_invalid`.
-5. No active link, **no password**:
-   - a link existed and was revoked -> `409 identity_link_revoked`. A revoke is not undone by a bare
-     bearer; the proof has to come back.
-   - the app account has no `phone` -> `404 phone_missing`.
-   - a bridge account already exists on that number -> `403 identity_proof_invalid` with
-     `details: "password_required"` (that account can only be claimed by proving its password).
-   - otherwise **create** the account on that number, link it, `200` with `created: true`.
+5. No active link, **no password** -> **create** the account, link it, `200` with `created: true`.
+   No number is read or written, so nothing here can answer `phone_missing`. A revoked link does not
+   block creation: the old account stays where it is (unlinked, not deleted, not reactivated) and the
+   session gets a new one, because with no number there is no other way back into the chat.
 6. No active link, **password but no e164** -> create the account with that password, `200`,
    `created: true`. Nothing secret is returned: the client already holds it.
 7. No active link, **e164 + password** (the proof path):
@@ -192,6 +193,8 @@ Behaviour, in order:
 
 - `created` is `true` only on the call that made the account.
 - `peer` is `null` when `peerState` is not `ok`.
+- `account.e164` is `null` for an account with no number. The internal placeholder is never part of a
+  body.
 - `account.password` appears **only** on a creation the server minted the password for (a body with
   no `password`), and only in that one response. A client that sends its own password gets nothing
   back, and no read, resume or `whoami` ever returns one.
@@ -202,9 +205,12 @@ device row, and a device row is where the identity keys live, so `whoami` answer
 The client completes setup with the call it already knows:
 
 ```
-POST /v1/registration      (Basic {e164}:{password})
+POST /v1/registration      (Basic {aci}:{password}   - or {e164}:{password} when the account has a number)
 { accountAttributes: {...}, aciIdentityKey, pniIdentityKey, aciSignedPreKey, pniSignedPreKey, ... }
 ```
+
+An account with no number has no `e164` to present, so the Basic username is its **ACI**; the server
+finds the row by ACI and keeps its existing (internal) number field untouched.
 
 A registration that sends the **same** password keeps the link (the same owner finishing its setup).
 A registration that replaces the password revokes it, because the proof the link was made with no
@@ -255,8 +261,12 @@ fields change:
 ```
 
 - `link.state`: `active` | `revoked` | `none`.
-- `peer` is **only** the link-derived peer (section 1). The "first other account" query is gone.
-  An unlinked account gets `peer: null` and `link.state: "none"`.
+- `number` is the account's phone number, or `null` when it has none. The internal placeholder is
+  never returned.
+- `peer` is **only** the link-derived peer (section 1), and it is the peer's e164 or `null`.
+- `peerAci` is the peer's ACI, added because two accounts with no numbers still have a conversation:
+  a client uses `peer` when it is not null and `peerAci` otherwise.
+- An unlinked account gets `peer: null`, `peerAci: null` and `link.state: "none"`.
 - Every field that existed before still exists with the same meaning, so a client that ignores the
   new ones behaves exactly as before except that it can no longer be handed a stranger.
 
@@ -314,7 +324,6 @@ Every error body is `{"error":"<code>","code":"<code>","message":"<one short eng
 | 409 | `identity_link_revoked` | a link exists but is revoked, no proof supplied |
 | 409 | `identity_link_conflict` | that account, or this user, is actively linked elsewhere |
 | 409 | `identity_account_mismatch` | proof names an account other than the active link's |
-| 404 | `phone_missing` | a creation was asked for and the app account has no `users.phone` |
 | 500 | `server_error` | anything unexpected; never carries ids, numbers or SQL |
 | 503 | `identity_unavailable` | the bridge cannot reach the app's D1 database: the `DB` binding is missing or not answering. Not a bad token, and not a link error |
 
@@ -330,24 +339,27 @@ unknown path, 422 for a malformed registration).
    first and only ever reads or writes rows for that id. A bearer for user 3 cannot see, link,
    revoke or resolve user 4's account: the lookup is `WHERE user_id = ?`, and the proof is compared
    against the account the caller named, never returned.
-3. **No password in any response**, with one exception that is a creation, not a disclosure: when the
+3. **No number is invented and no placeholder is shown.** An account created by the identity path
+   has no phone number; the value in `bridge_accounts.e164` is internal, never returned, and never
+   used to decide who may talk to whom.
+4. **No password in any response**, with one exception that is a creation, not a disclosure: when the
    server mints the credential for an account this very request created, that password is returned
    once, to the authenticated session that owns the new account, and never again. A client that
    supplies its own password gets nothing back.
-4. **The peer is never guessed.** Only the link chain in section 1 produces a `peer`; the old
+5. **The peer is never guessed.** Only the link chain in section 1 produces a `peer`; the old
    "any account but mine" query is removed from the code, not disabled by a flag.
-5. **Revocation is real and one-directional.** After `DELETE`, `whoami` on that account answers
+6. **Revocation is real and one-directional.** After `DELETE`, `whoami` on that account answers
    `peer: null` with `link.state: "revoked"`, and the identity endpoints answer
    `409 identity_link_revoked` until a fresh proof re-links. A revoked link never silently
    reactivates.
-6. **A re-registration revokes the link it invalidates.** `POST /v1/registration` on an account that
+7. **A re-registration revokes the link it invalidates.** `POST /v1/registration` on an account that
    has an active link marks that link `revoked` with reason `reregistration`: the password the link
    was proven with no longer works, so the old assertion is not left standing. The new client has to
    prove itself again with its app session.
-7. **An account change cannot inherit the old conversation.** A different bridge account needs its
+8. **An account change cannot inherit the old conversation.** A different bridge account needs its
    own link; a link to account A never resolves peer for account B, and a link whose user's pairing
    changed resolves the *new* pairing or nothing at all.
-8. **Nothing here deletes anything.** Links are state, never rows; keys, devices, envelopes,
+9. **Nothing here deletes anything.** Links are state, never rows; keys, devices, envelopes,
    passwords and messages are untouched by every route above.
 
 ---
@@ -360,9 +372,8 @@ unknown path, 422 for a malformed registration).
    **First run on a phone with no bridge account:** `POST /v1/identity/session` once - it creates the
    account, links it and answers `created: true`. Then `POST /v1/registration` with the same password
    and the client's identity keys, then seed the store. After that a plain `GET` is enough.
-   **If creation answers `404 phone_missing`**, the app sets the number once with
-   `POST /api/account/phone {"e164": "+20..."}` and calls creation again; never guess or hard-code a
-   number on the device.
+   No number is needed anywhere in that flow: the setup registration presents the **ACI** as its
+   Basic username, and the peer is opened by ACI when `peer` (an e164) is null.
 2. **Open the conversation only when `link.state == "active"` and `peer != null`.** Every other
    `peerState` means "do not open"; the existing fallback (hand the chat back to the page) is the
    right answer for `unpaired`, `peer_not_linked`, `self`, and for both `409`s.
@@ -400,12 +411,11 @@ unknown path, 422 for a malformed registration).
   deploy built from source would have removed them. `bridge/deploy.mjs` uploads both modules and
   binds `DB`, and `test/bridge-passkey-source.test.mjs` fails if the two copies of `webauthn.mjs`
   drift apart or the mount moves.
-- **Deploy order when it happens:** the **api worker first** (it adds `users.phone`, which creation
-  reads), then the bridge worker. The link table creates itself on the bridge's first use, so there
-  is no migration step to forget and no Turso token to hold. A bridge that lands first answers
-  `404 phone_missing` until the column exists, which is honest rather than wrong. The old bridge
-  answers `whoami` without `link`/`peerState`; the new Android build treats missing fields as `none`
-  and does not open the chat.
+- **Deploy order when it happens:** either worker can go first. The link table creates itself on the
+  bridge's first use, so there is no migration step to forget and no Turso token to hold, and
+  creation reads nothing from the app worker's schema. The old bridge answers `whoami` without
+  `link`/`peerState`; the new Android build treats missing fields as `none` and does not open the
+  chat.
 
 ---
 
