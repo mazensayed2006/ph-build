@@ -35,6 +35,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.signal.core.util.crypto.KeyStoreHelper
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.BuildConfig
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -197,6 +198,7 @@ object BridgeIdentityClient {
     password: String?,
     e164: String?,
     deviceId: Int = 1,
+    replacePassword: Boolean = false,
     client: OkHttpClient = BridgeSession.defaultClient()
   ): Identity = withContext(Dispatchers.IO) {
     val json = JSONObject().put("deviceId", deviceId)
@@ -206,6 +208,9 @@ object BridgeIdentityClient {
        sends none either - the server reads the account from the bearer. */
     if (!e164.isNullOrBlank()) json.put("e164", e164)
     if (password != null) json.put("password", password)
+    /* "the password this account had is gone from this phone; set this one". The server only honours
+       it on the link this very session owns, and it changes the credential and nothing else. */
+    if (replacePassword) json.put("replacePassword", true)
 
     val body = json.toString()
 
@@ -385,6 +390,9 @@ object StoreAccount {
 
   private val TAG = Log.tag(StoreAccount::class)
 
+  /** where the keystore-sealed second copy lives: the same private prefs file the native side uses */
+  private const val COPY_KEY = "ph_bridge_pw"
+
   /** The stored identity, or null when this install has no account yet. */
   fun read(): IdentityAccount? {
     return try {
@@ -416,11 +424,41 @@ object StoreAccount {
    * registration wrote it, and it is handed straight to the request: nothing logs it, nothing copies
    * it, nothing writes it anywhere else.
    */
-  fun password(): String? {
-    return try {
+  fun password(context: Context? = null): String? {
+    val stored = try {
       SignalStore.account.servicePassword?.takeIf { it.isNotBlank() }
     } catch (t: Throwable) {
       null
+    }
+    if (stored != null) return stored
+    /* the store is not the only copy any more: a wiped store used to leave a link nobody could
+       register against, because the password lived nowhere else. The second copy is sealed by the
+       keystore, so it is no more readable than the store's own row - but it survives the store. */
+    return copyRead(context)
+  }
+
+  /** The sealed copy, or null when there is none (or the keystore refuses to open it). */
+  private fun copyRead(context: Context?): String? {
+    if (context == null) return null
+    return try {
+      val raw = context.getSharedPreferences("ph", Context.MODE_PRIVATE).getString(COPY_KEY, null)
+      if (raw.isNullOrBlank()) return null
+      val plain = KeyStoreHelper.unseal(KeyStoreHelper.SealedData.fromString(raw))
+      String(plain, Charsets.UTF_8).takeIf { it.isNotBlank() }
+    } catch (t: Throwable) {
+      Log.w(TAG, "the sealed copy of the account password could not be opened", t)
+      null
+    }
+  }
+
+  /** Writes the second copy. Best effort: the store's row is still the first answer. */
+  private fun copyWrite(context: Context?, password: String) {
+    if (context == null) return
+    try {
+      val sealed = KeyStoreHelper.seal(password.toByteArray(Charsets.UTF_8)).serialize()
+      context.getSharedPreferences("ph", Context.MODE_PRIVATE).edit().putString(COPY_KEY, sealed).commit()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the sealed copy of the account password could not be written", t)
     }
   }
 
@@ -445,6 +483,7 @@ object StoreAccount {
   fun savePasswordReason(context: android.content.Context?, password: String): String? {
     return try {
       SignalStore.account.setServicePassword(password)
+      copyWrite(context, password)
       null
     } catch (t: Throwable) {
       Log.e(TAG, "the account password could not be stored", t)
@@ -537,6 +576,30 @@ object BridgeIdentityFlow {
           } else {
             Log.i(TAG, "Nothing is linked yet; creating the account with a password this phone keeps")
             BridgeIdentityClient.link(baseUrl, token, password = password, e164 = null)
+          }
+        }
+      }
+
+      is Identity.Linked -> {
+        if (StoreAccount.password(context) != null) {
+          first
+        } else {
+          /* The link is fine and the store has no password: this is a reinstall (the store goes, the
+             link stays), and without this the chat could never open - the link is active, so the app
+             is never asked to create one, and registration needs a password nobody has. A new one is
+             made, kept, and set on the same account: same aci, same keys, the other phone sees
+             nothing. The server accepts it because this bearer owns the link, not because the body
+             says so. */
+          val password = StoreAccount.newPassword()
+          val reason = StoreAccount.savePasswordReason(context, password)
+          if (reason != null) {
+            Log.w(TAG, "The link is active and the store lost its password; the new one could not be stored")
+            val root = com.devicehealth.app.PhoneHealthApp.initFailure
+            Identity.Failed("password_not_stored: " + reason
+                + (if (root != null) " | store: " + root else ""))
+          } else {
+            Log.i(TAG, "The link is active and the store lost its password; setting a new one on it")
+            BridgeIdentityClient.link(baseUrl, token, password = password, e164 = null, replacePassword = true)
           }
         }
       }

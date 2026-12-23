@@ -46,7 +46,7 @@ object BridgeOnboarding {
   }
 
   suspend fun complete(context: Context, session: IdentitySession, baseUrl: String): Result {
-    val password = StoreAccount.password()
+    val password = StoreAccount.password(context)
 
     if (password == null) {
       Log.w(TAG, "The store has no account password; nothing can be registered")
@@ -121,7 +121,7 @@ object BridgeOnboarding {
 
     /* the store the transport will read, compared against the account the server linked */
     val seeded = try {
-      BridgeAccountSeeder.seed(session.account, StoreAccount.password(), SignalStoreAccountSeedTarget())
+      BridgeAccountSeeder.seed(session.account, StoreAccount.password(context), SignalStoreAccountSeedTarget())
     } catch (t: Throwable) {
       Log.w(TAG, "The store could not be read after registration", t)
       SeedResult.NoProof

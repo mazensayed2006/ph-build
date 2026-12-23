@@ -145,7 +145,7 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     }
 
     try {
-      when (BridgeAccountSeeder.seed(session.account, StoreAccount.password(), target)) {
+      when (BridgeAccountSeeder.seed(session.account, StoreAccount.password(this), target)) {
         SeedResult.IdentityMismatch -> Log.w(TAG, "The store holds a different account than the link; nothing was written")
         SeedResult.NoProof -> Log.w(TAG, "The store has no password to run as; nothing was written")
         SeedResult.Seeded -> Log.i(TAG, "The linked account was written into the store")

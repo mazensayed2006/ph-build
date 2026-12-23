@@ -387,7 +387,7 @@ check('the message queued before the revoke is still there after it', r.status =
 
 /* ---------- 10. the password is never in a response ---------- */
 const bodies = seen.join('\n');
-check('no response ever carried a bridge password', !bodies.includes('pw-owner-9f2c') && !bodies.includes('pw-peer-4a71') && !bodies.includes('pw-owner-new-3d90'), bodies.slice(0, 300));
+check('no response ever carried a bridge password', !bodies.includes('pw-owner-9f2c') && !bodies.includes('pw-peer-4a71') && !bodies.includes('pw-owner-new-3d90') && !bodies.includes('pw-replaced-51ab'), bodies.slice(0, 300));
 const mintedHits = bodies.match(/"password":"([0-9a-f]{32})"/g) || [];
 check('a password only ever leaves the server on a creation that asked it to mint one', mintedHits.length === 3 && (bodies.match(/"password":/g) || []).length === mintedHits.length, [mintedHits.length, (bodies.match(/"password":/g) || []).length]);
 check('the internal account placeholder never appears in any response', !/app:\d+:/.test(bodies), (bodies.match(/app:\d+:[0-9a-f]+/g) || []).slice(0, 3));
@@ -398,6 +398,48 @@ check('whoami never carries a password', !/"password"/.test((await call('GET', '
 /* ---------- 11. the device and key tables are untouched by every route above ---------- */
 check('every account that registered has its one device', sql.prepare('SELECT count(*) AS n FROM bridge_devices').get().n === 6, sql.prepare('SELECT count(*) AS n FROM bridge_devices').get());
 check('and the prekeys uploaded after the re-link are still there', sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get().n === 3, sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get());
+
+
+/* ---------- 16. a phone that lost its password sets a new one on its own link ----------
+   The case that closed the chat for good: a reinstall wipes the store the password lived in while the
+   link stays on the server, so the link is active and every registration needs a password nobody has.
+   The bearer owns the link, so the bearer may replace the credential - and nothing else moves. This
+   runs on its own account so nothing above it is disturbed. */
+const D = { e164: '+201333333333', password: 'pw-lost-4c19' };
+const regD = await register(D);
+check('an account for the lost-password case registers', regD.status === 200, regD.data);
+appSql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (?,?,?,?,?,?)').run(40, 'forgetful', 'Forgetful', 's', 'h', t0);
+giveSession('tok-forgetful-dddddd', 40);
+const FORGETFUL = 'tok-forgetful-dddddd';
+
+r = await call('POST', '/v1/identity/session', { bearer: FORGETFUL, body: { e164: D.e164, password: D.password } });
+check('its link is made with the password it had', r.status === 200 && r.data.link.state === 'active', r.data);
+const lostLinkId = r.data.link.id;
+const beforeReplace = sql.prepare('SELECT id, aci, pni, password FROM bridge_accounts WHERE e164 = ?').get(D.e164);
+
+r = await call('POST', '/v1/identity/session', { bearer: FORGETFUL, body: { password: 'pw-wrong-0000' } });
+check('a wrong password on a live link is still a refusal', r.status === 403 && r.data.code === 'identity_proof_invalid', r.data);
+check('and it changed nothing', sql.prepare('SELECT password FROM bridge_accounts WHERE id = ?').get(beforeReplace.id).password === beforeReplace.password);
+
+const REPLACED = 'pw-replaced-51ab';
+r = await call('POST', '/v1/identity/session', { bearer: FORGETFUL, body: { password: REPLACED, replacePassword: true } });
+check('the bearer that owns the link sets a new password', r.status === 200 && r.data.link.state === 'active', r.data);
+check('and it is the same identity: same aci, same pni, same number',
+  r.data.account.aci === beforeReplace.aci && r.data.account.pni === beforeReplace.pni && r.data.account.e164 === D.e164, r.data.account);
+check('the link is the same row', r.data.link.id === lostLinkId, r.data.link);
+check('the stored credential is the new one', sql.prepare('SELECT password FROM bridge_accounts WHERE id = ?').get(beforeReplace.id).password === REPLACED);
+const events = sql.prepare('SELECT * FROM bridge_credential_events WHERE account_id = ?').all(beforeReplace.id);
+check('the replacement is written down once, with the account and the link', events.length === 1 && Number(events[0].user_id) === 40 && Number(events[0].link_id) === lostLinkId, events);
+
+r = await call('POST', '/v1/identity/session', { bearer: FORGETFUL, body: { password: REPLACED } });
+check('the new password is the one that works now', r.status === 200 && r.data.link.id === lostLinkId, r.data);
+r = await call('POST', '/v1/identity/session', { bearer: FORGETFUL, body: { password: beforeReplace.password } });
+check('the old one is gone', r.status === 403, r.data);
+r = await call('GET', '/v1/accounts/whoami', { basic: D.e164 + ':' + REPLACED });
+check('and whoami accepts the new credential', r.status === 200 && r.data.uuid === beforeReplace.aci, r.data);
+r = await call('POST', '/v1/identity/session', { bearer: STRANGER, body: { e164: D.e164, password: 'pw-theirs-9999', replacePassword: true } });
+check('another app account cannot replace it', r.status === 409 || r.status === 403, r.data);
+check('and the credential is still the owner one', sql.prepare('SELECT password FROM bridge_accounts WHERE id = ?').get(beforeReplace.id).password === REPLACED);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 restoreFetch();

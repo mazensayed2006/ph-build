@@ -515,7 +515,12 @@ const LINK_SCHEMA = [
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_user_active ON bridge_links (user_id) WHERE state = 'active'",
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_link_account_active ON bridge_links (account_id) WHERE state = 'active'",
   'CREATE INDEX IF NOT EXISTS idx_link_user ON bridge_links (user_id, state)',
-  'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)'
+  'CREATE INDEX IF NOT EXISTS idx_link_account ON bridge_links (account_id, state)',
+  /* every time a client sets the credential of an account it is already linked to. The account row
+     keeps its aci, its pni and its keys: only the password changes, so the other phone sees nothing.
+     The row is here so a replacement can be read back afterwards instead of guessed at. */
+  'CREATE TABLE IF NOT EXISTS bridge_credential_events (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL, user_id INTEGER NOT NULL, link_id INTEGER, device_id INTEGER, at INTEGER NOT NULL, via TEXT NOT NULL DEFAULT \'app-bearer\')',
+  'CREATE INDEX IF NOT EXISTS idx_cred_account ON bridge_credential_events (account_id, at)'
 ];
 
 async function ensureLinks(env) {
@@ -533,6 +538,25 @@ async function ensureLinks(env) {
    linked" rather than 500. A whoami that 500s takes the whole native chat down; "no peer" keeps it
    closed, which is the safe answer, and the deployer still sees it in the identity routes. Writes
    are not covered by this: an explicit link that cannot be written fails loudly. */
+/* One row per replacement of a linked account's password, and one line in the log. A credential that
+   changed without a trace is a credential nobody can explain later; the row carries which account,
+   which app user, which link, which device and when, and nothing that is a secret. */
+async function credentialEvent(env, user, accountId, linkId, deviceId) {
+  const at = now();
+  try {
+    await ensureLinks(env);
+    await q(env, 'INSERT INTO bridge_credential_events (account_id, user_id, link_id, device_id, at, via) VALUES (?,?,?,?,?,?)',
+      [accountId, user.id, linkId, deviceId, at, 'app-bearer']);
+  } catch (e) {
+    /* the replacement already happened: a table that cannot take the row must not turn a working
+       login into a 500, and the log line below is still written */
+  }
+  try {
+    console.log('identity: credential replaced account=' + Number(accountId) + ' user=' + Number(user.id) +
+      ' link=' + Number(linkId) + ' device=' + Number(deviceId) + ' at=' + Number(at));
+  } catch (e) {}
+}
+
 async function linkRead(env, sql, args) {
   await ensureLinks(env);
   try { return await one(env, sql, args); } catch (e) {
@@ -788,6 +812,9 @@ async function identityLink(req, env) {
   const e164 = body.e164 === undefined || body.e164 === null ? '' : String(body.e164).trim();
   const password = body.password === undefined || body.password === null ? '' : String(body.password);
   const deviceId = Number(body.deviceId) > 0 ? Math.floor(Number(body.deviceId)) : 1;
+  /* the client is saying "the credential I had is gone, set this one". It only ever means anything
+     on a link that already exists, and only the bearer's own link is read below. */
+  const replacePassword = body.replacePassword === true;
   const hasE164 = !!e164;
   const hasPassword = !!password;
   if (hasE164 && !isE164(e164)) return codeError('bad_body', 400, 'e164 must be + and 7 to 15 digits');
@@ -806,7 +833,25 @@ async function identityLink(req, env) {
     }
     if (hasE164 && String(active.e164) !== e164) return codeError('identity_account_mismatch', 409, 'this app account is linked to a different bridge account');
     const acc = await one(env, 'SELECT id, password FROM bridge_accounts WHERE id = ?', [active.account_id]);
-    if (!acc || !eqStr(String(acc.password), password)) return codeError('identity_proof_invalid', 403, 'the bridge password does not match that account');
+    if (!acc || !eqStr(String(acc.password), password)) {
+      /* The password is gone from the phone - a reinstall wipes the store it was kept in, while the
+         link stays on the server - and without this the chat could never open again: the link is
+         active, so the client is never asked to create one, and every registration needs a password
+         nobody has.
+
+         What authorizes it: the bearer, not the body. `active` was read for THIS app account
+         (`activeLinkForUser(env, user.id)`), so the session that owns the link is the one account
+         allowed to set its credential again. An e164 in the body proves nothing and is not read
+         here. Nothing else moves: same row, same aci, same pni, same keys, so the other phone sees
+         no change at all. A request without the flag is still a refusal. */
+      if (!replacePassword || !acc) return codeError('identity_proof_invalid', 403, 'the bridge password does not match that account');
+      await ensureLinks(env);
+      await q(env, 'UPDATE bridge_accounts SET password = ? WHERE id = ?', [password, acc.id]);
+      await credentialEvent(env, user, acc.id, active.link_id, deviceId);
+      await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
+      const replaced = await activeLinkForUser(env, user.id);
+      return j(await identityBody(env, user, replaced || active));
+    }
     await q(env, 'UPDATE bridge_links SET last_verified_at = ? WHERE id = ?', [now(), active.link_id]);
     const fresh = await activeLinkForUser(env, user.id);
     return j(await identityBody(env, user, fresh || active));

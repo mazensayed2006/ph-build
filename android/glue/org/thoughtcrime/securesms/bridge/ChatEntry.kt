@@ -327,7 +327,7 @@ object ChatEntry {
    */
   private fun target(app: Context, session: IdentitySession): ChatTarget {
     val seeded = try {
-      BridgeAccountSeeder.seed(session.account, StoreAccount.password(), SignalStoreAccountSeedTarget())
+      BridgeAccountSeeder.seed(session.account, StoreAccount.password(app), SignalStoreAccountSeedTarget())
     } catch (t: Throwable) {
       /* an unopened store is "no account", not a crash on the way to a chat */
       Log.w(TAG, "The store could not be read for the seed", t)
