@@ -254,13 +254,16 @@ public class MediaPickerActivity extends Activity {
 
         setContentView(root);
         updateSend();
-        /* android 13 hands photos and videos out as two separate grants. this screen used to open on
-           whichever one had been granted, so a phone that allowed photos and not videos showed a
-           library of pictures and no videos, with nothing on screen to say a permission was missing.
-           the missing half is asked for here and the grid is loaded again once it lands. */
-        if (android.os.Build.VERSION.SDK_INT >= 33 && !videoPermitted()) {
+        /* android 13 hands photos and videos out as two separate grants. this screen used to ask for
+           the video half only, so a phone that allowed photos and not videos showed a library of
+           pictures and no videos - and one that allowed videos and not photos showed the reverse -
+           with nothing on screen to say a permission was missing. both are asked for now, whichever
+           of them is still missing, which is what the page's own library entry does
+           (MainActivity.askMedia asks for the pair). the grid loads again once they land. */
+        String[] missing = missingMedia();
+        if (missing.length > 0) {
             try {
-                requestPermissions(new String[]{"android.permission.READ_MEDIA_VIDEO"}, REQ_VIDEO);
+                requestPermissions(missing, REQ_VIDEO);
             } catch (Exception e) {
                 load();
             }
@@ -271,9 +274,20 @@ public class MediaPickerActivity extends Activity {
 
     private static final int REQ_VIDEO = 0x9E21;
 
-    private boolean videoPermitted() {
+    /** What the two grants still owe this screen, and the answer kept out of the ask itself so it
+        can be read by a test rather than only by a phone. */
+    private String[] missingMedia() {
+        return OurMediaGrants.missing(
+                android.os.Build.VERSION.SDK_INT,
+                granted(OurMediaGrants.IMAGES),
+                granted(OurMediaGrants.VIDEO),
+                granted(OurMediaGrants.PARTIAL),
+                granted(OurMediaGrants.STORAGE));
+    }
+
+    private boolean granted(String permission) {
         try {
-            return checkSelfPermission("android.permission.READ_MEDIA_VIDEO") == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            return checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED;
         } catch (Throwable t) { return true; }
     }
 
