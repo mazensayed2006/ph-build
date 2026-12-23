@@ -24,7 +24,7 @@ final class NativeDoor {
 
     /* true: the hidden entry ends in the native conversation. false: it ends in the page's chat,
        which is what the app did before the native door existed. */
-    static final boolean ENABLED = true;
+    static final boolean ENABLED = false;
 
     private NativeDoor() {}
 
