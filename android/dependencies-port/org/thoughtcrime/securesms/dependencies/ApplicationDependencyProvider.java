@@ -40,6 +40,7 @@ import org.signal.network.api.CertificateApi;
 import org.signal.network.api.KeysApiV2;
 import org.signal.network.api.LinkDeviceApi;
 import org.signal.network.api.MessageApiV2;
+import org.signal.network.api.WorkerMessageApiV2;
 import org.signal.network.api.PaymentsApi;
 import org.signal.network.api.ProfileApi;
 import org.signal.network.api.ProfileApiV2;
@@ -163,6 +164,7 @@ import org.whispersystems.signalservice.api.websocket.WebSocketUnavailableExcept
 import org.whispersystems.signalservice.internal.push.PushServiceSocket;
 import org.whispersystems.signalservice.internal.util.BlacklistingTrustManager;
 import org.whispersystems.signalservice.internal.websocket.LibSignalChatConnection;
+import org.whispersystems.signalservice.internal.websocket.WorkerChatConnection;
 import org.whispersystems.signalservice.internal.websocket.WebSocketConnection;
 
 import java.security.KeyManagementException;
@@ -432,12 +434,13 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
         throw new WebSocketUnavailableException("Invalid auth credentials");
       }
 
-      Network network = libSignalNetworkSupplier.get();
-      return new LibSignalChatConnection("libsignal-auth",
-                                         network,
-                                         credentialsProvider,
-                                         Stories.isFeatureEnabled(),
-                                         healthMonitor);
+      /* OURS: the bridge has no chat websocket. WorkerChatConnection is the same seam over plain
+         HTTPS - readRequest is GET /v1/queue?timeout=n, sendResponse is POST /v1/queue/ack - so
+         everything above it (SignalWebSocket, IncomingMessageObserver, the whole receive path) is
+         unchanged. Design: BRIDGE-DESIGN.md §2.1 and §3.6. */
+      return new WorkerChatConnection("worker-auth",
+                                      BuildConfig.SIGNAL_URL,
+                                      credentialsProvider);
     };
 
     SignalWebSocket.AuthenticatedWebSocket webSocket = new SignalWebSocket.AuthenticatedWebSocket(authFactory,
@@ -459,12 +462,9 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
     SignalWebSocketHealthMonitor healthMonitor = new SignalWebSocketHealthMonitor(sleepTimer, false);
 
     WebSocketFactory unauthFactory = () -> {
-      Network network = libSignalNetworkSupplier.get();
-      return new LibSignalChatConnection("libsignal-unauth",
-                                         network,
-                                         null,
-                                         Stories.isFeatureEnabled(),
-                                         healthMonitor);
+      return new WorkerChatConnection("worker-unauth",
+                                      BuildConfig.SIGNAL_URL,
+                                      null);
     };
 
     SignalWebSocket.UnauthenticatedWebSocket webSocket = new SignalWebSocket.UnauthenticatedWebSocket(unauthFactory,
@@ -640,7 +640,9 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
 
   @Override
   public @NonNull MessageApiV2 provideMessageApiV2(@NonNull SignalWebSocket.AuthenticatedWebSocket authWebSocket, @NonNull SignalWebSocket.UnauthenticatedWebSocket unauthWebSocket) {
-    return new MessageApiV2(authWebSocket, unauthWebSocket);
+    /* OURS: the sends that libsignal-net used to make over its own transport, moved onto the
+       request path so they go through WorkerChatConnection (BRIDGE-DESIGN.md §2.2). */
+    return new WorkerMessageApiV2(authWebSocket, unauthWebSocket, () -> SignalStore.account().requireAci());
   }
 
   @Override

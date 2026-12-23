@@ -59,7 +59,7 @@ import kotlin.time.Duration
  * @param credentialsProvider the account credentials to send as Basic auth, or null on the
  *  unauthenticated connection
  */
-class WorkerChatConnection(
+class WorkerChatConnection @JvmOverloads constructor(
   name: String,
   private val baseUrl: String,
   private val credentialsProvider: CredentialsProvider?,
