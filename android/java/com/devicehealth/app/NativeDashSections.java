@@ -12,10 +12,19 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyFailure;
+import com.devicehealth.app.passkey.PasskeyOutcome;
+import com.devicehealth.app.passkey.PasskeyState;
+import com.devicehealth.app.passkey.PasskeyStateCallback;
+import com.devicehealth.app.passkey.PasskeyText;
+import com.devicehealth.app.passkey.Passkeys;
 
 import org.json.JSONObject;
 
@@ -75,8 +84,13 @@ final class NativeDashSections {
     private final String token;
     private final JSONObject full;
     private final LinearLayout column;
+    /* the screen's own reload, so an edit made here repaints the values it changed */
+    private final Runnable reload;
 
     private TextView lockValue;
+    private TextView myNameValue;
+    private TextView myUserValue;
+    private TextView passkeyValue;
     private TextView peerNameView;
     private TextView peerStateView;
     private TextView peerUserValue;
@@ -86,25 +100,27 @@ final class NativeDashSections {
     private boolean hasPin;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
-                               LinearLayout column) {
+                               LinearLayout column, Runnable reload) {
         this.host = host;
         this.c = c;
         this.token = token == null ? "" : token;
         this.full = full;
         this.column = column;
+        this.reload = reload;
     }
 
     /* the form-only instance: the display-name form is the account screen's own, and it needs the
        same pieces (host, palette, form/fail/busy) without a column to build into */
     private NativeDashSections(Activity host, Colors c) {
-        this(host, c, "", null, null);
+        this(host, c, "", null, null, null);
     }
 
     /* the one place the sections go: the column of NativeOwnerDashActivity. Nothing is added
        anywhere unless the account is the owner's */
-    static void build(Activity host, Colors c, String token, JSONObject full, LinearLayout column) {
+    static void build(Activity host, Colors c, String token, JSONObject full, LinearLayout column,
+                      Runnable reload) {
         if (!NativeDash.ENABLED || host == null || c == null || full == null) return;
-        new NativeDashSections(host, c, token, full, column).build();
+        new NativeDashSections(host, c, token, full, column, reload).build();
     }
 
     private void build() {
@@ -115,62 +131,93 @@ final class NativeDashSections {
         hasPin = full.optBoolean("hasPin");
         if (column == null) return;
 
-        /* 1. the other phone - what he opens this screen for */
+        /* 1. my account - the four rows the account itself is edited through */
+        column.addView(section(R.string.native_dash_my_account), gap(4));
+
+        final String name = me.optString("displayName", "");
+        final String user = me.optString("username", "");
+        myNameValue = value();
+        myNameValue.setText(name.length() == 0 ? (user.length() == 0 ? "\u2014" : user) : name);
+        column.addView(valueRow(R.drawable.symbol_person_24, R.string.native_dash_my_name,
+                myNameValue, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        editDisplayName(host, c, token, full, reload);
+                    }
+                }, 0), gap(10));
+
+        myUserValue = value();
+        myUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
+        myUserValue.setText(user.length() == 0 ? "\u2014" : at(user));
+        column.addView(valueRow(R.drawable.symbol_at_24, R.string.native_dash_my_username,
+                myUserValue, new View.OnClickListener() {
+                    public void onClick(View v) { editUsername(host, c, token, reload); }
+                }, 0), gap(10));
+
+        TextView myPw = value();
+        myPw.setText(R.string.native_dash_value_change);
+        column.addView(valueRow(R.drawable.symbol_lock_24, R.string.native_dash_my_password,
+                myPw, new View.OnClickListener() {
+                    public void onClick(View v) { editPassword(host, c, token); }
+                }, 0), gap(10));
+
+        lockValue = value();
+        column.addView(valueRow(R.drawable.symbol_person_circle_24, R.string.native_dash_lock_row,
+                lockValue, new View.OnClickListener() {
+                    public void onClick(View v) { editLock(); }
+                }, 0), gap(10));
+        paintLock(hasPin);
+
+        /* 2. the other phone */
         JSONObject peer = full.optJSONObject("peer");
-        column.addView(section(R.string.native_dash_other_phone), gap(4));
+        column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
 
         peerUserValue = value();
         peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
         peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
-        column.addView(valueRow(R.string.native_dash_peer_username, peerUserValue, new View.OnClickListener() {
-            public void onClick(View v) { editPeerUsername(); }
-        }, R.string.native_dash_info_username), gap(10));
-
-        /* the name he sees in the chat: the account screen's own display-name form, in the one place
-           that form lives (editDisplayName below), so there is one form and not two */
-        column.addView(tallRow(R.string.native_dash_peer_display, R.string.native_dash_peer_display_sub,
-                false, new View.OnClickListener() {
-                    public void onClick(View v) {
-                        editDisplayName(host, c, token, full, new Runnable() {
-                            public void run() { loadPeer(); }
-                        });
-                    }
-                }, R.string.native_dash_info_display), gap(10));
+        column.addView(valueRow(R.drawable.symbol_at_24, R.string.native_dash_peer_username,
+                peerUserValue, new View.OnClickListener() {
+                    public void onClick(View v) { editPeerUsername(); }
+                }, 0), gap(10));
 
         TextView pw = value();
         pw.setText(R.string.native_dash_peer_password_value);
-        column.addView(valueRow(R.string.native_dash_peer_password, pw, new View.OnClickListener() {
-            public void onClick(View v) { editPeerPassword(); }
-        }, R.string.native_dash_info_password), gap(10));
+        column.addView(valueRow(R.drawable.symbol_lock_24, R.string.native_dash_peer_password,
+                pw, new View.OnClickListener() {
+                    public void onClick(View v) { editPeerPassword(); }
+                }, 0), gap(10));
 
-        column.addView(tallRow(R.string.native_dash_reprovision, R.string.native_dash_reprovision_sub,
-                false, new View.OnClickListener() {
+        column.addView(tallRow(R.drawable.symbol_refresh_24, R.string.native_dash_reprovision,
+                R.string.native_dash_reprovision_sub, false, new View.OnClickListener() {
                     public void onClick(View v) { provision(); }
                 }, R.string.native_dash_info_reprovision), gap(10));
-        column.addView(tallRow(R.string.native_dash_revoke, R.string.native_dash_revoke_sub,
-                true, new View.OnClickListener() {
+        column.addView(tallRow(R.drawable.symbol_device_phone_24, R.string.native_dash_revoke,
+                R.string.native_dash_revoke_sub, true, new View.OnClickListener() {
                     public void onClick(View v) { askRevoke(); }
                 }, R.string.native_dash_info_revoke), gap(10));
 
-        /* 2. the day's usage */
-        column.addView(section(R.string.native_dash_usage), gap(24));
-        column.addView(usageCard(), gap(10));
-
-        /* 3. the recovery code */
+        /* 3. recovery: the passkey and the words */
         column.addView(section(R.string.native_dash_recovery), gap(24));
-        column.addView(tallRow(R.string.native_dash_recovery_row, R.string.native_dash_recovery_sub,
-                false, new View.OnClickListener() {
+
+        passkeyValue = value();
+        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_passkey_row,
+                passkeyValue, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        passkeySetUp(host, token, new Runnable() {
+                            public void run() { passkeyState(host, token, passkeyValue); }
+                        });
+                    }
+                }, 0), gap(10));
+        passkeyState(host, token, passkeyValue);
+
+        column.addView(tallRow(R.drawable.symbol_qrcode_24, R.string.native_dash_recovery_row,
+                R.string.native_dash_recovery_sub, false, new View.OnClickListener() {
                     public void onClick(View v) { showWords(); }
                 }, R.string.native_dash_info_recovery), gap(10));
 
-        /* 4. and the account's own lock, last */
-        column.addView(section(R.string.native_dash_my_account), gap(24));
-        lockValue = value();
-        column.addView(valueRow(R.string.native_dash_lock_row, lockValue, new View.OnClickListener() {
-            public void onClick(View v) { editLock(); }
-        }, R.string.native_dash_info_lock), gap(10));
-        paintLock(hasPin);
+        /* 4. the day's usage: one line and a thin bar */
+        column.addView(section(R.string.native_dash_usage), gap(24));
+        column.addView(usageLine(), gap(10));
 
         loadPeer();
         loadUsage();
@@ -253,9 +300,20 @@ final class NativeDashSections {
         return chev;
     }
 
-    /* one rounded row: the label on the reading side, a value and a chevron on the other, and the
-       little i that explains it when there is a sentence for it (0 = none) */
-    private View valueRow(int labelRes, TextView value, View.OnClickListener click, int infoRes) {
+    /* the row's own small icon, on the reading side, in the row's colour */
+    private ImageView icon(int res, int tint) {
+        ImageView v = new ImageView(host);
+        v.setImageResource(res);
+        v.setColorFilter(tint);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(20), dp(20));
+        lp.setMarginEnd(dp(12));
+        v.setLayoutParams(lp);
+        return v;
+    }
+
+    /* one rounded row: its icon, the label, a value and a chevron, and - when there is a sentence
+       for it - the little i at the end (0 = no icon, 0 = no i) */
+    private View valueRow(int iconRes, int labelRes, TextView value, View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -263,19 +321,21 @@ final class NativeDashSections {
         row.setMinimumHeight(dp(54));
         row.setBackground(round(c.card, dp(14), dp(1), c.border));
         row.setOnClickListener(click);
+        if (iconRes != 0) row.addView(icon(iconRes, c.sub));
         TextView label = new TextView(host);
         label.setText(labelRes);
         label.setTextSize(15);
         label.setTextColor(c.text);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (infoRes != 0) row.addView(info(infoRes));
         row.addView(value);
         row.addView(chevron());
+        if (infoRes != 0) row.addView(info(infoRes));
         return row;
     }
 
-    /* a row with a line under its label, and the little i when there is a sentence for it */
-    private View tallRow(int labelRes, int subRes, boolean danger, View.OnClickListener click, int infoRes) {
+    /* a row with a line under its label, its icon, and the little i when there is a sentence for it */
+    private View tallRow(int iconRes, int labelRes, int subRes, boolean danger,
+                         View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -283,6 +343,7 @@ final class NativeDashSections {
         row.setMinimumHeight(dp(58));
         row.setBackground(round(c.card, dp(14), dp(1), c.border));
         row.setOnClickListener(click);
+        if (iconRes != 0) row.addView(icon(iconRes, danger ? c.error : c.sub));
         LinearLayout texts = new LinearLayout(host);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(host);
@@ -297,8 +358,8 @@ final class NativeDashSections {
         texts.addView(label);
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (infoRes != 0) row.addView(info(infoRes));
         row.addView(chevron());
+        if (infoRes != 0) row.addView(info(infoRes));
         return row;
     }
 
@@ -345,13 +406,12 @@ final class NativeDashSections {
         texts.addView(peerNameView);
         texts.addView(peerStateView);
         card.addView(texts, textLp);
-        /* the card explains itself too: who the other phone is, and when the server last saw it */
-        card.addView(info(R.string.native_dash_info_peer));
         return card;
     }
 
-    /* the day's usage: a fact, not a button - the page's own line and bar */
-    private View usageCard() {
+    /* the day's usage: one line - the page's own - and a thin bar under it. No card title: the
+       section header above it already says what it is */
+    private View usageLine() {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(18), dp(14), dp(18), dp(14));
@@ -360,29 +420,23 @@ final class NativeDashSections {
         LinearLayout head = new LinearLayout(host);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label = new TextView(host);
-        label.setText(R.string.native_dash_usage);
-        label.setTextSize(15);
-        label.setTextColor(c.text);
-        head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        head.addView(info(R.string.native_dash_info_usage));
         usageValue = new TextView(host);
-        usageValue.setTextSize(12);
-        usageValue.setTextColor(c.sub);
+        usageValue.setTextSize(14);
+        usageValue.setTextColor(c.text);
         usageValue.setText("\u2014");
-        usageValue.setPadding(0, dp(4), 0, 0);
+        head.addView(usageValue, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(info(R.string.native_dash_info_usage));
 
         ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setProgress(0);
         bar.setVisibility(View.GONE);
         LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
         barLp.topMargin = dp(10);
         usageBar = bar;
 
         card.addView(head);
-        card.addView(usageValue);
         card.addView(bar, barLp);
         return card;
     }
@@ -581,6 +635,129 @@ final class NativeDashSections {
                         });
                     }
                 }).start();
+            }
+        });
+    }
+
+    /* the account's own username: one form, shared with the account screen */
+    static void editUsername(Activity host, Colors c, String token, final Runnable after) {
+        if (host == null || c == null) return;
+        new NativeDashSections(host, c).usernameForm(token == null ? "" : token, after);
+    }
+
+    private void usernameForm(final String tok, final Runnable after) {
+        form(R.string.native_profile_username_title, new Field[]{
+                new Field(R.string.native_profile_new_username, "", false, false),
+                new Field(R.string.native_profile_current_password, "", true, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String user = in[0].getText().toString().trim().toLowerCase(Locale.US);
+                final String current = in[1].getText().toString();
+                if (user.length() == 0) {
+                    fail(err, host.getString(R.string.native_profile_username_required));
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeProfile.username(tok, user, current);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    d.dismiss();
+                                    toast(R.string.native_profile_username_changed);
+                                    if (after != null) after.run();
+                                    return;
+                                }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* the account's own password: one form, shared with the account screen */
+    static void editPassword(Activity host, Colors c, String token) {
+        if (host == null || c == null) return;
+        new NativeDashSections(host, c).passwordForm(token == null ? "" : token);
+    }
+
+    private void passwordForm(final String tok) {
+        form(R.string.native_profile_password_title, new Field[]{
+                new Field(R.string.native_profile_current_password, "", true, false),
+                new Field(R.string.native_profile_new_password, "", true, false),
+                new Field(R.string.native_profile_confirm_password, "", true, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String current = in[0].getText().toString();
+                final String next = in[1].getText().toString();
+                final String confirm = in[2].getText().toString();
+                if (next.length() < 8) {
+                    fail(err, host.getString(R.string.native_profile_password_short));
+                    return;
+                }
+                if (!next.equals(confirm)) {
+                    fail(err, host.getString(R.string.native_profile_password_mismatch));
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeProfile.password(tok, current, next);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    d.dismiss();
+                                    toast(R.string.native_profile_password_changed);
+                                    return;
+                                }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* ---------- the passkey ---------- */
+
+    /* the row's value: whether this account holds a passkey, asked of the app - the credential is
+       the phone's and the routes are the bridge's */
+    static void passkeyState(final Activity host, String token, final TextView value) {
+        if (host == null || value == null) return;
+        value.setText("\u2014");
+        if (token == null || token.length() == 0) return;
+        Passkeys.status(host, token, new PasskeyStateCallback() {
+            @Override public void onState(PasskeyState state) {
+                if (state == null) return;
+                value.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
+                        : state.getRegistered() ? R.string.native_dash_passkey_registered
+                        : R.string.native_dash_passkey_none);
+            }
+        });
+    }
+
+    /* the ceremony, with the session this screen already read - no second WebView */
+    static void passkeySetUp(final Activity host, String token, final Runnable after) {
+        if (host == null) return;
+        if (token == null || token.length() == 0) {
+            Toast.makeText(host, host.getString(R.string.passkey_err_session), Toast.LENGTH_LONG).show();
+            return;
+        }
+        Passkeys.register(host, token, new PasskeyCallback() {
+            @Override public void onResult(PasskeyOutcome outcome) {
+                if (outcome.getOk()) {
+                    Toast.makeText(host, PasskeyText.registered(host), Toast.LENGTH_LONG).show();
+                    if (after != null) after.run();
+                    return;
+                }
+                if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
+                Toast.makeText(host, PasskeyText.message(host, outcome), Toast.LENGTH_LONG).show();
             }
         });
     }

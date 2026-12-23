@@ -1,40 +1,22 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.BitmapShader;
-import android.graphics.Canvas;
-import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
-import com.devicehealth.app.passkey.PasskeyCallback;
-import com.devicehealth.app.passkey.PasskeyFailure;
-import com.devicehealth.app.passkey.PasskeyOutcome;
-import com.devicehealth.app.passkey.PasskeyState;
-import com.devicehealth.app.passkey.PasskeyStateCallback;
-import com.devicehealth.app.passkey.PasskeyText;
 import com.devicehealth.app.passkey.Passkeys;
 
 import org.json.JSONObject;
@@ -350,7 +332,7 @@ public class NativeProfileActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         if (bm == null) { avImage.setVisibility(View.GONE); avLetter.setVisibility(View.VISIBLE); return; }
-                        avImage.setImageBitmap(circle(bm, dp(AV)));
+                        avImage.setImageBitmap(NativePicture.circle(bm, dp(AV)));
                         avImage.setVisibility(View.VISIBLE);
                         avLetter.setVisibility(View.GONE);
                     }
@@ -370,225 +352,44 @@ public class NativeProfileActivity extends Activity {
         });
     }
 
-    /* whether this account holds a passkey, asked of the app: the credential is the phone's and the
-       routes are the bridge's, so the answer comes from there rather than from this screen */
-    private void paintPasskey() {
-        if (passkeyValue == null) return;
-        if (token.length() == 0) { passkeyValue.setText("\u2014"); return; }
-        Passkeys.status(this, token, new PasskeyStateCallback() {
-            @Override public void onState(PasskeyState state) {
-                if (isFinishing() || passkeyValue == null) return;
-                passkeyValue.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
-                        : state.getRegistered() ? R.string.native_dash_passkey_registered
-                        : R.string.native_dash_passkey_none);
-            }
-        });
-    }
+    /* ---------- the edits ---------- */
 
-    private Bitmap circle(Bitmap src, int size) {
-        try {
-            Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(out);
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setShader(new BitmapShader(Bitmap.createScaledBitmap(src, size, size, true), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-            c.drawCircle(size / 2f, size / 2f, size / 2f, p);
-            return out;
-        } catch (Throwable t) {
-            return src;
-        }
-    }
-
-    /* ---------- the four edits ---------- */
-
+    /* the account's username, password and passkey are the dashboard's too: one implementation
+       each, in NativeDashSections, so the two screens cannot drift apart */
     private void editUsername() {
-        form(R.string.native_profile_username_title, new Field[]{
-                new Field(R.string.native_profile_new_username, "", false),
-                new Field(R.string.native_profile_current_password, "", true)
-        }, new FormSubmit() {
-            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                final String user = in[0].getText().toString().trim().toLowerCase();
-                final String current = in[1].getText().toString();
-                if (user.length() == 0) { fail(err, getString(R.string.native_profile_username_required)); return; }
-                busy(d, true);
-                new Thread(new Runnable() {
-                    public void run() {
-                        final NativeProfile.Result r = NativeProfile.username(token, user, current);
-                        runOnUiThread(new Runnable() {
-                            public void run() {
-                                busy(d, false);
-                                if (r.kind == NativeProfile.OK) {
-                                    d.dismiss();
-                                    toastText(getString(R.string.native_profile_username_changed) + user);
-                                    load();
-                                } else fail(err, message(r));
-                            }
-                        });
-                    }
-                }).start();
-            }
+        NativeDashSections.editUsername(this, colors, token, new Runnable() {
+            public void run() { load(); }
         });
     }
 
     private void editPassword() {
-        form(R.string.native_profile_password_title, new Field[]{
-                new Field(R.string.native_profile_current_password, "", true),
-                new Field(R.string.native_profile_new_password, "", true),
-                new Field(R.string.native_profile_confirm_password, "", true)
-        }, new FormSubmit() {
-            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                final String current = in[0].getText().toString();
-                final String next = in[1].getText().toString();
-                final String confirm = in[2].getText().toString();
-                if (next.length() < 8) { fail(err, getString(R.string.native_profile_password_short)); return; }
-                if (!next.equals(confirm)) { fail(err, getString(R.string.native_profile_password_mismatch)); return; }
-                busy(d, true);
-                new Thread(new Runnable() {
-                    public void run() {
-                        final NativeProfile.Result r = NativeProfile.password(token, current, next);
-                        runOnUiThread(new Runnable() {
-                            public void run() {
-                                busy(d, false);
-                                if (r.kind == NativeProfile.OK) { d.dismiss(); toast(R.string.native_profile_password_changed); }
-                                else fail(err, message(r));
-                            }
-                        });
-                    }
-                }).start();
-            }
-        });
+        NativeDashSections.editPassword(this, colors, token);
     }
 
     /* ---------- the picture ---------- */
 
+    /* the flow itself is NativePicture's, because the owner dashboard's avatar opens the same one */
     private void pickPicture() {
-        try {
-            /* the collection and the type go on together: setType() after a data URI clears the URI,
-               and an ACTION_PICK with no collection is not the gallery's own picker */
-            Intent pick = new Intent(Intent.ACTION_PICK);
-            pick.setDataAndType(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
-            startActivityForResult(Intent.createChooser(pick, ""), REQ_PICK);
-        } catch (Exception e) {
-            try {
-                Intent any = new Intent(Intent.ACTION_GET_CONTENT);
-                any.addCategory(Intent.CATEGORY_OPENABLE);
-                any.setType("image/*");
-                startActivityForResult(Intent.createChooser(any, ""), REQ_PICK);
-            } catch (Exception e2) {
-                toast(R.string.native_profile_picture_failed);
-            }
-        }
+        NativePicture.pick(this, REQ_PICK);
     }
 
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_PICK || res != RESULT_OK || data == null) return;
-        final Uri u = data.getData();
-        if (u == null) return;
-        new Thread(new Runnable() {
-            public void run() {
-                final byte[] jpeg = squareJpeg(u);
-                runOnUiThread(new Runnable() {
-                    public void run() { askPicture(jpeg); }
-                });
-            }
-        }).start();
-    }
-
-    /* The square that would go up, shown before it goes. The page lets him drag and zoom the crop;
-       this takes the middle of the picture, so the one thing it must not do is upload a frame he
-       never saw - a face cut off by the middle of a full-length photo is not a picture he chose. */
-    private void askPicture(final byte[] jpeg) {
-        if (isFinishing()) return;
-        if (jpeg == null) { toast(R.string.native_profile_picture_failed); return; }
-        final Bitmap bm = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
-        if (bm == null) { toast(R.string.native_profile_picture_failed); return; }
-        ImageView preview = new ImageView(this);
-        preview.setImageBitmap(bm);
-        preview.setAdjustViewBounds(true);
-        int pad = dp(16);
-        preview.setPadding(pad, pad, pad, pad);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.native_profile_picture_confirm)
-                .setView(preview)
-                .setPositiveButton(R.string.native_profile_picture_use, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { sendPicture(jpeg); }
-                })
-                .setNegativeButton(R.string.native_profile_cancel, null)
-                .show();
-    }
-
-    /* the page's own two steps (src/app.js lines 2444-2446): the bytes up plain, then the key onto
-       the account. Nothing here is sealed - a profile picture is the one file everybody may see. */
-    private void sendPicture(final byte[] jpeg) {
-        toast(R.string.native_profile_picture_uploading);
-        new Thread(new Runnable() {
-            public void run() {
-                NativeProfile.Result up = NativeProfile.upload(token, jpeg, "avatar.jpg");
-                final String key = (up != null && up.kind == NativeProfile.OK && up.json != null) ? up.json.optString("key", "") : "";
-                final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
-                runOnUiThread(new Runnable() {
-                    public void run() {
-                        if (set != null && set.kind == NativeProfile.OK) { toast(R.string.native_profile_picture_saved); load(); }
-                        else if (set != null) showError(message(set));
-                        else toast(R.string.native_profile_picture_failed);
-                    }
-                });
-            }
-        }).start();
-    }
-
-    /* the page crops by hand; here the square is the middle of the picture, at the same 256px and
-       the same JPEG quality the page writes (src/app.js lines 1815-1820) */
-    private byte[] squareJpeg(Uri u) {
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            InputStream in1 = getContentResolver().openInputStream(u);
-            BitmapFactory.decodeStream(in1, null, bounds);
-            try { in1.close(); } catch (Exception e) {}
-            int w = bounds.outWidth, h = bounds.outHeight;
-            if (w <= 0 || h <= 0) return null;
-            int sample = 1;
-            while (w / sample > 1024 || h / sample > 1024) sample *= 2;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            InputStream in2 = getContentResolver().openInputStream(u);
-            Bitmap src = BitmapFactory.decodeStream(in2, null, opts);
-            try { in2.close(); } catch (Exception e) {}
-            if (src == null) return null;
-            int side = Math.min(src.getWidth(), src.getHeight());
-            if (side <= 0) return null;
-            Bitmap square = Bitmap.createBitmap(src, (src.getWidth() - side) / 2, (src.getHeight() - side) / 2, side, side);
-            Bitmap out = Bitmap.createScaledBitmap(square, 256, 256, true);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            out.compress(Bitmap.CompressFormat.JPEG, 88, bos);
-            return bos.toByteArray();
-        } catch (Throwable t) {
-            return null;
-        }
+        NativePicture.onResult(this, req, REQ_PICK, res, data, token, new Runnable() {
+            public void run() { load(); }
+        });
     }
 
     /* ---------- the passkey ---------- */
 
-    /* Registering needs the session the page holds. This screen already has it in `token`, read from
-       the same copy every other call here uses, so it goes to the ceremony as it is - no second
-       WebView, no second read of the same key. */
+    private void paintPasskey() {
+        NativeDashSections.passkeyState(this, token, passkeyValue);
+    }
+
     private void setUpPasskey() {
-        final String t = token;
-        if (t.length() == 0) { showError(getString(R.string.passkey_err_session)); return; }
-        Passkeys.register(this, t, new PasskeyCallback() {
-            @Override public void onResult(PasskeyOutcome outcome) {
-                if (outcome.getOk()) {
-                    Toast.makeText(NativeProfileActivity.this,
-                            PasskeyText.registered(NativeProfileActivity.this), Toast.LENGTH_LONG).show();
-                    paintPasskey();
-                    return;
-                }
-                if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                Toast.makeText(NativeProfileActivity.this,
-                        PasskeyText.message(NativeProfileActivity.this, outcome), Toast.LENGTH_LONG).show();
-            }
+        NativeDashSections.passkeySetUp(this, token, new Runnable() {
+            public void run() { paintPasskey(); }
         });
     }
 
@@ -613,106 +414,13 @@ public class NativeProfileActivity extends Activity {
         }).start();
     }
 
-    /* ---------- the form the page's openForm draws ---------- */
-
-    private static final class Field {
-        final int label;
-        final String value;
-        final boolean password;
-        Field(int label, String value, boolean password) {
-            this.label = label;
-            this.value = value;
-            this.password = password;
-        }
-    }
-
-    private interface FormSubmit {
-        void submit(AlertDialog d, EditText[] in, TextView err);
-    }
-
-    private void form(int titleRes, Field[] fields, final FormSubmit submit) {
-        int pad = dp(20);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, dp(8), pad, 0);
-        final EditText[] inputs = new EditText[fields.length];
-        for (int i = 0; i < fields.length; i++) {
-            TextView label = new TextView(this);
-            label.setText(fields[i].label);
-            label.setTextSize(12);
-            label.setTextColor(subColor);
-            box.addView(label);
-            EditText e = new EditText(this);
-            e.setSingleLine(true);
-            e.setText(fields[i].value);
-            e.setTextSize(16);
-            e.setTextColor(textColor);
-            e.setBackground(round(fieldColor, dp(12), dp(1), borderColor));
-            e.setPadding(dp(12), dp(10), dp(12), dp(10));
-            e.setInputType(fields[i].password
-                    ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
-                    : InputType.TYPE_CLASS_TEXT);
-            LinearLayout.LayoutParams eLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            eLp.topMargin = dp(6);
-            eLp.bottomMargin = dp(12);
-            box.addView(e, eLp);
-            inputs[i] = e;
-        }
-        final TextView err = new TextView(this);
-        err.setTextSize(13);
-        err.setTextColor(errorColor);
-        err.setPadding(0, dp(8), 0, 0);
-        err.setVisibility(View.GONE);
-        box.addView(err);
-        ScrollView sc = new ScrollView(this);
-        sc.addView(box);
-        final AlertDialog d = new AlertDialog.Builder(this)
-                .setTitle(titleRes)
-                .setView(sc)
-                .setPositiveButton(R.string.native_profile_save, null)
-                .setNegativeButton(R.string.native_profile_cancel, null)
-                .create();
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface di) {
-                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) { submit.submit(d, inputs, err); }
-                });
-            }
-        });
-        d.show();
-    }
-
-    private void busy(AlertDialog d, boolean on) {
-        try { d.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(!on); } catch (Exception e) {}
-    }
-
-    private void fail(TextView err, String msg) {
-        err.setText(msg);
-        err.setVisibility(View.VISIBLE);
-    }
-
-    /* the worker's own words, or the sentence that fits when nothing came back */
-    private String message(NativeProfile.Result r) {
-        if (r.kind == NativeProfile.AUTH) {
-            NativeProfile.clearSession(this);
-            return getString(R.string.native_profile_session);
-        }
-        if (r.kind == NativeProfile.OFFLINE) return getString(R.string.native_profile_network);
-        if (r.message != null && r.message.length() > 0) return r.message;
-        return getString(R.string.native_profile_save_failed);
-    }
+    /* The forms this screen used to draw itself are NativeDashSections' now (display name, username,
+       password): the owner dashboard opens the same ones, so there is one of each. What is left here
+       is the screen's own error line. */
 
     private void showError(String s) {
         errView.setText(s);
         errView.setVisibility(View.VISIBLE);
-    }
-
-    private void toast(int res) {
-        Toast.makeText(this, getString(res), Toast.LENGTH_SHORT).show();
-    }
-
-    private void toastText(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
     private int dp(int v) {

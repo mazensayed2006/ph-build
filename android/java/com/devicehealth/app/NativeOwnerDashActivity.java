@@ -1,10 +1,15 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -33,9 +38,14 @@ public class NativeOwnerDashActivity extends Activity {
 
     private static final String TAG = "NativeOwnerDash";
 
+    /* the gallery's picker, answered in onActivityResult by NativePicture */
+    private static final int REQ_PICK = 1202;
+
     private String token = "";
     private LinearLayout column;
     private TextView errView;
+    private TextView avLetter;
+    private ImageView avImage;
 
     private int accent;
     private int textColor;
@@ -101,6 +111,46 @@ public class NativeOwnerDashActivity extends Activity {
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         page.addView(head);
 
+        /* the avatar, and the one button under it: the picture is the account's, so the button
+           opens the same flow the account screen uses (NativePicture) */
+        int av = dp(88);
+        FrameLayout avBox = new FrameLayout(this);
+        avLetter = new TextView(this);
+        avLetter.setGravity(Gravity.CENTER);
+        avLetter.setTextSize(30);
+        avLetter.setTextColor(getColor(R.color.native_on_accent));
+        GradientDrawable disc = new GradientDrawable();
+        disc.setShape(GradientDrawable.OVAL);
+        disc.setColor(accent);
+        avLetter.setBackground(disc);
+        avImage = new ImageView(this);
+        avImage.setScaleType(ImageView.ScaleType.FIT_XY);
+        avImage.setVisibility(View.GONE);
+        avBox.addView(avLetter, new FrameLayout.LayoutParams(av, av));
+        avBox.addView(avImage, new FrameLayout.LayoutParams(av, av));
+
+        LinearLayout avCol = new LinearLayout(this);
+        avCol.setOrientation(LinearLayout.VERTICAL);
+        avCol.setGravity(Gravity.CENTER_HORIZONTAL);
+        avCol.addView(avBox, new LinearLayout.LayoutParams(av, av));
+        TextView edit = new TextView(this);
+        edit.setText(R.string.native_dash_edit_photo);
+        edit.setTextSize(13);
+        edit.setTextColor(accent);
+        edit.setGravity(Gravity.CENTER);
+        edit.setPadding(dp(10), dp(8), dp(10), dp(8));
+        edit.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { NativePicture.pick(NativeOwnerDashActivity.this, REQ_PICK); }
+        });
+        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        editLp.topMargin = dp(8);
+        avCol.addView(edit, editLp);
+        LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        avLp.topMargin = dp(18);
+        page.addView(avCol, avLp);
+
         errView = new TextView(this);
         errView.setTextSize(13);
         errView.setTextColor(errorColor);
@@ -155,10 +205,50 @@ public class NativeOwnerDashActivity extends Activity {
             return;
         }
         errView.setVisibility(View.GONE);
+
+        final String name = me.optString("displayName", "");
+        final String user = me.optString("username", "");
+        final String letter = (name.length() == 0 ? user : name).trim();
+        avLetter.setText(letter.length() == 0 ? "?" : letter.substring(0, 1).toUpperCase());
+        final String key = r.json.optString("avatar", "");
+        if (key.length() == 0) {
+            avImage.setVisibility(View.GONE);
+            avLetter.setVisibility(View.VISIBLE);
+        } else {
+            new Thread(new Runnable() {
+                public void run() {
+                    final Bitmap bm = NativeProfile.picture(token, key);
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            if (bm == null) {
+                                avImage.setVisibility(View.GONE);
+                                avLetter.setVisibility(View.VISIBLE);
+                                return;
+                            }
+                            avImage.setImageBitmap(NativePicture.circle(bm, dp(88)));
+                            avImage.setVisibility(View.VISIBLE);
+                            avLetter.setVisibility(View.GONE);
+                        }
+                    });
+                }
+            }).start();
+        }
+
         column.removeAllViews();
         NativeDashSections.Colors colors = new NativeDashSections.Colors(
                 cardColor, textColor, subColor, borderColor, errorColor, accent, fieldColor);
-        NativeDashSections.build(this, colors, token, r.json, column);
+        NativeDashSections.build(this, colors, token, r.json, column, new Runnable() {
+            public void run() { load(); }
+        });
+    }
+
+    /* the picture, answered by the shared flow: a saved avatar repaints this screen */
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        NativePicture.onResult(this, req, REQ_PICK, res, data, token, new Runnable() {
+            public void run() { load(); }
+        });
     }
 
     private void showError(String s) {

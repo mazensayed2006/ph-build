@@ -173,11 +173,17 @@
 
   <!-- the owner dashboard, inside the account screen: four sections, and the values its routes
        answer. A value a route does not answer is a dash, never a guess. -->
-  <string name="native_dash_title">Owner dashboard</string>
+  <string name="native_dash_title">Dashboard</string>
   <string name="native_dash_back">Back</string>
   <string name="native_dash_peer_display">The name he sees</string>
   <string name="native_dash_peer_display_sub">His name and yours, in the chat</string>
   <string name="native_dash_ok">OK</string>
+  <string name="native_dash_edit_photo">Edit photo</string>
+  <string name="native_dash_my_name">Name</string>
+  <string name="native_dash_my_username">Username</string>
+  <string name="native_dash_my_password">Password</string>
+  <string name="native_dash_value_change">Change</string>
+  <string name="native_dash_passkey_row">Passkey</string>
   <string name="native_dash_info_peer">Who the other phone is, and when the server last saw it.</string>
   <string name="native_dash_info_username">What he signs in with. Changing it here changes it on his phone too.</string>
   <string name="native_dash_info_display">The name you see for him, not the name he sees.</string>
@@ -189,7 +195,7 @@
   <string name="native_dash_info_lock">A PIN that opens the app. His phone has its own lock.</string>
   <string name="native_dash_my_account">My account</string>
   <string name="native_dash_lock_row">Lock the app</string>
-  <string name="native_dash_lock_off">Off</string>
+  <string name="native_dash_lock_off">Not locked</string>
   <string name="native_dash_lock_pin">PIN</string>
   <string name="native_dash_lock_both">PIN + fingerprint</string>
   <string name="native_dash_lock_title_set">Set a PIN</string>
@@ -201,7 +207,7 @@
   <string name="native_dash_pin_mismatch">The two do not match</string>
   <string name="native_dash_pin_saved">PIN set</string>
   <string name="native_dash_pin_unconfirmed">The PIN did not save. Try again</string>
-  <string name="native_dash_other_phone">The other phone</string>
+  <string name="native_dash_other_phone">The other party</string>
   <string name="native_dash_online">Online now</string>
   <string name="native_dash_last_seen">Last seen %1$s</string>
   <string name="native_dash_peer_username">Username</string>
@@ -221,7 +227,7 @@
   <string name="native_dash_reprovision_sub">8 characters · valid for an hour · works once</string>
   <string name="native_dash_reprovision_title">Re-provision his device</string>
   <string name="native_dash_reprovision_note">Valid until %1$s · once · read it aloud</string>
-  <string name="native_dash_revoke">Remove the device</string>
+  <string name="native_dash_revoke">Revoke the device</string>
   <string name="native_dash_revoke_sub">The old device will not read anything new</string>
   <string name="native_dash_revoke_title">Remove the device</string>
   <string name="native_dash_revoke_ask">The other phone stops reading on the server at once, and only a code from you brings it back. What it already holds stays on it.</string>

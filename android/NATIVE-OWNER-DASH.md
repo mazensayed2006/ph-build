@@ -4,28 +4,29 @@ The page has an owner dashboard of its own (`src/index.html` lines 412-490, `src
 879-1180): four sections - my account, the other phone, recovery, the day's usage. His decision was
 that the app gets a screen for it: `NativeOwnerDashActivity`, opened from a row in the settings
 screen that exists only for the owner. The four sections are built by `NativeDashSections` into that
-screen's one column, in his order: **the other phone first** (the card and its rows), then **the
-day's usage**, then **the recovery code**, and **the account's own lock last**.
+screen's one column, in his order: the avatar and its button, then **my account**, then **the other
+party**, then **recovery**, and **the day's usage** last. The shape is the picture he sent
+(224970043) and it is matched row for row: a small icon, the label, the value, a chevron, and - on
+the four rows that need it - a small ⓘ.
 
 It used to be laid into the account screen (`NativeProfileActivity`). That screen is the account
 block again - picture, name, username, password, passkey, sign-out - with nothing of the dashboard
-on it, so the two are no longer the same screen.
-
-The one row the dashboard adds to the other-phone section is **"the name he sees"**
-(`native_dash_peer_display`): it opens the account screen's own display-name form, which lives in
-one place (`NativeDashSections.editDisplayName`) and is what both rows call.
+on it, so the two are no longer the same screen. The four edits are shared, not copied:
+`NativeDashSections.editDisplayName/editUsername/editPassword` and `NativePicture` are what both
+screens call.
 
 Nothing new is stored and nothing is a second session: every call goes through
 `NativeProfile.call`, which sends the same `ph_t` token the page signed in with.
 
 ## The four sections
 
-| section | rows | what each one does |
+| section | rows (with the row's icon) | what each one does |
 | --- | --- | --- |
-| **حسابي / My account** | the account block (picture, name, @username) and the rows the screen already had: picture, display name, username, password, **lock the app**, passkey | the first four are the screen's own rows, unchanged. **Lock the app** is new here: its value is Off / PIN / PIN + fingerprint, and tapping it sets or changes the PIN |
-| **التليفون التاني / The other phone** | its picture letter, its name and state, username, password, "set up his device again", "remove the device" | `GET api/manage/peer` for the state, `POST api/manage/peer` for the username and the password, `POST api/manage/peer/provision` for the eight-character code, `POST api/manage/peer/revoke` for the removal |
-| **الاسترداد / Recovery** | my recovery code | shows the words the page already holds (`ph_rec_words`), numbered in two columns; when the page has none yet it says so in the page's own sentence |
-| **الاستخدام / Usage** | the day's line and bar | `GET api/usage`, shown as `≈ used of limit · percent`, with the bar and the page's own "estimated" note when the answer is degraded |
+| **the avatar** (no section) | the letter, the picture when there is one, and **تعديل الصورة / Edit photo** | the picture is the account's: the button opens `NativePicture`, the same picker, square, confirm and upload the account screen uses |
+| **حسابي / My account** | الاسم (person) · اسم المستخدم (@) · كلمة المرور (lock) · قفل التطبيق (face) | الاسم opens the shared display-name form, اسم المستخدم the shared username form, كلمة المرور the shared password form. قفل التطبيق is the PIN row: its value is "مش مقفول" / "Not locked", "رقم سري" / "PIN", or "رقم سري + بصمة" / "PIN + fingerprint" |
+| **الطرف التاني / The other party** | the card (letter, name, "متصل الآن" / "آخر ظهور") · اسم المستخدم (@) · كلمة المرور (lock) · إعادة تجهيز جهازه (circular arrow) · سحب الجهاز (phone, red) | `GET api/manage/peer` for the state, `POST api/manage/peer` for the username and the password, `POST api/manage/peer/provision` for the eight-character code, `POST api/manage/peer/revoke` for the removal |
+| **الاسترداد / Recovery** | مفتاح المرور (passkey) (key) · كود الاسترداد بتاعي (QR) | the passkey row asks `Passkeys.status` and runs the ceremony on tap; the recovery row shows the words the page already holds (`ph_rec_words`), numbered in two columns |
+| **الاستخدام / Usage** | one line and a thin bar (clock) | `GET api/usage`, shown as `≈ used of limit · percent`, with the page's own "estimated" note when the answer is degraded. No card title: the section header says what it is |
 
 A fifth section - privacy and encryption - was dropped by his decision and is not built. The
 appearance row is not here either, and it has no value: the settings screen's row describes the
@@ -61,34 +62,28 @@ The other phone's state, the usage line, the recovery words and the passkey stat
 
 Nothing on this screen guesses a number, and nothing shows a state it was not told.
 
-## The little i on every row
+## The little i, on four rows only
 
-His decision (224952932): every row explains itself. Each of the eight rows and cards carries a
-small grey **ⓘ** beside its label - its own tap target, so tapping it does not open the row - and
-tapping it opens the app's own dialog with one sentence and one button ("تمام" / OK). Not a screen,
-not a sheet: `AlertDialog` with a message and a positive button.
-
-The sentences are short and say what the row does, in his words:
+His decision (224976250), after seeing the first version: too many. Four rows carry the small grey
+**ⓘ** - its own tap target, so tapping it does not open the row - and tapping it opens the app's own
+dialog with one sentence and one button ("تمام" / OK). Not a screen, not a sheet: `AlertDialog` with
+a message and a positive button.
 
 | row | sentence (Arabic) |
 | --- | --- |
-| التليفون التاني (the card) | مين الطرف التاني وآخر مرة السيرفر شافه. |
-| اسم المستخدم | اللي بيدخل بيه الطرف التاني، وتغييره من هنا بيسري على الجهاز التاني. |
-| الاسم الظاهر عندي | الاسم اللي انت شايفه للطرف التاني، مش اللي هو شايفه. |
-| كلمة المرور | بتتغير من هنا، والجهاز التاني بيسأل عليها في الدخول الجاي. |
-| ربط جهازه من جديد | كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل. |
-| إزالة الجهاز | بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد. |
-| الاستخدام | نسبة الاستهلاك من الحد، وبتتحدّث لوحدها. |
+| إعادة تجهيز جهازه | كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل. |
+| سحب الجهاز | بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد. |
 | كود الاسترداد بتاعي | بيسترجع المفاتيح على جهاز جديد من غير ما تطلب من حد. |
-| قفل التطبيق | PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده. |
+| الاستخدام | نسبة الاستهلاك من الحد، وبتتحدّث لوحدها. |
 
-The strings are `native_dash_info_*` in `res/values/strings.xml` and `res/values-ar/strings.xml`
-(English and Arabic), and the button is `native_dash_ok`. Every row and card on the screen has one,
-the card at the top of the other-phone section included.
+The other sentences are still in the strings (`native_dash_info_peer`, `_username`, `_display`,
+`_password`, `_lock`) with no row drawing them, so turning one back on is one argument in the row
+builder. The button is `native_dash_ok`.
 
 ## What this screen is, finally
 
-**Four sections, and an ⓘ on every row** - that is the whole shape. Two sections are **not** built
+**Four sections, a small icon on every row, and an ⓘ on four of them** - that is the whole shape.
+Two sections are **not** built
 and must not be proposed again: **"terms agreed"** (his decision, 224952932: he does not want it) and
 **privacy and encryption** (his earlier decision, before the screen existed). If either comes back
 it is a new request from him, not an omission to fix.
@@ -117,8 +112,10 @@ and stays whatever the switch says.
 
 ## Files
 
-* `java/com/devicehealth/app/NativeOwnerDashActivity.java` - the screen: header, scroll, one column,
-  the `/api/me` read, and the owner gate.
+* `java/com/devicehealth/app/NativeOwnerDashActivity.java` - the screen: header, the avatar and its
+  button, scroll, one column, the `/api/me` read, and the owner gate.
+* `java/com/devicehealth/app/NativePicture.java` - the profile picture, once: pick, square, confirm,
+  upload, and the round avatar. The account screen and this one both call it.
 * `java/com/devicehealth/app/NativeDash.java` - the calls: peer, provision, revoke, usage, pin set
   and verify, the page's recovery words, and `startIfEnabled` for the settings row.
 * `java/com/devicehealth/app/NativeDashSections.java` - the four sections in his order, the gate,
