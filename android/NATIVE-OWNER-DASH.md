@@ -72,6 +72,7 @@ The sentences are short and say what the row does, in his words:
 
 | row | sentence (Arabic) |
 | --- | --- |
+| التليفون التاني (the card) | مين الطرف التاني وآخر مرة السيرفر شافه. |
 | اسم المستخدم | اللي بيدخل بيه الطرف التاني، وتغييره من هنا بيسري على الجهاز التاني. |
 | الاسم الظاهر عندي | الاسم اللي انت شايفه للطرف التاني، مش اللي هو شايفه. |
 | كلمة المرور | بتتغير من هنا، والجهاز التاني بيسأل عليها في الدخول الجاي. |
@@ -82,11 +83,15 @@ The sentences are short and say what the row does, in his words:
 | قفل التطبيق | PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده. |
 
 The strings are `native_dash_info_*` in `res/values/strings.xml` and `res/values-ar/strings.xml`
-(English and Arabic), and the button is `native_dash_ok`. The card at the top of the other-phone
-section has no ⓘ: it shows who the other phone is and carries no action of its own.
+(English and Arabic), and the button is `native_dash_ok`. Every row and card on the screen has one,
+the card at the top of the other-phone section included.
 
-There is **no** "terms agreed" section on this screen and none is built; the privacy and encryption
-section stays out by his earlier decision too.
+## What this screen is, finally
+
+**Four sections, and an ⓘ on every row** - that is the whole shape. Two sections are **not** built
+and must not be proposed again: **"terms agreed"** (his decision, 224952932: he does not want it) and
+**privacy and encryption** (his earlier decision, before the screen existed). If either comes back
+it is a new request from him, not an omission to fix.
 
 ## The lock
 

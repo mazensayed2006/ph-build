@@ -178,6 +178,7 @@
   <string name="native_dash_peer_display">The name he sees</string>
   <string name="native_dash_peer_display_sub">His name and yours, in the chat</string>
   <string name="native_dash_ok">OK</string>
+  <string name="native_dash_info_peer">Who the other phone is, and when the server last saw it.</string>
   <string name="native_dash_info_username">What he signs in with. Changing it here changes it on his phone too.</string>
   <string name="native_dash_info_display">The name you see for him, not the name he sees.</string>
   <string name="native_dash_info_password">Changed here. His phone asks for it the next time he signs in.</string>

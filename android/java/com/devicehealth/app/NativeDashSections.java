@@ -345,6 +345,8 @@ final class NativeDashSections {
         texts.addView(peerNameView);
         texts.addView(peerStateView);
         card.addView(texts, textLp);
+        /* the card explains itself too: who the other phone is, and when the server last saw it */
+        card.addView(info(R.string.native_dash_info_peer));
         return card;
     }
 
