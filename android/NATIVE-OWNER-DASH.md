@@ -29,6 +29,14 @@ Nothing new is stored and nothing is a second session: every call goes through
 | **حسابي / My account** | الاسم (person) · اسم المستخدم (@) · كلمة المرور (lock) · قفل التطبيق (face) | الاسم opens the shared display-name form, اسم المستخدم the shared username form, كلمة المرور the shared password form. قفل التطبيق is the PIN row: its value is "مش مقفول" / "Not locked", "رقم سري" / "PIN", or "رقم سري + بصمة" / "PIN + fingerprint" |
 | **الطرف التاني / The other party** | the card (letter, name, "متصل الآن" / "آخر ظهور") · اسم المستخدم (@) · كلمة المرور (lock) · ربط جهاز جديد (circular arrow) · إزالة الجهاز (phone, red) | `GET api/manage/peer` for the state, `POST api/manage/peer` for the username and the password, `POST api/manage/peer/provision` for the eight-character code, `POST api/manage/peer/revoke` for the removal |
 | **الاسترداد / Recovery** | مفتاح المرور (passkey) (key) · كود الاسترداد بتاعي (QR) | the passkey row asks `Passkeys.status` and runs the ceremony on tap; the recovery row shows the words the page already holds (`ph_rec_words`), numbered in two columns |
+
+The recovery sheet carries **نسخ الكلمات / Copy the words** beside Close, because the code is
+useful only once it is off the phone: the row's own line says "print it and keep it off the phone"
+and a sheet you can only read cannot be printed. It copies the words in one line, in the order they
+are numbered - the same string the page's `#recCopy` copies and the restore field takes - and the
+button stays dead while the sheet has no words on it (the code is still being made on the other
+phone, or the route did not answer). Nothing is copied on open: the words leave the screen only when
+he taps the button.
 | **الاستخدام / Usage** | one line and a thin bar (clock) | `GET api/usage`, shown as `≈ used of limit · percent`, with the page's own "estimated" note when the answer is degraded. No card title: the section header says what it is |
 
 A fifth section - privacy and encryption - was dropped by his decision and is not built. The

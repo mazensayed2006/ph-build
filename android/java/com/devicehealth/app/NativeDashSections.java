@@ -1067,7 +1067,18 @@ final class NativeDashSections {
         final LinearLayout holder = new LinearLayout(host);
         holder.setOrientation(LinearLayout.VERTICAL);
         holder.addView(ready ? gridOf(have) : note(R.string.native_dash_recovery_note));
-        sheet(R.string.native_dash_recovery_title, holder).show();
+        /* the words on paper: the sheet copies what it is showing and nothing else, so the button
+           is dead until there are words on it - the page's own recCopy does the same, and it is
+           how the printed copy he asked for gets made */
+        final String[] shown = new String[]{ready ? joined(have) : null};
+        final AlertDialog d = sheet(R.string.native_dash_recovery_title, holder,
+                R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
+                });
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) { copyEnabled(d, shown[0] != null); }
+        });
+        d.show();
         if (ready) return;
         new Thread(new Runnable() {
             public void run() {
@@ -1082,14 +1093,44 @@ final class NativeDashSections {
                     public void run() {
                         holder.removeAllViews();
                         java.util.List<String> words = Recovery.split(result.words);
-                        if (words.size() == 24 || words.size() == 12) holder.addView(gridOf(words));
-                        else holder.addView(note(result.waiting
-                                ? R.string.native_dash_recovery_wait
-                                : R.string.native_dash_recovery_offline));
+                        if (words.size() == 24 || words.size() == 12) {
+                            holder.addView(gridOf(words));
+                            shown[0] = joined(words);
+                            copyEnabled(d, true);
+                        } else {
+                            holder.addView(note(result.waiting
+                                    ? R.string.native_dash_recovery_wait
+                                    : R.string.native_dash_recovery_offline));
+                        }
                     }
                 });
             }
         }).start();
+    }
+
+    /* the words as one line, in the order they are numbered on the sheet: what a copy has to be,
+       because that is the string the restore field takes */
+    private static String joined(java.util.List<String> words) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < words.size(); i++) {
+            if (i > 0) out.append(' ');
+            out.append(words.get(i));
+        }
+        return out.toString();
+    }
+
+    private void copyEnabled(AlertDialog d, boolean on) {
+        try {
+            d.getButton(AlertDialog.BUTTON_NEGATIVE).setEnabled(on);
+        } catch (Exception e) {}
+    }
+
+    private void copyWords(String words) {
+        if (words == null || words.length() == 0) return;
+        ClipboardManager cm = (ClipboardManager) host.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm == null) { toast(R.string.native_dash_recovery_copy_failed); return; }
+        cm.setPrimaryClip(ClipData.newPlainText("recovery", words));
+        toast(R.string.native_dash_recovery_copied);
     }
 
     /** The 24 (or the older 12) words, two to a line. */
@@ -1132,6 +1173,13 @@ final class NativeDashSections {
     /* ---------- the sheet and the form the page draws ---------- */
 
     private AlertDialog sheet(int titleRes, View body) {
+        return sheet(titleRes, body, 0, null);
+    }
+
+    /* the same sheet with one more button beside Close (0 = Close alone), wired after the dialog is
+       on screen so it can be switched on when the answer it acts on arrives */
+    private AlertDialog sheet(int titleRes, View body, int actionRes,
+                              DialogInterface.OnClickListener action) {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1139,11 +1187,12 @@ final class NativeDashSections {
         box.addView(body);
         ScrollView sc = new ScrollView(host);
         sc.addView(box);
-        return new AlertDialog.Builder(host)
+        AlertDialog.Builder b = new AlertDialog.Builder(host)
                 .setTitle(titleRes)
                 .setView(sc)
-                .setPositiveButton(R.string.native_dash_close, null)
-                .create();
+                .setPositiveButton(R.string.native_dash_close, null);
+        if (actionRes != 0) b.setNegativeButton(actionRes, action);
+        return b.create();
     }
 
     private TextView note(int res) {

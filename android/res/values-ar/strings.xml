@@ -236,6 +236,9 @@
   <string name="native_dash_recovery_note">الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.</string>
   <string name="native_dash_recovery_wait">الكود بيتعمل على الفون التاني دلوقتي. افتح التطبيق هناك وهيظهر هنا.</string>
   <string name="native_dash_recovery_offline">مش قادر أوصل بالسيرفر دلوقتي. افتح الشاشة تاني للمحاولة.</string>
+  <string name="native_dash_recovery_copy">نسخ الكلمات</string>
+  <string name="native_dash_recovery_copied">اتنسخ</string>
+  <string name="native_dash_recovery_copy_failed">تعذّر النسخ</string>
   <string name="native_dash_usage">الاستخدام</string>
   <string name="native_dash_usage_line">≈ %1$s من %2$s · %3$s٪</string>
   <string name="native_dash_usage_estimated">· الرقم تقديري</string>

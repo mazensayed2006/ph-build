@@ -238,6 +238,9 @@
   <string name="native_dash_recovery_note">The code is made on the other phone and appears here as soon as it opens the app.</string>
   <string name="native_dash_recovery_wait">The other phone is making the code now. Open the app there and it will show up here.</string>
   <string name="native_dash_recovery_offline">Could not reach the server just now. Open this screen again to retry.</string>
+  <string name="native_dash_recovery_copy">Copy the words</string>
+  <string name="native_dash_recovery_copied">Copied</string>
+  <string name="native_dash_recovery_copy_failed">Could not copy</string>
   <string name="native_dash_usage">Usage</string>
   <string name="native_dash_usage_line">≈ %1$s of %2$s · %3$s%%</string>
   <string name="native_dash_usage_estimated">· estimated</string>
