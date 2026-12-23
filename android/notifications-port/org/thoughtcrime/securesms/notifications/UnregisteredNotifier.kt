@@ -25,36 +25,6 @@ object UnregisteredNotifier {
 
   private val TAG = Log.tag(UnregisteredNotifier::class)
 
-  fun notify(context: Context) {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      Log.w(TAG, "Notification permission is not granted.")
-      return
-    }
-
-    val registrationIntent = if (SignalStore.account.isLinkedDevice) {
-      RegistrationIntents.newIntentForReLinkDevice(context)
-    } else {
-      RegistrationIntents.newIntentForReRegistration(context)
-    }
-
-    val reRegistrationIntent = PendingIntent.getActivity(
-      context,
-      0,
-      registrationIntent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntentFlags.immutable()
-    )
-
-    val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_app_logo_large)
-      .setContentText(context.getString(R.string.LoggedOutNotification_you_have_been_logged_out))
-      .setContentIntent(reRegistrationIntent)
-      .setOnlyAlertOnce(true)
-      .setAutoCancel(true)
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.UNREGISTERED_NOTIFICATION_ID, notification)
-  }
-
   fun cancel(context: Context) {
     NotificationManagerCompat.from(context).cancel(NotificationIds.UNREGISTERED_NOTIFICATION_ID)
   }

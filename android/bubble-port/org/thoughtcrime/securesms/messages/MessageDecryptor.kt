@@ -196,10 +196,6 @@ object MessageDecryptor {
     if (validationResult is EnvelopeContentValidator.Result.Invalid) {
       Log.w(TAG, "${logPrefix(envelope, cipherResult)} Invalid content! ${validationResult.reason}", validationResult.throwable)
 
-      if (RemoteConfig.internalUser) {
-        postInvalidMessageNotification(context, validationResult.reason)
-      }
-
       return Result.Ignore(envelope, serverDeliveredTimestamp, followUpOperations.toUnmodifiableList())
     }
 
@@ -260,10 +256,6 @@ object MessageDecryptor {
       is ProtocolInvalidMessageException -> {
         Log.w(TAG, "${logPrefix(envelope, e)} Decryption error!", e, true)
 
-        if (RemoteConfig.internalUser) {
-          postDecryptionErrorNotification(context)
-        }
-
         if (RemoteConfig.retryReceipts) {
           buildResultForDecryptionError(context, envelope, serverDeliveredTimestamp, followUpOperations, e)
         } else {
@@ -308,10 +300,6 @@ object MessageDecryptor {
 
       else -> {
         Log.w(TAG, "${logPrefix(envelope)} Encountered an unexpected exception! Dropping the envelope so we don't block the queue.", e, true)
-
-        if (RemoteConfig.internalUser) {
-          postInvalidMessageNotification(context, "Unexpected exception: ${e.javaClass.simpleName}")
-        }
 
         Result.Ignore(envelope, serverDeliveredTimestamp, followUpOperations.toUnmodifiableList())
       }
@@ -484,38 +472,6 @@ object MessageDecryptor {
     } else {
       Log.w(TAG, "${logPrefix(envelope, aci)}[validatePniSignature] Invalid PNI signature! Cannot associate ACI ($aci) with PNI ($pni)")
     }
-  }
-
-  private fun postDecryptionErrorNotification(context: Context) {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      Log.w(TAG, "postDecryptionErrorNotification: Notification permission is not granted.")
-      return
-    }
-
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Failed to decrypt a message!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
-  }
-
-  private fun postInvalidMessageNotification(context: Context, message: String) {
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-      Log.w(TAG, "postInvalidMessageNotification: Notification permission is not granted.")
-      return
-    }
-
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Received an invalid message!")
-      .setContentText("$message Tap to send a debug log.")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
   }
 
   private fun logPrefix(envelope: Envelope): String {

@@ -578,7 +578,7 @@ class AccountValues internal constructor(store: KeyValueStore, context: Context)
         Recipient.self().live().refresh()
 
         if (value) {
-          UnregisteredNotifier.notify(AppDependencies.application)
+          /* no notification here: the app never says on a locked screen that an account ended */
           rotateProfileKey()
           BackupRepository.haltBackupWritesForDeregistration()
         } else {
