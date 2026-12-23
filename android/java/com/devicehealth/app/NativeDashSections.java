@@ -152,6 +152,13 @@ final class NativeDashSections {
                             public void onClick(View v) { enterCode(); }
                         }, 0), gap(10));
             }
+            /* the way out is not the owner's: the retired profile screen served both accounts and
+               had it, so the other phone keeps it here - one row on its own, below the pairing
+               rows and away from everything that belongs to the owner */
+            column.addView(actionRow(0, R.string.native_dash_signout_row, true,
+                    new View.OnClickListener() {
+                        public void onClick(View v) { askSignOut(); }
+                    }, 0), gap(24));
             return;
         }
 

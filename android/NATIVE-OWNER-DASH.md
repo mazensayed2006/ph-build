@@ -66,7 +66,10 @@ policy ("follows the system setting") and shows no result beside it.
    if the answer is no, so a row that somehow opened it still cannot show an empty page.
 
 `NativeDashSections.build()` checks the same flag a third time, so no section is built and no route
-is called for an account that is not the owner's. The flag is never taken from a row that opened the
+is called for an account that is not the owner's. The one row the other account keeps is **تسجيل
+الخروج**, below its pairing rows: the retired profile screen served both accounts and had a sign-out
+on it, and taking that screen away must not take the way out away from the phone that is not the
+owner's. The flag is never taken from a row that opened the
 screen, and it is never cached on the phone.
 
 `/api/manage/peer`, `/api/manage/peer/provision`, `/api/manage/peer/revoke` and
