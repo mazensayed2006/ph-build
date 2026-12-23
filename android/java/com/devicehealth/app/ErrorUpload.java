@@ -1,0 +1,172 @@
+package com.devicehealth.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Build;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * OURS: the error log goes to the server by itself.
+ *
+ * Nobody should have to copy a log and send it. On every launch the ring log is posted to
+ * `api/errors`, at most once every five minutes; a failure to send leaves the file where it is and
+ * the next launch tries again. What was sent is deleted, so nothing is sent twice and the file
+ * cannot grow.
+ *
+ * The body is fixed, because the other side is being written against it:
+ *
+ *   { "device": "Pixel 7", "appVersion": "1.4.2", "ts": 1766000000000,
+ *     "entries": [ { "ts": 1766000000000, "type": "java.lang.IllegalStateException",
+ *                    "message": "…", "topFrames": ["at …", "at …"] } ] }
+ *
+ * Every string has already been through [ErrorLog.redact] before it was written, so a token or a
+ * password never leaves the phone inside one of these entries.
+ */
+final class ErrorUpload {
+
+    private static final String LAST = "ph_errors_last_upload";
+    private static final long EVERY = 5 * 60 * 1000L;
+
+    private ErrorUpload() {}
+
+    /** Posts the log in the background, at most once every five minutes. Never throws. */
+    static void uploadSoon(final Context c) {
+        if (c == null) return;
+        final Context app = c.getApplicationContext();
+        Thread worker = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    if (!due(app)) return;
+                    String body = body(app);
+                    if (body == null) return;
+                    if (post(app, body)) {
+                        ErrorLog.clear(app);
+                        mark(app);
+                    }
+                } catch (Throwable t) {
+                    /* the log stays in the file; the next launch tries again */
+                }
+            }
+        }, "error-upload");
+        worker.isDaemon = true;
+        worker.start();
+    }
+
+    /** The exact body that is posted, or null when there is nothing to send. */
+    static String body(Context c) throws Exception {
+        String log = ErrorLog.text(c);
+        if (log.length() == 0) return null;
+
+        JSONArray entries = new JSONArray();
+        for (Entry e : parse(log)) {
+            JSONObject o = new JSONObject();
+            o.put("ts", e.ts);
+            o.put("type", e.type);
+            o.put("message", e.message);
+            o.put("topFrames", e.frames);
+            entries.put(o);
+        }
+        if (entries.length() == 0) return null;
+
+        JSONObject root = new JSONObject();
+        root.put("device", Build.MODEL == null ? "unknown" : Build.MODEL);
+        root.put("appVersion", BuildConfig.VERSION_NAME);
+        root.put("ts", System.currentTimeMillis());
+        root.put("entries", entries);
+        return root.toString();
+    }
+
+    /** The ring text, back into entries. A line with no leading spaces starts one. */
+    static List<Entry> parse(String log) {
+        List<Entry> out = new ArrayList<>();
+        Entry current = null;
+        for (String line : log.split("\n")) {
+            if (line.length() == 0) continue;
+            if (line.startsWith(" ") && current != null) {
+                String frame = line.trim();
+                if (frame.startsWith("at ")) current.frames.add(frame);
+                else if (current.message.length() == 0) current.message = frame;
+                continue;
+            }
+            /* "MM-dd HH:mm:ss  where  Type: message" - the shape ErrorLog.record writes */
+            String[] parts = line.split("\\s{2,}", 3);
+            current = new Entry();
+            current.message = "";
+            if (parts.length >= 3) {
+                String head = parts[2];
+                int colon = head.indexOf(": ");
+                if (colon > 0) {
+                    current.type = head.substring(0, colon).trim();
+                    current.message = head.substring(colon + 2).trim();
+                } else {
+                    current.type = head.trim();
+                }
+            } else {
+                current.type = line.trim();
+            }
+            out.add(current);
+        }
+        return out;
+    }
+
+    static final class Entry {
+        long ts;
+        String type = "?";
+        String message = "";
+        List<String> frames = new ArrayList<>();
+    }
+
+    private static boolean due(Context c) {
+        SharedPreferences p = c.getSharedPreferences("ph", Context.MODE_PRIVATE);
+        long last = p.getLong(LAST, 0L);
+        return System.currentTimeMillis() - last >= EVERY;
+    }
+
+    private static void mark(Context c) {
+        c.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+                .putLong(LAST, System.currentTimeMillis()).apply();
+    }
+
+    private static boolean post(Context c, String body) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(PinServer.base(c) + "api/errors").openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(15000);
+            conn.setRequestProperty("content-type", "application/json");
+            String token = PinServer.token(c);
+            if (token != null && token.length() >= 10) {
+                conn.setRequestProperty("Authorization", "Bearer " + token);
+            }
+            conn.setDoOutput(true);
+            OutputStream os = conn.getOutputStream();
+            os.write(body.getBytes("UTF-8"));
+            os.close();
+            int code = conn.getResponseCode();
+            InputStream in = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            if (in != null) {
+                ByteArrayOutputStream sink = new ByteArrayOutputStream();
+                byte[] buf = new byte[1024];
+                int n;
+                while ((n = in.read(buf)) > 0) sink.write(buf, 0, n);
+                in.close();
+            }
+            return code >= 200 && code < 300;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (conn != null) try { conn.disconnect(); } catch (Throwable t) {}
+        }
+    }
+}

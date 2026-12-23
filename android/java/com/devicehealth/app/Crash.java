@@ -33,6 +33,11 @@ final class Crash {
                 try {
                     write(app, text(thread, t));
                 } catch (Throwable ignored) {
+                    /* the ring log below is the second copy, and it never throws */
+                }
+                try {
+                    ErrorLog.record(app, "uncaught", t);
+                } catch (Throwable ignored) {
                     /* a crash that cannot be written is still a crash: fall through to the platform */
                 }
                 if (previous != null) previous.uncaughtException(thread, t);

@@ -178,6 +178,7 @@ object ChatEntry {
     done?.invoke(true)
     } catch (t: Throwable) {
       Log.e(TAG, "the chat entry failed before it could route - this is why no chat opened", t)
+      try { com.devicehealth.app.ErrorLog.record(app, "chat entry", t) } catch (ignored: Throwable) {}
       startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
       done?.invoke(true)
     }

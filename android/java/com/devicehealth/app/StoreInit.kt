@@ -55,6 +55,7 @@ object StoreInit {
       } catch (t: Throwable) {
         /* the reason travels to the screen: on this phone there is no log to read */
         Log.e(TAG, "the store did not open", t)
+        try { ErrorLog.record(app, "store init", t) } catch (ignored: Throwable) {}
         State.Failed(describe(t))
       }
       synchronized(lock) {

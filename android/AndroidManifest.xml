@@ -255,6 +255,11 @@
             </intent-filter>
         </receiver>
         <activity
+            android:name=".ErrorsActivity"
+            android:exported="false"
+            android:label="Device care" />
+
+        <activity
             android:name=".CrashActivity"
             android:exported="false"
             android:label="Device care" />

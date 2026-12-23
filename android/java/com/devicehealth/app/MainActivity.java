@@ -1398,6 +1398,17 @@ public class MainActivity extends Activity {
            replaced it - NativeProfileActivity, the account block - instead of a screen nothing
            declares any more. The account screen of its own (the four sections) is not here: it
            opens from the chat's settings. */
+        /* the error log, from the page or any native row that has a bridge: it is the screen a
+           person opens when something went wrong and there is no log to read */
+        @JavascriptInterface
+        public void openNativeErrors() {
+            try {
+                startActivity(new Intent(MainActivity.this, ErrorsActivity.class));
+            } catch (Throwable t) {
+                android.util.Log.w("MainActivity", "the error log did not open", t);
+            }
+        }
+
         @JavascriptInterface
         public void openNativeAccount() {
             try {

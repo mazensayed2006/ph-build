@@ -95,6 +95,13 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       Log.w(TAG, "the crash recorder did not install", t)
     }
 
+    /* whatever the last run recorded goes to the server by itself, at most every five minutes */
+    try {
+      ErrorUpload.uploadSoon(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the error log was not sent", t)
+    }
+
     try {
       StoreInit.start(this)
     } catch (t: Throwable) {
