@@ -157,6 +157,14 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
       return
     }
 
+    /* HIS MUTE, from the peer's profile screen. The switch used to silence the page's own message
+       notification; that notification is gone, and this is the one the app posts now. Nothing is
+       marked as notified here, so unmuting shows what arrived while it was on. */
+    if (context.getSharedPreferences("ph", Context.MODE_PRIVATE).getBoolean("muted", false)) {
+      Log.i(TAG, "Muted from the peer profile; no notification")
+      return
+    }
+
     val currentLockStatus: Boolean = KeyCachingService.isLocked(context)
     val currentPrivacyPreference: NotificationPrivacyPreference = SignalStore.settings.messageNotificationsPrivacy
     val notificationConfigurationChanged: Boolean = currentLockStatus != previousLockedStatus || currentPrivacyPreference != previousPrivacyPreference
