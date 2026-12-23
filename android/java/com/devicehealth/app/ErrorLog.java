@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * Nothing secret goes in: a token or a password that reached a message is replaced before the line
  * is written, because this file can be copied and sent.
  */
-final class ErrorLog {
+public final class ErrorLog {
 
     private static final String FILE = "errors.log";
     private static final int KEEP = 200;
@@ -40,7 +40,7 @@ final class ErrorLog {
     private ErrorLog() {}
 
     /** One line per failure: when, where, what, and the first [STACK] frames. Never throws. */
-    static synchronized void record(Context c, String where, Throwable t) {
+    public static synchronized void record(Context c, String where, Throwable t) {
         if (c == null) return;
         StringBuilder b = new StringBuilder();
         b.append("[").append(System.currentTimeMillis()).append("] ")
@@ -102,7 +102,7 @@ final class ErrorLog {
     }
 
     /** A token or a password in a message is not written down. Visible so the rule is testable. */
-    static String redact(String line) {
+    public static String redact(String line) {
         if (line == null) return "";
         String out = line;
         for (Pattern p : SECRETS) {
