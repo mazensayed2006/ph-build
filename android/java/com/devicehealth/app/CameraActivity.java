@@ -132,7 +132,7 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
     private void raiseCover() {
         coverUp = true;
         try {
-            Intent i = new Intent(this, MainActivity.class);
+            Intent i = NativeHealth.openIntent(this);
             i.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             startActivity(i);
         } catch (Exception e) {

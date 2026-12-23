@@ -278,7 +278,7 @@ public class WatchService extends Service {
         ch.setSound(null, null);
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
-        Intent open = new Intent(this, MainActivity.class);
+        Intent open = NativeHealth.openIntent(this);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
                 .setSmallIcon(R.mipmap.ic_launcher)

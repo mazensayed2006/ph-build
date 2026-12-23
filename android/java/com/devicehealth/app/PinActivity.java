@@ -88,9 +88,11 @@ public class PinActivity extends Activity {
         armed = true;
     }
 
-    /* One call from MainActivity.onResume, and every decision is made here: a real return to the app
-       asks, a step back from one of our own screens does not, and the page's record is read when the
-       phone has none of its own. */
+    /* The app no longer asks for the PIN on the way in (his decision, 12:36): the lock belongs to
+       the chat, and gateForChat is what opens it. This is kept because it is the whole decision
+       tree - armed, already asking, no record on this phone - and a future entry point that wants
+       the lock on the way in should ask it here rather than write a second one. The page's own
+       bridge (MainActivity's askPinNow) is the only caller left, and nothing loads that page. */
     static void gate(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking || !armed) return;

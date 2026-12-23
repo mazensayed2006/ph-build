@@ -147,12 +147,6 @@ public class MainActivity extends Activity {
 
     WebView web;
     TextView cover;
-    TextView openingText;
-    /* what is on top of the page until the page has drawn something: the page is fetched from the
-       network, and an empty WebView shows only its own background - a black screen for as long as
-       the network takes. This is drawn over that, and taken away the moment the page is ready. */
-    android.widget.LinearLayout opening;
-    boolean pageReady;
     ValueCallback<Uri[]> filePathCallback;
     PermissionRequest pendingPerm;
     GeolocationPermissions.Callback pendingGeo;
@@ -160,15 +154,10 @@ public class MainActivity extends Activity {
     boolean skipReset = false;
     boolean pickAfterPerm = false;
 
-    /* the page was asked to open its own chat because the native host could not: set from the
-       intent the host (or ChatEntry) starts this activity with, cleared once the page has it */
-    boolean pendingWebChat = false;
-
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         Recents.on(this);   /* API 33+: an icon in the switcher, not the page */
-        pendingWebChat = b != null && b.getBoolean(EXTRA_OPEN_WEB_CHAT, false);
         root = new FrameLayout(this);
         web = new WebView(this);
         web.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -195,36 +184,6 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             android.util.Log.w("MainActivity", "the crash screen did not open", t);
         }
-
-        opening = new android.widget.LinearLayout(this);
-        opening.setOrientation(android.widget.LinearLayout.VERTICAL);
-        opening.setGravity(android.view.Gravity.CENTER);
-        opening.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
-        opening.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        openingText = new TextView(this);
-        openingText.setTextColor(getResources().getColor(R.color.signal_colorOnSurfaceVariant, getTheme()));
-        openingText.setTextSize(16);
-        openingText.setGravity(android.view.Gravity.CENTER);
-        openingText.setText(R.string.native_open_waiting);
-        opening.addView(openingText);
-        root.addView(opening);
-        /* nothing waits forever: after eight seconds the cover says so and offers the retry, which
-           is the difference between a slow page and a page that will never arrive */
-        opening.postDelayed(new Runnable() {
-            public void run() {
-                if (pageReady || opening == null) return;
-                openingText.setText(R.string.native_open_slow);
-                opening.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        try {
-                            openingText.setText(R.string.native_open_waiting);
-                            opening.setOnClickListener(null);
-                            if (web != null) web.reload();
-                        } catch (Throwable t) {}
-                    }
-                });
-            }
-        }, 8000);
 
         setContentView(root);
 
@@ -279,13 +238,6 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 super.onPageFinished(v, url);
-                pageReady = true;
-                if (opening != null) opening.setVisibility(View.GONE);
-                /* the document is here: back to the normal cache for everything it loads next */
-                try { v.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT); } catch (Throwable t) {}
-                /* a cold start that is already a fallback: the page can only take the request
-                   once its script is there */
-                if (pendingWebChat) { pendingWebChat = false; askWebChat(); }
             }
         });
 
@@ -381,42 +333,25 @@ public class MainActivity extends Activity {
         bridge = new Bridge();
         web.addJavascriptInterface(bridge, "PhoneHealthBridge");
 
-        /* the page comes over the network, so a new build must not run the copy the WebView still
-           holds: without this an English phone kept the Arabic login screen of an older build
-           until the cache expired. The version makes every install ask for its own page. */
-        /* The document is fetched from the network every open, and only the document: the
-           version code in the query does not change when the page does, so it was never a cache
-           barrier. The mode is put back in onPageFinished, so the pictures, fonts and the rest of
-           the assets still come from the WebView's cache and the load stays quick. */
-        try { web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE); } catch (Throwable t) {}
-        if (!startupLogged) { startupLogged = true; fallback(this, "startup page load"); }
-        web.loadUrl(BASE + "?v=" + BuildConfig.VERSION_CODE);
+        /* THE PAGE IS NOT LOADED ANY MORE. This activity was the page's host; the app's front door
+           is NativeHealthActivity, every notification opens it, and nothing inside the app asks for
+           a web page. The WebView stays declared for the bridge the ported code still calls, and it
+           is never given a document, so every call on it is a no-op by construction. */
 
         // bring the monitoring service up as soon as the app is opened, so it is running
-        // before the user ever leaves the app (the web layer refreshes the token later)
-        try {
-            String tok = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
-            if (tok != null && tok.length() >= 10) {
-                WatchService.start(this);
-                WatchService.scheduleAlarm(this);
-                DrainReceiver.schedule(this);
-            }
-        } catch (Exception e) {}
-
         /* OURS: the app opens on the health screen, and that screen is the native one when this
            build has it. Started here rather than from the page so it is the first thing on screen
-           instead of a flash of the page's copy; the page loads underneath and stays the fallback.
+           instead of a flash of the page's copy. Nothing loads underneath any more: the health
+           screen is the app's launcher, and this activity is only reachable from inside it.
            A launch that is already headed for the chat skips it. */
-        if (!pendingWebChat) {
-            try {
-                if (NativeHealth.start(this)) {
-                    healthOpen = true;
-                    fromHealth = true;
-                    noteNative("health");
-                }
-            } catch (Throwable t) {
-                android.util.Log.w("MainActivity", "the native health screen did not start", t);
+        try {
+            if (NativeHealth.start(this)) {
+                healthOpen = true;
+                fromHealth = true;
+                noteNative("health");
             }
+        } catch (Throwable t) {
+            android.util.Log.w("MainActivity", "the native health screen did not start", t);
         }
     }
 
@@ -428,12 +363,6 @@ public class MainActivity extends Activity {
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);
         try { if (web != null) web.setVisibility(View.VISIBLE); } catch (Exception e) {}
-        /* THE DOOR. The lock's own comment says it is asked on every open, and the call that does
-           it belongs here: without it the PIN was asked only when the page decided to, which is
-           why the app opened on the health screen and the username and password came back instead
-           of the PIN. gate() makes every decision itself (armed, already asking, no record on this
-           phone), so this is one line and no second lock. */
-        try { PinActivity.gate(this); } catch (Throwable t) {}
         /* back from our own picker / permission dialog: the screen he was on has to come back,
            never the health screen. skipReset only suppresses the reset, not the restore. */
         boolean returning = skipReset;
@@ -502,10 +431,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (intent != null && intent.getBooleanExtra("reset_home", false) && web != null) {
-            web.evaluateJavascript("window.__phHome && window.__phHome();", null);
-        }
-        if (intent != null && intent.getBooleanExtra(EXTRA_OPEN_WEB_CHAT, false)) askWebChat();
     }
 
     @Override
@@ -837,22 +762,10 @@ public class MainActivity extends Activity {
     private void leaveApp() { super.onBackPressed(); }
 
 
-    /* OURS: the way back to the page's own chat when the native one cannot open. `ConversationHost`
-       and `ChatEntry` both land here - no conversation in the store yet, or their screen threw on
-       its first build - so a chat that cannot start leaves him with a chat, not with a closed app
-       or a dead screen. It is an intent to this activity because the page, not the host, is what
-       paints that chat; the page opens it only from behind the lock (see `__phOpenWebChat`). */
-    static final String EXTRA_OPEN_WEB_CHAT = "open_web_chat";
-
-
     /* Every way back to the page is a bug now: the goal is no page at all. They are logged under
        one tag so the error log and the server show exactly which paths still reach the WebView,
        and how often - the list shrinks until it is empty. */
     static final String FALLBACK = "webview-fallback";
-
-    /* the startup load happens on every launch and would fill the ring on its own: it is worth
-       knowing once per process, not two hundred times */
-    static boolean startupLogged;
 
     static void fallback(Context c, String why) {
         try {
@@ -862,19 +775,6 @@ public class MainActivity extends Activity {
         }
     }
 
-
-    private void askWebChat() {
-        /* the page is asked, always. The native conversation belongs to the hidden door alone
-           (five taps -> PIN -> ChatEntry): routing this through it made a loop, because ChatEntry
-           hands a failure back by starting this activity again with EXTRA_OPEN_WEB_CHAT, which
-           lands here. One entry, one owner. */
-        try {
-            if (web == null) { pendingWebChat = true; return; }
-            web.evaluateJavascript("window.__phOpenWebChat && window.__phOpenWebChat();", null);
-        } catch (Throwable t) {
-            android.util.Log.w("MainActivity", "the page was not asked for the web chat", t);
-        }
-    }
 
     @Override
     public void onBackPressed() {

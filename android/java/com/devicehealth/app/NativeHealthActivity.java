@@ -111,6 +111,16 @@ public class NativeHealthActivity extends Activity {
                 if (s != null && s.length() > 0) source = s;
             }
         } catch (Throwable t) {}
+        /* the monitoring service comes up as the app opens, before he can leave it: this was the
+           page host's job and this screen is the app's front door now */
+        try {
+            String tok = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+            if (tok != null && tok.length() >= 10) {
+                WatchService.start(this);
+                WatchService.scheduleAlarm(this);
+                DrainReceiver.schedule(this);
+            }
+        } catch (Exception e) {}
         /* a screen that cannot be built closes itself: the page's own health screen is underneath,
            so a failure here leaves him on that screen instead of on a blank one */
         try {

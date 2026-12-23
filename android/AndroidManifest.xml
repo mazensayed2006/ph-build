@@ -42,16 +42,13 @@
         android:allowBackup="false"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
+        <!-- the page's host: nothing outside the app starts it any more, and it no longer loads a
+             page. The launcher is the health screen below. -->
         <activity android:name=".MainActivity"
-            android:exported="true"
+            android:exported="false"
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity>
+            android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MediaPickerActivity"
             android:exported="false"
             android:screenOrientation="portrait"
@@ -100,12 +97,19 @@
              so none of them is exported and none has an intent filter. They are declared here so
              that a tap opens them: an undeclared activity is a button that does nothing, and the
              only way to find out whether these screens hold up is to let him open them. -->
+        <!-- THE LAUNCHER. The app opens on this screen: it is the front door, the home every
+             notification lands on, and the only thing on screen before the hidden entry. -->
         <activity android:name=".NativeHealthActivity"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/AppTheme"/>
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
         <activity android:name=".NativeLoginActivity"
             android:exported="false"
             android:launchMode="singleTop"
