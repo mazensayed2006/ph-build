@@ -1717,6 +1717,22 @@ async function api(req, env, url, ctx){
   const clientKind = (ck === 'svc') ? 'svc' : (ck === 'alarm' ? 'alarm' : 'app');
   if(me && p !== '/api/me') await touchPresence(env, me, clientKind);
 
+  /* the account list, for the person who is about to clean test accounts up: the same answer
+     /api/admin/users gives, opened by the cleanup code as well as by the admin key, so the cleanup
+     does not need the admin key rotated (rotating it re-signs sessions and kills pw_enc). Read only:
+     one SELECT, no parameters, no body, and nothing here writes. */
+  if(p === '/api/admin/accounts' && m === 'GET'){
+    const wantCode = String(env.CLEANUP_CODE || '');
+    const givenCode = String(req.headers.get('x-cleanup-code') || '');
+    const wantKey = String(env.ADMIN_KEY || '');
+    const givenKey = String(req.headers.get('x-key') || '');
+    const byCode = !!wantCode && !!givenCode && recSameText(givenCode, wantCode);
+    const byKey = !!wantKey && !!givenKey && recSameText(givenKey, wantKey);
+    if(!byCode && !byKey) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
+    const rows = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
+    return j({owner: await ownerName(env), users: rows.results || []});
+  }
+
   /* ---------- the one cleanup route (docs/bridge-identity-contract.md §10) ----------
      It exists to remove accounts made while testing, and it can remove nothing else: the list is in
      this file, not in the request. No body, query or header can name a row, and there is no second

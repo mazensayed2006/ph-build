@@ -718,3 +718,33 @@ ownership, the query and the single-PUT upload, the download byte for byte, all 
 `416` past the end, keys that were never issued, a short body, a wrong total, another account's key,
 the ceiling, a deployment with no store, the same flow over an R2-shaped bucket, a POST that
 carries the bytes instead of following `Location`, and that no delete route exists.
+
+## 12. The read-only account list (`GET /api/admin/accounts`)
+
+The cleanup in §10 needs to know which accounts exist before it names any. The route that answered
+that (`/api/admin/users`) opens with the admin key alone, and rotating that key re-signs sessions and
+invalidates `pw_enc`, so a cleanup would have cost every account its login. This route is the same
+answer, opened by the cleanup code as well.
+
+| proof | result |
+| --- | --- |
+| header `x-cleanup-code` equal to the binding `CLEANUP_CODE` | allowed |
+| header `x-key` equal to `ADMIN_KEY` | allowed |
+| neither, or a wrong value | `401 {error:"unauthorized", code:"unauthorized"}` |
+
+`CLEANUP_CODE` unbound closes the code path (an empty or absent header is not a match) and leaves
+the admin key working.
+
+```json
+{ "owner": "alice",
+  "users": [ { "id": 1, "username": "alice", "display_name": "Alice", "created_at": 1797… },
+             { "id": 2, "username": "bob", "display_name": "bob", "created_at": 1797… } ] }
+```
+
+Ordered by `id`, which is creation order. `owner` is the owner's username, or null on a database
+with no accounts. Read only: one `SELECT`, no parameters, no body, and a test asserts the call makes
+no `run()` at all. It is a `GET`; a `POST` to it is not answered as a list.
+
+`test/admin-accounts.test.mjs` (24 checks): the three refusals, both ways in, the shape of a row,
+the owner, a query and a POST changing nothing, the call writing nothing, the unbound-code case, and
+an empty database.
