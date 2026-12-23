@@ -424,8 +424,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         WatchService.appVisible = true;
-        /* opening the app is the same as reading: drop the one pending notification */
-        try { WatchService.clearMessageNotification(this); } catch (Exception e) {}
         /* back in front: the window is visible to the user again, so screenshots work normally */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);

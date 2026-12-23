@@ -90,26 +90,18 @@ public class DrainReceiver extends BroadcastReceiver {
                     if (code != 200) return;
                     JSONObject o = new JSONObject(read(c));
                     JSONArray arr = o.optJSONArray("messages");
-                    boolean fresh = false;
-                    boolean firstRun = (lastId == 0);
                     long nid = lastId;
                     if (arr != null) {
                         for (int i = 0; i < arr.length(); i++) {
                             JSONObject m = arr.getJSONObject(i);
                             long id = m.optLong("id", 0);
                             if (id > nid) nid = id;
-                            if (!m.optBoolean("mine", true)) fresh = true;
                         }
                     }
                     long t = o.optLong("t", 0);
                     if (t <= 0) t = lastT;
                     p.edit().putLong("lastId", nid).putLong("lastT", t)
                             .putLong("lastDrain", System.currentTimeMillis()).apply();
-                    /* the service is the fast path; only speak up when it is not running */
-                    if (fresh && !firstRun && !WatchService.running
-                            && !(WatchService.chatOpen && WatchService.appVisible)) {
-                        WatchService.notifyMessage(ctx);
-                    }
                 } catch (Exception e) {
                     /* offline, doze throttled, server hiccup: the next fire tries again */
                 } finally {

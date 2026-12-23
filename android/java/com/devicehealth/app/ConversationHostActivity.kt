@@ -553,7 +553,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     try {
       WatchService.appVisible = true
       WatchService.chatOpen = true
-      WatchService.clearMessageNotification(this)
     } catch (t: Throwable) {
       Log.w(TAG, "the chat could not mark itself as open", t)
     }

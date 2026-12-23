@@ -338,9 +338,6 @@ public class NativeSettingsActivity extends Activity {
         }
         NativeSettings.write(this, NativeSettings.KEY_NOTIF, "0");
         NativeSettings.stopWatch(this);
-        /* the switch is the same notification: turning it off takes the posted one with it, so the
-           dot does not sit on the icon for a message that will never arrive */
-        try { WatchService.clearMessageNotification(this); } catch (Throwable t) {}
         toast(R.string.native_settings_alerts_off);
         paintServiceSoon();
     }

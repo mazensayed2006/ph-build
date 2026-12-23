@@ -39,9 +39,7 @@ import java.util.Random;
    it back if the system or the OEM kills it. */
 public class WatchService extends Service {
     static final String CH_LOW = "device_service";
-    static final String CH_MSG = "device_alerts";
     static final int ID_LOW = 101;
-    static final int ID_MSG = 200;
     static final long WATCHDOG_MS = 10 * 60 * 1000L;
 
     static volatile boolean chatOpen = false;
@@ -199,15 +197,11 @@ public class WatchService extends Service {
     private void handle(String body, boolean fromWait) throws Exception {
         JSONObject o = new JSONObject(body);
         JSONArray arr = o.optJSONArray("messages");
-        boolean firstRun = (lastId == 0);
-        boolean fresh = false;
         if (arr != null) {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject m = arr.getJSONObject(i);
                 long id = m.optLong("id", 0);
-                boolean mine = m.optBoolean("mine", true);
                 if (id > lastId) lastId = id;
-                if (!mine) fresh = true;
             }
         }
         long t = o.optLong("t", 0);
@@ -215,7 +209,6 @@ public class WatchService extends Service {
         if (lastId > 0 || lastT > 0) {
             getSharedPreferences("ph", MODE_PRIVATE).edit().putLong("lastId", lastId).putLong("lastT", lastT).apply();
         }
-        if (fresh && !firstRun && !(chatOpen && appVisible)) notifyMessage(this);
     }
 
     private static String healthText(Context ctx) {
@@ -275,45 +268,6 @@ public class WatchService extends Service {
 
     /* one notification per unread run: the first message alerts, every message after it updates the
        same notification in place (no second sound, no second entry), and opening the app clears it */
-    static void notifyMessage(Context ctx) {
-        try {
-            SharedPreferences sp = ctx.getSharedPreferences("ph", Context.MODE_PRIVATE);
-            if (sp.getBoolean("muted", false)) return;
-            int count = sp.getInt("msgCount", 0) + 1;
-            sp.edit().putInt("msgCount", count).apply();
-            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            NotificationChannel ch = new NotificationChannel(CH_MSG, ctx.getString(R.string.NotificationChannel_device_alerts), NotificationManager.IMPORTANCE_HIGH);
-            ch.setDescription(ctx.getString(R.string.NotificationChannel_device_alerts_description));
-            ch.enableVibration(true);
-            /* a dot on the icon, never a number: how many is nobody's business on a locked screen */
-            ch.setShowBadge(true);
-            nm.createNotificationChannel(ch);
-            Intent open = new Intent(ctx, MainActivity.class);
-            open.putExtra("reset_home", true);
-            open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            PendingIntent pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            NativeHealth.refreshShadeLine(ctx);
-            Notification.Builder b = new Notification.Builder(ctx, CH_MSG)
-                    .setSmallIcon(R.mipmap.ic_launcher)
-                    .setContentTitle(ctx.getString(R.string.app_name))
-                    .setContentText(HealthLine.summary(ctx))
-                    .setAutoCancel(true)
-                    .setContentIntent(pi)
-                    .setOnlyAlertOnce(count > 1)          /* only the first one buzzes */
-                    .setNumber(0)                         /* no number beside the icon */
-                    .setBadgeIconType(Notification.BADGE_ICON_SMALL);
-            nm.notify(ID_MSG, b.build());
-        } catch (Exception e) {}
-    }
-
-    /* the user is looking at the app: the notification has done its job */
-    static void clearMessageNotification(Context ctx) {
-        try {
-            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) nm.cancel(ID_MSG);
-            ctx.getSharedPreferences("ph", Context.MODE_PRIVATE).edit().putInt("msgCount", 0).apply();
-        } catch (Exception e) {}
-    }
 
     private Notification lowNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
