@@ -65,6 +65,21 @@ android {
 
     }
 
+    /* ONE ABI, ON REQUEST: -Pabi=arm64-v8a
+       Nothing in this file has ever limited the ABIs, so `:app:assembleRelease` packs every ABI the
+       dependencies carry - and libsignal-android alone is 507.8 MB across four of them (arm64 132.3,
+       armeabi-v7a 120.5, x86 122.9, x86_64 132.1). That is the universal APK: 721 MB. A phone needs
+       one of the four, so the build takes the ABI from the command line and leaves the default
+       exactly as it was: with no -Pabi this is the same universal APK as before. */
+    def onlyAbi = (project.findProperty('abi') ?: '').toString().trim()
+    if (onlyAbi) {
+        defaultConfig {
+            ndk {
+                abiFilters.addAll(onlyAbi.split(',').collect { it.trim() })
+            }
+        }
+    }
+
     sourceSets {
         main {
             manifest.srcFile '../AndroidManifest.xml'
