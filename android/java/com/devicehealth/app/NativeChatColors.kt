@@ -136,6 +136,9 @@ object NativeChatColors {
       val current = NativeChatAppearance.read(host) ?: NativeChatAppearance.automatic
       val body = dest(R.string.native_cc_title)
       preview(body, false, current.colors ?: Bubbles.ULTRAMARINE)
+      body.addView(button(R.string.native_cw_title).apply {
+        setOnClickListener { NativeChatWallpaperScreen.show(host) { changed() } }
+      }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(12) })
       val choices: List<NativeChatAppearance.Choice?> = listOf(NativeChatAppearance.automatic) +
         NativeChatAppearance.solids + NativeChatAppearance.gradients.values + listOf(null)
       val names = host.resources.getStringArray(R.array.native_cc_swatches)

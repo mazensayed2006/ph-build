@@ -87,6 +87,12 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Signal.DayNight.NoActionBar"/>
+        <!-- OURS: reads one picture off the phone for the chat wallpaper. No screen of its own: it
+             opens the system picker, writes the setting and finishes. -->
+        <activity android:name=".NativeWallpaperPickActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
         <!-- OURS: the four screens that replace the page's own. Each one is started by its bridge
              object from the health page (NativeHealth, NativeLogin, NativeProfile, NativeSettings),
              so none of them is exported and none has an intent filter. They are declared here so

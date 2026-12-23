@@ -178,6 +178,7 @@ import org.thoughtcrime.securesms.BlockUnblockDialog
 import com.devicehealth.app.ConversationHostActivity
 import com.devicehealth.app.MainActivity
 import com.devicehealth.app.NativeChatColors
+import com.devicehealth.app.NativeChatWallpaper
 import org.thoughtcrime.securesms.MuteDialog
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.attachments.AttachmentSaver
@@ -2344,7 +2345,9 @@ class ConversationFragment :
   }
 
   private fun presentWallpaper(recipient: Recipient) {
-    val chatWallpaper = recipient.wallpaper
+    /* OURS: the wallpaper he chose on the native screen (or on the page - the same ph_wall setting)
+       wins over what their store holds; with nothing chosen this is exactly their own value. */
+    val chatWallpaper = NativeChatWallpaper.resolve(requireContext(), recipient.wallpaper)
     if (recipient.isReleaseNotes) {
       applyReleaseNotesWallpaper()
     } else {
@@ -2441,6 +2444,7 @@ class ConversationFragment :
   private fun refreshChatAppearance() {
     viewModel.refreshChatAppearance()
     viewModel.recipientSnapshot?.let { presentChatColors(viewModel.effectiveChatColors(it)) }
+    viewModel.recipientSnapshot?.let { presentWallpaper(it) }
     binding.conversationItemRecycler.invalidate()
   }
 

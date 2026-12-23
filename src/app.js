@@ -1222,7 +1222,7 @@ function nativeBridge(){
    native health screen and this page read one value for one scan, not two. */
 /* 'ph_mute' is here too: the mute is one value, and the notifications read the app's copy of
    it, so a mute set on the page has to reach that copy the moment it is set. */
-const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan', 'ph_mute'];
+const NATIVE_KEYS = ['ph_t', 'ph_notif', 'ph_auto', 'ph_last_scan', 'ph_mute', 'ph_wall'];
 function nativePrefPush(k, v){
   try { const b = nativeBridge(); if(b && typeof b.pref === 'function') b.pref(k, v == null ? '' : String(v)); } catch(e){}
 }
@@ -1237,6 +1237,13 @@ function nativePrefPush(k, v){
     NATIVE_KEYS.forEach(k => {
       const v = localStorage.getItem(k);
       if(v == null) return;
+      /* the wallpaper is written by a native screen too, so the app's copy is the newer one: this
+         page takes it instead of putting an older value back on every load */
+      if(k === 'ph_wall'){
+        let theirs = '';
+        try { const b = nativeBridge(); if(b && typeof b.getPref === 'function') theirs = String(b.getPref(k) || ''); } catch(e){}
+        if(theirs){ set(k, theirs); return; }
+      }
       if(k === 'ph_last_scan'){
         const mine = parseInt(v, 10) || 0;
         let theirs = 0;
@@ -11698,14 +11705,33 @@ const WALL_GRADS = [
 /* Their model is single colour, linear gradient, or a picture off the phone (ChatWallpaperFactory).
    There is no artwork to bring: their app ships none, so neither does ours. */
 const WALL_DEFAULT = { k: 'none' };
+function wallValid(w){
+  if(!w || typeof w !== 'object') return null;
+  if(w.k === 'none') return w;
+  if(w.k === 'image' && /^data:image\//.test(String(w.v || ''))) return w;
+  if(w.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(w.v || ''))) return w;
+  if(w.k === 'grad' && ccGrad(w.id)) return w;
+  if(w.k === 'grad' && WALL_GRADS.some(x => x[0] === w.preset)) return w;
+  return null;
+}
 function wallGet(){
+  /* the native wallpaper screen writes the same setting, and its copy wins - one background on the
+     page's chat and on the native one. What it says is mirrored here so the rest of this file can
+     keep reading localStorage. */
   try {
-    const w = JSON.parse(localStorage.getItem('ph_wall') || 'null');
-    if(w && w.k === 'image' && /^data:image\//.test(String(w.v || ''))) return w;
-    if(w && w.k === 'solid' && /^#[0-9a-f]{6}$/i.test(String(w.v || ''))) return w;
-    if(w && w.k === 'grad' && ccGrad(w.id)) return w;
-    if(w && w.k === 'grad' && WALL_GRADS.some(x => x[0] === w.preset)) return w;
+    const b = nativeBridge();
+    if(b && typeof b.getPref === 'function'){
+      const shared = String(b.getPref('ph_wall') || '');
+      if(shared){
+        const w = wallValid(JSON.parse(shared));
+        if(w){
+          try { if(localStorage.getItem('ph_wall') !== shared) localStorage.setItem('ph_wall', shared); } catch(e){}
+          return w;
+        }
+      }
+    }
   } catch(e){}
+  try { const w = wallValid(JSON.parse(localStorage.getItem('ph_wall') || 'null')); if(w) return w; } catch(e){}
   return WALL_DEFAULT;
 }
 function wallApply(){
