@@ -102,6 +102,7 @@ run python3 "$HERE/check-local-helpers.py"
 # a call on a proto builder that the generated code does not have (`file` where Wire writes `file_`)
 # is a compile error the build finds seven minutes later; this finds it here
 run python3 "$HERE/check-wire-builders.py"
+run python3 "$HERE/check-recovery-wiring.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
