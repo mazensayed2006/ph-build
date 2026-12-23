@@ -80,6 +80,11 @@ The other sentences are still in the strings (`native_dash_info_peer`, `_usernam
 `_password`, `_lock`) with no row drawing them, so turning one back on is one argument in the row
 builder. The button is `native_dash_ok`.
 
+**The small line under a row is gone** (his decision, 225019530): on the four rows that carry the
+ⓘ the line under the label was saying what the ⓘ says, so reprovision, revoke and the recovery row
+are one line each now, and the usage block is its line and its bar. The strings
+(`native_dash_reprovision_sub`, `_revoke_sub`, `_recovery_sub`) stay in `strings.xml`, unused.
+
 ## What this screen is, finally
 
 **Four sections, a small icon on every row, and an ⓘ on four of them** - that is the whole shape.

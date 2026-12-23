@@ -187,12 +187,12 @@ final class NativeDashSections {
                     public void onClick(View v) { editPeerPassword(); }
                 }, 0), gap(10));
 
-        column.addView(tallRow(R.drawable.symbol_refresh_24, R.string.native_dash_reprovision,
-                R.string.native_dash_reprovision_sub, false, new View.OnClickListener() {
+        column.addView(actionRow(R.drawable.symbol_refresh_24, R.string.native_dash_reprovision,
+                false, new View.OnClickListener() {
                     public void onClick(View v) { provision(); }
                 }, R.string.native_dash_info_reprovision), gap(10));
-        column.addView(tallRow(R.drawable.symbol_device_phone_24, R.string.native_dash_revoke,
-                R.string.native_dash_revoke_sub, true, new View.OnClickListener() {
+        column.addView(actionRow(R.drawable.symbol_device_phone_24, R.string.native_dash_revoke,
+                true, new View.OnClickListener() {
                     public void onClick(View v) { askRevoke(); }
                 }, R.string.native_dash_info_revoke), gap(10));
 
@@ -210,8 +210,8 @@ final class NativeDashSections {
                 }, 0), gap(10));
         passkeyState(host, token, passkeyValue);
 
-        column.addView(tallRow(R.drawable.symbol_qrcode_24, R.string.native_dash_recovery_row,
-                R.string.native_dash_recovery_sub, false, new View.OnClickListener() {
+        column.addView(actionRow(R.drawable.symbol_qrcode_24, R.string.native_dash_recovery_row,
+                false, new View.OnClickListener() {
                     public void onClick(View v) { showWords(); }
                 }, R.string.native_dash_info_recovery), gap(10));
 
@@ -333,31 +333,24 @@ final class NativeDashSections {
         return row;
     }
 
-    /* a row with a line under its label, its icon, and the little i when there is a sentence for it */
-    private View tallRow(int iconRes, int labelRes, int subRes, boolean danger,
-                         View.OnClickListener click, int infoRes) {
+    /* One line, no value: a row that is an action (reprovision, revoke, recovery). His decision
+       (225019530): the small line under these was saying what the little i says, so it is gone and
+       the i carries the explanation alone. */
+    private View actionRow(int iconRes, int labelRes, boolean danger,
+                           View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPaddingRelative(dp(18), dp(12), dp(16), dp(12));
-        row.setMinimumHeight(dp(58));
+        row.setPaddingRelative(dp(18), 0, dp(16), 0);
+        row.setMinimumHeight(dp(54));
         row.setBackground(round(c.card, dp(14), dp(1), c.border));
         row.setOnClickListener(click);
         if (iconRes != 0) row.addView(icon(iconRes, danger ? c.error : c.sub));
-        LinearLayout texts = new LinearLayout(host);
-        texts.setOrientation(LinearLayout.VERTICAL);
         TextView label = new TextView(host);
         label.setText(labelRes);
         label.setTextSize(15);
         label.setTextColor(danger ? c.error : c.text);
-        TextView sub = new TextView(host);
-        sub.setText(subRes);
-        sub.setTextSize(12);
-        sub.setTextColor(c.sub);
-        sub.setPadding(0, dp(3), 0, 0);
-        texts.addView(label);
-        texts.addView(sub);
-        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(chevron());
         if (infoRes != 0) row.addView(info(infoRes));
         return row;
