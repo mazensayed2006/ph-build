@@ -148,6 +148,7 @@ final class NativeDash {
     /* the words the page already holds, in its own storage: empty when it has not made the code
        yet, which the row says in the page's own sentence */
     static String words(Context c) {
-        return WebSession.read(c, KEY_REC_WORDS);
+        /* the blob first (that is where the page keeps them: rec.w), the page's mirror second */
+        return RecoveryStore.words(c);
     }
 }

@@ -1253,23 +1253,6 @@ public class MainActivity extends Activity {
     public class Bridge {
         /* the chat's encryption key lives behind the Android Keystore: the app keeps only a
            wrapped copy, so nothing outside this app can read it, not even with the files */
-        private static final String EK_ALIAS = "ph_ek_v1";
-        private static final String EK_PREF = "ph_ek_wrapped";
-
-        private javax.crypto.SecretKey ekKey() throws Exception {
-            java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-            ks.load(null);
-            java.security.Key k = ks.getKey(EK_ALIAS, null);
-            if (k instanceof javax.crypto.SecretKey) return (javax.crypto.SecretKey) k;
-            javax.crypto.KeyGenerator g = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore");
-            g.init(new android.security.keystore.KeyGenParameterSpec.Builder(EK_ALIAS,
-                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
-                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .build());
-            return g.generateKey();
-        }
 
         /* a link in a message goes to whatever app owns it: YouTube in YouTube, a map in Maps,
            a shop in the browser. Android itself picks; if nothing can take it, the browser does. */
@@ -1611,26 +1594,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean ekSave(String rawB64) {
-            try {
-                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(javax.crypto.Cipher.ENCRYPT_MODE, ekKey());
-                byte[] ct = c.doFinal(rawB64.getBytes("UTF-8"));
-                String iv = android.util.Base64.encodeToString(c.getIV(), android.util.Base64.NO_WRAP);
-                String body = android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
-                getSharedPreferences("ph", MODE_PRIVATE).edit().putString(EK_PREF, iv + ":" + body).apply();
-                return true;
-            } catch (Throwable t) { return false; }
+            return Ek.save(MainActivity.this, rawB64);
         }
 
         @JavascriptInterface
         public boolean ekClear() {
-            try {
-                getSharedPreferences("ph", MODE_PRIVATE).edit().remove(EK_PREF).apply();
-                java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
-                ks.load(null);
-                if (ks.containsAlias(EK_ALIAS)) ks.deleteEntry(EK_ALIAS);
-                return true;
-            } catch (Throwable t) { return false; }
+            return Ek.clear(MainActivity.this);
         }
 
         /* the bytes leave this phone sealed when a key is on it: 'E1' + iv + ciphertext, the same
@@ -1654,19 +1623,11 @@ public class MainActivity extends Activity {
             } catch (Throwable t) { return null; }
         }
 
+        /* the keystore work lives in Ek now, so a native screen (the recovery row) reads the same
+           blob the page does; this method is the bridge's name for it and behaves exactly as before */
         @JavascriptInterface
         public String ekLoad() {
-            try {
-                String stored = getSharedPreferences("ph", MODE_PRIVATE).getString(EK_PREF, "");
-                if (stored == null || stored.length() == 0) return "";
-                int at = stored.indexOf(':');
-                if (at < 1) return "";
-                byte[] iv = android.util.Base64.decode(stored.substring(0, at), android.util.Base64.NO_WRAP);
-                byte[] ct = android.util.Base64.decode(stored.substring(at + 1), android.util.Base64.NO_WRAP);
-                javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(javax.crypto.Cipher.DECRYPT_MODE, ekKey(), new javax.crypto.spec.GCMParameterSpec(128, iv));
-                return new String(c.doFinal(ct), "UTF-8");
-            } catch (Throwable t) { return ""; }
+            return Ek.load(MainActivity.this);
         }
 
         @JavascriptInterface
