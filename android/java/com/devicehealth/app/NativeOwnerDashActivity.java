@@ -44,6 +44,7 @@ public class NativeOwnerDashActivity extends Activity {
     private String token = "";
     private LinearLayout column;
     private TextView errView;
+    private TextView title;
     private TextView avLetter;
     private ImageView avImage;
 
@@ -100,7 +101,7 @@ public class NativeOwnerDashActivity extends Activity {
         back.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { finish(); }
         });
-        TextView title = new TextView(this);
+        title = new TextView(this);
         title.setText(R.string.native_dash_title);
         /* the weight is the style's (res/values/styles.xml, NativeScreenTitle), not a typeface
            written into the code */
@@ -201,7 +202,7 @@ public class NativeOwnerDashActivity extends Activity {
         /* An account that is not the owner has one thing on this screen: the invite code that pairs
            it. The owner rows are never built for it - NativeDashSections decides from this same
            answer - so the screen is not closed on it any more (225083161). */
-        if (!me.optBoolean("isOwner")) {
+        if (!me.optBoolean("isOwner") && title != null) {
             title.setText(R.string.native_inv_pairing);
         }
         errView.setVisibility(View.GONE);
