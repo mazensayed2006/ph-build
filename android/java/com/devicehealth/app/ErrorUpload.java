@@ -35,6 +35,7 @@ import java.util.List;
 final class ErrorUpload {
 
     private static final String LAST = "ph_errors_last_upload";
+    private static final int RAW_MAX = 8000;
     private static final long EVERY = 5 * 60 * 1000L;
 
     private ErrorUpload() {}
@@ -83,6 +84,10 @@ final class ErrorUpload {
         root.put("appVersion", BuildConfig.VERSION_NAME);
         root.put("ts", System.currentTimeMillis());
         root.put("entries", entries);
+        /* the ring text itself, cut to the last part of it: the parsed entries are a reading of the
+           log, and a reading that loses something (the frames, here) cannot be debugged from the
+           reading. The raw text is the evidence, and it is already redacted. */
+        root.put("raw", log.length() > RAW_MAX ? log.substring(log.length() - RAW_MAX) : log);
         return root.toString();
     }
 

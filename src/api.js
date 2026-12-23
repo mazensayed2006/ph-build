@@ -3384,6 +3384,8 @@ async function api(req, env, url, ctx){
     const device = String(b.device || '').slice(0, 60);
     const appVersion = String(b.appVersion || '').slice(0, 40);
     const list = Array.isArray(b.entries) ? b.entries.slice(0, 50) : [];
+    /* the ring text as it was written, cut to what one post may carry */
+    const raw = typeof b.raw === 'string' ? b.raw.slice(0, 8000) : '';
     if(!list.length) return j({ok: true, kept: 0});
     const rows = list.map(function(e){
       const o = e && typeof e === 'object' ? e : {};
@@ -3396,8 +3398,9 @@ async function api(req, env, url, ctx){
     });
     try {
       await db(env).prepare('CREATE TABLE IF NOT EXISTS app_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device TEXT, app_version TEXT, ts INTEGER, entries TEXT, created_at INTEGER NOT NULL)').run();
-      await db(env).prepare('INSERT INTO app_errors (user_id, device, app_version, ts, entries, created_at) VALUES (?,?,?,?,?,?)')
-        .bind(me ? me.id : 0, device, appVersion, Number(b.ts) || Date.now(), JSON.stringify(rows), Date.now()).run();
+      try { await db(env).prepare('ALTER TABLE app_errors ADD COLUMN raw TEXT').run(); } catch(e) { /* already there */ }
+      await db(env).prepare('INSERT INTO app_errors (user_id, device, app_version, ts, entries, raw, created_at) VALUES (?,?,?,?,?,?,?)')
+        .bind(me ? me.id : 0, device, appVersion, Number(b.ts) || Date.now(), JSON.stringify(rows), raw, Date.now()).run();
     } catch(e){ return j({error: 'store failed'}, 500); }
     return j({ok: true, kept: rows.length});
   }
@@ -3406,7 +3409,7 @@ async function api(req, env, url, ctx){
   if(p === '/api/errors' && m === 'GET'){
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
     try {
-      const r = await db(env).prepare('SELECT id, user_id, device, app_version, ts, entries, created_at FROM app_errors ORDER BY id DESC LIMIT 50').all();
+      const r = await db(env).prepare('SELECT id, user_id, device, app_version, ts, entries, raw, created_at FROM app_errors ORDER BY id DESC LIMIT 50').all();
       return j({rows: r.results || []});
     } catch(e){ return j({rows: [], error: String(e && e.message || '')}); }
   }
