@@ -2225,6 +2225,9 @@ public class MainActivity extends Activity {
                 recorder.setOutputFile(recPath);
                 recorder.prepare();
                 recorder.start();
+                /* the recording is the app's state now, not only the page's: a native screen asks
+                   NativeMedia instead of the WebView, which is what __phStopped/__phRecStopped did */
+                NativeMedia.recording(MainActivity.this);
                 recStart = System.currentTimeMillis();
                 recPausedAt = 0;
                 recPausedTotal = 0;
@@ -2279,7 +2282,7 @@ public class MainActivity extends Activity {
             recPausedAt = 0;
             recPausedTotal = 0;
             try {
-                if (recorder != null) { recorder.stop(); recorder.release(); }
+                if (recorder != null) { recorder.stop(); recorder.release(); NativeMedia.stopped(MainActivity.this); }
             } catch (Exception e) {}
             recorder = null;
             runOnUiThread(new Runnable() {
