@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the native chat with nobody on the other end yet. -->
+    <string name="native_chat_empty_title">No one is linked yet</string>
+    <string name="native_chat_empty_body">Send an invite code to the other phone, or type the code you were given. The chat fills in as soon as the two are linked.</string>
+    <string name="native_chat_waiting_title">Waiting for the other phone</string>
+    <string name="native_chat_waiting_body">The other phone has not linked yet. This chat opens by itself the moment it does.</string>
+    <string name="native_chat_send_locked">Sending is off until the pairing is done</string>
+    <string name="native_chat_send">Send</string>
+    <string name="native_chat_settings">Settings</string>
+</resources>

@@ -9,14 +9,17 @@
  * `/v1/identity/session` with the app's own session, and BRIDGE-IDENTITY-CONTRACT.md §6 is the rule
  * this file follows to the letter.
  *
- * - The conversation opens only when the link is `active` and the server named a peer (§6.2). Every
- *   other answer - `unpaired`, `peer_not_linked`, `self`, `identity_not_linked`, no session, a failed
- *   call - hands the chat back to the page, which is the chat that works today.
+ * - The screen opens whenever the link is `active`. A peer that is missing - `unpaired`,
+ *   `peer_not_linked`, `self` - is no longer a reason to hand the chat back to the page: the native
+ *   screen opens empty and says in words that nobody is paired yet, with the two ways to pair on it
+ *   (his decision: the chat opens native, and the page is not a fallback). The page is left for the
+ *   answers that really have nothing to paint: no app session, a password still owed, a failed call.
  * - A revoked link closes the chat and says so in words (§6.5). It is not retried: asking again can
  *   only produce the same answer, so a retry would be a loop with nothing at the end of it.
  * - The store is compared against the link before anything opens. A store holding a different account
  *   is an `IdentityMismatch`: the chat stays closed, and nothing is overwritten or cleared (§6.4).
- * - No peer is invented here. There is no "the other account" heuristic on the phone either (§6.6).
+ * - No peer is invented here. There is no "the other account" heuristic on the phone either (§6.6),
+ *   and an empty screen is the honest answer when the server named no peer - not a made-up row.
  *
  * `SignalStoreChatTargets` is the same wrapper the bridge already uses, so there is no second opinion
  * about how a recipient row is made: `getOrInsertFromE164` and `getOrCreateThreadIdFor(recipientId,
@@ -39,6 +42,45 @@ import org.thoughtcrime.securesms.BuildConfig
 import org.signal.core.util.logging.Log
 import java.util.concurrent.Executors
 
+/**
+ * Where a tap on the hidden entry goes, decided once and acted on once.
+ *
+ * [Conversation] and [Waiting] are both the native screen: the first with the peer's rows in the
+ * store, the second with nothing to talk to yet. [Revoked] is the closed chat with its reason.
+ * [ToPage] is the page's own chat, and only the answers that cannot paint anything at all land there.
+ */
+sealed interface Route {
+
+  /** The link is active and the server named a peer: the conversation opens on the store's rows. */
+  data class Conversation(val recipientId: String, val threadId: Long) : Route
+
+  /** The link is active and no peer has linked yet: the native screen opens empty. */
+  data class Waiting(val peerState: String) : Route
+
+  /** The link existed and was revoked: the closed chat, with the reason on it. */
+  data object Revoked : Route
+
+  /** The page's own chat: no session, a password owed, or a call that failed. */
+  data object ToPage : Route
+}
+
+/**
+ * What the store can give the conversation screen: its rows, nothing yet, or nothing at all.
+ *
+ * Separate from [Route] because it is answered by the store, not by the server: a link can be active
+ * and still leave no conversation if this install's store holds a different account.
+ */
+sealed interface ChatTarget {
+
+  data class Conversation(val recipientId: String, val threadId: Long) : ChatTarget
+
+  /** The account is seeded and the other phone has not linked: the screen opens empty. */
+  data object Waiting : ChatTarget
+
+  /** The store holds no account, or another one: nothing opens, and nothing is cleared (§6.4). */
+  data object Closed : ChatTarget
+}
+
 object ChatEntry {
 
   private val TAG = Log.tag(ChatEntry::class)
@@ -54,57 +96,103 @@ object ChatEntry {
   }
 
   /**
-   * One attempt per tap, and one answer: open the native conversation, close it with a message, or
-   * hand the chat back to the page. Nothing in here loops, waits or tries again.
+   * One attempt per tap, and one answer: open the native screen, close it with a message, or hand
+   * the chat back to the page. Nothing in here loops, waits or tries again.
    */
   private fun attempt(app: Context) {
-    val identity = try {
-      runBlocking { BridgeIdentityFlow.resolve(app) }
-    } catch (t: Throwable) {
-      Log.w(TAG, "The identity could not be resolved", t)
-      Identity.Failed("resolve")
-    }
+    when (val route = route(app)) {
+      is Route.Conversation -> {
+        start(app, ConversationHostActivity.intent(app, route.recipientId, route.threadId))
+      }
 
-    when (identity) {
-      is Identity.Revoked -> {
+      is Route.Waiting -> {
+        start(app, ConversationHostActivity.waitingIntent(app, route.peerState))
+      }
+
+      Route.Revoked -> {
         /* the link existed and was revoked: a closed chat with a reason, not a page that pretends */
-        Log.w(TAG, "The link was revoked; the chat stays closed")
         startNotice(app)
       }
 
-      is Identity.Linked -> {
-        if (!identity.session.isOpenable) {
-          Log.i(TAG, "No conversation to open: the server says ${identity.session.peerState}")
-          openPage(app)
-        } else if (needsKeys(identity.session) && !registerKeys(app, identity.session)) {
-          /* the account exists but has no device row yet: the chat cannot run as it, so the page
-             takes the tap and the next one carries on */
-          openPage(app)
-        } else {
-          openNative(app, identity.session)
-        }
+      Route.ToPage -> openPage(app)
+    }
+  }
+
+  /**
+   * The one answer the screen acts on, from the server and the store together.
+   *
+   * Public because the screen asks it again after a pairing was made: the same question, the same
+   * answer, and the conversation is painted in place instead of the screen being reopened.
+   */
+  fun route(app: Context): Route {
+    val identity = resolve(app)
+
+    return when (identity) {
+      is Identity.Revoked -> {
+        Log.w(TAG, "The link was revoked; the chat stays closed")
+        Route.Revoked
       }
+
+      is Identity.Linked -> linked(app, identity.session)
 
       Identity.NotLinked -> {
         Log.i(TAG, "Nothing is linked yet; the page's chat takes the tap")
-        openPage(app)
+        Route.ToPage
       }
 
       Identity.NoSession -> {
         Log.i(TAG, "No app session on this phone; the page's chat takes the tap")
-        openPage(app)
+        Route.ToPage
       }
 
       /* the account exists on the bridge and needs its own password before it can be linked: the
          page's chat now, and the password screen is the one place this branch changes */
       Identity.PasswordRequired -> {
         Log.i(TAG, "The bridge account needs its password before it can be linked; the page's chat takes the tap")
-        openPage(app)
+        Route.ToPage
       }
 
       is Identity.Failed -> {
         Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
-        openPage(app)
+        Route.ToPage
+      }
+    }
+  }
+
+  private fun resolve(app: Context): Identity {
+    return try {
+      runBlocking { BridgeIdentityFlow.resolve(app) }
+    } catch (t: Throwable) {
+      Log.w(TAG, "The identity could not be resolved", t)
+      Identity.Failed("resolve")
+    }
+  }
+
+  /** A 200 from the server: the keys when they are owed, then the store's answer. */
+  private fun linked(app: Context, session: IdentitySession): Route {
+    if (!session.isOpenable) {
+      Log.i(TAG, "The link is not active; the page's chat takes the tap")
+      return Route.ToPage
+    }
+
+    if (needsKeys(session) && !registerKeys(app, session)) {
+      /* the account exists but has no device row yet: the chat cannot run as it, so the page takes
+         the tap and the next one carries on */
+      Log.w(TAG, "The account is not ready; the page's chat takes the tap")
+      return Route.ToPage
+    }
+
+    return when (val answer = target(app, session)) {
+      is ChatTarget.Conversation -> Route.Conversation(answer.recipientId, answer.threadId)
+
+      ChatTarget.Waiting -> {
+        Log.i(TAG, "The link is active and no peer has linked yet; the chat opens empty")
+        Route.Waiting(session.peerState)
+      }
+
+      ChatTarget.Closed -> {
+        Log.w(TAG, "The store cannot run this conversation; the page's chat takes the tap")
+        Route.ToPage
       }
     }
   }
@@ -145,9 +233,10 @@ object ChatEntry {
 
   /**
    * The store is the chat's credential, so it is checked before anything opens: the account the
-   * server linked must be the account the store already holds.
+   * server linked must be the account the store already holds. With a peer it also makes the two
+   * rows the conversation screen reads; without one it stops after the account, and says so.
    */
-  private fun openNative(app: Context, session: IdentitySession) {
+  private fun target(app: Context, session: IdentitySession): ChatTarget {
     val seeded = try {
       BridgeAccountSeeder.seed(session.account, StoreAccount.password(), SignalStoreAccountSeedTarget())
     } catch (t: Throwable) {
@@ -159,14 +248,12 @@ object ChatEntry {
     when (seeded) {
       SeedResult.IdentityMismatch -> {
         Log.w(TAG, "The store holds a different account than the link; the chat stays closed")
-        openPage(app)
-        return
+        return ChatTarget.Closed
       }
 
       SeedResult.NoProof -> {
         Log.w(TAG, "The store has no account to run as; the chat stays closed")
-        openPage(app)
-        return
+        return ChatTarget.Closed
       }
 
       SeedResult.Seeded, SeedResult.AlreadyMatches -> Unit
@@ -177,8 +264,7 @@ object ChatEntry {
     val peer = session.peer
 
     if (peer == null || (peer.e164.isBlank() && peer.aci.isBlank())) {
-      openPage(app)
-      return
+      return ChatTarget.Waiting
     }
 
     var recipientId: String? = null
@@ -195,20 +281,22 @@ object ChatEntry {
       recipientId = row
       threadId = targets.threadIdFor(row) ?: targets.insertThread(row)
     } catch (t: Throwable) {
-      /* the store may refuse (migrations, no account): the host still opens and says so */
+      /* the store may refuse (migrations, no account): the screen still opens and says so */
       Log.w(TAG, "Could not resolve the conversation from the store", t)
     }
 
-    start(app, recipientId, threadId)
+    val recipient = recipientId
+
+    return if (recipient != null && threadId > 0L) {
+      ChatTarget.Conversation(recipient, threadId)
+    } else {
+      /* a peer the server named but the store could not turn into rows: the empty screen, which
+         offers the pairing again, rather than a page that hides what went wrong */
+      ChatTarget.Waiting
+    }
   }
 
-  private fun start(app: Context, recipientId: String?, threadId: Long) {
-    val intent = if (recipientId != null && threadId > 0L) {
-      ConversationHostActivity.intent(app, recipientId, threadId)
-    } else {
-      Intent(app, ConversationHostActivity::class.java)
-    }
-
+  private fun start(app: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     try {

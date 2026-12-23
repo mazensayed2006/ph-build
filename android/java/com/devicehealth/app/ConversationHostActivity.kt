@@ -10,7 +10,7 @@ package com.devicehealth.app
  * `ConversationFragment` in `R.layout.fragment_container` and gives it the two arguments it reads
  * out of its bundle (`recipient_id`, `thread_id`, see `ConversationIntents.readArgsFromBundle`).
  *
- * Four things this activity owns, and nothing else:
+ * Five things this activity owns, and nothing else:
  *
  * - the way back. Back from the chat leaves the app; the next start is the health page, because
  *   MainActivity is the launcher. Screens inside the chat (the profile, the sheets, the camera)
@@ -22,6 +22,10 @@ package com.devicehealth.app
  *   for the app to close: the page's own chat takes its place, and the reason is logged.
  * - the notification the watcher would post for the message he is looking at. While this screen is
  *   in front the chat counts as open, the same flag MainActivity's page sets for its own chat.
+ * - the empty chat. When the link is active and nobody has paired yet, this screen opens with the
+ *   words for that, the two ways to pair, and the composer switched off - and it stays native. He
+ *   said it plainly: no tap inside the app goes back to the page (his decision: the chat opens
+ *   native, and the page is not a fallback).
  *
  * It is not exported and it has no intent filter: the only way in is the hidden entry on the
  * health page, through `MainActivity.Bridge.openNativeChat()`.
@@ -34,19 +38,26 @@ package com.devicehealth.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import org.thoughtcrime.securesms.bridge.ChatEntry
+import org.thoughtcrime.securesms.bridge.Identity
+import org.thoughtcrime.securesms.bridge.Route
 import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsNavHostFragment
 import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsNavHostFragment.Companion.setConversationSettingsAnimations
 import org.thoughtcrime.securesms.conversation.v2.ConversationFragment
@@ -73,20 +84,29 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     private const val EXTRA_NOTICE = "notice"
     const val NOTICE_LINK_REVOKED = "link_revoked"
 
+    /* The link is active and nobody has paired yet: the chat opens empty and says so. One extra, one
+       value - the server's own word for why there is nobody on the other end. */
+    private const val EXTRA_WAITING = "waiting"
+
+    /* Where the screen is after a rotation: a conversation that was painted stays a conversation,
+       even though the intent that started it still says "waiting". */
+    private const val STATE_CONVERSATION = "conversation"
+
     /** The closed chat, with the reason on it. Started by `ChatEntry` when the server revoked the link. */
     fun noticeIntent(context: Context, notice: String): Intent {
       return Intent(context, ConversationHostActivity::class.java).putExtra(EXTRA_NOTICE, notice)
     }
 
-    /**
-     * The only supported way to start this screen. There is no recipient yet that a caller could
-     * name by itself: the bridge will pass the row it created for the one peer, and until then
-     * nothing calls this with real values.
-     */
+    /** The conversation, on the rows `ChatEntry` made for the one peer. */
     fun intent(context: Context, recipientId: String, threadId: Long): Intent {
       return Intent(context, ConversationHostActivity::class.java)
         .putExtra(EXTRA_RECIPIENT, recipientId)
         .putExtra(EXTRA_THREAD_ID, threadId)
+    }
+
+    /** The same screen with nobody to talk to yet: the link is active, the peer has not linked. */
+    fun waitingIntent(context: Context, peerState: String): Intent {
+      return Intent(context, ConversationHostActivity::class.java).putExtra(EXTRA_WAITING, peerState)
     }
   }
 
@@ -95,6 +115,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
 
   /** Only built below API 33, where the platform has no switch for the recents thumbnail. */
   private var cover: View? = null
+
+  /** The two lines of the empty chat, kept so a pairing can change them without rebuilding the screen. */
+  private var waitingTitle: TextView? = null
+  private var waitingBody: TextView? = null
+
+  /** True once the conversation itself is on screen; saved so a rotation does not undo a pairing. */
+  private var showingConversation = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     var themed = true
@@ -128,14 +155,29 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       return
     }
 
+    /* the rule: back from the chat leaves the app, and opening it again lands on the health page.
+       MainActivity is the launcher, so finishing the task is the whole of it. Added once, for every
+       shape this screen takes below. */
+    onBackPressedDispatcher.addCallback(this) {
+      finishAffinity()
+    }
+
+    val waiting = intent.getStringExtra(EXTRA_WAITING)
+    val restored = savedInstanceState?.getBoolean(STATE_CONVERSATION) == true
+
     try {
-      build(savedInstanceState)
+      if (waiting != null && !restored) showWaiting(waiting) else build(savedInstanceState)
     } catch (t: Throwable) {
       /* their screen threw while it was being put together: the page's chat takes its place
          instead of the app closing on him */
       Log.e(TAG, "the conversation screen did not build", t)
       fallBackToPage()
     }
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    outState.putBoolean(STATE_CONVERSATION, showingConversation)
   }
 
   private fun build(savedInstanceState: Bundle?) {
@@ -146,28 +188,45 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
 
     hideFromRecents()
 
-    onBackPressedDispatcher.addCallback(this) {
-      /* the rule: back from the chat leaves the app, and opening it again lands on the health page.
-         MainActivity is the launcher, so finishing the task is the whole of it. */
-      finishAffinity()
-    }
-
     /* a recreated activity gets its fragments back from the fragment manager; replacing again
        would put a second conversation on top of the restored one */
-    if (savedInstanceState != null) return
+    if (savedInstanceState != null) {
+      showingConversation = true
+      return
+    }
 
     val recipientId = intent.getStringExtra(EXTRA_RECIPIENT)
     val threadId = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
 
     if (recipientId == null || threadId <= 0L) {
-      /* no peer in the ported store yet (the bridge has not seeded the account). The conversation
+      /* no peer in the ported store (the bridge has not seeded the account). The conversation
          cannot be painted from nothing, and a notice is a dead end for him, so the page's own chat
-         - which works today - opens in its place. The reason is logged, and this whole branch
-         disappears the day ChatEntry has ids to pass. */
+         - which works today - opens in its place. The reason is logged. */
       Log.w(TAG, "no conversation to show yet: recipient=$recipientId thread=$threadId")
       fallBackToPage()
       return
     }
+
+    showConversation(recipientId, threadId)
+  }
+
+  /**
+   * The conversation itself, in the container this screen already has - or in a new one when the
+   * screen was showing the empty chat a moment ago.
+   */
+  private fun showConversation(recipientId: String, threadId: Long) {
+    if (root?.findViewById<View>(R.id.fragment_container) == null) {
+      val container = FrameLayout(this)
+      container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
+      root = container
+      cover = null
+      setContentView(container)
+      hideFromRecents()
+    }
+
+    showingConversation = true
+    waitingTitle = null
+    waitingBody = null
 
     supportFragmentManager
       .beginTransaction()
@@ -178,6 +237,188 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
         }
       })
       .commitNowAllowingStateLoss()
+  }
+
+  /**
+   * The chat with nobody on the other end yet.
+   *
+   * Everything on it is native: the two pairing buttons open the same dialogs the dashboard opens,
+   * the composer is switched off rather than throwing an error when he taps it, and the menu at the
+   * top opens the app's own settings - which is where the dashboard lives - without a WebView
+   * anywhere on the way. That last part is the whole point: he reaches the dashboard from the chat
+   * screen, and nothing he taps lands back on the page.
+   */
+  private fun showWaiting(peerState: String) {
+    val container = FrameLayout(this)
+    root = container
+    container.addView(waitingPage(peerState))
+    setContentView(container)
+    hideFromRecents()
+  }
+
+  private fun waitingPage(peerState: String): View {
+    val bg = getColor(R.color.native_dash_bg)
+    val card = getColor(R.color.native_dash_card)
+    val textColor = getColor(R.color.native_dash_text)
+    val subColor = getColor(R.color.native_dash_sub)
+    val field = getColor(R.color.native_dash_field)
+    val border = getColor(R.color.native_dash_border)
+    val error = getColor(R.color.native_dash_error)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setBackgroundColor(bg)
+      setPadding(dp(20), dp(16), dp(20), dp(16))
+    }
+
+    page.addView(menuRow(textColor))
+
+    page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+    waitingTitle = TextView(this).apply {
+      setText(if (peerState == Identity.PEER_NOT_LINKED) R.string.native_chat_waiting_title else R.string.native_chat_empty_title)
+      textSize = 18f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    }
+    page.addView(waitingTitle)
+
+    waitingBody = TextView(this).apply {
+      setText(if (peerState == Identity.PEER_NOT_LINKED) R.string.native_chat_waiting_body else R.string.native_chat_empty_body)
+      textSize = 14f
+      setTextColor(subColor)
+      gravity = Gravity.CENTER
+      setPadding(0, dp(10), 0, dp(24))
+    }
+    page.addView(waitingBody)
+
+    /* the two ways to pair, drawn only when the dashboard is on: with it off there is no route to
+       the code, and a button that does nothing is worse than no button */
+    if (NativeDash.ENABLED) {
+      val token = NativeProfile.token(this)
+      val colors = NativeDashSections.Colors(card, textColor, subColor, border, error, accent, field)
+
+      page.addView(button(R.string.native_inv_invite, accent, onAccent) {
+        NativeDashSections.showInvite(this@ConversationHostActivity, colors, token) { repaint() }
+      }, gap(10))
+
+      page.addView(button(R.string.native_inv_enter, field, accent) {
+        NativeDashSections.showEnterCode(this@ConversationHostActivity, colors, token) { repaint() }
+      }, gap(10))
+    }
+
+    page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+    page.addView(composerRow(field, subColor))
+
+    return page
+  }
+
+  /** The app's settings, which is where the dashboard lives: native, and no page in the path. */
+  private fun menuRow(textColor: Int): View {
+    val head = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
+
+    head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+
+    head.addView(TextView(this).apply {
+      text = "\u22ee"
+      textSize = 22f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+      setPadding(dp(14), dp(4), dp(6), dp(10))
+      contentDescription = getString(R.string.native_chat_settings)
+      setOnClickListener { NativeSettings.startIfEnabled(this@ConversationHostActivity) }
+    })
+
+    return head
+  }
+
+  private fun button(label: Int, fill: Int, labelColor: Int, onClick: () -> Unit): Button {
+    return Button(this).apply {
+      setText(label)
+      setTextColor(labelColor)
+      backgroundTintList = ColorStateList.valueOf(fill)
+      setOnClickListener { onClick() }
+    }
+  }
+
+  /**
+   * The composer, switched off. It is not a message that a send failed: the field cannot be typed
+   * in and the button does not answer until there is somebody to send to.
+   */
+  private fun composerRow(field: Int, subColor: Int): View {
+    val row = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+    }
+
+    row.addView(EditText(this).apply {
+      isEnabled = false
+      isFocusable = false
+      hint = getString(R.string.native_chat_send_locked)
+      textSize = 14f
+      setTextColor(subColor)
+      setHintTextColor(subColor)
+      setBackgroundColor(field)
+      setPadding(dp(14), dp(12), dp(14), dp(12))
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+    row.addView(ImageButton(this).apply {
+      setImageResource(R.drawable.ic_send_24)
+      isEnabled = false
+      alpha = 0.35f
+      contentDescription = getString(R.string.native_chat_send)
+    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+      marginStart = dp(10)
+    })
+
+    return row
+  }
+
+  /**
+   * The chat asks the server and the store once more, in the background, and paints whatever the
+   * answer is now: the conversation when the pairing went through, the same empty chat when it did
+   * not. This is the whole of "it updates by itself" - no reopening, no restart, no page.
+   */
+  private fun repaint() {
+    Thread {
+      val route = try {
+        ChatEntry.route(applicationContext)
+      } catch (t: Throwable) {
+        Log.w(TAG, "the chat could not re-read the identity", t)
+        Route.ToPage
+      }
+
+      runOnUiThread { paint(route) }
+    }.start()
+  }
+
+  private fun paint(route: Route) {
+    when (route) {
+      is Route.Conversation -> showConversation(route.recipientId, route.threadId)
+      is Route.Waiting -> updateWaiting(route.peerState)
+      Route.Revoked -> showClosedChat()
+      Route.ToPage -> fallBackToPage()
+    }
+  }
+
+  private fun updateWaiting(peerState: String) {
+    val waiting = peerState == Identity.PEER_NOT_LINKED
+    waitingTitle?.setText(if (waiting) R.string.native_chat_waiting_title else R.string.native_chat_empty_title)
+    waitingBody?.setText(if (waiting) R.string.native_chat_waiting_body else R.string.native_chat_empty_body)
+  }
+
+  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+  private fun gap(vertical: Int): LinearLayout.LayoutParams {
+    return LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+      topMargin = dp(vertical)
+    }
   }
 
   override fun onResume() {

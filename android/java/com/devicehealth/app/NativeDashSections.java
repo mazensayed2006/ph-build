@@ -1040,6 +1040,20 @@ final class NativeDashSections {
         return message(r);
     }
 
+    /* The same two dialogs, for a screen that is not the dashboard: the native chat opens with
+       nobody on the other end yet, and the way to get one is the same code. `after` runs once a
+       pairing was made, so the chat screen can re-read the identity and paint the conversation in
+       place instead of being reopened. */
+    static void showInvite(Activity host, Colors c, String token, Runnable after) {
+        if (!NativeDash.ENABLED || host == null || c == null) return;
+        new NativeDashSections(host, c, token == null ? "" : token, null, null, after).invite();
+    }
+
+    static void showEnterCode(Activity host, Colors c, String token, Runnable after) {
+        if (!NativeDash.ENABLED || host == null || c == null) return;
+        new NativeDashSections(host, c, token == null ? "" : token, null, null, after).enterCode();
+    }
+
     /* ---------- the recovery code ---------- */
 
     /* the page makes the code and keeps it in its own storage; this screen shows that one rather

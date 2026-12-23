@@ -12,7 +12,10 @@
  * - the account comes from the session. `BuildConfig` has no ACI, PNI or e164 any more, and an empty
  *   constant is not a fallback: it is the bug the contract replaces (§0).
  * - the peer is the server's. `peer` is null unless the link chain resolves, and a null peer means
- *   "there is no conversation to open", never "use our own number" (§1, §6.6).
+ *   "nobody has linked yet", never "use our own number" (§1, §6.6). It no longer keeps the native
+ *   chat closed: the screen opens and says it in words (his decision: the chat opens native, and
+ *   the page is not a fallback), and only the store's own answers - no account, a different
+ *   account - still close it.
  * - the password is a proof, not a payload. It is sent once, in a POST body, and it is never logged,
  *   never stored here, and never returned by any endpoint (§5.3).
  *
@@ -75,9 +78,15 @@ data class IdentitySession(
   /** True only on the call that made the account: it has no device row and no keys yet (§3.1). */
   val created: Boolean = false
 ) {
-  /** The one condition the conversation may open on: an active link and a peer that is not us. */
+  /**
+   * The one condition the native chat opens on: the link is active.
+   *
+   * It used to require a peer as well, and that made the dashboard and the whole native chat
+   * unreachable for an account nobody had paired yet - the page took every tap. A missing peer is a
+   * screen with nothing in it, not a closed chat, so the caller asks about the peer separately.
+   */
   val isOpenable: Boolean
-    get() = link.state == Identity.LINK_ACTIVE && peer != null && peerState == Identity.PEER_OK
+    get() = link.state == Identity.LINK_ACTIVE
 }
 
 /** Everything the identity endpoints can say, in the shapes the caller acts on. */
