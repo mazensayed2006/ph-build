@@ -601,12 +601,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
    * its own chat; only when even that cannot be started does this screen say so in words.
    */
   private fun fallBackToPage() {
+    /* there is no page to fall back to any more: this screen says what happened, and the back
+       gesture still leaves the app the way it always did */
     try {
-      MainActivity.openWebChat(this)
-      try { finish() } catch (t: Throwable) {}
+      showNotice()
     } catch (t: Throwable) {
-      Log.w(TAG, "the page could not be asked for its chat", t)
-      try { showNotice() } catch (t2: Throwable) {}
+      Log.w(TAG, "the closed-chat screen could not be shown", t)
+      try { finishAffinity() } catch (t2: Throwable) {}
     }
   }
 
@@ -782,11 +783,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       gravity = Gravity.CENTER
     })
 
-    /* the page's chat is the way on: it is the one that can sign in again or set the password the
-       worker asked for, and it works today */
-    val open = button(R.string.native_chat_open_page, accent, onAccent) {
-      try { MainActivity.openWebChat(this) } catch (t: Throwable) {
-        Log.w(TAG, "the page could not be asked for its chat", t)
+    /* the way on is another attempt at the same route: it is what carries on when the reason was
+       a server that had not answered yet. The page is not offered anywhere any more. */
+    val open = button(R.string.native_chat_try_again, accent, onAccent) {
+      try { org.thoughtcrime.securesms.bridge.ChatEntry.open(this) } catch (t: Throwable) {
+        Log.w(TAG, "the chat could not be asked again", t)
       }
       finish()
     }
@@ -838,8 +839,8 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     layout.addView(Button(this).apply {
       text = open
       setOnClickListener {
-        try { MainActivity.openWebChat(this@ConversationHostActivity) } catch (t: Throwable) {
-          Log.w(TAG, "the page could not be asked for its chat", t)
+        try { org.thoughtcrime.securesms.bridge.ChatEntry.open(this@ConversationHostActivity) } catch (t: Throwable) {
+          Log.w(TAG, "the chat could not be asked again", t)
         }
         finish()
       }
