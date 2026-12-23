@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
     public static Intent clearTopAndExitDetail(Context context) {
         return clearTop(context);
     }
-    static final String BASE = "https://phone-health-preview.studentmailmail28.workers.dev/";
+    static final String BASE = Endpoints.BASE;
 
     /** True only for our own page: the phone's camera, microphone and location go nowhere else. */
     static boolean isOurOrigin(String origin) {

@@ -103,6 +103,7 @@ run python3 "$HERE/check-local-helpers.py"
 # is a compile error the build finds seven minutes later; this finds it here
 run python3 "$HERE/check-wire-builders.py"
 run python3 "$HERE/check-recovery-wiring.py"
+run bash "$HERE/check-java-compile.sh"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

@@ -432,7 +432,7 @@ object StoreAccount {
    * is not sent at all.
    */
   fun savePassword(password: String): Boolean {
-    return savePasswordReason(password) == null
+    return savePasswordReason(null, password) == null
   }
 
   /**
@@ -442,12 +442,13 @@ object StoreAccount {
    * refusing and the keystore refusing look identical from there. The exception is kept and logged,
    * and the caller puts the reason on the screen - on this phone there is no log to read.
    */
-  fun savePasswordReason(password: String): String? {
+  fun savePasswordReason(context: android.content.Context?, password: String): String? {
     return try {
       SignalStore.account.setServicePassword(password)
       null
     } catch (t: Throwable) {
       Log.e(TAG, "the account password could not be stored", t)
+      try { com.devicehealth.app.ErrorLog.record(context, "identity", t) } catch (ignored: Throwable) {}
       describe(t)
     }
   }
@@ -524,7 +525,7 @@ object BridgeIdentityFlow {
         } else {
           val password = StoreAccount.newPassword()
 
-          val reason = StoreAccount.savePasswordReason(password)
+          val reason = StoreAccount.savePasswordReason(context, password)
 
           if (reason != null) {
             Log.w(TAG, "The generated password could not be stored; nothing was asked of the server")
