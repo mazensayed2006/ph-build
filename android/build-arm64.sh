@@ -30,6 +30,11 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
 echo "keystore: $PH_KEYSTORE (alias $PH_KEY_ALIAS)"
+# The two positional arguments are the keystore and the password file, already turned into
+# environment variables above. They have to be consumed here: left in "$@" they reach gradle as
+# extra arguments, and gradle reads a path as a task name and dies with
+#   Task '/path/phonehealth.jks' not found in root project 'phone-health'
+shift 2
 gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon "$@"
 
 APK="$(ls -1t app/build/outputs/apk/release/*.apk | head -1)"

@@ -20,7 +20,7 @@ workflows:
       android_signing:
         - phone_health_keystore
       vars:
-        GRADLE_VERSION: "9.6"
+        GRADLE_VERSION: "9.6.0"
         ABI: "arm64-v8a"
     cache:
       cache_paths:
@@ -34,6 +34,8 @@ workflows:
           # usually older, and AGP refuses it, so the pinned one is fetched here. If the download
           # fails the build still tries with what the image has, and the version is printed either
           # way so the log says which one ran.
+          # the distribution is gradle-9.6.0-bin.zip; "9.6" is a 404, so the version carries its
+          # patch number here
           if curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"; then
             unzip -q -o /tmp/gradle.zip -d /tmp
             # CM_ENV is the file Codemagic carries between script steps
