@@ -238,6 +238,8 @@
   <string name="native_dash_recovery_sub">٢٤ كلمة · اطبعها وحطها برة الفون</string>
   <string name="native_dash_recovery_title">كود الاسترداد بتاعي</string>
   <string name="native_dash_recovery_note">الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.</string>
+  <string name="native_open_waiting">بيفتح…</string>
+  <string name="native_open_slow">لسه بيفتح. دوس هنا للمحاولة تاني.</string>
   <string name="native_dash_recovery_wait">الكود بيتعمل على الفون التاني دلوقتي. افتح التطبيق هناك وهيظهر هنا.</string>
   <string name="native_dash_recovery_offline">مش قادر أوصل بالسيرفر دلوقتي. افتح الشاشة تاني للمحاولة.</string>
   <string name="native_dash_recovery_copy">نسخ الكلمات</string>

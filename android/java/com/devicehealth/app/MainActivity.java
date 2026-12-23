@@ -147,6 +147,12 @@ public class MainActivity extends Activity {
 
     WebView web;
     TextView cover;
+    TextView openingText;
+    /* what is on top of the page until the page has drawn something: the page is fetched from the
+       network, and an empty WebView shows only its own background - a black screen for as long as
+       the network takes. This is drawn over that, and taken away the moment the page is ready. */
+    android.widget.LinearLayout opening;
+    boolean pageReady;
     ValueCallback<Uri[]> filePathCallback;
     PermissionRequest pendingPerm;
     GeolocationPermissions.Callback pendingGeo;
@@ -181,6 +187,36 @@ public class MainActivity extends Activity {
         cover.setText("Device Health");
         cover.setVisibility(View.GONE);
         root.addView(cover);
+
+        opening = new android.widget.LinearLayout(this);
+        opening.setOrientation(android.widget.LinearLayout.VERTICAL);
+        opening.setGravity(android.view.Gravity.CENTER);
+        opening.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
+        opening.setLayoutParams(new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        openingText = new TextView(this);
+        openingText.setTextColor(getResources().getColor(R.color.signal_colorOnSurfaceVariant, getTheme()));
+        openingText.setTextSize(16);
+        openingText.setGravity(android.view.Gravity.CENTER);
+        openingText.setText(R.string.native_open_waiting);
+        opening.addView(openingText);
+        root.addView(opening);
+        /* nothing waits forever: after eight seconds the cover says so and offers the retry, which
+           is the difference between a slow page and a page that will never arrive */
+        opening.postDelayed(new Runnable() {
+            public void run() {
+                if (pageReady || opening == null) return;
+                openingText.setText(R.string.native_open_slow);
+                opening.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        try {
+                            openingText.setText(R.string.native_open_waiting);
+                            opening.setOnClickListener(null);
+                            if (web != null) web.reload();
+                        } catch (Throwable t) {}
+                    }
+                });
+            }
+        }, 8000);
 
         setContentView(root);
 
@@ -235,6 +271,8 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 super.onPageFinished(v, url);
+                pageReady = true;
+                if (opening != null) opening.setVisibility(View.GONE);
                 /* the document is here: back to the normal cache for everything it loads next */
                 try { v.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT); } catch (Throwable t) {}
                 /* a cold start that is already a fallback: the page can only take the request
@@ -529,6 +567,18 @@ public class MainActivity extends Activity {
         if (req == REQ_LOGIN) {
             /* the native sign-in is back: it stores the token before it finishes, so the page
                only has to take it and carry on from where it was standing */
+            if (res == RESULT_OK) {
+                /* signed in: the conversation opens here, natively, exactly as it does behind the
+                   PIN. The page is told too, but nothing waits on it - a page that never finished
+                   loading was a black screen with no way out. ChatEntry answers with a screen of
+                   its own when the account is not ready, so this cannot end in silence either. */
+                if (NativeDoor.openConversation(this)) return;
+                try {
+                    org.thoughtcrime.securesms.bridge.ChatEntry.open(this);
+                } catch (Throwable t) {
+                    android.util.Log.w("MainActivity", "the chat did not open after the sign-in", t);
+                }
+            }
             jsCall("window.__phNativeLogin && window.__phNativeLogin("
                     + JSONObject.quote(res == RESULT_OK ? "ok" : "cancel") + ");");
             return;
