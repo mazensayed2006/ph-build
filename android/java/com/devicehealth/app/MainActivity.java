@@ -389,7 +389,7 @@ public class MainActivity extends Activity {
            barrier. The mode is put back in onPageFinished, so the pictures, fonts and the rest of
            the assets still come from the WebView's cache and the load stays quick. */
         try { web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE); } catch (Throwable t) {}
-        fallback(this, "startup page load");
+        if (!startupLogged) { startupLogged = true; fallback(this, "startup page load"); }
         web.loadUrl(BASE + "?v=" + BuildConfig.VERSION_CODE);
 
         // bring the monitoring service up as soon as the app is opened, so it is running
@@ -871,6 +871,10 @@ public class MainActivity extends Activity {
        one tag so the error log and the server show exactly which paths still reach the WebView,
        and how often - the list shrinks until it is empty. */
     static final String FALLBACK = "webview-fallback";
+
+    /* the startup load happens on every launch and would fill the ring on its own: it is worth
+       knowing once per process, not two hundred times */
+    static boolean startupLogged;
 
     static void fallback(Context c, String why) {
         try {
