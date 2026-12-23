@@ -392,7 +392,10 @@ object ChatEntry {
       /* the screen could not even be started: the page's own chat takes its place, so the tap on
          the hidden entry leaves him with a chat rather than with nothing */
       Log.w(TAG, "the conversation screen did not start", t)
-      openPage(app)
+      try { com.devicehealth.app.ErrorLog.record(app, "chat start", t) } catch (ignored: Throwable) {}
+      /* a screen that says why, never the page: the door's path is native from the fifth tap to
+         here, and the page underneath is the health screen he would be dropped on in silence */
+      startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
     }
   }
 
