@@ -851,17 +851,6 @@ public class MainActivity extends Activity {
        paints that chat; the page opens it only from behind the lock (see `__phOpenWebChat`). */
     static final String EXTRA_OPEN_WEB_CHAT = "open_web_chat";
 
-    public static void openWebChat(Context c) {
-        fallback(c, "openWebChat");
-        try {
-            Intent i = new Intent(c, MainActivity.class);
-            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            i.putExtra(EXTRA_OPEN_WEB_CHAT, true);
-            c.startActivity(i);
-        } catch (Throwable t) {
-            android.util.Log.w("MainActivity", "the web chat could not be opened", t);
-        }
-    }
 
     /* Every way back to the page is a bug now: the goal is no page at all. They are logged under
        one tag so the error log and the server show exactly which paths still reach the WebView,
@@ -880,15 +869,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    /* one line to the page, for the screens that hand a tap back to it */
-    private void askPage(String js) {
-        fallback(this, "askPage " + (js == null ? "?" : js));
-        try {
-            if (web != null) web.evaluateJavascript(js, null);
-        } catch (Throwable t) {
-            android.util.Log.w("MainActivity", "the page was not asked", t);
-        }
-    }
 
     private void askWebChat() {
         /* the page is asked, always. The native conversation belongs to the hidden door alone
