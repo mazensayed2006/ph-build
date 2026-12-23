@@ -15,11 +15,9 @@ thing.
 | Sign out | **تسجيل الخروج**, the last row of **حسابي**: it asks first, then `POST api/logout` and the phone's own sign-out |
 
 The four entries that used to open it - `MainActivity`'s `openNativeAccount`, `openNativeProfile`
-and the two `reopenLastNative` tags (`profile`, `account`) - all go through
-`NativeProfile.startIfEnabled`, which now opens the account screen. That is deliberate: the entries
-live in a file another hand is editing, and a bridge method left pointing at a deleted screen is a
-dead tap. When those call sites are rewritten to name `NativeOwnerDashActivity` directly, the
-`startIfEnabled` shim can go with them.
+and the two `reopenLastNative` tags (`profile`, `account`) - were rewritten to name
+`NativeOwnerDashActivity.open(...)` directly, and the `startIfEnabled` shim that briefly stood in
+their place is gone with the screen. No bridge method names a screen that no longer exists.
 
 `NativeProfile.java` stays: it is the account's calls (token, `me`, `call`, the picture upload,
 `logout`, `clearSession`), and the chat, the account screen and the picture flow all read them.

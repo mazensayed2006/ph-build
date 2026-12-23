@@ -1,6 +1,5 @@
 package com.devicehealth.app;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -27,19 +26,6 @@ import java.net.URLEncoder;
    calls stayed here because the chat, the account screen and the picture flow all read them.
    See android/NATIVE-OWNER-DASH.md and android/NATIVE-PROFILE.md. */
 final class NativeProfile {
-
-    /* the switch the page's row reads: off leaves the row out and the call a no-op */
-    static final boolean ENABLED = true;
-
-    /* THE WAY IN, kept because four call sites still name it. The screen it used to open is gone,
-       so it opens the account screen - the one that holds everything the profile screen held. It
-       stays in this class rather than moving to NativeDash because those callers are MainActivity's
-       bridge methods (openNativeAccount, openNativeProfile, reopenLastNative): until they are
-       rewritten by hand, this is what keeps every one of them a live screen instead of a dead tap. */
-    static void startIfEnabled(Activity from) {
-        if (!ENABLED || from == null) return;
-        NativeOwnerDashActivity.open(from);
-    }
 
     /* the page's own session keys (src/app.js lines 82, 1684, 1698-1701) */
     static final String KEY_TOKEN = "ph_t";

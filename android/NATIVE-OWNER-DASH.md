@@ -133,8 +133,8 @@ already has one the server refuses it. That is why the change goes through this 
 One constant: `NativeDash.ENABLED` (`java/com/devicehealth/app/NativeDash.java`). Set it to `false`
 and the settings row is not drawn, `NativeDash.startIfEnabled` opens nothing, the screen closes
 itself if it is started anyway, and no section is built and no route is called. It is the same shape
-as `NativeProfile.ENABLED` and `NativeSettings.ENABLED`, so the next person looking for the switch
-finds it in the same place as the others.
+as `NativeSettings.ENABLED`, so the next person looking for the switch finds it in the same place as
+the others. The retired profile screen had one too; it went with the screen.
 
 The passkey row's state is not part of the dashboard: it belongs to the account screen's own row
 and stays whatever the switch says.
