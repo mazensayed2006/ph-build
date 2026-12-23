@@ -111,6 +111,9 @@ run python3 "$HERE/check-unimported-types.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
 # Kotlin in another package ("cannot access 'NativeHealth': it is package-private")
 run python3 "$HERE/check-public-cross-package.py"
+# the failure that repeated three times: a symbol removed and a reference to it left behind, in a
+# file nothing here compiles ("cannot find symbol: variable ID_MSG")
+run python3 "$HERE/check-dangling-members.py"
 
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."

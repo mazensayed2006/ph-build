@@ -1,0 +1,3 @@
+# A reference to a member our class does not have, which is nevertheless correct, with the reason.
+# Read by android/check-dangling-members.py. Keep it tiny.
+UploadDependencyGraph.Node the stub in java/com/devicehealth/app/chat/ is incomplete on purpose: the ported
