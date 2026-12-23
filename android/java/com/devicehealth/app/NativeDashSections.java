@@ -1061,7 +1061,51 @@ final class NativeDashSections {
     /* the code lives in this phone's identity blob; when it is not there yet the phone with the
        lower id makes it and the other one waits, so the sheet opens first and is filled in when the
        answer comes back - a slow or dead network leaves the sheet readable, never a crash */
+    /* The words are the account's keys, so they are behind the chat PIN before they are on screen:
+       the page keeps them behind the same one (src/app.js recOpen -> pinAsk), and the server is what
+       answers, not this phone. A phone with no PIN set has nothing to ask for and goes straight in.
+       The page remembers a good answer for the life of the page; this asks every time the sheet
+       opens, which is the stricter half of the same rule. */
     private void showWords() {
+        if (PinStore.has(host) || hasPin) {
+            askForPin();
+            return;
+        }
+        showWordsNow();
+    }
+
+    private void askForPin() {
+        form(R.string.native_dash_recovery_pin_title, R.string.native_dash_recovery_pin_confirm,
+                new Field[]{new Field(R.string.native_dash_recovery_pin_label, "", true, true)},
+                new Submit() {
+                    public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                        final String pin = PinStore.normPin(in[0].getText().toString());
+                        if (!pin.matches("[0-9]{4,6}")) {
+                            fail(err, host.getString(R.string.native_dash_pin_short));
+                            return;
+                        }
+                        busy(d, true);
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final NativeProfile.Result r = NativeDash.pinVerify(token, pin);
+                                host.runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        busy(d, false);
+                                        if (r != null && r.kind == NativeProfile.OK) {
+                                            d.dismiss();
+                                            showWordsNow();
+                                            return;
+                                        }
+                                        fail(err, message(r));
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                });
+    }
+
+    private void showWordsNow() {
         java.util.List<String> have = Recovery.split(NativeDash.words(host));
         boolean ready = have.size() == 24 || have.size() == 12;
         final LinearLayout holder = new LinearLayout(host);

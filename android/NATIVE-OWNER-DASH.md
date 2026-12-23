@@ -37,6 +37,12 @@ are numbered - the same string the page's `#recCopy` copies and the restore fiel
 button stays dead while the sheet has no words on it (the code is still being made on the other
 phone, or the route did not answer). Nothing is copied on open: the words leave the screen only when
 he taps the button.
+
+**The words are behind the chat PIN**, the way the page keeps them (`src/app.js` `recOpen` →
+`pinAsk`): `showWords()` asks the server (`POST api/pin/verify`) when the account has a PIN or the
+phone holds one, and only a good answer opens the sheet - closing the form reveals nothing. A phone
+with no PIN has nothing to ask for and goes straight in. The page remembers a good answer for the
+life of the page; this asks every time the sheet opens, which is the stricter half of the same rule.
 | **الاستخدام / Usage** | one line and a thin bar (clock) | `GET api/usage`, shown as `≈ used of limit · percent`, with the page's own "estimated" note when the answer is degraded. No card title: the section header says what it is |
 
 A fifth section - privacy and encryption - was dropped by his decision and is not built. The

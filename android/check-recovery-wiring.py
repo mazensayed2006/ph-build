@@ -35,15 +35,25 @@ def method(text, start):
 problems = []
 
 sections = read("NativeDashSections.java")
-if "private void showWords()" not in sections:
-    problems.append("NativeDashSections: showWords is gone - the recovery row has no screen")
+if "private void showWordsNow()" not in sections:
+    problems.append("NativeDashSections: showWordsNow is gone - the recovery row has no screen")
 else:
-    body = method(sections, "private void showWords()")
+    body = method(sections, "private void showWordsNow()")
     if "RecoverySync.ensure(" not in body:
-        problems.append("NativeDashSections.showWords does not ask RecoverySync.ensure - a code would never be made")
+        problems.append("NativeDashSections.showWordsNow does not ask RecoverySync.ensure - a code would never be made")
     for forbidden in ("storeWords(", "Ek.save(", "RecoveryWrite.save(", ".putString("):
         if forbidden in body:
-            problems.append("NativeDashSections.showWords writes on its own (%s) - it must only ask and paint" % forbidden)
+            problems.append("NativeDashSections.showWordsNow writes on its own (%s) - it must only ask and paint" % forbidden)
+    # the words are the account's keys: the row asks for the PIN first when there is one (the page's
+    # own recOpen -> pinAsk), and the gate must route into the sheet rather than open it directly
+    if "private void showWords()" not in sections:
+        problems.append("NativeDashSections: showWords is gone - nothing asks for the PIN before the words")
+    else:
+        gate = method(sections, "private void showWords()")
+        if "showWordsNow()" not in gate:
+            problems.append("NativeDashSections.showWords no longer opens the sheet - the row would do nothing")
+        if "PinStore.has(" not in gate:
+            problems.append("NativeDashSections.showWords no longer asks for the PIN - the code is on screen for whoever holds the phone")
 
 sync = read("RecoverySync.java")
 if "if (!maker) return Result.waiting();" not in sync:

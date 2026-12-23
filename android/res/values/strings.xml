@@ -241,6 +241,9 @@
   <string name="native_dash_recovery_copy">Copy the words</string>
   <string name="native_dash_recovery_copied">Copied</string>
   <string name="native_dash_recovery_copy_failed">Could not copy</string>
+  <string name="native_dash_recovery_pin_title">PIN</string>
+  <string name="native_dash_recovery_pin_label">Enter the PIN to show the code</string>
+  <string name="native_dash_recovery_pin_confirm">Confirm</string>
   <string name="native_dash_usage">Usage</string>
   <string name="native_dash_usage_line">≈ %1$s of %2$s · %3$s%%</string>
   <string name="native_dash_usage_estimated">· estimated</string>
