@@ -14,6 +14,11 @@
     <!-- the link is fine, this install is not ready: the step is named on the screen -->
     <string name="native_chat_not_ready_title">The chat is not ready yet</string>
     <string name="native_chat_not_ready_body">The chat is not ready yet (%1$s). Nothing was lost - ask again, and the next attempt carries on from there.</string>
+    <!-- the code he can read out, and the whole failure in one paste -->
+    <string name="native_chat_code">Code %1$s</string>
+    <string name="native_chat_copy_details">Copy details</string>
+    <string name="native_chat_copied">Copied</string>
+    <string name="native_chat_copy_failed">Could not copy</string>
     <string name="native_chat_session_ended_title">Session ended</string>
     <string name="native_chat_session_ended_body">The server no longer accepts this session. Sign in again to open the chat.</string>
     <string name="native_chat_sign_in">Sign in</string>

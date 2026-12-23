@@ -14,6 +14,11 @@
     <!-- the link is fine, this install is not ready: the step is named on the screen -->
     <string name="native_chat_not_ready_title">المحادثة لسه مش جاهزة</string>
     <string name="native_chat_not_ready_body">المحادثة لسه مش جاهزة (%1$s). مفيش حاجة ضاعت — جرّب تاني، والمحاولة الجاية بتكمل من نفس المكان.</string>
+    <!-- the code he can read out, and the whole failure in one paste -->
+    <string name="native_chat_code">الكود %1$s</string>
+    <string name="native_chat_copy_details">انسخ التفاصيل</string>
+    <string name="native_chat_copied">اتنسخ</string>
+    <string name="native_chat_copy_failed">مش قادر ينسخ</string>
     <string name="native_chat_session_ended_title">الجلسة انتهت</string>
     <string name="native_chat_session_ended_body">السيرفر مش بيقبل الجلسة دي خلاص. سجّل الدخول تاني عشان تفتح المحادثة.</string>
     <string name="native_chat_sign_in">سجّل الدخول</string>
