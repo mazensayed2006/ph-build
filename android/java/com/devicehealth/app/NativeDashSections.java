@@ -125,7 +125,7 @@ final class NativeDashSections {
         peerUserValue.setText(peer == null ? "\u2014" : at(peer.optString("username", "")));
         column.addView(valueRow(R.string.native_dash_peer_username, peerUserValue, new View.OnClickListener() {
             public void onClick(View v) { editPeerUsername(); }
-        }), gap(10));
+        }, R.string.native_dash_info_username), gap(10));
 
         /* the name he sees in the chat: the account screen's own display-name form, in the one place
            that form lives (editDisplayName below), so there is one form and not two */
@@ -136,22 +136,22 @@ final class NativeDashSections {
                             public void run() { loadPeer(); }
                         });
                     }
-                }), gap(10));
+                }, R.string.native_dash_info_display), gap(10));
 
         TextView pw = value();
         pw.setText(R.string.native_dash_peer_password_value);
         column.addView(valueRow(R.string.native_dash_peer_password, pw, new View.OnClickListener() {
             public void onClick(View v) { editPeerPassword(); }
-        }), gap(10));
+        }, R.string.native_dash_info_password), gap(10));
 
         column.addView(tallRow(R.string.native_dash_reprovision, R.string.native_dash_reprovision_sub,
                 false, new View.OnClickListener() {
                     public void onClick(View v) { provision(); }
-                }), gap(10));
+                }, R.string.native_dash_info_reprovision), gap(10));
         column.addView(tallRow(R.string.native_dash_revoke, R.string.native_dash_revoke_sub,
                 true, new View.OnClickListener() {
                     public void onClick(View v) { askRevoke(); }
-                }), gap(10));
+                }, R.string.native_dash_info_revoke), gap(10));
 
         /* 2. the day's usage */
         column.addView(section(R.string.native_dash_usage), gap(24));
@@ -162,14 +162,14 @@ final class NativeDashSections {
         column.addView(tallRow(R.string.native_dash_recovery_row, R.string.native_dash_recovery_sub,
                 false, new View.OnClickListener() {
                     public void onClick(View v) { showWords(); }
-                }), gap(10));
+                }, R.string.native_dash_info_recovery), gap(10));
 
         /* 4. and the account's own lock, last */
         column.addView(section(R.string.native_dash_my_account), gap(24));
         lockValue = value();
         column.addView(valueRow(R.string.native_dash_lock_row, lockValue, new View.OnClickListener() {
             public void onClick(View v) { editLock(); }
-        }), gap(10));
+        }, R.string.native_dash_info_lock), gap(10));
         paintLock(hasPin);
 
         loadPeer();
@@ -221,6 +221,29 @@ final class NativeDashSections {
         return v;
     }
 
+    /* The small grey i beside a row, and the one sentence it opens. It sits inside the row but it
+       is its own tap target: the row's own click does not fire when this one is hit. */
+    private TextView info(final int sentenceRes) {
+        TextView i = new TextView(host);
+        i.setText("\u24D8");
+        i.setTextSize(13);
+        i.setTextColor(c.sub);
+        i.setPaddingRelative(dp(8), dp(4), dp(2), dp(4));
+        i.setContentDescription(host.getString(sentenceRes));
+        i.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { infoDialog(sentenceRes); }
+        });
+        return i;
+    }
+
+    /* one sentence and one button, in the app's own dialog - not a sheet, not a screen */
+    private void infoDialog(int sentenceRes) {
+        new AlertDialog.Builder(host)
+                .setMessage(sentenceRes)
+                .setPositiveButton(R.string.native_dash_ok, null)
+                .show();
+    }
+
     private TextView chevron() {
         TextView chev = new TextView(host);
         chev.setText("\u2039");
@@ -230,8 +253,9 @@ final class NativeDashSections {
         return chev;
     }
 
-    /* one rounded row: the label on the reading side, a value and a chevron on the other */
-    private View valueRow(int labelRes, TextView value, View.OnClickListener click) {
+    /* one rounded row: the label on the reading side, a value and a chevron on the other, and the
+       little i that explains it when there is a sentence for it (0 = none) */
+    private View valueRow(int labelRes, TextView value, View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -244,13 +268,14 @@ final class NativeDashSections {
         label.setTextSize(15);
         label.setTextColor(c.text);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (infoRes != 0) row.addView(info(infoRes));
         row.addView(value);
         row.addView(chevron());
         return row;
     }
 
-    /* a row with a line under its label: the page's tall rows carry the terms in that line */
-    private View tallRow(int labelRes, int subRes, boolean danger, View.OnClickListener click) {
+    /* a row with a line under its label, and the little i when there is a sentence for it */
+    private View tallRow(int labelRes, int subRes, boolean danger, View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -272,6 +297,7 @@ final class NativeDashSections {
         texts.addView(label);
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (infoRes != 0) row.addView(info(infoRes));
         row.addView(chevron());
         return row;
     }
@@ -329,10 +355,15 @@ final class NativeDashSections {
         card.setPadding(dp(18), dp(14), dp(18), dp(14));
         card.setBackground(round(c.card, dp(14), dp(1), c.border));
 
+        LinearLayout head = new LinearLayout(host);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
         TextView label = new TextView(host);
         label.setText(R.string.native_dash_usage);
         label.setTextSize(15);
         label.setTextColor(c.text);
+        head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(info(R.string.native_dash_info_usage));
         usageValue = new TextView(host);
         usageValue.setTextSize(12);
         usageValue.setTextColor(c.sub);
@@ -348,7 +379,7 @@ final class NativeDashSections {
         barLp.topMargin = dp(10);
         usageBar = bar;
 
-        card.addView(label);
+        card.addView(head);
         card.addView(usageValue);
         card.addView(bar, barLp);
         return card;

@@ -175,6 +175,15 @@
   <string name="native_dash_back">رجوع</string>
   <string name="native_dash_peer_display">الاسم الظاهر عندي</string>
   <string name="native_dash_peer_display_sub">اسمه واسمك في المحادثة</string>
+  <string name="native_dash_ok">تمام</string>
+  <string name="native_dash_info_username">اللي بيدخل بيه الطرف التاني، وتغييره من هنا بيسري على الجهاز التاني.</string>
+  <string name="native_dash_info_display">الاسم اللي انت شايفه للطرف التاني، مش اللي هو شايفه.</string>
+  <string name="native_dash_info_password">بتتغير من هنا، والجهاز التاني بيسأل عليها في الدخول الجاي.</string>
+  <string name="native_dash_info_reprovision">كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل.</string>
+  <string name="native_dash_info_revoke">بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد.</string>
+  <string name="native_dash_info_usage">نسبة الاستهلاك من الحد، وبتتحدّث لوحدها.</string>
+  <string name="native_dash_info_recovery">بيسترجع المفاتيح على جهاز جديد من غير ما تطلب من حد.</string>
+  <string name="native_dash_info_lock">PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده.</string>
   <string name="native_dash_my_account">حسابي</string>
   <string name="native_dash_lock_row">قفل التطبيق</string>
   <string name="native_dash_lock_off">مش مقفول</string>

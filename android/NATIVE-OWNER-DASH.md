@@ -61,6 +61,33 @@ The other phone's state, the usage line, the recovery words and the passkey stat
 
 Nothing on this screen guesses a number, and nothing shows a state it was not told.
 
+## The little i on every row
+
+His decision (224952932): every row explains itself. Each of the eight rows and cards carries a
+small grey **ⓘ** beside its label - its own tap target, so tapping it does not open the row - and
+tapping it opens the app's own dialog with one sentence and one button ("تمام" / OK). Not a screen,
+not a sheet: `AlertDialog` with a message and a positive button.
+
+The sentences are short and say what the row does, in his words:
+
+| row | sentence (Arabic) |
+| --- | --- |
+| اسم المستخدم | اللي بيدخل بيه الطرف التاني، وتغييره من هنا بيسري على الجهاز التاني. |
+| الاسم الظاهر عندي | الاسم اللي انت شايفه للطرف التاني، مش اللي هو شايفه. |
+| كلمة المرور | بتتغير من هنا، والجهاز التاني بيسأل عليها في الدخول الجاي. |
+| ربط جهازه من جديد | كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل. |
+| إزالة الجهاز | بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد. |
+| الاستخدام | نسبة الاستهلاك من الحد، وبتتحدّث لوحدها. |
+| كود الاسترداد بتاعي | بيسترجع المفاتيح على جهاز جديد من غير ما تطلب من حد. |
+| قفل التطبيق | PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده. |
+
+The strings are `native_dash_info_*` in `res/values/strings.xml` and `res/values-ar/strings.xml`
+(English and Arabic), and the button is `native_dash_ok`. The card at the top of the other-phone
+section has no ⓘ: it shows who the other phone is and carries no action of its own.
+
+There is **no** "terms agreed" section on this screen and none is built; the privacy and encryption
+section stays out by his earlier decision too.
+
 ## The lock
 
 The page's `pinSetupForm` (`src/app.js` line 11656) in native form: a new PIN and its confirmation,

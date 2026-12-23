@@ -177,6 +177,15 @@
   <string name="native_dash_back">Back</string>
   <string name="native_dash_peer_display">The name he sees</string>
   <string name="native_dash_peer_display_sub">His name and yours, in the chat</string>
+  <string name="native_dash_ok">OK</string>
+  <string name="native_dash_info_username">What he signs in with. Changing it here changes it on his phone too.</string>
+  <string name="native_dash_info_display">The name you see for him, not the name he sees.</string>
+  <string name="native_dash_info_password">Changed here. His phone asks for it the next time he signs in.</string>
+  <string name="native_dash_info_reprovision">A code typed on his phone, once. It stops working after an hour.</string>
+  <string name="native_dash_info_revoke">Removes his phone from the account and closes the chat on it. Getting back in needs a new code.</string>
+  <string name="native_dash_info_usage">How much of the limit is used. It updates by itself.</string>
+  <string name="native_dash_info_recovery">Restores the keys on a new phone without asking anyone.</string>
+  <string name="native_dash_info_lock">A PIN that opens the app. His phone has its own lock.</string>
   <string name="native_dash_my_account">My account</string>
   <string name="native_dash_lock_row">Lock the app</string>
   <string name="native_dash_lock_off">Off</string>
