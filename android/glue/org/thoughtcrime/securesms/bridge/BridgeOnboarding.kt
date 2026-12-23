@@ -82,12 +82,21 @@ object BridgeOnboarding {
       RegistrationRepository.registerAccount(context, null, registrationData)
     } catch (t: Throwable) {
       Log.w(TAG, "The registration call itself failed", t)
-      return Result.NotReady("registration")
+      /* the step alone said nothing: this screen is the only place this user can read why */
+      return Result.NotReady("registration: " + StoreAccount.describe(t))
     }
 
     if (registered !is RegisterAccountResult.Success) {
       Log.w(TAG, "The keys were not registered; the chat stays on the page")
-      return Result.NotReady("registration")
+      /* which answer it was, and what it was carrying: a 422 and a dead network read the same
+         from the word "registration", and they need different things done about them */
+      val cause = try {
+        registered.getCause()
+      } catch (t: Throwable) {
+        null
+      }
+      return Result.NotReady("registration: " + registered.javaClass.simpleName
+          + (if (cause != null) " - " + StoreAccount.describe(cause) else ""))
     }
 
     try {
