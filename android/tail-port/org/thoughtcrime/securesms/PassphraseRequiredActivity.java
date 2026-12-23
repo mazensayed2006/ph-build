@@ -2,7 +2,6 @@ package org.thoughtcrime.securesms;
 
 /* the new registration module is not in this app; every registration route goes to our own screen */
 
-import com.devicehealth.app.MainActivity;
 
 import android.content.BroadcastReceiver;
 import android.content.Context;
