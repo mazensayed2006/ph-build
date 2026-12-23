@@ -84,6 +84,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     private const val EXTRA_NOTICE = "notice"
     const val NOTICE_LINK_REVOKED = "link_revoked"
 
+    /* The worker did not answer. Not a closed chat and not a page: the same screen with one sentence
+       and one button that asks again. */
+    const val NOTICE_UNREACHABLE = "unreachable"
+
     /* The link is active and nobody has paired yet: the chat opens empty and says so. One extra, one
        value - the server's own word for why there is nobody on the other end. */
     private const val EXTRA_WAITING = "waiting"
@@ -123,6 +127,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
   /** True once the conversation itself is on screen; saved so a rotation does not undo a pairing. */
   private var showingConversation = false
 
+  /** The one button on the "could not reach the server" screen, off while a retry is in flight. */
+  private var retry: Button? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     var themed = true
     try {
@@ -148,18 +155,22 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       return
     }
 
-    val notice = intent.getStringExtra(EXTRA_NOTICE)
-
-    if (notice != null) {
-      if (notice == NOTICE_LINK_REVOKED) showClosedChat() else fallBackToPage()
-      return
-    }
-
     /* the rule: back from the chat leaves the app, and opening it again lands on the health page.
        MainActivity is the launcher, so finishing the task is the whole of it. Added once, for every
        shape this screen takes below. */
     onBackPressedDispatcher.addCallback(this) {
       finishAffinity()
+    }
+
+    val notice = intent.getStringExtra(EXTRA_NOTICE)
+
+    if (notice != null) {
+      when (notice) {
+        NOTICE_LINK_REVOKED -> showClosedChat()
+        NOTICE_UNREACHABLE -> showUnreachable()
+        else -> fallBackToPage()
+      }
+      return
     }
 
     val waiting = intent.getStringExtra(EXTRA_WAITING)
@@ -386,6 +397,8 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
    * not. This is the whole of "it updates by itself" - no reopening, no restart, no page.
    */
   private fun repaint() {
+    retry?.isEnabled = false
+
     Thread {
       val route = try {
         ChatEntry.route(applicationContext)
@@ -400,10 +413,28 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
 
   private fun paint(route: Route) {
     when (route) {
-      is Route.Conversation -> showConversation(route.recipientId, route.threadId)
-      is Route.Waiting -> updateWaiting(route.peerState)
-      Route.Revoked -> showClosedChat()
-      Route.ToPage -> fallBackToPage()
+      is Route.Conversation -> {
+        retry = null
+        showConversation(route.recipientId, route.threadId)
+      }
+
+      is Route.Waiting -> {
+        retry = null
+        if (waitingTitle == null) showWaiting(route.peerState) else updateWaiting(route.peerState)
+      }
+
+      Route.Revoked -> {
+        retry = null
+        showClosedChat()
+      }
+
+      /* the screen it was already showing, rebuilt with the button switched on again */
+      Route.Unreachable -> showUnreachable()
+
+      Route.ToPage -> {
+        retry = null
+        fallBackToPage()
+      }
     }
   }
 
@@ -487,6 +518,46 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       Log.w(TAG, "the page could not be asked for its chat", t)
       try { showNotice() } catch (t2: Throwable) {}
     }
+  }
+
+  /**
+   * The worker did not answer: one sentence, one button, and the same native screen.
+   *
+   * Not the page - a tap inside the app that lands on the WebView because a request timed out is
+   * exactly what he asked us to stop. The button asks the same question again, and whatever the
+   * answer is now decides what the screen becomes.
+   */
+  private fun showUnreachable() {
+    val bg = getColor(R.color.native_dash_bg)
+    val textColor = getColor(R.color.native_dash_text)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(bg)
+      setPadding(dp(28), dp(28), dp(28), dp(28))
+    }
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_unreachable_body)
+      textSize = 16f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    })
+
+    val again = button(R.string.native_chat_retry, accent, onAccent) { repaint() }
+    retry = again
+    page.addView(again, gap(18))
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    container.addView(page)
+    setContentView(container)
+    hideFromRecents()
   }
 
   /**

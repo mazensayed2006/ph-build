@@ -13,7 +13,9 @@
  *   `peer_not_linked`, `self` - is no longer a reason to hand the chat back to the page: the native
  *   screen opens empty and says in words that nobody is paired yet, with the two ways to pair on it
  *   (his decision: the chat opens native, and the page is not a fallback). The page is left for the
- *   answers that really have nothing to paint: no app session, a password still owed, a failed call.
+ *   answers that need him to do something by hand: no app session, a password still owed, nothing
+ *   linked yet, a store holding another account, keys that did not register. A call that simply did
+ *   not come back is a native screen with one retry on it, never the page.
  * - A revoked link closes the chat and says so in words (§6.5). It is not retried: asking again can
  *   only produce the same answer, so a retry would be a loop with nothing at the end of it.
  * - The store is compared against the link before anything opens. A store holding a different account
@@ -60,7 +62,10 @@ sealed interface Route {
   /** The link existed and was revoked: the closed chat, with the reason on it. */
   data object Revoked : Route
 
-  /** The page's own chat: no session, a password owed, or a call that failed. */
+  /** The call did not come back: a native screen that says so, with one way to ask again. */
+  data object Unreachable : Route
+
+  /** The page's own chat: no session, a password owed, or nothing linked yet. */
   data object ToPage : Route
 }
 
@@ -111,8 +116,10 @@ object ChatEntry {
 
       Route.Revoked -> {
         /* the link existed and was revoked: a closed chat with a reason, not a page that pretends */
-        startNotice(app)
+        startNotice(app, ConversationHostActivity.NOTICE_LINK_REVOKED)
       }
+
+      Route.Unreachable -> startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
 
       Route.ToPage -> openPage(app)
     }
@@ -153,8 +160,10 @@ object ChatEntry {
       }
 
       is Identity.Failed -> {
-        Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
-        Route.ToPage
+        /* a worker having a bad day is not a reason to hand him back to the page: the native screen
+           says it could not reach the server and offers the same question again */
+        Log.w(TAG, "The identity answered ${identity.code}; the screen offers a retry")
+        Route.Unreachable
       }
     }
   }
@@ -309,9 +318,9 @@ object ChatEntry {
     }
   }
 
-  /** The closed chat: the host paints the reason, with the way to the page's chat on it. */
-  private fun startNotice(app: Context) {
-    val intent = ConversationHostActivity.noticeIntent(app, ConversationHostActivity.NOTICE_LINK_REVOKED)
+  /** A screen that is not a conversation: the host paints the reason it is handed. */
+  private fun startNotice(app: Context, notice: String) {
+    val intent = ConversationHostActivity.noticeIntent(app, notice)
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     try {
