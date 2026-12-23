@@ -10,7 +10,6 @@
     <string name="native_chat_retry">حاول تاني</string>
     <!-- the worker answered and this app has no way on: the status and the code, not "no connection" -->
     <string name="native_chat_refused_body">السيرفر رد بـ%1$s. ده رد، مش مشكلة اتصال: المحادثة دي مش هتفتح كده. محادثة الصفحة لسه شغالة.</string>
-    <string name="native_chat_open_page">افتح محادثة الصفحة</string>
     <!-- 401 from the worker: the account's session is gone, not the connection -->
     <!-- the link is fine, this install is not ready: the step is named on the screen -->
     <string name="native_chat_not_ready_title">المحادثة لسه مش جاهزة</string>

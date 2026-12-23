@@ -11,7 +11,6 @@
   <string name="native_login_display">الاسم الظاهر (اختياري)</string>
   <string name="native_login_action_login">دخول</string>
   <string name="native_login_action_register">إنشاء الحساب</string>
-  <string name="native_login_failed">تعذّر فتح شاشة الدخول</string>
   <string name="native_login_toggle_register">إنشاء حساب جديد</string>
   <string name="native_login_toggle_login">لديّ حساب بالفعل</string>
   <string name="native_login_show">إظهار</string>
