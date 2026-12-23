@@ -3365,6 +3365,46 @@ async function api(req, env, url, ctx){
     } catch(e){ return j({rows: [], error: String(e && e.message)}); }
   }
 
+  /* POST /api/errors - the phone's own ring log, which ErrorUpload posts on every launch.
+     The app has been posting to this address since it was written and the route was not here, so
+     every log stayed on the phone and a failure on a device was invisible from this side. It takes
+     the app session (a log belongs to an account), caps what one post can carry, and keeps the rows
+     for the admin key to read. */
+  if(p === '/api/errors' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    let b = null;
+    try { b = await req.json(); } catch(e) { b = null; }
+    if(!b || typeof b !== 'object' || Array.isArray(b)) return j({error: 'bad body'}, 400);
+    const device = String(b.device || '').slice(0, 60);
+    const appVersion = String(b.appVersion || '').slice(0, 40);
+    const list = Array.isArray(b.entries) ? b.entries.slice(0, 50) : [];
+    if(!list.length) return j({ok: true, kept: 0});
+    const rows = list.map(function(e){
+      const o = e && typeof e === 'object' ? e : {};
+      return {
+        ts: Number(o.ts) || 0,
+        type: String(o.type || '').slice(0, 120),
+        message: String(o.message || '').slice(0, 400),
+        frames: Array.isArray(o.topFrames) ? o.topFrames.slice(0, 8).map(function(f){ return String(f).slice(0, 200); }) : []
+      };
+    });
+    try {
+      await db(env).prepare('CREATE TABLE IF NOT EXISTS app_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device TEXT, app_version TEXT, ts INTEGER, entries TEXT, created_at INTEGER NOT NULL)').run();
+      await db(env).prepare('INSERT INTO app_errors (user_id, device, app_version, ts, entries, created_at) VALUES (?,?,?,?,?,?)')
+        .bind(me.id, device, appVersion, Number(b.ts) || Date.now(), JSON.stringify(rows), Date.now()).run();
+    } catch(e){ return j({error: 'store failed'}, 500); }
+    return j({ok: true, kept: rows.length});
+  }
+
+  /* the same address read back: the admin key only, newest first */
+  if(p === '/api/errors' && m === 'GET'){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    try {
+      const r = await db(env).prepare('SELECT id, user_id, device, app_version, ts, entries, created_at FROM app_errors ORDER BY id DESC LIMIT 50').all();
+      return j({rows: r.results || []});
+    } catch(e){ return j({rows: [], error: String(e && e.message || '')}); }
+  }
+
   if(p.startsWith('/api/media/')){
     const key = decodeURIComponent(p.slice('/api/media/'.length));
     const t = url.searchParams.get('t') || '';
