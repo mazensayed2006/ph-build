@@ -170,9 +170,11 @@ object ChatEntry {
       )
 
       Route.ToPage -> {
-        try { com.devicehealth.app.ErrorLog.note(app, "webview-fallback route ToPage") } catch (ignored: Throwable) {}
-        openPage(app)
-        done?.invoke(false)
+        /* nothing is linked yet: the native screen says so and names the step, instead of handing
+           the tap to the page. The page is what this app is being pulled out of, so it is not the
+           answer to "not set up yet" either. */
+        startNotice(app, ConversationHostActivity.NOTICE_NOT_READY, "pairing")
+        done?.invoke(true)
         return
       }
     }
