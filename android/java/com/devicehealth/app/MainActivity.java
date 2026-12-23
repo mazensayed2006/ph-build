@@ -1343,7 +1343,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openNativeAccount() {
             try {
-                NativeProfile.startIfEnabled(MainActivity.this);
+                NativeOwnerDashActivity.open(MainActivity.this);
                 noteNative("profile");
             } catch (Throwable t) {
                 android.util.Log.w("MainActivity", "native account screen did not start", t);
@@ -1354,8 +1354,10 @@ public class MainActivity extends Activity {
            username, the password and the sign-out, drawn by the app. Same shape as the row above. */
         @JavascriptInterface
         public void openNativeProfile() {
-            NativeProfile.startIfEnabled(MainActivity.this);
-            noteNative("profile");
+            /* the profile screen is gone: the account screen is the only one, and both entries
+               open it, so a page built against either name lands in the same place */
+            NativeOwnerDashActivity.open(MainActivity.this);
+            noteNative("account");
         }
 
         /* The health page's "Device scan" button, and the one last-scan value behind it. The scan
@@ -1453,9 +1455,9 @@ public class MainActivity extends Activity {
             try {
                 if ("health".equals(which)) { openNativeHealth(); return; }
                 if ("settings".equals(which)) { NativeSettings.startIfEnabled(MainActivity.this); return; }
-                if ("profile".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
+                if ("profile".equals(which)) { NativeOwnerDashActivity.open(MainActivity.this); return; }
                 /* the tag an older build wrote; the screen it opened is the profile screen now */
-                if ("account".equals(which)) { NativeProfile.startIfEnabled(MainActivity.this); return; }
+                if ("account".equals(which)) { NativeOwnerDashActivity.open(MainActivity.this); return; }
                 if ("peerProfile".equals(which)) { NativePeerProfile.startIfEnabled(MainActivity.this); return; }
                 if ("scan".equals(which)) { NativeHealth.start(MainActivity.this, true); return; }
             } catch (Throwable t) {
