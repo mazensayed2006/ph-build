@@ -17,11 +17,11 @@ import java.nio.charset.StandardCharsets;
 /**
  * The account data layer: the calls, and the token the screen's callers send with them.
  *
- * The screen it was written for - NativeAccountActivity - is gone: the app's account screen is
- * NativeProfileActivity (NATIVE-PROFILE.md), which the page's account block and its "manage" row
- * both reach. This file stays because two live callers use it: NativePeerProfile reads the page's
- * token through withToken() and posts to BASE, and the retired screen's routes are the same ones
- * the dashboard uses.
+ * The screen it was written for - NativeAccountActivity - is gone, and so is the one that replaced
+ * it, NativeProfileActivity (NATIVE-PROFILE.md): the app's account screen is now
+ * NativeOwnerDashActivity (NATIVE-OWNER-DASH.md). This file stays because two live callers use it:
+ * NativePeerProfile reads the page's token through withToken() and posts to BASE, and the routes
+ * the retired screens used are the same ones the account screen uses.
  *
  * The session token is the same one the page keeps in localStorage under "ph_t"; it is read from
  * the WebView store, never written, and the password is never stored on the device.

@@ -12,11 +12,13 @@ party**, then **recovery**, and **the day's usage** last. The shape is the pictu
 (224970043) and it is matched row for row: a small icon, the label, the value, a chevron, and - on
 the four rows that need it - a small ⓘ.
 
-It used to be laid into the account screen (`NativeProfileActivity`). That screen is the account
-block again - picture, name, username, password, passkey, sign-out - with nothing of the dashboard
-on it, so the two are no longer the same screen. The four edits are shared, not copied:
-`NativeDashSections.editDisplayName/editUsername/editPassword` and `NativePicture` are what both
-screens call.
+It was first laid into the account screen, and for a while there were two screens with the same
+rows on them. The account screen (`NativeProfileActivity`) is **retired**: everything it held is a
+row here - the picture, the display name, the username, the password, the passkey and the sign-out -
+so this is now the only account screen in the app. The edits are shared, not copied:
+`NativeDashSections.editDisplayName/editUsername/editPassword` and `NativePicture` are the same forms
+and the same picture flow the retired screen used. `NATIVE-PROFILE.md` keeps the record of what that
+screen was and the table of where each of its rows went.
 
 Nothing new is stored and nothing is a second session: every call goes through
 `NativeProfile.call`, which sends the same `ph_t` token the page signed in with.
@@ -151,8 +153,9 @@ and stays whatever the switch says.
   carries a row into this screen: the way in is the chat's own ⋮, not the health page.
 * `java/com/devicehealth/app/ConversationHostActivity.kt` - the empty chat's one row, «الحساب»,
   beside the ⋮; the same name, the same call, gone with `NativeDash.ENABLED`.
-* `java/com/devicehealth/app/NativeProfileActivity.java` - the account block, unchanged; its
-  display-name row now opens the shared form.
+* `java/com/devicehealth/app/NativeProfile.java` - the account's calls (token, `/api/me`, `call`,
+  the picture upload, `logout`, `clearSession`), and `startIfEnabled`, which now opens this screen
+  so the bridge methods that used to open the retired profile screen are not dead taps.
 * `res/values/colors_native_dash.xml`, `res/values-night/colors_native_dash.xml` - the screen's
   palette, so it follows the system theme from resources.
 * `java/com/devicehealth/app/NativeProfile.java` - `call` is package-private and has a JSON

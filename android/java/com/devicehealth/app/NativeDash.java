@@ -8,9 +8,8 @@ import org.json.JSONObject;
 
 /* OURS: the owner dashboard's plumbing.
 
-   The dashboard is not a screen of its own: it lives inside the native account screen
-   (NativeProfileActivity), which is the one screen the owner opens from the settings sheet's
-   account block. The four sections are built by NativeDashSections; this file is only the calls
+   The dashboard is a screen of its own (NativeOwnerDashActivity), opened from the chat's own menu.
+   The four sections are built by NativeDashSections; this file is only the calls
    they make, against the same worker routes the page's own dashboard calls (src/app.js lines
    879-1180): /api/manage/peer, /api/manage/peer/provision, /api/manage/peer/revoke, /api/usage,
    /api/pin/set and /api/pin/verify.

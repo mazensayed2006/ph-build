@@ -1,4 +1,34 @@
-# Native account screen
+# Native account screen (retired)
+
+**This screen is gone.** `NativeProfileActivity` was deleted from the tree and its `<activity>` from
+`AndroidManifest.xml`, by his decision: every row it held is a row on the account screen
+(`NativeOwnerDashActivity`, see `NATIVE-OWNER-DASH.md`), so two screens were two ways to do the same
+thing.
+
+| what the profile screen had | where it is now |
+| --- | --- |
+| the picture, and Edit photo | the avatar and **تعديل الصورة / Edit photo** at the top of the account screen, through the same `NativePicture` flow |
+| Change display name | **الاسم** in **حسابي**, the shared `NativeDashSections.editDisplayName` form |
+| Change username | **اسم المستخدم** in **حسابي**, the shared `editUsername` form |
+| Change password | **كلمة المرور** in **حسابي**, the shared `editPassword` form |
+| Set up a passkey (and its state) | **مفتاح المرور** under **الاسترداد**, the same `passkeySetUp` call |
+| Sign out | **تسجيل الخروج**, the last row of **حسابي**: it asks first, then `POST api/logout` and the phone's own sign-out |
+
+The four entries that used to open it - `MainActivity`'s `openNativeAccount`, `openNativeProfile`
+and the two `reopenLastNative` tags (`profile`, `account`) - all go through
+`NativeProfile.startIfEnabled`, which now opens the account screen. That is deliberate: the entries
+live in a file another hand is editing, and a bridge method left pointing at a deleted screen is a
+dead tap. When those call sites are rewritten to name `NativeOwnerDashActivity` directly, the
+`startIfEnabled` shim can go with them.
+
+`NativeProfile.java` stays: it is the account's calls (token, `me`, `call`, the picture upload,
+`logout`, `clearSession`), and the chat, the account screen and the picture flow all read them.
+
+---
+
+The rest of this file is the record of what that screen was, kept because the rows, the numbers and
+the endpoints did not change - only the screen they are drawn on.
+
 
 `NativeProfileActivity` is the account block and the page's settings sheet rows, native: the
 picture, the display name, the username, the password, the passkey, and sign out. It is **on**: the
