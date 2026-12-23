@@ -471,11 +471,15 @@ public class MainActivity extends Activity {
         if (code == REQ_MIC_ASK) {
             try {
                 boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+                /* the answer is the app's now, not only the page's: a native screen reads the same
+                   record instead of asking the WebView what happened */
+                NativeMedia.setMic(MainActivity.this, ok);
                 if (web != null) web.evaluateJavascript("window.__phMicReady && window.__phMicReady(" + ok + ");", null);
             } catch (Exception e) {}
         }
         if (code == REQ_MEDIA) {
             try {
+                NativeMedia.setMedia(MainActivity.this, true);
                 if (web != null) web.evaluateJavascript("window.__phMediaReady && window.__phMediaReady();", null);
             } catch (Exception e) {}
             if (pickAfterPerm) {
