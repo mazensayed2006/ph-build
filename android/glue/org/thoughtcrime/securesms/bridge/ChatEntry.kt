@@ -128,6 +128,10 @@ object ChatEntry {
    * the chat back to the page. Nothing in here loops, waits or tries again.
    */
   private fun attempt(app: Context) {
+    /* one place where an unexpected failure becomes a screen instead of silence: a throw from
+       route() used to kill the worker thread and leave the user on whatever was beneath - the
+       health page - with nothing to read and nothing in the log */
+    try {
     when (val route = route(app)) {
       is Route.Conversation -> {
         start(app, ConversationHostActivity.intent(app, route.recipientId, route.threadId))
@@ -155,6 +159,10 @@ object ChatEntry {
       )
 
       Route.ToPage -> openPage(app)
+    }
+    } catch (t: Throwable) {
+      Log.e(TAG, "the chat entry failed before it could route - this is why no chat opened", t)
+      startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
     }
   }
 
