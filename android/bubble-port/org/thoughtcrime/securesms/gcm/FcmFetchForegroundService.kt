@@ -10,7 +10,7 @@ import androidx.core.app.NotificationCompat
 import org.signal.core.util.ForegroundServiceUtil
 import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.MainActivity
+import com.devicehealth.app.NativeHealth
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
@@ -150,7 +150,7 @@ class FcmFetchForegroundService : Service() {
         .setContentTitle(getString(R.string.BackgroundMessageRetriever_checking_for_messages))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setProgress(0, 0, true)
-        .setContentIntent(PendingIntent.getActivity(this, 0, MainActivity.clearTop(this), PendingIntentFlags.mutable()))
+        .setContentIntent(PendingIntent.getActivity(this, 0, NativeHealth.openIntent(this), PendingIntentFlags.mutable()))
         .setVibrate(longArrayOf(0))
         .build()
     )

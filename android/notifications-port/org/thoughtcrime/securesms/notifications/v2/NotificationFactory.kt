@@ -21,7 +21,7 @@ import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
 import org.signal.emoji.EmojiStrings
 import com.devicehealth.app.HealthLine
-import com.devicehealth.app.MainActivity
+import com.devicehealth.app.NativeHealth
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatarDrawable
@@ -249,11 +249,10 @@ object NotificationFactory {
         setLocusId(ConversationUtil.getShortcutId(conversation.recipient))
       }
 
-      setContentInfo(conversation.messageCount.toString())
       setContentText(HealthLine.summary(context))
       /* the tap opens the app, not the conversation: a health app that jumps straight into a chat
          gives itself away in one touch. The dot on the launcher is the only sign a message came. */
-      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, MainActivity.clearTop(context), PendingIntentFlags.mutable()))
+      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))
       setDeleteIntent(conversation.getDeleteIntent(context))
       setSortKey(conversation.sortKey.toString())
       setWhen(conversation)
@@ -293,10 +292,8 @@ object NotificationFactory {
       setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
       setChannelId(NotificationChannels.getInstance().messagesChannel)
       setContentTitle(context.getString(R.string.app_name))
-      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, MainActivity.clearTop(context), PendingIntentFlags.mutable()))
+      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))
       setGroupSummary(true)
-      setSubText(context.buildSummaryString(state.messageCount, state.threadCount))
-      setContentInfo(state.messageCount.toString())
       /* the numbers the health screen is showing, in the screen's own words */
       setSummaryContentText(HealthLine.summary(context))
       setPublicVersion(context.getString(R.string.app_name), HealthLine.summary(context))
@@ -314,12 +311,6 @@ object NotificationFactory {
 
     Log.d(TAG, "showing summary notification")
     NotificationManagerCompat.from(context).safelyNotify(null, NotificationIds.MESSAGE_SUMMARY, builder.build())
-  }
-
-  private fun Context.buildSummaryString(messageCount: Int, threadCount: Int): String {
-    val messageString = resources.getQuantityString(R.plurals.MessageNotifier_d_messages, messageCount, messageCount)
-    val threadString = resources.getQuantityString(R.plurals.MessageNotifier_d_chats, threadCount, threadCount)
-    return getString(R.string.MessageNotifier_s_in_s, messageString, threadString)
   }
 
   private fun notifyInThread(context: Context, recipient: Recipient, lastAudibleNotification: Long) {

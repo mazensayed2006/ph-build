@@ -146,6 +146,13 @@ sealed class NotificationBuilder(protected val context: Context) {
   }
 
   fun addMessages(conversation: NotificationConversation) {
+    /* The MessagingStyle is the one part of this notification that carries a line per message, so
+       it follows the same rule as the reply action: only when the app is allowed to show message
+       text at all. The default here is 'none', and then there is no style to expand. */
+    if (!privacy.isDisplayMessage) {
+      return
+    }
+
     addMessagesActual(conversation, privacy.isDisplayContact)
   }
 

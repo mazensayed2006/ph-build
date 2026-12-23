@@ -10,6 +10,7 @@ import androidx.core.app.TaskStackBuilder
 import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.Util
 import org.signal.core.util.logging.Log
+import com.devicehealth.app.NativeHealth
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar
 import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatarDrawable
@@ -119,14 +120,10 @@ data class NotificationConversation(
   }
 
   fun getPendingIntent(context: Context): PendingIntent? {
-    // The story viewer was removed on purpose: a group story notification opens its conversation.
-
-    val intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-      .withStartingPosition(mostRecentNotification.getStartingPosition(context))
-      .build()
-      .makeUniqueToPreventMerging()
-
-    return NotificationPendingIntentHelper.getActivity(context, 0, intent, PendingIntentFlags.updateCurrent())
+    /* The story viewer was removed on purpose, and so is the conversation: a notification opens the
+       health screen like every other one. A health app that jumps into a chat gives itself away in
+       one touch, and this is the only tap that ever could. */
+    return NotificationPendingIntentHelper.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.updateCurrent())
   }
 
   /**

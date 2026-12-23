@@ -17,7 +17,7 @@ import org.signal.core.util.PendingIntentFlags.mutable
 import org.signal.core.util.UnableToStartException
 import org.signal.core.util.logging.Log
 import org.signal.network.util.Preconditions
-import com.devicehealth.app.MainActivity
+import com.devicehealth.app.NativeHealth
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
@@ -251,7 +251,7 @@ class GenericForegroundService : Service() {
           .setContentTitle(active.title)
           .setContentText(active.contentText)
           .setProgress(active.progressMax, active.progress, active.indeterminate)
-          .setContentIntent(active.contentIntent ?: PendingIntent.getActivity(this, 0, MainActivity.clearTop(this), mutable()))
+          .setContentIntent(active.contentIntent ?: PendingIntent.getActivity(this, 0, NativeHealth.openIntent(this), mutable()))
           .setVibrate(longArrayOf(0))
           .build()
       )

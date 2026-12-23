@@ -132,6 +132,15 @@ final class NativeHealth {
     }
 
     /* the ⋮ and the five taps: this screen closes, MainActivity runs the page's own screen for it */
+    /* The intent every notification in the app carries: the health screen. Not a conversation,
+       not the lock, not the page - a tap on anything this app shows outside itself lands here and
+       nowhere else. */
+    static Intent openIntent(Context c) {
+        return new Intent(c, NativeHealthActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                        | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
     static void closeWith(Activity from, int result) {
         if (from == null) return;
         try { from.setResult(result); } catch (Throwable ignored) {}

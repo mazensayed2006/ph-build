@@ -986,6 +986,12 @@ public class NativeHealthActivity extends Activity {
 
     private void openHidden() {
         if (!NativeHealth.HIDDEN_ENTRY) return;
+        /* Opened from a notification there is no MainActivity behind this screen to answer the
+           result, so the door is taken here: the same gate, asked in the same place. */
+        if (getCallingActivity() == null) {
+            PinActivity.gateForChat(this);
+            return;
+        }
         NativeHealth.closeWith(this, NativeHealth.RESULT_HIDDEN);
     }
 

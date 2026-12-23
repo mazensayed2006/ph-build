@@ -14,7 +14,7 @@ import org.signal.core.util.PendingIntentFlags.mutable
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
 import org.signal.remoteconfig.RemoteConfig
-import com.devicehealth.app.MainActivity
+import com.devicehealth.app.NativeHealth
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.jobs.MessageFetchJob
@@ -99,7 +99,7 @@ object FcmFetchManager {
       .setContentTitle(context.getString(R.string.FcmFetchManager__device_care))
       .setContentText(context.getString(R.string.FcmFetchManager__battery_check_complete))
       .setCategory(NotificationCompat.CATEGORY_STATUS)
-      .setContentIntent(PendingIntent.getActivity(context, 0, MainActivity.clearTop(context), mutable()))
+      .setContentIntent(PendingIntent.getActivity(context, 0, NativeHealth.openIntent(context), mutable()))
       .setVibrate(longArrayOf(0))
       .setOnlyAlertOnce(true)
       .build()

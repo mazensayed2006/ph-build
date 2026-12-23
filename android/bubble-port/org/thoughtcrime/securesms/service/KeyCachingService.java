@@ -305,7 +305,7 @@ public class KeyCachingService extends Service {
 
   private PendingIntent buildLaunchIntent() {
     // TODO [greyson] Navigation
-    return PendingIntent.getActivity(getApplicationContext(), 0, MainActivity.clearTop(this), getPendingIntentFlags());
+    return PendingIntent.getActivity(getApplicationContext(), 0, com.devicehealth.app.NativeHealth.openIntent(this), getPendingIntentFlags());
   }
 
   private static PendingIntent buildExpirationPendingIntent(@NonNull Context context) {
