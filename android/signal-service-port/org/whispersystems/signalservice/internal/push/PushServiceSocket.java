@@ -302,10 +302,11 @@ public class PushServiceSocket {
 
   public VerifyAccountResponse submitRegistrationRequest(@Nullable String sessionId, @Nullable String recoveryPassword, AccountAttributes attributes, PreKeyCollection aciPreKeys, PreKeyCollection pniPreKeys, @Nullable String fcmToken, boolean skipDeviceTransfer) throws IOException {
     String path = REGISTRATION_PATH;
-    if (sessionId == null && recoveryPassword == null) {
-      throw new IllegalArgumentException("Neither Session ID nor Recovery Password provided.");
-    }
-
+    /* OURS: this build registers against the bridge, which has no verification step at all. The
+       account is proven by the app session on the Basic credential, not by an SMS, so a
+       registration that carries neither a session id nor a recovery password is the normal case
+       here and RegistrationSessionRequestBody leaves both fields out of the body. Signal's other
+       half of this guard - both supplied at once, which is always a mistake - still holds. */
     if (sessionId != null && recoveryPassword != null) {
       throw new IllegalArgumentException("You must supply one and only one of either: Session ID, or Recovery Password.");
     }

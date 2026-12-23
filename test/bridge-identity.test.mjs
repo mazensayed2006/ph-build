@@ -107,6 +107,24 @@ const regB = await register(B);
 const regC = await register(C);
 check('three bridge accounts register', regA.status === 200 && regB.status === 200 && regC.status === 200, [regA.data, regB.data, regC.data]);
 
+/* The app's own setup finishes with no SMS step: BridgeOnboarding.kt:82 calls
+   RegistrationRepository.registerAccount(context, null, registrationData), so the request carries
+   neither a sessionId nor a recoveryPassword. The ported client used to refuse that before sending;
+   this proves the server side never wanted it. */
+const N = { e164: '+201444444444', password: 'pw-nosession-2b6e' };
+const regN = await call('POST', '/v1/registration', {
+  basic: N.e164 + ':' + N.password,
+  body: {
+    accountAttributes: { registrationId: 3333, pniRegistrationId: 4444, fetchesMessages: true },
+    aciIdentityKey: 'aci-key-' + N.e164,
+    pniIdentityKey: 'pni-key-' + N.e164
+  }
+});
+check('registration with no session id and no recovery password succeeds', regN.status === 200, regN.data);
+check('and it created the account', sql.prepare('SELECT count(*) AS n FROM bridge_accounts WHERE e164 = ?').get(N.e164).n === 1, regN.data);
+check('with its device row', sql.prepare('SELECT count(*) AS n FROM bridge_devices WHERE account_id = (SELECT id FROM bridge_accounts WHERE e164 = ?)').get(N.e164).n === 1, regN.data);
+check('and an aci the client never had to supply', !!regN.data && typeof regN.data.uuid === 'string' && regN.data.uuid.length > 10, regN.data);
+
 /* ---------- app accounts, and the bearer the app holds ---------- */
 const t0 = Date.now();
 appSql.prepare('INSERT INTO users (id, username, display_name, salt, hash, created_at) VALUES (?,?,?,?,?,?)').run(1, 'mazen', 'Mazen', 's', 'h', t0);
@@ -396,7 +414,15 @@ check('a read never carries a password', !/"password"/.test((await call('GET', '
 check('whoami never carries a password', !/"password"/.test((await call('GET', '/v1/accounts/whoami', { basic: mintedAci + ':' + mintedPw })).text));
 
 /* ---------- 11. the device and key tables are untouched by every route above ---------- */
-check('every account that registered has its one device', sql.prepare('SELECT count(*) AS n FROM bridge_devices').get().n === 6, sql.prepare('SELECT count(*) AS n FROM bridge_devices').get());
+/* a literal here went stale the moment a fourth person registered: the shape is what matters */
+const devCount = sql.prepare('SELECT count(*) AS n FROM bridge_devices').get().n;
+const accCount = sql.prepare('SELECT count(*) AS n FROM bridge_accounts').get().n;
+const devDupes = sql.prepare('SELECT count(*) AS n FROM (SELECT account_id FROM bridge_devices GROUP BY account_id HAVING count(*) > 1) x').get().n;
+const devOrphans = sql.prepare('SELECT count(*) AS n FROM bridge_devices d WHERE NOT EXISTS (SELECT 1 FROM bridge_accounts a WHERE a.id = d.account_id)').get().n;
+/* an account created by the identity path has no number and no device until it registers; one with a
+   real number always does */
+const numberNoDevice = sql.prepare("SELECT count(*) AS n FROM bridge_accounts a WHERE a.e164 NOT LIKE 'app:%' AND NOT EXISTS (SELECT 1 FROM bridge_devices d WHERE d.account_id = a.id)").get().n;
+check('every account that registered has its one device', devCount > 0 && devDupes === 0 && devOrphans === 0 && numberNoDevice === 0, [devCount, accCount, devDupes, devOrphans, numberNoDevice]);
 check('and the prekeys uploaded after the re-link are still there', sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get().n === 3, sql.prepare('SELECT count(*) AS n FROM bridge_prekeys').get());
 
 
