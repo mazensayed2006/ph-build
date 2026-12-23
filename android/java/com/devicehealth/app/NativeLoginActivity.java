@@ -370,7 +370,7 @@ public class NativeLoginActivity extends Activity {
             /* the page empties the password box the moment the token is in (src/app.js line 1687);
                the password itself is never written anywhere */
             passField.setText("");
-            NativeLogin.saveSession(this, NativeLogin.originOf(MainActivity.BASE), r.token, new NativeLogin.Saved() {
+            NativeLogin.saveSession(this, r.token, new NativeLogin.Saved() {
                 public void onSaved(boolean ok) {
                     setBusy(false);
                     /* stored is signed in: the page's own copy of the key is written by the page
@@ -410,7 +410,7 @@ public class NativeLoginActivity extends Activity {
             @Override public void onResult(final PasskeyOutcome outcome) {
                 if (outcome.getOk() && outcome.getSession() != null) {
                     passField.setText("");
-                    NativeLogin.saveSession(NativeLoginActivity.this, NativeLogin.originOf(MainActivity.BASE), outcome.getSession(), new NativeLogin.Saved() {
+                    NativeLogin.saveSession(NativeLoginActivity.this, outcome.getSession(), new NativeLogin.Saved() {
                         public void onSaved(boolean ok) {
                             setBusy(false);
                             if (!ok && !NativeLogin.stored(NativeLoginActivity.this, outcome.getSession())) {

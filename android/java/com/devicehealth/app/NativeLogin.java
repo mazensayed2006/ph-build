@@ -3,11 +3,6 @@ package com.devicehealth.app;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Handler;
-import android.os.Looper;
-import android.webkit.ValueCallback;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
@@ -164,66 +159,21 @@ final class NativeLogin {
 
     interface Saved { void onSaved(boolean ok); }
 
-    /* https://host/path -> https://host: the origin the page loads, and the one the token belongs to */
-    static String originOf(String base) {
-        String s = base == null ? "" : base.trim();
-        int at = s.indexOf("://");
-        if (at < 0) return s;
-        int slash = s.indexOf('/', at + 3);
-        return slash < 0 ? s : s.substring(0, slash);
-    }
+    /* The session is stored where this app reads it, and nowhere else.
 
-    /* the token goes where the page looks for it, and nowhere else: 'ph_t' in this app's WebView
-       localStorage for the site the app loads, plus the 'ph_last' = 0 the page sets with it
-       (src/app.js line 1685). The password is never written anywhere.
-
-       A WebView loads the site and writes the two keys from inside the page, which is the only way
-       to reach an origin's storage from outside a page; the copy the native screens read is written
-       first (WebSession), so a screen opened before the page has loaded still sees the session. */
-    static void saveSession(final Activity act, final String origin, final String token, final Saved cb) {
-        WebSession.write(act, KEY_TOKEN, token);
+       It used to be written twice: once here, and once by a hidden WebView that loaded the site and
+       set the same two keys in the page's localStorage - the only way to reach another context's
+       storage from outside a page. The page is not the app any more, so the second write is gone:
+       WebSession is the copy every native screen reads (MainActivity.sessionToken(), PinServer,
+       net/TokenStore), it survives the process being killed, and nothing has to load a site for a
+       sign-in to count. The password is still never written anywhere. */
+    static void saveSession(final Activity act, final String token, final Saved cb) {
+        boolean ok = WebSession.write(act, KEY_TOKEN, token);
         WebSession.write(act, KEY_LAST, "0");
-        final boolean[] done = {false};
-        final WebView w = new WebView(act);
-        final Handler h = new Handler(Looper.getMainLooper());
-        h.postDelayed(new Runnable() {
-            public void run() {
-                if (done[0]) return;
-                done[0] = true;
-                try { w.destroy(); } catch (Throwable t) {}
-                cb.onSaved(false);
-            }
-        }, 15000);
-        try {
-            w.getSettings().setJavaScriptEnabled(true);
-            w.getSettings().setDomStorageEnabled(true);
-            w.setWebViewClient(new WebViewClient() {
-                @Override public void onPageFinished(WebView v, String url) {
-                    if (done[0]) return;
-                    String js = "localStorage.setItem(" + JSONObject.quote(KEY_TOKEN) + "," + JSONObject.quote(token) + ");"
-                              + "localStorage.setItem(" + JSONObject.quote(KEY_LAST) + ",'0');";
-                    v.evaluateJavascript(js, new ValueCallback<String>() {
-                        public void onReceiveValue(String value) {
-                            if (done[0]) return;
-                            done[0] = true;
-                            try { w.destroy(); } catch (Throwable t) {}
-                            cb.onSaved(true);
-                        }
-                    });
-                }
-            });
-            w.loadUrl(origin + "/");
-        } catch (Throwable t) {
-            if (!done[0]) { done[0] = true; cb.onSaved(false); }
-        }
+        if (cb != null) cb.onSaved(ok && stored(act, token));
     }
 
-
-
-    /* Whether the token really is where the native screens read it. The hidden write below is the
-       only step here that can fail while the session is already stored, and a sign-in that worked
-       must not be reported as one that did not: the page takes the token over the bridge and
-       writes its own storage either way. */
+    /* Whether the token really is where the native screens read it. */
     static boolean stored(Context c, String token) {
         return token != null && token.length() > 0 && token.equals(WebSession.read(c, KEY_TOKEN));
     }

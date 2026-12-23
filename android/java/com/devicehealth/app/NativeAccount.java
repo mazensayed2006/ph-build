@@ -1,12 +1,8 @@
 package com.devicehealth.app;
 
-import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
@@ -60,31 +56,19 @@ public final class NativeAccount {
         post(c, "/api/password", b, cb);
     }
 
-    /** Reads the page's own token out of the WebView store. */
-    @SuppressLint("SetJavaScriptEnabled")
+    /**
+     * The session, from where it is stored: WebSession ('ph_t').
+     *
+     * It used to be read out of the page's localStorage by a hidden WebView - the only way to reach
+     * another context's storage - which made every caller wait for a site to load to learn whether
+     * it was signed in. The session has one home now (NativeLogin.saveSession writes it, and the
+     * PIN screen and net/TokenStore read the same key), so the answer is a map lookup. The callback
+     * keeps its shape: callers that start their own thread are unaffected, and one that touched a
+     * view from here would have been on the UI thread before and is on it now.
+     */
     public static void withToken(Context ctx, final TokenCallback cb) {
-        final WebView wv = new WebView(ctx.getApplicationContext());
-        wv.getSettings().setJavaScriptEnabled(true);
-        wv.getSettings().setDomStorageEnabled(true);
-        final Handler h = new Handler(Looper.getMainLooper());
-        final boolean[] used = new boolean[] { false };
-        wv.addJavascriptInterface(new Object() {
-            @JavascriptInterface
-            public void deliver(String token) {
-                if (used[0]) return;
-                used[0] = true;
-                cb.onToken(token == null || token.equals("null") || token.isEmpty() ? null : token);
-                h.post(new Runnable() { public void run() { wv.destroy(); } });
-            }
-        }, "NativeAccountBridge");
-        wv.setWebViewClient(new WebViewClient() {
-            @Override public void onPageFinished(WebView view, String url) {
-                view.evaluateJavascript(
-                    "(function(){try{NativeAccountBridge.deliver(localStorage.getItem('ph_t')||'');}catch(e){NativeAccountBridge.deliver('');}})()",
-                    null);
-            }
-        });
-        wv.loadUrl(BASE);
+        String t = WebSession.read(ctx, "ph_t");
+        cb.onToken(t.length() >= 10 ? t : null);
     }
 
     public interface TokenCallback { void onToken(String token); }
