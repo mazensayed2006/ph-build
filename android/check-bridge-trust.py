@@ -78,6 +78,16 @@ def main():
         problems.append('%s: createFor does not fall back to the platform trust manager when the store is null.'
                         % BLACKLIST.name)
 
+    svr2 = HERE / 'core-network-port' / 'org' / 'signal' / 'network' / 'config' / 'SignalSvr2Url.kt'
+    if 'trustStore: TrustStore?' not in read(svr2):
+        problems.append('%s: the svr2 URL takes a non-null TrustStore, so a null bridge store is a type error\n'
+                        '    at compileReleaseKotlin (it was, once).' % svr2.name)
+
+    deps_text = read(DEPS)
+    if 'Array<TrustManager>' not in deps_text:
+        problems.append('%s: the default trust manager is a single object, not an array; sslContext.init and\n'
+                        '    trustManagers[0] need an Array<TrustManager> (this cost a build too).' % DEPS.name)
+
     if 'trustStore: TrustStore?' not in read(URL_EXT):
         problems.append('%s: createTlsSocketFactory takes a non-null TrustStore; a null bridge store would\n'
                         '    throw Kotlin\'s parameter check before OkHttp is even built.' % URL_EXT.name)

@@ -71,6 +71,7 @@ import java.security.KeyManagementException
 import java.security.NoSuchAlgorithmException
 import java.util.function.Supplier
 import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -274,7 +275,7 @@ class NetworkDependenciesModule(
       val sslContext = SSLContext.getInstance("TLS")
       /* OURS: every request this client makes goes to the bridge, whose chain is public; Signal's
          own store would refuse it at the handshake. The platform's anchors are the right ones. */
-      val trustManagers = BlacklistingTrustManager.createForDefaultTrustStore()
+      val trustManagers: Array<TrustManager> = arrayOf(BlacklistingTrustManager.createForDefaultTrustStore())
 
       sslContext.init(null, trustManagers, null)
 
