@@ -630,3 +630,91 @@ zeros, not a 404: running it twice is safe.
 `test/admin-cleanup.test.mjs` (53 checks): who reaches it, that a request cannot name an account, the
 three guards each stopping the whole run, the happy path with its counts, the rows left behind, and a
 second run with zeros.
+
+## 11. Attachments (`src/bridge.js`)
+
+The client encrypts a file itself and uploads the ciphertext. The server stores bytes and hands them
+back; it never reads them, never re-encrypts them, and never deletes one on its own. The key that
+addresses an attachment is generated here, not by the client, and it travels to the other side
+inside the message the client was already sending.
+
+### 11.1 The four calls, in the order the app makes them
+
+**1. The form** - `POST /v4/attachments/form/upload?uploadLength=<N>`, HTTP Basic `{aci}:{password}`
+(the same auth as chat), no body.
+
+```json
+{ "cdn": 2, "key": "<64 hex chars>", "headers": {}, "signedUploadLocation": "/v1/cdn/<key>" }
+```
+
+`key` is 256 random bits from `crypto.getRandomValues`, in hex. It is a capability: whoever holds it
+can fetch the bytes, and nobody can guess it. `uploadLength` must be a positive whole number;
+otherwise `400 upload_length_invalid`. Over the ceiling is `413 attachment_too_large` with `max`.
+
+**2. Start** - `POST /v1/cdn/<key>`, Basic, `Content-Length: 0` → `200` with
+`Location: /v1/cdn/<key>/resume`. `404` for a key that was never issued, `403` for a key issued to
+another account. A client that posts the bytes to this address instead of following `Location` is
+also served: when the request has a body, it is the upload, and it is stored the same way (and
+refused the same way if its length is not `uploadLength`).
+
+**3. Upload** - `PUT /v1/cdn/<key>/resume`, Basic, `Content-Range`:
+
+| request | answer |
+| --- | --- |
+| `bytes */<len>` and the object is complete | `200` |
+| `bytes */<len>` and nothing has arrived | `308`, no `Range` (start at zero) |
+| `bytes */<len>` and a partial object exists | `308` + `Range: bytes=0-<last>` |
+| `bytes 0-<len-1>/<len>` + the body | `200`, stored |
+| a span that does not start at zero | `416` + `Content-Range: bytes */<len>` |
+| `Content-Range` missing or malformed | `400 content_range_invalid` |
+| body length ≠ the span | `400 attachment_length_mismatch` |
+| a total that is not the declared `uploadLength` | `416` + `Content-Range: bytes */<len>` |
+
+This build sends the file in one PUT, so a partial span is refused rather than stitched together:
+the store keeps whole objects. A client that retries simply sends the whole body again.
+
+**4. Download** - `GET /attachments/<key>`, **no headers required**. `200` with
+`content-type: application/octet-stream`, `accept-ranges: bytes`, `cache-control: private, no-store`,
+`x-content-type-options: nosniff`. `Range: bytes=<n>-`, `bytes=<n>-<m>` and `bytes=-<n>` answer `206`
+with `Content-Range`; a range past the end answers `416` with `Content-Range: bytes */<len>`. A key
+that was never issued, was never uploaded to, or is not 64 hex characters answers `404`.
+
+### 11.2 Why the key is the whole proof on download
+
+The app fetches with no headers at all, so there is nothing to authenticate the request with. That
+leaves the URL, and a 256-bit random key in a URL is a capability: unguessable, not enumerable, and
+only ever known to the two sides of the conversation that exchanged the message carrying it. The
+alternatives were worse - a header the app does not send, or a session the download does not carry -
+and both would have broken the client. What this does not do is let a leaked key stay useful
+forever; if that becomes a concern, the next step is a short-lived signed URL minted per fetch, which
+the app would have to be changed to ask for.
+
+Uploads are different: they carry Basic auth, and the key must belong to the account that asked for
+it. An account cannot upload into another account's key (`403`), and cannot start it either.
+
+### 11.3 Where the bytes live, and the ceiling
+
+- R2 if the deployment binds a bucket (`ATTACHMENTS`, `R2` or `BUCKET`), KV (`MEDIA`) otherwise.
+  A worker only sees a store it is bound to, so the deploy has to bind one: `bridge/deploy.mjs` takes
+  `MEDIA_KV_ID` (binds `MEDIA`) or `R2_BUCKET_NAME` (binds `ATTACHMENTS`). With neither bound the
+  four attachment routes answer `503 storage_unavailable`, which is the honest answer and the one
+  thing to check first if uploads fail on a fresh deployment.
+- Ceiling: 100 MiB on R2, 25 MiB on KV (a KV value cannot be larger), unless `ATTACH_MAX_BYTES`
+  sets one. Over the ceiling is refused at the form, before any byte is sent.
+- Two objects per attachment: `att/<key>/m` (the row: length, owner, times) and `att/<key>/b` (the
+  bytes). Nothing else is stored, and nothing about the file's contents is read or indexed.
+
+### 11.4 Nothing deletes an attachment
+
+There is no delete route, no expiry and no sweep. An attachment goes away when its owner's client
+asks for it to, which is a route that does not exist yet; adding one means deciding who may call it,
+and that decision has not been made. `DELETE /attachments/<key>` and `DELETE /v1/cdn/<key>` both
+answer 404 and the object stays.
+
+### 11.5 The test
+
+`test/bridge-attachments.test.mjs` (55 checks): the form and its refusals, the start and its
+ownership, the query and the single-PUT upload, the download byte for byte, all three range shapes,
+`416` past the end, keys that were never issued, a short body, a wrong total, another account's key,
+the ceiling, a deployment with no store, the same flow over an R2-shaped bucket, a POST that
+carries the bytes instead of following `Location`, and that no delete route exists.

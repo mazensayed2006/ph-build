@@ -749,6 +749,31 @@ async function identityCreate(env, user, password, deviceId) {
   return j(out);
 }
 
+/* The way back: a revoked link is re-opened on the account it named. Nothing is copied, nothing is
+   minted, and no password is handed out - the client that revoked still holds the one it proved with,
+   and a client that lost it lost the device keys with it, so a fresh password would open nothing. */
+async function identityRelink(env, user, latest, deviceId) {
+  const accountId = Number(latest.account_id);
+  if (!accountId) return await identityCreate(env, user, '', deviceId);
+  await ensureLinks(env);
+  let linkId = 0;
+  try {
+    const r = await q(env,
+      'INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via, last_verified_at) VALUES (?,?,?,?,?,?,?)',
+      [user.id, accountId, deviceId, 'active', now(), 'app-session', now()]);
+    linkId = r.lastId;
+  } catch (e) {
+    /* the partial unique index decides: someone re-linked in the same moment */
+    if (/unique|constraint/i.test(String(e && e.message || ''))) return codeError('identity_link_conflict', 409, 'this app account is already linked');
+    throw e;
+  }
+  try { await q(env, 'UPDATE bridge_accounts SET user_id = ? WHERE id = ?', [user.id, accountId]); } catch (e) {}
+  const fresh = await activeLinkForUser(env, user.id);
+  if (fresh) return j(await identityBody(env, user, fresh));
+  const made = await one(env, `SELECT ${LINK_COLS} FROM bridge_links l JOIN bridge_accounts a ON a.id = l.account_id WHERE l.id = ?`, [linkId]);
+  return j(await identityBody(env, user, made));
+}
+
 /* POST /v1/identity/session - resume, link with proof, or create. Idempotent. */
 async function identityLink(req, env) {
   const who = await bearerUser(req, env);
@@ -789,10 +814,11 @@ async function identityLink(req, env) {
 
   const latest = await latestLinkForUser(env, user.id);
   if (!hasPassword) {
-    /* No link, no proof: the session is the identity, so the account is created here. A revoked link
-       does not block that - with no number there is no other way back in, and creating a new account
-       does not resurrect the old link (the old account stays where it is, unlinked and untouched). */
-    void latest;
+    /* No active link and no proof. If this account has ever been linked, the link that was revoked is
+       the account: it comes back exactly as it was (same aci, same pni, same device, same keys, same
+       conversation), because a revoke says "this app account no longer names it", not "throw it
+       away". A brand new account is made only when there is nothing to come back to. */
+    if (latest) return await identityRelink(env, user, latest, deviceId);
     return await identityCreate(env, user, '', deviceId);
   }
   /* a password but no number: the client brought its own credential and wants an account made */
@@ -1027,7 +1053,9 @@ async function sendMessage(req, env, url, destination, ctx) {
 let fcmCache = { token: '', exp: 0 };
 
 function pemToPkcs8(pem) {
-  const body = String(pem || '').replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  /* a key that was pasted into a dashboard arrives with literal backslash-n where the newlines
+     were; both shapes have to reach the same bytes */
+  const body = String(pem || '').replace(/-----[^-]+-----/g, '').replace(/\\n/g, '').replace(/\s+/g, '');
   const bin = atob(body);
   const u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -1151,6 +1179,192 @@ async function putPushToken(req, env) {
   return j({ ok: true });
 }
 
+/* ---------- attachments (docs/bridge-identity-contract.md §11) ----------
+   The client encrypts a file, uploads the bytes, and sends the key inside the message it already
+   sends. Nothing here reads the bytes: they arrive encrypted and leave byte for byte as they came,
+   and no route in this file ever deletes one - an attachment goes away when its owner's client says
+   so, not when a timer or a request says so.
+
+   Where they live: R2 when the deployment binds a bucket, KV otherwise. KV tops out at 25 MiB per
+   value, so the ceiling follows the store; ATTACH_MAX_BYTES overrides it either way. */
+const ATT_KEY = /^[0-9a-f]{64}$/;
+const ATT_KV_MAX = 25 * 1024 * 1024;
+const ATT_R2_MAX = 100 * 1024 * 1024;
+
+function attachStore(env) {
+  const r2 = env && (env.ATTACHMENTS || env.R2 || env.BUCKET);
+  if (r2 && typeof r2.put === 'function' && typeof r2.get === 'function' && typeof r2.head === 'function') {
+    return {
+      kind: 'r2',
+      max: Number(env.ATTACH_MAX_BYTES) || ATT_R2_MAX,
+      get: async (k) => { const o = await r2.get(k); return o ? { bytes: await o.arrayBuffer(), size: Number(o.size) } : null; },
+      head: async (k) => { const o = await r2.head(k); return o ? Number(o.size) : null; },
+      put: async (k, v) => { await r2.put(k, v); },
+      del: async (k) => { await r2.delete(k); }
+    };
+  }
+  const kv = env && env.MEDIA;
+  if (kv && typeof kv.put === 'function' && typeof kv.get === 'function') {
+    return {
+      kind: 'kv',
+      max: Number(env.ATTACH_MAX_BYTES) || ATT_KV_MAX,
+      get: async (k) => { const v = await kv.get(k, 'arrayBuffer'); return v ? { bytes: v, size: (v.byteLength || v.length || 0) } : null; },
+      head: async (k) => { const v = await kv.get(k, 'arrayBuffer'); return v ? (v.byteLength || v.length || 0) : null; },
+      put: async (k, v) => { await kv.put(k, v); },
+      del: async (k) => { await kv.delete(k); }
+    };
+  }
+  return null;
+}
+
+/* the key is the address of two objects: the bytes, and the row that says how long they are and
+   whose upload this is. Nothing else about an attachment is stored. */
+const attBytesKey = (k) => 'att/' + k + '/b';
+const attMetaKey = (k) => 'att/' + k + '/m';
+const attEnc = new TextEncoder();
+
+async function attMeta(store, key) {
+  const o = await store.get(attMetaKey(key));
+  if (!o) return null;
+  try { return JSON.parse(new TextDecoder().decode(new Uint8Array(o.bytes))); } catch (e) { return null; }
+}
+async function attMetaPut(store, key, meta) {
+  await store.put(attMetaKey(key), attEnc.encode(JSON.stringify(meta)));
+}
+
+/* 1. the form: the client says how many bytes it has, and gets a key back. The key is ours, not the
+   client's: 256 random bits, so a URL is unguessable and no request can choose one. */
+async function attForm(req, env, url) {
+  const a = await auth(req, env);
+  if (!a) return empty(401);
+  const store = attachStore(env);
+  if (!store) return codeError('storage_unavailable', 503, 'no attachment store is bound');
+  const raw = url.searchParams.get('uploadLength');
+  const len = Number(raw);
+  if (!raw || !Number.isFinite(len) || Math.floor(len) !== len || len <= 0) {
+    return codeError('upload_length_invalid', 400, 'uploadLength must be a positive whole number of bytes');
+  }
+  if (len > store.max) return codeError('attachment_too_large', 413, 'attachment over the ' + store.max + ' byte limit', { max: store.max });
+  const key = randomHex(32);
+  await attMetaPut(store, key, { len: len, owner: Number(a.acc.id), aci: a.acc.aci, created: now(), done: 0 });
+  return j({ cdn: 2, key: key, headers: {}, signedUploadLocation: '/v1/cdn/' + key });
+}
+
+/* the upload is the account's own: the password proves it, and the key must be one this account
+   asked for. A key that belongs to somebody else answers 403 whether or not it exists. */
+async function attOwned(req, env, key) {
+  const a = await auth(req, env);
+  if (!a) return { error: empty(401) };
+  const store = attachStore(env);
+  if (!store) return { error: codeError('storage_unavailable', 503, 'no attachment store is bound') };
+  if (!ATT_KEY.test(key)) return { error: empty(404) };
+  const meta = await attMeta(store, key);
+  if (!meta) return { error: empty(404) };
+  if (Number(meta.owner) !== Number(a.acc.id)) return { error: empty(403) };
+  return { store: store, meta: meta, acc: a.acc };
+}
+
+/* 2. starting the upload: the app posts with an empty body and follows Location. A client that
+   posts the bytes straight to this address instead is not left thinking it uploaded something: when
+   a body is there, it is the upload, and it is stored the same way the resume PUT stores it. */
+async function cdnStart(req, env, key) {
+  const o = await attOwned(req, env, key);
+  if (o.error) return o.error;
+  const total = Number(o.meta.len);
+  const clHeader = req.headers.get('content-length');
+  const hasBody = clHeader === null ? !!req.body : Number(clHeader) > 0;
+  if (hasBody) {
+    if (clHeader !== null && Number(clHeader) > total) return codeError('attachment_length_mismatch', 400, 'body is longer than uploadLength');
+    const buf = await req.arrayBuffer();
+    if (!buf || buf.byteLength !== total) return codeError('attachment_length_mismatch', 400, 'body length does not match uploadLength');
+    await o.store.put(attBytesKey(key), buf);
+    await attMetaPut(o.store, key, Object.assign({}, o.meta, { done: now() }));
+  }
+  return new Response(null, { status: 200, headers: { location: '/v1/cdn/' + key + '/resume', 'cache-control': 'no-store' } });
+}
+
+/* 3. the upload itself: the query form (bytes, an asterisk, a slash, the length) asks how much
+   arrived; the span form (bytes 0-(len-1)/len) sends it.
+   This client sends the file in one PUT, so a span that does not start at zero is refused with the
+   length we hold - the honest answer for a store that keeps whole objects, not fragments. */
+async function cdnResume(req, env, key) {
+  const o = await attOwned(req, env, key);
+  if (o.error) return o.error;
+  const store = o.store, meta = o.meta, total = Number(meta.len);
+
+  const cr = String(req.headers.get('content-range') || '').trim();
+  const ask = /^bytes\s+\*\/(\d+)$/i.exec(cr);
+  if (ask) {
+    const have = await store.head(attBytesKey(key));
+    if (have !== null && have === total) return empty(200);
+    const h = { 'cache-control': 'no-store' };
+    /* nothing has arrived yet: no Range, which is how a client knows to start at zero */
+    if (have && have > 0) h.range = 'bytes=0-' + (have - 1);
+    return new Response(null, { status: 308, headers: h });
+  }
+
+  const span = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(cr);
+  if (!span) return codeError('content_range_invalid', 400, 'Content-Range must be bytes */len or bytes a-b/len');
+  const start = Number(span[1]), end = Number(span[2]), declared = Number(span[3]);
+  if (declared !== total) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + total } });
+  if (start !== 0 || end !== total - 1) {
+    const have = await store.head(attBytesKey(key));
+    const h = { 'content-range': 'bytes */' + total };
+    if (have && have > 0) h.range = 'bytes=0-' + (have - 1);
+    return new Response(null, { status: 416, headers: h });
+  }
+  /* a body bigger than the form declared is refused before it is read into memory */
+  const cl = Number(req.headers.get('content-length') || 0);
+  if (cl && cl > total) return codeError('attachment_length_mismatch', 400, 'body is longer than uploadLength');
+
+  const buf = await req.arrayBuffer();
+  if (!buf || buf.byteLength !== total) return codeError('attachment_length_mismatch', 400, 'body length does not match uploadLength');
+  await store.put(attBytesKey(key), buf);
+  await attMetaPut(store, key, Object.assign({}, meta, { done: now() }));
+  return empty(200);
+}
+
+/* 4. download: the key in the URL is the whole proof. The app fetches with no headers at all, so
+   the capability has to be the URL; 256 random bits is what makes that safe, and a key that was
+   never issued answers 404 rather than an empty body. The bytes are handed back untouched. */
+async function attDownload(req, env, key) {
+  const store = attachStore(env);
+  if (!store) return codeError('storage_unavailable', 503, 'no attachment store is bound');
+  if (!ATT_KEY.test(key)) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  const meta = await attMeta(store, key);
+  if (!meta) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  const o = await store.get(attBytesKey(key));
+  if (!o) return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain' } });
+  const bytes = new Uint8Array(o.bytes);
+  const len = bytes.byteLength;
+  const headers = {
+    'content-type': 'application/octet-stream',
+    'accept-ranges': 'bytes',
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff'
+  };
+  const rh = String(req.headers.get('range') || '').trim();
+  const r = /^bytes=(\d*)-(\d*)$/.exec(rh);
+  if (r && (r[1] !== '' || r[2] !== '')) {
+    let start, end;
+    if (r[1] === '') {
+      const n = Number(r[2]);
+      if (!n) return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + len } });
+      start = Math.max(0, len - n); end = len - 1;
+    } else {
+      start = Number(r[1]); end = r[2] === '' ? len - 1 : Math.min(Number(r[2]), len - 1);
+    }
+    if (!(start >= 0) || start >= len || end < start) {
+      return new Response(null, { status: 416, headers: { 'content-range': 'bytes */' + len } });
+    }
+    headers['content-range'] = 'bytes ' + start + '-' + end + '/' + len;
+    headers['content-length'] = String(end - start + 1);
+    return new Response(bytes.slice(start, end + 1), { status: 206, headers: headers });
+  }
+  headers['content-length'] = String(len);
+  return new Response(bytes, { status: 200, headers: headers });
+}
+
 /* ---------- router ---------- */
 export default {
   async fetch(req, env, ctx) {
@@ -1227,6 +1441,14 @@ export default {
       if (sm && m === 'PUT') return await sendMessage(req, env, url, sm[1], ctx);
 
       if (p === '/v1/push/token' && m === 'POST') return await putPushToken(req, env);
+      /* attachments: the form, the upload, the download (docs/bridge-identity-contract.md §11) */
+      if (p === '/v4/attachments/form/upload' && m === 'POST') return await attForm(req, env, url);
+      let cdn = /^\/v1\/cdn\/([^/]+)$/.exec(p);
+      if (cdn && m === 'POST') return await cdnStart(req, env, decodeURIComponent(cdn[1]));
+      let cdnR = /^\/v1\/cdn\/([^/]+)\/resume$/.exec(p);
+      if (cdnR && m === 'PUT') return await cdnResume(req, env, decodeURIComponent(cdnR[1]));
+      let dl = /^\/attachments\/([^/]+)$/.exec(p);
+      if (dl && (m === 'GET' || m === 'HEAD')) return await attDownload(req, env, decodeURIComponent(dl[1]));
       if (p === '/v1/queue' && m === 'GET') return await queue(req, env, url);
       if (p === '/v1/queue/ack' && m === 'POST') return await ack(req, env);
 

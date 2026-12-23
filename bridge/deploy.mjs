@@ -5,6 +5,7 @@
      TURSO_URL=https://<db>-<org>.turso.io \
      TURSO_TOKEN_FILE=/path/to/turso-token \
      FCM_PRIVATE_KEY_FILE=/path/to/service-account.json \
+     MEDIA_KV_ID=<kv-namespace-id> \
      node bridge/deploy.mjs
 
    Deploys to its OWN worker (phone-health-bridge). The web app's worker (phone-health-preview)
@@ -15,6 +16,11 @@
    Firebase console downloads it, and project_id / client_email are read out of that same file when
    the env vars are not set; only private_key is uploaded. A file that already holds just the PEM
    private key still works.
+
+   Attachments need a store: MEDIA_KV_ID binds a KV namespace as MEDIA, R2_BUCKET_NAME binds an R2
+   bucket as ATTACHMENTS, and ATTACH_MAX_BYTES sets the ceiling. With neither named the worker keeps
+   the binding it already has (a redeploy does not remove it); with none bound the attachment routes
+   answer 503 storage_unavailable.
 
    Turso is optional too: with no TURSO_URL or no readable TURSO_TOKEN_FILE the worker is still
    uploaded and the existing TURSO_URL / TURSO_TOKEN secrets are left exactly as they are, instead
@@ -78,6 +84,22 @@ const metadata = {
     { type: 'd1', name: 'DB', id: process.env.BRIDGE_D1_ID || '80ff17ef-b36f-4fe4-be5c-17b98d8f7948' }
   ]
 };
+
+/* Attachments need somewhere to put the bytes, and a worker can only use a store it is bound to.
+   KV (`MEDIA`) first, because that is what the api worker already uses; an R2 bucket if one is
+   named instead. Without either the four attachment routes answer 503 storage_unavailable - which
+   is honest, but silent unless it is said here. */
+const MEDIA_KV_ID = String(process.env.MEDIA_KV_ID || '').trim();
+const R2_BUCKET_NAME = String(process.env.R2_BUCKET_NAME || '').trim();
+const ATTACH_MAX_BYTES = String(process.env.ATTACH_MAX_BYTES || '').trim();
+if (MEDIA_KV_ID) {
+  metadata.bindings.push({ type: 'kv_namespace', name: 'MEDIA', namespace_id: MEDIA_KV_ID });
+} else if (R2_BUCKET_NAME) {
+  metadata.bindings.push({ type: 'r2_bucket', name: 'ATTACHMENTS', bucket_name: R2_BUCKET_NAME });
+} else {
+  console.log('attachments: no MEDIA_KV_ID and no R2_BUCKET_NAME - the worker keeps whatever MEDIA/R2 binding it already has; with none bound the attachment routes answer 503');
+}
+if (ATTACH_MAX_BYTES) metadata.bindings.push({ type: 'plain_text', name: 'ATTACH_MAX_BYTES', text: ATTACH_MAX_BYTES });
 
 /* 1. upload the module */
 const form = new FormData();

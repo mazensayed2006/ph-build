@@ -343,22 +343,47 @@ check('a numberless account sends to its peer by ACI', r.status === 200, r.data)
 r = await call('POST', '/v1/identity/session', { bearer: OWN_PW, body: { password: 'client-generated-secret' } });
 check('a client-supplied password creates the account too', r.status === 200 && r.data.created === true, r.data);
 check('and nothing secret comes back', r.data.account.password === undefined, r.data.account);
-const ownAci = r.data.account.aci;
+const ownAci = r.data.account.aci, ownPni = r.data.account.pni;
 r = await registerKeys(ownAci, 'client-generated-secret', 'own');
 check('the setup registration takes the client password', r.status === 200, r.data);
 r = await call('GET', '/v1/accounts/whoami', { basic: ownAci + ':client-generated-secret' });
 check('the client-supplied password is the one that works', r.status === 200 && r.data.uuid === ownAci, r.data);
 
-/* a revoke is not a lockout: the same session can create a fresh account, and the old one is left
-   exactly where it is (unlinked, not deleted, not reactivated) */
+/* a revoke is kept: the account comes back, it is not thrown away and it is not replaced */
 r = await call('DELETE', '/v1/identity/session', { bearer: OWN_PW });
 check('revoking works on a numberless account', r.status === 200 && r.data.revoked === true, r.data);
 r = await call('GET', '/v1/identity/session', { bearer: OWN_PW });
 check('and the read says so', r.status === 409 && r.data.code === 'identity_link_revoked', r.data);
+
 r = await call('POST', '/v1/identity/session', { bearer: OWN_PW });
-check('creating again after a revoke gives a new account', r.status === 200 && r.data.created === true && r.data.account.aci !== ownAci, r.data);
-check('the old account was not reactivated', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE account_id = (SELECT id FROM bridge_accounts WHERE aci = ?) AND state = 'active'").get(ownAci).n === 0);
-check('and the old account row is still there', sql.prepare('SELECT count(*) AS n FROM bridge_accounts WHERE aci = ?').get(ownAci).n === 1);
+check('a bare POST after a revoke re-opens the same account', r.status === 200 && r.data.created === false, r.data);
+check('same aci, same pni', r.data.account.aci === ownAci && r.data.account.pni === ownPni, r.data.account);
+check('the link is active again', r.data.link.state === 'active', r.data.link);
+check('and no password is handed out on a relink', r.data.account.password === undefined, r.data.account);
+check('the revoked row is still there as history', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE account_id = (SELECT id FROM bridge_accounts WHERE aci = ?) AND state = 'revoked'").get(ownAci).n === 1);
+check('and exactly one active link now', sql.prepare("SELECT count(*) AS n FROM bridge_links WHERE account_id = (SELECT id FROM bridge_accounts WHERE aci = ?) AND state = 'active'").get(ownAci).n === 1);
+check('there is still only one account for it', sql.prepare('SELECT count(*) AS n FROM bridge_accounts WHERE aci = ?').get(ownAci).n === 1);
+r = await call('GET', '/v1/identity/session', { bearer: OWN_PW });
+check('the read answers again after the relink', r.status === 200 && r.data.link.state === 'active' && r.data.account.aci === ownAci, r.data);
+r = await call('GET', '/v1/accounts/whoami', { basic: ownAci + ':client-generated-secret' });
+check('and whoami still knows the account', r.status === 200 && r.data.uuid === ownAci, r.data);
+
+/* a different app account still starts from nothing */
+const STRANGER2 = addUser(11, 'stranger2', 'tok-stranger2-kkkkkkkkk');
+r = await call('POST', '/v1/identity/session', { bearer: STRANGER2 });
+check('an app account with no history still gets a new account', r.status === 200 && r.data.created === true && r.data.account.aci !== ownAci, r.data);
+
+/* ---------- 14. a revoke does not lose the conversation ---------- */
+const queued = { messages: [{ destinationDeviceId: 1, type: 1, content: Buffer.from('before the revoke').toString('base64') }], timestamp: Date.now() };
+r = await call('PUT', '/v1/messages/' + encodeURIComponent(mintedAci), { basic: partnerAci + ':' + partnerPw, body: queued });
+check('the partner queues a message for the newbie', r.status === 200, r.data);
+
+r = await call('DELETE', '/v1/identity/session', { bearer: NEWBIE });
+check('the newbie revokes', r.status === 200 && r.data.revoked === true, r.data);
+r = await call('POST', '/v1/identity/session', { bearer: NEWBIE });
+check('and comes straight back to the same account', r.status === 200 && r.data.account.aci === mintedAci && r.data.created === false, r.data);
+r = await call('GET', '/v1/queue?timeout=0', { basic: mintedAci + ':' + mintedPw });
+check('the message queued before the revoke is still there after it', r.status === 200 && r.data && r.data.id > 0, r.data);
 
 /* ---------- 10. the password is never in a response ---------- */
 const bodies = seen.join('\n');
