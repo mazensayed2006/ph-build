@@ -32,17 +32,12 @@ def vp = new Properties()
 file('../version.properties').withInputStream { vp.load(it) }
 
 android {
-    /* the libsignal jar ships macOS .dylib and Windows .dll natives plus a
-       libsignal_jni_testing.so. None belong in an Android APK: they took the
-       release APK to 1.3 GB. Excluding them leaves about 220 MB. */
-    packagingOptions {
-        resources {
-            excludes += ["**/*.dylib", "**/*.dll"]
-        }
-        jniLibs {
-            excludes += ["**/*.dylib", "**/*.dll", "**/libsignal_jni_testing.so"]
-        }
-    }
+    /* the libsignal jars ship desktop natives and a testing library: 698.8 MB of .dylib/.dll/.so
+       in the client jar (they land in the APK as resources, the jar has no jni/ layout) and 628 MB
+       of libsignal_jni_testing.so across four ABIs in the android AAR, which together built a
+       1.3 GB APK. Excluded here, the release APK is about 220 MB. No path collides between the two
+       artifacts, so a build without this still succeeds - it just ships 1.3 GB of natives no
+       Android device can load. */
     packagingOptions {
         resources {
             excludes += ["**/*.dylib", "**/*.dll"]
