@@ -240,6 +240,7 @@
   <string name="native_dash_recovery_note">الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.</string>
   <string name="native_chat_try_again">حاول تاني</string>
   <string name="errors_title">سجل الأخطاء</string>
+  <string name="errors_test_crash">اختبار شاشة الكراش: اقفل التطبيق وافتحه تاني</string>
   <string name="errors_reload">تحديث</string>
   <string name="errors_copy">نسخ</string>
   <string name="errors_clear">مسح</string>

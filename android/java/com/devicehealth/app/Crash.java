@@ -89,6 +89,25 @@ final class Crash {
         }
     }
 
+    /**
+     * TEST ONLY. Writes a record through the same path an uncaught exception uses, so the next launch
+     * can be used to answer one question: does the crash screen still appear? Nothing on the phone can
+     * write this file without a real crash, and a real crash is not something to arrange on purpose.
+     *
+     * Delete this method and its one caller in ErrorsActivity once the screen has been seen once.
+     */
+    static void writeTestRecord(Context c) {
+        try {
+            throw new IllegalStateException("test record: asked to show the crash screen");
+        } catch (IllegalStateException e) {
+            try {
+                write(c.getApplicationContext(), text(Thread.currentThread(), e));
+            } catch (Throwable ignored) {
+                /* nothing to do: the caller says so on the screen either way */
+            }
+        }
+    }
+
     static void clear(Context c) {
         try {
             new File(c.getFilesDir(), FILE).delete();

@@ -242,6 +242,7 @@
   <string name="native_dash_recovery_note">The code is made on the other phone and appears here as soon as it opens the app.</string>
   <string name="native_chat_try_again">Try again</string>
   <string name="errors_title">Error log</string>
+  <string name="errors_test_crash">Crash screen test: close the app and open it again</string>
   <string name="errors_reload">Reload</string>
   <string name="errors_copy">Copy</string>
   <string name="errors_clear">Clear</string>
