@@ -235,7 +235,7 @@ public class NativeOwnerDashActivity extends Activity {
         } else {
             new Thread(new Runnable() {
                 public void run() {
-                    final Bitmap bm = NativeProfile.picture(token, key);
+                    final Bitmap bm = NativeProfile.picture(NativeOwnerDashActivity.this, token, key);
                     runOnUiThread(new Runnable() {
                         public void run() {
                             if (bm == null) {

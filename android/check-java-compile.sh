@@ -31,6 +31,7 @@ $HERE/java/com/devicehealth/app/ErrorUpload.java
 $HERE/java/com/devicehealth/app/Crash.java
 $HERE/java/com/devicehealth/app/NativeTheme.java
 $HERE/java/com/devicehealth/app/NativeMedia.java
+$HERE/java/com/devicehealth/app/AvatarSeal.java
 $HERE/java/com/devicehealth/app/Ek.java
 $HERE/java/com/devicehealth/app/Recovery.java
 $HERE/java/com/devicehealth/app/RecoveryBlob.java

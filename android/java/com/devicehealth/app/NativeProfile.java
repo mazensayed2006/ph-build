@@ -100,9 +100,10 @@ final class NativeProfile {
         return call("api/logout", "POST", new JSONObject(), token, "application/json");
     }
 
-    /* POST api/upload?name=avatar.jpg with the bytes as the body -> {key}
-       the page sends the same thing (uploadPlain, src/app.js lines 9723-9732) */
-    static Result upload(String token, byte[] bytes, String name) {
+    /* POST api/upload?name=<name> with the bytes as the body -> {key}
+       the page sends the same thing (uploadPlain, src/app.js lines 9723-9732). The type is the
+       caller's: the picture flow sends sealed bytes as application/octet-stream (AvatarSeal). */
+    static Result upload(String token, byte[] bytes, String name, String type) {
         HttpURLConnection c = null;
         try {
             URL u = new URL(Endpoints.BASE + "api/upload?name=" + URLEncoder.encode(name, "UTF-8"));
@@ -112,7 +113,7 @@ final class NativeProfile {
             c.setReadTimeout(60000);
             c.setDoOutput(true);
             c.setRequestProperty("Authorization", "Bearer " + token);
-            c.setRequestProperty("Content-Type", "image/jpeg");
+            c.setRequestProperty("Content-Type", type);
             c.setFixedLengthStreamingMode(bytes.length);
             OutputStream os = c.getOutputStream();
             try { os.write(bytes); os.flush(); } finally { try { os.close(); } catch (Exception e) {} }
@@ -193,8 +194,10 @@ final class NativeProfile {
 
     /* ---------- the picture ---------- */
 
-    /* GET api/media/<key>?t=<token> - the page's avatarUrl(), src/app.js line 1723 */
-    static Bitmap picture(String token, String key) {
+    /* GET api/media/<key>?t=<token> - the page's avatarUrl(), src/app.js line 1723.
+       The bytes come back sealed and are opened with the key this phone kept (AvatarSeal): a
+       picture whose key is not here answers null, which is the letter the screens already draw. */
+    static Bitmap picture(Context ctx, String token, String key) {
         if (key == null || key.length() == 0) return null;
         HttpURLConnection c = null;
         try {
@@ -204,7 +207,17 @@ final class NativeProfile {
             c.setConnectTimeout(20000);
             c.setReadTimeout(30000);
             InputStream in = c.getInputStream();
-            try { return BitmapFactory.decodeStream(in); } finally { try { in.close(); } catch (Exception e) {} }
+            byte[] body;
+            try {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                body = bos.toByteArray();
+            } finally { try { in.close(); } catch (Exception e) {} }
+            byte[] plain = AvatarSeal.open(ctx, key, body);
+            if (plain == null || plain.length == 0) return null;
+            return BitmapFactory.decodeByteArray(plain, 0, plain.length);
         } catch (Throwable t) {
             return null;
         } finally {

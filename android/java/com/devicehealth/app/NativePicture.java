@@ -23,8 +23,8 @@ import java.io.InputStream;
    The account screen has done this since it was written: pick from the gallery, take the middle
    square, show it before it goes up, then upload it and put the key on the account. The owner
    dashboard's avatar has to do exactly the same thing, so the flow lives here now and both screens
-   call it - one picker, one square, one confirm, one upload. Nothing is kept on the phone: the
-   bytes go up and the key comes back on the account.
+   call it - one picker, one square, one confirm, one upload. The picture itself is sealed on the
+   phone before it goes up (AvatarSeal): the worker stores ciphertext, and the key stays here.
 
    The caller keeps its own request code and hands the result back here:
      NativePicture.pick(this, REQ_PICK);
@@ -95,15 +95,22 @@ final class NativePicture {
                 .show();
     }
 
-    /* the page's own two steps (src/app.js lines 2444-2446): the bytes up plain, then the key onto
-       the account. Nothing here is sealed - a profile picture is the one file everybody may see. */
+    /* The page's own two steps (src/app.js lines 2444-2446), with the picture sealed in between:
+       the bytes go up as ciphertext under a key this install makes and keeps (AvatarSeal), the
+       worker answers a media key, and that key goes onto the account. */
     private static void send(final Activity host, final String token, final byte[] jpeg, final Runnable after) {
+        final AvatarSeal.Sealed sealed = AvatarSeal.seal(jpeg);
+        if (sealed == null) { toast(host, R.string.native_profile_picture_failed); return; }
         toast(host, R.string.native_profile_picture_uploading);
         new Thread(new Runnable() {
             public void run() {
-                NativeProfile.Result up = NativeProfile.upload(token, jpeg, "avatar.jpg");
+                NativeProfile.Result up = NativeProfile.upload(token, sealed.bytes, "avatar.enc",
+                        "application/octet-stream");
                 final String key = (up != null && up.kind == NativeProfile.OK && up.json != null)
                         ? up.json.optString("key", "") : "";
+                /* the key is kept before the account is pointed at the picture: the other order
+                   leaves a picture on the account that this phone cannot open */
+                if (key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
                 host.runOnUiThread(new Runnable() {
                     public void run() {

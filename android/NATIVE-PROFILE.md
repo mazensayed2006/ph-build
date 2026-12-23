@@ -48,7 +48,7 @@ with `Authorization: Bearer <token>` (`src/api.js`).
 | `POST api/account/display` | `{"displayName":"...","peerName":"..."}` | `{ok, displayName, peerName}`; `400 {"error":"اكتب الاسم"}` |
 | `POST api/account/username` | `{"username":"...","current":"..."}` | `{ok, username}`; `403` owner-only, `403 {"error":"كلمة المرور الحالية خطأ"}`, `400` invalid username, `409 {"error":"الاسم مستخدم بالفعل"}` |
 | `POST api/password` | `{"current":"...","next":"..."}` | `{ok}`; `403` owner-only, `403` wrong current password, `400 {"error":"كلمة المرور قصيرة"}` (under 8) |
-| `POST api/upload?name=avatar.jpg` | the JPEG bytes | `{key}` |
+| `POST api/upload?name=avatar.enc` | the sealed bytes (see "The picture is sealed" below) | `{key}` |
 | `POST api/account/avatar` | `{"key":"..."}` | `{ok, avatar}` |
 | `GET api/media/<key>?t=<token>` | - | the picture itself |
 | `POST api/logout` | - | `{ok}` |
@@ -86,6 +86,22 @@ the type set together, the same picker `MainActivity.pickFromGallery` opens) and
 square at 256px, JPEG quality 88 - the same size and quality the page writes. The page lets you
 drag and zoom the crop; this takes the middle of the picture, so it shows the square it would
 upload and waits for a yes (`native_profile_picture_confirm`) before a byte leaves the phone.
+
+## The picture is sealed
+
+The picture is the one file the worker used to be able to read: `api/upload` stores the bytes it is
+given and `api/media` serves them back as they were. So the JPEG is sealed on the phone first, in
+`AvatarSeal.java`: AES-256-GCM, a fresh 32-byte key and a fresh 12-byte IV per picture, and the body
+that goes up is `PHA1` + IV + ciphertext + tag. The worker stores ciphertext it cannot open, and
+**no server route changed** - the upload, the account's key and the media read are the same three
+calls with the same shapes.
+
+The key stays on the phone, in the private prefs file the rest of the native side uses (`ph`, key
+`ph_avatar_keys`, the last six kept as `{k,s}` newest first), and is never sent anywhere. A
+reinstall, a cleared data folder, or a picture uploaded before this change has no key: the read
+answers null and the screens draw the letter they already draw. A body that is not sealed (a
+picture from before this change, which starts with the JPEG magic and never with `PHA1`) is painted
+as it is, so an old avatar does not turn into a letter.
 
 ## How it is wired in
 
