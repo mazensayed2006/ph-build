@@ -51,6 +51,15 @@ object StoreInit {
           AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
         )
         SignalStore.init(app)
+        /* their "first-launch" step, which nothing in this app ran: the port's AppInitialization is an
+           empty no-op, so the once-only seeding every values class does never happened, and a fresh
+           install read defaults that were meant to be written once. Their guard is the first-install
+           version, so it is kept exactly: seed only when it has never been set, then set it. */
+        if (SignalStore.misc.firstInstallVersion == -1) {
+          SignalStore.onFirstEverAppLaunch()
+          SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
+          Log.i(TAG, "first launch: the store's defaults were seeded")
+        }
         /* their order again: the store, then the remote config that reads it (ApplicationContext runs
            "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it

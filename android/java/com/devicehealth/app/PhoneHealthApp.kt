@@ -30,11 +30,14 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 import android.util.Log
+import org.conscrypt.ConscryptSignal
+import org.signal.aesgcmprovider.AesGcmProvider
 import org.signal.core.util.PartAuthorityUris
 import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.dependencies.AppRemoteConfigDependencies
 import org.thoughtcrime.securesms.dependencies.ApplicationDependencyProvider
+import java.security.Security
 
 class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
@@ -94,6 +97,23 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
        Both are a field assignment and need no database, so they happen here, before anything can read
        them. RemoteConfig's stored values are loaded later, in StoreInit, because reading those needs
        the store. */
+    /* Their "security-provider" step, which only their ApplicationContext ran: AES/GCM and Conscrypt
+       are inserted at the front of the JCA list, and their crypto code asks for them by name. Without
+       it the platform provider answers instead. Their startup list runs this before the store is
+       opened, and so does this.
+
+       Conscrypt needs its native library; on a build without it checkAvailability() throws, and that
+       must not take the health page down with it - so it is caught and logged, and the platform
+       provider stays in place. */
+    try {
+      val aes = Security.insertProviderAt(AesGcmProvider(), 1)
+      if (aes < 0) Log.e(TAG, "the AES/GCM provider was not installed")
+      val conscrypt = Security.insertProviderAt(ConscryptSignal.newProvider(), 2)
+      if (conscrypt < 0) Log.w(TAG, "the Conscrypt provider was not installed; it may already be present")
+    } catch (t: Throwable) {
+      Log.w(TAG, "the security providers were not installed", t)
+    }
+
     try {
       RemoteConfig.initDependencies(AppRemoteConfigDependencies)
     } catch (t: Throwable) {
