@@ -42,9 +42,9 @@
 ## ٤) المرحلة ج — فتح الشات native
 | # | البند | الحالة | المسؤول |
 |---|---|---|---|
-| C1 | `ConversationHostActivity` مش بيطبّق `MainNavigationEventSink` المطلوب في `ConversationFragment.kt:946` → البناء يفشل والارتداد للويب | مفتوح | integrator |
-| C2 | `MediaSendLauncher.kt:168-172` بيرجّع `Intent()` فاضي → الكاميرا/المعرض/المحرر مش موصولين من الشات | مفتوح | integrator |
-| C3 | `MicrophoneRecorderView.java:33-38` stub (الصوت) | مفتوح | integrator |
+| C1 | `ConversationHostActivity` بيطبّق `MainNavigationEventSink` (`ConversationHostActivity.kt:59`) و`onEvent` متعمّلة (`:308`) — البناء عدّى على `d43faf48` | **خلص** | integrator |
+| C2 | `MediaSendLauncher` بيوجّه `camera`/`gallery`/`editor` على `OurMediaSendActivity` (`:37-83`، `ourIntent` `:111`)، والمنادي `ConversationActivityResultContracts.kt:111/122`، والأكتيفيتي في المانيفست `:76`. الفاضي المتبقي بس `addToGroupStory` و`share` (مفيش stories ولا إرسال متعدد) | **خلص** | integrator |
+| C3 | `MicrophoneRecorderView.java` بقى التنفيذ الكامل (سحب للإلغاء، سحب لفوق للقفل، `AudioRecorder` + `AudioRecordingHandler`)، و`InputPanel.java:112` بيمسكه، واللayout `conversation_input_panel.xml:197` | **خلص** | integrator |
 | C4 | البوابة المخفية native (`native-door-63a10a0a.patch`، `NATIVE_DOOR` OFF) | جاهز ومحبوس لحد B5 | integrator |
 
 ## ٥) المرحلة د — الشاشات
