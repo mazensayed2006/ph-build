@@ -177,7 +177,6 @@ import org.signal.remoteconfig.RemoteConfig
 import org.signal.ringrtc.CallLinkRootKey
 import org.thoughtcrime.securesms.BlockUnblockDialog
 import com.devicehealth.app.ConversationHostActivity
-import com.devicehealth.app.MainActivity
 import com.devicehealth.app.NativeChatColors
 import com.devicehealth.app.NativeChatWallpaper
 import org.thoughtcrime.securesms.MuteDialog
@@ -1586,7 +1585,6 @@ class ConversationFragment :
             firstRender = false
             doAfterSettledLayout {
               SignalLocalMetrics.ConversationOpen.onRenderFinished()
-              (context as? MainActivity)?.onFirstRender()
               doAfterFirstRender()
             }
           }
@@ -1682,14 +1680,8 @@ class ConversationFragment :
       moveToPosition(it.position)
     }
 
-    if (activity is MainActivity) {
-      collectFlowOnViewLifecycle(
-        mainNavigationViewModel.displayedConversationThreadId.filter { it == args.threadId },
-        Lifecycle.State.RESUMED
-      ) {
-        MarkReadHelper.getLatestTimestamp(adapter, layoutManager).ifPresent(markReadHelper::onViewsRevealed)
-      }
-    }
+    /* OURS: this block ran only when the host was their MainActivity, which told the fragment when
+       the chat was on screen. This app's host is ConversationHostActivity, so it never ran here. */
 
     disposables += viewModel.titleViewParticipants
       .map { createGroupSubtitleString(it) }
@@ -3939,9 +3931,10 @@ class ConversationFragment :
     }
   }
 
-  /** Whether the host is displaying this chat. Only [MainActivity] can resume a chat it isn't about to show. */
+  /** Whether the host is displaying this chat. Their MainActivity could keep a chat it wasn't about to
+   *  show, and only that host needed the question; ours always displays the one it opened. */
   private fun isDisplayedByHost(): Boolean {
-    return activity !is MainActivity || mainNavigationViewModel.isDisplayingConversation(args.threadId)
+    return true
   }
 
   private inner class ScrollListener : RecyclerView.OnScrollListener() {

@@ -19,7 +19,6 @@ import androidx.core.content.ContextCompat
 import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.SafeForegroundService
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
 import java.util.concurrent.locks.ReentrantLock

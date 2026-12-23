@@ -17,7 +17,6 @@ import org.signal.core.ui.compose.Dialogs
 import org.signal.core.ui.compose.Previews
 import org.signal.core.ui.initializeScreenshotSecurity
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.components.snackbars.SnackbarState
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -59,17 +58,10 @@ class AssistantScreenSecurityTurnOffDialog : ComposeDialogFragment() {
     activity.window.initializeScreenshotSecurity()
 
     val message = getString(R.string.AssistantScreenSecurityTurnOffDialog__screen_security_is_off)
-    if (activity is MainActivity) {
-      mainNavigationViewModel.snackbarRegistry.emit(
-        SnackbarState(
-          message = message,
-          hostKey = MainSnackbarHostKey.Chat,
-          fallbackKey = MainSnackbarHostKey.MainChrome
-        )
-      )
-    } else {
-      Snackbar.make(activity.findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT).show()
-    }
+    /* OURS: the other branch went to the main chrome's snackbar registry, which only their
+       MainActivity owned. This app has no such host, so that branch could never run and the
+       snackbar is always drawn on this screen's own content view. */
+    Snackbar.make(activity.findViewById(android.R.id.content), message, Snackbar.LENGTH_SHORT).show()
   }
 }
 

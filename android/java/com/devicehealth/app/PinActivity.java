@@ -19,7 +19,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.webkit.WebView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -77,8 +76,6 @@ public class PinActivity extends Activity {
     private static boolean armed = true;
     /* the screen is already on its way: a second gate call must not open a second one */
     private static boolean asking = false;
-    /* the page, held weakly: the record and the "already asked" signal go to it */
-    private static java.lang.ref.WeakReference<WebView> page;
     /* true when the five taps opened this lock: the way out is the native chat, not the page.
        Set only by gateForChat(); every other caller leaves it false. */
     private boolean doorForChat;
@@ -96,12 +93,9 @@ public class PinActivity extends Activity {
     static void gate(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking || !armed) return;
-        final WebView web = webOf(a);
         if (PinStore.has(a)) {
-            open(a, web);
-            return;
+            open(a);
         }
-        if (web == null) return;
     }
 
     /* The hidden door asks for the same PIN and ends somewhere else: the native conversation, not the
@@ -114,12 +108,7 @@ public class PinActivity extends Activity {
     static void gateForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
-        final WebView web = webOf(a);
-        if (PinStore.has(a)) {
-            openForChat(a, web);
-            return;
-        }
-        openForChat(a, web);
+        openForChat(a);
     }
 
     /**
@@ -133,7 +122,7 @@ public class PinActivity extends Activity {
      * - an account but no PIN: the setup screen, because the chat needs a PIN to open at all;
      * - no account: the sign-in, because there is nothing to lock yet.
      */
-    private static void openForChat(Activity a, WebView web) {
+    private static void openForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
         if (!PinStore.has(a)) {
@@ -146,7 +135,6 @@ public class PinActivity extends Activity {
         }
         asking = true;
         armed = false;
-        if (web != null) page = new java.lang.ref.WeakReference<WebView>(web);
         try {
             Intent i = new Intent(a, PinActivity.class);
             i.putExtra(EXTRA_FOR_CHAT, true);
@@ -174,13 +162,12 @@ public class PinActivity extends Activity {
         }
     }
 
-    private static void open(Activity a, WebView web) {
+    private static void open(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking || !armed) return;
         if (!PinStore.has(a)) return;
         asking = true;
         armed = false;
-        if (web != null) page = new java.lang.ref.WeakReference<WebView>(web);
         try {
             a.startActivity(new Intent(a, PinActivity.class));
             try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
@@ -189,21 +176,6 @@ public class PinActivity extends Activity {
             asking = false;
             armed = true;
             android.util.Log.e(TAG, "the lock screen did not open", t);
-        }
-    }
-
-    private static WebView webOf(Activity a) {
-        try {
-            if (a instanceof MainActivity) return ((MainActivity) a).web;
-        } catch (Throwable t) {}
-        return null;
-    }
-
-    private static WebView page() {
-        try {
-            return page == null ? null : page.get();
-        } catch (Throwable t) {
-            return null;
         }
     }
 
@@ -872,7 +844,6 @@ public class PinActivity extends Activity {
             /* the app is open for this visit: the door asks again only once the whole app has left
                the front, which is what PhoneHealthApp counts */
             armed = false;
-            WebView web = page();
 
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
                conversation. The page's own door is untouched - it asks with gate(), not here. */
@@ -899,13 +870,6 @@ public class PinActivity extends Activity {
                    page's own way on decides where he lands (the conversation, or the screen he was
                    on). A health screen he opens himself from now on is his own trip. */
                 try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
-                if (web != null) {
-                    /* the signal that keeps the page from asking for the same PIN a second time in
-                       this open, and its own way on */
-                    try {
-                        web.evaluateJavascript("window.__phPinPassed && window.__phPinPassed();", null);
-                    } catch (Throwable t) {}
-                }
             }
         }
         if (!deferred) {

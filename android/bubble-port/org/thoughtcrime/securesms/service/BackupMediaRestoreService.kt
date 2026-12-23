@@ -12,7 +12,6 @@ import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.SafeForegroundService
 import org.signal.core.util.bytes
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.MainActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.backup.RestoreState
 import org.thoughtcrime.securesms.backup.v2.ArchiveRestoreProgress

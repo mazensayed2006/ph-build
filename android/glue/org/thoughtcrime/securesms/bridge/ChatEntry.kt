@@ -38,7 +38,6 @@ package org.thoughtcrime.securesms.bridge
 import android.content.Context
 import android.content.Intent
 import com.devicehealth.app.ConversationHostActivity
-import com.devicehealth.app.MainActivity
 import kotlinx.coroutines.runBlocking
 import org.thoughtcrime.securesms.BuildConfig
 import org.signal.core.util.logging.Log

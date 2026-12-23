@@ -28,12 +28,12 @@ final class PinServer {
     static String base(Context c) {
         try {
             SharedPreferences p = c.getSharedPreferences("ph", Context.MODE_PRIVATE);
-            String b = p.getString("base", MainActivity.BASE);
-            if (b == null || b.length() == 0) b = MainActivity.BASE;
+            String b = p.getString("base", Endpoints.BASE);
+            if (b == null || b.length() == 0) b = Endpoints.BASE;
             if (!b.endsWith("/")) b = b + "/";
             return b;
         } catch (Throwable t) {
-            return MainActivity.BASE;
+            return Endpoints.BASE;
         }
     }
 

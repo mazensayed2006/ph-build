@@ -42,13 +42,6 @@
         android:allowBackup="false"
         android:supportsRtl="true"
         android:hardwareAccelerated="true">
-        <!-- the page's host: nothing outside the app starts it any more, and it no longer loads a
-             page. The launcher is the health screen below. -->
-        <activity android:name=".MainActivity"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
-            android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".MediaPickerActivity"
             android:exported="false"
             android:screenOrientation="portrait"

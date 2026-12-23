@@ -25,7 +25,6 @@ import org.signal.core.util.getParcelableArrayListCompat
 import org.signal.core.util.getParcelableArrayListExtraCompat
 import org.signal.core.util.getParcelableExtraCompat
 import org.signal.core.util.logging.Log
-import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.SignalProgressDialog

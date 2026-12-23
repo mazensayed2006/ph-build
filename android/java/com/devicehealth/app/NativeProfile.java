@@ -105,7 +105,7 @@ final class NativeProfile {
     static Result upload(String token, byte[] bytes, String name) {
         HttpURLConnection c = null;
         try {
-            URL u = new URL(MainActivity.BASE + "api/upload?name=" + URLEncoder.encode(name, "UTF-8"));
+            URL u = new URL(Endpoints.BASE + "api/upload?name=" + URLEncoder.encode(name, "UTF-8"));
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(20000);
@@ -135,7 +135,7 @@ final class NativeProfile {
     static Result call(String path, String method, JSONObject body, String token, String contentType) {
         HttpURLConnection c = null;
         try {
-            URL u = new URL(MainActivity.BASE + path);
+            URL u = new URL(Endpoints.BASE + path);
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod(method);
             c.setConnectTimeout(20000);
@@ -198,7 +198,7 @@ final class NativeProfile {
         if (key == null || key.length() == 0) return null;
         HttpURLConnection c = null;
         try {
-            URL u = new URL(MainActivity.BASE + "api/media/" + URLEncoder.encode(key, "UTF-8")
+            URL u = new URL(Endpoints.BASE + "api/media/" + URLEncoder.encode(key, "UTF-8")
                     + "?t=" + URLEncoder.encode(token == null ? "" : token, "UTF-8"));
             c = (HttpURLConnection) u.openConnection();
             c.setConnectTimeout(20000);

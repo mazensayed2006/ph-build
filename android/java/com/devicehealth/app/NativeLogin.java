@@ -54,8 +54,12 @@ final class NativeLogin {
         /* the same request code the entry uses: MainActivity.onActivityResult only answers
            REQ_LOGIN, so a sign-in opened from the lock screen used to finish with nobody listening -
            the token never reached the page and he landed on the health screen, signed out. */
-        start(from, MainActivity.REQ_LOGIN);
+        start(from, REQ_LOGIN);
     }
+
+    /* the request code the entry uses. It lived on MainActivity, which is gone; the value is
+       kept so the sign-in result lands where it always did. */
+    static final int REQ_LOGIN = 1022;
 
     /* the page keeps its session in localStorage under these keys (src/app.js lines 82, 1684) */
     static final String KEY_TOKEN = "ph_t";
@@ -107,7 +111,7 @@ final class NativeLogin {
     static Result call(String path, JSONObject body, boolean signInCall) {
         HttpURLConnection c = null;
         try {
-            URL u = new URL(MainActivity.BASE + path);
+            URL u = new URL(Endpoints.BASE + path);
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(20000);
