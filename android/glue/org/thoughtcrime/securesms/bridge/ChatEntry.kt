@@ -76,7 +76,7 @@ object ChatEntry {
         if (!identity.session.isOpenable) {
           Log.i(TAG, "No conversation to open: the server says ${identity.session.peerState}")
           openPage(app)
-        } else if (identity.session.created && !registerKeys(app, identity.session)) {
+        } else if (needsKeys(identity.session) && !registerKeys(app, identity.session)) {
           /* the account exists but has no device row yet: the chat cannot run as it, so the page
              takes the tap and the next one carries on */
           openPage(app)
@@ -106,6 +106,23 @@ object ChatEntry {
         Log.w(TAG, "The identity answered ${identity.code}; the page's chat takes the tap")
         openPage(app)
       }
+    }
+  }
+
+  /**
+   * Keys are owed when the server just created the account, and also when this install has a store
+   * that never finished registering: a first launch whose `POST /v1/registration` was refused leaves
+   * exactly that, and `created` is false on every launch after it - so asking only about `created`
+   * would open a chat the transport cannot authenticate, for good.
+   */
+  private fun needsKeys(session: IdentitySession): Boolean {
+    if (session.created) return true
+
+    return try {
+      !org.thoughtcrime.securesms.keyvalue.SignalStore.account.isRegistered
+    } catch (t: Throwable) {
+      /* an unopened store is not an answer; the page keeps the tap, as it did before */
+      false
     }
   }
 

@@ -331,9 +331,12 @@ object StoreAccount {
       val account = SignalStore.account
       /* the raw uuid, not `toString()`: a PNI prints as "PNI:<uuid>", and the server sends plain uuids */
       val aci = account.aci?.rawUuid?.toString().orEmpty()
+      /* `e164` is "" for an account created with no number (225083161), and that is a complete
+         account: requiring a number here would report "no account" for a store that has one, and
+         the proof would then be a password this phone made up - the stored one overwritten. */
       val e164 = account.e164.orEmpty()
 
-      if (aci.isEmpty() || e164.isEmpty()) {
+      if (aci.isEmpty()) {
         null
       } else {
         IdentityAccount(
