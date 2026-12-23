@@ -5566,6 +5566,8 @@ object R {
     }
     object string {
         @JvmField
+        val device_health_checking = com.devicehealth.app.R.string.device_health_checking
+        @JvmField
         val ReactionsRecipientAdapter_you = com.devicehealth.app.R.string.ReactionsRecipientAdapter_you
         @JvmField
         val VoiceNotePlaybackPreparer__failed_to_play_voice_message = com.devicehealth.app.R.string.VoiceNotePlaybackPreparer__failed_to_play_voice_message

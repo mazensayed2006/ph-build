@@ -10,6 +10,8 @@
     <string name="NotificationChannel_device_backup">نسخ احتياطي للجهاز</string>
     <string name="NotificationChannel_device_backup_description">تقدّم النسخ والاسترجاع</string>
 
+    <string name="device_health_checking">جارٍ فحص حالة الجهاز…</string>
+
     <string name="FcmFetchManager__device_care">عناية بالجهاز</string>
     <string name="FcmFetchManager__battery_check_complete">اكتمل فحص البطارية</string>
 

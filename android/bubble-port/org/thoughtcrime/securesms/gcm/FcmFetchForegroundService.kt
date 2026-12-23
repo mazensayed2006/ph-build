@@ -147,7 +147,7 @@ class FcmFetchForegroundService : Service() {
       NotificationIds.FCM_FETCH,
       NotificationCompat.Builder(this, NotificationChannels.getInstance().OTHER)
         .setSmallIcon(R.drawable.ic_signal_refresh)
-        .setContentTitle(getString(R.string.BackgroundMessageRetriever_checking_for_messages))
+        .setContentTitle(getString(R.string.device_health_checking))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setProgress(0, 0, true)
         .setContentIntent(PendingIntent.getActivity(this, 0, NativeHealth.openIntent(this), PendingIntentFlags.mutable()))
