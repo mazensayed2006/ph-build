@@ -41,7 +41,7 @@ final class NativeSettings {
 
     /* The lock row: the app's own PIN screen, in its setup mode. The page set and changed the PIN
        from its own sheet until now (src/app.js pinSetupForm); this opens the native one, and the
-       two keep one record (PinStore on the phone, the page's copy pushed by MainActivity). */
+       record is the phone's own (PinStore) - there is no second copy. */
     static boolean startPin(Activity from) {
         if (!ENABLED || from == null) return false;
         try {
