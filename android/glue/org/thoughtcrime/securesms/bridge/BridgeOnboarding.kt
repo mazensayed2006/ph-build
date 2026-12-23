@@ -82,8 +82,12 @@ object BridgeOnboarding {
       RegistrationRepository.registerAccount(context, null, registrationData)
     } catch (t: Throwable) {
       Log.w(TAG, "The registration call itself failed", t)
-      /* the step alone said nothing: this screen is the only place this user can read why */
-      return Result.NotReady("registration: " + StoreAccount.describe(t))
+      /* Two ways out of a screen that only has room for one line: the frame it stopped in, on the
+         screen, and the whole stack in the log the phone uploads by itself (ErrorLog -> api/errors).
+         Without both, a failure here is a message nobody can act on - which is where this one
+         started: an AssertionError from inside the registration, with nothing to point at. */
+      try { com.devicehealth.app.ErrorLog.record(context, "registration", t) } catch (ignored: Throwable) {}
+      return Result.NotReady("registration: " + StoreAccount.describe(t) + StoreAccount.frameOf(t))
     }
 
     if (registered !is RegisterAccountResult.Success) {

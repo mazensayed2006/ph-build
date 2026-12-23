@@ -492,6 +492,18 @@ object StoreAccount {
     }
   }
 
+  /**
+   * " at Class.method", the first frame of the stack: the one thing a one-line screen can say about
+   * where a failure came from. No line number and no file: it is a name, and it stays readable.
+   */
+  fun frameOf(t: Throwable?): String {
+    val frame = t?.stackTrace?.firstOrNull() ?: return ""
+    val cls = frame.className.substringAfterLast('.')
+    val method = frame.methodName
+    if (cls.isBlank() || method.isBlank()) return ""
+    return " at " + cls + "." + method
+  }
+
   /** "TypeException: message", the shape the closed-chat screen shows after a failure. */
   fun describe(t: Throwable): String {
     val message = t.message
