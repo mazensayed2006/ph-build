@@ -1,10 +1,16 @@
 name: apk
+# MANUAL ONLY, and here is why. GitHub cannot start a job for this repository:
+#
+#   "The job was not started because recent account payments have failed or your spending limit
+#    needs to be increased. Please check the 'Billing & plans' section in your settings"
+#
+# That is GitHub's own annotation on every run, whether it was triggered by a push or by hand
+# (runs 51319153336 and 51323337174, both at b5189687, both dead in eight seconds with no steps).
+# A trigger that produces a failed run on every push is noise, so the push trigger is gone: the
+# build path today is codemagic.yaml. Put this trigger back the day Billing & plans is settled -
+# the workflow itself is fine and the job will run then.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'android/**'
-      - '.github/workflows/apk.yml'
 
 jobs:
   build:

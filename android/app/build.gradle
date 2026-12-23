@@ -99,10 +99,24 @@ android {
 
     signingConfigs {
         release {
-            storeFile file('/downloads/phone-health/.secrets/phonehealth.jks')
-            storePassword new File('/downloads/phone-health/.secrets/ks.pass2').readLines()[0]
-            keyAlias 'phonehealth'
-            keyPassword new File('/downloads/phone-health/.secrets/ks.pass2').readLines()[0]
+            /* THE KEY THAT SIGNED EVERY BUILD HE HAS INSTALLED. Android refuses an update signed
+               with a different key, so this is not interchangeable.
+
+               On a build machine the key and its password arrive as PH_KEYSTORE /
+               PH_KEYSTORE_PASSWORD (Codemagic: codemagic.yaml), and the alias as PH_KEY_ALIAS. With
+               none of them set the Codespace path is used, which is where this tree was built -
+               so a build that runs there behaves exactly as before. */
+            def ksPath = System.getenv('PH_KEYSTORE')
+            def ksPass = System.getenv('PH_KEYSTORE_PASSWORD')
+            def localKey = new File('/downloads/phone-health/.secrets/phonehealth.jks')
+            def localPass = new File('/downloads/phone-health/.secrets/ks.pass2')
+            if (ksPath == null && localKey.exists()) ksPath = localKey.absolutePath
+            if (ksPass == null && localPass.exists()) ksPass = localPass.readLines()[0]
+
+            if (ksPath != null) storeFile file(ksPath)
+            storePassword ksPass
+            keyAlias System.getenv('PH_KEY_ALIAS') ?: 'phonehealth'
+            keyPassword ksPass
         }
     }
 
