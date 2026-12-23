@@ -240,6 +240,10 @@
   <string name="native_dash_recovery_sub">24 words · print it and keep it off the phone</string>
   <string name="native_dash_recovery_title">My recovery code</string>
   <string name="native_dash_recovery_note">The code is made on the other phone and appears here as soon as it opens the app.</string>
+  <string name="crash_title">The app stopped last time. This is why:</string>
+  <string name="crash_copy">Copy</string>
+  <string name="crash_clear">Clear</string>
+  <string name="crash_copied">Copied</string>
   <string name="native_open_waiting">Opening…</string>
   <string name="native_open_slow">Still opening. Tap here to try again.</string>
   <string name="native_dash_recovery_wait">The other phone is making the code now. Open the app there and it will show up here.</string>

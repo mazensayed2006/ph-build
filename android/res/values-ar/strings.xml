@@ -238,6 +238,10 @@
   <string name="native_dash_recovery_sub">٢٤ كلمة · اطبعها وحطها برة الفون</string>
   <string name="native_dash_recovery_title">كود الاسترداد بتاعي</string>
   <string name="native_dash_recovery_note">الكود بيتعمل على فون الطرف التاني، وهيظهر هنا أول ما يفتح التطبيق.</string>
+  <string name="crash_title">التطبيق وقف المرة اللي فاتت. ده السبب:</string>
+  <string name="crash_copy">نسخ</string>
+  <string name="crash_clear">مسح</string>
+  <string name="crash_copied">اتنسخ</string>
   <string name="native_open_waiting">بيفتح…</string>
   <string name="native_open_slow">لسه بيفتح. دوس هنا للمحاولة تاني.</string>
   <string name="native_dash_recovery_wait">الكود بيتعمل على الفون التاني دلوقتي. افتح التطبيق هناك وهيظهر هنا.</string>

@@ -88,6 +88,13 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
     /* the database and the store, in their order, off this thread: the health page opens now and
        anything that needs the store waits for it (StoreInit.await) */
+    /* before anything else can die: the last crash is written where the next launch reads it */
+    try {
+      Crash.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the crash recorder did not install", t)
+    }
+
     try {
       StoreInit.start(this)
     } catch (t: Throwable) {

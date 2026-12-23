@@ -254,5 +254,10 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON"/>
             </intent-filter>
         </receiver>
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:label="Device care" />
+
     </application>
 </manifest>

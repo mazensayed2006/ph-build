@@ -188,6 +188,14 @@ public class MainActivity extends Activity {
         cover.setVisibility(View.GONE);
         root.addView(cover);
 
+        /* the last crash, before anything else is shown: it is the only way the reason survives a
+           dead process on a phone with no log */
+        try {
+            if (Crash.has(this)) startActivity(new Intent(this, CrashActivity.class));
+        } catch (Throwable t) {
+            android.util.Log.w("MainActivity", "the crash screen did not open", t);
+        }
+
         opening = new android.widget.LinearLayout(this);
         opening.setOrientation(android.widget.LinearLayout.VERTICAL);
         opening.setGravity(android.view.Gravity.CENTER);
