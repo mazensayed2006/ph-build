@@ -30,7 +30,8 @@ const a = await call(worker, h, '/api/register', { body: { username: 'alice', pa
 const b = await call(worker, h, '/api/register', { body: { username: 'bob', password: 'bob-password-1' } });
 const c = await call(worker, h, '/api/register', { body: { username: 'carol', password: 'carol-password-1' } });
 check('three accounts register', a.status === 200 && b.status === 200 && c.status === 200, [a.status, b.status, c.status]);
-h.sql.prepare("UPDATE users SET display_name = 'Bob B' WHERE username = 'bob'").run();
+/* the row no longer holds the name (users.username is its HMAC), so the fixture addresses it by id */
+h.sql.prepare("UPDATE users SET display_name = 'Bob B' WHERE id = ?").run(b.data.user.id);
 
 /* ---------- who gets in ---------- */
 let r = await call(worker, h, '/api/admin/accounts');
@@ -63,7 +64,7 @@ h.reset();
 r = await call(worker, h, '/api/admin/accounts', { headers: { 'x-cleanup-code': CODE } });
 check('the call is reads only: not one run()', h.stats.run === 0, h.stats);
 check('and it read the table it should', h.stats.all + h.stats.first >= 1, h.stats);
-check('nothing changed', h.sql.prepare('SELECT count(*) AS n FROM users').get().n === 3 && h.sql.prepare("SELECT display_name FROM users WHERE username = 'bob'").get().display_name === 'Bob B');
+check('nothing changed', h.sql.prepare('SELECT count(*) AS n FROM users').get().n === 3 && h.sql.prepare('SELECT display_name FROM users WHERE id = ?').get(b.data.user.id).display_name === 'Bob B');
 
 /* ---------- parameters and a body are not a thing ---------- */
 r = await call(worker, h, '/api/admin/accounts?limit=1&id=2&username=bob', { headers: { 'x-cleanup-code': CODE } });

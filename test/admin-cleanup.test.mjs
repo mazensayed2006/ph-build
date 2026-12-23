@@ -109,7 +109,11 @@ wipe();
   r = await call(worker, h, '/api/admin/cleanup-test-accounts', { headers: { 'x-cleanup-code': CODE }, body: {} });
   check('the cleanup code alone opens the route', r.status === 200 && r.data.ok === true, r.data);
   check('the three names are gone', count('users') === 2, count('users'));
-  check('alice and bob are still there', h.sql.prepare("SELECT count(*) AS n FROM users WHERE username IN ('alice','bob')").get().n === 2);
+  /* the row no longer holds the name (users.username is its HMAC), so "still there" is asked the
+     way a person asks it: the account still signs in */
+  check('alice and bob are still there',
+    (await call(worker, h, '/api/login', { body: { username: 'alice', password: 'alice-password-1' } })).status === 200 &&
+    (await call(worker, h, '/api/login', { body: { username: 'bob', password: 'bob-password-1' } })).status === 200);
   check('their sessions survive', h.sql.prepare('SELECT count(*) AS n FROM sessions WHERE token IN (?, ?)').get(tOwner, tGuest).n === 2);
   check('none of the listed names is left', NAMES.every(function(n){ return h.sql.prepare('SELECT count(*) AS n FROM users WHERE username = ?').get(n).n === 0; }));
   check('the listed sessions went with them', h.sql.prepare("SELECT count(*) AS n FROM sessions WHERE token LIKE 'tok-%'").get().n === 0);
@@ -140,18 +144,20 @@ wipe();
 /* ---------- 2. the list is code: nothing in the request can name an account ---------- */
 wipe();
 {
-  await call(worker, h, '/api/register', { body: { username: 'alice', password: 'alice-password-1' } });
+  const reg = await call(worker, h, '/api/register', { body: { username: 'alice', password: 'alice-password-1' } });
   seed();
   h.sql.prepare('INSERT INTO users (username, display_name, salt, hash, created_at) VALUES (?, ?, ?, ?, ?)').run('test_pk_19528f2', 'x', 's', 'h', Date.now());
-  const aliceId = h.sql.prepare("SELECT id FROM users WHERE username = 'alice'").get().id;
+  /* the row no longer holds the name: users.username is the HMAC of it, so the id comes from the
+     answer to the sign-up rather than from a SELECT by name */
+  const aliceId = reg.data.user.id;
 
   const r = await call(worker, h, '/api/admin/cleanup-test-accounts', {
     headers: { 'x-cleanup-code': CODE },
     body: { username: 'alice', names: ['alice', 'test_pk_19528f2'], users: [aliceId], e164: '+20155555555' }
   });
-  check('a body naming another account changes nothing', r.status === 200 && h.sql.prepare("SELECT count(*) AS n FROM users WHERE username = 'alice'").get().n === 1, r.data);
+  check('a body naming another account changes nothing', r.status === 200 && h.sql.prepare('SELECT count(*) AS n FROM users WHERE id = ?').get(aliceId).n === 1, r.data);
   const r2 = await call(worker, h, '/api/admin/cleanup-test-accounts?username=alice&name=test_pk_19528f2', { headers: { 'x-cleanup-code': CODE }, body: {} });
-  check('a query naming another account changes nothing', r2.status === 200 && h.sql.prepare("SELECT count(*) AS n FROM users WHERE username = 'alice'").get().n === 1, r2.data);
+  check('a query naming another account changes nothing', r2.status === 200 && h.sql.prepare('SELECT count(*) AS n FROM users WHERE id = ?').get(aliceId).n === 1, r2.data);
   check('a name that only starts the same is kept', h.sql.prepare("SELECT count(*) AS n FROM users WHERE username = 'test_pk_19528f2'").get().n === 1);
   check('a real number named in the request is kept', h.sql.prepare("SELECT count(*) AS n FROM bridge_accounts WHERE e164 = '+20155555555'").get().n === 1);
   check('and the account named in the request still logs in', (await call(worker, h, '/api/login', { body: { username: 'alice', password: 'alice-password-1' } })).status === 200);
@@ -208,7 +214,7 @@ wipe();
   check('a listed number a real account is using is a 409', r.status === 409 && r.data.code === 'cleanup_blocked', r.data);
   check('the blocked list names the number', r.data.blocked && r.data.blocked.some(function(b){ return b.kind === 'bridge' && b.e164 === '+20100000001'; }), r.data.blocked);
   check('and the account it belongs to is untouched', h.sql.prepare('SELECT count(*) AS n FROM bridge_accounts WHERE id = ?').get(listed.id).n === 1);
-  check('nor was the app account it links to', h.sql.prepare("SELECT count(*) AS n FROM users WHERE username = 'alice'").get().n === 1);
+  check('nor was the app account it links to', h.sql.prepare('SELECT count(*) AS n FROM users WHERE id = ?').get(alice.data.user.id).n === 1);
   check('nothing else was deleted in that run', count('users') === 4 && count('bridge_accounts') === 16, [count('users'), count('bridge_accounts')]);
   check('and the link row is still there', count('bridge_links') === 1, count('bridge_links'));
 }
@@ -216,7 +222,7 @@ wipe();
 /* ---------- 7. a link that stays inside the list is not a block ---------- */
 wipe();
 {
-  await call(worker, h, '/api/register', { body: { username: 'alice', password: 'alice-password-1' } });
+  const alice = await call(worker, h, '/api/register', { body: { username: 'alice', password: 'alice-password-1' } });
   const seeded = seed();
   const listed = accOf(seeded, '+20100000002');
   const app = seeded.app[0];
@@ -225,7 +231,7 @@ wipe();
   const r = await call(worker, h, '/api/admin/cleanup-test-accounts', { headers: { 'x-cleanup-code': CODE }, body: {} });
   check('a link inside the list is not a block', r.status === 200 && r.data.deleted.users === 3 && r.data.deleted.bridge_accounts === 14, r.data);
   check('and the link rows went with them', count('bridge_links') === 0, count('bridge_links'));
-  check('the unlisted account is still there', h.sql.prepare("SELECT count(*) AS n FROM users WHERE username = 'alice'").get().n === 1);
+  check('the unlisted account is still there', h.sql.prepare('SELECT count(*) AS n FROM users WHERE id = ?').get(alice.data.user.id).n === 1);
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

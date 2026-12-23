@@ -482,20 +482,21 @@ async function currentUser(req, env){
 async function sessionUser(env, t){
   if(!t) return null;
   const row = await db(env).prepare(
-    'SELECT s.expires_at, s.created_at, u.id, u.username, u.display_name, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
   if(row){
     if(Number(row.expires_at) < Date.now()) return null;
     /* a session opened before the moment the owner revoked this device is over */
     if(Number(row.sess_after || 0) > Number(row.created_at || 0)) return null;
-    return {id: row.id, username: row.username, displayName: row.display_name, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
+    const nm = await openedNames(env, row);
+    return {id: row.id, username: nm.username, displayName: nm.displayName, appSeen: row.app_seen, svcSeen: row.svc_seen, alarmSeen: row.alarm_seen, token: t};
   }
   /* the row lives in the database, the proof lives in the token: a deployment that has never
      seen this sign-in still accepts it, which is what makes the fallback invisible */
   const claim = await sessionClaim(env, t);
   if(!claim) return null;
   const u = await db(env).prepare(
-    'SELECT id, username, display_name, app_seen, svc_seen, alarm_seen, sess_after FROM users WHERE id = ?'
+    'SELECT id, username, username_enc, display_name, display_enc, app_seen, svc_seen, alarm_seen, sess_after FROM users WHERE id = ?'
   ).bind(claim.uid).first();
   if(!u) return null;
   /* the token is signed, so deleting the row cannot stop it: the moment of the revoke can, and
@@ -505,7 +506,8 @@ async function sessionUser(env, t){
     await db(env).prepare('INSERT OR IGNORE INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
       .bind(t, u.id, Date.now(), claim.exp).run();
   } catch(e){}
-  return {id: u.id, username: u.username, displayName: u.display_name, appSeen: u.app_seen, svcSeen: u.svc_seen, alarmSeen: u.alarm_seen, token: t};
+  const nm2 = await openedNames(env, u);
+  return {id: u.id, username: nm2.username, displayName: nm2.displayName, appSeen: u.app_seen, svcSeen: u.svc_seen, alarmSeen: u.alarm_seen, token: t};
 }
 /* A session token is signed, not just stored: {user, expiry} + HMAC over it with a key
    derived from the server's own secret. Both deployments share the secret, so a phone that
@@ -598,6 +600,102 @@ async function pwSeal(env, text){
   return u8b64(all);
 }
 
+/* ---------- the two names: sealed at rest, found by HMAC ----------
+   users.username and users.display_name were the last plaintext in this database: a username is
+   the sign-in name and a display name is what the other phone shows, and both sat in the clear in
+   every copy of the file. They are not any more.
+
+   Three columns, three jobs:
+     username_hmac  HMAC-SHA256(name) - what a lookup, a uniqueness check and the sign-in find. The
+                    `username` column itself holds this value now, so its UNIQUE NOT NULL still
+                    guards the name and nothing in the file is the name.
+     username_enc   the name, sealed, for the screens that have to show it.
+     display_enc    the display name, sealed, the same way.
+   The key comes from the admin secret under its own label, so a name blob can never be opened as a
+   password blob (pwKey) and the two cannot be swapped. Rotating the admin secret makes these
+   unreadable, exactly as it already does for pw_enc - the names would have to be set again. */
+async function nameKey(env){
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('nameenc:' + String(env.ADMIN_KEY || '')));
+  return crypto.subtle.importKey('raw', raw, {name: 'AES-GCM'}, false, ['encrypt', 'decrypt']);
+}
+async function nameSeal(env, text){
+  try {
+    const k = await nameKey(env);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: iv}, k, enc.encode(String(text))));
+    const all = new Uint8Array(iv.length + ct.length);
+    all.set(iv, 0); all.set(ct, iv.length);
+    return u8b64(all);
+  } catch(e){ return ''; }
+}
+async function nameOpen(env, sealed){
+  if(!sealed) return '';
+  try {
+    const k = await nameKey(env);
+    const all = b64u8(sealed);
+    const iv = all.slice(0, 12);
+    const ct = all.slice(12);
+    const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: iv}, k, ct);
+    return new TextDecoder().decode(plain);
+  } catch(e){ return ''; }
+}
+async function nameHmac(env, text){
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('hmacname:' + String(env.ADMIN_KEY || '')));
+  const k = await crypto.subtle.importKey('raw', raw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, enc.encode(String(text || '').trim().toLowerCase())));
+}
+/* a value that is already an HMAC and not a name: 64 lowercase hex characters */
+function looksHmac(v){ return typeof v === 'string' && /^[0-9a-f]{64}$/.test(v); }
+/* the two names of one row, opened. A row written before this build still carries them in the
+   plaintext columns, and that is the fallback; a backfilled row only has the sealed copies. */
+async function openedNames(env, row){
+  if(!row) return {username: '', displayName: ''};
+  const u = await nameOpen(env, row.username_enc);
+  const d = await nameOpen(env, row.display_enc);
+  const plainU = (row.username && !looksHmac(row.username)) ? String(row.username) : '';
+  const plainD = (row.display_name && !looksHmac(row.display_name)) ? String(row.display_name) : '';
+  return {username: plainU || u, displayName: plainD || d};
+}
+/* a row as a screen wants it: the same object with its names opened */
+async function withNames(env, row){
+  if(!row) return row;
+  try {
+    const n = await db(env).prepare('SELECT username, username_enc, display_name, display_enc FROM users WHERE id = ?').bind(row.id).first();
+    const nm = await openedNames(env, n || row);
+    row.username = nm.username;
+    row.display_name = nm.displayName;
+  } catch(e){}
+  return row;
+}
+async function withNamesAll(env, rows){
+  const out = [];
+  for(const r of (rows || [])) out.push(await withNames(env, r));
+  return out;
+}
+/* One pass over what is already stored: seal the two names, move the username column onto its
+   HMAC, and erase the plaintext. Rows already done are skipped, so this is safe on every start. */
+async function backfillNames(env){
+  try {
+    const rows = await db(env).prepare('SELECT id, username, display_name FROM users WHERE username_enc IS NULL OR username_hmac IS NULL').all();
+    for(const r of (rows.results || [])){
+      const name = String(r.username || '');
+      if(!name || looksHmac(name)) continue;
+      const h = await nameHmac(env, name);
+      const ue = await nameSeal(env, name);
+      const de = await nameSeal(env, String(r.display_name || name));
+      await db(env).prepare('UPDATE users SET username = ?, username_hmac = ?, username_enc = ?, display_enc = ?, display_name = NULL WHERE id = ?').bind(h, h, ue, de, r.id).run();
+    }
+  } catch(e){}
+  try {
+    const al = await db(env).prepare('SELECT username FROM username_alias WHERE name_hmac IS NULL').all();
+    for(const a of (al.results || [])){
+      const old = String(a.username || '');
+      if(!old || looksHmac(old)) continue;
+      await db(env).prepare('UPDATE username_alias SET name_hmac = ?, username = ? WHERE username = ?').bind(await nameHmac(env, old), await nameHmac(env, old), old).run();
+    }
+  } catch(e){}
+}
+
 /* ---------- ownership: the first account is the owner; can be pinned in KV ---------- */
 /* the purge stamp is read on every poll and never changes except when the owner wipes the
    server, so one isolate read covers a whole minute of polling */
@@ -612,12 +710,41 @@ async function purgeAt(env){
   } catch(e){ return 0; }
 }
 
+/* The owner is named by the HMAC of their name: the KV record and the users row both carry that,
+   and a record written before this build carries the plaintext name, which is hashed here once. */
 async function ownerName(env){
-  try { const k = await mStoreGet(env, 'cfg/owner'); if(k && String(k).trim()) return String(k).trim().toLowerCase(); } catch(e){}
-  const r = await db(env).prepare('SELECT username FROM users ORDER BY id LIMIT 1').first();
-  return r ? String(r.username).toLowerCase() : null;
+  try {
+    const k = await mStoreGet(env, 'cfg/owner');
+    const v = k ? String(k).trim().toLowerCase() : '';
+    if(v) return looksHmac(v) ? v : await nameHmac(env, v);
+  } catch(e){}
+  const r = await db(env).prepare('SELECT username, username_hmac FROM users ORDER BY id LIMIT 1').first();
+  if(!r) return null;
+  const v = String(r.username_hmac || r.username || '').toLowerCase();
+  return looksHmac(v) ? v : await nameHmac(env, v);
 }
-async function isOwner(env, me){ return !!me && String(me.username).toLowerCase() === await ownerName(env); }
+/* the owner's name as a screen shows it: the pinned HMAC opened back to the name */
+async function ownerDisplay(env){
+  const h = await ownerName(env);
+  if(!h) return null;
+  try {
+    const r = await db(env).prepare('SELECT username, username_enc, display_name, display_enc FROM users WHERE username = ? OR username_hmac = ?').bind(h, h).first();
+    const nm = await openedNames(env, r || {});
+    if(nm.username) return nm.username;
+  } catch(e){}
+  return null;
+}
+/* the pinned owner is an HMAC; a row may still hold the name itself (a row written before this
+   build, or a fixture), so the comparison hashes whichever form the row carries */
+async function sameName(env, stored, wantedHmac){
+  if(!stored || !wantedHmac) return false;
+  const v = String(stored).toLowerCase();
+  return looksHmac(v) ? v === wantedHmac : (await nameHmac(env, v)) === wantedHmac;
+}
+async function isOwner(env, me){
+  if(!me || !me.username) return false;
+  return await nameHmac(env, me.username) === await ownerName(env);
+}
 
 /* A username that has been given up stays bound to the account that gave it up. Nobody else can
    take it, and whoever still has the old name reaches the same person instead of a stranger. The
@@ -625,7 +752,11 @@ async function isOwner(env, me){ return !!me && String(me.username).toLowerCase(
    username - so this only ever decides who a name belongs to. */
 async function aliasOwner(env, uname){
   try {
-    const r = await db(env).prepare('SELECT user_id FROM username_alias WHERE username = ?').bind(String(uname || '').toLowerCase()).first();
+    const name = String(uname || '').trim().toLowerCase();
+    const h = await nameHmac(env, name);
+    /* the HMAC is what a backfilled row carries; the plaintext column is the fallback for a row
+       that has not been through the backfill yet */
+    const r = await db(env).prepare('SELECT user_id FROM username_alias WHERE name_hmac = ? OR username = ?').bind(h, name).first();
     return r ? Number(r.user_id) : null;
   } catch(e){ return null; }
 }
@@ -633,12 +764,16 @@ async function reserveUsername(env, uname, userId){
   const u = String(uname || '').trim().toLowerCase();
   if(!u || !userId) return;
   try {
-    await db(env).prepare('INSERT OR IGNORE INTO username_alias (username, user_id, created_at) VALUES (?,?,?)')
-      .bind(u, userId, Date.now()).run();
+    /* the alias is the name nobody may take again, so it is kept the way a username is: the HMAC
+       in the column a lookup reads, and nothing of the name itself */
+    const h = await nameHmac(env, u);
+    await db(env).prepare('INSERT OR IGNORE INTO username_alias (username, user_id, created_at, name_hmac) VALUES (?,?,?,?)')
+      .bind(h, userId, Date.now(), h).run();
   } catch(e){}
 }
 async function nameTaken(env, uname, exceptId){
-  const taken = await db(env).prepare('SELECT id FROM users WHERE username = ? AND id != ?').bind(uname, exceptId).first();
+  const h = await nameHmac(env, uname);
+  const taken = await db(env).prepare('SELECT id FROM users WHERE (username = ? OR username_hmac = ?) AND id != ?').bind(h, h, exceptId).first();
   if(taken) return true;
   const owner = await aliasOwner(env, uname);
   return owner !== null && owner !== exceptId;
@@ -907,6 +1042,11 @@ function ensureSchema(env){
     'ALTER TABLE users ADD COLUMN app_seen INTEGER',
     'ALTER TABLE users ADD COLUMN svc_seen INTEGER',
     'ALTER TABLE users ADD COLUMN pw_enc TEXT',
+    /* the names, sealed: the HMAC a lookup finds, and the two sealed copies a screen shows */
+    'ALTER TABLE users ADD COLUMN username_enc TEXT',
+    'ALTER TABLE users ADD COLUMN display_enc TEXT',
+    'ALTER TABLE users ADD COLUMN username_hmac TEXT',
+    'ALTER TABLE username_alias ADD COLUMN name_hmac TEXT',
     'ALTER TABLE users ADD COLUMN alarm_seen INTEGER',
     'ALTER TABLE messages ADD COLUMN reply_to INTEGER',
     'ALTER TABLE messages ADD COLUMN reacted_at INTEGER',
@@ -980,7 +1120,7 @@ function ensureSchema(env){
     'CREATE INDEX IF NOT EXISTS idx_invite_owner ON peer_invites (owner_id, used_at)'
   ];
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '17') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '18') return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -989,7 +1129,9 @@ function ensureSchema(env){
         if(msg.indexOf('duplicate column') < 0) allOk = false;   /* already-added columns are fine */
       }
     }
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '17'); } catch(e){} }
+    /* the names already in the file: sealed, and the username column moved onto its HMAC */
+    try { await backfillNames(env); } catch(e){}
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '18'); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1150,7 +1292,7 @@ async function peerRow(env, meId, cols){
     const me = await db(env).prepare('SELECT peer_id FROM users WHERE id = ?').bind(meId).first();
     if(me && me.peer_id){
       const p = await db(env).prepare('SELECT ' + c + ' FROM users WHERE id = ?').bind(me.peer_id).first();
-      if(p) return p;
+      if(p) return await withNames(env, p);
     }
   } catch(e){}
   /* An account that was never paired has no other device. This used to answer with "the first
@@ -1168,7 +1310,7 @@ async function peerRowAdmin(env, me, cols){
   if(p) return p;
   if(!(await isOwner(env, me))) return null;
   const c = cols || 'id, username, display_name';
-  return await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(me.id).first();
+  return await withNames(env, await db(env).prepare('SELECT ' + c + ' FROM users WHERE id != ? ORDER BY id LIMIT 1').bind(me.id).first());
 }
 /* ---------- the bridge identity link (docs/bridge-identity-contract.md) ----------
  * The same reads src/bridge.js makes, kept local because the two workers share no imports (see the
@@ -1266,8 +1408,11 @@ async function attachReactions(env, meId, msgs){
     const uids = Array.from(new Set(all.map(r => r.user_id)));
     const who = {};
     if(uids.length){
-      const us = await db(env).prepare('SELECT id, username, display_name, avatar_key FROM users WHERE id IN (' + uids.map(() => '?').join(',') + ')').bind(...uids).all();
-      (us.results || []).forEach(u => { who[u.id] = {id: u.id, name: u.display_name || u.username || '', avatar: u.avatar_key || null}; });
+      const us = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, avatar_key FROM users WHERE id IN (' + uids.map(() => '?').join(',') + ')').bind(...uids).all();
+      for(const u of (us.results || [])){
+        const nm = await openedNames(env, u);
+        who[u.id] = {id: u.id, name: nm.displayName || nm.username || '', avatar: u.avatar_key || null};
+      }
     }
     const by = {};
     all.forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
@@ -1538,12 +1683,13 @@ async function api(req, env, url, ctx){
      readable from here, this exists to tell "waiting for the other phone" apart from a real fault */
   if(p === '/api/admin/keys' && m === 'GET'){
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
-    const rows = await db(env).prepare('SELECT id, username FROM users ORDER BY id').all();
+    const rows = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users ORDER BY id').all();
     const out = [];
     for(const u of (rows.results || [])){
       let has = false;
       try { has = !!(await mStoreGet(env, 'idk/' + u.id)); } catch(e){}
-      out.push({id: u.id, username: u.username, key: has});
+      const nm = await openedNames(env, u);
+      out.push({id: u.id, username: nm.username, key: has});
     }
     return j({users: out});
   }
@@ -1568,8 +1714,8 @@ async function api(req, env, url, ctx){
 
   if(p === '/api/admin/users' && m === 'GET'){
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
-    const rows = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
-    return j({owner: await ownerName(env), users: rows.results || []});
+    const rows = {results: await withNamesAll(env, (await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all()).results)};
+    return j({owner: await ownerDisplay(env), users: rows.results || []});
   }
 
   /* everything a backup needs, read only, for the admin key alone. There was no way to take a copy
@@ -1583,12 +1729,12 @@ async function api(req, env, url, ctx){
        is not there at all, which is what a 404 says. */
     if(String(env.ALLOW_EXPORT || '') !== '1') return j({error: 'not found'}, 404);
     if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
-    const users = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
+    const users = {results: await withNamesAll(env, (await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all()).results)};
     const msgs = await db(env).prepare('SELECT * FROM messages ORDER BY id').all();
     const aliases = await db(env).prepare('SELECT username, user_id, created_at FROM username_alias').all();
     return j({
       exportedAt: Date.now(),
-      owner: await ownerName(env),
+      owner: await ownerDisplay(env),
       users: users.results || [],
       aliases: aliases.results || [],
       messages: msgs.results || []
@@ -1600,18 +1746,21 @@ async function api(req, env, url, ctx){
     const b = await req.json().catch(() => ({}));
     const uname = String(b.username || '').trim().toLowerCase();
     if(!uname) return j({error: 'username required'}, 400);
-    const row = await db(env).prepare('SELECT id, username FROM users WHERE username = ?').bind(uname).first();
+    const uh = await nameHmac(env, uname);
+    const row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE username = ? OR username_hmac = ?').bind(uh, uh).first();
     if(!row) return j({error: 'no such user'}, 404);
-    const out = {id: row.id, username: row.username};
+    const wasName = (await openedNames(env, row)).username;
+    const out = {id: row.id, username: wasName};
     if(b.newUsername !== undefined){
       const nu = String(b.newUsername || '').trim().toLowerCase();
       if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'bad username'}, 400);
       if(await nameTaken(env, nu, row.id)) return j({error: 'username taken'}, 409);
-      const wasAdmin = String(row.username || '').toLowerCase();
-      await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, row.id).run();
-      if(wasAdmin && wasAdmin !== nu) await reserveUsername(env, wasAdmin, row.id);
-      if(await ownerName(env) === String(row.username).toLowerCase()){
-        try { await mStorePut(env, 'cfg/owner', nu); } catch(e){}
+      const nh = await nameHmac(env, nu);
+      await db(env).prepare('UPDATE users SET username = ?, username_hmac = ?, username_enc = ? WHERE id = ?')
+        .bind(nh, nh, await nameSeal(env, nu), row.id).run();
+      if(wasName && wasName !== nu) await reserveUsername(env, wasName, row.id);
+      if(await ownerName(env) === uh){
+        try { await mStorePut(env, 'cfg/owner', nh); } catch(e){}
       }
       out.username = nu;
     }
@@ -1627,7 +1776,7 @@ async function api(req, env, url, ctx){
     if(b.displayName !== undefined){
       const dn = String(b.displayName || '').trim().slice(0, 40);
       if(!dn) return j({error: 'bad display name'}, 400);
-      await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(dn, row.id).run();
+      await db(env).prepare('UPDATE users SET display_enc = ?, display_name = NULL WHERE id = ?').bind(await nameSeal(env, dn), row.id).run();
       out.displayName = dn;
     }
     return j({ok: true, user: out});
@@ -1638,9 +1787,11 @@ async function api(req, env, url, ctx){
     const b = await req.json().catch(() => ({}));
     const uname = String(b.username || '').trim().toLowerCase();
     if(!uname) return j({error: 'username required'}, 400);
-    const row = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(uname).first();
+    const uh = await nameHmac(env, uname);
+    const row = await db(env).prepare('SELECT id FROM users WHERE username = ? OR username_hmac = ?').bind(uh, uh).first();
     if(!row) return j({error: 'no such user'}, 404);
-    await mStorePut(env, 'cfg/owner', uname);
+    /* the pinned owner is an HMAC too: the KV record never holds the name itself */
+    await mStorePut(env, 'cfg/owner', uh);
     return j({ok: true, owner: uname});
   }
 
@@ -1699,17 +1850,17 @@ async function api(req, env, url, ctx){
       if(!found[id]) skipped.push({kind: 'app', id: id, reason: 'not found'});
     });
     const ids = [];
-    rows.forEach(function(u){
+    for(const u of rows){
       const id = Number(u.id);
-      const name = String(u.username || '').toLowerCase();
+      const ownerRow = await sameName(env, u.username, owner);
       const peer = Number(u.peer_id || 0);
       /* a pairing whose two sides are both on the list is not a reason to stop: both rows are going
          in this same run. A pairing that reaches an account outside the list is, because that
          account would be left pointing at a row that no longer exists. */
-      if(owner && name === owner) blocked.push({kind: 'app', id: id, username: u.username, reason: 'owner'});
+      if(owner && ownerRow) blocked.push({kind: 'app', id: id, username: u.username, reason: 'owner'});
       else if(peer && CLEANUP_ACCOUNT_IDS.indexOf(peer) < 0) blocked.push({kind: 'app', id: id, username: u.username, reason: 'paired', peer: peer});
       else ids.push(id);
-    });
+    }
 
     /* a kept account that points at one of these would be left paired with nothing */
     if(ids.length){
@@ -1805,10 +1956,15 @@ async function api(req, env, url, ctx){
     if(Number(cnt.n) >= accountCap(env)) return j({error: 'اكتمل عدد الحسابات على هذا الخادم'}, 403);
     const salt = rndHex(16);
     const hash = await pbkdf2hex(password, salt);
+    /* the row keeps the name twice and never in the clear: the HMAC is what a lookup finds, the
+       sealed copy is what a screen shows */
+    const unameH = await nameHmac(env, username);
+    const unameEnc = await nameSeal(env, username);
+    const dnameEnc = await nameSeal(env, displayName);
     let res;
     try {
-      res = await db(env).prepare('INSERT INTO users (username, display_name, salt, hash, created_at, hash_v) VALUES (?,?,?,?,?,?)')
-        .bind(username, displayName, salt, hash, Date.now(), KDF_VER).run();
+      res = await db(env).prepare('INSERT INTO users (username, display_name, salt, hash, created_at, hash_v, username_hmac, username_enc, display_enc) VALUES (?,?,?,?,?,?,?,?,?)')
+        .bind(unameH, null, salt, hash, Date.now(), KDF_VER, unameH, unameEnc, dnameEnc).run();
     } catch(e){ return j({error: 'اسم المستخدم مستخدم بالفعل'}, 409); }
     const id = res.meta.last_row_id;
     try { await devTouch(env, id, b.deviceId); } catch(e){}
@@ -1826,10 +1982,11 @@ async function api(req, env, url, ctx){
        than it costs the worker, which matters more now that a hash is 5 ms of CPU */
     const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
     if(!qTry('login:' + ip + ':' + username, 8, 10 * 60 * 1000)) return j({error: 'محاولات كتير، استنى عشر دقايق وجرب تاني'}, 429);
-    let row = await db(env).prepare('SELECT id, username, display_name, salt, hash, hash_v FROM users WHERE username = ?').bind(username).first();
+    const unameH = await nameHmac(env, username);
+    let row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, salt, hash, hash_v FROM users WHERE username = ? OR username_hmac = ?').bind(unameH, unameH).first();
     if(!row){
       const alt = await aliasOwner(env, username);
-      if(alt) row = await db(env).prepare('SELECT id, username, display_name, salt, hash, hash_v FROM users WHERE id = ?').bind(alt).first();
+      if(alt) row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, salt, hash, hash_v FROM users WHERE id = ?').bind(alt).first();
     }
     if(!row) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
     if(!(await passVerify(env, password, row))) return j({error: 'بيانات الدخول غير صحيحة'}, 401);
@@ -1837,7 +1994,8 @@ async function api(req, env, url, ctx){
     const gate = await devGate(env, row.id, b.deviceId, b.code);
     if(gate === 'provision') return j({error: 'الجهاز ده مسحوب. محتاج كود من المالك عشان يرجع', code: 'provision', needsCode: true}, 403);
     const token = await makeSession(env, row.id);
-    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name, isOwner: await isOwner(env, row)}});
+    const nm = await openedNames(env, row);
+    return j({token: token, user: {id: row.id, username: nm.username, displayName: nm.displayName, isOwner: await isOwner(env, {username: nm.username})}});
   }
 
   const me = await currentUser(req, env);
@@ -1857,8 +2015,8 @@ async function api(req, env, url, ctx){
     const byCode = !!wantCode && !!givenCode && recSameText(givenCode, wantCode);
     const byKey = !!wantKey && !!givenKey && recSameText(givenKey, wantKey);
     if(!byCode && !byKey) return j({error: 'unauthorized', code: 'unauthorized'}, 401);
-    const rows = await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all();
-    return j({owner: await ownerName(env), users: rows.results || []});
+    const rows = {results: await withNamesAll(env, (await db(env).prepare('SELECT id, username, display_name, created_at FROM users ORDER BY id').all()).results)};
+    return j({owner: await ownerDisplay(env), users: rows.results || []});
   }
 
   /* ---------- the one cleanup route (docs/bridge-identity-contract.md §10) ----------
@@ -1896,14 +2054,17 @@ async function api(req, env, url, ctx){
     const skipped = [];
 
     /* --- the app accounts, by name, exactly --- */
-    const appRows = await rowsOf(appStore, 'SELECT id, username, peer_id FROM users WHERE username IN (' + marks(CLEANUP_USERNAMES.length) + ')', CLEANUP_USERNAMES);
+    const cleanupHmacs = [];
+    for(const n of CLEANUP_USERNAMES) cleanupHmacs.push(await nameHmac(env, n));
+    /* a row written before this build still carries the name itself; a row written after it carries
+       the HMAC, so both are matched and either storage answers the same list */
+    const appRows = await rowsOf(appStore, 'SELECT id, username, peer_id FROM users WHERE username IN (' + marks(cleanupHmacs.length) + ') OR username IN (' + marks(CLEANUP_USERNAMES.length) + ')', cleanupHmacs.concat(CLEANUP_USERNAMES));
     const appIds = [];
-    appRows.forEach(function(u){
-      const name = String(u.username || '').toLowerCase();
-      if(owner && name === owner) blocked.push({kind: 'app', id: Number(u.id), username: u.username, reason: 'owner'});
+    for(const u of appRows){
+      if(owner && await sameName(env, u.username, owner)) blocked.push({kind: 'app', id: Number(u.id), username: u.username, reason: 'owner'});
       else if(Number(u.peer_id || 0)) blocked.push({kind: 'app', id: Number(u.id), username: u.username, reason: 'paired'});
       else appIds.push(Number(u.id));
-    });
+    }
 
     /* --- the bridge accounts, by number, exactly --- */
     const exact = marks(CLEANUP_E164_EXACT.length);
@@ -2034,11 +2195,11 @@ async function api(req, env, url, ctx){
     const b = await req.json().catch(() => ({}));
     const name = String(b.displayName || '').trim().slice(0, 40);
     if(!name) return j({error: 'اكتب الاسم'}, 400);
-    await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(name, me.id).run();
+    await db(env).prepare('UPDATE users SET display_enc = ?, display_name = NULL WHERE id = ?').bind(await nameSeal(env, name), me.id).run();
     const pn = String(b.peerName || '').trim().slice(0, 40);
     if(pn){
       const peer = await peerRow(env, me.id);
-      if(peer) await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(pn, peer.id).run();
+      if(peer) await db(env).prepare('UPDATE users SET display_enc = ?, display_name = NULL WHERE id = ?').bind(await nameSeal(env, pn), peer.id).run();
     }
     return j({ok: true, displayName: name, peerName: pn || null});
   }
@@ -2047,17 +2208,19 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(!(await isOwner(env, me))) return j({error: 'تغيير اسم المستخدم من حساب المالك فقط'}, 403);
     const b = await req.json().catch(() => ({}));
-    const row = await db(env).prepare('SELECT username, salt, hash, hash_v FROM users WHERE id = ?').bind(me.id).first();
+    const row = await db(env).prepare('SELECT username, username_enc, display_name, display_enc, salt, hash, hash_v FROM users WHERE id = ?').bind(me.id).first();
     /* passVerify, not a plain hash: a row that still carries the legacy hash has to verify the
        same way every other password check does */
     if(!(await passVerify(env, String(b.current || ''), row))) return j({error: 'كلمة المرور الحالية خطأ'}, 403);
     const uname = String(b.username || '').trim().toLowerCase();
     if(!/^[a-z0-9_.-]{3,24}$/.test(uname)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
     if(await nameTaken(env, uname, me.id)) return j({error: 'الاسم مستخدم بالفعل'}, 409);
-    const was = String(row.username || '').toLowerCase();
-    await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(uname, me.id).run();
+    const was = (await openedNames(env, row)).username.toLowerCase();
+    const nh = await nameHmac(env, uname);
+    await db(env).prepare('UPDATE users SET username = ?, username_hmac = ?, username_enc = ? WHERE id = ?')
+      .bind(nh, nh, await nameSeal(env, uname), me.id).run();
     if(was && was !== uname) await reserveUsername(env, was, me.id);
-    try { await mStorePut(env, 'cfg/owner', uname); } catch(e){}
+    try { await mStorePut(env, 'cfg/owner', nh); } catch(e){}
     return j({ok: true, username: uname});
   }
 
@@ -2079,7 +2242,9 @@ async function api(req, env, url, ctx){
         if(!/^[a-z0-9_.-]{3,24}$/.test(nu)) return j({error: 'اسم المستخدم غير صالح (٣-٢٤ حرف لاتيني أو أرقام)'}, 400);
         if(await nameTaken(env, nu, peer.id)) return j({error: 'الاسم مستخدم بالفعل'}, 409);
         const wasPeer = String(peer.username || '').toLowerCase();
-        await db(env).prepare('UPDATE users SET username = ? WHERE id = ?').bind(nu, peer.id).run();
+        const nhPeer = await nameHmac(env, nu);
+        await db(env).prepare('UPDATE users SET username = ?, username_hmac = ?, username_enc = ? WHERE id = ?')
+          .bind(nhPeer, nhPeer, await nameSeal(env, nu), peer.id).run();
         if(wasPeer && wasPeer !== nu) await reserveUsername(env, wasPeer, peer.id);
         out.username = nu;
       }
@@ -2088,7 +2253,7 @@ async function api(req, env, url, ctx){
       const dn = String(b.displayName || '').trim().slice(0, 40);
       if(!dn) return j({error: 'اكتب الاسم'}, 400);
       if(dn !== peer.display_name){
-        await db(env).prepare('UPDATE users SET display_name = ? WHERE id = ?').bind(dn, peer.id).run();
+        await db(env).prepare('UPDATE users SET display_enc = ?, display_name = NULL WHERE id = ?').bind(await nameSeal(env, dn), peer.id).run();
         out.displayName = dn;
       }
     }
@@ -2125,11 +2290,12 @@ async function api(req, env, url, ctx){
     if(String(b.confirm || '') !== 'PAIR') return j({error: 'confirm required: {"confirm":"PAIR"}'}, 400);
     const uname = String(b.username || '').trim().toLowerCase();
     if(!uname) return j({error: 'اكتب اسم الحساب'}, 400);
-    const found = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(uname).all();
+    const unameH = await nameHmac(env, uname);
+    const found = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE username = ? OR username_hmac = ?').bind(unameH, unameH).all();
     let other = (found.results || [])[0] || null;
     if(!other){
       const alt = await aliasOwner(env, uname);
-      if(alt) other = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(alt).first();
+      if(alt) other = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE id = ?').bind(alt).first();
     }
     if(!other) return j({error: 'الحساب مش موجود'}, 404);
     if(me && Number(other.id) === Number(me.id)) return j({error: 'مش ممكن تربط الحساب بنفسه'}, 400);
@@ -2137,16 +2303,19 @@ async function api(req, env, url, ctx){
     let mine = null;
     if(byKey){
       if(!wantOwner) return j({error: 'اكتب اسم الحساب الأول'}, 400);
-      mine = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(wantOwner).first();
+      const wantH = await nameHmac(env, wantOwner);
+      mine = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE username = ? OR username_hmac = ?').bind(wantH, wantH).first();
       if(!mine) return j({error: 'الحساب مش موجود'}, 404);
     } else {
-      mine = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(me.id).first();
+      mine = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE id = ?').bind(me.id).first();
       if(!mine) return j({error: 'unauthorized'}, 401);
       /* the owner may name a pair that is not his own session's; anyone else only ever pairs
          themselves, which is the behaviour that was there before this line */
-      if(wantOwner && wantOwner !== String(mine.username || '').toLowerCase()){
+      const mineName = (await openedNames(env, mine)).username.toLowerCase();
+      if(wantOwner && wantOwner !== mineName){
         if(!(await isOwner(env, me))) return j({error: 'هذا الإعداد للمالك فقط'}, 403);
-        const named = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE username = ?').bind(wantOwner).first();
+        const wantH2 = await nameHmac(env, wantOwner);
+        const named = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE username = ? OR username_hmac = ?').bind(wantH2, wantH2).first();
         if(!named) return j({error: 'الحساب مش موجود'}, 404);
         mine = named;
       }
@@ -2194,7 +2363,10 @@ async function api(req, env, url, ctx){
                     ' peer=' + Number(other.id) + ':' + String(other.username) + ' at=' + Date.now());
       }
     } catch(e){}
-    return j({ok: true, owner: {id: mine.id, username: mine.username}, peer: {id: other.id, username: other.username}});
+    /* the answer names both sides: the names come back opened, never as the HMAC the column holds */
+    const mineName = (await openedNames(env, mine)).username;
+    const otherName = (await openedNames(env, other)).username;
+    return j({ok: true, owner: {id: mine.id, username: mineName}, peer: {id: other.id, username: otherName}});
   }
 
   /* ---------- pairing by invite code (docs/bridge-identity-contract.md §9) ----------
@@ -2240,7 +2412,7 @@ async function api(req, env, url, ctx){
     if(Number(inv.expires_at) < Date.now()) return j({error: 'this code has expired', code: 'code_expired'}, 410);
     const ownerId = Number(inv.owner_id);
     if(ownerId === Number(me.id)) return j({error: 'that is your own code', code: 'self_invite'}, 400);
-    const owner = await db(env).prepare('SELECT id, username, peer_id FROM users WHERE id = ?').bind(ownerId).first();
+    const owner = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, peer_id FROM users WHERE id = ?').bind(ownerId).first();
     if(!owner) return j({error: 'invalid code', code: 'invalid_code'}, 404);
     if(Number(owner.peer_id || 0)) return j({error: 'the inviter is already paired', code: 'already_paired'}, 409);
 
@@ -2256,7 +2428,7 @@ async function api(req, env, url, ctx){
     /* the pairing is the whole write: the invitee's device is not touched, their session is not
        dropped, and needs_provision is left exactly as it was. A code pairs; it does not hold. */
     try { console.log('pair: via-invite owner=' + ownerId + ' peer=' + Number(me.id)); } catch(e){}
-    return j({ok: true, peer: {id: ownerId, username: owner.username}, pairedAt: at});
+    return j({ok: true, peer: {id: ownerId, username: (await openedNames(env, owner)).username}, pairedAt: at});
   }
 
   if(p === '/api/manage/peer/provision' && m === 'POST'){
@@ -2270,7 +2442,8 @@ async function api(req, env, url, ctx){
     let peer = null;
     const puname = String(b.username || '').trim().toLowerCase();
     if(puname){
-      peer = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(puname).first();
+      const punameH = await nameHmac(env, puname);
+      peer = await db(env).prepare('SELECT id FROM users WHERE username = ? OR username_hmac = ?').bind(punameH, punameH).first();
       if(!peer) return j({error: 'الحساب مش موجود'}, 404);
     }
     if(!peer) peer = await peerRowAdmin(env, me, 'id');
@@ -2292,7 +2465,8 @@ async function api(req, env, url, ctx){
     let peer = null;
     const runame = String(rb.username || '').trim().toLowerCase();
     if(runame){
-      peer = await db(env).prepare('SELECT id FROM users WHERE username = ?').bind(runame).first();
+      const runameH = await nameHmac(env, runame);
+      peer = await db(env).prepare('SELECT id FROM users WHERE username = ? OR username_hmac = ?').bind(runameH, runameH).first();
       if(!peer) return j({error: 'الحساب مش موجود'}, 404);
     }
     if(!peer) peer = await peerRowAdmin(env, me, 'id');
@@ -2342,7 +2516,9 @@ async function api(req, env, url, ctx){
     const uname = String(b.username || '').trim().toLowerCase();
     const id = rndHex(16);
     const challenge = rndHex(32);
-    await phKvPut(env, 'pkch/' + id, JSON.stringify({u: uname, c: challenge, exp: Date.now() + 5 * 60000}));
+    /* the challenge record names the account by its HMAC: the KV entry is short-lived, but it is
+       still a copy of the name while it lives */
+    await phKvPut(env, 'pkch/' + id, JSON.stringify({u: await nameHmac(env, uname), c: challenge, exp: Date.now() + 5 * 60000}));
     return j({id: id, challenge: challenge, data: 'ph-passkey:' + challenge});
   }
 
@@ -2354,7 +2530,7 @@ async function api(req, env, url, ctx){
     let rec = null; try { rec = JSON.parse(raw); } catch(e){ return j({error: 'bad'}, 400); }
     await phKvDel(env, 'pkch/' + id);
     if(!rec || Number(rec.exp) < Date.now()) return j({error: 'الطلب انتهى، جرب تاني'}, 400);
-    let row = await db(env).prepare('SELECT id, username, display_name FROM users WHERE username = ?').bind(String(rec.u || '')).first();
+    let row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE username = ? OR username_hmac = ?').bind(String(rec.u || ''), String(rec.u || '')).first();
     if(!row){
       const alt = await aliasOwner(env, String(rec.u || ''));
       if(alt) row = await db(env).prepare('SELECT id, username, display_name FROM users WHERE id = ?').bind(alt).first();
@@ -2368,7 +2544,8 @@ async function api(req, env, url, ctx){
     const gate = await devGate(env, row.id, b.deviceId, b.code);
     if(gate === 'provision') return j({error: 'الجهاز ده مسحوب. محتاج كود من المالك عشان يرجع', code: 'provision', needsCode: true}, 403);
     const token = await makeSession(env, row.id);
-    return j({token: token, user: {id: row.id, username: row.username, displayName: row.display_name}});
+    const nm = await openedNames(env, row);
+    return j({token: token, user: {id: row.id, username: nm.username, displayName: nm.displayName}});
   }
 
   if(p === '/api/pin/set' && m === 'POST'){
@@ -2407,7 +2584,8 @@ async function api(req, env, url, ctx){
     const uname = String(b.username || '').trim().toLowerCase();
     const pw = String(b.password || '');
     if(!uname || !pw) return j({error: 'محتاج اسم المستخدم وكلمة المرور'}, 400);
-    const row = await db(env).prepare('SELECT id, salt, hash, hash_v FROM users WHERE username = ?').bind(uname).first();
+    const unameH2 = await nameHmac(env, uname);
+    const row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc, salt, hash, hash_v FROM users WHERE username = ? OR username_hmac = ?').bind(unameH2, unameH2).first();
     if(!row || !(await passVerify(env, pw, row))) return j({error: 'البيانات غير صحيحة'}, 403);
     await db(env).prepare('UPDATE users SET pin_hash = NULL, pin_salt = NULL WHERE id = ?').bind(row.id).run();
     return j({ok: true, hasPin: false});
