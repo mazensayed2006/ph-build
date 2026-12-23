@@ -2359,9 +2359,9 @@ async function api(req, env, url, ctx){
       const alt = await aliasOwner(env, String(rec.u || ''));
       if(alt) row = await db(env).prepare('SELECT id, username, display_name FROM users WHERE id = ?').bind(alt).first();
     }
-    if(!row) return j({error: 'مفيش passkey على الحساب ده'}, 401);
+    if(!row) return j({error: 'مفيش مفتاح مرور على الحساب ده'}, 401);
     const pk = await db(env).prepare('SELECT spki FROM passkeys WHERE user_id = ?').bind(row.id).first();
-    if(!pk) return j({error: 'مفيش passkey على الحساب ده'}, 401);
+    if(!pk) return j({error: 'مفيش مفتاح مرور على الحساب ده'}, 401);
     const okSig = await pkVerify(pk.spki, b.signature, 'ph-passkey:' + rec.c);
     if(!okSig) return j({error: 'التوقيع مش مطابق'}, 403);
     await db(env).prepare('UPDATE passkeys SET last_used = ? WHERE user_id = ?').bind(Date.now(), row.id).run();

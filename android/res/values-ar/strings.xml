@@ -179,7 +179,7 @@
   <string name="native_dash_my_username">اسم المستخدم</string>
   <string name="native_dash_my_password">كلمة المرور</string>
   <string name="native_dash_value_change">تغيير</string>
-  <string name="native_dash_passkey_row">مفتاح المرور (passkey)</string>
+  <string name="native_dash_passkey_row">مفتاح المرور</string>
   <string name="native_dash_info_peer">مين الطرف التاني وآخر مرة السيرفر شافه.</string>
   <string name="native_dash_info_username">اللي بيدخل بيه الطرف التاني، وتغييره من هنا بيسري على الجهاز التاني.</string>
   <string name="native_dash_info_display">الاسم اللي انت شايفه للطرف التاني، مش اللي هو شايفه.</string>
