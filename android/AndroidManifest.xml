@@ -92,11 +92,11 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- OURS: the four screens that replace the page's own. Each one is started by its bridge
-             object from the health page (NativeHealth, NativeLogin, NativeProfile, NativeSettings),
-             so none of them is exported and none has an intent filter. They are declared here so
-             that a tap opens them: an undeclared activity is a button that does nothing, and the
-             only way to find out whether these screens hold up is to let him open them. -->
+        <!-- OURS: the screens that replace the page's own. The health screen is the app's launcher
+             and the only one exported; the rest are started from inside the app (NativeLogin,
+             NativeSettings, NativeOwnerDash, PinActivity), so they stay unexported. They are
+             declared here so that a tap opens them: an undeclared activity is a button that does
+             nothing, and the only way to find out whether these screens hold up is to open them. -->
         <!-- THE LAUNCHER. The app opens on this screen: it is the front door, the home every
              notification lands on, and the only thing on screen before the hidden entry. -->
         <activity android:name=".NativeHealthActivity"
