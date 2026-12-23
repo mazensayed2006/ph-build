@@ -39,6 +39,7 @@ package com.devicehealth.app
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -49,6 +50,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.addCallback
@@ -275,10 +277,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
    * The chat with nobody on the other end yet.
    *
    * Everything on it is native: the two pairing buttons open the same dialogs the dashboard opens,
-   * the composer is switched off rather than throwing an error when he taps it, and the menu at the
-   * top opens the app's own settings - which is where the dashboard lives - without a WebView
-   * anywhere on the way. That last part is the whole point: he reaches the dashboard from the chat
-   * screen, and nothing he taps lands back on the page.
+   * the composer is switched off rather than throwing an error when he taps it, the menu at the top
+   * opens the app's own settings, and one row under it - «الحساب», the same name the chat's settings
+   * use - opens the account screen, without a WebView anywhere on the way. That last part is the
+   * whole point: he reaches his account from the chat screen, and nothing he taps lands back on the
+   * page.
    */
   private fun showWaiting(peerState: String) {
     val container = FrameLayout(this)
@@ -306,6 +309,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     }
 
     page.addView(menuRow(textColor))
+
+    /* «الحساب», the same row the chat's settings carry and under the same name. The chat with
+       nobody on the other end is still the chat he opens, so the way into his account cannot depend
+       on a conversation existing - and it is one row, not a second dashboard button, and no page in
+       the path (his decision, 225459419). */
+    if (NativeDash.ENABLED) {
+      page.addView(accountRow(textColor, subColor, card, border), gap(6))
+    }
 
     page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
@@ -348,7 +359,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     return page
   }
 
-  /** The app's settings, which is where the dashboard lives: native, and no page in the path. */
+  /** The app's settings: native, and no page in the path. */
   private fun menuRow(textColor: Int): View {
     val head = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
@@ -368,6 +379,46 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     })
 
     return head
+  }
+
+  /**
+   * One row, «الحساب», drawn like the settings screen's rows: the small icon, the name, a chevron.
+   * It opens the account screen itself, and the screen closes itself when it is not the owner's.
+   */
+  private fun accountRow(textColor: Int, subColor: Int, card: Int, border: Int): View {
+    val row = LinearLayout(this).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPaddingRelative(dp(16), dp(12), dp(16), dp(12))
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(14).toFloat()
+        setColor(card)
+        setStroke(dp(1), border)
+      }
+      setOnClickListener { NativeOwnerDashActivity.open(this@ConversationHostActivity) }
+    }
+
+    row.addView(ImageView(this).apply {
+      setImageResource(R.drawable.symbol_person_circle_24)
+      setColorFilter(subColor)
+      layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) }
+    })
+
+    row.addView(TextView(this).apply {
+      setText(R.string.native_dash_title)
+      textSize = 15f
+      setTextColor(textColor)
+    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+    row.addView(TextView(this).apply {
+      text = "\u2039"
+      textSize = 20f
+      setTextColor(subColor)
+      setPaddingRelative(dp(8), 0, 0, 0)
+    })
+
+    return row
   }
 
   private fun button(label: Int, fill: Int, labelColor: Int, onClick: () -> Unit): Button {

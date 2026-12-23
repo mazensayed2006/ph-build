@@ -3,10 +3,10 @@
 The page has an owner dashboard of its own (`src/index.html` lines 412-490, `src/app.js` lines
 879-1180): four sections - my account, the other phone, recovery, the day's usage. His decision was
 that the app gets a screen for it: `NativeOwnerDashActivity`. It is called **«الحساب» / Account** on
-every row and as its own title, whoever is looking at it, and it opens from one place: a row in the
-chat's own conversation settings (the ⋮ on the conversation screen), native, with no page anywhere
-in the path. It used to sit in the app's settings screen; that row is gone, so the health screen has
-no way into it. The four sections are built by `NativeDashSections` into that
+every row and as its own title, whoever is looking at it, and it opens from the chat's own ⋮: a row
+in the conversation settings, and the same row on the empty chat that has nobody paired yet. Native,
+with no page anywhere in the path. It used to sit in the app's settings screen; that row is gone, so
+the health screen has no way into it. The four sections are built by `NativeDashSections` into that
 screen's one column, in his order: the avatar and its button, then **my account**, then **the other
 party**, then **recovery**, and **the day's usage** last. The shape is the picture he sent
 (224970043) and it is matched row for row: a small icon, the label, the value, a chevron, and - on
@@ -49,13 +49,17 @@ A fifth section - privacy and encryption - was dropped by his decision and is no
 appearance row is not here either, and it has no value: the settings screen's row describes the
 policy ("follows the system setting") and shows no result beside it.
 
-## The gate, in two places
+## The gate, in three places
 
 1. **The row.** `IndividualSettingsScreen` (the chat's conversation settings) draws one row,
    «الحساب», which calls `NativeOwnerDashActivity.open(context)` - the context walk lives there, and
    the switch is still `NativeDash.ENABLED`. The row is not gated by `isOwner`: the screen decides
    what an account may see once it is open, and the worker refuses the owner's routes to anyone
    else.
+1b. **The same row on the empty chat.** `ConversationHostActivity.waitingPage` draws that row too -
+   same name, same icon, same call - because the chat with nobody on the other end yet is still the
+   chat he opens, and the way into his account cannot depend on a conversation existing. It is one
+   row under the ⋮, not a second dashboard button, and it disappears with `NativeDash.ENABLED`.
 2. **The screen.** `NativeOwnerDashActivity` asks the same question when it opens and closes itself
    if the answer is no, so a row that somehow opened it still cannot show an empty page.
 
@@ -143,8 +147,10 @@ and stays whatever the switch says.
   and verify, the page's recovery words, and `startIfEnabled` for the settings row.
 * `java/com/devicehealth/app/NativeDashSections.java` - the four sections in his order, the gate,
   the rows, the forms and the sheets, and the one display-name form both screens open.
-* `java/com/devicehealth/app/NativeSettingsActivity.java` - the "owner dashboard" row, drawn only
-  for the owner.
+* `java/com/devicehealth/app/NativeSettingsActivity.java` - the app's settings, which no longer
+  carries a row into this screen: the way in is the chat's own ⋮, not the health page.
+* `java/com/devicehealth/app/ConversationHostActivity.kt` - the empty chat's one row, «الحساب»,
+  beside the ⋮; the same name, the same call, gone with `NativeDash.ENABLED`.
 * `java/com/devicehealth/app/NativeProfileActivity.java` - the account block, unchanged; its
   display-name row now opens the shared form.
 * `res/values/colors_native_dash.xml`, `res/values-night/colors_native_dash.xml` - the screen's
