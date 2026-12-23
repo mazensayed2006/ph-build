@@ -66,3 +66,16 @@ gradle :app:assembleRelease -Pabi=arm64-v8a
   القديم لسه بيعمل نفس الحاجة بالحرف.
 - المخرَج: `android/app/build/outputs/apk/release/app-release.apk` (arm64 بس، حوالي ٧٥ ميجا).
 - `google-services.json` متسجّل في الريبو، فـFirebase بيتبني من غير أي سر إضافي.
+
+## نفس الحاجة على أي جهاز تاني (Codespace جديد / لابتوب)
+
+التوقيع مبقالوش مسار ثابت: `android/app/build.gradle` بيقرا `PH_KEYSTORE` و`PH_KEYSTORE_PASSWORD`
+و`PH_KEY_ALIAS` من البيئة، فالسكربت اللي بيعمل كده موجود:
+
+```
+android/build-arm64.sh /path/to/phonehealth.jks /path/to/ks.pass2
+```
+
+بيتصدّر التلاتة من الملفين، ويشغّل `gradle :app:assembleRelease -Pabi=arm64-v8a`، ويطبع بصمة التوقيع
+في الآخر. على codespace جديد: نزّل `phonehealth.jks` من الـDrive بتاعك، وحط كلمة السر في ملف، ونادي
+السكربت. المفتاح يفضل **بره الريبو** في الحالتين.
