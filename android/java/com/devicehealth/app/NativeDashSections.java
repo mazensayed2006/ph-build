@@ -158,6 +158,17 @@ final class NativeDashSections {
             column.addView(actionRow(0, R.string.native_dash_signout_row, true,
                     new View.OnClickListener() {
                         public void onClick(View v) { askSignOut(); }
+                    }, 0), gap(10));
+
+            /* the last row of the account screen: what the app recorded when something went wrong.
+               It opens the same screen the bridge opens, so there is one place to read it from. */
+            column.addView(actionRow(0, R.string.errors_title, false,
+                    new View.OnClickListener() {
+                        public void onClick(View v) {
+                            try {
+                                host.startActivity(new android.content.Intent(host, ErrorsActivity.class));
+                            } catch (Throwable t) {}
+                        }
                     }, 0), gap(24));
             return;
         }

@@ -99,11 +99,15 @@ final class ErrorUpload {
                 continue;
             }
             /* "MM-dd HH:mm:ss  where  Type: message" - the shape ErrorLog.record writes */
-            String[] parts = line.split("\\s{2,}", 3);
+            String[] parts = line.split("\\s{2,}", 4);
             current = new Entry();
             current.message = "";
-            if (parts.length >= 3) {
-                String head = parts[2];
+            current.ts = epoch(line);
+            /* the line now starts with the epoch in brackets, so the readable date is part one and
+               the place is part two; without the bracket it is the older shape, date then place */
+            int headAt = line.startsWith("[") ? 2 : 1;
+            if (parts.length > headAt) {
+                String head = parts[headAt];
                 int colon = head.indexOf(": ");
                 if (colon > 0) {
                     current.type = head.substring(0, colon).trim();
@@ -124,6 +128,18 @@ final class ErrorUpload {
         String type = "?";
         String message = "";
         List<String> frames = new ArrayList<>();
+    }
+
+    /** The epoch millis ErrorLog writes first, or 0 when the line does not carry one. */
+    private static long epoch(String line) {
+        if (line == null || !line.startsWith("[")) return 0L;
+        int end = line.indexOf(']');
+        if (end < 2) return 0L;
+        try {
+            return Long.parseLong(line.substring(1, end).trim());
+        } catch (Throwable t) {
+            return 0L;
+        }
     }
 
     private static boolean due(Context c) {

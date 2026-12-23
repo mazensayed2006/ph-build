@@ -43,7 +43,8 @@ final class ErrorLog {
     static synchronized void record(Context c, String where, Throwable t) {
         if (c == null) return;
         StringBuilder b = new StringBuilder();
-        b.append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()))
+        b.append("[").append(System.currentTimeMillis()).append("] ")
+                .append(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()))
                 .append("  ").append(where == null ? "?" : where)
                 .append("  ").append(t == null ? "no exception" : t.getClass().getName() + ": " + t.getMessage());
         if (t != null) {
@@ -62,7 +63,8 @@ final class ErrorLog {
     /** A line with no exception - a step worth knowing about. */
     static synchronized void note(Context c, String line) {
         if (c == null) return;
-        append(c, redact(new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()) + "  " + line));
+        append(c, redact("[" + System.currentTimeMillis() + "] "
+                + new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()) + "  " + line));
     }
 
     /** The whole log, oldest first. "" when nothing has been written. */
