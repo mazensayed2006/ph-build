@@ -1,9 +1,12 @@
-# The owner dashboard, a screen of its own
+# The account screen («الحساب»), a screen of its own
 
 The page has an owner dashboard of its own (`src/index.html` lines 412-490, `src/app.js` lines
 879-1180): four sections - my account, the other phone, recovery, the day's usage. His decision was
-that the app gets a screen for it: `NativeOwnerDashActivity`, opened from a row in the settings
-screen that exists only for the owner. The four sections are built by `NativeDashSections` into that
+that the app gets a screen for it: `NativeOwnerDashActivity`. It is called **«الحساب» / Account** on
+every row and as its own title, whoever is looking at it, and it opens from one place: a row in the
+chat's own conversation settings (the ⋮ on the conversation screen), native, with no page anywhere
+in the path. It used to sit in the app's settings screen; that row is gone, so the health screen has
+no way into it. The four sections are built by `NativeDashSections` into that
 screen's one column, in his order: the avatar and its button, then **my account**, then **the other
 party**, then **recovery**, and **the day's usage** last. The shape is the picture he sent
 (224970043) and it is matched row for row: a small icon, the label, the value, a chevron, and - on
@@ -34,10 +37,11 @@ policy ("follows the system setting") and shows no result beside it.
 
 ## The gate, in two places
 
-1. **The row.** `NativeSettingsActivity` asks `GET api/me` off the UI thread when it opens and draws
-   the "owner dashboard" row only when `user.isOwner` is true. No answer (offline, no session)
-   leaves the row hidden: a row that opens a screen which then closes itself is worse than a row
-   that was never drawn.
+1. **The row.** `IndividualSettingsScreen` (the chat's conversation settings) draws one row,
+   «الحساب», which calls `NativeOwnerDashActivity.open(context)` - the context walk lives there, and
+   the switch is still `NativeDash.ENABLED`. The row is not gated by `isOwner`: the screen decides
+   what an account may see once it is open, and the worker refuses the owner's routes to anyone
+   else.
 2. **The screen.** `NativeOwnerDashActivity` asks the same question when it opens and closes itself
    if the answer is no, so a row that somehow opened it still cannot show an empty page.
 

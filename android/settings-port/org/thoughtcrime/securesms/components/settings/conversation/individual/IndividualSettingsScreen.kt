@@ -30,6 +30,7 @@ import org.signal.core.ui.compose.Dividers
 import org.signal.core.ui.compose.Previews
 import org.signal.core.ui.compose.Rows
 import org.signal.core.ui.compose.Texts
+import com.devicehealth.app.NativeOwnerDashActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.badges.BadgeImageView
 import org.thoughtcrime.securesms.components.settings.app.subscription.BadgeImageSize
@@ -120,6 +121,16 @@ fun IndividualSettingsScreen(
     }
 
     item { Dividers.Default() }
+
+    /* the app's own account screen, native, one tap from the chat's settings - the only place it
+       opens from (his decision) */
+    item {
+      Rows.TextRow(
+        text = stringResource(R.string.native_dash_title),
+        icon = painterResource(R.drawable.symbol_person_circle_24),
+        onClick = { NativeOwnerDashActivity.open(context) }
+      )
+    }
 
     callLogSection(state.calls)
 

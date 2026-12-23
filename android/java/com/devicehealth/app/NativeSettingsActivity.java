@@ -19,7 +19,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.json.JSONObject;
 
 import java.util.Locale;
 
@@ -44,8 +43,6 @@ public class NativeSettingsActivity extends Activity {
     private TextView languageValue;
     private TextView serviceValue;
     private TextView pinValue;
-    private LinearLayout ownerRow;
-    private LinearLayout pairRow;
     private LinearLayout fixBox;
     private TextView fixTitle;
     private TextView fixWhy;
@@ -165,27 +162,8 @@ public class NativeSettingsActivity extends Activity {
         });
         card.addView(pinRow, rowGap(0));
 
-        /* the owner's dashboard. The row is not drawn until /api/me says user.isOwner, so the other
-           account's settings screen is the screen it always was - and the screen itself asks the
-           same question again when it opens. */
-        ownerRow = valueRow(getString(R.string.native_settings_owner),
-                getString(R.string.native_settings_owner_sub), new TextView(this));
-        ownerRow.setVisibility(View.GONE);
-        ownerRow.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { NativeDash.startIfEnabled(NativeSettingsActivity.this); }
-        });
-        card.addView(ownerRow, rowGap(0));
-
-        /* the invited side: the same screen, under the name that fits an account that is not the
-           owner. One of the two rows is drawn, never both - and the screen itself decides what an
-           account may see once it is open (225083161). */
-        pairRow = valueRow(getString(R.string.native_settings_pair),
-                getString(R.string.native_settings_pair_sub), new TextView(this));
-        pairRow.setVisibility(View.GONE);
-        pairRow.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { NativeDash.startIfEnabled(NativeSettingsActivity.this); }
-        });
-        card.addView(pairRow, rowGap(0));
+        /* The account screen has no row here any more (his decision): it opens from the chat's own
+           settings, and the health screen has no way into it. */
 
         /* the row that only appears when the monitoring service needs something */
         fixBox = new LinearLayout(this);
@@ -255,7 +233,6 @@ public class NativeSettingsActivity extends Activity {
         languageValue.setText(deviceLanguage());
         paintService();
         paintPin();
-        paintOwnerRow();
     }
 
     /* ---------- the pieces ---------- */
@@ -375,32 +352,6 @@ public class NativeSettingsActivity extends Activity {
             autoSwitch.setChecked(!on);
             toast(R.string.native_settings_store_failed);
         }
-    }
-
-    /* ---------- the owner's row ---------- */
-
-    /* One question, off the UI thread: the worker's answer decides whether the row exists. No
-       answer (offline, no session) leaves it hidden - a row that opens a screen which then closes
-       itself is worse than a row that was never drawn. */
-    private void paintOwnerRow() {
-        if (ownerRow == null) return;
-        final String token = NativeProfile.token(this);
-        if (token.length() == 0) return;
-        new Thread(new Runnable() {
-            public void run() {
-                final NativeProfile.Result r = NativeProfile.me(token);
-                runOnUiThread(new Runnable() {
-                    public void run() {
-                        if (ownerRow == null) return;
-                        JSONObject user = r == null || r.json == null ? null : r.json.optJSONObject("user");
-                        boolean owner = r != null && r.kind == NativeProfile.OK
-                                && user != null && user.optBoolean("isOwner");
-                        ownerRow.setVisibility(owner ? View.VISIBLE : View.GONE);
-                        if (pairRow != null) pairRow.setVisibility(owner ? View.GONE : View.VISIBLE);
-                    }
-                });
-            }
-        }).start();
     }
 
     /* ---------- the lock row ---------- */

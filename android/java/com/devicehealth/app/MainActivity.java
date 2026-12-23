@@ -1340,8 +1340,9 @@ public class MainActivity extends Activity {
         /* The sheet's "linked account" row, and the page's "manage account" row, which still calls
            this method on a page built before openNativeProfile existed (src/app.js openManage:
            `b.openNativeAccount()`). NativeAccountActivity is retired, so this opens the screen that
-           replaced it - NativeProfileActivity, which carries the same rows and the owner dashboard -
-           instead of a screen nothing declares any more. */
+           replaced it - NativeProfileActivity, the account block - instead of a screen nothing
+           declares any more. The account screen of its own (the four sections) is not here: it
+           opens from the chat's settings. */
         @JavascriptInterface
         public void openNativeAccount() {
             try {

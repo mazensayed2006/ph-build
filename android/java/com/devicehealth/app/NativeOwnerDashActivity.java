@@ -1,6 +1,8 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
@@ -40,6 +42,24 @@ public class NativeOwnerDashActivity extends Activity {
 
     /* the gallery's picker, answered in onActivityResult by NativePicture */
     private static final int REQ_PICK = 1202;
+
+    /* The one way in: a row in the chat's own conversation settings, which is a Compose list and
+       holds a Context, not an Activity. Same switch (NativeDash.ENABLED), same screen. */
+    public static boolean open(Context from) {
+        Activity activity = activityOf(from);
+        return activity != null && NativeDash.startIfEnabled(activity);
+    }
+
+    /* the standard walk up the wrappers; a context that is not one answers null rather than
+       throwing on the way to a screen */
+    private static Activity activityOf(Context from) {
+        Context c = from;
+        while (c instanceof ContextWrapper) {
+            if (c instanceof Activity) return (Activity) c;
+            c = ((ContextWrapper) c).getBaseContext();
+        }
+        return null;
+    }
 
     private String token = "";
     private LinearLayout column;
@@ -199,12 +219,9 @@ public class NativeOwnerDashActivity extends Activity {
         if (r.kind == NativeProfile.FAILED) { showError(r.message); return; }
         JSONObject me = r.json == null ? null : r.json.optJSONObject("user");
         if (me == null) { showError(getString(R.string.native_profile_network)); return; }
-        /* An account that is not the owner has one thing on this screen: the invite code that pairs
-           it. The owner rows are never built for it - NativeDashSections decides from this same
-           answer - so the screen is not closed on it any more (225083161). */
-        if (!me.optBoolean("isOwner") && title != null) {
-            title.setText(R.string.native_inv_pairing);
-        }
+        /* One name for both sides: the screen is the account, whoever is looking at it. An account
+           that is not the owner gets the pairing rows instead of the owner's four sections, and
+           NativeDashSections decides that from this same answer (225083161). */
         errView.setVisibility(View.GONE);
 
         final String name = me.optString("displayName", "");

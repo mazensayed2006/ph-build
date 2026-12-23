@@ -25,6 +25,4 @@
     <string name="native_inv_err_self">ده الكود بتاعك إنت</string>
     <string name="native_inv_err_owner">الدعوة للمالك بس</string>
     <string name="native_inv_unavailable">الدعوة مش متاحة دلوقتي</string>
-    <string name="native_settings_pair">ربط الجهاز</string>
-    <string name="native_settings_pair_sub">كود الدعوة وحسابك</string>
 </resources>

@@ -25,6 +25,4 @@
     <string name="native_inv_err_self">That is your own code</string>
     <string name="native_inv_err_owner">Only the owner can invite</string>
     <string name="native_inv_unavailable">Invites are not available yet</string>
-    <string name="native_settings_pair">Pairing</string>
-    <string name="native_settings_pair_sub">The invite code and your account</string>
 </resources>
