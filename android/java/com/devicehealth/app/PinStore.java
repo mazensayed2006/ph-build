@@ -19,9 +19,8 @@ import javax.crypto.spec.PBEKeySpec;
    parameters, so a PIN set on either side produces the same record: what changes is where the record
    lives. Native code cannot read the WebView's localStorage without a loaded page for that origin,
    which is exactly what is missing when the phone is offline, so the native copy lives in the same
-   SharedPreferences file the rest of the native side uses ("ph"). PinWebMirror copies it across to
-   the WebView's localStorage whenever a page is loaded, so the two stay in step; see
-   android/docs/native-pin.md for the consequence of that split. */
+   SharedPreferences file the rest of the native side uses ("ph"), and it is the only copy the app
+   reads or writes. */
 final class PinStore {
 
     static final String PREFS = "ph";

@@ -100,13 +100,6 @@ public class PinActivity extends Activity {
             return;
         }
         if (web == null) return;
-        /* nothing on this phone yet: the page may hold the record from a web unlock, and that is the
-           same record - read it before deciding the app has no lock */
-        PinWebMirror.pull(web, a, new PinWebMirror.Done() {
-            public void onRecord(String json) {
-                open(a, web);
-            }
-        });
     }
 
     /* The hidden door asks for the same PIN and ends somewhere else: the native conversation, not the
@@ -124,17 +117,7 @@ public class PinActivity extends Activity {
             openForChat(a, web);
             return;
         }
-        if (web == null) {
-            openForChat(a, null);
-            return;
-        }
-        /* the record may live only in the page (a PIN set from the web form before this build):
-           read it before deciding there is no lock on this phone */
-        PinWebMirror.pull(web, a, new PinWebMirror.Done() {
-            public void onRecord(String json) {
-                openForChat(a, web);
-            }
-        });
+        openForChat(a, web);
     }
 
     /**
@@ -805,7 +788,6 @@ public class PinActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         try { PinStore.clear(PinActivity.this); } catch (Throwable t) {}
-                        try { PinWebMirror.clear(page()); } catch (Throwable t) {}
                         done(RESULT_OK, R.string.pin_no_lock_on_account);
                     }
                 });
@@ -889,14 +871,6 @@ public class PinActivity extends Activity {
                the front, which is what PhoneHealthApp counts */
             armed = false;
             WebView web = page();
-            if (web != null) {
-                /* the same record on the page's side, so a later web unlock is the same record */
-                PinWebMirror.push(web, PinStore.recordJson(this));
-            } else {
-                /* no page was on screen (the settings screen set it): the page's copy is pushed the
-                   next time MainActivity is in front, so the web lock accepts the same PIN */
-                PinWebMirror.markPending(this);
-            }
 
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
                conversation. The page's own door is untouched - it asks with gate(), not here. */
@@ -1032,9 +1006,6 @@ public class PinActivity extends Activity {
                         setBusy(false);
                         if (code == 200) {
                             PinStore.clear(PinActivity.this);
-                            /* the page holds the same record: dropping one side and not the other
-                               would leave the old PIN locking the page */
-                            PinWebMirror.clear(page());
                             done(RESULT_OK, R.string.pin_cleared);
                             return;
                         }

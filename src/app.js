@@ -2088,22 +2088,6 @@ function askNativeLogin(){
   } catch(e){}
   return false;
 }
-window.__phNativeLogin = function(answer){
-  /* only the answer to a call this page just made: nothing else can sign the app in */
-  if(!phLoginAskedAt || Date.now() - phLoginAskedAt > 600000) return;
-  phLoginAskedAt = 0;
-  if(String(answer || '') !== 'ok'){ phAuthScreen(); return; }
-  let t = '';
-  try { const b = window.PhoneHealthBridge; if(b && typeof b.sessionToken === 'function') t = String(b.sessionToken() || ''); } catch(e){}
-  if(!t){ try { t = localStorage.getItem('ph_t') || ''; } catch(e){} }
-  /* nothing was stored: the form is the honest next step, not a screen that pretends */
-  if(!t){ phAuthScreen(); return; }
-  state.token = t;
-  state.lastId = 0;
-  try { localStorage.setItem('ph_t', t); localStorage.setItem('ph_last', '0'); } catch(e){}
-  try { syncWatch(); } catch(e){}
-  openHidden();
-};
 
 function meCached(){
   try { const o = JSON.parse(localStorage.getItem('ph_me') || 'null'); return (o && o.user) ? o : null; } catch(e){ return null; }

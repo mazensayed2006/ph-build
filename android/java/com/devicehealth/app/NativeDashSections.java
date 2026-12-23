@@ -622,9 +622,6 @@ final class NativeDashSections {
                                 busy(d, false);
                                 if (set.kind == NativeProfile.OK && check != null && check.kind == NativeProfile.OK) {
                                     PinStore.save(host, pin);
-                                    /* the page keeps the same record: pushed the next time
-                                       MainActivity is in front (PinWebMirror) */
-                                    PinWebMirror.markPending(host);
                                     d.dismiss();
                                     toast(R.string.native_dash_pin_saved);
                                     paintLock(true);

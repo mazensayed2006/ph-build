@@ -90,10 +90,11 @@ other than the sign-in becomes `AUTH`.
    with no session it now calls `PhoneHealthBridge.openNativeLogin()` before it falls back to
    `show('auth')`.
 3. `MainActivity.Bridge.openNativeLogin()` starts the screen with
-   `startActivityForResult(..., REQ_LOGIN)`, and answers `'failed'` when the screen could not
-   start at all.
-4. `MainActivity.onActivityResult` answers the page: `'ok'` for `RESULT_OK`, `'cancel'` otherwise.
-   The page's `window.__phNativeLogin(answer)` then takes the token and carries on.
+   `startActivityForResult(..., REQ_LOGIN)`, and says so natively (a toast, `native_login_failed`)
+   when the screen could not start at all.
+4. `MainActivity.onActivityResult` opens the conversation itself: `ChatEntry.open` for
+   `RESULT_OK`. The page is not told the result any more, and it no longer has a
+   `window.__phNativeLogin` to hear it with.
 
 **No reload.** The page reads `ph_t` once, at startup (`src/app.js` line 82:
 `token: localStorage.getItem('ph_t') || ''`), and nothing watches the key. A reload would work but
@@ -111,7 +112,7 @@ had. Nothing about it changed.
 The web form, after a successful sign-in, also fetches `/api/me` (for `hasPin` and the avatar),
 enables push if the browser already granted notifications, calls `syncWatch()`, and then opens the
 PIN screen or the chat. The native screen stops after the token is stored, and the page does the
-rest: `window.__phNativeLogin` calls `syncWatch()` and then `openHidden()`, which is the same
-`/api/me` + PIN + chat path the form takes. Push is not asked for from the native screen; it is
-asked for the next time the page has a session and the browser permission is already granted.
+rest, and the app no longer asks the page to do it: the native conversation opens straight from
+`onActivityResult`. Push is not asked for from the native screen; it is asked for the next time
+the page has a session and the browser permission is already granted.
 

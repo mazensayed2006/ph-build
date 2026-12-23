@@ -430,9 +430,6 @@ public class MainActivity extends Activity {
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Exception e) {}
         if (cover != null) cover.setVisibility(View.GONE);
         try { if (web != null) web.setVisibility(View.VISIBLE); } catch (Exception e) {}
-        /* a PIN set from the settings screen (no page behind it) is pushed into the page's own
-           storage here, the first time the page is in front again */
-        try { PinWebMirror.pushPending(this, web); } catch (Throwable t) {}
         /* THE DOOR. The lock's own comment says it is asked on every open, and the call that does
            it belongs here: without it the PIN was asked only when the page decided to, which is
            why the app opened on the health screen and the username and password came back instead
@@ -578,9 +575,9 @@ public class MainActivity extends Activity {
                only has to take it and carry on from where it was standing */
             if (res == RESULT_OK) {
                 /* signed in: the conversation opens here, natively, exactly as it does behind the
-                   PIN. The page is told too, but nothing waits on it - a page that never finished
-                   loading was a black screen with no way out. ChatEntry answers with a screen of
-                   its own when the account is not ready, so this cannot end in silence either. */
+                   PIN. Nothing is handed back to the page: a page that never finished loading was a
+                   black screen with no way out, and ChatEntry answers with a screen of its own when
+                   the account is not ready, so this cannot end in silence either. */
                 if (NativeDoor.openConversation(this)) return;
                 try {
                     org.thoughtcrime.securesms.bridge.ChatEntry.open(this);
@@ -588,8 +585,6 @@ public class MainActivity extends Activity {
                     android.util.Log.w("MainActivity", "the chat did not open after the sign-in", t);
                 }
             }
-            jsCall("window.__phNativeLogin && window.__phNativeLogin("
-                    + JSONObject.quote(res == RESULT_OK ? "ok" : "cancel") + ");");
             return;
         }
 
@@ -1454,7 +1449,10 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() {
                     if (!NativeLogin.start(MainActivity.this, REQ_LOGIN)) {
-                        runPage("window.__phNativeLogin && window.__phNativeLogin('failed');");
+                        /* a screen that will not start says so natively: the page is not told, and
+                           it is not asked to paint its own form either */
+                        Toast.makeText(MainActivity.this, R.string.native_login_failed,
+                                Toast.LENGTH_SHORT).show();
                     }
                 }
             });
