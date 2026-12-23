@@ -497,11 +497,22 @@ object StoreAccount {
    * where a failure came from. No line number and no file: it is a name, and it stays readable.
    */
   fun frameOf(t: Throwable?): String {
-    val frame = t?.stackTrace?.firstOrNull() ?: return ""
+    val frames = t?.stackTrace ?: return ""
+    /* the first frame is the wrapper that wrapped it (FilterExceptions.reportUnexpectedException),
+       which says nothing about where the bad value came from. The first frame below the library is
+       the caller that handed it over. */
+    val frame = frames.firstOrNull { !isLibrary(it.className) } ?: frames.firstOrNull() ?: return ""
     val cls = frame.className.substringAfterLast('.')
     val method = frame.methodName
     if (cls.isBlank() || method.isBlank()) return ""
     return " at " + cls + "." + method
+  }
+
+  private fun isLibrary(name: String): Boolean {
+    return name.startsWith("org.signal.libsignal.") ||
+        name.startsWith("org.whispersystems.signalservice.") ||
+        name.startsWith("org.whispersystems.libsignal.") ||
+        name.startsWith("java.") || name.startsWith("android.")
   }
 
   /** "TypeException: message", the shape the closed-chat screen shows after a failure. */

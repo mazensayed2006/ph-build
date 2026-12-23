@@ -58,6 +58,10 @@ public final class ErrorLog {
             }
         }
         append(c, redact(b.toString()));
+        /* and it goes up now, not on the next launch: a failure that only leaves the phone when the
+           app is started again is a failure nobody reads - the screen has already been shown and
+           dismissed by then. uploadSoon() is rate limited on its own. */
+        try { ErrorUpload.uploadSoon(c); } catch (Throwable ignored) {}
     }
 
     /** A line with no exception - a step worth knowing about. */

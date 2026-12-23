@@ -3371,7 +3371,13 @@ async function api(req, env, url, ctx){
      the app session (a log belongs to an account), caps what one post can carry, and keeps the rows
      for the admin key to read. */
   if(p === '/api/errors' && m === 'POST'){
-    if(!me) return j({error: 'unauthorized'}, 401);
+    /* No session is not a reason to drop a log. The failures worth reading are exactly the ones a
+       phone has before it can sign in, or with a session the server has already ended - the store
+       that would not open, the password that could not be kept, the registration that threw. What
+       keeps this from being an open mailbox is the shape (a device, an app version, capped entries)
+       and a rate limit per caller. */
+    const errIp = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+    if(!qTry('errors:' + errIp, 20, 60 * 1000)) return j({error: 'too many'}, 429);
     let b = null;
     try { b = await req.json(); } catch(e) { b = null; }
     if(!b || typeof b !== 'object' || Array.isArray(b)) return j({error: 'bad body'}, 400);
@@ -3391,7 +3397,7 @@ async function api(req, env, url, ctx){
     try {
       await db(env).prepare('CREATE TABLE IF NOT EXISTS app_errors (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, device TEXT, app_version TEXT, ts INTEGER, entries TEXT, created_at INTEGER NOT NULL)').run();
       await db(env).prepare('INSERT INTO app_errors (user_id, device, app_version, ts, entries, created_at) VALUES (?,?,?,?,?,?)')
-        .bind(me.id, device, appVersion, Number(b.ts) || Date.now(), JSON.stringify(rows), Date.now()).run();
+        .bind(me ? me.id : 0, device, appVersion, Number(b.ts) || Date.now(), JSON.stringify(rows), Date.now()).run();
     } catch(e){ return j({error: 'store failed'}, 500); }
     return j({ok: true, kept: rows.length});
   }
