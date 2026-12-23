@@ -81,8 +81,9 @@ public class NativeProfileActivity extends Activity {
 
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
-        boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                == Configuration.UI_MODE_NIGHT_YES;
+        boolean night = NativeTheme.dark(NativeTheme.read(this),
+                (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                        == Configuration.UI_MODE_NIGHT_YES);
         int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
         cardColor = night ? 0xFF111820 : 0xFFFFFFFF;
         textColor = night ? 0xFFF1F5F7 : 0xFF0F1519;

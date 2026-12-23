@@ -42,6 +42,8 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   private var started = 0
 
   override fun onCreate() {
+    /* a theme chosen by hand is the app's, and AppCompat carries it to every screen after this */
+    NativeTheme.applyStored(this)
     super.onCreate()
 
     try {

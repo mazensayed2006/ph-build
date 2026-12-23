@@ -118,9 +118,10 @@ public class ScanActivity extends Activity {
             finish();
             return;
         }
-        dark = (getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        dark = NativeTheme.dark(NativeTheme.read(this),
+                (getResources().getConfiguration().uiMode
+                        & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                        == android.content.res.Configuration.UI_MODE_NIGHT_YES);
         /* their palette, not ours: every colour below is a resource the app already ships, so the
            screen follows night mode and can be changed in one place (res/values/colors.xml and the
            signal_color* aliases in res/values/material3_colors.xml). The four row accents have no

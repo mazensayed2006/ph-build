@@ -3060,10 +3060,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String theme() {
+            /* the page asks what it should draw: the chosen theme when there is one, the system's
+               answer when there is not - the same rule every native screen now uses */
             try {
                 int m = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-                return m == android.content.res.Configuration.UI_MODE_NIGHT_YES ? "dark" : "light";
+                boolean systemDark = m == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                return NativeTheme.dark(NativeTheme.read(MainActivity.this), systemDark) ? "dark" : "light";
             } catch (Exception e) { return "light"; }
+        }
+
+        /* the one place a theme is chosen: it is written once, applied to the app, and the page is
+           asked to repaint in place, so the open screen changes without a restart */
+        @JavascriptInterface
+        public void setTheme(String mode) {
+            NativeTheme.write(MainActivity.this, mode);
+            NativeTheme.applyStored(MainActivity.this);
+            try {
+                if (web != null) web.evaluateJavascript("window.__phTheme && window.__phTheme();", null);
+            } catch (Throwable t) {}
         }
 
         @JavascriptInterface
