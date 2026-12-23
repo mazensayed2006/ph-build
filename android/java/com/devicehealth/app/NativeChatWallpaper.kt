@@ -206,7 +206,7 @@ object NativeChatWallpaper {
 
     override fun serialize(): Wallpaper =
       Wallpaper.Builder()
-        .file(Wallpaper.File.Builder().uri("").build())
+        .file_(Wallpaper.File.Builder().uri("").build())
         .dimLevelInDarkTheme(getDimLevelForDarkTheme())
         .build()
 
