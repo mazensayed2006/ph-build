@@ -36,6 +36,23 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   companion object {
     private const val TAG = "PhoneHealthApp"
+
+    /**
+     * Why their dependency graph did not start on this launch, or null when it did.
+     *
+     * The app is built to open the health page whatever happens here, so a failure used to be a
+     * line in a log nobody can read. It is kept because it is the root cause behind the chat not
+     * opening: the store refuses every write when it never started, and the screen that reports a
+     * refused write can say this too.
+     */
+    @Volatile
+    var initFailure: String? = null
+      private set
+
+    private fun describe(t: Throwable): String {
+      val message = t.message
+      return t.javaClass.simpleName + ": " + (if (message.isNullOrBlank()) "no message" else message)
+    }
   }
 
   /** Activities of this app that are started and not yet stopped. Zero means the app is away. */
@@ -51,8 +68,10 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
         AppDependencies.init(this, ApplicationDependencyProvider(this))
       }
     } catch (t: Throwable) {
-      /* the ported layers are not what the app is for; the health page has to open regardless */
-      Log.w(TAG, "their dependency graph did not start", t)
+      /* the ported layers are not what the app is for; the health page has to open regardless -
+         and the reason is kept, because a store that did not start is why the chat cannot open */
+      Log.e(TAG, "their dependency graph did not start", t)
+      initFailure = describe(t)
     }
 
     try {

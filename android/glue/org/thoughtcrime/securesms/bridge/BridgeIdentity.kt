@@ -430,12 +430,30 @@ object StoreAccount {
    * is not sent at all.
    */
   fun savePassword(password: String): Boolean {
+    return savePasswordReason(password) == null
+  }
+
+  /**
+   * null when the password was stored; otherwise the reason, as the screen can show it.
+   *
+   * The bare `false` this used to return was all anybody ever saw, and it said nothing: the store
+   * refusing and the keystore refusing look identical from there. The exception is kept and logged,
+   * and the caller puts the reason on the screen - on this phone there is no log to read.
+   */
+  fun savePasswordReason(password: String): String? {
     return try {
       SignalStore.account.setServicePassword(password)
-      true
+      null
     } catch (t: Throwable) {
-      false
+      Log.e(TAG, "the account password could not be stored", t)
+      describe(t)
     }
+  }
+
+  /** "TypeException: message", the shape the closed-chat screen shows after a failure. */
+  fun describe(t: Throwable): String {
+    val message = t.message
+    return t.javaClass.simpleName + ": " + (if (message.isNullOrBlank()) "no message" else message)
   }
 
   /** 24 random bytes, base64url without padding: 32 characters, the account's own credential. */
@@ -496,9 +514,15 @@ object BridgeIdentityFlow {
         } else {
           val password = StoreAccount.newPassword()
 
-          if (!StoreAccount.savePassword(password)) {
+          val reason = StoreAccount.savePasswordReason(password)
+
+          if (reason != null) {
             Log.w(TAG, "The generated password could not be stored; nothing was asked of the server")
-            Identity.Failed("password_not_stored")
+            /* the real reason goes on the screen: the bare word told nobody anything, and the
+               root cause - their graph not starting - is what makes the store refuse */
+            val root = com.devicehealth.app.PhoneHealthApp.initFailure
+            Identity.Failed("password_not_stored: " + reason
+                + (if (root != null) " | store: " + root else ""))
           } else {
             Log.i(TAG, "Nothing is linked yet; creating the account with a password this phone keeps")
             BridgeIdentityClient.link(baseUrl, token, password = password, e164 = null)
