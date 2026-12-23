@@ -422,6 +422,28 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     return row
   }
 
+  /**
+   * What every failure screen carries under its sentence: the code he can read out, and the button
+   * that puts the whole failure on the clipboard in one paste. One helper, so a failure screen
+   * added later cannot quietly leave them out - every failure is diagnosed the same way.
+   *
+   * [what] is the failure itself: the step for a chat that is not ready, a plain name for the
+   * screens that have no step to name.
+   */
+  private fun diagLines(page: LinearLayout, what: String, accent: Int) {
+    page.addView(TextView(this).apply {
+      setText(getString(R.string.native_chat_code, Diag.code(what)))
+      textSize = 13f
+      setTextColor(getColor(R.color.native_dash_sub))
+      gravity = Gravity.CENTER
+    }, gap(14))
+
+    page.addView(button(R.string.native_chat_copy_details, getColor(R.color.native_dash_bg), accent) {
+      val copied = Diag.copy(this, Diag.details(this, what))
+      Toast.makeText(this, if (copied) R.string.native_chat_copied else R.string.native_chat_copy_failed, Toast.LENGTH_SHORT).show()
+    }, gap(6))
+  }
+
   private fun button(label: Int, fill: Int, labelColor: Int, onClick: () -> Unit): Button {
     return Button(this).apply {
       setText(label)
@@ -641,6 +663,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     val again = button(R.string.native_chat_retry, accent, onAccent) { repaint() }
     retry = again
     page.addView(again, gap(18))
+    diagLines(page, "unreachable", accent)
 
     val container = FrameLayout(this)
     root = container
@@ -683,16 +706,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       gravity = Gravity.CENTER
     }, gap(10))
 
-    /* The code is the one thing he can read out that we can search by, and the copy button is the
-       whole failure in one paste - no screenshot, no asking him to describe it. Both are permanent
-       parts of this screen, not something added while a fault was being chased. */
-    page.addView(TextView(this).apply {
-      setText(getString(R.string.native_chat_code, Diag.code(step)))
-      textSize = 13f
-      setTextColor(getColor(R.color.native_dash_sub))
-      gravity = Gravity.CENTER
-    }, gap(10))
-
     val again = button(R.string.native_chat_retry, accent, onAccent) {
       try { org.thoughtcrime.securesms.bridge.ChatEntry.open(this) } catch (t: Throwable) {
         Log.w(TAG, "the chat entry could not be asked again", t)
@@ -701,11 +714,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
     }
     retry = again
     page.addView(again, gap(18))
-
-    page.addView(button(R.string.native_chat_copy_details, getColor(R.color.native_dash_bg), accent) {
-      val copied = Diag.copy(this, Diag.details(this, step))
-      Toast.makeText(this, if (copied) R.string.native_chat_copied else R.string.native_chat_copy_failed, Toast.LENGTH_SHORT).show()
-    }, gap(6))
+    diagLines(page, step, accent)
 
     val container = FrameLayout(this)
     root = container
@@ -759,6 +768,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       finish()
     }
     page.addView(signIn, gap(18))
+    diagLines(page, "session ended", accent)
 
     val container = FrameLayout(this)
     root = container
