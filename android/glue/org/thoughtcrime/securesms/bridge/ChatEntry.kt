@@ -170,6 +170,7 @@ object ChatEntry {
       )
 
       Route.ToPage -> {
+        try { com.devicehealth.app.ErrorLog.note(app, "webview-fallback route ToPage") } catch (ignored: Throwable) {}
         openPage(app)
         done?.invoke(false)
         return

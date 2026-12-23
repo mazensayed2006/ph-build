@@ -389,6 +389,7 @@ public class MainActivity extends Activity {
            barrier. The mode is put back in onPageFinished, so the pictures, fonts and the rest of
            the assets still come from the WebView's cache and the load stays quick. */
         try { web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE); } catch (Throwable t) {}
+        fallback(this, "startup page load");
         web.loadUrl(BASE + "?v=" + BuildConfig.VERSION_CODE);
 
         // bring the monitoring service up as soon as the app is opened, so it is running
@@ -855,6 +856,7 @@ public class MainActivity extends Activity {
     static final String EXTRA_OPEN_WEB_CHAT = "open_web_chat";
 
     public static void openWebChat(Context c) {
+        fallback(c, "openWebChat");
         try {
             Intent i = new Intent(c, MainActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -865,8 +867,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    /* Every way back to the page is a bug now: the goal is no page at all. They are logged under
+       one tag so the error log and the server show exactly which paths still reach the WebView,
+       and how often - the list shrinks until it is empty. */
+    static final String FALLBACK = "webview-fallback";
+
+    static void fallback(Context c, String why) {
+        try {
+            ErrorLog.note(c, FALLBACK + " " + why);
+        } catch (Throwable t) {
+            /* the log is the diagnostic, not the feature */
+        }
+    }
+
     /* one line to the page, for the screens that hand a tap back to it */
     private void askPage(String js) {
+        fallback(this, "askPage " + (js == null ? "?" : js));
         try {
             if (web != null) web.evaluateJavascript(js, null);
         } catch (Throwable t) {

@@ -61,7 +61,7 @@ public final class ErrorLog {
     }
 
     /** A line with no exception - a step worth knowing about. */
-    static synchronized void note(Context c, String line) {
+    public static synchronized void note(Context c, String line) {
         if (c == null) return;
         append(c, redact("[" + System.currentTimeMillis() + "] "
                 + new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()) + "  " + line));
