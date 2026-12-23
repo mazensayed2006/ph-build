@@ -27,6 +27,7 @@ import javax.annotation.CheckReturnValue
 import kotlin.concurrent.withLock
 import kotlin.time.Duration.Companion.hours
 import org.signal.core.ui.R as CoreUiR
+import com.devicehealth.app.NativeHealth;
 
 /**
  * Foreground service to provide "long" run support to backup jobs.
@@ -81,7 +82,7 @@ class BackupProgressService : SafeForegroundService() {
         .setSmallIcon(CoreUiR.drawable.ic_signal_backup)
         .setContentTitle(title)
         .setProgress(100, (progress * 100).toInt(), indeterminate)
-        .setContentIntent(PendingIntent.getActivity(context, 0, MainActivity.clearTop(context), PendingIntentFlags.mutable()))
+        .setContentIntent(PendingIntent.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))
         .setVibrate(longArrayOf(0))
         .build()
     }

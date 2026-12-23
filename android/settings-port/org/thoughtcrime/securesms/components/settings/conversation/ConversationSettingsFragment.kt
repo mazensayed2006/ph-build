@@ -68,6 +68,7 @@ import org.thoughtcrime.securesms.util.CommunicationActions
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 import org.thoughtcrime.securesms.verify.VerifyIdentityActivity
 import org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity
+import com.devicehealth.app.NativeHealth;
 
 private val TAG = Log.tag(ConversationSettingsFragment::class)
 
@@ -493,7 +494,7 @@ class ConversationSettingsFragment : ComposeFragment() {
     if (eventSink != null) {
       eventSink.onEvent(MainNavigationEvents.ExitDetail)
     } else {
-      startActivity(MainActivity.clearTopAndExitDetail(requireContext()))
+      startActivity(NativeHealth.openIntent(requireContext()))
     }
   }
 

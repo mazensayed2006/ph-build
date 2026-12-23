@@ -105,7 +105,7 @@ public class UserNotificationMigrationJob extends MigrationJob {
                                                               registeredSystemContacts.size(),
                                                               registeredSystemContacts.size());
 
-    Intent        mainActivityIntent = new Intent(context, MainActivity.class);
+    Intent        mainActivityIntent = new Intent(context, com.devicehealth.app.NativeHealthActivity.class);
     PendingIntent pendingIntent      = TaskStackBuilder.create(context)
                                                        .addNextIntent(mainActivityIntent)
                                                        .getPendingIntent(0, 0);

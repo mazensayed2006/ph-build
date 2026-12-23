@@ -75,7 +75,6 @@ key was invalidated. The settings row turns it on with `bioTurnOn()` and off wit
 | `android/java/com/devicehealth/app/PinServer.java` | `/api/pin/verify`, `/api/pin/set`, `/api/pin/clear` with the stored token; returns the HTTP status, `0` when there was no answer. |
 | `android/java/com/devicehealth/app/BioUnlock.java` | The same keystore key and the same `bio` flag MainActivity uses, with a prompt whose result goes to the screen instead of to `window.__phBio`. |
 | `android/java/com/devicehealth/app/BioPrompt28.java` | The platform biometric prompt, in a class of its own so API 26/27 never load it. |
-| `android/java/com/devicehealth/app/PinWebMirror.java` | Copies the record between the native store and the WebView's `ph_pin_local`. |
 | `android/res/values/pin_strings.xml`, `android/res/values-ar/pin_strings.xml` | The screen's strings. The Arabic ones are the words the web lock screen already shows. |
 | `android/docs/native-pin.md` | This note. |
 
@@ -117,51 +116,9 @@ reach that store through a page loaded from that origin — the one thing that i
 phone is offline, which is when the phone's own copy matters.
 
 So the record lives in `SharedPreferences "ph"` under the key `ph_pin_local` (same name, so the file
-reads as the same record), and `PinWebMirror` copies it into the WebView's localStorage whenever the
-app has a page loaded:
-
-- PIN set on the native screen → `PinStore.save` + `PinWebMirror.push` → the web lock screen accepts it.
-- PIN set in the web → `PinWebMirror.pull` → the native screen accepts it.
-
-**The mirror is a requirement, not a nicety.** Wiring this screen in without it leaves two independent
-records, and the user gets locked out of whichever side holds the other PIN. It has to run before the
-screen is turned on: `PinWebMirror.pull` once the WebView has finished loading, `PinWebMirror.push`
-after any native set-up, and `PinWebMirror.clear` wherever the lock is dropped.
-
-**The consequence, stated plainly:** until `PinWebMirror` runs, the two copies are independent. If a PIN
-is set on the native screen and the mirror never runs (the WebView was never loaded on this launch), the
-web layer still sees its old record and will keep checking the old PIN — and the reverse. The mirror is
-the only thing that closes that gap; the alternative is a two-line change in `src/app.js` (a bridge
-method that reads and writes `ph_pin_local` through native), which is a web change and out of scope
-here.
-
-One more detail that follows from the web's own behaviour: the web's `pinLocalSave` hashes whatever the
-pad or the form handed it, so a PIN first set through the settings form on an Arabic keyboard is stored
-in Arabic-Indic digits, while the server normalises to 0-9 before hashing. `PinStore.check` therefore
-tries the normalised PIN first and the PIN exactly as typed second, so a record made by either side
-matches. `PinStore.save` always stores the normalised form, which is what the server would have hashed.
-
-
-## 4b. The rules every native conversion has to keep (Mazen, 22 Dec 2026)
-
-The screen is built to these, not around them:
-
-- **The PIN is asked on every open, not the first.** `PinActivity.required(ctx)` has no grace window and
-  no "unlocked" flag is stored anywhere.
-- **The fingerprint comes first, the PIN sits under it.** The prompt opens by itself 220ms after the
-  screen appears (the web's own delay) and the pad is always there; a cancelled or failed prompt leaves
-  the PIN ready.
-- **The device language decides the words.** `values/` is English, `values-ar/` is the Arabic the web
-  lock screen already shows; nothing is written into the code.
-- **`Device Health` is the app's name** and this screen never renames it; there is no Signal branding
-  anywhere in these files.
-- **Screenshots work inside the app.** This screen sets no `FLAG_SECURE`; it clears the flag on its own
-  window on the way in, so a screenshot of the lock screen is not blocked.
-- **The recents thumbnail never shows the conversation.** This screen draws no chat content and puts no
-  cover of its own over anything: the cover that keeps the thread out of Recents stays where it is in
-  `MainActivity.onPause`, and the lock screen is what sits in front of it while the app is locked.
-- Nothing here touches the battery card's five taps, the single notification, or the back behaviour:
-  this change adds a screen, it does not redesign anything.
+reads as the same record), and it is the only copy the app has or writes. The WebView's copy and the
+class that used to keep the two in step (`PinWebMirror`) are gone: the app loads no page, so there is
+nothing on the other side to keep in step with. `PinStore` is the whole of it.
 
 ## 5. What could not be verified without a compiler
 
@@ -184,14 +141,11 @@ compiled or run. The points to check first on a real build:
 
 ## 6. How it is wired in (this branch)
 
-**The door is `PinActivity.gate(Activity)`, and `MainActivity` holds one line of it.** `onResume` calls
-`askForPin()`, which calls `gate(this)`; the method is one statement and there is one call site. Every
-decision is made inside `PinActivity`:
+**The door is `PinActivity.gateForChat(Activity)`.** The lock is asked on the way into the chat, not on
+the way into the app (his decision, 12:36): the health screen is the launcher and opens on its own, and
+the five taps on the battery card go through `gateForChat`. Every decision is made inside `PinActivity`:
 
-- **Is there a lock?** `PinStore.has(this)`. When the phone has no record of its own, the page's
-  `ph_pin_local` is read once (`PinWebMirror.pull`) and kept, because that is the same record from the
-  other side. Nothing is pulled over a record the phone already holds: a PIN set on this screen is never
-  silently replaced by an older one from the page.
+- **Is there a lock?** `PinStore.has(this)`. The record is the phone's own and nothing else writes it.
 - **Did the app really leave the front?** `armed` starts `true` in a fresh process and goes back to
   `true` only when the whole app is away - `PhoneHealthApp` already counts started activities and calls
   `PinActivity.appWentAway()` when that count reaches zero. A step out to the camera, the picker, the
@@ -210,9 +164,9 @@ asks its own PIN afterwards - the old behaviour, not a broken one.
 
 **The record stays one record.** `PinStore` and `PinServer` are unchanged: the same worker endpoints,
 the same bearer token the page's bridge already wrote into the `ph` preferences (`startWatch`), the same
-PBKDF2 parameters, the same `{"s","h"}` text under the same key name. `PinWebMirror` is the only thing
-that moves it: `pull` when the phone has none, `push` after a PIN that the server accepted, `clear` when
-the lock is dropped with the account password. No other store exists.
+PBKDF2 parameters, the same `{"s","h"}` text under the same key name. `PinStore` is the only thing that
+writes it now - `save` after a PIN the server accepted, `clear` when the lock is dropped with the account
+password. No other store exists.
 
 **An ended session opens the sign-in screen.** All three places that used to answer a 401 with a toast
 and `finish()` - verifying, setting, and "forgot the PIN?" with no token - now call `sessionGone()`:

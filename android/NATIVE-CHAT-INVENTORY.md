@@ -166,8 +166,8 @@ What changed, and why each piece is there:
   the lock. The unlock's
   "put the chat back" branch is off while the switch is on: the place belongs to the native screen
   now, and painting the page's thread behind it would put two chats in one task.
-- **`MainActivity`** - `EXTRA_OPEN_WEB_CHAT` and `openWebChat(Context)`, the one way to ask the page
-  for its own chat. This activity is `singleTask`, so a warm request arrives in `onNewIntent`; a
+- **`MainActivity`** - the page host. It no longer loads a page and no longer offers a way
+  back to the page's chat (`EXTRA_OPEN_WEB_CHAT`, `openWebChat`, `askWebChat` are all gone).
   cold start that is already a fallback waits for `onPageFinished`, because the page's script does
   not exist before that.
 - **`ConversationHostActivity`** - everything it builds is inside a `try`. A screen that will not

@@ -40,6 +40,7 @@ import org.thoughtcrime.securesms.util.ConversationUtil
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.views.SimpleProgressDialog
 import java.util.concurrent.TimeUnit
+import com.devicehealth.app.NativeHealth;
 
 class ShareActivity : PassphraseRequiredActivity() {
 
@@ -245,7 +246,7 @@ class ShareActivity : PassphraseRequiredActivity() {
             .withShareDataTimestamp(System.currentTimeMillis())
 
           val conversationIntent = conversationIntentBuilder.build()
-          val mainActivityIntent = MainActivity.clearTop(this).apply {
+          val mainActivityIntent = NativeHealth.openIntent(this).apply {
             action = ConversationIntents.ACTION
             putExtras(conversationIntent)
           }

@@ -75,17 +75,8 @@ public class MainActivity extends Activity {
   public void onFirstRender() {
   }
 
-    /* OURS, not theirs: their ported screens return to the app root with these intents.
-       In their app the root is their MainActivity; here it is this activity. */
-    public static Intent clearTop(Context context) {
-        return new Intent(context, MainActivity.class)
-            .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-    }
-
-    /* OURS: same root intent; our app has no list/detail pane to drop. */
-    public static Intent clearTopAndExitDetail(Context context) {
-        return clearTop(context);
-    }
+    /* OURS, not theirs: their ported screens return to the app root with `NativeHealth.openIntent`,
+       which is the health screen - this activity is no longer a destination. */
     static final String BASE = Endpoints.BASE;
 
     /** True only for our own page: the phone's camera, microphone and location go nowhere else. */
@@ -2974,14 +2965,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setMuted(boolean m) {
             try { getSharedPreferences("ph", MODE_PRIVATE).edit().putBoolean("muted", m).apply(); } catch (Exception e) {}
-        }
-
-        @JavascriptInterface
-        public void cancelMsgNotif() {
-            try {
-                android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                if (nm != null) nm.cancel(WatchService.ID_MSG);
-            } catch (Exception e) {}
         }
 
         @JavascriptInterface

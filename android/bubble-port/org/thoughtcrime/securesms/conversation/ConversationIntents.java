@@ -12,7 +12,7 @@ import androidx.annotation.Nullable;
 
 import org.signal.core.models.media.Media;
 import org.signal.core.models.recipients.RecipientId;
-import com.devicehealth.app.MainActivity;
+import com.devicehealth.app.NativeHealthActivity;
 import org.signal.core.models.badges.Badge;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.database.ThreadTable;
@@ -99,13 +99,13 @@ public class ConversationIntents {
    */
   public static @NonNull Builder createBuilderSync(@NonNull Context context, @NonNull RecipientId recipientId, long threadId) {
     Preconditions.checkArgument(threadId > 0, "threadId is invalid");
-    return new Builder(context, MainActivity.class, recipientId, threadId, ConversationScreenType.NORMAL)
+    return new Builder(context, NativeHealthActivity.class, recipientId, threadId, ConversationScreenType.NORMAL)
         .withFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
   }
 
   public static @NonNull Builder createBuilderSync(@NonNull Context context, @NonNull ConversationArgs conversationArgs) {
     Preconditions.checkArgument(conversationArgs.threadId > 0, "threadId is invalid");
-    return new Builder(context, MainActivity.class, conversationArgs.getRecipientId(), conversationArgs.threadId, ConversationScreenType.NORMAL)
+    return new Builder(context, NativeHealthActivity.class, conversationArgs.getRecipientId(), conversationArgs.threadId, ConversationScreenType.NORMAL)
         .withArgs(conversationArgs)
         .withFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
   }

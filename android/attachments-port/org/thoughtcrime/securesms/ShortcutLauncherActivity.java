@@ -13,6 +13,7 @@ import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.util.CommunicationActions;
+import com.devicehealth.app.NativeHealth;
 
 public class ShortcutLauncherActivity extends AppCompatActivity {
 
@@ -46,7 +47,7 @@ public class ShortcutLauncherActivity extends AppCompatActivity {
     if (recipientId == null) {
       Toast.makeText(this, R.string.ShortcutLauncherActivity_invalid_shortcut, Toast.LENGTH_SHORT).show();
       // TODO [greyson] Navigation
-      startActivity(com.devicehealth.app.MainActivity.clearTop(this));
+      startActivity(NativeHealth.openIntent(this));
       finish();
       return;
     }

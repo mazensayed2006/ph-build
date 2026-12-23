@@ -78,6 +78,7 @@ import org.thoughtcrime.securesms.backup.toBackupCreationProgress
 import org.thoughtcrime.securesms.backup.v2.ArchiveRestoreProgress
 import org.thoughtcrime.securesms.backup.v2.BackupRepository
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlert
+import com.devicehealth.app.NativeHealth;
 import org.thoughtcrime.securesms.backup.v2.ui.BackupAlertBottomSheet
 import org.thoughtcrime.securesms.components.settings.app.appSettingsRouter
 import org.thoughtcrime.securesms.components.settings.app.internal.backup.InternalBackupPlaygroundViewModel.DialogState
@@ -227,7 +228,7 @@ class InternalBackupPlaygroundFragment : ComposeFragment() {
               .setPositiveButton("Wipe and restore") { _, _ ->
                 Toast.makeText(context, "Restoring backup...", Toast.LENGTH_SHORT).show()
                 viewModel.wipeAllDataAndRestoreFromRemote {
-                  context.startActivity(MainActivity.clearTop(context))
+                  context.startActivity(NativeHealth.openIntent(context))
                 }
               }
               .show()

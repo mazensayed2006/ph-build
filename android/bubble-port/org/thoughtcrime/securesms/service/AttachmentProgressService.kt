@@ -30,6 +30,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.time.Duration.Companion.milliseconds
+import com.devicehealth.app.NativeHealth;
 
 /**
  * A service to show attachment progress. In order to ensure we only show one status notification,
@@ -139,7 +140,7 @@ class AttachmentProgressService : SafeForegroundService() {
       .setSmallIcon(R.drawable.ic_notification)
       .setContentTitle(title)
       .setProgress(100, (progress * 100).toInt(), indeterminate)
-      .setContentIntent(PendingIntent.getActivity(this, 0, MainActivity.clearTop(this), PendingIntentFlags.mutable()))
+      .setContentIntent(PendingIntent.getActivity(this, 0, NativeHealth.openIntent(this), PendingIntentFlags.mutable()))
       .setVibrate(longArrayOf(0))
       .build()
   }

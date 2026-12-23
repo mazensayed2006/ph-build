@@ -32,6 +32,7 @@ import org.thoughtcrime.securesms.main.MainNavigationEventSink
 import org.thoughtcrime.securesms.main.MainNavigationEvents
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import java.util.concurrent.TimeUnit
+import com.devicehealth.app.NativeHealth;
 
 /**
  * Wrapper activity for ConversationFragment.
@@ -59,7 +60,7 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     if (!ActivityCompat.isLaunchedFromBubble(this)) {
       startActivity(
-        MainActivity.clearTop(this).apply {
+        NativeHealth.openIntent(this).apply {
           action = ConversationIntents.ACTION
           putExtras(intent)
         }

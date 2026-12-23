@@ -52,6 +52,7 @@ import java.util.Objects
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.DurationUnit
+import com.devicehealth.app.NativeHealth;
 
 /**
  * Shows internal details about a recipient that you can view from the conversation settings.
@@ -175,7 +176,7 @@ class InternalConversationSettingsFragment : ComposeFragment(), InternalConversa
       AppDependencies.protocolStore.aci().identities().delete(recipient.requirePni().toString())
     }
 
-    startActivity(MainActivity.clearTop(requireContext()))
+    startActivity(NativeHealth.openIntent(requireContext()))
   }
 
   override fun add1000Messages(recipientId: RecipientId) {

@@ -78,6 +78,7 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnNextLayout
+import com.devicehealth.app.NativeHealth;
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
@@ -2297,7 +2298,7 @@ class ConversationFragment :
     binding.toolbar.setNavigationContentDescription(R.string.ConversationFragment__content_description_launch_signal_button)
 
     binding.toolbar.setNavigationOnClickListener {
-      startActivity(MainActivity.clearTop(requireContext()))
+      startActivity(NativeHealth.openIntent(requireContext()))
     }
   }
 
@@ -4438,7 +4439,7 @@ class ConversationFragment :
     override fun onCallToAction(action: String) {
       when (action) {
         "username_edit" -> startActivity(EditProfileActivity.getIntentForUsernameEdit(requireContext()))
-        "calls_tab" -> startActivity(MainActivity.clearTop(requireContext()))
+        "calls_tab" -> startActivity(NativeHealth.openIntent(requireContext()))
         "remote_backups" -> {
           if (SignalStore.backup.areBackupsEnabled) {
             startActivity(AppSettingsActivity.remoteBackups(requireContext()))

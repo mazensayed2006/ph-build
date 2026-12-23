@@ -39,6 +39,7 @@ import org.thoughtcrime.securesms.service.KeyCachingService;
 import org.thoughtcrime.securesms.util.AppStartup;
 
 import java.util.Locale;
+import com.devicehealth.app.NativeHealth;
 
 public abstract class PassphraseRequiredActivity extends BaseActivity implements MasterSecretListener {
   private static final String TAG = Log.tag(PassphraseRequiredActivity.class);
@@ -300,14 +301,14 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
     // Device transfer was removed on purpose: this app does not move an account between phones, so
     // there is no transfer screen to open. A device that still reports a transfer in progress is
     // taken to the app itself.
-    return MainActivity.clearTop(this);
+    return NativeHealth.openIntent(this);
   }
 
   private @Nullable Intent getOldDeviceTransferLockedIntent() {
     if ("com.devicehealth.app.MainActivity".equals(getClass().getName())) {
       return null;
     }
-    return MainActivity.clearTop(this);
+    return NativeHealth.openIntent(this);
   }
 
   private Intent getChangeNumberLockIntent() {
@@ -332,7 +333,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
 
   private Intent getConversationListIntent() {
     // TODO [greyson] Navigation
-    return MainActivity.clearTop(this);
+    return NativeHealth.openIntent(this);
   }
 
   private void initializeClearKeyReceiver() {

@@ -23,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.locks.ReentrantLock
 import javax.annotation.CheckReturnValue
 import kotlin.concurrent.withLock
+import com.devicehealth.app.NativeHealth;
 
 /**
  * Foreground service used to track progress when restoring backup media.
@@ -115,7 +116,7 @@ class BackupMediaRestoreService : SafeForegroundService() {
       .setSmallIcon(R.drawable.ic_notification)
       .setContentTitle(title)
       .setProgress(100, (progress * 100).toInt(), false)
-      .setContentIntent(PendingIntent.getActivity(context, 0, MainActivity.clearTop(context), PendingIntentFlags.mutable()))
+      .setContentIntent(PendingIntent.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))
       .setVibrate(longArrayOf(0))
 
     if (downloadedBytes >= 0.bytes) {
