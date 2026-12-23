@@ -14,21 +14,19 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import org.signal.core.ui.isSplitPane
-import com.devicehealth.app.MainActivity
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsNavigationActivity
-import org.thoughtcrime.securesms.components.settings.conversation.ConversationSettingsNavHostFragment
 import org.thoughtcrime.securesms.util.SystemWindowInsetsSetter
 import org.thoughtcrime.securesms.util.doOnEachLayout
 
 /**
  * Whether this fragment's host already insets it for the system bars, so the fragment must not apply them as well.
  *
- * All host windows are edge-to-edge, so fragments normally inset their own toolbar and content. The exceptions are
- * fragments embedded directly in [MainActivity]'s Compose scaffolding, which insets those containers itself — except
- * the conversation-settings detail entry ([ConversationSettingsNavHostFragment]), which leaves insets to its fragments
- * so the toolbar scroll tint can reach behind the status bar — and the detail pane of a split-pane
- * [AppSettingsNavigationActivity], which insets both panes itself. Fragments shown inside a dialog have their own
- * window, which no host insets, so they always apply insets themselves.
+ * All host windows are edge-to-edge, so fragments normally inset their own toolbar and content. The one exception is
+ * the detail pane of a split-pane [AppSettingsNavigationActivity], which insets both panes itself. The old branch for
+ * the app's former Compose host (MainActivity, deleted with the page) went with it: this app's chat host is
+ * [com.devicehealth.app.ConversationHostActivity], which sets a plain content view and insets nothing, so a fragment
+ * there is never inset by its host and always insets itself. Fragments shown inside a dialog have their own window,
+ * which no host insets, so they apply insets themselves too.
  */
 fun Fragment.isInsetByHost(): Boolean {
   val parents = generateSequence(parentFragment) { it.parentFragment }
@@ -37,7 +35,6 @@ fun Fragment.isInsetByHost(): Boolean {
   }
 
   return when (activity) {
-    is MainActivity -> parents.none { it is ConversationSettingsNavHostFragment }
     is AppSettingsNavigationActivity -> resources.isSplitPane()
     else -> false
   }

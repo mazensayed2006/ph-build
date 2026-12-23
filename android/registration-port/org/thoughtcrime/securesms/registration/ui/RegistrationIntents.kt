@@ -9,7 +9,6 @@ import org.thoughtcrime.securesms.NativeRegistrationActivity
 
 import android.content.Context
 import android.content.Intent
-import com.devicehealth.app.MainActivity
 
 /**
  * Builds intents for launching the registration flow.
