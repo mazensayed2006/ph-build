@@ -368,6 +368,11 @@ dependencies {
        the JVM with no device. 4.18 is the line that knows AGP 9 and SDK 37 (robolectric.org,
        compatibility table: 4.18 covers API 24-37 on Gradle 9.8 / AGP 9.5). */
     testImplementation 'org.robolectric:robolectric:4.18.1'
+    /* The app links conscrypt-android, whose native library exists only on a device: on the JVM the
+       provider dies at class-init with UnsatisfiedLinkError "no conscrypt_jni", which is what took
+       every harness test down before it could look at the tree. The uber jar is the same provider,
+       built for the JVM, and it is what upstream uses for its own unit tests. */
+    testImplementation 'org.conscrypt:conscrypt-openjdk-uber:2.5.2'
 }
 
 wire {
