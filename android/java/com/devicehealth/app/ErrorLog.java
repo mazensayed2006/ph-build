@@ -58,6 +58,9 @@ public final class ErrorLog {
             }
         }
         append(c, redact(b.toString()));
+        /* the same failure on the crash report: where, and the exception's class. Not the message
+           and not the frames - the report carries its own stack */
+        CrashReporting.failure(where, t);
         /* and it goes up now, not on the next launch: a failure that only leaves the phone when the
            app is started again is a failure nobody reads - the screen has already been shown and
            dismissed by then. uploadSoon() is rate limited on its own. */
@@ -69,6 +72,9 @@ public final class ErrorLog {
         if (c == null) return;
         append(c, redact("[" + System.currentTimeMillis() + "] "
                 + new SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(new Date()) + "  " + line));
+        /* a line with no exception, on the crash report too: it goes through the same cleaner this
+           log's own copy screen uses (paths and secrets out, cut at 200 characters) */
+        CrashReporting.note(line);
     }
 
     /** The whole log, oldest first. "" when nothing has been written. */
@@ -145,3 +151,4 @@ public final class ErrorLog {
         return b.toString();
     }
 }
+
