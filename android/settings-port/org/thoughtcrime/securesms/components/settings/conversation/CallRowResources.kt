@@ -12,7 +12,8 @@ import org.thoughtcrime.securesms.database.CallTable
 import org.thoughtcrime.securesms.database.MessageTypes
 
 /**
- * Maps a call to the icon and label that [callLogSection] shows for it.
+ * Maps a call to the icon and label that the conversation settings screen used to show for it; the call log itself was removed
+ * on purpose (this app has never placed a call).
  */
 object CallRowResources {
 

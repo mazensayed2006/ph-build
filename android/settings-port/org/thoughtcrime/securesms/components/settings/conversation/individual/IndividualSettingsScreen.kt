@@ -6,34 +6,17 @@
 package org.thoughtcrime.securesms.components.settings.conversation.individual
 
 import android.view.View
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import org.signal.core.models.badges.Badge
 import org.signal.core.ui.compose.AllDevicePreviews
 import org.signal.core.ui.compose.Dividers
 import org.signal.core.ui.compose.Previews
 import org.signal.core.ui.compose.Rows
-import org.signal.core.ui.compose.Texts
 import com.devicehealth.app.NativeOwnerDashActivity
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.badges.BadgeImageView
-import org.thoughtcrime.securesms.components.settings.app.subscription.BadgeImageSize
 import org.thoughtcrime.securesms.components.settings.conversation.individual.IndividualSettingsState.Dialog
 import org.thoughtcrime.securesms.components.settings.conversation.shared.BlockRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.CallBar
@@ -42,21 +25,14 @@ import org.thoughtcrime.securesms.components.settings.conversation.shared.ChatCo
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationHeader
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ConversationSettingsScaffold
 import org.thoughtcrime.securesms.components.settings.conversation.shared.DisappearingMessagesRow
-import org.thoughtcrime.securesms.components.settings.conversation.shared.InternalDetailsButton
-import org.thoughtcrime.securesms.components.settings.conversation.shared.LargeIconRow
-import org.thoughtcrime.securesms.components.settings.conversation.shared.RecipientRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.ReportSpamRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.SoundsAndNotificationsRow
-import org.thoughtcrime.securesms.components.settings.conversation.shared.StarredMessagesRow
 import org.thoughtcrime.securesms.components.settings.conversation.shared.UnmuteDialog
-import org.thoughtcrime.securesms.components.settings.conversation.shared.callLogSection
 import org.thoughtcrime.securesms.components.settings.conversation.shared.previewRecipient
 import org.thoughtcrime.securesms.components.settings.conversation.shared.sharedMediaSection
 import org.thoughtcrime.securesms.profiles.ProfileName
 import org.thoughtcrime.securesms.recipients.Recipient
 import org.signal.core.ui.R as CoreUiR
-
-private val BADGE_SIZE = 64.dp
 
 /**
  * Settings for a 1:1 conversation with another person.
@@ -97,11 +73,7 @@ fun IndividualSettingsScreen(
       )
     }
 
-    if (state.displayInternalRecipientDetails) {
-      item {
-        InternalDetailsButton(onClick = { onEvent(IndividualSettingsEvent.InternalDetailsClicked) })
-      }
-    }
+    // The internal-details row was removed on purpose: it is a debug screen this app does not ship.
 
     item {
       CallBar(
@@ -132,7 +104,7 @@ fun IndividualSettingsScreen(
       )
     }
 
-    callLogSection(state.calls)
+    // The call log was removed on purpose: this app has never placed a call, so there is nothing to list.
 
     if (!state.recipient.isBlocked) {
       item {
@@ -163,11 +135,7 @@ fun IndividualSettingsScreen(
       )
     }
 
-    if (state.starredMessagesEnabled) {
-      item {
-        StarredMessagesRow(onClick = { onEvent(IndividualSettingsEvent.StarredMessagesClicked) })
-      }
-    }
+    // The starred-messages row was removed on purpose: keeping messages is not part of this app.
 
     when (state.contactLinkState) {
       ContactLinkState.OPEN -> item {
@@ -203,8 +171,8 @@ fun IndividualSettingsScreen(
       onEvent = { onEvent(IndividualSettingsEvent.MediaRailEvent(it)) }
     )
 
-    badgeSection(state, onEvent)
-    groupsInCommonSection(state, onEvent)
+    // The badge section and the groups-in-common section were removed on purpose: donations and
+    // groups are not part of this app.
 
     if (state.canModifyBlockedState) {
       item { Dividers.Default() }
@@ -230,116 +198,6 @@ fun IndividualSettingsScreen(
     state = state,
     onEvent = onEvent
   )
-}
-
-/** The recipient's badges, and a nudge toward getting your own. */
-private fun LazyListScope.badgeSection(
-  state: IndividualSettingsState,
-  onEvent: (IndividualSettingsEvent) -> Unit
-) {
-  if (state.recipient.badges.isEmpty()) {
-    return
-  }
-
-  item { Dividers.Default() }
-
-  item { Texts.SectionHeader(text = stringResource(R.string.ManageProfileFragment_badges)) }
-
-  item {
-    BadgeRow(
-      badges = state.recipient.badges,
-      onBadgeClick = { onEvent(IndividualSettingsEvent.BadgeClicked(it)) }
-    )
-  }
-
-  item {
-    Text(
-      text = stringResource(R.string.ConversationSettingsFragment__get_badges),
-      style = MaterialTheme.typography.bodyMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
-    )
-  }
-}
-
-/** Groups the two of you are both in. */
-private fun LazyListScope.groupsInCommonSection(
-  state: IndividualSettingsState,
-  onEvent: (IndividualSettingsEvent) -> Unit
-) {
-  if (!state.selfHasGroups) {
-    return
-  }
-
-  item { Dividers.Default() }
-
-  item {
-    val count = state.allGroupsInCommon.size
-    Texts.SectionHeader(
-      text = if (count == 0) {
-        stringResource(R.string.ManageRecipientActivity_no_groups_in_common)
-      } else {
-        pluralStringResource(R.plurals.ManageRecipientActivity_d_groups_in_common, count, count)
-      }
-    )
-  }
-
-  if (!state.recipient.isBlocked) {
-    item {
-      LargeIconRow(
-        text = stringResource(R.string.ConversationSettingsFragment__add_to_a_group),
-        icon = R.drawable.ic_plus_24,
-        enabled = !state.isDeprecatedOrUnregistered,
-        onClick = { onEvent(IndividualSettingsEvent.AddToAGroupClicked) }
-      )
-    }
-  }
-
-  items(
-    items = state.groupsInCommon,
-    key = { it.id.toLong() }
-  ) { group ->
-    RecipientRow(
-      recipient = group,
-      onClick = { onEvent(IndividualSettingsEvent.GroupInCommonClicked(group.id)) }
-    )
-  }
-
-  if (state.canShowMoreGroupsInCommon) {
-    item {
-      LargeIconRow(
-        text = stringResource(R.string.ConversationSettingsFragment__see_all),
-        icon = R.drawable.ic_chevron_down_icon_20,
-        onClick = { onEvent(IndividualSettingsEvent.RevealAllGroupsInCommonClicked) }
-      )
-    }
-  }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun BadgeRow(
-  badges: List<Badge>,
-  onBadgeClick: (Badge) -> Unit,
-  modifier: Modifier = Modifier
-) {
-  FlowRow(
-    horizontalArrangement = Arrangement.spacedBy(16.dp),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-    modifier = modifier
-      .fillMaxWidth()
-      .padding(horizontal = 24.dp, vertical = 8.dp)
-  ) {
-    badges.forEach { badge ->
-      AndroidView(
-        factory = { context -> BadgeImageView(context, BadgeImageSize.BADGE_64) },
-        modifier = Modifier.size(BADGE_SIZE)
-      ) { badgeView ->
-        badgeView.setBadge(badge)
-        badgeView.setOnClickListener { onBadgeClick(badge) }
-      }
-    }
-  }
 }
 
 @Composable

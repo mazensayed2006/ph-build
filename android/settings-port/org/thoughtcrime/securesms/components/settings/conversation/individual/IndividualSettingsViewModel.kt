@@ -277,15 +277,16 @@ class IndividualSettingsViewModel(
   }
 
   private fun IndividualSettingsState.applyRecipient(recipient: Recipient): IndividualSettingsState {
-    val isReachable = !recipient.isBlocked && !recipient.isSelf && !recipient.isReleaseNotes
-
     return copy(
       recipient = recipient,
       recipientContentVersion = if (this.recipient.hasSameContent(recipient)) recipientContentVersion else recipientContentVersion + 1,
       callBar = CallBarState(
         isMessageAvailable = isCallInfoVariant,
-        isVideoAvailable = recipient.isRegistered && isReachable,
-        isAudioAvailable = recipient.isRegistered && isReachable,
+        /* Calls are not part of this app (it has never placed one), so the strip offers message,
+           mute and search only. The video and audio buttons were removed on purpose: they opened a
+           call flow that is not in this build. */
+        isVideoAvailable = false,
+        isAudioAvailable = false,
         isAudioSecure = recipient.isRegistered,
         isMuteAvailable = !recipient.isSelf,
         isMuted = recipient.isMuted,
