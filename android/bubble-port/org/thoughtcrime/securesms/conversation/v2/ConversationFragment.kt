@@ -4968,8 +4968,14 @@ class ConversationFragment :
     }
 
     override fun handleViewMedia() {
-      // The media overview is deferred on purpose: it needs the media layer ported first
-      // (a single glide module and the generated database protos). Nothing opens here yet.
+      /* OURS: their own overview, for this thread. The same screen the settings' "shared media"
+         row opens, which is why wiring it here covers both. */
+      try {
+        startActivity(org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity.forThread(requireContext(), args.threadId))
+      } catch (t: Throwable) {
+        Log.w(TAG, "the media overview did not open", t)
+        toast(R.string.AttachmentManager_cant_open_media_selection, Toast.LENGTH_LONG)
+      }
     }
 
     override fun handleAddShortcut() {

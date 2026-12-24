@@ -163,9 +163,6 @@ internal object ConversationOptionsMenu {
       if (isActiveV2Group) {
         hideMenuItem(menu, R.id.menu_mute_notifications)
         hideMenuItem(menu, R.id.menu_conversation_settings)
-      /* and the media overview: `handleViewMedia` is a documented no-op in this build ("the media
-         layer is not ported"), so the row would open nothing at all. Kept in the code, hidden here. */
-      hideMenuItem(menu, R.id.menu_view_media)
       } else if (recipient.isGroup) {
         hideMenuItem(menu, R.id.menu_conversation_settings)
       }
