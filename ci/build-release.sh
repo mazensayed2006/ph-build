@@ -5,22 +5,19 @@
 #
 #     bash ci/build-release.sh
 #
-# Signing is not optional. Android refuses an update signed with a different key, so a build that
-# cannot find the key that signed every build he has installed stops here instead of producing an
-# APK signed with something else - or with nothing.
+# Signing here is a placeholder. The APK this produces is re-signed with the real key by apksigner
+# before it is delivered, so the key that matters never has to be on the build machine - and this
+# script does not need it. Gradle still wants a keystore for a release build, so:
 #
-#   PH_KEYSTORE                 path to phonehealth.jks
+#   PH_KEYSTORE                 path to a keystore to use, if one is around
 #   PH_KEYSTORE_PASSWORD        its password
 #   PH_KEYSTORE_PASSWORD_FILE   a file holding the password, one line
 #   PH_KEY_ALIAS                defaults to "phonehealth"
 #
-# With none of them set, the places the key is known to live are tried in order:
-#
-#   /downloads/phone-health/.secrets/phonehealth.jks   where this tree was built before
-#   android/phonehealth.jks                            gitignored, so it is never committed
-#
-# and the password from the .secrets/ks.pass2 or android/phonehealth.pass beside it. Nothing here
-# prints the password or writes it anywhere.
+# With PH_KEYSTORE unset, the places a key is known to live are tried
+# (/downloads/phone-health/.secrets/phonehealth.jks, then android/phonehealth.jks, which is
+# gitignored), and failing both, a throwaway key is made at /tmp/ci-throwaway.jks. Nothing here
+# prints a password or writes one anywhere.
 #
 # Results:
 #   /tmp/build.log    everything the build said
@@ -48,7 +45,7 @@ fail() {
   exit 1
 }
 
-# --- the key that signs it ---------------------------------------------------
+# --- the key Gradle signs with (a placeholder: the APK is re-signed later) ----
 KS="${PH_KEYSTORE:-}"
 KSPASS="${PH_KEYSTORE_PASSWORD:-}"
 ALIAS="${PH_KEY_ALIAS:-phonehealth}"
@@ -69,11 +66,28 @@ if [ -z "$KSPASS" ] && [ -f "$REPO/android/phonehealth.pass" ]; then
   KSPASS="$(head -n 1 "$REPO/android/phonehealth.pass")"
 fi
 
-if [ -z "$KS" ] || [ ! -f "$KS" ]; then
-  fail "no keystore found: set PH_KEYSTORE (with PH_KEYSTORE_PASSWORD), or put phonehealth.jks at android/phonehealth.jks. Not building: an APK signed with a different key cannot update the one already on his phone."
-fi
-if [ -z "$KSPASS" ]; then
-  fail "the keystore is at $KS but its password is not: set PH_KEYSTORE_PASSWORD or PH_KEYSTORE_PASSWORD_FILE."
+if [ -n "$KS" ] && [ -f "$KS" ]; then
+  if [ -z "$KSPASS" ]; then
+    fail "the keystore is at $KS but its password is not: set PH_KEYSTORE_PASSWORD or PH_KEYSTORE_PASSWORD_FILE."
+  fi
+  echo "signing with the keystore at $KS" >> "$LOG"
+else
+  # A release build needs something to sign with. This one is thrown away: the APK is re-signed with
+  # the real key before it is delivered, so the key that matters is never on the build machine.
+  THROWAWAY=/tmp/ci-throwaway.jks
+  THROWAWAY_PASS=ci-throwaway
+  if [ ! -f "$THROWAWAY" ]; then
+    command -v keytool >/dev/null 2>&1 || fail "no keytool (it comes with the JDK), and no keystore to sign with."
+    rm -f "$THROWAWAY"
+    keytool -genkeypair -keystore "$THROWAWAY" -storepass "$THROWAWAY_PASS" -keypass "$THROWAWAY_PASS" \
+      -alias phonehealth -keyalg RSA -keysize 2048 -validity 10000 \
+      -dname "CN=phone-health ci, O=phone-health, C=EG" >> "$LOG" 2>&1 \
+      || fail "could not make the throwaway keystore (see $LOG)"
+    echo "made a throwaway keystore at $THROWAWAY: the APK is re-signed before delivery" >> "$LOG"
+  fi
+  KS="$THROWAWAY"
+  KSPASS="$THROWAWAY_PASS"
+  ALIAS=phonehealth
 fi
 
 export PH_KEYSTORE="$KS"
@@ -101,7 +115,7 @@ cd "$REPO" || fail "cannot enter $REPO"
   echo "== $(date -Is)"
   echo "== branch $(git rev-parse --abbrev-ref HEAD) at $(git rev-parse --short HEAD)"
   echo "== sdk $ANDROID_HOME"
-  echo "== keystore $KS (alias $ALIAS)"
+  echo "== keystore $KS (alias $ALIAS) - re-signed after this build"
 } >> "$LOG"
 
 # --- the build ---------------------------------------------------------------
