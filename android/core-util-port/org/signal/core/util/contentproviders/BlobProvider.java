@@ -552,6 +552,11 @@ public class BlobProvider {
 
   private synchronized void waitUntilInitialized() {
     if (!initialized) {
+      /* this wait has no timeout, so a caller that gets here before [initialize] has run stops for
+         good. That is exactly how the microphone failed silently: the recorder blocked on this and
+         nothing was ever written down. The two marks put the wait in the trace, so the next time it
+         happens the report names it instead of the screen just not answering. */
+      com.devicehealth.app.Trace.mark("blob.wait");
       Log.i(TAG, "Waiting for initialization...");
       synchronized (this) {
         while (!initialized) {
@@ -559,6 +564,7 @@ public class BlobProvider {
         }
         Log.i(TAG, "Initialization complete.");
       }
+      com.devicehealth.app.Trace.mark("blob.wait.done");
     }
   }
 
