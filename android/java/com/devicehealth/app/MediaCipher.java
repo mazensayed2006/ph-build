@@ -82,7 +82,19 @@ public final class MediaCipher implements AttachmentCipher {
     static byte[] shared(String privateJwk, String peerPublicRawB64) throws Exception {
         PrivateKey mine = Recovery.privateFromJwk(privateJwk);
         PublicKey theirs = Recovery.publicFromRaw(Base64.getDecoder().decode(peerPublicRawB64));
-        return Recovery.agree(mine, theirs);
+        return agree(mine, theirs);
+    }
+
+    /**
+     * The one primitive that is not reachable from here: `Recovery.agree` is private, and it is three
+     * lines of `KeyAgreement` that the recovery code already proves against WebCrypto. Kept here
+     * rather than widening another file's surface.
+     */
+    private static byte[] agree(PrivateKey mine, PublicKey theirs) throws Exception {
+        javax.crypto.KeyAgreement ka = javax.crypto.KeyAgreement.getInstance("ECDH");
+        ka.init(mine);
+        ka.doPhase(theirs, true);
+        return ka.generateSecret();
     }
 
     /** The 32-byte conversation key, for a caller that wants to keep it rather than hold a cipher. */
