@@ -19,7 +19,10 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REF=""
 CHECKS=0
 KEEP=0
-VARIANT=release
+# The harness runs on the debug variant: this module has no unit-test task for release, and the
+# tests are the same sources either way. The compile step below is still the release one, which is
+# what a shipped APK is built from.
+VARIANT=debug
 
 while [ $# -gt 0 ]; do
   case "$1" in

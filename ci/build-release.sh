@@ -125,8 +125,10 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
 # path built with fakes - on the JVM, before an APK exists. A failure here is a crash that would
 # have reached the phone, found in two minutes instead of after a build, an install and a tap.
 # android/HARNESS.md is the why; android/harness.sh is the runner.
-echo "== harness (android/harness.sh)" >> "$LOG"
-if ! bash "$REPO/android/harness.sh" --quiet >> "$LOG" 2>&1; then
+echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
+# debug, not release: this module has no :app:testReleaseUnitTest task at all, and the harness tests
+# are the same sources in every variant. The APK this script then builds is still the release one.
+if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
   fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
 fi
 
