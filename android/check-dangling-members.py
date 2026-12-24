@@ -22,6 +22,7 @@ JAVA = os.path.join(HERE, "java")
 OURS = "com.devicehealth.app"
 
 PACKAGE = re.compile(r"^\s*package\s+([\w.]+)\s*;?", re.M)
+IMPORT = re.compile(r"^\s*import\s+([\w.]+)\s*;?\s*$", re.M)
 DECL = re.compile(r"^(?:(?:public|protected|private|abstract|final|strictfp|static)\s+)*(?:class|interface|enum|record)\s+([A-Z]\w*)", re.M)
 KT_DECL = re.compile(
     r"^(?:@\w+(?:\([^)]*\))?\s*)*"
@@ -113,6 +114,20 @@ def package_types():
     return table
 
 
+def imported_elsewhere(raw, cls):
+    """True when this file imports a class of that name from a package that is not ours.
+
+    `FontDownloaderJob.kt` imports `org.thoughtcrime.securesms.fonts.Fonts` and calls
+    `Fonts.resolveFont`, which is theirs; reading it against our `com.devicehealth.app.Fonts` was
+    a false positive that stopped every push. An import decides it, the same way a same-named type
+    in the file's own package already does.
+    """
+    for fq in IMPORT.findall(raw):
+        if fq.endswith("." + cls) or fq.endswith("." + cls + ".*"):
+            return not fq.startswith(OURS + ".")
+    return False
+
+
 def main():
     # every word that appears in one of our Java classes, per class
     pkgs = package_types()
@@ -140,6 +155,8 @@ def main():
                 cls, member = m.group(1), m.group(2)
                 info = words.get(cls)
                 if info is None:
+                    continue
+                if imported_elsewhere(raw, cls):
                     continue
                 # a same-named type declared in THIS file's package wins over ours: the Kotlin
                 # UploadDependencyGraph in the ported sms package is not our stand-in
