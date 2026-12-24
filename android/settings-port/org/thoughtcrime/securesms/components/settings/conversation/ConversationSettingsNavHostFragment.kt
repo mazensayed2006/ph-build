@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import org.signal.core.models.recipients.RecipientId
+import org.signal.core.util.logging.Log
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.NavGraphHostActivity
 import org.thoughtcrime.securesms.compose.FragmentBackPressedInfo
@@ -47,8 +48,17 @@ class ConversationSettingsNavHostFragment : NavHostFragment(), FragmentBackPress
 
   override fun onCreate(savedInstanceState: Bundle?) {
     val args = requireArguments().getBundle(NavGraphHostActivity.ARG_START_BUNDLE)
-    // Their graph is not ported; the host stays empty rather than pointing at a graph this app lacks.
     super.onCreate(savedInstanceState)
+
+    /* OURS: their graph IS in the tree (`navigation/conversation_settings.xml`, every destination
+       class present), it was simply never given to the controller - so the screen opened empty and
+       both the header and the menu row looked dead. The same shape the PIN screen uses: set the
+       graph, hand it the start arguments. */
+    try {
+      navController.setGraph(R.navigation.conversation_settings, args)
+    } catch (t: Throwable) {
+      Log.w("ConversationSettings", "the settings graph did not load", t)
+    }
   }
 
   override fun getFragmentBackPressedInfo(): Flow<FragmentBackPressedInfo> = navController.fragmentBackPressedInfo()
