@@ -156,7 +156,9 @@ fi
 # file: "10 checked, 0 failed" and "10 checked, 0 failed, 64 excused" are different builds.
 REPORT="$REPO/android/app/build/harness/report.txt"
 if [ -f "$REPORT" ]; then
-  SUMMARY="$(grep -E '^(harness |[0-9]+ checked|EXCUSED BY THE BASELINE|  [0-9]+  )' "$REPORT" || true)"
+  # everything the report says about coverage, minus the stack dumps: the per-section counts, the
+  # EXCUSED block with its reasons, and the STALE and SKIPPED lines, which were invisible before
+  SUMMARY="$(awk '/^STACKS$/{skip=1;next} /^harness /{skip=0} !skip' "$REPORT" || true)"
   if [ -n "$SUMMARY" ]; then
     printf '%s\n' "$SUMMARY" | tee -a "$LOG"
   fi
