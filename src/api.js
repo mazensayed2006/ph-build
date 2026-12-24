@@ -3011,6 +3011,26 @@ async function api(req, env, url, ctx){
     return j({mine: mine, peer: peerId || null, number: digits, peerName: (peer && (peer.display_name || peer.username)) || null});
   }
 
+  /* POST /api/delete {id} - the sender takes a message back. The row stays and is marked, which is
+     what every read path already filters on (deleted_at IS NULL), and deleted_by says who did it.
+     Only the account that sent the message can delete it: the recipient clearing his own screen is
+     the phone's business, not the other side's. The media key is cleared with it, so the file is
+     unreachable even if it is still stored. */
+  if(p === '/api/delete' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const id = parseInt(b.id || 0, 10) || 0;
+    if(id <= 0) return j({error: 'bad id'}, 400);
+    const row = await db(env).prepare('SELECT id, from_user, deleted_at FROM messages WHERE id = ?').bind(id).first();
+    if(!row) return j({error: 'not found'}, 404);
+    if(Number(row.from_user) !== Number(me.id)) return j({error: 'not yours'}, 403);
+    if(row.deleted_at) return j({ok: true, deleted: 0});
+    const now = Date.now();
+    const r = await db(env).prepare('UPDATE messages SET deleted_at = ?, deleted_by = ?, media_key = NULL, upd_at = ? WHERE id = ? AND deleted_at IS NULL')
+      .bind(now, me.id, now, id).run();
+    return j({ok: true, deleted: Number(r && r.meta && r.meta.changes) || 0, at: now});
+  }
+
   if(p === '/api/typing' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     try { await db(env).prepare('UPDATE users SET typing_at = ? WHERE id = ?').bind(Date.now(), me.id).run(); } catch(e){}
