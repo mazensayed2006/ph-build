@@ -359,13 +359,20 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
-    /* OURS. The place picker's map: PlacePickerActivity inflates activity_place_picker, which names
-       com.google.android.gms.maps.MapView and com.google.android.gms.maps.SupportMapFragment, and
-       neither class was on the classpath - the screen threw the moment it opened. The keyboard's
-       LOCATION button is what opens it (ConversationFragment), so it is reachable. There is no Maps
-       API key in the manifest yet, so the map itself draws blank until one is added; the screen and
-       the pin it returns work without it. */
-    implementation 'com.google.android.gms:play-services-maps:19.0.0'
+    /* NO play-services-maps HERE, and this is deliberate.
+       The place picker needs com.google.android.gms.maps.MapView and SupportMapFragment, and this
+       tree already carries its own stand-ins for them under android/java/com/google/android/gms/maps
+       (ten small files, written for exactly that screen). Adding the real SDK as well put the same
+       class in two dex files and release dexing refused to finish:
+
+         Type com.google.android.gms.maps.CameraUpdate is defined multiple times
+
+       One of the two has to go, and the stand-ins are the ones the whole tree already compiles and
+       runs against. They are also the honest build today: there is no Maps API key in the manifest,
+       so the real SDK would draw the same blank map and pull Play Services in to do it.
+       When a key exists, delete android/java/com/google/android/gms/maps and put this line back:
+         implementation 'com.google.android.gms:play-services-maps:19.0.0'
+    */
     /* OURS. enable_call_notification_settings_dialog_fragment is their two-column GridLayout,
        verbatim; androidx.gridlayout is the artifact that carries the class. */
     implementation 'androidx.gridlayout:gridlayout:1.0.0'
