@@ -1,7 +1,8 @@
 /*
  * OURS, not theirs. The worker client, wearing the store's two interfaces.
  *
- * `net/WorkerApi.fetchSince` and `removedSince` already answer in the shapes the sync asks for, but
+ * `net/WorkerApi.fetchSince`, `removedSince` and `updatesSince` already answer in the shapes the sync
+ * asks for, but
  * the message type is the net package's - the one the HTTP layer decodes - and the store has its own.
  * They carry the same fields (the store's was written from the same JSON), so this is a rename, not
  * a translation: nothing is dropped and nothing is invented.
@@ -15,13 +16,18 @@ package org.thoughtcrime.securesms.bridge.chatstore
 import com.devicehealth.app.net.WorkerApi
 import com.devicehealth.app.net.WorkerMessage as NetWorkerMessage
 
-class StoreSource(private val api: WorkerApi) : WorkerChatSource, WorkerRemovals {
+class StoreSource(private val api: WorkerApi) : WorkerChatSource, WorkerRemovals, WorkerUpdates {
 
   override suspend fun fetchSince(id: Long): List<WorkerMessage> {
     return api.fetchSince(id).map(::toStore)
   }
 
   override suspend fun removedSince(): List<Long> = api.removedSince()
+
+  override suspend fun updatesSince(changesSince: Long): UpdateBatch {
+    val page = api.updatesSince(changesSince)
+    return UpdateBatch(rows = page.updates.map(::toStore), changesAt = page.serverTime)
+  }
 
   private fun toStore(m: NetWorkerMessage): WorkerMessage = WorkerMessage(
     id = m.id,

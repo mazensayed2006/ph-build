@@ -88,3 +88,33 @@ interface WorkerRemovals {
   /** The Worker ids of messages deleted on either side since the last sweep. */
   suspend fun removedSince(): List<Long>
 }
+
+/**
+ * One batch of the other phone's marks, and the time to ask from next.
+ *
+ * @param rows every message whose `upd_at` moved past the cursor: a delivery mark, a read mark, an
+ *   edit, a reaction. Only the receipt fields are read here; the rest is the reactions slice's.
+ * @param changesAt the Worker's own `t` for this answer, to be passed back as the cursor next time.
+ */
+data class UpdateBatch(
+  val rows: List<WorkerMessage>,
+  val changesAt: Long
+)
+
+/**
+ * The marks that moved since a cursor, for a source that can answer them.
+ *
+ * Separate from [WorkerChatSource] for the same reason [WorkerRemovals] is: it is a different
+ * question, asked of the same endpoint, and a source that cannot answer it must not have to pretend
+ * it can. `/api/thread?t=<cursor>` answers it in the same response as the messages.
+ */
+interface WorkerUpdates {
+
+  /**
+   * The messages whose status moved after [changesSince], and the cursor for the next call.
+   *
+   * A cursor of 0 asks for everything the Worker still holds, which is what a cold start wants: the
+   * rows written while the app was closed were written with whatever marks the page carried then.
+   */
+  suspend fun updatesSince(changesSince: Long): UpdateBatch
+}

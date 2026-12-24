@@ -141,6 +141,9 @@ class HttpWorkerApi(
     thread(since = id, changesSince = 0L, limit = PAGE_SIZE).messages
   }
 
+  override suspend fun updatesSince(changesSince: Long): ThreadPage =
+    thread(since = 0L, changesSince = changesSince, limit = 1)
+
   override suspend fun removedSince(): List<Long> = io {
     val o = callJson("GET", "/api/removed")
     val a = o.optJSONArray("ids")
