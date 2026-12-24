@@ -741,6 +741,7 @@ class ConversationFragment :
   }
 
   private fun sendKeyboardSticker(sticker: KeyboardSticker) {
+    com.devicehealth.app.Trace.mark("sticker.send")
     viewLifecycleOwner.lifecycleScope.launch {
       val record = withContext(Dispatchers.Default) {
         SignalDatabase.stickers.getSticker(sticker.packId, sticker.stickerId.toInt(), false)
@@ -748,6 +749,13 @@ class ConversationFragment :
 
       if (record != null) {
         sendSticker(stickerRecord = record, clearCompose = false)
+      } else {
+        /* the keyboard offered a sticker the store does not hold: said by name, since the tap
+           otherwise looks like a send that quietly did nothing */
+        com.devicehealth.app.Trace.fail(
+          "sticker.send",
+          IllegalStateException("the sticker is not in the store: " + sticker.packId + "/" + sticker.stickerId)
+        )
       }
     }
   }
@@ -5855,7 +5863,21 @@ class ConversationFragment :
     }
 
     override fun sendVoiceNote(draft: VoiceNoteDraft) {
-      val audioSlide = AudioSlide(draft.uri, draft.size, MediaUtil.AUDIO_AAC, true)
+      /* The note's own numbers, read from the file that was just written: how big it is and how long
+         it plays. The draft carries the uri and the size only, and the row the worker wants for a
+         voice clip carries `durationMs` too. `note.attachment` is that row's file, ready for the
+         media send path (kind "voice", uploaded before its row because /api/attach refuses voice);
+         until that path lands, the draft goes through the ported slide send like any attachment. */
+      val note = com.devicehealth.app.voice.VoiceNoteOutgoing.of(
+        requireContext(),
+        draft.uri,
+        draft.size,
+        inputPanel.quote.orNull()?.id
+      )
+
+      com.devicehealth.app.Trace.mark("voice.send")
+
+      val audioSlide = AudioSlide(note.uri, note.size, MediaUtil.AUDIO_AAC, true)
 
       sendMessageWithoutComposeInput(
         slide = audioSlide,
