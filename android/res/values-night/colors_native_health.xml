@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the colours of the native health screen (NativeHealthActivity), taken from the page's
+     own tokens (src/styles.css 10-23, the hyperos skin: light above, night below). -->
+<resources>
+    <color name="native_health_text">#FFF2F2F2</color>
+    <color name="native_health_muted">#99FFFFFF</color>
+    <color name="native_health_muted2">#66FFFFFF</color>
+    <color name="native_health_card">#FF242424</color>
+    <color name="native_health_line">#FF393939</color>
+    <color name="native_health_track">#FF2D2D2D</color>
+    <color name="native_health_blue">#FF3482FF</color>
+    <color name="native_health_blue_soft">#FF17253D</color>
+    <color name="native_health_green">#FF35C27E</color>
+    <color name="native_health_green_soft">#FF122A1E</color>
+    <color name="native_health_amber">#FFE9B160</color>
+    <color name="native_health_amber_soft">#FF2A2114</color>
+    <color name="native_health_purple">#FF9B85FF</color>
+    <color name="native_health_purple_soft">#FF221C3A</color>
+    <color name="native_health_on_accent">#FFFFFFFF</color>
+</resources>
