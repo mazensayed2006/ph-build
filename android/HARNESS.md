@@ -8,7 +8,7 @@ saw it, and the only signal was a tap that crashed or a button that did nothing:
 | `ControllableViewPager` named in a layout, missing from the tree | inflates every layout under `res/layout` and fails with the file, the line and the class |
 | `PassphraseCreateActivity` started by code, never in the manifest | resolves every declared component and launches every declared activity |
 | 43 more activities and receivers started by name and never declared | the same two checks, on the whole manifest |
-| "Disappearing messages" navigated to a hand-made `NavDirections` with `actionId 0` | walks every navigation graph and refuses an action with no destination (the second commit on this branch) |
+| "Disappearing messages" navigated to a hand-made `NavDirections` with `actionId 0` | walks every navigation graph and refuses an action with no destination, and a literal action id in code |
 | a duplicated `onResume` that only the build found | the merge gate compiles release Kotlin and release Java before it runs anything |
 
 It is Robolectric on the JVM. No device, no emulator, no account, no APK. It runs in the codespace.
@@ -60,8 +60,20 @@ every declared activity survives `create -> start -> resume -> visible`. A layou
 does not exist, a font that is not in the APK, a screen that reads a dependency before it is
 initialized: all of those throw here.
 
-The navigation walk and the core-flow construction are the second commit on this branch: the graph
-walk (destinations exist, actions point at them) and the send path built with fakes.
+`NavigationGraphTest` walks every `res/*/navigation/*.xml`: destination ids are unique per graph, the
+start destination is in its own graph, every action points at a destination some graph declares
+(including the graphs another graph pulls in with `<include app:graph>`), and every destination class
+exists, is a `Fragment`/`Activity`/`DialogFragment` as declared, is not abstract, and has a no-arg
+constructor (the navigator builds destinations by name).
+
+`DeadRowTargetsTest` reads the source: every `R.id.action_x` named in code must be an `<action>` some
+graph declares, no `NavDirections` may carry a literal `actionId`, and `safeNavigate(<literal>)` is
+refused. This is the dead-button class, the one that leaves no trace on the phone. The `glue/` R
+bridges are skipped: they are a list of resource ids, not navigation.
+
+`CoreFlowsTest` builds the three flows far enough to prove they are still wired, with fakes: the send
+path writes the row before it touches the network and a retry reuses the client id, a recorded note
+becomes a `voice` attachment, and a picked file keeps the kind the worker expects.
 
 ## The baseline: what is excused, and what is never excused
 

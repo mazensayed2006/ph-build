@@ -23,3 +23,16 @@
 #
 # The first run of this file on a tree with no entries is expected to be red: it prints the exact
 # lines it wants, and none of them are added until somebody has read them.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_linkDeviceFragment	java.lang.IllegalStateException	ported settings screen: its nav graph was never ported, so the row navigates nowhere. Not reachable from our own screens today (nothing starts AppSettingsActivity).
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_manageDonationsFragment	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_paymentsActivity	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_internalSettingsFragment	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_advancedPinSettingsActivity	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_oldDeviceTransferActivity	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_deleteAccountFragment	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/help/HelpSettingsFragment.kt#action_helpSettingsFragment_to_helpFragment	java.lang.IllegalStateException	same screen family, same missing graph.
+row	stickers-media-port/org/thoughtcrime/securesms/mediasend/v2/gallery/MediaGalleryFragment.kt#action_camera	java.lang.IllegalStateException	the ported gallery is not the picker this app opens (OurMediaSendActivity is), so the row is unreachable.
+navigation	my_story_settings.xml#startDestination	java.lang.IllegalStateException	an empty graph: its fragments were cut with the stories port, so the start destination does not exist. Nothing navigates into it.
+navigation	new_story.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.
+navigation	private_story_settings.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.
+navigation	story_privacy_settings.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.
