@@ -31,6 +31,28 @@ public final class WebSession {
         return v == null ? "" : v;
     }
 
+    /* THE SESSION, from wherever it actually is.
+     *
+     * A native sign-in writes 'ph_t' and nothing else (NativeLogin.saveSession). The 'ph' / 'token'
+     * copy is the watch service's older one, written only by the settings screen and by the bridge
+     * client's save(). When the hidden WebView went away nothing wrote that copy at sign-in any
+     * more, so every reader that asked for it alone got an empty string and refused to start: the
+     * monitoring service never came up, there was no background fetch, and a message only arrived
+     * once the app was opened - which is the one thing the notifications exist to prevent. Same
+     * order as net/TokenStore.kt and PinServer.token(): the page's copy first, the service's second. */
+    public static String sessionToken(Context c) {
+        String page = read(c, "ph_t");
+        if (page.length() >= 10) return page;
+        try {
+            String watched = c.getApplicationContext()
+                    .getSharedPreferences("ph", Context.MODE_PRIVATE)
+                    .getString("token", "");
+            return watched == null ? "" : watched;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     static boolean write(Context c, String key, String value) {
         if (c == null || key == null) return false;
         prefs(c).edit().putString(key, value == null ? "" : value).apply();

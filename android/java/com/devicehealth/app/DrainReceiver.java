@@ -31,8 +31,7 @@ public class DrainReceiver extends BroadcastReceiver {
 
     static void schedule(Context c) {
         try {
-            SharedPreferences p = c.getSharedPreferences("ph", Context.MODE_PRIVATE);
-            String tok = p.getString("token", "");
+            String tok = WebSession.sessionToken(c);
             if (tok == null || tok.length() < 10) return;
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
@@ -57,7 +56,9 @@ public class DrainReceiver extends BroadcastReceiver {
     public void onReceive(final Context ctx, Intent intent) {
         final PendingResult pr = goAsync();
         final SharedPreferences p = ctx.getSharedPreferences("ph", Context.MODE_PRIVATE);
-        final String token = p.getString("token", "");
+        /* the session, from where sign-in writes it: the old 'ph'/token copy is only there once
+           monitoring has started, which is exactly what this alarm is here to make sure of */
+        final String token = WebSession.sessionToken(ctx);
         if (token == null || token.length() < 10) {
             try { pr.finish(); } catch (Exception e) {}
             return;

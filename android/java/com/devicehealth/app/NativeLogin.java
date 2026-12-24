@@ -174,6 +174,21 @@ final class NativeLogin {
     static void saveSession(final Activity act, final String token, final Saved cb) {
         boolean ok = WebSession.write(act, KEY_TOKEN, token);
         WebSession.write(act, KEY_LAST, "0");
+        /* MONITORING STARTS WITH THE SESSION, not with the next screen that happens to open.
+           Everything that starts it asked for the 'ph'/token copy, which a native sign-in no longer
+           writes, so a freshly paired phone sat with no service: no websocket, no background fetch
+           and no notification until something started one - and nothing did. The service is the
+           thing the push wakes and the thing that posts the notification, so it comes up here, the
+           moment there is a session to run it on. */
+        if (ok && token != null && token.length() >= 10) {
+            try {
+                WatchService.start(act);
+                WatchService.scheduleAlarm(act);
+                DrainReceiver.schedule(act);
+            } catch (Throwable t) {
+                android.util.Log.w("NativeLogin", "monitoring did not start at sign-in", t);
+            }
+        }
         if (cb != null) cb.onSaved(ok && stored(act, token));
     }
 
@@ -187,4 +202,3 @@ final class NativeLogin {
         WebSession.clear(c, KEY_TOKEN, KEY_LAST);
     }
 }
-

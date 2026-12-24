@@ -65,8 +65,7 @@ public class WatchService extends Service {
 
     static void scheduleAlarm(Context c) {
         try {
-            SharedPreferences p = c.getSharedPreferences("ph", Context.MODE_PRIVATE);
-            String tok = p.getString("token", "");
+            String tok = WebSession.sessionToken(c);
             if (tok == null || tok.length() < 10) return;
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
@@ -93,11 +92,19 @@ public class WatchService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         SharedPreferences p = getSharedPreferences("ph", MODE_PRIVATE);
+        /* the extra wins when a caller has the token in hand; otherwise the session is read from
+           where sign-in writes it, not from the copy only monitoring used to write */
         if (intent != null && intent.getStringExtra("token") != null) token = intent.getStringExtra("token");
-        else token = p.getString("token", "");
+        else token = WebSession.sessionToken(this);
         base = p.getString("base", "https://phone-health-preview.studentmailmail28.workers.dev");
         if (base == null || base.length() == 0) base = "https://phone-health-preview.studentmailmail28.workers.dev";
-        if (token == null || token.length() < 10) { stopSelf(); return START_NOT_STICKY; }
+        if (token == null || token.length() < 10) {
+            /* a trace line, not silence: the report of a run says whether monitoring ever started */
+            try { Trace.mark("watch.no-token"); } catch (Throwable ignored) {}
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        try { Trace.mark("watch.start"); } catch (Throwable ignored) {}
         lastId = p.getLong("lastId", 0);
         lastT = p.getLong("lastT", 0);
         goForeground();
