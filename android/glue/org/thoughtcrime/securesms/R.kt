@@ -5773,6 +5773,7 @@ object R {
         val VoiceNoteMediaItemFactory__s_to_s = com.devicehealth.app.R.string.VoiceNoteMediaItemFactory__s_to_s
         @JvmField
         val VoiceNoteMediaItemFactory__voice_message = com.devicehealth.app.R.string.VoiceNoteMediaItemFactory__voice_message
+        val voice_note_playback_failed = com.devicehealth.app.R.string.voice_note_playback_failed
         @JvmField
         val bridge_password = com.devicehealth.app.R.string.bridge_password
         @JvmField
