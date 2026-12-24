@@ -119,6 +119,10 @@ run python3 "$HERE/check-jobmanager-init.py"
 # every path reports itself, and the inventory fails the build when one stops (his rule, 2026-12-24:
 # diagnostics are never removed, and a new subsystem without one is a red build)
 run python3 "$HERE/check-diagnostics.py"
+# the chat died on its first frame because a font the code names was not in the APK, and the
+# call that reads it throws: every named font must be there, and every read goes through Fonts.load
+run python3 "$HERE/check-font-assets.py"
+run python3 "$HERE/check-no-external-support.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices

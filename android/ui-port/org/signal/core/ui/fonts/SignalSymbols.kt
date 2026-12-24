@@ -355,10 +355,7 @@ object SignalSymbols {
     return cache.getOrPut(
       Weight.BOLD
     ) {
-      Typeface.createFromAsset(
-        context.assets,
-        "fonts/SignalSymbols-Bold.otf"
-      )
+      com.devicehealth.app.Fonts.load(context, "fonts/SignalSymbols-Bold.otf")
     }
   }
 
@@ -366,10 +363,7 @@ object SignalSymbols {
     return cache.getOrPut(
       Weight.REGULAR
     ) {
-      Typeface.createFromAsset(
-        context.assets,
-        "fonts/SignalSymbols-Regular.otf"
-      )
+      com.devicehealth.app.Fonts.load(context, "fonts/SignalSymbols-Regular.otf")
     }
   }
 

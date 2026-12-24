@@ -46,8 +46,8 @@ class DigitalClockStickerDrawable(
     private const val STICKER_SCALING_ADJUSTMENT = 1.2f
   }
 
-  private val ampmTypeface = Typeface.createFromAsset(context.assets, "fonts/Inter-Medium.otf")
-  private val digitTypeface = Typeface.createFromAsset(context.assets, "fonts/Hatsuishi-Regular.otf")
+  private val ampmTypeface = com.devicehealth.app.Fonts.load(context, "fonts/Inter-Medium.otf")
+  private val digitTypeface = com.devicehealth.app.Fonts.load(context, "fonts/Hatsuishi-Regular.otf")
 
   private var wrapped = false
   private var animating = false

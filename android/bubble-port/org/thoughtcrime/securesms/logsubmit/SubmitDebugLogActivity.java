@@ -451,7 +451,10 @@ public class SubmitDebugLogActivity extends BaseActivity {
           ShareCompat.IntentBuilder.from(this)
                                    .setText(url)
                                    .setType("text/plain")
-                                   .setEmailTo(new String[] { "support@signal.org" })
+                                   /* OURS: this pre-addressed the share sheet to Signal's support
+                                      address. This is not Signal, and a disguised app that mails a
+                                      stack trace to a third party is a leak whatever the intent.
+                                      The report goes to our own endpoint instead. */
                                    .startChooser();
         });
 

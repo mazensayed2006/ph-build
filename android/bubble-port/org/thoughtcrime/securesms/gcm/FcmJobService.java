@@ -67,6 +67,21 @@ public class FcmJobService extends JobService {
 
   @Override
   public boolean onStartJob(JobParameters params) {
+    /* OURS: everything here can be missing when the system starts the service early - the
+       foreground observer, the executor, the drainer's dependencies - and an exception raised on
+       this thread comes out of JobServiceEngine$JobHandler as a RuntimeException that kills the
+       process with no frame of ours in it. So the body is guarded, and a failure is a line in the
+       report with its name. */
+    com.devicehealth.app.Trace.mark("fcmjob.start");
+    try {
+      return startDrain(params);
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.fail("fcmjob.start", t);
+      return false;
+    }
+  }
+
+  private boolean startDrain(JobParameters params) {
     Log.d(TAG, "onStartJob()");
 
     if (AppForegroundObserver.isForegrounded()) {

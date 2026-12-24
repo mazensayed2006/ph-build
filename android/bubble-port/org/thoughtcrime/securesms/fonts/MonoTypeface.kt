@@ -19,6 +19,6 @@ object MonoTypeface {
   @Composable
   fun fontFamily(): FontFamily {
     val context = LocalContext.current
-    return FontFamily(cached ?: Typeface.createFromAsset(context.assets, "fonts/MonoSpecial-Regular.otf").also { cached = it })
+    return FontFamily(cached ?: com.devicehealth.app.Fonts.load(context, "fonts/MonoSpecial-Regular.otf").also { cached = it })
   }
 }

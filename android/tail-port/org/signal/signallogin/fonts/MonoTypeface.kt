@@ -19,7 +19,7 @@ object MonoTypeface {
   private var cached: Typeface? = null
 
   fun typeface(context: Context): Typeface {
-    return cached ?: Typeface.createFromAsset(context.assets, "fonts/MonoSpecial-Regular.ttf").also { cached = it }
+    return cached ?: com.devicehealth.app.Fonts.load(context, "fonts/MonoSpecial-Regular.ttf").also { cached = it }
   }
 
   @Composable

@@ -78,6 +78,27 @@ final class ErrorUpload {
         worker.start();
     }
 
+    /**
+     * The user pressed the report button: send what we have to our own endpoint, now.
+     *
+     * Their build mailed the stack trace to Signal's support address, which for this app is a leak
+     * to a third party. This sends the ring log, the last run's trace and a build line to
+     * /api/errors - the one address the app already reports to.
+     */
+    static void reportFeedback(final Context c) {
+        if (c == null) return;
+        try {
+            Trace.mark("feedback.send");
+            ErrorLog.note(c, "feedback by the user | build " + BuildConfig.VERSION_NAME
+                    + " " + BuildConfig.VERSION_CODE
+                    + " | device " + android.os.Build.MODEL);
+            Trace.flushPrevious(c);
+        } catch (Throwable t) {
+            ErrorLog.record(c, "feedback.send", t);
+        }
+        uploadNow(c);
+    }
+
     /** The exact body that is posted, or null when there is nothing to send. */
     static String body(Context c) throws Exception {
         String log = ErrorLog.text(c);

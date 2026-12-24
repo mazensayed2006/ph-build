@@ -77,19 +77,43 @@ public final class JobSchedulerScheduler implements Scheduler {
 
     @Override
     public boolean onStartJob(JobParameters params) {
-      JobManager jobManager = AppDependencies.getJobManager();
+      /* OURS: the system can start this service before the app's dependencies exist, and then
+         getJobManager() is not a queue yet. It was dereferenced straight away, so the process died
+         with "RuntimeException: java.lang.NullPointerException" from
+         JobServiceEngine$JobHandler.handleMessage and no frame of ours to name it. A job that
+         arrives too early is not an error: the in-app scheduler runs it once the app is up. */
+      com.devicehealth.app.Trace.mark("jobservice.start");
 
-      Log.i(TAG, "Waking due to job: " + params.getJobId());
+      JobManager jobManager = null;
+      try {
+        jobManager = AppDependencies.getJobManager();
+      } catch (Throwable t) {
+        com.devicehealth.app.Trace.fail("jobservice.dependencies", t);
+      }
 
-      jobManager.addOnEmptyQueueListener(new JobManager.EmptyQueueListener() {
-        @Override
-        public void onQueueEmpty() {
-          jobManager.removeOnEmptyQueueListener(this);
-          jobFinished(params, false);
-        }
-      });
+      if (jobManager == null) {
+        com.devicehealth.app.Trace.mark("jobservice.noqueue");
+        return false;
+      }
 
-      jobManager.wakeUp();
+      try {
+        Log.i(TAG, "Waking due to job: " + params.getJobId());
+
+        final JobManager queue = jobManager;
+        queue.addOnEmptyQueueListener(new JobManager.EmptyQueueListener() {
+          @Override
+          public void onQueueEmpty() {
+            queue.removeOnEmptyQueueListener(this);
+            jobFinished(params, false);
+          }
+        });
+
+        queue.wakeUp();
+      } catch (Throwable t) {
+        /* a job that cannot start says so by name, in the report, instead of taking the process */
+        com.devicehealth.app.Trace.fail("jobservice.start", t);
+        return false;
+      }
 
       return true;
     }

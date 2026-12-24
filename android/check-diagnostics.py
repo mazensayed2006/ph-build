@@ -63,6 +63,15 @@ INVENTORY = [
     ('emoji data', 'emoji-port/org/signal/emoji/EmojiSource.kt',
      ['Trace.mark("emoji.latest")', 'Trace.enter("emoji.load")'],
      'the emoji data every screen waits on, which used to wait for ever'),
+    ('fonts', 'java/com/devicehealth/app/Fonts.java',
+     ['Trace.fail', 'public static Typeface load'],
+     'the fonts a screen asks for, which no longer stop it'),
+    ('job service', 'jobmanager-port/org/thoughtcrime/securesms/jobmanager/JobSchedulerScheduler.java',
+     ['Trace.mark("jobservice.start")', 'Trace.fail("jobservice.start"'],
+     'the queue waking up, including the case where it is not built yet'),
+    ('fcm job service', 'bubble-port/org/thoughtcrime/securesms/gcm/FcmJobService.java',
+     ['Trace.mark("fcmjob.start")', 'Trace.fail("fcmjob.start"'],
+     'a push waking the app in the background'),
 ]
 
 # paths that must report too, but whose entry point is not written yet: the check refuses them going

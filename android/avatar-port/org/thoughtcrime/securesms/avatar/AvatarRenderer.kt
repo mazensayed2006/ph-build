@@ -31,7 +31,7 @@ object AvatarRenderer {
 
   @MainThread
   fun getTypeface(context: Context): Typeface {
-    val interMedium = typeface ?: Typeface.createFromAsset(context.assets, "fonts/Inter-Medium.otf")
+    val interMedium = typeface ?: com.devicehealth.app.Fonts.load(context, "fonts/Inter-Medium.otf")
     typeface = interMedium
     return interMedium
   }
