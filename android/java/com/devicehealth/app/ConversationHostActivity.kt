@@ -317,7 +317,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try {
       lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.STARTED) {
-          com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+          /* OURS: the pass reads the thread over HTTP and writes rows into their database. On the
+             main dispatcher that is a frozen screen - one stalled request held the UI for four and
+             a half minutes (the stall report on the worker, 15:12). It belongs on IO. */
+          kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+          }
         }
       }
     } catch (t: Throwable) {

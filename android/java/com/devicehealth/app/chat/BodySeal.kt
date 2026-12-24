@@ -128,6 +128,14 @@ object BodySeal {
     val held = cipher
     if (held != null && now - cipherAt < TTL_MS) return held
 
+    /* never on the main thread: deriving the key is one HTTP call (`/api/keys`), and a stalled
+       request there froze the conversation for four and a half minutes once. A caller on the main
+       thread gets "no key yet" and the next pass, off the UI, derives it. */
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+      Trace.mark("body.key.main-thread")
+      return null
+    }
+
     val peer = try {
       runBlocking { HttpWorkerApi.forApp(context).peerPublic() }
     } catch (t: Throwable) {
