@@ -144,6 +144,8 @@ class SignalStoreChatStore(
 
     /* after the commit, not inside it: the snapshot seals each body, and holding the write transaction
        for that would keep the conversation's own writes waiting on a hash */
+    com.devicehealth.app.Trace.mark("sync.write")
+
     history.record(threadId, rowId, message)
 
     /* the attachment row goes in after the message row it belongs to: their attachment table is keyed

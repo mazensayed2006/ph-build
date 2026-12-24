@@ -1,0 +1,99 @@
+package com.devicehealth.app.chat
+
+import android.content.Context
+import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.ApiAttachmentTransport
+import com.devicehealth.app.attach.MediaPipeline
+import com.devicehealth.app.net.HttpWorkerApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.bridge.chatstore.ChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.HistorySink
+import org.thoughtcrime.securesms.bridge.chatstore.MessageSync
+import org.thoughtcrime.securesms.bridge.chatstore.SignalStoreChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.StoreSource
+import org.thoughtcrime.securesms.bridge.chatstore.SyncReport
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+
+/*
+ * OURS. The pass that makes the phone's conversation equal to the worker's, while the chat is open.
+ *
+ * Nothing called `MessageSync` before this: the store, the sync and the client were all written and
+ * none of them was wired to a screen, so the native chat could open and stay empty forever while the
+ * worker held the messages. This is the missing caller.
+ *
+ * Why a loop and not a subscription: the worker has no socket. `/api/wait` holds one request open
+ * for up to 25 seconds, which is the same thing with a longer leash, and a held request that outlives
+ * a closed screen is worse than a poll. [INTERVAL_MS] is five seconds: while somebody is looking at
+ * the conversation, a message of theirs appears within one interval, and a pass that found nothing
+ * costs one indexed query (`/api/thread?since=<cursor>`).
+ *
+ * When it stops: the caller runs it inside `repeatOnLifecycle(STARTED)`, so the loop is cancelled the
+ * moment the chat leaves the foreground - no timer survives the screen. In the background the push
+ * from `BridgeFcmService` is the path, not this loop.
+ *
+ * Every pass writes one line to the report (`sync.start`, `sync.batch`, `sync.error`), and the store
+ * writes `sync.write` for each row it inserts, so a chat that stays empty can be read from the log
+ * instead of guessed at.
+ */
+object ChatSync {
+
+    private val TAG = Log.tag(ChatSync::class.java)
+
+    /**
+     * Five seconds. Short enough that a reply looks live, long enough that a phone left on the chat
+     * for an hour makes 720 small queries rather than thousands.
+     */
+    const val INTERVAL_MS = 5_000L
+
+    /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
+    fun store(context: Context): ChatStore? {
+        val app = context.applicationContext
+        val e164 = SignalStore.account.e164
+        if (e164.isNullOrBlank()) {
+            Trace.mark("sync.no-account")
+            return null
+        }
+        val self = SignalDatabase.recipients.getByE164(e164).orElse(null)
+        if (self == null) {
+            Trace.mark("sync.no-self-row")
+            return null
+        }
+        val api = HttpWorkerApi.forApp(app)
+        val media = MediaPipeline.incoming(app, ApiAttachmentTransport(api))
+        return SignalStoreChatStore(self, HistorySink.None, media)
+    }
+
+    /** One pass. Null when there is nothing to sync as (no account row yet). */
+    suspend fun once(context: Context, threadId: Long): SyncReport? {
+        val store = store(context) ?: return null
+        val source = StoreSource(HttpWorkerApi.forApp(context.applicationContext))
+        return MessageSync(source, store).sync(threadId)
+    }
+
+    /**
+     * Until cancelled. A failed pass is logged and the next one tries again: the chat is not closed
+     * because the network blinked, and the cursor is wherever the store left it.
+     */
+    suspend fun loop(context: Context, threadId: Long) {
+        Trace.mark("sync.start")
+        while (currentCoroutineContext().isActive) {
+            try {
+                val report = once(context, threadId)
+                if (report != null) {
+                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                Trace.mark("sync.error")
+                Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
+            }
+            delay(INTERVAL_MS)
+        }
+    }
+}

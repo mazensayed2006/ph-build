@@ -57,6 +57,8 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.thoughtcrime.securesms.bridge.ChatEntry
 import org.thoughtcrime.securesms.bridge.Identity
@@ -291,6 +293,28 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         }
       })
       .commitNowAllowingStateLoss()
+
+    startSync(threadId)
+  }
+
+  /**
+   * The conversation's own sync, for as long as this screen is in front.
+   *
+   * `repeatOnLifecycle(STARTED)` is the whole of the lifecycle handling: the loop is cancelled when
+   * the chat goes to the background and started again when it comes back, so no timer outlives the
+   * screen and nothing has to be cancelled by hand on the way out.
+   */
+  private fun startSync(threadId: Long) {
+    try {
+      lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+          com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+        }
+      }
+    } catch (t: Throwable) {
+      /* a chat that cannot sync still opens: the messages that are here stay here */
+      Log.w(TAG, "the message sync did not start", t)
+    }
   }
 
   /**
