@@ -49,6 +49,7 @@ public class JobManager implements ConstraintObserver.Notifier {
 
   private final Application   application;
   private final Configuration configuration;
+  private final Executor      backgroundExecutor;
   private final Executor      executor;
   private final JobController jobController;
   private final JobTracker    jobTracker;
@@ -62,7 +63,8 @@ public class JobManager implements ConstraintObserver.Notifier {
   public JobManager(@NonNull Application application, @NonNull Configuration configuration) {
     this.application   = application;
     this.configuration = configuration;
-    this.executor      = new FilteredExecutor(configuration.getExecutorFactory().newSingleThreadExecutor("signal-JobManager"), () -> {
+    this.backgroundExecutor = configuration.getExecutorFactory().newSingleThreadExecutor("signal-JobManager");
+    this.executor      = new FilteredExecutor(backgroundExecutor, () -> {
       return ThreadUtil.isMainThread() || Thread.currentThread().getName().equals("Instr: org.thoughtcrime.securesms.testing.SignalTestRunner");
     });
     this.jobTracker    = configuration.getJobTracker();
@@ -80,8 +82,25 @@ public class JobManager implements ConstraintObserver.Notifier {
                                            configuration.getGeneralRunnerIdleTimeout(),
                                            configuration.getReservedJobRunners());
 
-    executor.execute(() -> {
+    /* OURS: FilteredExecutor runs a task inline on the calling thread whenever its filter says so,
+       and the filter says so for everything that is not the main thread. This init used to go
+       through `executor`, so the first time a JobManager was built off the main thread - which is
+       what registration does - the whole init ran inside the constructor, before the instance was
+       ever assigned to AppDependencies.jobManager. The init touches AppDependencies.jobManager, so
+       Kotlin's lazy re-entered its own initializer on the same thread, built another JobManager,
+       and repeated that until the stack died:
+
+           store:write: StackOverflowError at SQLiteProgram.<init> | cycle JobManager.lambda$new$1 x437
+
+       The init now goes to the real background executor, which cannot run it on the caller's
+       thread, and a second entry is a no-op rather than a second initialization. */
+    backgroundExecutor.execute(() -> {
       synchronized (this) {
+        if (initialized) {
+          Log.d(TAG, "Initialization already ran; this entry is a no-op");
+          return;
+        }
+
         Log.d(TAG, "Starting initialization: " + Thread.currentThread());
         JobStorage jobStorage = configuration.getJobStorage();
         jobStorage.init();

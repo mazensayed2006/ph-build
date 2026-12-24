@@ -109,6 +109,9 @@ run python3 "$HERE/check-build-stamp.py"
 # org.json answers the string "null" for a JSON null, and that string was sent as a Basic username:
 # the registration came back 400 and read like a session-id problem
 run python3 "$HERE/check-json-nulls.py"
+# a JobManager built off the main thread ran its init inline inside its own constructor, and the
+# lazy that builds it re-entered until the stack died (cycle JobManager.lambda$new$1 x437)
+run python3 "$HERE/check-jobmanager-init.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
