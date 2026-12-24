@@ -225,6 +225,11 @@ final class NativeDashSections {
 
         /* 2. the other phone */
         JSONObject peer = full.optJSONObject("peer");
+        /* the name the other phone is known by, kept where the chat can reach it: the conversation
+           showed "Unknown" because the store's recipient row is inserted from the ACI alone */
+        if (peer != null) {
+            com.devicehealth.app.chat.PeerName.remember(getContext(), peer.optString("username", ""));
+        }
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
 
