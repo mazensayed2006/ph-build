@@ -61,6 +61,21 @@ object StoreInit {
           SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
           Log.i(TAG, "first launch: the store's defaults were seeded")
         }
+        /* the blob store, which only their ApplicationContext ever initialized. Every draft, every
+           voice note and every picture picked off the phone is written through it, and every entry
+           point waits on `initialized` with no timeout at all. With nothing calling this, that wait
+           never ends: the voice recorder stopped on it before its first byte, so the microphone did
+           nothing and had no error to show for it. Their order again - the store first, because the
+           draft cleanup reads the draft table. */
+        try {
+          com.devicehealth.app.Trace.mark("blob.init")
+          org.thoughtcrime.securesms.dependencies.AppDependencies.blobs.initialize(app) { directory ->
+            org.thoughtcrime.securesms.conversation.drafts.DraftBlobs.deleteOrphanedDraftFiles(directory)
+          }
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("blob.init", t)
+          try { ErrorLog.record(app, "blob init", t) } catch (ignored: Throwable) {}
+        }
         /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
            parks the calling thread until the startup load opens its latch, and the first caller is
            the emoji keyboard drawing on the main thread: up to five seconds of a panel that does not
