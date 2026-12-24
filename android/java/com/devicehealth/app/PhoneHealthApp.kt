@@ -153,6 +153,19 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       try { Trace.fail("glide.components", t) } catch (ignored: Throwable) {}
     }
 
+    /* Their "lifecycle-observer" step, which only their ApplicationContext ever ran
+       (`AppForegroundObserver.begin()` at line 449, then it registers itself as a listener). Without
+       begin() the ProcessLifecycleOwner observer is never attached, so isForegrounded() answers
+       false for the whole life of the process and no listener is ever notified. Two things read
+       that answer: ApplicationDependencyProvider's foreground decisions, and the message-retrieval
+       loop, which subscribes to this to know when to hold its socket open. begin() asserts the main
+       thread, and onCreate is that thread. */
+    try {
+      org.signal.core.util.AppForegroundObserver.begin()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the foreground observer did not start", t)
+    }
+
     try {
       if (!AppDependencies.isInitialized) {
         AppDependencies.init(this, ApplicationDependencyProvider(this))

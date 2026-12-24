@@ -150,6 +150,9 @@ run python3 "$HERE/check-unimported-types.py"
 # given its dependencies, and the chat reported it as "The chat is not ready yet (registration:
 # UninitializedPropertyAccessException: lateinit property dependencies has not been initialized)"
 run python3 "$HERE/check-singleton-init.py"
+# a startup step their ApplicationContext made and this app has to make itself; forgetting one is
+# silent until a screen or a job that depends on it does nothing
+run python3 "$HERE/check-startup-wiring.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
 # a layout that names a view class nobody ported is an InflateException on the first tap: the "+"
 # button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout
