@@ -27,6 +27,21 @@ object NativeChatColors {
   @JvmStatic fun show(activity: Activity) = show(activity) {}
 
   fun show(activity: Activity, changed: () -> Unit) {
+    /* OURS: their screen is the one he asked for - the conversation preview, Chat color, Reset chat
+       color, Set wallpaper, the dim toggle and Reset wallpaper (`ChatColorSelectionFragment` behind
+       `ChatWallpaperActivity`). This file's own picker stays as the fallback for a build where the
+       activity cannot start. */
+    try {
+      /* null is their own "the default for every chat", which in this app is the one conversation:
+         the screen then paints the same preview and writes the same values the chat reads. */
+      activity.startActivity(
+        org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity.Contract().createIntent(activity, null)
+      )
+      return
+    } catch (t: Throwable) {
+      android.util.Log.w("NativeChatColors", "their wallpaper screen did not start", t)
+    }
+
     if (activity.isFinishing || activity.isDestroyed) return
     Picker(activity, changed).show()
   }
