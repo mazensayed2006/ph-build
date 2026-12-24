@@ -6,12 +6,15 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import com.devicehealth.app.Trace
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.audio.AudioHash
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.bridge.chatstore.MessageMedia
 import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.databaseprotos.AudioWaveFormData
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+import okio.ByteString
 import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -83,7 +86,7 @@ class WorkerMedia(
                     caption = message.body,
                     stickerLocator = null,
                     blurHash = null,
-                    audioHash = null,
+                    audioHash = audioHashFor(message, file, mime),
                     transformProperties = null
                 )
 
@@ -102,6 +105,49 @@ class WorkerMedia(
                 Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
                 Trace.mark("media.row.failed")
             }
+        }
+    }
+
+    /**
+     * The note's length, in the row the bubble reads it from.
+     *
+     * Their voice bubble takes both its duration and its wave form from the attachment's audio hash: the
+     * footer prints `audioHash.durationSeconds` and `AudioView` asks `AudioWaveForms` for the bars. This
+     * used to write `audioHash = null`, so a voice note arrived with no length and an empty line where
+     * the wave form should be - nothing was wrong with the file, the row simply carried no facts about
+     * it. The length is the sender's own number (`durationMs`, which the recorder measured) and, when the
+     * Worker does not have it, the file's.
+     *
+     * The wave form bytes stay empty on purpose: an empty sender-provided wave form is what makes their
+     * generator compute the bars from the file itself, and it caches the result on the row.
+     */
+    private fun audioHashFor(message: WorkerMessage, file: File, mime: String): AudioHash? {
+        if (!mime.startsWith("audio/")) return null
+
+        val durationMs = message.durationMs?.takeIf { it > 0 } ?: durationMsOf(file)
+        if (durationMs <= 0) return null
+
+        return AudioHash(
+            AudioWaveFormData.Builder()
+                .durationUs(durationMs * 1000L)
+                .waveForm(ByteString.EMPTY)
+                .senderProvided(false)
+                .build()
+        )
+    }
+
+    /** How long the clip plays, read from the file itself; 0 when the platform cannot measure it. */
+    private fun durationMsOf(file: File): Long {
+        return try {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } finally {
+                retriever.release()
+            }
+        } catch (t: Throwable) {
+            0L
         }
     }
 

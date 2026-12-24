@@ -313,6 +313,19 @@ class VoiceNoteMediaController(val activity: FragmentActivity, private var postp
   private fun getCurrentlyPlayingUri(): Uri? = mediaControllerProperty?.currentMediaItem?.requestMetadata?.mediaUri
 
   inner class PlaybackStateListener : Player.Listener {
+    /**
+     * A note that will not play says so. Without this, a file the player could not open looked exactly
+     * like a tap that never arrived: the bubble sat still and nothing was written down.
+     */
+    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+      super.onPlayerError(error)
+      Log.w(TAG, "voice note playback failed", error)
+      com.devicehealth.app.Trace.fail("voice.play", error)
+      activity.runOnUiThread {
+        android.widget.Toast.makeText(activity, org.thoughtcrime.securesms.R.string.voice_note_playback_failed, android.widget.Toast.LENGTH_LONG).show()
+      }
+    }
+
     override fun onEvents(player: Player, events: Player.Events) {
       super.onEvents(player, events)
       if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) || events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {

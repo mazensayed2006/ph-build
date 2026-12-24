@@ -240,7 +240,16 @@ public final class AudioView extends FrameLayout {
                                          }
                                          waveFormView.setWaveData(data.getWaveForm());
                                        },
-                                       t -> waveFormView.setWaveMode(false)
+                                       t -> {
+                                         /* no wave form (a clip the generator could not read): fall back to the
+                                            length the row carries, so the note still says how long it is */
+                                         waveFormView.setWaveMode(false);
+                                         org.thoughtcrime.securesms.audio.AudioHash hash = audio.asAttachment().getAudioHash();
+                                         if (hash != null && hash.getDurationSeconds() != null && hash.getDurationSeconds() > 0) {
+                                           durationMillis = (long) (hash.getDurationSeconds() * 1000f);
+                                           updateProgress(0, 0);
+                                         }
+                                       }
                                    );
       }
     }

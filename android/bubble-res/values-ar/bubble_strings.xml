@@ -1757,4 +1757,5 @@
     <string name="text_secure_normal__invite_friends">اُدْعُ الأصدقاء</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="text_secure_normal__menu_new_group">مجموعة جديدة</string>
+    <string name="voice_note_playback_failed">تعذّر تشغيل هذه الرسالة الصوتية</string>
 </resources>

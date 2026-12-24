@@ -3324,4 +3324,5 @@
 
     <!-- app/src/main/res/values/integers.xml -->
     <integer name="text_entry_exit_duration">150</integer>
+    <string name="voice_note_playback_failed">Can\'t play this voice message</string>
 </resources>
