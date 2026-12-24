@@ -78,13 +78,27 @@ gradle :app:assembleRelease -Pabi=arm64-v8a
 
 ## نفس الحاجة على أي جهاز تاني (Codespace جديد / لابتوب)
 
-التوقيع مبقالوش مسار ثابت: `android/app/build.gradle` بيقرا `PH_KEYSTORE` و`PH_KEYSTORE_PASSWORD`
-و`PH_KEY_ALIAS` من البيئة، فالسكربت اللي بيعمل كده موجود:
+**البيئة بتتجهّز لوحدها.** أي Codespace جديد على الريبو ده بيتبني من `.devcontainer/devcontainer.json`،
+والـ`postCreateCommand` بينادي `android/devcontainer-setup.sh`، وده اللي بيعمله:
+
+- بينزّل Android command line tools ويتحقق من حجمها (172,115,615 بايت) وsha1 بتاعها قبل ما يفكّها،
+  ويفكّها في `$HOME/android-sdk/cmdline-tools/latest`.
+- بيقبل الlicences تلقائي، وبعدها يثبّت `platforms;android-37.0` و`build-tools;37.0.0` و
+  `platform-tools` و`ndk;27.0.12077973`.
+- بيكتب `android/local.properties` بـ`sdk.dir` (الملف ده gitignored، لأنه بيسّم مسار على الجهاز).
+
+السكربت idempotent: لو الـSDK موجود بيتخطاه، ولو الحزم مثبّتة مابيعملش حاجة — فإعادة تشغيله بعد
+rebuild أو بعد `postCreateCommand` تاني آمنة. تشغيله بإيدك: `bash android/devcontainer-setup.sh`.
+
+**البناء بأمر واحد** بعد كده:
 
 ```
 android/build-arm64.sh /path/to/phonehealth.jks /path/to/ks.pass2
 ```
 
-بيتصدّر التلاتة من الملفين، ويشغّل `gradle :app:assembleRelease -Pabi=arm64-v8a`، ويطبع بصمة التوقيع
-في الآخر. على codespace جديد: نزّل `phonehealth.jks` من الـDrive بتاعك، وحط كلمة السر في ملف، ونادي
-السكربت. المفتاح يفضل **بره الريبو** في الحالتين.
+السكربت بيصدّر `PH_KEYSTORE` و`PH_KEYSTORE_PASSWORD` و`PH_KEY_ALIAS` من الملفين، ويشغّل
+`gradle :app:assembleRelease -Pabi=arm64-v8a`، ويطبع بصمة التوقيع في الآخر. ولو عايز بناء من غير
+توقيع: `gradle :app:assembleRelease -Pabi=arm64-v8a` على طول.
+
+**المفتاح مش جوه الريبو.** `phonehealth.jks` وكلمة السر بيتنقلوا من برّه (Drive أو أي مكان آمن)،
+والسكربت بياخد مساراتهم كوسائط ويمرّرهم كمتغيّرات بيئة — مفيش أي مفتاح أو كلمة سر متسجّلة هنا.
