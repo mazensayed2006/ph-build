@@ -135,6 +135,18 @@ interface WorkerApi {
   suspend fun deleteMessage(id: Long): Boolean
 
   /**
+   * `POST /api/typing`: one small write per burst, into `users.typing_at` (`src/api.js` line 3034).
+   * The other phone reads it from [presence]; nothing is pushed and nothing is stored but a time.
+   */
+  suspend fun typing()
+
+  /**
+   * `GET /api/presence` -> the other phone's `{online, lastSeen, typingAt, ...}` (`peerPresence`,
+   * `src/api.js` line 1380). Null when nobody is paired yet.
+   */
+  suspend fun presence(): PeerPresence?
+
+  /**
    * `POST /api/msg/react {id, emoji}` -> `{ok, id, reactions, reactedAt}`. An empty `emoji` removes
    * this account's reaction. The returned list is the whole tally for that message.
    */

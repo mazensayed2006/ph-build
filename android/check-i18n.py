@@ -241,7 +241,9 @@ def code_problems(allowed):
                     continue
                 rel = os.path.relpath(path, HERE)
                 key = rel + ':' + str(number)
-                if any(line.startswith(key) for line in allowed):
+                # an entry may name the line (`path:12`) or the whole file (`path`), for a file
+                # whose Arabic is never on a screen and whose line numbers move on every edit
+                if any(line.startswith(key) or line == rel for line in allowed):
                     continue
                 problems.append(key + ' Arabic literal with no English half')
     return problems

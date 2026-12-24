@@ -159,6 +159,15 @@ class HttpWorkerApi(
     o.optBoolean("ok", false)
   }
 
+  override suspend fun typing(): Unit = io {
+    callJson("POST", "/api/typing", json = JSONObject())
+    Unit
+  }
+
+  override suspend fun presence(): PeerPresence? = io {
+    PeerPresence.from(callJson("GET", "/api/presence").optJSONObject("peer"))
+  }
+
   override suspend fun react(messageId: Long, emoji: String): ReactionResult = io {
     val o = callJson(
       "POST",

@@ -2737,6 +2737,18 @@ class ConversationFragment :
 
     typingIndicatorAdapter = ConversationTypingIndicatorAdapter(Glide.with(this))
 
+    /* OURS: "typing…" from the other phone. The worker has no socket, so the presence it already
+       answers is polled while this screen is up, and a fresh mark feeds the same repository the
+       ported indicator already listens to. The poll stops itself once the chat is not STARTED. */
+    com.devicehealth.app.chat.TypingPing.watch(
+      requireContext(),
+      { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+      { viewModel.recipientSnapshot },
+      { recipient ->
+        AppDependencies.typingStatusRepository.onTypingStarted(requireContext(), args.threadId, recipient, 1)
+      }
+    )
+
     scrollToPositionDelegate = ScrollToPositionDelegate(
       recyclerView = binding.conversationItemRecycler,
       canJumpToPosition = adapter::canJumpToPosition
@@ -5551,6 +5563,9 @@ class ConversationFragment :
         typingStatusSender.onTypingStopped(args.threadId)
       } else {
         typingStatusSender.onTypingStarted(args.threadId)
+        /* OURS: the ported sender only tells this phone's own repository. The other phone learns it
+           from the worker, one mark per burst. */
+        com.devicehealth.app.chat.TypingPing.typed(requireContext())
       }
 
       previousText = text

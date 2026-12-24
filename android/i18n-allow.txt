@@ -8,4 +8,4 @@ java/com/devicehealth/app/chat/MessageSender.kt:54  an internal send failure loo
 
 # the message on a WorkerException: it reaches the log and the failure report, and the screen
 # shows the reason through its own translated strings (MediaSendBridge.reasonText), never this
-java/com/devicehealth/app/net/HttpWorkerApi.kt:216
+java/com/devicehealth/app/net/HttpWorkerApi.kt
