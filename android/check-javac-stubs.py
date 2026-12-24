@@ -46,7 +46,10 @@ def source_roots():
 def declared_in_tree(fqcn, roots):
     """True when some file in the source roots declares this class itself."""
     package, _, simple = fqcn.rpartition(".")
-    package_line = "package " + package + ";"
+    # Kotlin writes `package a.b` with no semicolon, Java writes `package a.b;`: a Kotlin class read
+    # through the Java line alone looked like it was not there at all (MediaOverviewViewModel, which
+    # the media branch moved from a stand-in to a real .kt).
+    package_line = re.compile(r"^\s*package\s+" + re.escape(package) + r"\s*;?\s*$", re.MULTILINE)
     declaration = re.compile(r"\b(?:class|interface|enum|object|record)\s+" + re.escape(simple) + r"\b")
     for root in roots:
         for dirpath, _dirnames, filenames in os.walk(root):
@@ -60,7 +63,7 @@ def declared_in_tree(fqcn, roots):
                     text = open(path, encoding="utf-8", errors="replace").read()
                 except OSError:
                     continue
-                if package_line in text and declaration.search(text):
+                if package_line.search(text) and declaration.search(text):
                     return True
     return False
 
