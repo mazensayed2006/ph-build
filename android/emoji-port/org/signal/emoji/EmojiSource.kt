@@ -8,6 +8,7 @@ import org.signal.emoji.parsing.EmojiDrawInfo
 import org.signal.emoji.parsing.EmojiTree
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -79,19 +80,58 @@ class EmojiSource(
 
     private val emojiSource = AtomicReference<EmojiSource>()
     private val emojiLatch = CountDownLatch(1)
+    private val LOADING = Any()
+
+    /** How long a caller waits for the startup load before it loads the data itself. */
+    private const val AWAIT_MS = 5000L
 
     @JvmStatic
     val latest: EmojiSource
       get() {
-        emojiLatch.await()
-        return emojiSource.get()
+        com.devicehealth.app.Trace.mark("emoji.latest")
+        if (!emojiLatch.await(AWAIT_MS, TimeUnit.MILLISECONDS)) {
+          /* nobody opened the latch: the startup step that loads the emoji data threw, or had not
+             run yet. Waiting on it is not an option - the main thread parks here and the screen
+             never draws, which is the freeze this app kept showing. Load it here instead. */
+          return load()
+        }
+        return emojiSource.get() ?: load()
       }
 
     @JvmStatic
     @WorkerThread
     fun refresh() {
-      emojiSource.set(getEmojiSource())
-      emojiLatch.countDown()
+      load()
+    }
+
+    /**
+     * Loads the emoji data once, and opens the latch whoever gets here first.
+     *
+     * The latch used to be opened only by [refresh], at the end of a startup step: when that step
+     * threw, the latch stayed shut for ever and every caller of [latest] - on the main thread -
+     * waited on it until the process was killed. A failure on one path is not a reason to hang on
+     * every other one, so the load itself opens the latch, and a load that fails says so by name
+     * instead of leaving the app frozen with nothing written down.
+     */
+    private fun load(): EmojiSource {
+      synchronized(LOADING) {
+        val already = emojiSource.get()
+        if (already != null) {
+          emojiLatch.countDown()
+          return already
+        }
+        com.devicehealth.app.Trace.enter("emoji.load")
+        try {
+          val loaded = getEmojiSource()
+          emojiSource.set(loaded)
+          return loaded
+        } catch (t: Throwable) {
+          throw IllegalStateException("emoji data could not be loaded: " + t, t)
+        } finally {
+          com.devicehealth.app.Trace.exit("emoji.load")
+          emojiLatch.countDown()
+        }
+      }
     }
 
     private fun getEmojiSource(): EmojiSource {

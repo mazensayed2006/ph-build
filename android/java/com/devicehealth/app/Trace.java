@@ -32,7 +32,7 @@ import java.io.FileWriter;
 public final class Trace {
 
     private static final String FILE     = "trace.txt";
-    private static final int    KEEP     = 20;
+    private static final int    KEEP     = 40;
     private static final long   SLOW_MAIN  = 1500;
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;
@@ -93,7 +93,8 @@ public final class Trace {
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (started != 0 && took >= limit) {
-                write(System.currentTimeMillis() + " " + step + " SLOW " + took + "ms |" + frames(Thread.currentThread()));
+                write(System.currentTimeMillis() + " " + step + " SLOW " + took + "ms");
+                writeFrames(Thread.currentThread());
             }
         } catch (Throwable ignored) {
         }
@@ -126,7 +127,8 @@ public final class Trace {
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (took >= limit) {
-                write(now + " " + step + " SLOW +" + took + "ms |" + frames(Thread.currentThread()));
+                write(now + " " + step + " SLOW +" + took + "ms");
+                writeFrames(Thread.currentThread());
             }
         } catch (Throwable ignored) {
         }
@@ -144,27 +146,44 @@ public final class Trace {
                 cur = cur.getCause();
                 guard++;
             }
-            write(System.currentTimeMillis() + " " + step + " FAIL " + text + " |" + frames(Thread.currentThread()));
+            write(System.currentTimeMillis() + " " + step + " FAIL " + text);
+            writeFrames(Thread.currentThread());
         } catch (Throwable ignored) {
         }
     }
 
     /** A freeze, written by MainThreadWatch: the frame list of the thread that stopped. */
     public static void stalled(long millis, Thread thread) {
-        write(System.currentTimeMillis() + " STALL " + millis + "ms |" + frames(thread));
+        write(System.currentTimeMillis() + " STALL " + millis + "ms");
+        writeFrames(thread);
     }
 
-    private static String frames(Thread thread) {
-        StringBuilder text = new StringBuilder();
+    /**
+     * The frames, one per line.
+     *
+     * They used to be joined into the same line as the step, and the ring log keeps one line of a
+     * message: the stall that started all of this arrived cut at 300 characters, before the frame
+     * that named it. A line per frame is what the reader gets whole.
+     */
+    private static String[] frames(Thread thread) {
         try {
             StackTraceElement[] stack = thread.getStackTrace();
-            for (int i = 0; i < Math.min(stack.length, FRAMES); i++) {
-                text.append(' ').append(stack[i].getClassName()).append('.').append(stack[i].getMethodName())
-                    .append(':').append(stack[i].getLineNumber()).append(" <");
+            int keep = Math.min(stack.length, FRAMES);
+            String[] out = new String[keep];
+            for (int i = 0; i < keep; i++) {
+                out[i] = "  at " + stack[i].getClassName() + "." + stack[i].getMethodName()
+                        + ":" + stack[i].getLineNumber();
             }
+            return out;
         } catch (Throwable ignored) {
+            return new String[0];
         }
-        return text.toString();
+    }
+
+    private static void writeFrames(Thread thread) {
+        for (String frame : frames(thread)) {
+            write(frame);
+        }
     }
 
     private static synchronized void write(String line) {
@@ -224,8 +243,15 @@ public final class Trace {
             }
             file.delete();
 
+            /* one line per entry: the ring log keeps one line of a message, so a report folded into
+               a single message would arrive cut, which is exactly what happened to the first stall.
+               And it goes up now: this runs once per launch, and the five-minute gate that keeps a
+               failing app from hammering the server was swallowing the one report that matters. */
             if (text.length() > 0) {
-                ErrorLog.record(context, "trace", new IllegalStateException("last run: " + text));
+                for (String line : text.toString().split("\n")) {
+                    if (line.length() > 0) ErrorLog.note(context, "trace " + line);
+                }
+                ErrorUpload.uploadNow(context);
             }
         } catch (Throwable ignored) {
         }

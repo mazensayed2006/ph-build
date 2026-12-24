@@ -42,12 +42,27 @@ final class ErrorUpload {
 
     /** Posts the log in the background, at most once every five minutes. Never throws. */
     static void uploadSoon(final Context c) {
+        upload(c, false);
+    }
+
+    /**
+     * The same post, without the five-minute gate.
+     *
+     * Used by the last run's report, which is written once per launch: the gate exists so a failing
+     * app cannot hammer the server, and it was also dropping the one report that explains the
+     * freeze, because the freeze itself had just used up the window.
+     */
+    static void uploadNow(final Context c) {
+        upload(c, true);
+    }
+
+    private static void upload(final Context c, final boolean force) {
         if (c == null) return;
         final Context app = c.getApplicationContext();
         Thread worker = new Thread(new Runnable() {
             public void run() {
                 try {
-                    if (!due(app)) return;
+                    if (!force && !due(app)) return;
                     String body = body(app);
                     if (body == null) return;
                     if (post(app, body)) {

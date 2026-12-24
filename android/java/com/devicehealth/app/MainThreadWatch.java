@@ -103,8 +103,22 @@ public final class MainThreadWatch {
                     Trace.stalled(now - beat, main);
                     writeStall(app, text.toString());
 
+                    /* the frames go in as a real stack, not inside the message: the ring log keeps
+                       one line of a message, and the first stall arrived cut at 300 characters -
+                       the frame that names the freeze was the part that got cut. As a stack they
+                       travel as frames, and the reader gets all of them. */
+                    IllegalStateException stall = new IllegalStateException(
+                            "main thread stalled " + (now - beat) + "ms");
                     try {
-                        ErrorLog.record(app, "stall", new IllegalStateException(text.toString()));
+                        StackTraceElement[] stack = main.getStackTrace();
+                        int keep = Math.min(stack.length, FRAMES);
+                        StackTraceElement[] head = new StackTraceElement[keep];
+                        System.arraycopy(stack, 0, head, 0, keep);
+                        stall.setStackTrace(head);
+                    } catch (Throwable ignored) {
+                    }
+                    try {
+                        ErrorLog.record(app, "stall", stall);
                     } catch (Throwable ignored) {
                     }
                 }

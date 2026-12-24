@@ -60,6 +60,9 @@ INVENTORY = [
     ('recovery', 'glue/org/thoughtcrime/securesms/recovery/RecoveryHttpServer.kt',
      ['Trace.mark("recovery."'],
      'every recovery call the phone answers'),
+    ('emoji data', 'emoji-port/org/signal/emoji/EmojiSource.kt',
+     ['Trace.mark("emoji.latest")', 'Trace.enter("emoji.load")'],
+     'the emoji data every screen waits on, which used to wait for ever'),
 ]
 
 # paths that must report too, but whose entry point is not written yet: the check refuses them going
