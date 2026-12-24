@@ -35,6 +35,7 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
 
         onProgress(0L, bytes.size.toLong())
         val ref = try {
+            // main-thread-ok: AttachmentUploader runs upload() on its own single-thread io executor
             runBlocking { api.upload(bytes, mime) }
         } catch (e: Throwable) {
             Trace.mark("media.upload.failed")
