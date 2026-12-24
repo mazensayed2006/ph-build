@@ -55,6 +55,7 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         Trace.mark("media.download")
         if (isCancelled()) throw AttachmentException(AttachmentException.Reason.CANCELLED)
 
+        // main-thread-ok: AttachmentDownloader and WorkerMedia both call download() inside their own io.execute block
         val media = try {
             runBlocking { api.download(key, null) }
         } catch (e: Throwable) {
@@ -97,6 +98,7 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
         replyTo: Long?,
         clientId: String
     ): Long {
+        // main-thread-ok: AttachmentUploader.run() calls sendPending on its single-thread io executor
         Trace.mark("media.sink.pending")
         return runBlocking {
             api.send(
@@ -124,6 +126,7 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
         clientId: String,
         replyTo: Long?
     ): Long {
+        // main-thread-ok: AttachmentUploader.run() calls sendWithMedia on its single-thread io executor
         Trace.mark("media.sink.with-media")
         return runBlocking {
             api.send(
@@ -149,6 +152,7 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
         durationMs: Long?
     ): Boolean {
         Trace.mark("media.sink.attach")
+        // main-thread-ok: AttachmentUploader.run() calls attach on its single-thread io executor
         return try {
             runBlocking {
                 api.attach(messageId, mediaKey, mediaType ?: "", mediaSize ?: 0L)

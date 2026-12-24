@@ -137,6 +137,7 @@ object BodySeal {
     }
 
     val peer = try {
+      // main-thread-ok: reached through BodySeal.seal from TextSendBridge.send, which runs on SignalExecutors.BOUNDED_IO
       runBlocking { HttpWorkerApi.forApp(context).peerPublic() }
     } catch (t: Throwable) {
       Trace.mark("body.key.call-failed")

@@ -93,6 +93,7 @@ object TextSendBridge {
     Trace.mark("text.send")
 
     val sent = try {
+      // main-thread-ok: the only caller is ConversationRepository.sendMessage, which submits it to SignalExecutors.BOUNDED_IO
       runBlocking {
         HttpWorkerApi.forApp(app).send(
           SendRequest(
