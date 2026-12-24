@@ -1,4 +1,4 @@
-package com.devicehealth.app.chat;
+package com.devicehealth.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -13,9 +13,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.devicehealth.app.NativeDash;
-import com.devicehealth.app.NativeProfile;
-import com.devicehealth.app.Trace;
+import com.devicehealth.app.chat.PeerName;
 
 import org.json.JSONObject;
 

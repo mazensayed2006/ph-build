@@ -48,7 +48,7 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
         <!-- ours: the account's own name and the other phone's, reached from the conversation menu -->
-        <activity android:name=".chat.AccountActivity"
+        <activity android:name=".AccountActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>

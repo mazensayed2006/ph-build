@@ -5010,7 +5010,7 @@ class ConversationFragment :
     }
 
     override fun handleAccount() {
-      startActivity(android.content.Intent(requireContext(), com.devicehealth.app.chat.AccountActivity::class.java))
+      startActivity(android.content.Intent(requireContext(), com.devicehealth.app.AccountActivity::class.java))
     }
 
     override fun handleConversationSettings() {
