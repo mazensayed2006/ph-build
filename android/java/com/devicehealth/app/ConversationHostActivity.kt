@@ -42,6 +42,8 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -151,6 +153,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   /** The one button on the "could not reach the server" screen, off while a retry is in flight. */
   private var retry: Button? = null
+
+  /** True while the waiting chat is on screen and asking the bridge again. */
+  private var polling = false
+
+  private companion object {
+    /** How often the waiting chat asks the bridge whether the other phone has linked. */
+    const val PAIRING_POLL_MS = 5000L
+  }
 
   /* The voice-note player asks its activity for a controller: the fragment does
      requireListener<VoiceNoteMediaControllerOwner>() on its first render, which casts the activity.
@@ -262,6 +272,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * screen was showing the empty chat a moment ago.
    */
   private fun showConversation(recipientId: String, threadId: Long) {
+    stopPolling()
     if (root?.findViewById<View>(R.id.fragment_container) == null) {
       val container = FrameLayout(this)
       container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
@@ -297,6 +308,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * page.
    */
   private fun showWaiting(peerState: String) {
+    startPolling()
     val container = FrameLayout(this)
     root = container
     container.addView(waitingPage(peerState))
@@ -512,6 +524,36 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * answer is now: the conversation when the pairing went through, the same empty chat when it did
    * not. This is the whole of "it updates by itself" - no reopening, no restart, no page.
    */
+  /**
+   * The waiting chat asks again by itself, every few seconds, until the pairing lands.
+   *
+   * The screen says the chat opens by itself the moment the other phone links, and it only re-read
+   * the identity when *this* phone pressed invite or accept: the other phone linking changed
+   * nothing here, so the sentence was a promise the screen did not keep. This is the timer that
+   * keeps it, and it stops the moment the conversation is on screen.
+   */
+  private val poll = Handler(Looper.getMainLooper())
+
+  private val pollAgain = object : Runnable {
+    override fun run() {
+      if (!polling) return
+      repaint()
+      poll.postDelayed(this, PAIRING_POLL_MS)
+    }
+  }
+
+  private fun startPolling() {
+    if (polling) return
+    polling = true
+    poll.removeCallbacks(pollAgain)
+    poll.postDelayed(pollAgain, PAIRING_POLL_MS)
+  }
+
+  private fun stopPolling() {
+    polling = false
+    poll.removeCallbacks(pollAgain)
+  }
+
   private fun repaint() {
     retry?.isEnabled = false
 
@@ -584,6 +626,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     return LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
       topMargin = dp(vertical)
     }
+  }
+
+  override fun onDestroy() {
+    stopPolling()
+    super.onDestroy()
   }
 
   override fun onResume() {
