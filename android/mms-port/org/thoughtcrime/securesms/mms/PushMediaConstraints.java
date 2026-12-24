@@ -21,7 +21,7 @@ import org.whispersystems.signalservice.api.crypto.AttachmentCipherStreamUtil;
 import java.util.Arrays;
 import java.util.List;
 
-public class PushMediaConstraints extends MediaConstraints {
+public class PushMediaConstraints implements MediaConstraints {
 
   private static final String TAG = Log.tag(PushMediaConstraints.class);
 
