@@ -77,18 +77,29 @@ public final class GroupsV2Operations {
   /** Highest change epoch this class knows now to decrypt */
   public static final int HIGHEST_KNOWN_EPOCH = 7;
 
-  private final ServerPublicParams        serverPublicParams;
-  private final ClientZkProfileOperations clientZkProfileOperations;
-  private final ClientZkAuthOperations    clientZkAuthOperations;
-  private final int                       maxGroupSize;
-  private final SecureRandom              random;
+  /* OURS: the three zk objects are resolved when a group operation asks for them, not when this
+     object is built. This build has no zk parameters, and resolving them in the constructor took the
+     network start down with it (see ClientZkOperations). */
+  private final ClientZkOperations clientZkOperations;
+  private final int                maxGroupSize;
+  private final SecureRandom       random;
 
   public GroupsV2Operations(ClientZkOperations clientZkOperations, int maxGroupSize) {
-    this.serverPublicParams        = clientZkOperations.getServerPublicParams();
-    this.clientZkProfileOperations = clientZkOperations.getProfileOperations();
-    this.clientZkAuthOperations    = clientZkOperations.getAuthOperations();
-    this.maxGroupSize              = maxGroupSize;
-    this.random                    = new SecureRandom();
+    this.clientZkOperations = clientZkOperations;
+    this.maxGroupSize       = maxGroupSize;
+    this.random             = new SecureRandom();
+  }
+
+  private ServerPublicParams serverPublicParams() {
+    return clientZkOperations.getServerPublicParams();
+  }
+
+  private ClientZkProfileOperations clientZkProfileOperations() {
+    return clientZkOperations.getProfileOperations();
+  }
+
+  private ClientZkAuthOperations clientZkAuthOperations() {
+    return clientZkOperations.getAuthOperations();
   }
 
   /**
@@ -148,11 +159,11 @@ public final class GroupsV2Operations {
   }
 
   public ClientZkProfileOperations getProfileOperations() {
-    return clientZkProfileOperations;
+    return clientZkProfileOperations();
   }
 
   public ClientZkAuthOperations getAuthOperations() {
-    return clientZkAuthOperations;
+    return clientZkAuthOperations();
   }
 
   /**
@@ -278,7 +289,7 @@ public final class GroupsV2Operations {
     }
 
     public GroupChange.Actions.Builder createUpdateProfileKeyCredentialChange(ExpiringProfileKeyCredential expiringProfileKeyCredential) {
-      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations.createProfileKeyCredentialPresentation(random, groupSecretParams, expiringProfileKeyCredential);
+      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations().createProfileKeyCredentialPresentation(random, groupSecretParams, expiringProfileKeyCredential);
 
       return new GroupChange.Actions.Builder().modifyMemberProfileKeys(Collections.singletonList(
           new GroupChange.Actions.ModifyMemberProfileKeyAction.Builder()
@@ -288,7 +299,7 @@ public final class GroupsV2Operations {
     }
 
     public GroupChange.Actions.Builder createAcceptInviteChange(ExpiringProfileKeyCredential credential) {
-      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations.createProfileKeyCredentialPresentation(random, groupSecretParams, credential);
+      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations().createProfileKeyCredentialPresentation(random, groupSecretParams, credential);
 
       return new GroupChange.Actions.Builder().promoteMembersPendingProfileKey(Collections.singletonList(
           new GroupChange.Actions.PromoteMemberPendingProfileKeyAction.Builder()
@@ -298,7 +309,7 @@ public final class GroupsV2Operations {
     }
 
     public GroupChange.Actions.Builder createAcceptPniInviteChange(ExpiringProfileKeyCredential credential) {
-      ByteString presentation = ByteString.of(clientZkProfileOperations.createProfileKeyCredentialPresentation(random, groupSecretParams, credential).serialize());
+      ByteString presentation = ByteString.of(clientZkProfileOperations().createProfileKeyCredentialPresentation(random, groupSecretParams, credential).serialize());
 
       return new GroupChange.Actions.Builder().promote_members_pending_pni_aci_profile_key(Collections.singletonList(
           new GroupChange.Actions.PromoteMemberPendingPniAciProfileKeyAction.Builder().presentation(presentation).build()
@@ -424,14 +435,14 @@ public final class GroupsV2Operations {
     }
 
     private Member.Builder member(ExpiringProfileKeyCredential credential, Member.Role role) {
-      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations.createProfileKeyCredentialPresentation(new SecureRandom(), groupSecretParams, credential);
+      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations().createProfileKeyCredentialPresentation(new SecureRandom(), groupSecretParams, credential);
 
       return new Member.Builder().role(role)
                                  .presentation(ByteString.of(presentation.serialize()));
     }
 
     private MemberPendingAdminApproval.Builder requestingMember(ExpiringProfileKeyCredential credential) {
-      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations.createProfileKeyCredentialPresentation(new SecureRandom(), groupSecretParams, credential);
+      ProfileKeyCredentialPresentation presentation = clientZkProfileOperations().createProfileKeyCredentialPresentation(new SecureRandom(), groupSecretParams, credential);
 
       return new MemberPendingAdminApproval.Builder().presentation(ByteString.of(presentation.serialize()));
     }
@@ -1120,7 +1131,7 @@ public final class GroupsV2Operations {
         throw new VerificationFailedException();
       }
 
-      serverPublicParams.verifySignature(actionsByteArray, signature);
+      serverPublicParams().verifySignature(actionsByteArray, signature);
 
       return GroupChange.Actions.ADAPTER.decode(actionsByteArray);
     }
@@ -1217,7 +1228,7 @@ public final class GroupsV2Operations {
             members.stream().map(ACI::getLibSignalAci).collect(Collectors.toList()),
             selfAci.getLibSignalAci(),
             groupSecretParams,
-            serverPublicParams
+            serverPublicParams()
         );
       } catch (VerificationFailedException e) {
         Log.w(TAG, "Unable to receive send endorsements for group", e);

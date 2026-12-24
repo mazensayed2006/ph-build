@@ -14,39 +14,77 @@ import org.signal.network.config.SignalServiceConfiguration;
  */
 public final class ClientZkOperations {
 
-  private final ClientZkAuthOperations    clientZkAuthOperations;
-  private final ClientZkProfileOperations clientZkProfileOperations;
-  private final ClientZkReceiptOperations clientZkReceiptOperations;
-  private final ServerPublicParams        serverPublicParams;
+  /* OURS: nothing is parsed until something asks for it.
+
+     This build carries no zk group parameters (BuildConfig.ZKGROUP_SERVER_PUBLIC_PARAMS is ""), and
+     parsing an empty blob throws InvalidInputException. That used to happen in create(), which the
+     dependency graph calls while the network is starting, so registration ended with
+
+         store:write: AssertionError: Unexpected checked exception class
+         org.signal.libsignal.zkgroup.InvalidInputException at provideClientZkOperations
+
+     Groups, profiles and zk receipts do not exist in this app, so the honest thing is for the
+     objects to be built only when one of those is actually attempted - and then to say plainly that
+     this build has no parameters, instead of an AssertionError from inside libsignal. */
+  private final SignalServiceConfiguration configuration;
+  private final ServerPublicParams         givenServerPublicParams;
+
+  private ServerPublicParams        serverPublicParams;
+  private ClientZkAuthOperations    clientZkAuthOperations;
+  private ClientZkProfileOperations clientZkProfileOperations;
+  private ClientZkReceiptOperations clientZkReceiptOperations;
 
   public ClientZkOperations(ServerPublicParams serverPublicParams) {
-    this.serverPublicParams        = serverPublicParams;
-    this.clientZkAuthOperations    = new ClientZkAuthOperations   (serverPublicParams);
-    this.clientZkProfileOperations = new ClientZkProfileOperations(serverPublicParams);
-    this.clientZkReceiptOperations = new ClientZkReceiptOperations(serverPublicParams);
+    this.configuration           = null;
+    this.givenServerPublicParams = serverPublicParams;
+  }
+
+  private ClientZkOperations(SignalServiceConfiguration configuration) {
+    this.configuration           = configuration;
+    this.givenServerPublicParams = null;
   }
 
   public static ClientZkOperations create(SignalServiceConfiguration configuration) {
-    try {
-      return new ClientZkOperations(new ServerPublicParams(configuration.getZkGroupServerPublicParams()));
-    } catch (InvalidInputException e) {
-      throw new AssertionError(e);
-    }
+    return new ClientZkOperations(configuration);
   }
 
-  public ClientZkAuthOperations getAuthOperations() {
+  private synchronized ServerPublicParams params() {
+    if (serverPublicParams == null) {
+      if (givenServerPublicParams != null) {
+        serverPublicParams = givenServerPublicParams;
+      } else {
+        try {
+          serverPublicParams = new ServerPublicParams(configuration.getZkGroupServerPublicParams());
+        } catch (InvalidInputException e) {
+          throw new IllegalStateException("This build carries no zk group parameters: groups, profiles and zk receipts are not available in it.", e);
+        }
+      }
+    }
+    return serverPublicParams;
+  }
+
+  public synchronized ClientZkAuthOperations getAuthOperations() {
+    if (clientZkAuthOperations == null) {
+      clientZkAuthOperations = new ClientZkAuthOperations(params());
+    }
     return clientZkAuthOperations;
   }
 
-  public ClientZkProfileOperations getProfileOperations() {
+  public synchronized ClientZkProfileOperations getProfileOperations() {
+    if (clientZkProfileOperations == null) {
+      clientZkProfileOperations = new ClientZkProfileOperations(params());
+    }
     return clientZkProfileOperations;
   }
 
-  public ClientZkReceiptOperations getReceiptOperations() {
+  public synchronized ClientZkReceiptOperations getReceiptOperations() {
+    if (clientZkReceiptOperations == null) {
+      clientZkReceiptOperations = new ClientZkReceiptOperations(params());
+    }
     return clientZkReceiptOperations;
   }
 
   public ServerPublicParams getServerPublicParams() {
-    return serverPublicParams;
+    return params();
   }
 }

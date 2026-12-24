@@ -74,6 +74,25 @@ def main():
             print('  ' + p)
         return 1
 
+    # the second half of the same family: nothing may parse the parameters while the dependency
+    # graph is being built. ClientZkOperations.create used to parse, and registration died inside
+    # provideClientZkOperations with "Unexpected checked exception class InvalidInputException".
+    zk = HERE / 'signal-service-port' / 'org' / 'whispersystems' / 'signalservice' / 'api' / 'groupsv2' / 'ClientZkOperations.java'
+    groups = HERE / 'signal-service-port' / 'org' / 'whispersystems' / 'signalservice' / 'api' / 'groupsv2' / 'GroupsV2Operations.java'
+    zk_text = read(zk)
+    at = zk_text.find('public static ClientZkOperations create(')
+    create = zk_text[at:zk_text.find('}', zk_text.find('{', at)) + 1] if at >= 0 else ''
+    if 'new ServerPublicParams' in create:
+        print('check-zkgroup-params: FAIL - ClientZkOperations.create parses the parameters again; the')
+        print('  dependency graph calls it while the network starts, and an empty blob throws.')
+        return 1
+    groups_text = read(groups)
+    ctor_at = groups_text.find('public GroupsV2Operations(')
+    ctor = groups_text[ctor_at:groups_text.find('\n  }', ctor_at)] if ctor_at >= 0 else ''
+    if 'getServerPublicParams()' in ctor or 'getProfileOperations()' in ctor or 'getAuthOperations()' in ctor:
+        print('check-zkgroup-params: FAIL - GroupsV2Operations resolves the zk objects in its constructor.')
+        return 1
+
     print('check-zkgroup-params: ok (no zk parameters in this build, and nothing parses them on the way to a chat)')
     return 0
 
