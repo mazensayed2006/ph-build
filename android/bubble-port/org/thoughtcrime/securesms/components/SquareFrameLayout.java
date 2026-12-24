@@ -7,10 +7,15 @@ import android.widget.FrameLayout;
 /**
  * OURS. A FrameLayout that is as tall as it is wide.
  *
- * The attachment keyboard's media row names this class in its layout and the class was never ported,
- * so the row threw `InflateException` the moment the keyboard opened (the same failure the "+"
- * button had with `ButtonStripItemView`). Their version is the standard square measure; this is it,
- * with the height pinned to the measured width so a thumbnail is never stretched.
+ * The media tiles in the attachment keyboard are declared with this class, and it was never ported:
+ * the tag resolved to nothing and the layout threw at inflate time.
+ *
+ * The side comes from whichever measurement is pinned. Both layouts that use it pin the height
+ * (96dp) and let the width follow, with a match_parent thumbnail inside - so measuring the width
+ * from the width spec, which is what their version does, would leave the tile as wide as a
+ * match_parent child measures inside a wrap_content parent, which is nothing. A pinned height is
+ * the side here; with no pinned height the width spec is, which is their behaviour and the right
+ * one inside a grid that sizes its columns.
  */
 public class SquareFrameLayout extends FrameLayout {
 
@@ -28,8 +33,12 @@ public class SquareFrameLayout extends FrameLayout {
 
   @Override
   protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-    super.onMeasure(widthMeasureSpec, widthMeasureSpec);
-    int side = getMeasuredWidth();
-    setMeasuredDimension(side, side);
+    if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+      //noinspection SuspiciousNameCombination
+      super.onMeasure(heightMeasureSpec, heightMeasureSpec);
+    } else {
+      //noinspection SuspiciousNameCombination
+      super.onMeasure(widthMeasureSpec, widthMeasureSpec);
+    }
   }
 }
