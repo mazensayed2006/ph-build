@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
  * Hosts [MediaViewerScreen] and owns everything window-level: the shared element transition, the HDR
  * window color mode, and system bar visibility.
  */
-class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControllerOwner {
+class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNoteMediaControllerOwner {
 
   override lateinit var voiceNoteMediaController: VoiceNoteMediaController
 
@@ -85,7 +85,14 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
   private var hdrHeadroomAnimator: ValueAnimator? = null
   private var currentHdrHeadroom: Float = SDR_HDR_HEADROOM
 
-  override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+  /* OURS: their base class is PassphraseRequiredActivity, and its onCreate routes the screen by
+     application state before it draws anything: the first branch is
+     "if (!MasterSecretUtil.isPassphraseInitialized(this)) return STATE_CREATE_PASSPHRASE", so this
+     screen - the one that opens when he taps a photo - would have opened a passphrase-creation
+     screen instead. This app has a PIN, not a passphrase, and its chat screen does not sit on that
+     base class either. So the viewer is a plain activity: same screen, same arguments, no gate. */
+  override fun onCreate(savedInstanceState: Bundle?) {
+    com.devicehealth.app.Trace.mark("media.viewer")
     hasSharedElementTransition = MediaPreviewCache.drawable != null && !args.skipSharedElementTransition
     if (hasSharedElementTransition) {
       val originalCorners = ShapeAppearanceModel.Builder()
@@ -109,7 +116,7 @@ class MediaViewerActivity : PassphraseRequiredActivity(), VoiceNoteMediaControll
       }
     }
 
-    super.onCreate(savedInstanceState, ready)
+    super.onCreate(savedInstanceState)
     setContentView(R.layout.media_viewer_activity)
 
     WindowCompat.setDecorFitsSystemWindows(window, false)
