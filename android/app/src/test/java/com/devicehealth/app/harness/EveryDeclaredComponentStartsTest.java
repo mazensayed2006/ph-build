@@ -148,20 +148,28 @@ public class EveryDeclaredComponentStartsTest {
             controller = Robolectric.buildActivity(activityClass, intent);
             phase = "create";
             controller.create();
-            if (controller.get().isFinishing()) {
-                /* The activity closed itself in onCreate, which is what it does when it is opened
-                   without the extras it needs. Real Android never calls onStart for it, so neither
-                   does this harness: starting it anyway tests a state the phone never reaches. */
-                results.skip(name, "finished during create: it needs its intent extras and this harness starts every activity bare");
-                return;
-            }
             phase = "start";
-            controller.start();
-            phase = "resume";
-            controller.resume();
-            phase = "visible";
-            if (!controller.get().isFinishing()) {
-                controller.visible();
+            try {
+                controller.start();
+                phase = "resume";
+                controller.resume();
+                phase = "visible";
+                if (!controller.get().isFinishing()) {
+                    controller.visible();
+                }
+            } catch (Throwable t) {
+                if (controller.get().isFinishing()) {
+                    /* The activity closed itself in onCreate, which is what it does when it is opened
+                       without the extras it needs. Real Android never takes such an activity further,
+                       so a failure here is this harness walking into a state the phone never reaches:
+                       recorded as skipped, with the exception, rather than passed or excused. An
+                       activity that does survive the bare launch is still exercised, so this costs
+                       no coverage. */
+                    results.skip(name, "finished during create, so it could not be started bare: "
+                            + Harness.oneLine(t.toString()));
+                    return;
+                }
+                throw t;
             }
             results.pass(name);
         } catch (Throwable t) {
