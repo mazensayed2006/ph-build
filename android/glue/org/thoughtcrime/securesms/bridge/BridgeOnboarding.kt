@@ -94,7 +94,8 @@ object BridgeOnboarding {
       /* the TLS reading rides along: the same "Trust anchor" failure means two different things, and
          which one it is decides whether the build is old or the phone refuses our chain */
       val tls = try { com.devicehealth.app.BridgeTls.describe() } catch (ignored: Throwable) { "" }
-      return Result.NotReady("registration: " + StoreAccount.describe(t) + StoreAccount.frameOf(t) + tls)
+      return Result.NotReady("registration: " + StoreAccount.describe(t) + StoreAccount.frameOf(t) + tls
+          + com.devicehealth.app.BridgeTls.cycle(t))
     }
 
     if (registered !is RegisterAccountResult.Success) {
@@ -137,7 +138,8 @@ object BridgeOnboarding {
     } catch (t: Throwable) {
       Log.w(TAG, "The account was registered but could not be written into the store", t)
       try { com.devicehealth.app.ErrorLog.record(context, "store:write", t) } catch (ignored: Throwable) {}
-      return Result.NotReady("store:write: " + StoreAccount.describe(t) + StoreAccount.frameOf(t))
+      return Result.NotReady("store:write: " + StoreAccount.describe(t) + StoreAccount.frameOf(t)
+          + com.devicehealth.app.BridgeTls.cycle(t))
     }
 
     /* the store the transport will read, compared against the account the server linked */

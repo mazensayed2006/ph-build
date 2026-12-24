@@ -30,6 +30,46 @@ public final class BridgeTls {
         return " | anchors " + anchors() + " plain " + plain();
     }
 
+    /**
+     * For a StackOverflowError the stack repeats the cycle that overflowed it, so the frame that
+     * repeats most is the cycle's own member. The screen can only show one frame, and "SQLiteQuery.<init>"
+     * is where the stack ran out, not what recursed. This names it:
+     *
+     *     | cycle org.thoughtcrime.securesms.recipients.Recipient.self x812
+     */
+    public static String cycle(Throwable t) {
+        try {
+            StackTraceElement[] frames = t == null ? null : t.getStackTrace();
+            if (frames == null || frames.length < 32) {
+                return "";
+            }
+
+            java.util.HashMap<String, Integer> counts = new java.util.HashMap<>();
+            String top = null;
+            int topCount = 0;
+
+            for (StackTraceElement frame : frames) {
+                String key = frame.getClassName() + "." + frame.getMethodName();
+                int count = counts.merge(key, 1, Integer::sum);
+                if (count > topCount) {
+                    topCount = count;
+                    top = key;
+                }
+            }
+
+            if (top == null || topCount < 8) {
+                return "";
+            }
+
+            /* the class name alone: a package is a file path with dots, and the screen carries none */
+            int dot = top.lastIndexOf('.', top.lastIndexOf('.') - 1);
+            String shown = dot > 0 ? top.substring(dot + 1) : top;
+            return " | cycle " + shown + " x" + topCount;
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
     private static String anchors() {
         try {
             /* the cast picks the TrustStore overload: createFor(TrustManager[]) exists beside it, and
