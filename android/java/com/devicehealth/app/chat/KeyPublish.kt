@@ -32,10 +32,20 @@ object KeyPublish {
 
   private val TAG = Log.tag(KeyPublish::class.java)
 
+  /** The preferences the session already lives in, so this needs no store of its own. */
+  private const val PREFS = "ph"
+  private const val KEY = "key_published"
+
   private val once = AtomicBoolean(false)
   private val worker = Executors.newSingleThreadExecutor()
 
-  /** Publish this phone's public key if it has not been published in this process. */
+  /**
+   * Publish this phone's public key unless this phone already published this exact value.
+   *
+   * Once per process is not enough on its own: the value is remembered on disk, so a phone that has
+   * published keeps quiet across launches, and a phone whose identity blob was replaced publishes
+   * the new one the first time it opens the chat.
+   */
   fun ensure(context: Context) {
     val app = context.applicationContext
     if (!once.compareAndSet(false, true)) return
@@ -55,8 +65,15 @@ object KeyPublish {
       return
     }
 
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    if (prefs.getString(KEY, "") == pub) {
+      Trace.mark("key.published.before")
+      return
+    }
+
     try {
       runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
+      prefs.edit().putString(KEY, pub).apply()
       Trace.mark("key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */

@@ -3914,6 +3914,9 @@ class ConversationFragment :
     isSearchRequested = false
     searchViewModel.onSearchClosed()
     searchNav.visible = false
+    /* OURS: `visible` is the bar's own content, not the row itself - closing the search left the
+       row on screen with "No results" under the composer for good. The row goes with it. */
+    searchNav.visibility = View.GONE
     inputPanel.setHideForSearch(false)
     viewModel.setSearchQuery(null)
     binding.conversationDisabledInput.visible = true
@@ -4887,6 +4890,13 @@ class ConversationFragment :
         }
       }
       searchMenuItem = menu.findItem(R.id.menu_search)
+
+      /* OURS: the search row belongs to an open search. Anything else - a menu prepared after the
+         search was closed by back, by a tap outside, or by leaving the chat - hides it, which is
+         what keeps "No results" from standing under the composer. */
+      if (searchMenuItem?.isActionViewExpanded != true) {
+        searchNav.visibility = View.GONE
+      }
 
       val searchView: SearchView = searchMenuItem!!.actionView as SearchView
       val queryListener: SearchView.OnQueryTextListener = object : SearchView.OnQueryTextListener {
