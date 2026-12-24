@@ -47,6 +47,11 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
+        <!-- ours: the account's own name and the other phone's, reached from the conversation menu -->
+        <activity android:name=".chat.AccountActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
         <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
         <activity android:name=".EditorActivity"
             android:exported="false"

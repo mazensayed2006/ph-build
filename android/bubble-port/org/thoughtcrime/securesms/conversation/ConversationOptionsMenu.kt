@@ -204,6 +204,7 @@ internal object ConversationOptionsMenu {
         R.id.menu_invite -> callback.handleInviteLink()
         R.id.menu_mute_notifications -> callback.handleMuteNotifications()
         R.id.menu_unmute_notifications -> callback.handleUnmuteNotifications()
+        R.id.menu_account -> callback.handleAccount()
         R.id.menu_conversation_settings -> callback.handleConversationSettings()
         R.id.menu_expiring_messages_off, R.id.menu_expiring_messages -> callback.handleSelectMessageExpiration()
         R.id.menu_export -> callback.handleExportChat()
@@ -274,6 +275,8 @@ internal object ConversationOptionsMenu {
     fun handleInviteLink()
     fun handleMuteNotifications()
     fun handleUnmuteNotifications()
+    /** OURS: the account screen - this account's name and the other phone's. */
+    fun handleAccount()
     fun handleConversationSettings()
     fun handleSelectMessageExpiration()
     fun handleCreateBubble()

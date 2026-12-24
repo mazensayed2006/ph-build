@@ -4997,6 +4997,10 @@ class ConversationFragment :
       viewModel.muteConversation(0L)
     }
 
+    override fun handleAccount() {
+      startActivity(android.content.Intent(requireContext(), com.devicehealth.app.chat.AccountActivity::class.java))
+    }
+
     override fun handleConversationSettings() {
       viewModel.recipientSnapshot?.let { recipient ->
         if (!viewModel.hasMessageRequestState || recipient.isBlocked) {

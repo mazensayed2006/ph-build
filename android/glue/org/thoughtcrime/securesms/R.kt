@@ -2098,6 +2098,8 @@ object R {
     }
     object id {
         @JvmField
+        val menu_account = com.devicehealth.app.R.id.menu_account
+        @JvmField
         val reactions_bottom_view_recipient_avatar = com.devicehealth.app.R.id.reactions_bottom_view_recipient_avatar
         @JvmField
         val reactions_bottom_view_recipient_badge = com.devicehealth.app.R.id.reactions_bottom_view_recipient_badge

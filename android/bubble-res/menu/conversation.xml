@@ -17,6 +17,13 @@
         app:actionViewClass="org.thoughtcrime.securesms.components.SearchView"
         app:showAsAction="collapseActionView" />
 
+    <!-- OURS: the account screen - the name this account shows on the other phone, and the other
+         phone's name. Their menu had no such entry; every other way in was the page. -->
+    <item
+        android:id="@+id/menu_account"
+        android:title="Account"
+        android:showAsAction="never" />
+
     <item
         android:id="@+id/menu_format_text_submenu"
         android:title="@string/conversation__menu_format_text"
