@@ -4881,14 +4881,8 @@ class ConversationFragment :
     }
 
     override fun onOptionsMenuCreated(menu: Menu) {
-      val host = activity as? ConversationHostActivity
-      val peer = viewModel.recipientSnapshot
-      if (host != null && peer?.isIndividual == true && !peer.isSelf) {
-        menu.add(R.string.native_cc_title).setOnMenuItemClickListener {
-          NativeChatColors.show(host) { refreshChatAppearance() }
-          true
-        }
-      }
+      /* OURS: the chat colour and wallpaper live inside the chat's settings screen, so a second
+         entry in this menu was the same door twice. It was his call to take it out. */
       searchMenuItem = menu.findItem(R.id.menu_search)
 
       /* OURS: the search row belongs to an open search. Anything else - a menu prepared after the
