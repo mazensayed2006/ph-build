@@ -144,6 +144,9 @@ object ChatEntry {
     try {
     when (val route = route(app)) {
       is Route.Conversation -> {
+        /* the peer's name, onto the row the header reads - before the screen opens, so it never
+           draws "Unknown" when the name is known */
+        com.devicehealth.app.chat.PeerName.apply(app, route.recipientId)
         start(app, ConversationHostActivity.intent(app, route.recipientId, route.threadId))
       }
 
