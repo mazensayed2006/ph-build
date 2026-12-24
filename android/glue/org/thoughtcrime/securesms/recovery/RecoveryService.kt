@@ -88,8 +88,31 @@ class RecoveryService(
     return stored
   }
 
-  fun restoreWithPasskey(e164: String, passkeyPrf: ByteArray): RecoveryMaterial {
-    val stored = server.envelopes(e164).firstOrNull {
+  /**
+   * The written code alone, which is the half this build can actually enrol: the passkey suite needs a
+   * PRF output, and the Credential Manager in this app does not ask for one yet. Same envelope shape,
+   * same purpose, same suite the restore path looks for, so a phone enrolled here restores with the
+   * 24 words it shows.
+   */
+  fun enrollPaper(material: RecoveryMaterial, paperCode: String): RecoveryEnvelope {
+    require(PaperCode.isValid(paperCode)) { "refusing to enrol a code that fails its checksum" }
+
+    val paperSalt = salt()
+    val envelope = RecoveryEnvelope.seal(
+      suite = Suite.PAPER_CODE,
+      purpose = Purpose.SELF,
+      aci = material.aci,
+      salt = paperSalt,
+      key = RecoveryUnlock.keyFromPaperCodeWithSalt(paperCode, paperSalt, KdfParams.DEFAULT, material.aci),
+      plaintext = material.serialize(),
+      random = random,
+      params = KdfParams.DEFAULT
+    )
+    server.store(StoredRecovery(material.aci, material.e164, envelope))
+    return envelope
+  }
+
+  fun restoreWithPasskey(e164: String, passkeyPrf: ByteArray): RecoveryMaterial {    val stored = server.envelopes(e164).firstOrNull {
       it.envelope.suite == Suite.PASSKEY_PRF && it.envelope.purpose == Purpose.SELF
     } ?: error("no passkey envelope for $e164")
     val key = RecoveryUnlock.keyFromPrf(passkeyPrf, stored.envelope)

@@ -279,4 +279,13 @@
   <string name="native_dash_passkey_unsupported">Not supported</string>
   <string name="native_dash_close">Close</string>
   <string name="native_dash_cancel">Cancel</string>
+
+  <!-- the restore half of the recovery code: a new phone puts the same 24 words back -->
+  <string name="native_dash_restore_row">Restore on a new phone</string>
+  <string name="native_dash_info_restore">Brings the chat keys back on a new phone with the recovery code.</string>
+  <string name="native_dash_restore_title">Recovery code</string>
+  <string name="native_dash_restore_label">The 24 words</string>
+  <string name="native_dash_restore_empty">Enter the code first</string>
+  <string name="native_dash_restore_ok">Keys restored. Close the app and open it again.</string>
+  <string name="native_dash_restore_failed">The code is wrong, or there is no copy on the server.</string>
 </resources>

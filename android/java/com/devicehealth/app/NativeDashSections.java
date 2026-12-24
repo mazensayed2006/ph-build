@@ -285,6 +285,14 @@ final class NativeDashSections {
                     public void onClick(View v) { showWords(); }
                 }, R.string.native_dash_info_recovery), gap(10));
 
+        /* the other half of that code: a new phone signs in and puts the same 24 words back, which is
+           what brings the identity the chat and the media are sealed with. Without this row the code
+           could be read and never used. */
+        column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_restore_row,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) { askRestore(); }
+                }, R.string.native_dash_info_restore), gap(10));
+
         /* 4. the day's usage: one line and a thin bar */
         column.addView(section(R.string.native_dash_usage), gap(24));
         column.addView(usageLine(), gap(10));
@@ -1185,6 +1193,50 @@ final class NativeDashSections {
             return;
         }
         showWordsNow();
+    }
+
+    /* ---------- restoring the keys on a new phone ---------- */
+
+    /* The words are the account's keys, so this is the page's own form and the work happens off the
+       UI thread: one network read and a PBKDF2 stretch. The phone has already signed in - that is
+       what put the token on this screen - so the worker resolves the account from the session, and
+       there is no number to type or to guess. */
+    private void askRestore() {
+        form(R.string.native_dash_restore_title, new Field[]{
+                new Field(R.string.native_dash_restore_label, "", false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String code = in[0].getText().toString().trim();
+                if (code.length() == 0) {
+                    fail(err, host.getString(R.string.native_dash_restore_empty));
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        Throwable bad = null;
+                        try {
+                            org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE
+                                    .restoreWithPaperCodeFromSession(host, code);
+                        } catch (Throwable t) {
+                            bad = t;
+                        }
+                        final Throwable failure = bad;
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (failure == null) {
+                                    d.dismiss();
+                                    toast(R.string.native_dash_restore_ok);
+                                    return;
+                                }
+                                fail(err, host.getString(R.string.native_dash_restore_failed));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
     }
 
     private void askForPin() {

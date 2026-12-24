@@ -40,8 +40,30 @@ object RecoveryInstaller {
         val account = SignalStore.account
         account.requireAci().toString() to account.servicePassword.orEmpty()
       },
-      sessionId = { prefs.getString(e164, "").orEmpty() }
+      /* Two things can stand behind the Bearer header, and which one is present depends on the phone:
+         a brand new one that just verified its number has the registration session kept here, and a
+         reinstalled one that signed in with username and password has the app session and nothing
+         else. The worker accepts both for the account's own envelope; the registration session is
+         preferred because it is the narrower one. */
+      sessionId = {
+        val kept = prefs.getString(e164, "").orEmpty()
+        if (kept.isNotEmpty()) kept else com.devicehealth.app.net.PrefsTokenStore(context).token().orEmpty()
+      }
     )
+  }
+
+  /**
+   * Enrols the 24 words this phone already shows. Called where the code first exists, so the code on
+   * screen and the envelope on the server are the same code - two codes would be an account nobody
+   * can recover.
+   */
+  fun enrollPaper(context: Context, paperCode: String): RecoveryEnvelope {
+    val material = RecoveryStoreBridge(context).read()
+    val server = server(context, material.e164)
+    val envelope = RecoveryInstallFlow.enrollPaper(material, server, paperCode, SecureRandom())
+    // the chat store keeps appending to the snapshot from here on
+    RecoveryHistoryWiring.installFor(context, server, material)
+    return envelope
   }
 
   /** Called once, at the end of registration, with the PRF output and the 24 words on screen. */
@@ -67,6 +89,20 @@ object RecoveryInstaller {
   fun restoreWithPaperCode(context: Context, e164: String, paperCode: String): RecoveryMaterial {
     val server = server(context, e164)
     val material = RecoveryInstallFlow.restoreWithPaperCode(e164, server, paperCode, SecureRandom())
+    RecoveryStoreBridge(context).write(material)
+    RecoveryHistoryWiring.installFor(context, server, material)
+    return material
+  }
+
+  /**
+   * The restore a reinstalled phone can actually run: it signs in with its username and password,
+   * the worker resolves the account from that session, and the 24 words open the envelope. No number
+   * is named here because an app account's e164 may be the identity-path placeholder - the worker
+   * takes it from the session and the client may not choose the row.
+   */
+  fun restoreWithPaperCodeFromSession(context: Context, paperCode: String): RecoveryMaterial {
+    val server = server(context, "")
+    val material = RecoveryInstallFlow.restoreWithPaperCode("", server, paperCode, SecureRandom())
     RecoveryStoreBridge(context).write(material)
     RecoveryHistoryWiring.installFor(context, server, material)
     return material
