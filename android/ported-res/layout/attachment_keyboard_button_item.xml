@@ -9,6 +9,11 @@
 
   Written as a plain vertical LinearLayout for that reason: no custom class to keep in step with
   their attrs, and nothing here to inflate wrong.
+
+  The icon is 24dp, the size of the symbol set it comes from (`symbol_*_24`), and the adapter
+  tints it with the label's own resolved colour: their symbols are drawn in black for a light
+  sheet, so on the app's dark keyboard they were black on near-black. Reading the tint off the
+  label means the icon and its name are always the same colour, in either theme.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -17,24 +22,24 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
-    android:minWidth="76dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="12dp"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp"
+    android:minWidth="72dp"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp"
     android:background="?attr/selectableItemBackgroundBorderless">
 
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
         android:contentDescription="@null" />
 
     <TextView
         android:id="@+id/label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="6dp"
         android:maxLines="1"
         android:ellipsize="end"
         android:textSize="12sp"

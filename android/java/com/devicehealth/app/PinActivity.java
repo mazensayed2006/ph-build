@@ -538,6 +538,11 @@ public class PinActivity extends Activity {
 
     private void buildPad() {
         padBox.removeAllViews();
+        /* The digits read 1 2 3 from the left in every language: a keypad is a number line, not a
+           sentence. Without this the row mirrors with the screen and Arabic shows 3 2 1, which is
+           not a different way of writing the same keypad - it is the wrong key under the thumb.
+           Only the pad is pinned; the title, the dots and "forgot the PIN" follow the language. */
+        padBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         String[][] rows = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"del", "0", "ok"}};
         for (int r = 0; r < rows.length; r++) {
             LinearLayout row = new LinearLayout(this);
