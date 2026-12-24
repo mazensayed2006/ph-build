@@ -177,6 +177,17 @@ android {
     }
 
     lint { abortOnError false; checkReleaseBuilds false }
+
+    /* THE JVM HARNESS (android/HARNESS.md). Robolectric only sees the merged resources and the
+       manifest with this flag, and it is what lets a unit test inflate the app's own layouts instead
+       of stubs. returnDefaultValues keeps the plain-JUnit tests in this module working when they
+       touch an Android class no shadow covers. */
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
 }
 
 /* AGP 9 has Kotlin built in: the compiler options live on the project's kotlin extension, not on
@@ -347,6 +358,10 @@ dependencies {
        Pure JVM, no device and no provider - which is the only way they can run before the ceremony
        is ever opened on a phone. */
     testImplementation 'junit:junit:4.13.2'
+    /* the harness: real layouts inflated, real activities launched, navigation graphs walked, all on
+       the JVM with no device. 4.18 is the line that knows AGP 9 and SDK 37 (robolectric.org,
+       compatibility table: 4.18 covers API 24-37 on Gradle 9.8 / AGP 9.5). */
+    testImplementation 'org.robolectric:robolectric:4.18.1'
 }
 
 wire {
@@ -367,3 +382,21 @@ wire {
     }
 }
 
+/* The harness runs on the JDK 21 this project compiles with, and Robolectric needs the JDK internals
+   these flags open (robolectric.org/getting-started, "Running with Java 17 and higher"). The heap is
+   raised because a unit test here holds the whole app's merged resources in memory; 2 GB is what the
+   4-core/16 GB codespace can spare for it. */
+tasks.withType(Test).configureEach {
+    maxHeapSize = '2g'
+    jvmArgs += [
+        '--add-opens=java.base/java.lang=ALL-UNNAMED',
+        '--add-opens=java.base/java.util=ALL-UNNAMED',
+        '--add-opens=java.base/java.io=ALL-UNNAMED',
+        '--add-opens=java.base/java.net=ALL-UNNAMED',
+        '--add-opens=java.base/java.security=ALL-UNNAMED',
+        '--add-opens=java.base/java.text=ALL-UNNAMED',
+        '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
+        '--add-opens=java.desktop/java.awt.font=ALL-UNNAMED',
+        '--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
+    ]
+}

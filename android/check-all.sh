@@ -168,6 +168,25 @@ run python3 "$HERE/check-public-cross-package.py"
 # file nothing here compiles ("cannot find symbol: variable ID_MSG")
 run python3 "$HERE/check-dangling-members.py"
 
+# THE JVM HARNESS, on the tree as it is: every layout inflated, every declared activity launched,
+# every navigation graph walked, the send path built with fakes. It is the half the checks above
+# cannot do - they read the source, this runs it - and it catches the four bugs that reached the
+# phone one at a time: an InflateException from a layout naming a class nobody ported, an
+# ActivityNotFoundException from a screen the manifest never declared, a settings row wired to an
+# action that does not exist (no crash, no log, a dead button), and a tree that does not compile.
+#
+# It needs a JDK, an Android SDK and Gradle 9.6. A box without them says so rather than pretending
+# the tests passed; PH_SKIP_HARNESS=1 skips it on purpose, and ci/merge-gate.sh is the other way in.
+if [ "${PH_SKIP_HARNESS:-}" != "1" ]; then
+  if command -v gradle >/dev/null 2>&1 &&
+     { [ -d "${ANDROID_HOME:-/nonexistent}" ] || [ -d "${ANDROID_SDK_ROOT:-/nonexistent}" ] ||
+       [ -d "$HOME/android-sdk" ] || [ -d /home/codespace/android-sdk ]; }; then
+    run bash "$HERE/harness.sh" --quiet
+  else
+    echo "--- no gradle or Android SDK on this box: the JVM harness did not run"
+  fi
+fi
+
 if [ "$fail" -ne 0 ]; then
   echo "STOP: fix the above before pushing."
   exit 1

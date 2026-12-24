@@ -120,6 +120,16 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
   echo "== keystore $KS (alias $ALIAS) - re-signed after this build"
 } >> "$LOG"
 
+# --- the harness -------------------------------------------------------------
+# Every layout inflated, every declared activity launched, every navigation graph walked, the send
+# path built with fakes - on the JVM, before an APK exists. A failure here is a crash that would
+# have reached the phone, found in two minutes instead of after a build, an install and a tap.
+# android/HARNESS.md is the why; android/harness.sh is the runner.
+echo "== harness (android/harness.sh)" >> "$LOG"
+if ! bash "$REPO/android/harness.sh" --quiet >> "$LOG" 2>&1; then
+  fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+fi
+
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
 gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
