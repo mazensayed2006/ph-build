@@ -68,6 +68,7 @@ object PeerName {
    */
   private fun fetchName(context: Context): String {
     return try {
+      // main-thread-ok: apply() is called from ChatEntry's "chat-entry" worker; the UI thread never fetches a name
       val account = kotlinx.coroutines.runBlocking {
         com.devicehealth.app.net.HttpWorkerApi.forApp(context).me()
       }

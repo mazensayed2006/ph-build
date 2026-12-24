@@ -55,6 +55,7 @@ object MessageDelete {
       if (!record.isOutgoing) continue
       val workerId = workerIdOf(record.id) ?: continue
       val taken = try {
+        // main-thread-ok: deleteNow is submitted to this object's single worker by forEveryone(); the UI thread only enqueues
         runBlocking { api.deleteMessage(workerId) }
       } catch (t: Throwable) {
         Trace.mark("delete.call-failed")

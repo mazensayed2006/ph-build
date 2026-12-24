@@ -55,6 +55,7 @@ object TypingPing {
     val app = context.applicationContext
     sender.execute {
       try {
+        // main-thread-ok: typed() hands the call to its own single-thread sender; the UI thread only enqueues
         runBlocking { HttpWorkerApi.forApp(app).typing() }
         Trace.mark("typing.sent")
       } catch (t: Throwable) {
@@ -80,6 +81,7 @@ object TypingPing {
         return@scheduleWithFixedDelay
       }
       try {
+        // main-thread-ok: watch() polls on its own scheduled executor; the UI thread never runs this
         val presence = runBlocking { HttpWorkerApi.forApp(app).presence() }
         val typingAt = presence?.typingAt ?: 0L
         if (typingAt > 0L && System.currentTimeMillis() - typingAt < FRESH_MS) {
