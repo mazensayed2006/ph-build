@@ -11,7 +11,7 @@ import android.content.SharedPreferences;
  * already there, keeps a copy of the blob first, and puts the copy back when the read-back does not
  * match. Nothing here writes `id.priv` or `id.pub`: [RecoveryBlob] only replaces the `rec` value.
  */
-final class RecoveryStore {
+public final class RecoveryStore {
 
     private RecoveryStore() {}
 
@@ -30,7 +30,7 @@ final class RecoveryStore {
     }
 
     /** The identity's public half, base64 raw - what the other phone seals the code to. */
-    static String identityPublic(Context c) {
+    public static String identityPublic(Context c) {
         return Recovery.field(RecoveryBlob.objectIn(Ek.load(c), "id"), "pub");
     }
 
