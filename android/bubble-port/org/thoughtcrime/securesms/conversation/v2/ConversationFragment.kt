@@ -5041,7 +5041,10 @@ class ConversationFragment :
     }
 
     override fun handleAccount() {
-      startActivity(android.content.Intent(requireContext(), com.devicehealth.app.AccountActivity::class.java))
+      /* OURS: the account screen is the one the design names (`NATIVE-OWNER-DASH.md`) - the picture,
+         my account, the other phone, recovery, usage and the lock. The two-row stand-in that used to
+         open here is gone. */
+      com.devicehealth.app.NativeOwnerDashActivity.open(requireContext())
     }
 
     override fun handleConversationSettings() {
