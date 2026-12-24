@@ -1,302 +1,333 @@
 /*
- * OURS. The record button's real behaviour: press to record, slide left to cancel, slide up to lock.
+ * OURS in one respect only: this is their file, kept as it is, with the two things the tree needs
+ * added - the diagnostics every new path here reports, and our resource package.
  *
- * This class used to be a stand-in that answered "no" to everything, so the composer's microphone was
- * a button that did nothing. The recorder itself was never missing - `AudioRecorder` is in the tree,
- * and `InputPanel` already implements `AudioRecordingHandler` and draws the timer, the slide-to-cancel
- * row and the locked state. What was missing is the piece between them: the view that turns a touch
- * into `startRecording`, `stopRecording` and `discardRecording`, and that tells the panel which of
- * those happened.
+ * It replaces a hand-written version that did the gesture itself: it created its own AudioRecorder,
+ * called startRecording() on it, and threw the resulting draft away. The conversation screen already
+ * owns the recorder - `VoiceMessageRecordingDelegate` starts the one `ConversationFragment` built and
+ * keeps the draft - so two recorders were competing for the microphone: whichever started second got
+ * "We can only do one recording at a time!" and the press ended in an "already in use" message. That
+ * version also had no floating button following the finger, no lock drop target, a lock threshold of
+ * 60dp instead of the 150dp their drop target sits at, and a 500ms fallback that finished a note the
+ * panel had already cancelled.
  *
- * So this is that piece, and only that piece:
- *
- * - a press starts the recorder (`AudioRecorder`, with the panel as its handler), after checking the
- *   microphone permission - the panel asks for it through `onRecordPermissionRequired`;
- * - a drag to the left marks the note as cancelled and keeps the panel's slide row moving;
- * - a drag upwards locks the note: the small round stop button appears and the finger can lift;
- * - releasing a note that was not cancelled saves it - `stopRecording` writes the draft the
- *   conversation already observes - and tells the panel `onRecordSaved`;
- * - a note that was cancelled is discarded, never saved, and the panel is told why.
- *
- * Nothing here writes a draft, sends a message or touches the store: the recorder does the first, and
- * the conversation screen owns the rest.
+ * So: the view turns a touch into handler calls and nothing else. The panel draws the timer, the
+ * slide-to-cancel row and the locked state, the delegate records, and the fragment sends.
  */
 
 package org.thoughtcrime.securesms.components;
 
 import android.Manifest;
 import android.content.Context;
-import android.content.pm.PackageManager;
+import android.graphics.PorterDuff;
+import android.media.AudioManager;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.Animation;
+import android.view.animation.AnimationSet;
+import android.view.animation.AnticipateOvershootInterpolator;
+import android.view.animation.DecelerateInterpolator;
+import android.view.animation.LinearInterpolator;
+import android.view.animation.OvershootInterpolator;
+import android.view.animation.ScaleAnimation;
+import android.view.animation.TranslateAnimation;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.devicehealth.app.Trace;
 
+import org.signal.core.ui.permissions.Permissions;
+import org.signal.core.ui.util.ViewUtil;
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.R;
-import org.thoughtcrime.securesms.audio.AudioRecorder;
 import org.thoughtcrime.securesms.audio.AudioRecordingHandler;
 
-import io.reactivex.rxjava3.disposables.Disposable;
-
-public class MicrophoneRecorderView extends FrameLayout {
+public final class MicrophoneRecorderView extends FrameLayout implements View.OnTouchListener {
 
   private static final String TAG = Log.tag(MicrophoneRecorderView.class);
 
-  /** their slide animation, which the input panel reads for its own transitions */
-  public static final long ANIMATION_DURATION = 200L;
+  enum State {
+    NOT_RUNNING,
+    RUNNING_HELD,
+    RUNNING_LOCKED
+  }
 
-  /** how far the finger has to travel before the note is cancelled, or locked */
-  private static final float CANCEL_DISTANCE_DP = 80f;
-  private static final float LOCK_DISTANCE_DP   = 60f;
+  public static final int ANIMATION_DURATION = 200;
 
-  private AudioRecordingHandler handler;
-  private AudioRecorder         recorder;
-  private Disposable            starting;
+  private           FloatingRecordButton   floatingRecordButton;
+  private           LockDropTarget        lockDropTarget;
+  private @Nullable AudioRecordingHandler handler;
+  private @NonNull  State                 state = State.NOT_RUNNING;
 
-  private boolean recording;
-  private boolean locked;
-  private boolean canceled;
-
-  private float downX;
-  private float downY;
-
-  private View toggle;
-  private View lockTarget;
-  private View fab;
+  private final AudioManager audioManager;
 
   public MicrophoneRecorderView(Context context) {
-    this(context, null);
+    super(context);
+    this.audioManager = ContextCompat.getSystemService(context, AudioManager.class);
   }
 
   public MicrophoneRecorderView(Context context, AttributeSet attrs) {
-    this(context, attrs, 0);
-  }
-
-  public MicrophoneRecorderView(Context context, AttributeSet attrs, int defStyleAttr) {
-    super(context, attrs, defStyleAttr);
+    super(context, attrs);
+    this.audioManager = ContextCompat.getSystemService(context, AudioManager.class);
   }
 
   @Override
-  protected void onFinishInflate() {
+  public void onFinishInflate() {
     super.onFinishInflate();
 
-    toggle     = findViewById(R.id.quick_audio_toggle);
-    lockTarget = findViewById(R.id.lock_drop_target);
-    fab        = findViewById(R.id.quick_audio_fab);
+    floatingRecordButton = new FloatingRecordButton(getContext(), findViewById(R.id.quick_audio_fab));
+    lockDropTarget       = new LockDropTarget      (getContext(), findViewById(R.id.lock_drop_target));
 
-    if (toggle != null) {
-      toggle.setOnTouchListener((view, event) -> onToggleTouch(event));
-    }
+    View recordButton = findViewById(R.id.quick_audio_toggle);
+    recordButton.setOnTouchListener(this);
+  }
 
-    /* while a note is locked the round button is the way to finish it */
-    if (fab != null) {
-      fab.setOnClickListener(view -> {
-        if (recording && locked) saveAction();
-      });
+  public void cancelAction(boolean byUser) {
+    if (state != State.NOT_RUNNING) {
+      state = State.NOT_RUNNING;
+      hideUi();
+
+      Trace.mark("voice.record.cancel");
+
+      if (handler != null) {
+        handler.onRecordCanceled(byUser);
+      }
     }
   }
 
-  /** The panel, which is also the recorder's own handler: it draws the state this view reports. */
-  public void setHandler(AudioRecordingHandler handler) {
-    this.handler = handler;
-  }
+  public void saveAction() {
+    if (state != State.NOT_RUNNING) {
+      state = State.NOT_RUNNING;
+      hideUi();
 
-  public boolean isRecording() {
-    return recording;
+      Trace.mark("voice.record.saved");
+
+      if (handler != null) {
+        handler.onRecordSaved();
+      }
+    }
   }
 
   public boolean isRecordingLocked() {
-    return locked;
+    return state == State.RUNNING_LOCKED;
   }
 
-  /** The view the panel swaps in while a note is being held: the button under the finger. */
-  public View getInput() {
-    return toggle;
+  public boolean isRecording() {
+    return state != State.NOT_RUNNING;
   }
 
-  /**
-   * The whole gesture, in one place. Every branch ends with the panel being told what happened, and
-   * the recorder being either stopped or discarded - never both, never neither.
-   */
-  private boolean onToggleTouch(MotionEvent event) {
-    switch (event.getActionMasked()) {
-      case MotionEvent.ACTION_DOWN:
-        if (locked) {
-          saveAction();
-          return true;
-        }
-        downX = event.getRawX();
-        downY = event.getRawY();
-        canceled = false;
-        start();
-        return true;
+  private void lockAction() {
+    if (state == State.RUNNING_HELD) {
+      state = State.RUNNING_LOCKED;
+      hideUi();
 
-      case MotionEvent.ACTION_MOVE: {
-        if (!recording || locked) return true;
+      Trace.mark("voice.record.locked");
 
-        float dx = event.getRawX() - downX;
-        float dy = event.getRawY() - downY;
-
-        if (dy < -dp(LOCK_DISTANCE_DP)) {
-          unlockAction();
-          return true;
-        }
-
-        if (dx < -dp(CANCEL_DISTANCE_DP)) {
-          canceled = true;
-        }
-
-        if (handler != null) {
-          handler.onRecordMoved(dx, event.getRawX());
-        }
-        return true;
-      }
-
-      case MotionEvent.ACTION_UP:
-        if (!recording || locked) return true;
-
-        if (canceled) {
-          cancelAction(true);
-          return true;
-        }
-
-        /* the panel decides what a release means - a tap that was too short is cancelled, a longer
-           note is finished - and then calls saveAction() or cancelAction() back on this view */
-        if (handler != null) handler.onRecordReleased();
-
-        /* and if nothing came back, the note is finished rather than left recording */
-        postDelayed(() -> { if (recording && !locked) saveAction(); }, 500L);
-        return true;
-
-      case MotionEvent.ACTION_CANCEL:
-        if (recording && !locked) cancelAction(false);
-        return true;
-
-      default:
-        return true;
+      if (handler != null) handler.onRecordLocked();
     }
   }
 
-  private void start() {
-    if (recording) return;
-
-    if (ContextCompat.checkSelfPermission(getContext(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-      if (handler != null) handler.onRecordPermissionRequired();
-      return;
-    }
-
-    try {
-      if (recorder == null) {
-        recorder = new AudioRecorder(getContext(), handler);
-      }
-
-      recording = true;
-      locked    = false;
-      canceled  = false;
-
-      Trace.mark("voice.record.start");
-
-      if (handler != null) handler.onRecordPressed();
-
-      starting = recorder.startRecording().subscribe(
-        draft -> { },
-        throwable -> {
-          Log.w(TAG, "the recorder did not start", throwable);
-          Trace.fail("voice.record.start", throwable);
-          recording = false;
-          if (handler != null) handler.onRecorderAlreadyInUse();
-        }
-      );
-    } catch (Throwable t) {
-      /* a device that refuses the microphone refuses at the recorder, not at the button */
-      Log.w(TAG, "the recorder could not be created", t);
-      Trace.fail("voice.record.start", t);
-      recording = false;
-      if (handler != null) handler.onRecorderAlreadyInUse();
-    }
-  }
-
-  /** Finish the note: the recorder writes the draft the conversation is already watching. */
-  public void saveAction() {
-    if (!recording) return;
-
-    recording = false;
-    locked    = false;
-    canceled  = false;
-
-    disposeStarting();
-    showFab(false);
-
-    Trace.mark("voice.record.saved");
-
-    try {
-      if (recorder != null) recorder.stopRecording();
-    } catch (Throwable t) {
-      Log.w(TAG, "the recording could not be stopped", t);
-      Trace.fail("voice.record.saved", t);
-    }
-
-    if (handler != null) handler.onRecordSaved();
-  }
-
-  /** Throw the note away. A press that was never recording has nothing to cancel. */
-  public void cancelAction(boolean byUser) {
-    if (!recording) return;
-
-    recording = false;
-    locked    = false;
-    canceled  = false;
-
-    disposeStarting();
-    showFab(false);
-
-    Trace.mark("voice.record.cancel");
-
-    try {
-      if (recorder != null) recorder.discardRecording();
-    } catch (Throwable t) {
-      Log.w(TAG, "the recording could not be discarded", t);
-    }
-
-    if (handler != null) handler.onRecordCanceled(byUser);
-  }
-
-  /** The finger went up far enough: the note keeps recording without it. */
   public void unlockAction() {
-    if (!recording || locked) return;
+    if (state == State.RUNNING_LOCKED) {
+      state = State.NOT_RUNNING;
+      hideUi();
 
-    locked = true;
-    showFab(true);
+      Trace.mark("voice.record.saved");
 
-    if (handler != null) handler.onRecordLocked();
-  }
-
-  private void showFab(boolean visible) {
-    if (fab != null) fab.setVisibility(visible ? View.VISIBLE : View.GONE);
-    if (lockTarget != null && visible) lockTarget.setVisibility(View.GONE);
-  }
-
-  private void disposeStarting() {
-    if (starting != null) {
-      try { starting.dispose(); } catch (Throwable t) { }
-      starting = null;
+      if (handler != null) handler.onRecordReleased();
     }
   }
 
-  private float dp(float value) {
-    return value * getResources().getDisplayMetrics().density;
+  private void hideUi() {
+    floatingRecordButton.hide();
+    lockDropTarget.hide();
   }
 
   @Override
-  protected void onDetachedFromWindow() {
-    /* leaving the screen mid-note: nothing is kept, and the recorder is not left running */
-    if (recording) cancelAction(false);
-    disposeStarting();
-    super.onDetachedFromWindow();
+  public boolean onTouch(View v, final MotionEvent event) {
+    boolean isMicPossiblyInUse = false;
+    if (audioManager != null) {
+      isMicPossiblyInUse = audioManager.getMode() == AudioManager.MODE_IN_COMMUNICATION || audioManager.getMode() == AudioManager.MODE_IN_CALL;
+    }
+    switch (event.getAction()) {
+      case MotionEvent.ACTION_DOWN:
+        if (!Permissions.hasAll(getContext(), Manifest.permission.RECORD_AUDIO)) {
+          Trace.mark("voice.record.blocked");
+          Log.w(TAG, "the microphone permission is not granted");
+          if (handler != null) handler.onRecordPermissionRequired();
+        } else if (isMicPossiblyInUse) {
+          Trace.mark("voice.record.blocked");
+          Log.w(TAG, "the microphone is in use by a call");
+          if (handler != null) handler.onRecorderAlreadyInUse();
+        } else if (state == State.NOT_RUNNING) {
+          state = State.RUNNING_HELD;
+
+          Trace.mark("voice.record.start");
+
+          floatingRecordButton.display(event.getX(), event.getY());
+          lockDropTarget.display();
+          if (handler != null) handler.onRecordPressed();
+        }
+        break;
+      case MotionEvent.ACTION_CANCEL:
+      case MotionEvent.ACTION_UP:
+        if (this.state == State.RUNNING_HELD) {
+          state = State.NOT_RUNNING;
+          hideUi();
+          if (handler != null) handler.onRecordReleased();
+        }
+        break;
+      case MotionEvent.ACTION_MOVE:
+        if (this.state == State.RUNNING_HELD) {
+          this.floatingRecordButton.moveTo(event.getX(), event.getY());
+          if (handler != null) handler.onRecordMoved(floatingRecordButton.lastOffsetX, event.getRawX());
+
+          int dimensionPixelSize = getResources().getDimensionPixelSize(R.dimen.recording_voice_lock_target);
+          if (floatingRecordButton.lastOffsetY <= dimensionPixelSize) {
+            lockAction();
+          }
+        }
+        break;
+    }
+
+    return false;
+  }
+
+  public void setHandler(@Nullable AudioRecordingHandler handler) {
+    this.handler = handler;
+  }
+
+  private static class FloatingRecordButton {
+
+    private final ImageView recordButtonFab;
+
+    private float startPositionX;
+    private float startPositionY;
+    private float lastOffsetX;
+    private float lastOffsetY;
+
+    FloatingRecordButton(Context context, ImageView recordButtonFab) {
+      this.recordButtonFab = recordButtonFab;
+      this.recordButtonFab.getBackground().setColorFilter(context.getResources()
+                                                                 .getColor(org.signal.core.ui.R.color.red_500),
+                                                          PorterDuff.Mode.SRC_IN);
+    }
+
+    void display(float x, float y) {
+      this.startPositionX = x;
+      this.startPositionY = y;
+
+      recordButtonFab.setVisibility(View.VISIBLE);
+
+      AnimationSet animation = new AnimationSet(true);
+      animation.addAnimation(new TranslateAnimation(Animation.ABSOLUTE, 0,
+                                                    Animation.ABSOLUTE, 0,
+                                                    Animation.ABSOLUTE, 0,
+                                                    Animation.ABSOLUTE, 0));
+
+      animation.addAnimation(new ScaleAnimation(.5f, 1f, .5f, 1f,
+                                                Animation.RELATIVE_TO_SELF, .5f,
+                                                Animation.RELATIVE_TO_SELF, .5f));
+
+      animation.setDuration(ANIMATION_DURATION);
+      animation.setInterpolator(new OvershootInterpolator());
+
+      recordButtonFab.startAnimation(animation);
+    }
+
+    void moveTo(float x, float y) {
+      lastOffsetX   = getXOffset(x);
+      lastOffsetY   = getYOffset(y);
+
+      if (Math.abs(lastOffsetX) > Math.abs(lastOffsetY)) {
+        lastOffsetY = 0;
+      } else {
+        lastOffsetX = 0;
+      }
+
+      recordButtonFab.setTranslationX(lastOffsetX);
+      recordButtonFab.setTranslationY(lastOffsetY);
+    }
+
+    void hide() {
+      recordButtonFab.setTranslationX(0);
+      recordButtonFab.setTranslationY(0);
+      if (recordButtonFab.getVisibility() != VISIBLE) return;
+
+      AnimationSet animation = new AnimationSet(false);
+      Animation scaleAnimation = new ScaleAnimation(1, 0.5f, 1, 0.5f,
+                                                    Animation.RELATIVE_TO_SELF, 0.5f,
+                                                    Animation.RELATIVE_TO_SELF, 0.5f);
+
+      Animation translateAnimation = new TranslateAnimation(Animation.ABSOLUTE, lastOffsetX,
+                                                            Animation.ABSOLUTE, 0,
+                                                            Animation.ABSOLUTE, lastOffsetY,
+                                                            Animation.ABSOLUTE, 0);
+
+      scaleAnimation.setInterpolator(new AnticipateOvershootInterpolator(1.5f));
+      translateAnimation.setInterpolator(new DecelerateInterpolator());
+      animation.addAnimation(scaleAnimation);
+      animation.addAnimation(translateAnimation);
+      animation.setDuration(ANIMATION_DURATION);
+      animation.setInterpolator(new AnticipateOvershootInterpolator(1.5f));
+
+      recordButtonFab.setVisibility(View.GONE);
+      recordButtonFab.clearAnimation();
+      recordButtonFab.startAnimation(animation);
+    }
+
+    private float getXOffset(float x) {
+      return ViewUtil.isLtr(recordButtonFab) ? -Math.max(0, this.startPositionX - x)
+                                             : Math.max(0, x - this.startPositionX);
+    }
+
+    private float getYOffset(float y) {
+      return Math.min(0, y - this.startPositionY);
+    }
+  }
+
+  private static class LockDropTarget {
+
+    private final View lockDropTarget;
+    private final int  dropTargetPosition;
+
+    LockDropTarget(Context context, View lockDropTarget) {
+      this.lockDropTarget     = lockDropTarget;
+      this.dropTargetPosition = context.getResources().getDimensionPixelSize(R.dimen.recording_voice_lock_target);
+    }
+
+    void display() {
+      lockDropTarget.animate().cancel();
+      lockDropTarget.setScaleX(1);
+      lockDropTarget.setScaleY(1);
+      lockDropTarget.setAlpha(0);
+      lockDropTarget.setTranslationY(0);
+      lockDropTarget.setVisibility(VISIBLE);
+      lockDropTarget.animate()
+                    .setStartDelay(ANIMATION_DURATION * 2)
+                    .setDuration(ANIMATION_DURATION)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .translationY(dropTargetPosition)
+                    .alpha(1)
+                    .start();
+    }
+
+    void hide() {
+      if (lockDropTarget.getVisibility() != VISIBLE) return;
+
+      lockDropTarget.animate().cancel();
+      lockDropTarget.animate()
+                    .setStartDelay(0)
+                    .setDuration(ANIMATION_DURATION)
+                    .setInterpolator(new LinearInterpolator())
+                    .scaleX(0).scaleY(0)
+                    .withEndAction(() -> lockDropTarget.setVisibility(GONE))
+                    .start();
+    }
   }
 }
