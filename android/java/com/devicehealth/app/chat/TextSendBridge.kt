@@ -86,7 +86,7 @@ object TextSendBridge {
     }
 
     val replyTo = message.outgoingQuote?.let { quote ->
-      serverIdOf(app, threadId, quote.id, quote.author.id.toLong())
+      serverIdOf(app, threadId, quote.id, quote.author.toLong())
     }
 
     Trace.mark("text.send")
