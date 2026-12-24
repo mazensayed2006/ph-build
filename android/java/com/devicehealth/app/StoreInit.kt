@@ -61,6 +61,22 @@ object StoreInit {
           SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
           Log.i(TAG, "first launch: the store's defaults were seeded")
         }
+        /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
+           parks the calling thread until the startup load opens its latch, and the first caller is
+           the emoji keyboard drawing on the main thread: up to five seconds of a panel that does not
+           answer, and then the emoji JSON parsed on that same thread. Their app opens the latch in a
+           startup step (`ApplicationContext`, `addNonBlocking(EmojiSource::refresh)`); this app has
+           no such step, which is the freeze that path kept producing. Loading it on this thread
+           means the panel's first tap finds the data already there. */
+        try {
+          com.devicehealth.app.Trace.enter("emoji.warm")
+          org.signal.emoji.EmojiSource.refresh()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("emoji.warm", t)
+          try { ErrorLog.record(app, "emoji warm", t) } catch (ignored: Throwable) {}
+        } finally {
+          com.devicehealth.app.Trace.exit("emoji.warm")
+        }
         /* their order again: the store, then the remote config that reads it (ApplicationContext runs
            "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it

@@ -90,6 +90,7 @@ class SignalStickerKeyboardRepository(
   }
 
   private fun loadStickerPacks(): List<KeyboardStickerPack> {
+    com.devicehealth.app.Trace.mark("sticker.packs")
     val featuredPack = if (includeFeaturedStickers) createFeaturedStickerPack(context) else null
     val stickerTable = SignalDatabase.stickers
 

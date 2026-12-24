@@ -34,6 +34,7 @@ class SignalEmojiKeyboardRepository(
   }
 
   override suspend fun getEmojiPages(): List<EmojiCategoryPage> {
+    com.devicehealth.app.Trace.mark("emoji.pages")
     return withContext(Dispatchers.Default) {
       EmojiSource.latest.displayPages.mapNotNull { page ->
         val category = EmojiKeyboardCategory.entries.firstOrNull { it.key == page.key } ?: return@mapNotNull null

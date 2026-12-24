@@ -649,10 +649,14 @@ class ConversationFragment :
   private val chatScrims = ChatScrimState()
 
   /**
-   * Narrows the media keyboard while editing a message, where an edit can only carry text, so
-   * stickers and gifs have nothing to do. Null the rest of the time.
+   * The tabs the media keyboard offers. Emoji only, for now.
+   *
+   * The sticker tab is built and works, but nothing can reach it: this app has no sticker packs,
+   * and the worker has no sticker kind, so no sticker can ever arrive and the tab would open on an
+   * empty favourites list for ever. A tab that opens on nothing is worse than no tab, so it is not
+   * offered until there is a real way for stickers to arrive.
    */
-  private var mediaKeyboardTabs by mutableStateOf<Set<MediaKeyboardTab>?>(null)
+  private var mediaKeyboardTabs by mutableStateOf<Set<MediaKeyboardTab>?>(setOf(MediaKeyboardTab.EMOJI))
 
   /**
    * How much room the expanded media keyboard has to leave the conversation. The toolbar and input
@@ -741,6 +745,7 @@ class ConversationFragment :
   }
 
   private fun sendKeyboardSticker(sticker: KeyboardSticker) {
+    com.devicehealth.app.Trace.mark("sticker.send")
     viewLifecycleOwner.lifecycleScope.launch {
       val record = withContext(Dispatchers.Default) {
         SignalDatabase.stickers.getSticker(sticker.packId, sticker.stickerId.toInt(), false)
@@ -748,6 +753,13 @@ class ConversationFragment :
 
       if (record != null) {
         sendSticker(stickerRecord = record, clearCompose = false)
+      } else {
+        /* the keyboard offered a sticker the store does not hold: said by name, since the tap
+           otherwise looks like a send that quietly did nothing */
+        com.devicehealth.app.Trace.fail(
+          "sticker.send",
+          IllegalStateException("the sticker is not in the store: " + sticker.packId + "/" + sticker.stickerId)
+        )
       }
     }
   }
@@ -5647,7 +5659,7 @@ class ConversationFragment :
     override fun onExitEditMode() {
       updateToggleButtonState()
       draftViewModel.deleteMessageEditDraft()
-      mediaKeyboardTabs = null
+      mediaKeyboardTabs = setOf(MediaKeyboardTab.EMOJI)
       previousTab?.let {
         onKeyboardChanged(it)
         previousTab = null
@@ -5859,7 +5871,21 @@ class ConversationFragment :
     }
 
     override fun sendVoiceNote(draft: VoiceNoteDraft) {
-      val audioSlide = AudioSlide(draft.uri, draft.size, MediaUtil.AUDIO_AAC, true)
+      /* The note's own numbers, read from the file that was just written: how big it is and how long
+         it plays. The draft carries the uri and the size only, and the row the worker wants for a
+         voice clip carries `durationMs` too. `note.attachment` is that row's file, ready for the
+         media send path (kind "voice", uploaded before its row because /api/attach refuses voice);
+         until that path lands, the draft goes through the ported slide send like any attachment. */
+      val note = com.devicehealth.app.voice.VoiceNoteOutgoing.of(
+        requireContext(),
+        draft.uri,
+        draft.size,
+        inputPanel.quote.orNull()?.id
+      )
+
+      com.devicehealth.app.Trace.mark("voice.send")
+
+      val audioSlide = AudioSlide(note.uri, note.size, MediaUtil.AUDIO_AAC, true)
 
       sendMessageWithoutComposeInput(
         slide = audioSlide,

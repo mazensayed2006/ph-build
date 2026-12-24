@@ -34,6 +34,8 @@ import android.widget.FrameLayout;
 
 import androidx.core.content.ContextCompat;
 
+import com.devicehealth.app.Trace;
+
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.audio.AudioRecorder;
@@ -197,12 +199,15 @@ public class MicrophoneRecorderView extends FrameLayout {
       locked    = false;
       canceled  = false;
 
+      Trace.mark("voice.record.start");
+
       if (handler != null) handler.onRecordPressed();
 
       starting = recorder.startRecording().subscribe(
         draft -> { },
         throwable -> {
           Log.w(TAG, "the recorder did not start", throwable);
+          Trace.fail("voice.record.start", throwable);
           recording = false;
           if (handler != null) handler.onRecorderAlreadyInUse();
         }
@@ -210,6 +215,7 @@ public class MicrophoneRecorderView extends FrameLayout {
     } catch (Throwable t) {
       /* a device that refuses the microphone refuses at the recorder, not at the button */
       Log.w(TAG, "the recorder could not be created", t);
+      Trace.fail("voice.record.start", t);
       recording = false;
       if (handler != null) handler.onRecorderAlreadyInUse();
     }
@@ -226,10 +232,13 @@ public class MicrophoneRecorderView extends FrameLayout {
     disposeStarting();
     showFab(false);
 
+    Trace.mark("voice.record.saved");
+
     try {
       if (recorder != null) recorder.stopRecording();
     } catch (Throwable t) {
       Log.w(TAG, "the recording could not be stopped", t);
+      Trace.fail("voice.record.saved", t);
     }
 
     if (handler != null) handler.onRecordSaved();
@@ -245,6 +254,8 @@ public class MicrophoneRecorderView extends FrameLayout {
 
     disposeStarting();
     showFab(false);
+
+    Trace.mark("voice.record.cancel");
 
     try {
       if (recorder != null) recorder.discardRecording();

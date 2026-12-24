@@ -268,6 +268,7 @@ class VoiceNoteMediaController(val activity: FragmentActivity, private var postp
    * @param singlePlayback The player will only play back the specified Uri, and not build a playlist.
    */
   private fun startPlayback(playbackItem: PlaybackItem) {
+    com.devicehealth.app.Trace.mark("voice.play")
     val mediaController = mediaControllerProperty
     if (mediaController == null) {
       Log.w(TAG, "Tried to start playback before the media controller was ready.")
