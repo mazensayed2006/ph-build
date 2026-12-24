@@ -47,12 +47,6 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- theirs: "All media" - the thread's pictures, clips and files. Declared here because the
-             menu row opens it and nothing named it, which is an ActivityNotFoundException on a tap. -->
-        <activity android:name="org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/AppTheme"/>
         <!-- ours: the full-screen viewer the conversation opens when he taps a photo. It was
              never declared, so tapping a photo threw ActivityNotFoundException, and its base class
              would have routed it to the passphrase screen besides -->
@@ -60,6 +54,15 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- ours: the media overview behind the chat's "All media" - every picture, file, clip and
+             link of the conversation, and the whole account when it is opened with ALL_THREADS. It
+             is declared once, here: the branch that ported it adds it in this same place, and an
+             earlier merge had already put a second copy above, which the merger refuses. -->
+        <activity android:name="org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+
         <!-- THEIRS: the chat colour and wallpaper screen. It is started from the appearance settings
              and from a conversation's own settings, and it was never declared here: an undeclared
              activity is ActivityNotFoundException, so both of those rows opened nothing. -->

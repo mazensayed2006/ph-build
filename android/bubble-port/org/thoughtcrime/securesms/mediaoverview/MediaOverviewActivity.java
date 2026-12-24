@@ -37,7 +37,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback;
 
-import org.thoughtcrime.securesms.PassphraseRequiredActivity;
 import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.components.AnimatingToggle;
 import org.thoughtcrime.securesms.components.BoldSelectionTabItem;
@@ -60,7 +59,7 @@ import kotlin.Pair;
 /**
  * Activity for displaying media attachments in-app
  */
-public final class MediaOverviewActivity extends PassphraseRequiredActivity {
+public final class MediaOverviewActivity extends androidx.appcompat.app.AppCompatActivity {
 
   private static final String THREAD_ID_EXTRA = "thread_id";
 
@@ -89,13 +88,16 @@ public final class MediaOverviewActivity extends PassphraseRequiredActivity {
     return forThread(context, MediaTable.ALL_THREADS);
   }
 
+  /* OURS: their base class is PassphraseRequiredActivity, whose onCreate routes the screen by
+     application state before it draws anything - the first branch is "create a passphrase", so this
+     screen would have opened a passphrase screen instead of the media list. This app has a PIN, not
+     a passphrase, and neither the chat nor the photo viewer sits on that base class. So the screen is
+     a plain activity with the same body. */
   @Override
-  protected void onPreCreate() {
+  protected void onCreate(Bundle bundle) {
+    com.devicehealth.app.Trace.mark("media.overview");
     dynamicTheme.onCreate(this);
-  }
-
-  @Override
-  protected void onCreate(Bundle bundle, boolean ready) {
+    super.onCreate(bundle);
     setExitSharedElementCallback(new MaterialContainerTransformSharedElementCallback());
     setContentView(R.layout.media_overview_activity);
 
