@@ -128,6 +128,15 @@ object FcmFetchManager {
       }
     }
 
+    /* OURS: the chat this app actually has. The drain above is Signal's envelope queue, which this
+       Worker never feeds; a push therefore has to write the worker's own rows too, or the only thing
+       a push does is nothing. One pass, on this executor, before the services are stopped. */
+    try {
+      com.devicehealth.app.chat.ChatSync.syncNow(context)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the chat sync after a push did not finish", t)
+    }
+
     synchronized(this) {
       activeCount--
 

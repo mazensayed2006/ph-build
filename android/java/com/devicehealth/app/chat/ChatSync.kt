@@ -8,7 +8,9 @@ import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.bridge.chatstore.ChatStore
 import org.thoughtcrime.securesms.bridge.chatstore.HistorySink
@@ -73,6 +75,43 @@ object ChatSync {
         val store = store(context) ?: return null
         val source = StoreSource(HttpWorkerApi.forApp(context.applicationContext))
         return MessageSync(source, store).sync(threadId)
+    }
+
+    /**
+     * One pass, callable from any thread and from a process with no screen: the long poll in
+     * `WatchService` and the push in `BridgeFcmService` are the two places a message can arrive while
+     * the chat is not open.
+     *
+     * Before this existed the only caller of the sync was the conversation screen, so an incoming
+     * message was written to the phone only when somebody opened the chat - the app was a screen that
+     * updated when you looked at it, not a messenger. The long poll saw the message, moved its own
+     * cursor, and threw the body away; the push started a Signal-style drain that this Worker never
+     * answers.
+     *
+     * Blocking on purpose: both callers are already off the main thread (the watch's own thread, the
+     * fetch executor), and each wants the rows written before it decides whether to notify. Null when
+     * there is no conversation yet, or when the pass failed - a background pass never throws into the
+     * service that called it.
+     */
+    @JvmStatic
+    fun syncNow(context: Context): SyncReport? {
+        val threadId = ChatPeer.threadId() ?: run {
+            Trace.mark("sync.now.no-thread")
+            return null
+        }
+        return try {
+            val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
+            if (report != null) {
+                Trace.mark("sync.now+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
+            }
+            report
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Trace.mark("sync.now.error")
+            Log.w(TAG, "a background sync pass did not finish", t)
+            null
+        }
     }
 
     /**

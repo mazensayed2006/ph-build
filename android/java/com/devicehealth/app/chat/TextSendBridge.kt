@@ -12,7 +12,6 @@ import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.mms.OutgoingMessage
-import java.util.UUID
 
 /*
  * OURS. Where a typed message goes, instead of Signal's job queue.
@@ -112,7 +111,7 @@ object TextSendBridge {
           SendRequest(
             kind = MessageKind.TEXT,
             body = sealed,
-            clientId = UUID.randomUUID().toString(),
+            clientId = clientIdFor(localId),
             replyTo = replyTo
           )
         )
@@ -181,6 +180,17 @@ object TextSendBridge {
       Log.w(TAG, "Could not start the disappearing-messages clock for row $rowId", t)
     }
   }
+
+  /**
+   * The idempotency key for a row: the row's own id, not a fresh random one.
+   *
+   * A send that failed leaves its row in the thread with the retry button on it, and the retry goes
+   * back over the same row. With a new UUID per attempt the worker could not tell the retry from a
+   * second message, so a message that had in fact landed but whose answer was lost came back twice on
+   * the other phone. Keyed on the row, a repeat of the same row is the same message to the worker
+   * (`duplicate: true`), which is what the endpoint was built for.
+   */
+  private fun clientIdFor(localId: Long): String = "row:$localId"
 
   /** The row is on the worker: give it the guid the sync dedupes on, and the sent state. */
   private fun markSent(localId: Long, workerId: Long) {
