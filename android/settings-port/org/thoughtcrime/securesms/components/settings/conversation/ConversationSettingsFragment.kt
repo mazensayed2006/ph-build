@@ -326,11 +326,11 @@ class ConversationSettingsFragment : ComposeFragment() {
       }
       is ConversationSettingsAction.NavigateToDisappearingMessages -> {
         /* OURS: their row navigated to a destination inside the settings graph. The action this tree
-           can build for that destination carries no action id (see
-           ConversationSettingsExpireTimerDirection), so safeNavigate found nothing to match and the
-           tap did nothing at all - the dead "Disappearing messages" row. The screen itself is ported
-           and stands on its own as an activity, so it is started directly; the row behind it then
-           reads the recipient's timer, which is what the conversation saves. */
+           could build for it was a hand-made NavDirections with actionId 0 (a stub in glue/, now
+           deleted), so safeNavigate matched nothing and the tap did nothing at all - the dead
+           "Disappearing messages" row. The screen itself is ported and stands on its own as an
+           activity, so it is started directly; the row behind it then reads the recipient's timer,
+           which is what the conversation saves. */
         startActivity(RecipientDisappearingMessagesActivity.forRecipient(requireContext(), action.recipientId))
       }
       is ConversationSettingsAction.EditNickname -> {
