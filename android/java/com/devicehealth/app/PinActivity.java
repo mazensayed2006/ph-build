@@ -543,19 +543,10 @@ public class PinActivity extends Activity {
            not a different way of writing the same keypad - it is the wrong key under the thumb.
            Only the pad is pinned; the title, the dots and "forgot the PIN" follow the language. */
         padBox.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        boolean rtl = getResources().getConfiguration().getLayoutDirection()
-                == View.LAYOUT_DIRECTION_RTL;
         String[][] rows = {{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"del", "0", "ok"}};
         for (int r = 0; r < rows.length; r++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            /* The last row is not a number: it is the two doors, delete and confirm. Those belong
-               to the hand's side of the screen, so the row mirrors with the language while the
-               digits above it do not: in Arabic delete sits on the right and the check on the
-               left, which is where a right-handed thumb looks for them. */
-            if (r == rows.length - 1) {
-                row.setLayoutDirection(rtl ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
-            }
             LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             if (r > 0) rp.topMargin = dp(18);
