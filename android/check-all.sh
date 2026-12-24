@@ -153,6 +153,9 @@ run python3 "$HERE/check-singleton-init.py"
 # a startup step their ApplicationContext made and this app has to make itself; forgetting one is
 # silent until a screen or a job that depends on it does nothing
 run python3 "$HERE/check-startup-wiring.py"
+# a static initializer that reads the key/value store: a cold start loads the class before the store
+# exists, the JVM never retries it, and every later load is a NoClassDefFoundError
+run python3 "$HERE/check-static-init-store.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
 # a layout that names a view class nobody ported is an InflateException on the first tap: the "+"
 # button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout
