@@ -54,6 +54,20 @@
         app:layout_constraintVertical_bias="0.0"
         app:srcCompat="@drawable/ic_map_marker" />
 
+    <!-- the confirm button the activity wires to finishWithAddress(). It was dropped when this
+         layout was repaired, which left the screen with no way to choose a place and the activity
+         dereferencing a null view -->
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/place_chosen_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:contentDescription="@android:string/ok"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:srcCompat="@drawable/ic_check_20" />
+
     <org.thoughtcrime.securesms.maps.SingleAddressBottomSheet
         android:id="@+id/bottom_sheet"
         android:layout_width="0dp"
