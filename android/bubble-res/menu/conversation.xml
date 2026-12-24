@@ -18,18 +18,6 @@
         app:showAsAction="collapseActionView" />
 
     <item
-        android:id="@+id/menu_add_shortcut"
-        android:title="@string/conversation__menu_add_shortcut" />
-
-    <item
-        android:id="@+id/menu_create_bubble"
-        android:title="@string/conversation__menu_create_bubble" />
-
-    <item
-        android:id="@+id/menu_export"
-        android:title="@string/conversation__menu_export" />
-
-    <item
         android:id="@+id/menu_format_text_submenu"
         android:title="@string/conversation__menu_format_text"
         android:orderInCategory="9999">
