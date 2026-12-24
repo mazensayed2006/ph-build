@@ -172,6 +172,13 @@ public final class Harness {
         return ids;
     }
 
+    /** "com.devicehealth.app:style/AppTheme" -> "AppTheme", for the per-attempt lines. */
+    public static String themeName(Resources res, int themeId) {
+        String name = res.getResourceName(themeId);
+        int slash = name.indexOf('/');
+        return slash >= 0 ? name.substring(slash + 1) : name;
+    }
+
     public static Context themed(Context base, int themeId) {
         return new ContextThemeWrapper(base, themeId);
     }
@@ -238,6 +245,8 @@ public final class Harness {
         public final Throwable failure;
         /** a failure no baseline entry can excuse: the bug class itself, found by reading the tree. */
         public final boolean hard;
+        /** what each theme/host attempt said, in the order they were tried; empty when not a layout. */
+        public List<String> attempts = Collections.emptyList();
 
         Result(String kind, String name, String phase, Throwable failure, boolean hard) {
             this.kind = kind;
@@ -272,6 +281,19 @@ public final class Harness {
 
         public void fail(String name, String phase, Throwable t) {
             results.add(new Result(kind, name, phase, t, false));
+        }
+
+        /**
+         * The same, plus every attempt's own exception.
+         *
+         * The failure carried here is the FIRST attempt's - the app theme - so the exception class a
+         * baseline line has to match is the one this app's own theme produced, not the framework
+         * fallback's complaint about a theme this app never uses.
+         */
+        public void fail(String name, String phase, Throwable t, List<String> attempts) {
+            Result result = new Result(kind, name, phase, t, false);
+            result.attempts = attempts;
+            results.add(result);
         }
 
         /** A failure the baseline may not excuse, whatever the exception class is. */
@@ -332,12 +354,35 @@ public final class Harness {
         return map;
     }
 
+    /** The "why" column of the same file, keyed the same way, so an excused case can name its reason. */
+    public static Map<String, String> readBaselineNotes() {
+        Map<String, String> map = new TreeMap<>();
+        File file = baselineFile();
+        if (!file.isFile()) {
+            return map;
+        }
+        for (String line : readLines(file)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            String[] parts = line.split("\t");
+            if (parts.length < 4) {
+                continue;
+            }
+            map.put(parts[0].trim() + "\u0000" + parts[1].trim(), parts[3].trim());
+        }
+        return map;
+    }
+
     public static void assertClean(Results results) {
         Map<String, String> baseline = readBaseline();
+        Map<String, String> notes = readBaselineNotes();
         List<String> wiring = new ArrayList<>();
         List<String> fresh = new ArrayList<>();
         List<String> changed = new ArrayList<>();
         List<String> known = new ArrayList<>();
+        Map<String, Integer> excused = new LinkedHashMap<>();
         Map<String, String> suggest = new LinkedHashMap<>();
         Set<String> seen = new LinkedHashSet<>();
 
@@ -359,6 +404,9 @@ public final class Harness {
             } else {
                 known.add(describe(r, cls));
                 suggest.put(key, cls);
+                String why = notes.get(key);
+                excused.merge(why == null || why.isEmpty() ? "no reason recorded on the line" : why,
+                        1, Integer::sum);
             }
         }
 
@@ -369,7 +417,7 @@ public final class Harness {
             }
         }
 
-        writeReport(results, wiring, fresh, changed, known, stale, suggest);
+        writeReport(results, wiring, fresh, changed, known, stale, suggest, excused);
 
         boolean red = !wiring.isEmpty() || !fresh.isEmpty() || !changed.isEmpty();
         if (!red) {
@@ -416,6 +464,7 @@ public final class Harness {
                 message.append("    ").append(line).append('\n');
             }
         }
+        message.append(excusedSummary(excused));
         message.append("\n  full report: ").append(new File(reportDir(), "report.txt")).append('\n');
         Assert.fail(message.toString());
     }
@@ -424,7 +473,16 @@ public final class Harness {
         String where = r.phase.isEmpty() ? "" : " [" + r.phase + "]";
         Throwable root = rootCause(r.failure);
         String detail = root.getMessage() == null ? "" : ": " + oneLine(root.getMessage());
-        return r.name + where + " -> " + cls + detail + "  ||  " + causeChain(r.failure);
+        StringBuilder line = new StringBuilder();
+        line.append(r.name).append(where).append(" -> ").append(cls).append(detail)
+                .append("  ||  ").append(causeChain(r.failure));
+        if (!r.attempts.isEmpty()) {
+            line.append("\n      every attempt:");
+            for (String attempt : r.attempts) {
+                line.append("\n        ").append(attempt);
+            }
+        }
+        return line.toString();
     }
 
     /* TEMPORARY DIAGNOSTIC: the innermost frame of the whole cause chain, so a shared static
@@ -454,7 +512,8 @@ public final class Harness {
                                     List<String> changed,
                                     List<String> known,
                                     List<String> stale,
-                                    Map<String, String> suggest) {
+                                    Map<String, String> suggest,
+                                    Map<String, Integer> excused) {
         File dir = reportDir();
         if (!dir.isDirectory() && !dir.mkdirs()) {
             return;
@@ -471,6 +530,7 @@ public final class Harness {
         section(out, "NEW", fresh);
         section(out, "CHANGED", changed);
         section(out, "KNOWN (accepted in the baseline)", known);
+        out.append(excusedSummary(excused));
         if (!stale.isEmpty()) {
             out.append("\nSTALE (accepted once, passing now - delete from the baseline)\n");
             for (String line : stale) {
@@ -503,6 +563,29 @@ public final class Harness {
                     .append(entry.getValue()).append('\t').append('\n');
         }
         append(new File(dir, "suggest-" + results.kind + ".tsv"), suggestFile.toString());
+    }
+
+    /**
+     * What the baseline excused, grouped by the reason on the line.
+     *
+     * Printed on every run, green or red, and not only inside the report: an excused case is a screen
+     * this build does not exercise, so it has to be visible in the summary a person actually reads.
+     */
+    private static String excusedSummary(Map<String, Integer> excused) {
+        StringBuilder out = new StringBuilder();
+        if (excused.isEmpty()) {
+            return out.toString();
+        }
+        int total = 0;
+        for (int n : excused.values()) {
+            total += n;
+        }
+        out.append("\nEXCUSED BY THE BASELINE: ").append(total)
+                .append(" cases this run did not exercise (not bugs, not silently dropped)\n");
+        for (Map.Entry<String, Integer> entry : excused.entrySet()) {
+            out.append("  ").append(entry.getValue()).append("  ").append(entry.getKey()).append('\n');
+        }
+        return out.toString();
     }
 
     private static void section(StringBuilder out, String title, List<String> lines) {

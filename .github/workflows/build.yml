@@ -22,6 +22,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # Maven Central drops the 165 MB Robolectric native-runtime artifact often enough to have cost
+      # two builds. The artifact is published and intact, so the download is the weak link: with the
+      # dependency store cached it is only fetched on a cold cache, and restore-keys let a key miss
+      # still restore the last good store.
+      - name: Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Gradle 9.6.1 (AGP 9.4 needs 9.6)
         run: |
           set -euo pipefail
