@@ -32,6 +32,7 @@ import android.os.Bundle
 import android.util.Log
 import org.conscrypt.ConscryptSignal
 import org.signal.aesgcmprovider.AesGcmProvider
+import org.signal.core.util.AppForegroundObserver
 import org.signal.core.util.PartAuthorityUris
 import org.signal.remoteconfig.RemoteConfig
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -171,6 +172,18 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
          and the reason is kept, because a store that did not start is why the chat cannot open */
       Log.e(TAG, "their dependency graph did not start", t)
       initFailure = describe(t)
+    }
+
+    /* Their `ApplicationContext.onCreate` calls this, and this app has no `ApplicationContext` at
+       all: nothing ever began watching the process lifecycle. So every `AppForegroundObserver`
+       question in the ported layers - `FcmJobService`, `RoutineMessageFetchReceiver`,
+       `ClockSkewDetector`, `ConnectionCooldown` - answered "background" forever, and the ported
+       notification layer had no answer to read when it asked whether the app was in front.
+       It has to run on the main thread, which is where onCreate runs. */
+    try {
+      AppForegroundObserver.begin()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the foreground observer did not start", t)
     }
 
     /* the database and the store, in their order, off this thread: the health page opens now and
