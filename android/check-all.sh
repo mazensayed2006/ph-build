@@ -144,6 +144,10 @@ run python3 "$HERE/check-unimported-types.py"
 # UninitializedPropertyAccessException: lateinit property dependencies has not been initialized)"
 run python3 "$HERE/check-singleton-init.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
+# a layout that names a view class nobody ported is an InflateException on the first tap: the "+"
+# button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout
+run python3 "$HERE/check-layout-classes.py"
+
 # Kotlin in another package ("cannot access 'NativeHealth': it is package-private")
 run python3 "$HERE/check-public-cross-package.py"
 # the failure that repeated three times: a symbol removed and a reference to it left behind, in a

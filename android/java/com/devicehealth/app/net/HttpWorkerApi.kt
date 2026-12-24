@@ -181,6 +181,11 @@ class HttpWorkerApi(
     )
   }
 
+  override suspend fun publishKey(pub: String): Unit = io {
+    callJson("POST", "/api/keys", json = JSONObject().put("pub", pub))
+    Unit
+  }
+
   override suspend fun peerPublic(): String? = io {
     val o = callJson("GET", "/api/keys")
     val pub = o.optString("pub", "")

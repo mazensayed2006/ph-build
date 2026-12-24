@@ -97,6 +97,15 @@ public final class MediaCipher implements AttachmentCipher {
         return ka.generateSecret();
     }
 
+    /**
+     * This phone's identity public key, base64 raw - the half the other phone seals to. It is the
+     * same value the recovery code and the safety number are built from, and the one `/api/keys`
+     * publishes (`KeyPublish`).
+     */
+    public static String identityPublicB64(android.content.Context c) {
+        return RecoveryStore.identityPublic(c);
+    }
+
     /** The 32-byte conversation key, for a caller that wants to keep it rather than hold a cipher. */
     public static byte[] conversationKey(String privateJwk, String peerPublicRawB64) throws Exception {
         return Recovery.hkdfSha256(shared(privateJwk, peerPublicRawB64), new byte[32], INFO.getBytes("UTF-8"), 32);

@@ -67,6 +67,14 @@ interface WorkerApi {
   suspend fun peerPublic(): String?
 
   /**
+   * `POST /api/keys {pub}`: this phone's identity public key, base64 raw. The worker stores it as
+   * `idk/<user>` and hands it back to the other phone from [peerPublic]; nothing else about the
+   * identity leaves the device. Until this has run for a phone, the other side has no key to derive
+   * the conversation key with, and every sealed body or file fails with "the key is not ready".
+   */
+  suspend fun publishKey(pub: String)
+
+  /**
    * `POST /api/account/phone`: the number the chat account is created on, set once for the account
    * this session belongs to. Returns the number the worker stored.
    */

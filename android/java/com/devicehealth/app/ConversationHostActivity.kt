@@ -314,6 +314,15 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * screen and nothing has to be cancelled by hand on the way out.
    */
   private fun startSync(threadId: Long) {
+    /* OURS: the other phone can only derive the conversation key if this one has published its
+       public half. Only the deleted page ever did, so a phone that never opened it left the worker
+       with no key at all - and every sealed message and file failed with "the key is not ready". */
+    try {
+      com.devicehealth.app.chat.KeyPublish.ensure(applicationContext)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the public key was not published", t)
+    }
+
     try {
       lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.STARTED) {
