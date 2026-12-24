@@ -83,7 +83,11 @@ object ChatSync {
         Trace.mark("sync.start")
         while (currentCoroutineContext().isActive) {
             try {
-                val report = once(context, threadId)
+                /* the store writes rows with synchronous SQLite and the media slice fetches files:
+                   none of that belongs on the thread that draws the conversation */
+                val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    once(context, threadId)
+                }
                 if (report != null) {
                     Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
                 }

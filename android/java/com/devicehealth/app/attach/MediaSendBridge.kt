@@ -37,32 +37,44 @@ object MediaSendBridge {
 
         Trace.mark("media.send")
 
-        val uploader = MediaPipeline.outgoing(context)
+        /* Off the main thread before anything else happens: building the worker client, reading the
+           picked file, sealing it and uploading it are all work a frame cannot wait for. The chat
+           keeps drawing while the file goes, and the uploader reports every state back. */
         val app = context.applicationContext
+        val work = Runnable {
+            try {
+                val uploader = MediaPipeline.outgoing(app)
+                for (item in media) {
+                    val kind = AttachmentKind.of(item.contentType, item.fileName)
+                    val attachment = OutgoingAttachment(
+                        kind = kind,
+                        mime = item.contentType ?: mimeOf(kind),
+                        name = item.fileName ?: nameOf(kind),
+                        size = item.size,
+                        durationMs = item.duration.takeIf { it > 0 },
+                        replyTo = replyTo,
+                        body = result.body.takeIf { it.isNotBlank() },
+                        read = { readAll(app, item.uri) }
+                    )
 
-        for (item in media) {
-            val kind = AttachmentKind.of(item.contentType, item.fileName)
-            val attachment = OutgoingAttachment(
-                kind = kind,
-                mime = item.contentType ?: mimeOf(kind),
-                name = item.fileName ?: nameOf(kind),
-                size = item.size,
-                durationMs = item.duration.takeIf { it > 0 },
-                /* OURS: the quote the composer is showing, resolved to the worker's id by the caller. */
-                replyTo = replyTo,
-                body = result.body.takeIf { it.isNotBlank() },
-                read = { readAll(app, item.uri) }
-            )
-
-            uploader.send(attachment) { state ->
-                Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
-                if (state.state == UploadState.State.FAILED) {
-                    Handler(Looper.getMainLooper()).post {
-                        Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
+                    uploader.send(attachment) { state ->
+                        Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        if (state.state == UploadState.State.FAILED) {
+                            Handler(Looper.getMainLooper()).post {
+                                Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
+                }
+            } catch (t: Throwable) {
+                /* a send that could not even start must say so, and must not take the chat with it */
+                Trace.mark("media.send.failed")
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(app, reasonText(app, null), Toast.LENGTH_LONG).show()
                 }
             }
         }
+        Thread(work, "media-send").start()
 
         return true
     }
