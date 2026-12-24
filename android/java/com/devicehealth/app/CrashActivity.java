@@ -62,6 +62,17 @@ public class CrashActivity extends Activity {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER);
 
+        /* the crash goes out with the rest of the run: the same file the report screen shares,
+           built from here so the person looking at the crash does not have to find another screen */
+        Button share = new Button(this);
+        share.setText(R.string.diag_share);
+        share.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                DiagActivity.shareFrom(CrashActivity.this);
+            }
+        });
+        buttons.addView(share);
+
         Button copy = new Button(this);
         copy.setText(R.string.crash_copy);
         copy.setOnClickListener(new View.OnClickListener() {

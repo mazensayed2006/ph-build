@@ -207,6 +207,28 @@ public class NativeSettingsActivity extends Activity {
         });
         card2.addView(verRow, rowGap(0));
 
+        /* The report row: one more row on this screen, which is all it is meant to look like. What
+           it opens is the whole record of a run - build, device, trace, errors, the last crash -
+           with one button that writes it to a file and hands it to the share sheet, so a failure
+           stops being something a person copies off the screen by hand. */
+        TextView reportValue = new TextView(this);
+        reportValue.setText(R.string.native_settings_report_value);
+        LinearLayout reportRow = valueRow(getString(R.string.native_settings_report),
+                getString(R.string.native_settings_report_sub), reportValue);
+        reportRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                try {
+                    startActivity(new Intent(NativeSettingsActivity.this, DiagActivity.class));
+                    overridePendingTransition(0, 0);
+                } catch (Throwable t) {
+                    /* a row that opens nothing has to say so in the log, or it is a dead tap */
+                    android.util.Log.e("NativeSettings", "the report screen did not start", t);
+                    Toast.makeText(NativeSettingsActivity.this, R.string.diag_failed, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
+        card2.addView(reportRow, rowGap(0));
+
         TextView dbValue = new TextView(this);
         dbValue.setText(R.string.native_settings_db_val);
         card2.addView(valueRow(getString(R.string.native_settings_db), getString(R.string.native_settings_db_sub), dbValue), rowGap(0));

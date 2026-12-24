@@ -305,6 +305,31 @@
             android:exported="false"
             android:label="Device care" />
 
+        <!-- OURS: the report screen, and the one file it shares.
+
+             The screen opens from one row of the native settings screen and is deliberately
+             unremarkable there: the app presents as a device-care app. Like every other screen of
+             ours it is not exported, so nothing outside the app can open it.
+
+             The provider is what makes the share sheet work at all. A file:// uri handed to another
+             app is a FileUriExposedException on every Android this app installs on, so the report
+             leaves the cache through a content:// uri that grants read for that one share. -->
+        <activity android:name=".DiagActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.diag"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/diag_paths"/>
+        </provider>
+
 
         <!-- OURS: the audit's answer to "the next crash waiting for him".
 

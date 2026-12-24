@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the one folder a report may leave through.
+
+     cache/diag holds exactly one file - the report DiagReport writes on the way to the share sheet -
+     and this is the only path the provider above exposes. Nothing else in the app's storage is
+     reachable through it, and the uri is granted per share, to the app the person picks. -->
+<paths>
+    <cache-path name="diag" path="diag/" />
+</paths>

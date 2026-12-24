@@ -162,6 +162,12 @@
   <string name="native_settings_session">انتهت الجلسة</string>
   <string name="native_settings_store_failed">تعذّر الحفظ</string>
 
+  <!-- صف التقرير: صف واحد على الشاشة دي، اسمه زي باقي التطبيق. اللي وراه هو سجل التشغيل كله،
+       والضغطة الواحدة اللي بتسلّمه. -->
+  <string name="native_settings_report">تقرير الجهاز</string>
+  <string name="native_settings_report_sub">بيانات التطبيق والجهاز وآخر الأخطاء</string>
+  <string name="native_settings_report_value">مشاركة</string>
+
   <!-- the three attachment refusals: the default file carries the English, this one the Arabic -->
   <string name="AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information">محتاج إذن جهات الاتصال لإرفاق جهة اتصال</string>
   <string name="AttachmentManager_requires_location_information_in_order_to_attach_a_location">محتاج الموقع لإرفاق مكان</string>
@@ -254,6 +260,22 @@
   <string name="errors_clear">مسح</string>
   <string name="errors_copied">اتنسخ</string>
   <string name="errors_empty">مفيش حاجة متسجلة لسه.</string>
+
+  <!-- شاشة التقرير: الإصدار، الجهاز، مسار التشغيل، سجل الأخطاء وآخر كراش، في ملف واحد يتشارك.
+       مفيش حاجة بتسيب الفون غير لما تتشارك. -->
+  <string name="diag_title">تقرير الجهاز</string>
+  <string name="diag_back">رجوع</string>
+  <string name="diag_share">مشاركة</string>
+  <string name="diag_copy">نسخ</string>
+  <string name="diag_reload">تحديث</string>
+  <string name="diag_share_title">مشاركة تقرير الجهاز</string>
+  <string name="diag_subject">تقرير الجهاز</string>
+  <string name="diag_building">بيتجهّز التقرير…</string>
+  <string name="diag_loading">بيقرا…</string>
+  <string name="diag_empty">مفيش حاجة متسجلة لسه.</string>
+  <string name="diag_copied">اتنسخ</string>
+  <string name="diag_failed">تعذّر تجهيز التقرير</string>
+  <string name="diag_note">مفيش حاجة بتسيب الفون غير لما تشاركها.</string>
   <string name="crash_continue">كمّل</string>
   <string name="crash_title">التطبيق وقف المرة اللي فاتت. ده السبب:</string>
   <string name="crash_copy">نسخ</string>

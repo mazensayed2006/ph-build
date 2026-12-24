@@ -24,6 +24,10 @@ INVENTORY = [
     ('report file', 'java/com/devicehealth/app/Trace.java',
      ['trace.txt', 'flushPrevious', 'public static void mark', 'public static void fail', 'stalled'],
      'the rolling file, its upload on the next launch, marks, failures and stalls'),
+    ('report screen', 'java/com/devicehealth/app/DiagReport.java',
+     ['Trace.mark("diag.report")'],
+     'the one report a person hands over: build, device, the run\'s trace, the error log, the last '
+     'crash and logcat, in a single file the share sheet can send'),
     ('stall watch', 'java/com/devicehealth/app/MainThreadWatch.java',
      ['Trace.stalled', 'STALL_MS'],
      'a main thread that stops beating'),

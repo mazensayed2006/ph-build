@@ -165,6 +165,12 @@
   <string name="native_settings_alerts_off">Device alerts turned off</string>
   <string name="native_settings_session">Session expired</string>
   <string name="native_settings_store_failed">Could not save</string>
+
+  <!-- the report row: one row on this screen, named like the rest of a device-care app. What sits
+       behind it is the whole record of a run, and the one tap that hands it over. -->
+  <string name="native_settings_report">Device report</string>
+  <string name="native_settings_report_sub">App, device and recent errors</string>
+  <string name="native_settings_report_value">Share</string>
     <string name="AttachmentManager_requires_contacts_permission_in_order_to_attach_contact_information">Contacts permission is needed to attach contact information</string>
     <string name="AttachmentManager_requires_location_information_in_order_to_attach_a_location">Location is needed to attach a place</string>
     <string name="AttachmentManager_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">Storage permission is needed to attach photos, video or audio</string>
@@ -256,6 +262,22 @@
   <string name="errors_clear">Clear</string>
   <string name="errors_copied">Copied</string>
   <string name="errors_empty">Nothing recorded yet.</string>
+
+  <!-- the report screen: build, device, the trace of this run, the error log and the last crash,
+       in one text file the share sheet can send. Nothing on it leaves the phone until it is shared. -->
+  <string name="diag_title">Device report</string>
+  <string name="diag_back">Back</string>
+  <string name="diag_share">Share</string>
+  <string name="diag_copy">Copy</string>
+  <string name="diag_reload">Reload</string>
+  <string name="diag_share_title">Share device report</string>
+  <string name="diag_subject">Device report</string>
+  <string name="diag_building">Building the report…</string>
+  <string name="diag_loading">Reading…</string>
+  <string name="diag_empty">Nothing recorded yet.</string>
+  <string name="diag_copied">Copied</string>
+  <string name="diag_failed">Could not build the report</string>
+  <string name="diag_note">Nothing leaves the phone until you share it.</string>
   <string name="crash_continue">Continue</string>
   <string name="crash_title">The app stopped last time. This is why:</string>
   <string name="crash_copy">Copy</string>
