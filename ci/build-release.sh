@@ -97,6 +97,8 @@ export PH_KEY_ALIAS="$ALIAS"
 # --- the SDK -----------------------------------------------------------------
 if [ -d /home/codespace/android-sdk ]; then
   export ANDROID_HOME=/home/codespace/android-sdk
+elif [ -d "$HOME/android-sdk" ]; then
+  export ANDROID_HOME="$HOME/android-sdk"
 elif [ -n "${ANDROID_HOME:-}" ] && [ -d "${ANDROID_HOME}" ]; then
   export ANDROID_HOME
 elif [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "${ANDROID_SDK_ROOT}" ]; then
@@ -109,7 +111,7 @@ export ANDROID_SDK_ROOT="$ANDROID_HOME"
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$REPO/android/local.properties" \
   || fail "cannot write $REPO/android/local.properties"
 
-cd "$REPO" || fail "cannot enter $REPO"
+cd "$REPO/android" || fail "cannot enter $REPO/android"
 
 {
   echo "== $(date -Is)"
