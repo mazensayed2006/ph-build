@@ -172,6 +172,13 @@ public final class Harness {
         return ids;
     }
 
+    /** "com.devicehealth.app:style/AppTheme" -> "AppTheme", for the per-attempt lines. */
+    public static String themeName(Resources res, int themeId) {
+        String name = res.getResourceName(themeId);
+        int slash = name.indexOf('/');
+        return slash >= 0 ? name.substring(slash + 1) : name;
+    }
+
     public static Context themed(Context base, int themeId) {
         return new ContextThemeWrapper(base, themeId);
     }
@@ -238,6 +245,8 @@ public final class Harness {
         public final Throwable failure;
         /** a failure no baseline entry can excuse: the bug class itself, found by reading the tree. */
         public final boolean hard;
+        /** what each theme/host attempt said, in the order they were tried; empty when not a layout. */
+        public List<String> attempts = Collections.emptyList();
 
         Result(String kind, String name, String phase, Throwable failure, boolean hard) {
             this.kind = kind;
@@ -272,6 +281,19 @@ public final class Harness {
 
         public void fail(String name, String phase, Throwable t) {
             results.add(new Result(kind, name, phase, t, false));
+        }
+
+        /**
+         * The same, plus every attempt's own exception.
+         *
+         * The failure carried here is the FIRST attempt's - the app theme - so the exception class a
+         * baseline line has to match is the one this app's own theme produced, not the framework
+         * fallback's complaint about a theme this app never uses.
+         */
+        public void fail(String name, String phase, Throwable t, List<String> attempts) {
+            Result result = new Result(kind, name, phase, t, false);
+            result.attempts = attempts;
+            results.add(result);
         }
 
         /** A failure the baseline may not excuse, whatever the exception class is. */
@@ -332,8 +354,30 @@ public final class Harness {
         return map;
     }
 
+    /** The "why" column of the same file, keyed the same way, so an excused case can name its reason. */
+    public static Map<String, String> readBaselineNotes() {
+        Map<String, String> map = new TreeMap<>();
+        File file = baselineFile();
+        if (!file.isFile()) {
+            return map;
+        }
+        for (String line : readLines(file)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            String[] parts = line.split("\t");
+            if (parts.length < 4) {
+                continue;
+            }
+            map.put(parts[0].trim() + "\u0000" + parts[1].trim(), parts[3].trim());
+        }
+        return map;
+    }
+
     public static void assertClean(Results results) {
         Map<String, String> baseline = readBaseline();
+        Map<String, String> notes = readBaselineNotes();
         List<String> wiring = new ArrayList<>();
         List<String> fresh = new ArrayList<>();
         List<String> changed = new ArrayList<>();
@@ -360,7 +404,9 @@ public final class Harness {
             } else {
                 known.add(describe(r, cls));
                 suggest.put(key, cls);
-                excused.merge(accepted, 1, Integer::sum);
+                String why = notes.get(key);
+                excused.merge(why == null || why.isEmpty() ? "no reason recorded on the line" : why,
+                        1, Integer::sum);
             }
         }
 
@@ -427,7 +473,16 @@ public final class Harness {
         String where = r.phase.isEmpty() ? "" : " [" + r.phase + "]";
         Throwable root = rootCause(r.failure);
         String detail = root.getMessage() == null ? "" : ": " + oneLine(root.getMessage());
-        return r.name + where + " -> " + cls + detail + "  ||  " + causeChain(r.failure);
+        StringBuilder line = new StringBuilder();
+        line.append(r.name).append(where).append(" -> ").append(cls).append(detail)
+                .append("  ||  ").append(causeChain(r.failure));
+        if (!r.attempts.isEmpty()) {
+            line.append("\n      every attempt:");
+            for (String attempt : r.attempts) {
+                line.append("\n        ").append(attempt);
+            }
+        }
+        return line.toString();
     }
 
     /* TEMPORARY DIAGNOSTIC: the innermost frame of the whole cause chain, so a shared static
