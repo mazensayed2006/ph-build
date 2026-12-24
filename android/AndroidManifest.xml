@@ -54,6 +54,12 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- ours: the media overview behind the chat's "All media" - every picture, file, clip and
+             link of the conversation, and the whole account when it is opened with ALL_THREADS -->
+        <activity android:name="org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
         <activity android:name=".EditorActivity"
             android:exported="false"
