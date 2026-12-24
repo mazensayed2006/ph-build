@@ -105,6 +105,10 @@ public class PinActivity extends Activity {
     /* set when this screen must not close on its own: the chat screen is starting behind it */
     private boolean deferred = false;
 
+    /* set when this screen opened the next screen of the same door and is finishing itself: the flag
+       that keeps a second door from opening belongs to that screen from then on */
+    private boolean handedOver = false;
+
     static void gateForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
@@ -445,6 +449,7 @@ public class PinActivity extends Activity {
         /* this screen is the one on its way out, so the flag that keeps a second screen from opening
            is cleared before the door asks again */
         asking = false;
+        handedOver = true;
         if (doorForChat) {
             openForChat(this);
         } else {
@@ -466,7 +471,11 @@ public class PinActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        asking = false;
+        /* A screen that handed the door on to the next one must not clear the flag that keeps a
+           second door from opening: the sign-in result opens the setup (or the lock) from inside this
+           screen, that screen's onCreate sets asking, and this onDestroy runs after it - so clearing
+           it here let a stray gateForChat open a second lock on top. */
+        if (!handedOver) asking = false;
     }
 
     private static int withAlpha(int color, int alpha) {
