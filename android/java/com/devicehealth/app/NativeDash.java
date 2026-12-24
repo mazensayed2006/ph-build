@@ -52,6 +52,23 @@ final class NativeDash {
 
     /* GET api/manage/peer -> {peer:{id, username, displayName, appSeen, svcSeen, alarmSeen}}
        owner only: the worker answers 403 to anyone else, and that answer is shown as it comes */
+    /* GET api/me -> {user:{id, username, displayName, isOwner}, peer:{...}, paired:bool} */
+    static NativeProfile.Result me(String token) {
+        return NativeProfile.call("api/me", "GET", null, token);
+    }
+
+    /* POST api/me {displayName} -> {ok, displayName}. The account's own name, the one the other
+       phone shows in its chat header: the session is the authority, no admin key. */
+    static NativeProfile.Result setDisplayName(String token, String name) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("displayName", name == null ? "" : name);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/me", "POST", b, token);
+    }
+
     static NativeProfile.Result peer(String token) {
         return NativeProfile.call("api/manage/peer", "GET", null, token);
     }
