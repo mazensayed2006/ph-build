@@ -94,6 +94,15 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     NativeTheme.applyStored(this)
     super.onCreate()
 
+    /* the feature flags (android/FEATURE-FLAGS.md): the cached answer and the local override file are
+       read here, once, and the worker is asked on a background thread. A failure leaves every area
+       on, which is the direction this must fail in. */
+    try {
+      FeatureFlags.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the feature flags did not install", t)
+    }
+
     /* Two of their singletons that only their ApplicationContext ever initialized, and this app has
        no such class: a call missing here is missing everywhere, and it shows up much later as a
        crash that does not name its cause.

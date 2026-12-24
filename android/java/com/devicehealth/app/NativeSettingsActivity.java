@@ -58,6 +58,10 @@ public class NativeSettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+        if (FeatureFlags.guard(this, FeatureFlags.SETTINGS)) {
+          return;
+        }
         Recents.on(this);
         /* OPAQUE_WINDOW: a native screen covers the page completely - a solid window
            background, so the WebView behind it can never show through a transition */

@@ -1648,6 +1648,32 @@ async function pkVerify(spkiB64, sigB64, data){
   } catch(e){ return false; }
 }
 
+/* ---------- feature flags ----------
+   One small JSON object in KV - {"media_editor": false} - that the app reads to switch an area of the
+   ported UI off on a phone that already has the build, so a broken screen does not cost an APK and a
+   reinstall. Absent is ON, on this side and on the client's: an endpoint that cannot be reached, a
+   value that is not JSON and a name nobody knows all read as "nothing is off". That is the only safe
+   direction for a switch whose job is to stop a crash.
+   The names are the ones android/FEATURE-FLAGS.md lists; the app ignores any name it does not know,
+   so adding one here costs nothing until a screen reads it. */
+const FLAG_KEY = 'flags';
+const FLAG_NAMES = ['media_editor', 'media_picker', 'voice_recording', 'stories', 'groups', 'calls', 'settings_subscreens'];
+
+async function readFlags(env){
+  const out = {};
+  const raw = await phKvGet(env, FLAG_KEY);
+  if(!raw) return out;
+  try {
+    const parsed = JSON.parse(raw);
+    if(parsed && typeof parsed === 'object'){
+      for(const name of FLAG_NAMES){
+        if(typeof parsed[name] === 'boolean') out[name] = parsed[name];
+      }
+    }
+  } catch(e){ /* a value somebody edited into nonsense reads as nothing off */ }
+  return out;
+}
+
 async function api(req, env, url, ctx){
   const p = url.pathname;
   const m = req.method;
@@ -1802,6 +1828,39 @@ async function api(req, env, url, ctx){
     return j({ok: true, t: Date.now(), v: 3, b: (typeof PH_BUILD === 'string' ? PH_BUILD : ''),
               pct: g.pct, level: g.level, retryAfter: g.retry,
               alt: String(env.STANDBY_URL || ''), max: accountCap(env)});
+  }
+
+  /* ---------- the feature flags ----------
+     The cheapest useful answer in the worker: one KV read, no database, no auth - the app asks before
+     anybody has signed in, and a flag that needs a session is a flag that cannot rescue a broken
+     login screen. HEAD answers like GET so the endpoint can be checked with curl -I. */
+  if((p === '/api/flags') && (m === 'GET' || m === 'HEAD')){
+    const flags = await readFlags(env);
+    if(m === 'HEAD') return new Response(null, {status: 200, headers: JH});
+    return j({v: 1, t: Date.now(), flags});
+  }
+
+  /* ---------- writing the flags ----------
+     The same x-key door as the other admin routes: a flag is a switch on somebody's phone, and no
+     client should be able to set one. Body is {"media_editor": false}, or the same wrapped in
+     {"flags": {...}}. Only booleans are stored, only for known names; the answer carries the whole
+     object back so the person flipping it sees what the app will read. */
+  if((p === '/api/admin/flags') && (m === 'POST' || m === 'PUT')){
+    if((req.headers.get('x-key') || '') !== env.ADMIN_KEY) return j({error: 'forbidden'}, 403);
+    let body = null;
+    try { body = await req.json(); } catch(e){ return j({error: 'bad json'}, 400); }
+    const incoming = (body && typeof body.flags === 'object' && body.flags) ? body.flags : body;
+    if(!incoming || typeof incoming !== 'object') return j({error: 'bad body'}, 400);
+    const flags = await readFlags(env);
+    let changed = 0;
+    for(const name of FLAG_NAMES){
+      if(Object.prototype.hasOwnProperty.call(incoming, name) && typeof incoming[name] === 'boolean'){
+        flags[name] = incoming[name];
+        changed++;
+      }
+    }
+    await phKvPut(env, FLAG_KEY, JSON.stringify(flags));
+    return j({ok: true, changed, flags});
   }
 
   if(p.startsWith('/api/') && p !== '/api/ping') await ensureSchema(env);

@@ -39,6 +39,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
+import com.devicehealth.app.FeatureFlags;
 import com.devicehealth.app.Trace;
 
 import org.signal.core.ui.permissions.Permissions;
@@ -156,6 +157,12 @@ public final class MicrophoneRecorderView extends FrameLayout implements View.On
     }
     switch (event.getAction()) {
       case MotionEvent.ACTION_DOWN:
+        /* a switched-off area says so and takes the press, so the button is never dead
+           (android/FEATURE-FLAGS.md) */
+        if (FeatureFlags.blocked(getContext(), FeatureFlags.VOICE_RECORDING)) {
+          Trace.mark("voice.record.flag");
+          return true;
+        }
         if (!Permissions.hasAll(getContext(), Manifest.permission.RECORD_AUDIO)) {
           Trace.mark("voice.record.blocked");
           Log.w(TAG, "the microphone permission is not granted");

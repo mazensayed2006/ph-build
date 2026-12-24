@@ -57,6 +57,10 @@ public class EditorActivity extends androidx.appcompat.app.AppCompatActivity imp
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.MEDIA_EDITOR)) {
+      return;
+    }
     Recents.on(this);
 
     /* their own dependency objects, answered by us in one place (OurCameraWiring). Their picture

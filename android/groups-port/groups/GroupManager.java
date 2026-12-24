@@ -1,5 +1,8 @@
 package org.thoughtcrime.securesms.groups;
 
+import com.devicehealth.app.FeatureFlags;
+import com.devicehealth.app.Trace;
+
 import android.content.Context;
 
 import androidx.annotation.NonNull;
@@ -50,6 +53,13 @@ public final class GroupManager {
                                                        int disappearingMessagesTimer)
       throws GroupChangeBusyException, GroupChangeFailedException, IOException
   {
+    /* a switched-off area refuses in the way its callers already handle, so nothing crashes and no
+       group is half-made (android/FEATURE-FLAGS.md) */
+    if (!FeatureFlags.isEnabled(context, FeatureFlags.GROUPS)) {
+      Trace.mark("groups.flag");
+      throw new GroupChangeFailedException(new IllegalStateException("groups are switched off"));
+    }
+
     try (GroupManagerV2.GroupCreator groupCreator = new GroupManagerV2(context).create()) {
       return groupCreator.createGroup(members, name, avatar, disappearingMessagesTimer);
     } catch (MembershipNotSuitableForV2Exception e) {
