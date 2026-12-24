@@ -1,0 +1,87 @@
+# Stand-in classes for types their tree has and ours does not.
+#
+# One per line: fully-qualified class name, then the path that holds it.
+# check-javac-stubs.py refuses a build when one of these files is gone and the real class is not
+# in the tree, because the failure that follows is two hundred "cannot find symbol" lines rather
+# than one clear one. When a real class does arrive, drop its line here.
+#
+# Rule for what belongs on this list: a class we wrote only to satisfy a reference. Not ported
+# screens, not our own code, not types their tree has under another name.
+
+com.google.android.gms.maps.GoogleMap                                java/com/google/android/gms/maps/GoogleMap.java
+com.google.android.gms.maps.CameraUpdate                             java/com/google/android/gms/maps/CameraUpdate.java
+com.google.android.gms.maps.CameraUpdateFactory                      java/com/google/android/gms/maps/CameraUpdateFactory.java
+com.google.android.gms.maps.MapView                                  java/com/google/android/gms/maps/MapView.java
+com.google.android.gms.maps.SupportMapFragment                       java/com/google/android/gms/maps/SupportMapFragment.java
+com.google.android.gms.maps.model.LatLng                             java/com/google/android/gms/maps/model/LatLng.java
+com.google.android.gms.maps.model.MarkerOptions                      java/com/google/android/gms/maps/model/MarkerOptions.java
+com.google.android.gms.maps.model.Marker                             java/com/google/android/gms/maps/model/Marker.java
+com.google.android.gms.maps.model.CameraPosition                     java/com/google/android/gms/maps/model/CameraPosition.java
+com.google.android.gms.maps.model.MapStyleOptions                    java/com/google/android/gms/maps/model/MapStyleOptions.java
+com.pnikosis.materialishprogress.ProgressWheel                       java/com/pnikosis/materialishprogress/ProgressWheel.java
+org.signal.core.util.tracing.Tracer                                  core-util-port/org/signal/core/util/tracing/Tracer.java
+org.thoughtcrime.securesms.components.CornerMask                     bubble-port/org/thoughtcrime/securesms/components/CornerMask.java
+org.thoughtcrime.securesms.components.LinkPreviewViewThumbnailState bubble-port/org/thoughtcrime/securesms/components/LinkPreviewViewThumbnailState.java
+org.thoughtcrime.securesms.components.OutlinedThumbnailView          bubble-port/org/thoughtcrime/securesms/components/OutlinedThumbnailView.java
+org.thoughtcrime.securesms.components.ConversationItemThumbnail      bubble-port/org/thoughtcrime/securesms/components/ConversationItemThumbnail.java
+org.thoughtcrime.securesms.groups.ui.GroupMemberEntry                bubble-port/org/thoughtcrime/securesms/groups/ui/GroupMemberEntry.java
+org.thoughtcrime.securesms.profiles.spoofing.ReviewCardDialogFragment bubble-port/org/thoughtcrime/securesms/profiles/spoofing/ReviewCardDialogFragment.java
+org.thoughtcrime.securesms.profiles.edit.EditProfileRepository      bubble-port/org/thoughtcrime/securesms/profiles/edit/EditProfileRepository.java
+org.thoughtcrime.securesms.logsubmit.SubmitDebugLogRepository       bubble-port/org/thoughtcrime/securesms/logsubmit/SubmitDebugLogRepository.java
+org.thoughtcrime.securesms.maps.SingleAddressBottomSheet             bubble-port/org/thoughtcrime/securesms/maps/SingleAddressBottomSheet.java
+org.thoughtcrime.securesms.PassphraseActivity                        bubble-port/org/thoughtcrime/securesms/PassphraseActivity.java
+org.thoughtcrime.securesms.PinRestoreActivity                        bubble-port/org/thoughtcrime/securesms/PinRestoreActivity.java
+org.xbill.DNS.Resolver                                                java/org/xbill/DNS/Resolver.java
+org.xbill.DNS.SimpleResolver                                          java/org/xbill/DNS/SimpleResolver.java
+org.xbill.DNS.Lookup                                                  java/org/xbill/DNS/Lookup.java
+org.xbill.DNS.Record                                                  java/org/xbill/DNS/Record.java
+org.xbill.DNS.ARecord                                                 java/org/xbill/DNS/ARecord.java
+org.xbill.DNS.Type                                                    java/org/xbill/DNS/Type.java
+rxdogtag2.RxDogTag                                                    java/rxdogtag2/RxDogTag.java
+org.thoughtcrime.securesms.glide.targets.GlideBitmapListeningTarget   bubble-port/org/thoughtcrime/securesms/glide/targets/GlideBitmapListeningTarget.java
+org.thoughtcrime.securesms.glide.targets.GlideDrawableListeningTarget bubble-port/org/thoughtcrime/securesms/glide/targets/GlideDrawableListeningTarget.java
+org.signal.devicetransfer.TransferStatus                              bubble-port/org/signal/devicetransfer/TransferStatus.java
+org.signal.debuglogsviewer.DebugLogsViewer                            bubble-port/org/signal/debuglogsviewer/DebugLogsViewer.java
+org.thoughtcrime.securesms.logsubmit.SubmitDebugLogViewModel          bubble-port/org/thoughtcrime/securesms/logsubmit/SubmitDebugLogViewModel.java
+org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/joining/GroupJoinBottomSheetDialogFragment.java
+org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinUpdateRequiredBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/joining/GroupJoinUpdateRequiredBottomSheetDialogFragment.java
+org.thoughtcrime.securesms.groups.ui.invitesandrequests.requesting.RequestingMembersFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/requesting/RequestingMembersFragment.java
+org.thoughtcrime.securesms.groups.ui.invitesandrequests.invited.PendingMemberInvitesFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/invited/PendingMemberInvitesFragment.java
+org.thoughtcrime.securesms.ringrtc.RingRtcLogger                      bubble-port/org/thoughtcrime/securesms/ringrtc/RingRtcLogger.java
+org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity         bubble-port/org/thoughtcrime/securesms/stories/viewer/StoryViewerActivity.java
+org.signal.aesgcmprovider.AesGcmProvider                              bubble-port/org/signal/aesgcmprovider/AesGcmProvider.java
+org.signal.billing.BillingFactory                                     bubble-port/org/signal/billing/BillingFactory.java
+org.thoughtcrime.securesms.components.LabeledEditText                 bubble-port/org/thoughtcrime/securesms/components/LabeledEditText.java
+org.thoughtcrime.securesms.components.MicrophoneRecorderView          bubble-port/org/thoughtcrime/securesms/components/MicrophoneRecorderView.java
+org.thoughtcrime.securesms.components.TypingIndicatorView             bubble-port/org/thoughtcrime/securesms/components/TypingIndicatorView.java
+org.thoughtcrime.securesms.components.mention.MentionRenderer         bubble-port/org/thoughtcrime/securesms/components/mention/MentionRenderer.java
+org.thoughtcrime.securesms.components.webrtc.v2.CallIntent            bubble-port/org/thoughtcrime/securesms/components/webrtc/v2/CallIntent.java
+org.thoughtcrime.securesms.crypto.AsymmetricMasterSecret              bubble-port/org/thoughtcrime/securesms/crypto/AsymmetricMasterSecret.java
+org.thoughtcrime.securesms.giph.model.GiphyPagination                 bubble-port/org/thoughtcrime/securesms/giph/model/GiphyPagination.java
+org.thoughtcrime.securesms.giph.mp4.GiphyMp4Fragment                  bubble-port/org/thoughtcrime/securesms/giph/mp4/GiphyMp4Fragment.java
+org.thoughtcrime.securesms.giph.mp4.GiphyMp4Repository                bubble-port/org/thoughtcrime/securesms/giph/mp4/GiphyMp4Repository.java
+org.thoughtcrime.securesms.groups.ui.GroupMemberListView              bubble-port/org/thoughtcrime/securesms/groups/ui/GroupMemberListView.java
+org.thoughtcrime.securesms.groups.ui.RemoveFromGroupDialog            bubble-port/org/thoughtcrime/securesms/groups/ui/RemoveFromGroupDialog.java
+org.thoughtcrime.securesms.groups.ui.chooseadmin.ChooseNewAdminActivity bubble-port/org/thoughtcrime/securesms/groups/ui/chooseadmin/ChooseNewAdminActivity.java
+org.thoughtcrime.securesms.groups.ui.invitesandrequests.invite.EnableInviteLinkError bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/invite/EnableInviteLinkError.java
+org.thoughtcrime.securesms.jobmanager.impl.NotInCallConstraintObserver bubble-port/org/thoughtcrime/securesms/jobmanager/impl/NotInCallConstraintObserver.java
+org.thoughtcrime.securesms.jobs.GroupRingCleanupJob                   bubble-port/org/thoughtcrime/securesms/jobs/GroupRingCleanupJob.java
+org.thoughtcrime.securesms.longmessage.LongMessageViewModel           bubble-port/org/thoughtcrime/securesms/longmessage/LongMessageViewModel.java
+org.thoughtcrime.securesms.mediaoverview.MediaOverviewViewModel       bubble-port/org/thoughtcrime/securesms/mediaoverview/MediaOverviewViewModel.java
+org.thoughtcrime.securesms.migrations.SignalLoginReminderMigrationJob bubble-port/org/thoughtcrime/securesms/migrations/SignalLoginReminderMigrationJob.java
+org.thoughtcrime.securesms.pin.PinRestoreActivity                     bubble-port/org/thoughtcrime/securesms/pin/PinRestoreActivity.java
+org.thoughtcrime.securesms.preferences.BackupsPreferenceViewModel     bubble-port/org/thoughtcrime/securesms/preferences/BackupsPreferenceViewModel.java
+org.thoughtcrime.securesms.preferences.widgets.UpgradeLocalBackupCard bubble-port/org/thoughtcrime/securesms/preferences/widgets/UpgradeLocalBackupCard.java
+org.thoughtcrime.securesms.recipients.ui.sharablegrouplink.GroupLinkBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/recipients/ui/sharablegrouplink/GroupLinkBottomSheetDialogFragment.java
+org.thoughtcrime.securesms.revealable.ViewOnceMessageViewModel        bubble-port/org/thoughtcrime/securesms/revealable/ViewOnceMessageViewModel.java
+org.thoughtcrime.securesms.service.VerificationCodeParser             bubble-port/org/thoughtcrime/securesms/service/VerificationCodeParser.java
+org.thoughtcrime.securesms.service.webrtc.ActiveCallData              bubble-port/org/thoughtcrime/securesms/service/webrtc/ActiveCallData.java
+org.thoughtcrime.securesms.service.webrtc.ActiveCallManager           bubble-port/org/thoughtcrime/securesms/service/webrtc/ActiveCallManager.java
+org.thoughtcrime.securesms.service.webrtc.AndroidTelecomUtil          bubble-port/org/thoughtcrime/securesms/service/webrtc/AndroidTelecomUtil.java
+org.thoughtcrime.securesms.sharing.MultiShareTimestampProvider        bubble-port/org/thoughtcrime/securesms/sharing/MultiShareTimestampProvider.java
+org.thoughtcrime.securesms.sharing.interstitial.ShareInterstitialSelectionAdapter bubble-port/org/thoughtcrime/securesms/sharing/interstitial/ShareInterstitialSelectionAdapter.java
+org.thoughtcrime.securesms.sharing.interstitial.ShareInterstitialViewModel bubble-port/org/thoughtcrime/securesms/sharing/interstitial/ShareInterstitialViewModel.java
+org.thoughtcrime.securesms.video.exo.BlobDataSource                   bubble-port/org/thoughtcrime/securesms/video/exo/BlobDataSource.java
+org.thoughtcrime.securesms.video.exo.ChunkedDataSource                bubble-port/org/thoughtcrime/securesms/video/exo/ChunkedDataSource.java
+org.thoughtcrime.securesms.video.exo.PartDataSource                   bubble-port/org/thoughtcrime/securesms/video/exo/PartDataSource.java
+org.thoughtcrime.securesms.webrtc.locks.ProximityLock                 bubble-port/org/thoughtcrime/securesms/webrtc/locks/ProximityLock.java
