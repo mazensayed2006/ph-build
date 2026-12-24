@@ -969,16 +969,24 @@ final class NativeDashSections {
                 .show();
     }
 
+    /* One call does the whole way out (NativeSignOut): tell the worker, wipe the phone, and say out
+       loud when the worker was not told. The screen finishes either way - a session that could not be
+       ended on the server is still a phone somebody else must not be able to open. */
     private void signOut() {
         if (signingOut) return;
         signingOut = true;
         new Thread(new Runnable() {
             public void run() {
-                NativeProfile.logout(token);
+                final String why = NativeSignOut.now(host);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
-                        NativeProfile.clearSession(host);
-                        try { host.stopService(new Intent(host, WatchService.class)); } catch (Exception e) {}
+                        if (why != null) {
+                            String reason = why.length() == 0
+                                    ? host.getString(R.string.native_dash_signout_no_answer) : why;
+                            Toast.makeText(host,
+                                    host.getString(R.string.native_dash_signout_server, reason),
+                                    Toast.LENGTH_LONG).show();
+                        }
                         host.setResult(Activity.RESULT_OK);
                         host.finish();
                     }

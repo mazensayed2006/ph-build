@@ -45,18 +45,13 @@ public final class NativeHealth {
        (src/app.js openNativeHealth) and keeps that screen underneath as the fallback. */
     static final boolean ENABLED = true;
 
-    /* The five taps on the battery card are the page's way into the chat (src/app.js line 1310).
-       The chat host is native now, but the gate in front of it - /api/me, the PIN, the unlock
-       handoff - is the page's, so this screen does not open the chat itself: it closes with
-       RESULT_HIDDEN and MainActivity runs the page's own openHidden(). One gate, one place. */
+    /* The five taps on the battery card are the only way into the chat (src/app.js line 1310). The
+       gate in front of it is PinActivity: this screen asks it for the chat door and stays where it
+       is - it does not close itself and it hands no result back, because there is no host activity
+       behind it to receive one. */
     static final boolean HIDDEN_ENTRY = true;
 
-    /* what the screen hands back to MainActivity when it closes itself */
-    static final int RESULT_BACK = Activity.RESULT_FIRST_USER + 1;
-    static final int RESULT_HIDDEN = Activity.RESULT_FIRST_USER + 2;
-    static final int RESULT_SETTINGS = Activity.RESULT_FIRST_USER + 3;
-
-    /* MainActivity's request code for this screen */
+    /* the request code this screen was opened with (NativeHealth.start) */
     static final int REQ_HEALTH = 1300;
 
     /* The screen that is on, if any. The lock screen needs it: the app opens on the health screen
@@ -97,8 +92,8 @@ public final class NativeHealth {
     /* Where the screen was entered from, so back goes back there. Two entries reach it: the page's
        own "Device scan" (FROM_PAGE - back returns to the page, because that is where he was
        standing) and the page's health screen, which this screen replaces (FROM_HEALTH - back is the
-       app's back, as it has always been). The five taps are not an entry: they close this screen
-       with RESULT_HIDDEN, and MainActivity runs the gate for them. */
+       app's back, as it has always been). The five taps are not an entry: they ask PinActivity for
+       the chat door and leave this screen where it is. */
     static final String EXTRA_FROM = "from";
     static final String FROM_PAGE = "page";
     static final String FROM_HEALTH = "health";
@@ -131,7 +126,7 @@ public final class NativeHealth {
         }
     }
 
-    /* the ⋮ and the five taps: this screen closes, MainActivity runs the page's own screen for it */
+    /* the ⋮ and the five taps: the five taps ask PinActivity for the chat door */
     /* The intent every notification in the app carries: the health screen. Not a conversation,
        not the lock, not the page - a tap on anything this app shows outside itself lands here and
        nowhere else. */
@@ -141,11 +136,6 @@ public final class NativeHealth {
                         | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
-    static void closeWith(Activity from, int result) {
-        if (from == null) return;
-        try { from.setResult(result); } catch (Throwable ignored) {}
-        try { from.finish(); } catch (Throwable ignored) {}
-    }
 
     /* ---------- the last scan: one value, one store ---------- */
 

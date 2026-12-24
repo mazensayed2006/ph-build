@@ -203,6 +203,9 @@
   <string name="native_dash_signout_title">تسجيل الخروج</string>
   <string name="native_dash_signout_ask">هتقفل الجلسة على الفون ده، وهتحتاج تدخل تاني. الرسايل اللي على الفون تفضل زي ما هي.</string>
   <string name="native_dash_signout_yes">اخرج</string>
+  <!-- the phone is signed out either way; this says the server was not told, so the session there may still be open -->
+  <string name="native_dash_signout_server">اتقفلت الجلسة على الفون ده. السيرفر ما اتقالهوش (%1$s)، فالجلسة هناك ممكن تكون لسه مفتوحة.</string>
+  <string name="native_dash_signout_no_answer">مفيش رد وصل</string>
   <string name="native_dash_lock_title_set">حدد رقم سري</string>
   <string name="native_dash_lock_title_change">تغيير الرقم السري</string>
   <string name="native_dash_old_pin">الرقم الحالي</string>

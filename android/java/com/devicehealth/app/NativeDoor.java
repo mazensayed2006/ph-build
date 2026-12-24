@@ -5,7 +5,7 @@
  * five taps, the lock, then the page's own chat - and the native door keeps the same three steps with
  * the same pieces, only the last one is the native conversation:
  *
- *   five taps (NativeHealthActivity) -> RESULT_HIDDEN (MainActivity) -> PinActivity -> ChatEntry
+ *   five taps (NativeHealthActivity) -> PinActivity.gateForChat() -> ChatEntry
  *
  * `PinActivity` is the same lock screen the page asks for, unchanged in what it proves; what changes
  * here is where it goes when the PIN is accepted. The page's own door (`askPinNow`, the web lock) is
@@ -15,8 +15,7 @@
  *
  *   NativeDoor.ENABLED = false
  *
- * With it off, RESULT_HIDDEN asks the page for its own door exactly as it did before this file
- * existed, and PinActivity never opens a chat by itself.
+ * With it off, PinActivity never opens a chat by itself, and the five taps end at the lock.
  */
 package com.devicehealth.app;
 
