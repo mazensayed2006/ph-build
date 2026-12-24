@@ -739,6 +739,42 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     } catch (t: Throwable) {
       Log.w(TAG, "the chat could not mark itself as open", t)
     }
+    /* OURS, and the half of the sentence above that was only a comment until now.
+
+       `WatchService.chatOpen` is the page's flag and the notification layer never reads it. The layer
+       reads `setVisibleThread`, which is how it knows which conversation is on screen: with it set, a
+       message in this thread is not notified (the notifier plays the in-chat sound instead), and the
+       notification already posted for the thread is cancelled once the rows are marked read.
+
+       Marking read is the other half. Nothing in this app ever set READ=1 on an incoming row, so the
+       notification's own state never emptied: the notification stayed after the chat was opened, and
+       the unread count behind it never went down. It is done off the main thread - it is a write, and
+       the notifier reads the whole thread after it. */
+    val openThreadId = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+    if (openThreadId > 0L) {
+      try {
+        org.thoughtcrime.securesms.dependencies.AppDependencies.messageNotifier.setVisibleThread(
+          org.thoughtcrime.securesms.notifications.v2.ConversationId.forConversation(openThreadId)
+        )
+      } catch (t: Throwable) {
+        Log.w(TAG, "the notification layer was not told which chat is open", t)
+      }
+      try {
+        org.signal.core.util.concurrent.SignalExecutors.BOUNDED.execute {
+          try {
+            org.thoughtcrime.securesms.database.SignalDatabase.messages.setMessagesReadSince(openThreadId, 0L)
+            org.thoughtcrime.securesms.dependencies.AppDependencies.messageNotifier.updateNotification(
+              applicationContext,
+              org.thoughtcrime.securesms.notifications.v2.ConversationId.forConversation(openThreadId)
+            )
+          } catch (t: Throwable) {
+            Log.w(TAG, "the thread could not be marked read", t)
+          }
+        }
+      } catch (t: Throwable) {
+        Log.w(TAG, "the read mark was not scheduled", t)
+      }
+    }
   }
 
   override fun onPause() {
@@ -748,6 +784,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     cover?.visibility = View.VISIBLE
     try { WatchService.chatOpen = false } catch (t: Throwable) {}
     try { WatchService.appVisible = false } catch (t: Throwable) {}
+    /* the chat is no longer on screen, so a message that arrives from now on is notified again */
+    try {
+      org.thoughtcrime.securesms.dependencies.AppDependencies.messageNotifier.clearVisibleThread()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the notification layer still thinks the chat is open", t)
+    }
   }
 
   /**

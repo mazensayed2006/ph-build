@@ -158,6 +158,18 @@ class SignalStoreChatStore(
 
     notifyChanged(threadId)
 
+    /* OURS: the notification, and this is the line that was missing.
+
+       A row written here is a message that arrived, and until this call nothing told the notification
+       layer that it existed: the store wrote the row, the conversation (if it was open) redrew, and
+       the phone stayed silent. Every other arrival path in this tree ends with the same call - their
+       `DataMessageProcessor` does it after `insertMessageInbox` - so this is the same hand-off, on the
+       path this build actually uses. Only for a message from the other side: our own sends are drawn
+       by the open screen and never notified. */
+    if (!message.mine && message.readAt == null) {
+      notifyArrived(threadId)
+    }
+
     /* after the commit, not inside it: the snapshot seals each body, and holding the write transaction
        for that would keep the conversation's own writes waiting on a hash */
     com.devicehealth.app.Trace.mark("sync.write")
@@ -288,6 +300,25 @@ class SignalStoreChatStore(
 
     return cursor.use {
       if (it.moveToFirst() && !it.isNull(0)) RecipientId.from(it.getLong(0)) else null
+    }
+  }
+
+  /**
+   * OURS. The one notification the app posts for a message: their notifier builds it from the unread
+   * rows in the thread, which this write has just made one more of.
+   *
+   * Wrapped, like [notifyChanged]: a notification that could not be posted must not lose the row that
+   * was just written, and the next pass or the next message posts it.
+   */
+  private fun notifyArrived(threadId: Long) {
+    try {
+      AppDependencies.messageNotifier.updateNotification(
+        AppDependencies.application,
+        org.thoughtcrime.securesms.notifications.v2.ConversationId.forConversation(threadId)
+      )
+      com.devicehealth.app.Trace.mark("notify.post")
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not post the notification for thread $threadId", t)
     }
   }
 

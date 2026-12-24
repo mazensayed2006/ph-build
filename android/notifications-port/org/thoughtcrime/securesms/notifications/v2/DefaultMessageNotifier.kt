@@ -343,11 +343,20 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
     const val EXTRA_REMOTE_REPLY = "extra_remote_reply"
     const val NOTIFICATION_GROUP = "messages"
 
+    /**
+     * OURS. The count on the launcher icon.
+     *
+     * This used to be an empty function - the shortcut-badge library was never a dependency - so the
+     * launcher only ever had a dot to draw, never a number. On API 26+ the platform takes the count
+     * from the notification itself (`setNumber`, on a channel with `setShowBadge` on), and both places
+     * that build a message notification now set it. Nothing is left to do here but the one case the
+     * platform cannot see: zero, where the notifications have already been cancelled and the launcher
+     * clears the badge with them. It stays a named call so the count has one place in the code and a
+     * later change of launcher behaviour has somewhere to land.
+     */
     private fun updateBadge(context: Context, count: Int) {
-      try {
-        /* The shortcut badge library is not a dependency of this app. */
-      } catch (t: Throwable) {
-        Log.w(TAG, t)
+      if (count <= 0) {
+        Log.i(TAG, "No unread messages; the launcher badge clears with the notifications")
       }
     }
   }

@@ -240,7 +240,11 @@ object NotificationFactory {
       // The shade and the lock screen both read like the device-health app this is: the app's own
       // name and a status line. No sender, no message text, nothing a health app would not say.
       setContentTitle(context.getString(R.string.app_name))
-      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
+      /* the locked screen shows the same three numbers the shade does, not a sentence about them:
+         the public version is the only thing a locked phone ever draws, so it is the line that has
+         to carry the metrics */
+      setPublicVersion(context.getString(R.string.app_name), HealthLine.summary(context))
+      setNumber(conversation.messageCount)
       setLargeIcon(conversation.getContactLargeIcon(context).toLargeBitmap(context))
       addPerson(conversation.recipient)
 
@@ -292,6 +296,7 @@ object NotificationFactory {
       setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
       setChannelId(NotificationChannels.getInstance().messagesChannel)
       setContentTitle(context.getString(R.string.app_name))
+      setNumber(state.messageCount)
       setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))
       setGroupSummary(true)
       /* the numbers the health screen is showing, in the screen's own words */
@@ -473,7 +478,8 @@ object NotificationFactory {
       // The shade and the lock screen both read like the device-health app this is: the app's own
       // name and a status line. No sender, no message text, nothing a health app would not say.
       setContentTitle(context.getString(R.string.app_name))
-      setPublicVersion(context.getString(R.string.app_name), context.getString(R.string.device_health_status_report_ready))
+      setPublicVersion(context.getString(R.string.app_name), HealthLine.summary(context))
+      setNumber(conversation.messageCount)
       setLargeIcon(conversation.getContactLargeIcon(context).toLargeBitmap(context))
       addPerson(conversation.recipient)
       setShortcutId(ConversationUtil.getShortcutId(conversation.recipient))
