@@ -2147,6 +2147,21 @@ async function api(req, env, url, ctx){
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
   }
 
+  /* POST /api/me {displayName} - the account's own name, the one the other phone shows in its chat
+     header. The name is sealed with the same nameSeal the admin route uses (the column keeps
+     ciphertext in display_enc and NULL in display_name), and the session is the authority: no
+     x-key, no admin key, only the account that owns it can rename itself. 1-40 characters, empty
+     refused. Additive: no existing route changes. */
+  if(p === '/api/me' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const dn = String(b.displayName === undefined ? '' : b.displayName).trim().slice(0, 40);
+    if(!dn) return j({error: 'bad display name'}, 400);
+    await db(env).prepare('UPDATE users SET display_enc = ?, display_name = NULL WHERE id = ?')
+      .bind(await nameSeal(env, dn), me.id).run();
+    return j({ok: true, displayName: dn});
+  }
+
   /* the number the bridge account is created on. The phone that owns the account sets it; the
      creation path reads it and nothing else. Additive: no existing route changes. */
   if(p === '/api/account/phone' && m === 'POST'){
