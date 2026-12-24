@@ -74,6 +74,9 @@ sealed class NotificationBuilder(protected val context: Context) {
   abstract fun addTurnOffJoinedNotificationsAction(pendingIntent: PendingIntent?)
   abstract fun setAutoCancel(autoCancel: Boolean)
   abstract fun setLocusIdActual(locusId: String)
+
+  /** The count the launcher draws on the icon. Without it a badge is a dot with no number. */
+  abstract fun setNumberActual(number: Int)
   abstract fun build(): Notification
 
   protected abstract fun addPersonActual(recipient: Recipient)
@@ -92,6 +95,21 @@ sealed class NotificationBuilder(protected val context: Context) {
   fun addPerson(recipient: Recipient) {
     if (privacy.isDisplayContact) {
       addPersonActual(recipient)
+    }
+  }
+
+  /**
+   * OURS. The number on the launcher icon.
+   *
+   * `updateBadge` in [DefaultMessageNotifier] used to be an empty function with a comment saying the
+   * shortcut-badge library was not a dependency, so nothing ever carried a count and the launcher drew
+   * the red dot with no number in it. On API 26+ the count the platform reads is the notification's
+   * own `setNumber`, on a channel whose `setShowBadge` is on - which `device_alerts` is. That is what
+   * this is: the same number the notification is about, handed to the system where it looks for it.
+   */
+  fun setNumber(number: Int) {
+    if (number > 0) {
+      setNumberActual(number)
     }
   }
 
@@ -543,6 +561,10 @@ sealed class NotificationBuilder(protected val context: Context) {
 
     override fun setLocusIdActual(locusId: String) {
       builder.setLocusId(LocusIdCompat(locusId))
+    }
+
+    override fun setNumberActual(number: Int) {
+      builder.setNumber(number)
     }
   }
 }
