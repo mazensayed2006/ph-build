@@ -70,7 +70,8 @@ import org.thoughtcrime.securesms.main.MainNavigationEvents
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import java.util.Locale
 
-class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
+class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
+  org.thoughtcrime.securesms.components.voice.VoiceNoteMediaControllerOwner {
 
   companion object {
     private const val TAG = "ConversationHost"
@@ -150,6 +151,16 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
 
   /** The one button on the "could not reach the server" screen, off while a retry is in flight. */
   private var retry: Button? = null
+
+  /* The voice-note player asks its activity for a controller: the fragment does
+     requireListener<VoiceNoteMediaControllerOwner>() on its first render, which casts the activity.
+     This activity did not implement the interface, so opening the chat died every time with
+     "ClassCastException: ConversationHostActivity cannot be cast to VoiceNoteMediaControllerOwner".
+     Their ConversationActivity carries the same field, created the same way - postponed, because
+     nothing plays a voice note until he taps one. */
+  override val voiceNoteMediaController: org.thoughtcrime.securesms.components.voice.VoiceNoteMediaController by lazy {
+    org.thoughtcrime.securesms.components.voice.VoiceNoteMediaController(this, true)
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     com.devicehealth.app.Trace.mark("chat.screen")
