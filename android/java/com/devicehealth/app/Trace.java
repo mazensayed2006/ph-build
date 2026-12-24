@@ -96,6 +96,7 @@ public final class Trace {
             line.append(System.currentTimeMillis()).append(' ')
                 .append(step).append(' ').append(thread).append(' ').append(took).append("ms");
             write(line.toString());
+            CrashReporting.step(step, thread, took);
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (started != 0 && took >= limit) {
@@ -130,6 +131,9 @@ public final class Trace {
             String thread = main ? "main" : Thread.currentThread().getName();
 
             write(now + " " + step + " " + thread + " +" + took + "ms");
+            /* the same step as a breadcrumb on the crash report: a report that names the last
+               steps is what tells us which path was running when the process died */
+            CrashReporting.step(step, thread, took);
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (took >= limit) {
@@ -154,6 +158,9 @@ public final class Trace {
             }
             write(System.currentTimeMillis() + " " + step + " FAIL " + text);
             writeFrames(Thread.currentThread());
+            /* the step and the exception's own class - not its message, which can be anything the
+               thrower put in it */
+            CrashReporting.failure(step, t);
         } catch (Throwable ignored) {
         }
     }
@@ -162,6 +169,7 @@ public final class Trace {
     public static void stalled(long millis, Thread thread) {
         write(System.currentTimeMillis() + " STALL " + millis + "ms");
         writeFrames(thread);
+        CrashReporting.stall(millis);
     }
 
     /**
@@ -171,7 +179,13 @@ public final class Trace {
      * message: the stall that started all of this arrived cut at 300 characters, before the frame
      * that named it. A line per frame is what the reader gets whole.
      */
-    /** Several lines at once, each kept whole: a cause chain is not one line. */
+    /**
+     * Several lines at once, each kept whole: a cause chain is not one line.
+     *
+     * Not forwarded to the crash report, on purpose: a block here is free-form text (an uncaught
+     * exception's whole chain, a message a thrower wrote), and a messenger's crash report is not
+     * the place for text the app did not compose. The step events above are what goes up.
+     */
     public static void text(String block) {
         try {
             if (block == null) return;
@@ -380,3 +394,4 @@ public final class Trace {
         }
     }
 }
+

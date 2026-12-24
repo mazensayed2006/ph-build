@@ -12,6 +12,9 @@ plugins {
     /* reads app/google-services.json and generates the resources FirebaseApp.initializeApp needs;
        without it FirebaseMessaging.getInstance() throws on a null default app */
     id 'com.google.gms.google-services'
+    /* a crash reaches us without anybody copying anything: the SDK below reports it, this plugin
+       files it under the build it came from */
+    id 'com.google.firebase.crashlytics'
 }
 
 /* The bridge's origin is a compile-time constant in ../glue/.../BuildConfig.kt (see the comment
@@ -351,6 +354,9 @@ dependencies {
        The BOM picks the messaging version, so the two can never drift apart. */
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
+    /* the reporter itself; the BOM fixes its version (21.1.1) so it cannot drift from messaging.
+       CrashReporting.install() is what configures it, in PhoneHealthApp.onCreate. */
+    implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 

@@ -77,6 +77,19 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   }
 
   override fun onCreate() {
+    /* OURS: crashes reach us without anybody copying anything.
+
+       First thing in onCreate, before a screen, a theme or their dependency graph can die: the
+       crash reporter is started and told which build and which install this is. The steps that led
+       to a crash are not set here - Trace feeds those from the paths it already measures, so the
+       report arrives with the last steps the app took instead of a bare stack. Never fatal: a
+       reporting failure is a line in the log, and the health page still opens. */
+    try {
+      CrashReporting.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "crash reporting did not start", t)
+    }
+
     /* a theme chosen by hand is the app's, and AppCompat carries it to every screen after this */
     NativeTheme.applyStored(this)
     super.onCreate()
@@ -236,3 +249,4 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   override fun onActivityDestroyed(activity: Activity) {}
 }
+

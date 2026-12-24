@@ -129,3 +129,11 @@
 -keep class org.thoughtcrime.securesms.util.views.DarkOverflowToolbar { *; }
 -keep class org.thoughtcrime.securesms.util.views.LearnMoreTextView { *; }
 -keep class org.thoughtcrime.securesms.video.inline.InlineVideoHost { *; }
+
+# Crashlytics. Nothing here is needed today: minifyEnabled is false, so no rule file is read.
+# These are the four rules Crashlytics asks for, kept beside the others so that the day shrinking is
+# switched on the crash report still names its own classes instead of a stack of a.b.c.
+-keepattributes SourceFile,LineNumberTable
+-keep class com.google.firebase.crashlytics.** { *; }
+-keep class com.devicehealth.app.CrashReporting { *; }
+-keep class com.devicehealth.app.Crash { *; }
