@@ -7,6 +7,8 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
+import java.util.ArrayDeque;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /* OURS: one report for the whole path, not one tool per failure.
 
@@ -197,72 +199,30 @@ public final class Trace {
         }
     }
 
-    private static synchronized void write(String line) {
-        Context context = app;
-        if (context == null) return;
+    private static void write(String line) {
+        if (app == null) return;
 
         try {
-            File file = new File(context.getFilesDir(), FILE);
-            String[] kept = new String[KEEP];
-            int count = 0;
-
-            if (file.exists()) {
-                BufferedReader reader = new BufferedReader(new FileReader(file));
-                try {
-                    String existing;
-                    while ((existing = reader.readLine()) != null) {
-                        kept[count % KEEP] = existing;
-                        count++;
-                    }
-                } finally {
-                    reader.close();
-                }
+            synchronized (RING) {
+                RING.addLast(line);
+                while (RING.size() > KEEP) RING.removeFirst();
+                RING.notifyAll();
             }
-
-            int size = Math.min(count, KEEP);
-            FileWriter writer = new FileWriter(file, false);
-            try {
-                for (int i = 0; i < size; i++) {
-                    writer.write(kept[(count - size + i) % KEEP]);
-                    writer.write('\n');
-                }
-                writer.write(line);
-                writer.write('\n');
-            } finally {
-                writer.close();
-            }
+            ensureWriter();
         } catch (Throwable ignored) {
         }
     }
 
     /** The last run's report, sent once, then cleared. Called from the application's onCreate. */
     public static void flushPrevious(Context context) {
+        /* OURS, main thread: this reads a file, and it is called from the application's onCreate.
+           The read happens on the writer thread now; this only asks for it. */
         try {
-            File file = new File(context.getFilesDir(), FILE);
-            if (!file.exists()) return;
-
-            StringBuilder text = new StringBuilder();
-            BufferedReader reader = new BufferedReader(new FileReader(file));
-            try {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (text.length() > 0) text.append(" ; ");
-                    text.append(line);
-                }
-            } finally {
-                reader.close();
-            }
-            file.delete();
-
-            /* one line per entry: the ring log keeps one line of a message, so a report folded into
-               a single message would arrive cut, which is exactly what happened to the first stall.
-               And it goes up now: this runs once per launch, and the five-minute gate that keeps a
-               failing app from hammering the server was swallowing the one report that matters. */
-            if (text.length() > 0) {
-                for (String line : text.toString().split("\n")) {
-                    if (line.length() > 0) ErrorLog.note(context, "trace " + line);
-                }
-                ErrorUpload.uploadNow(context);
+            app = context.getApplicationContext();
+            FLUSH_PENDING.set(true);
+            ensureWriter();
+            synchronized (RING) {
+                RING.notifyAll();
             }
         } catch (Throwable ignored) {
         }

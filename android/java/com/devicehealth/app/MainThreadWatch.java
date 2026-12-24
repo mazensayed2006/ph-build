@@ -148,7 +148,21 @@ public final class MainThreadWatch {
     }
 
     /** The stall the last run could not upload, sent now, then deleted. */
-    private static void flushPreviousStall(Context context) {
+    private static void flushPreviousStall(final Context context) {
+        /* OURS, main thread: this reads a file and it is called from the application's onCreate.
+           It runs on a thread of its own now, so the launch does not wait for a disk read. */
+        Thread thread = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                flushPreviousStallNow(context);
+            }
+        }, "stall-flush");
+
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    private static void flushPreviousStallNow(Context context) {
         try {
             java.io.File file = new java.io.File(context.getFilesDir(), FILE);
             if (!file.exists()) return;
