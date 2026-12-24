@@ -33,4 +33,33 @@ object MediaPipeline {
     /** The incoming half: one message's media, downloaded, opened, and written as their attachment row. */
     fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia =
         WorkerMedia(context.applicationContext, transport, ::cipher)
+
+    /**
+     * The outgoing half, one instance for the whole app: the uploader keeps a live job per file, so a
+     * retry and a cancel reach the transfer that is already running. The cipher is delegated, not
+     * captured, because the key can be installed after the first picture is picked.
+     */
+    @Volatile
+    private var uploader: AttachmentUploader? = null
+
+    fun outgoing(context: Context): AttachmentUploader {
+        uploader?.let { return it }
+        synchronized(this) {
+            uploader?.let { return it }
+            val api = com.devicehealth.app.net.HttpWorkerApi.forApp(context.applicationContext)
+            val built = AttachmentUploader(
+                transport = ApiAttachmentTransport(api),
+                sink = ApiMessageSink(api),
+                cipher = DelegatingCipher
+            )
+            uploader = built
+            return built
+        }
+    }
+
+    /** answers with whatever cipher is installed now, so a key that arrives later still counts. */
+    private object DelegatingCipher : AttachmentCipher {
+        override fun seal(plain: ByteArray): AttachmentSeal? = cipher().seal(plain)
+        override fun open(seal: AttachmentSeal): ByteArray? = cipher().open(seal)
+    }
 }
