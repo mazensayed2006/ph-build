@@ -70,17 +70,16 @@ object ReactionMenu {
       add(CoreUiR.drawable.symbol_save_android_24, R.string.conversation_selection__menu_save, ReactionAction.DOWNLOAD)
     }
 
-    if (menuState.shouldShowViewStickerPackAction()) {
-      add(CoreUiR.drawable.symbol_stickerpack_24, R.string.conversation_selection__menu_view_sticker_pack, ReactionAction.VIEW_STICKER_PACK)
-    }
+    // The sticker pack screen is not in this app, so the row that opened it is gone rather than left
+    // showing: it was offered on every sticker and the tap landed on nothing. The action stays in the
+    // enum, so a message that still names it is answered instead of falling through the `when`.
 
     if (menuState.shouldShowCopyAction()) {
       add(CoreUiR.drawable.symbol_copy_android_24, R.string.conversation_selection__menu_copy, ReactionAction.COPY)
     }
 
-    if (menuState.shouldShowPaymentDetails()) {
-      add(CoreUiR.drawable.symbol_payment_24, R.string.conversation_selection__menu_payment_details, ReactionAction.PAYMENT_DETAILS)
-    }
+    // Payments are not in this app either, so their details row is not offered: a payment message
+    // would have had a row that opened nothing.
 
     add(CoreUiR.drawable.symbol_check_circle_24, R.string.conversation_selection__menu_multi_select, ReactionAction.MULTISELECT)
 

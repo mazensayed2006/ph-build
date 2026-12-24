@@ -3235,14 +3235,8 @@ class ConversationFragment :
       )
     }
 
-    if (menuState.shouldShowReplyPrivatelyAction()) {
-      items.add(
-        ActionItem(CoreUiR.drawable.symbol_person_reply_24, resources.getString(R.string.conversation_selection__menu_reply_directly)) {
-          handleReplyPrivately(getSelectedConversationMessage())
-          finishActionMode()
-        }
-      )
-    }
+    // "Reply directly" opened another conversation, and this app has one, so the row is not offered:
+    // it was a row whose action was a comment.
 
     if (menuState.shouldShowEditAction()) {
       items.add(

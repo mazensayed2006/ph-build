@@ -17,6 +17,8 @@ import androidx.core.content.ContextCompat;
 
 import com.bumptech.glide.RequestManager;
 
+import com.devicehealth.app.Trace;
+
 import org.signal.core.util.ContextUtil;
 import com.devicehealth.app.R;
 import org.thoughtcrime.securesms.avatar.view.AvatarView;
@@ -62,6 +64,15 @@ public class ConversationTitleView extends ConstraintLayout {
     this.subtitleContainer        = findViewById(R.id.subtitle_container);
     this.verifiedSubtitle         = findViewById(R.id.verified_subtitle);
     this.avatar                   = findViewById(R.id.contact_photo_image);
+
+    /* The avatar is clickable in the layout, so a picture with no listener of its own swallowed the
+       tap: tapping it did nothing while the name beside it opened the chat's settings. It answers
+       exactly like the rest of the header now. `setOnStoryRingClickListener` still takes it over
+       when there is a story ring to open. */
+    this.avatar.setOnClickListener(v -> {
+      Trace.mark("chat.header.avatar");
+      performClick();
+    });
     this.expirationBadgeContainer = findViewById(R.id.expiration_badge_container);
     this.expirationBadgeTime      = findViewById(R.id.expiration_badge);
 
