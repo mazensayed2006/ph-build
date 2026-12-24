@@ -6,3 +6,6 @@
 java/com/devicehealth/app/net/HttpWorkerApi.kt:205  the worker's own 400 reason, never shown on a screen
 java/com/devicehealth/app/chat/MessageSender.kt:54  an internal send failure looked up by id, not displayed
 
+# the message on a WorkerException: it reaches the log and the failure report, and the screen
+# shows the reason through its own translated strings (MediaSendBridge.reasonText), never this
+java/com/devicehealth/app/net/HttpWorkerApi.kt:211
