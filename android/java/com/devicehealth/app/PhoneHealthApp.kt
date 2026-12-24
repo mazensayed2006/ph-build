@@ -164,14 +164,15 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     }
 
     /* Their "lifecycle-observer" step, which only their ApplicationContext ever ran
-       (`AppForegroundObserver.begin()` at line 449, then it registers itself as a listener). Without
-       begin() the ProcessLifecycleOwner observer is never attached, so isForegrounded() answers
-       false for the whole life of the process and no listener is ever notified. Two things read
-       that answer: ApplicationDependencyProvider's foreground decisions, and the message-retrieval
-       loop, which subscribes to this to know when to hold its socket open. begin() asserts the main
-       thread, and onCreate is that thread. */
+       (`AppForegroundObserver.begin()` at line 449, then it registers itself as a listener). This app
+       has no `ApplicationContext` at all, so nothing ever began watching the process lifecycle and
+       every question the ported layers ask it - `FcmJobService`, `RoutineMessageFetchReceiver`,
+       `ClockSkewDetector`, `ConnectionCooldown`, ApplicationDependencyProvider's foreground
+       decisions, the message-retrieval loop holding its socket open, and the notification layer -
+       answered "background" for the whole life of the process. begin() asserts the main thread, and
+       onCreate is that thread. Called once, here, before the dependency graph starts. */
     try {
-      org.signal.core.util.AppForegroundObserver.begin()
+      AppForegroundObserver.begin()
     } catch (t: Throwable) {
       Log.w(TAG, "the foreground observer did not start", t)
     }
@@ -185,18 +186,6 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
          and the reason is kept, because a store that did not start is why the chat cannot open */
       Log.e(TAG, "their dependency graph did not start", t)
       initFailure = describe(t)
-    }
-
-    /* Their `ApplicationContext.onCreate` calls this, and this app has no `ApplicationContext` at
-       all: nothing ever began watching the process lifecycle. So every `AppForegroundObserver`
-       question in the ported layers - `FcmJobService`, `RoutineMessageFetchReceiver`,
-       `ClockSkewDetector`, `ConnectionCooldown` - answered "background" forever, and the ported
-       notification layer had no answer to read when it asked whether the app was in front.
-       It has to run on the main thread, which is where onCreate runs. */
-    try {
-      AppForegroundObserver.begin()
-    } catch (t: Throwable) {
-      Log.w(TAG, "the foreground observer did not start", t)
     }
 
     /* the database and the store, in their order, off this thread: the health page opens now and

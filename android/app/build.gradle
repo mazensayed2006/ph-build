@@ -359,6 +359,16 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    /* OURS. The place picker's map: PlacePickerActivity inflates activity_place_picker, which names
+       com.google.android.gms.maps.MapView and com.google.android.gms.maps.SupportMapFragment, and
+       neither class was on the classpath - the screen threw the moment it opened. The keyboard's
+       LOCATION button is what opens it (ConversationFragment), so it is reachable. There is no Maps
+       API key in the manifest yet, so the map itself draws blank until one is added; the screen and
+       the pin it returns work without it. */
+    implementation 'com.google.android.gms:play-services-maps:19.0.0'
+    /* OURS. enable_call_notification_settings_dialog_fragment is their two-column GridLayout,
+       verbatim; androidx.gridlayout is the artifact that carries the class. */
+    implementation 'androidx.gridlayout:gridlayout:1.0.0'
 
     /* the passkey client's own tests: base64url, the two JSON documents, and the CBOR wrapper.
        Pure JVM, no device and no provider - which is the only way they can run before the ceremony

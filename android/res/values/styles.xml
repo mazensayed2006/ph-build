@@ -7,7 +7,13 @@
         <item name="android:textStyle">bold</item>
     </style>
 
-    <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+    <!-- OURS. AppCompat, not DeviceDefault: every screen of ours is drawn under this theme, and the
+         AppCompat widgets inside them (and the ones their ported layouts bring) refuse a theme that
+         does not descend from Theme.AppCompat - "The style on this component requires your app theme
+         to be Theme.AppCompat". Theme.Material3 descends from it, so this is the same light, unbranded
+         screen it was, with the AppCompat lineage underneath. Their own screens keep
+         Theme.PhoneHealth.TheirViews below. -->
+    <style name="AppTheme" parent="Theme.Material3.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
