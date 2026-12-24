@@ -207,22 +207,23 @@ private fun MediaKeyboardTopBar(
       label = "searchAlpha"
     )
 
-    IconButtons.IconButton(
-      onClick = {
-        if (searchAction != null) {
-          onAction(searchAction)
-        } else {
-          onOpenSearch()
-        }
-      },
-      enabled = searchAlpha > 0f,
-      modifier = Modifier.size(40.dp).graphicsLayer { alpha = searchAlpha }
-    ) {
-      Icon(
-        imageVector = SignalIcons.Search.imageVector,
-        contentDescription = stringResource(R.string.MediaKeyboard__search),
-        tint = MaterialTheme.colorScheme.onSurfaceVariant
-      )
+    /* No search button on the emoji page: this app ships no emoji search index (theirs is
+       downloaded from Signal's CDN), so the button would open on nothing every time. The space is
+       kept so the tabs do not shift. */
+    if (searchAction != null) {
+      IconButtons.IconButton(
+        onClick = { onAction(searchAction) },
+        enabled = searchAlpha > 0f,
+        modifier = Modifier.size(40.dp).graphicsLayer { alpha = searchAlpha }
+      ) {
+        Icon(
+          imageVector = SignalIcons.Search.imageVector,
+          contentDescription = stringResource(R.string.MediaKeyboard__search),
+          tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+    } else {
+      Box(modifier = Modifier.size(40.dp))
     }
 
     Box(
@@ -345,7 +346,11 @@ private fun EmojiTab(
       getEmojiDrawable = repository.emoji::getEmojiDrawable,
       onSearchClicked = onSearchClicked,
       onSearchFieldRevealedChange = onSearchFieldRevealedChange,
-      searchFieldFocused = searching
+      searchFieldFocused = searching,
+      /* This app has no emoji search index: theirs is downloaded from Signal's CDN, and nothing
+         here bundles one, so a search would answer nothing every time. The page is drawn without
+         it rather than with a field that finds nothing. */
+      searchEnabled = false
     )
   }
 }

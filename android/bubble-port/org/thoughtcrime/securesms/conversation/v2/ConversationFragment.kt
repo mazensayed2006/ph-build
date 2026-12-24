@@ -649,10 +649,14 @@ class ConversationFragment :
   private val chatScrims = ChatScrimState()
 
   /**
-   * Narrows the media keyboard while editing a message, where an edit can only carry text, so
-   * stickers and gifs have nothing to do. Null the rest of the time.
+   * The tabs the media keyboard offers. Emoji only, for now.
+   *
+   * The sticker tab is built and works, but nothing can reach it: this app has no sticker packs,
+   * and the worker has no sticker kind, so no sticker can ever arrive and the tab would open on an
+   * empty favourites list for ever. A tab that opens on nothing is worse than no tab, so it is not
+   * offered until there is a real way for stickers to arrive.
    */
-  private var mediaKeyboardTabs by mutableStateOf<Set<MediaKeyboardTab>?>(null)
+  private var mediaKeyboardTabs by mutableStateOf<Set<MediaKeyboardTab>?>(setOf(MediaKeyboardTab.EMOJI))
 
   /**
    * How much room the expanded media keyboard has to leave the conversation. The toolbar and input
@@ -5651,7 +5655,7 @@ class ConversationFragment :
     override fun onExitEditMode() {
       updateToggleButtonState()
       draftViewModel.deleteMessageEditDraft()
-      mediaKeyboardTabs = null
+      mediaKeyboardTabs = setOf(MediaKeyboardTab.EMOJI)
       previousTab?.let {
         onKeyboardChanged(it)
         previousTab = null

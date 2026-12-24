@@ -113,7 +113,9 @@ fun EmojiPageScreen(
   gridState: LazyGridState = rememberLazyGridState(),
   searchResultsGridState: LazyGridState = rememberLazyGridState(),
   railLeadingContent: (@Composable () -> Unit)? = null,
-  searchFieldFocused: Boolean = false
+  searchFieldFocused: Boolean = false,
+  /** Whether this page offers search at all. False for a host whose emoji search has no index behind it. */
+  searchEnabled: Boolean = true
 ) {
   val searching = state.searchResults != null
 
@@ -143,6 +145,7 @@ fun EmojiPageScreen(
         onSearchClicked = onSearchClicked,
         onSearchFieldRevealedChange = onSearchFieldRevealedChange,
         hostOwnsSearch = barsState != null,
+        searchEnabled = searchEnabled,
         variationSelectorFocusable = !searchFieldFocused,
         contentPadding = contentPadding + railPadding,
         gridState = gridState
@@ -215,6 +218,7 @@ private fun EmojiGrid(
   onSearchClicked: () -> Unit,
   onSearchFieldRevealedChange: (Boolean) -> Unit,
   hostOwnsSearch: Boolean,
+  searchEnabled: Boolean,
   variationSelectorFocusable: Boolean,
   contentPadding: PaddingValues,
   gridState: LazyGridState,
@@ -233,7 +237,7 @@ private fun EmojiGrid(
   // Start scrolled just past the first section header so more content is visible; scrolling up
   // still reveals it. A host with its own chrome has room to show it.
   LaunchedEffect(state.pages.isNotEmpty()) {
-    if (state.pages.isNotEmpty() && !hostOwnsSearch) {
+    if (state.pages.isNotEmpty() && !hostOwnsSearch && searchEnabled) {
       gridState.scrollToItem(1)
     }
   }
@@ -259,7 +263,7 @@ private fun EmojiGrid(
 
   CollapsingHeaderLayout(
     header = {
-      if (!hostOwnsSearch) {
+      if (!hostOwnsSearch && searchEnabled) {
         MediaKeyboardSearchField(
           hint = stringResource(R.string.MediaKeyboard__search_emoji),
           onClick = onSearchClicked,
