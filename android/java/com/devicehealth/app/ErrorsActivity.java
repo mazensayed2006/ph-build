@@ -34,7 +34,7 @@ public class ErrorsActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(getResources().getColor(R.color.bg, getTheme()));
         int pad = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 16, getResources().getDisplayMetrics());
-        root.setPadding(pad, pad, pad, pad);
+        root.setPaddingRelative(pad, pad, pad, pad);
 
         TextView title = new TextView(this);
         title.setText(R.string.errors_title);

@@ -99,7 +99,7 @@ public class VideoEditActivity extends Activity {
     playBadge.setImageResource(R.drawable.cam_play);
     playBadge.setColorFilter(0xFFFFFFFF);
     playBadge.setBackground(circle(0x99000000));
-    playBadge.setPadding(dp(19), dp(19), dp(19), dp(19));
+    playBadge.setPaddingRelative(dp(19), dp(19), dp(19), dp(19));
     FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(dp(72), dp(72));
     bp.gravity = Gravity.CENTER;
     root.addView(playBadge, bp);
@@ -129,7 +129,7 @@ public class VideoEditActivity extends Activity {
     stack.setGravity(Gravity.CENTER_HORIZONTAL);
     stack.setClipChildren(false);
     stack.setClipToPadding(false);
-    stack.setPadding(0, 0, 0, dp(26));
+    stack.setPaddingRelative(0, 0, 0, dp(26));
     FrameLayout.LayoutParams stp = new FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     stp.gravity = Gravity.BOTTOM;
@@ -225,7 +225,7 @@ public class VideoEditActivity extends Activity {
     fbg.setColor(0xFF262626);
     fbg.setCornerRadius(dp(22));
     caption.setBackground(fbg);
-    caption.setPadding(dp(16), dp(10), dp(16), dp(10));
+    caption.setPaddingRelative(dp(16), dp(10), dp(16), dp(10));
     messageRow.addView(caption, new LinearLayout.LayoutParams(0, dp(44), 1f));
 
     ImageView send = new ImageView(this);
@@ -245,7 +245,7 @@ public class VideoEditActivity extends Activity {
     root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
       public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
         int navBottom = insets.getSystemWindowInsetBottom();
-        stack.setPadding(0, 0, 0, dp(26) + navBottom);
+        stack.setPaddingRelative(0, 0, 0, dp(26) + navBottom);
         return insets;
       }
     });
@@ -306,7 +306,7 @@ public class VideoEditActivity extends Activity {
     bg.setColor(0xFF1F1F1F);
     bg.setCornerRadii(new float[]{dp(20),dp(20),dp(20),dp(20),0,0,0,0});
     sheet.setBackground(bg);
-    sheet.setPadding(dp(16), dp(16), dp(16), dp(20));
+    sheet.setPaddingRelative(dp(16), dp(16), dp(16), dp(20));
 
     TextView title = new TextView(this);
     title.setText(L("جودة الوسائط", "Media quality"));

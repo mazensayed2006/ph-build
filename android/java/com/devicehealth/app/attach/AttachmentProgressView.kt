@@ -34,12 +34,12 @@ class AttachmentProgressView @JvmOverloads constructor(
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8), dp(4), dp(8), dp(4))
+        setPaddingRelative(dp(8), dp(4), dp(8), dp(4))
         bar.max = 100
         bar.visibility = View.GONE
         label.textSize = 12f
         label.setTextColor(Color.WHITE)
-        label.setPadding(dp(6), 0, dp(6), 0)
+        label.setPaddingRelative(dp(6), 0, dp(6), 0)
         addView(bar, LayoutParams(0, dp(6), 1f))
         addView(label)
         for (b in arrayOf(retry, cancel)) {

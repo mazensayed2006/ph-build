@@ -123,7 +123,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(DP_GUTTER), 0, dp(DP_GUTTER), 0);
+        bar.setPaddingRelative(dp(DP_GUTTER), 0, dp(DP_GUTTER), 0);
         bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
         ImageView back = new ImageView(this);
         back.setImageResource(R.drawable.symbol_arrow_start_24);
@@ -140,7 +140,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout block = new LinearLayout(this);
         block.setOrientation(LinearLayout.VERTICAL);
         block.setGravity(Gravity.CENTER_HORIZONTAL);
-        block.setPadding(0, dp(8), 0, dp(16));
+        block.setPaddingRelative(0, dp(8), 0, dp(16));
 
         FrameLayout frame = new FrameLayout(this);
         ImageView av = new ImageView(this);
@@ -152,7 +152,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        nameRow.setPadding(0, dp(12), 0, 0);
+        nameRow.setPaddingRelative(0, dp(12), 0, 0);
         TextView name = new TextView(this);
         name.setText(displayName);
         name.setTextColor(onSurface);
@@ -173,7 +173,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_HORIZONTAL);
-        row.setPadding(dp(DP_GUTTER), 0, dp(DP_GUTTER), dp(16));
+        row.setPaddingRelative(dp(DP_GUTTER), 0, dp(DP_GUTTER), dp(16));
         row.addView(smallButton(R.drawable.symbol_bell_slash_24,
                 getString(muted ? R.string.native_peer_unmute : R.string.native_peer_mute),
                 new View.OnClickListener() {
@@ -191,7 +191,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.HORIZONTAL);
         b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(16), dp(8), dp(16), dp(8));
+        b.setPaddingRelative(dp(16), dp(8), dp(16), dp(8));
         GradientDrawable pill = new GradientDrawable();
         pill.setColor(surface2);
         pill.setCornerRadius(dp(20));
@@ -215,7 +215,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(DP_GUTTER), dp(DP_ROW_VERTICAL), dp(DP_GUTTER), dp(DP_ROW_VERTICAL));
+        row.setPaddingRelative(dp(DP_GUTTER), dp(DP_ROW_VERTICAL), dp(DP_GUTTER), dp(DP_ROW_VERTICAL));
         row.setBackground(ripple());
 
         ImageView icon = new ImageView(this);
@@ -248,7 +248,7 @@ public class NativePeerProfileActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(DP_GUTTER), dp(DP_ROW_VERTICAL), dp(DP_GUTTER), dp(DP_ROW_VERTICAL));
+        row.setPaddingRelative(dp(DP_GUTTER), dp(DP_ROW_VERTICAL), dp(DP_GUTTER), dp(DP_ROW_VERTICAL));
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.symbol_visible_24);
@@ -274,7 +274,7 @@ public class NativePeerProfileActivity extends Activity {
         toggle.setText(revealed ? R.string.native_peer_hide : R.string.native_peer_show);
         toggle.setTextColor(col(R.color.signal_colorPrimary));
         toggle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        toggle.setPadding(dp(12), dp(8), 0, dp(8));
+        toggle.setPaddingRelative(dp(12), dp(8), 0, dp(8));
         toggle.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 revealed = !revealed;
@@ -306,7 +306,7 @@ public class NativePeerProfileActivity extends Activity {
         t.setText(text);
         t.setTextColor(onSurfaceVariant);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        t.setPadding(dp(DP_GUTTER), dp(12), dp(DP_GUTTER), dp(8));
+        t.setPaddingRelative(dp(DP_GUTTER), dp(12), dp(DP_GUTTER), dp(8));
         return t;
     }
 
@@ -315,14 +315,14 @@ public class NativePeerProfileActivity extends Activity {
         t.setText(text);
         t.setTextColor(onSurfaceVariant);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        t.setPadding(dp(DP_GUTTER), 0, dp(DP_GUTTER), dp(24));
+        t.setPaddingRelative(dp(DP_GUTTER), 0, dp(DP_GUTTER), dp(24));
         return t;
     }
 
     private View divider() {
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(0, dp(DIVIDER_PAD), 0, dp(DIVIDER_PAD));
+        wrap.setPaddingRelative(0, dp(DIVIDER_PAD), 0, dp(DIVIDER_PAD));
         View line = new View(this);
         line.setBackgroundColor(surfaceVariant);
         wrap.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(DIVIDER_H))));

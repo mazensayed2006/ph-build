@@ -173,7 +173,7 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     val view = TextView(this).apply {
       text = message
       gravity = Gravity.CENTER
-      setPadding(48, 48, 48, 48)
+      setPaddingRelative(48, 48, 48, 48)
     }
 
     setContentView(view)

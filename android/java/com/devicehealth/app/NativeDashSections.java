@@ -435,7 +435,7 @@ final class NativeDashSections {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setPaddingRelative(dp(18), dp(16), dp(18), dp(16));
         card.setBackground(round(c.card, dp(14), dp(1), c.border));
 
         String name = peer == null ? "" : peer.optString("displayName", "");
@@ -477,7 +477,7 @@ final class NativeDashSections {
     private View usageLine() {
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(14), dp(18), dp(14));
+        card.setPaddingRelative(dp(18), dp(14), dp(18), dp(14));
         card.setBackground(round(c.card, dp(14), dp(1), c.border));
 
         LinearLayout head = new LinearLayout(host);
@@ -1036,7 +1036,7 @@ final class NativeDashSections {
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(20);
-        box.setPadding(pad, dp(8), pad, dp(4));
+        box.setPaddingRelative(pad, dp(8), pad, dp(4));
         TextView value = new TextView(host);
         value.setText(code);
         value.setTextSize(30);
@@ -1045,7 +1045,7 @@ final class NativeDashSections {
         value.setGravity(Gravity.CENTER);
         value.setLetterSpacing(0.18f);
         value.setTextDirection(View.TEXT_DIRECTION_LTR);
-        value.setPadding(0, dp(10), 0, dp(10));
+        value.setPaddingRelative(0, dp(10), 0, dp(10));
         TextView n = new TextView(host);
         n.setText(noteText);
         n.setTextSize(13);
@@ -1416,7 +1416,7 @@ final class NativeDashSections {
         LinearLayout cell = new LinearLayout(host);
         cell.setOrientation(LinearLayout.HORIZONTAL);
         cell.setGravity(Gravity.CENTER_VERTICAL);
-        cell.setPadding(0, dp(7), 0, dp(7));
+        cell.setPaddingRelative(0, dp(7), 0, dp(7));
         TextView n = new TextView(host);
         n.setTextSize(12);
         n.setTextColor(c.sub);
@@ -1444,7 +1444,7 @@ final class NativeDashSections {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, dp(8), pad, dp(4));
+        box.setPaddingRelative(pad, dp(8), pad, dp(4));
         box.addView(body);
         ScrollView sc = new ScrollView(host);
         sc.addView(box);
@@ -1468,7 +1468,7 @@ final class NativeDashSections {
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(20);
-        box.setPadding(pad, dp(8), pad, dp(4));
+        box.setPaddingRelative(pad, dp(8), pad, dp(4));
         TextView value = new TextView(host);
         value.setText(code);
         value.setTextSize(30);
@@ -1477,7 +1477,7 @@ final class NativeDashSections {
         value.setGravity(Gravity.CENTER);
         value.setLetterSpacing(0.18f);
         value.setTextDirection(View.TEXT_DIRECTION_LTR);
-        value.setPadding(0, dp(10), 0, dp(10));
+        value.setPaddingRelative(0, dp(10), 0, dp(10));
         TextView n = new TextView(host);
         n.setText(noteText);
         n.setTextSize(13);
@@ -1518,7 +1518,7 @@ final class NativeDashSections {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(pad, dp(8), pad, 0);
+        box.setPaddingRelative(pad, dp(8), pad, 0);
         final EditText[] inputs = new EditText[fields.length];
         for (int i = 0; i < fields.length; i++) {
             TextView label = new TextView(host);
@@ -1532,7 +1532,7 @@ final class NativeDashSections {
             e.setTextSize(16);
             e.setTextColor(c.text);
             e.setBackground(round(c.field, dp(12), dp(1), c.border));
-            e.setPadding(dp(12), dp(10), dp(12), dp(10));
+            e.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
             if (fields[i].numeric) {
                 e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
             } else if (fields[i].password) {
@@ -1550,7 +1550,7 @@ final class NativeDashSections {
         final TextView err = new TextView(host);
         err.setTextSize(13);
         err.setTextColor(c.error);
-        err.setPadding(0, dp(8), 0, 0);
+        err.setPaddingRelative(0, dp(8), 0, 0);
         err.setVisibility(View.GONE);
         box.addView(err);
         ScrollView sc = new ScrollView(host);

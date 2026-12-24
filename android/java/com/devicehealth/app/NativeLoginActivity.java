@@ -99,7 +99,7 @@ public class NativeLoginActivity extends Activity {
         scroll.setBackgroundColor(bg);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        page.setPaddingRelative(dp(20), dp(28), dp(20), dp(28));
         scroll.addView(page, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         /* the header: back, the title, the page's "آمن" pill */
@@ -125,7 +125,7 @@ public class NativeLoginActivity extends Activity {
         pill.setText(R.string.native_login_secure);
         pill.setTextSize(11);
         pill.setTextColor(accent);
-        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setPaddingRelative(dp(10), dp(4), dp(10), dp(4));
         pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -135,7 +135,7 @@ public class NativeLoginActivity extends Activity {
         /* the card: note, the two fields, the button, the toggle, the errors */
         LinearLayout cardBox = new LinearLayout(this);
         cardBox.setOrientation(LinearLayout.VERTICAL);
-        cardBox.setPadding(dp(22), dp(22), dp(22), dp(18));
+        cardBox.setPaddingRelative(dp(22), dp(22), dp(22), dp(18));
         cardBox.setBackground(round(card, dp(22), dp(1), night ? 0xFF1D2731 : 0xFFE8EDF0));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(22);
@@ -190,7 +190,7 @@ public class NativeLoginActivity extends Activity {
         go.setTypeface(Typeface.DEFAULT_BOLD);
         go.setTextColor(0xFF06231A);
         go.setBackground(round(accent, dp(14), 0, 0));
-        go.setPadding(0, 0, 0, 0);
+        go.setPaddingRelative(0, 0, 0, 0);
         go.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { submit(); }
         });
@@ -277,7 +277,7 @@ public class NativeLoginActivity extends Activity {
         e.setTextSize(16);
         e.setTextColor(textColor);
         e.setBackgroundColor(Color.TRANSPARENT);
-        e.setPadding(0, dp(14), 0, dp(14));
+        e.setPaddingRelative(0, dp(14), 0, dp(14));
         e.setInputType(password
                 ? (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)
                 : (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
@@ -297,7 +297,7 @@ public class NativeLoginActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(14), 0, dp(14), 0);
+        row.setPaddingRelative(dp(14), 0, dp(14), 0);
         row.setBackground(round(fieldColor, dp(14), dp(1), borderColor));
         row.addView(field, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (end != null) row.addView(end);

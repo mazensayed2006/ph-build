@@ -83,7 +83,7 @@ public class NativeSettingsActivity extends Activity {
         scroll.setBackgroundColor(bg);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        page.setPaddingRelative(dp(20), dp(28), dp(20), dp(28));
         scroll.addView(page, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         /* the header: back, the title, and the page's version pill */
@@ -109,7 +109,7 @@ public class NativeSettingsActivity extends Activity {
         pill.setText(BuildConfig.VERSION_NAME);
         pill.setTextSize(11);
         pill.setTextColor(accent);
-        pill.setPadding(dp(10), dp(4), dp(10), dp(4));
+        pill.setPaddingRelative(dp(10), dp(4), dp(10), dp(4));
         pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -166,7 +166,7 @@ public class NativeSettingsActivity extends Activity {
         /* the row that only appears when the monitoring service needs something */
         fixBox = new LinearLayout(this);
         fixBox.setOrientation(LinearLayout.VERTICAL);
-        fixBox.setPadding(dp(18), dp(14), dp(18), dp(14));
+        fixBox.setPaddingRelative(dp(18), dp(14), dp(18), dp(14));
         fixBox.setBackground(round(night ? 0xFF1A232C : 0xFFF7F9FA, dp(14), dp(1), borderColor));
         fixBox.setVisibility(View.GONE);
         fixTitle = new TextView(this);
@@ -176,11 +176,11 @@ public class NativeSettingsActivity extends Activity {
         fixWhy = new TextView(this);
         fixWhy.setTextSize(12);
         fixWhy.setTextColor(subColor);
-        fixWhy.setPadding(0, dp(4), 0, 0);
+        fixWhy.setPaddingRelative(0, dp(4), 0, 0);
         fixBtn = new TextView(this);
         fixBtn.setTextSize(13);
         fixBtn.setTextColor(accent);
-        fixBtn.setPadding(0, dp(10), 0, 0);
+        fixBtn.setPaddingRelative(0, dp(10), 0, 0);
         fixBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { fix(); }
         });
@@ -216,7 +216,7 @@ public class NativeSettingsActivity extends Activity {
         about.setTextSize(15);
         about.setTextColor(accent);
         about.setGravity(Gravity.CENTER);
-        about.setPadding(dp(18), dp(16), dp(18), dp(16));
+        about.setPaddingRelative(dp(18), dp(16), dp(18), dp(16));
         about.setBackground(round(cardColor, dp(14), dp(1), borderColor));
         about.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { Toast.makeText(NativeSettingsActivity.this, getString(R.string.native_settings_about_toast, BuildConfig.VERSION_NAME), Toast.LENGTH_SHORT).show(); }
@@ -259,7 +259,7 @@ public class NativeSettingsActivity extends Activity {
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(18), dp(6), dp(18), dp(6));
+        c.setPaddingRelative(dp(18), dp(6), dp(18), dp(6));
         c.setBackground(round(cardColor, dp(18), dp(1), borderColor));
         return c;
     }
@@ -268,7 +268,7 @@ public class NativeSettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(12), 0, dp(12));
+        row.setPaddingRelative(0, dp(12), 0, dp(12));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);
@@ -290,7 +290,7 @@ public class NativeSettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, dp(12), 0, dp(12));
+        row.setPaddingRelative(0, dp(12), 0, dp(12));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         TextView t = new TextView(this);

@@ -103,7 +103,7 @@ public class NativeOwnerDashActivity extends Activity {
         scroll.setBackgroundColor(bg);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(28), dp(20), dp(28));
+        page.setPaddingRelative(dp(20), dp(28), dp(20), dp(28));
         scroll.addView(page, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -159,7 +159,7 @@ public class NativeOwnerDashActivity extends Activity {
         edit.setTextSize(13);
         edit.setTextColor(accent);
         edit.setGravity(Gravity.CENTER);
-        edit.setPadding(dp(10), dp(8), dp(10), dp(8));
+        edit.setPaddingRelative(dp(10), dp(8), dp(10), dp(8));
         edit.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { NativePicture.pick(NativeOwnerDashActivity.this, REQ_PICK); }
         });

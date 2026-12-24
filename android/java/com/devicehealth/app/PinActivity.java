@@ -265,7 +265,7 @@ public class PinActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(dp(14), dp(14), dp(18), dp(8));
+        head.setPaddingRelative(dp(14), dp(14), dp(18), dp(8));
 
         ImageView back = new ImageView(this);
         back.setImageResource(R.drawable.symbol_arrow_start_24);
@@ -302,14 +302,14 @@ public class PinActivity extends Activity {
         /* ---- the card ---- */
         LinearLayout wrap = new LinearLayout(this);
         wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(dp(16), dp(4), dp(16), dp(24));
+        wrap.setPaddingRelative(dp(16), dp(4), dp(16), dp(24));
         root.addView(wrap);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setBackground(round(cCard, dp(22)));
-        card.setPadding(dp(18), dp(24), dp(18), dp(24));
+        card.setPaddingRelative(dp(18), dp(24), dp(18), dp(24));
         wrap.addView(card, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -369,7 +369,7 @@ public class PinActivity extends Activity {
         forgotBtn.setTextSize(16);
         forgotBtn.setTextColor(cAccent);
         forgotBtn.setGravity(Gravity.CENTER);
-        forgotBtn.setPadding(dp(12), dp(12), dp(12), dp(12));
+        forgotBtn.setPaddingRelative(dp(12), dp(12), dp(12), dp(12));
         forgotBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 askPassword();
@@ -543,7 +543,7 @@ public class PinActivity extends Activity {
            that is only choosing a PIN, so it is not offered there */
         bioBtn.setVisibility(BioUnlock.canOpen(this) && MODE_VERIFY.equals(mode) ? View.VISIBLE : View.GONE);
         /* without a sensor there is nothing to offer first: the PIN is the whole screen */
-        if (!BioUnlock.canOpen(this) && label != null) label.setPadding(0, dp(4), 0, 0);
+        if (!BioUnlock.canOpen(this) && label != null) label.setPaddingRelative(0, dp(4), 0, 0);
     }
 
     private void onKey(String k) {

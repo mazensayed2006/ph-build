@@ -373,7 +373,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     val page = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       setBackgroundColor(bg)
-      setPadding(dp(20), dp(16), dp(20), dp(16))
+      setPaddingRelative(dp(20), dp(16), dp(20), dp(16))
     }
 
     page.addView(menuRow(textColor))
@@ -401,7 +401,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       textSize = 14f
       setTextColor(subColor)
       gravity = Gravity.CENTER
-      setPadding(0, dp(10), 0, dp(24))
+      setPaddingRelative(0, dp(10), 0, dp(24))
     }
     page.addView(waitingBody)
 
@@ -441,7 +441,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       textSize = 22f
       setTextColor(textColor)
       gravity = Gravity.CENTER
-      setPadding(dp(14), dp(4), dp(6), dp(10))
+      setPaddingRelative(dp(14), dp(4), dp(6), dp(10))
       contentDescription = getString(R.string.native_chat_settings)
       setOnClickListener { NativeSettings.startIfEnabled(this@ConversationHostActivity) }
     })
@@ -547,7 +547,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       setTextColor(subColor)
       setHintTextColor(subColor)
       setBackgroundColor(field)
-      setPadding(dp(14), dp(12), dp(14), dp(12))
+      setPaddingRelative(dp(14), dp(12), dp(14), dp(12))
     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
     row.addView(ImageButton(this).apply {
@@ -768,7 +768,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
       setBackgroundColor(bg)
-      setPadding(dp(28), dp(28), dp(28), dp(28))
+      setPaddingRelative(dp(28), dp(28), dp(28), dp(28))
     }
 
     page.addView(TextView(this).apply {
@@ -807,7 +807,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
       setBackgroundColor(bg)
-      setPadding(dp(28), dp(28), dp(28), dp(28))
+      setPaddingRelative(dp(28), dp(28), dp(28), dp(28))
     }
 
     page.addView(TextView(this).apply {
@@ -860,7 +860,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
       setBackgroundColor(bg)
-      setPadding(dp(28), dp(28), dp(28), dp(28))
+      setPaddingRelative(dp(28), dp(28), dp(28), dp(28))
     }
 
     page.addView(TextView(this).apply {
@@ -916,7 +916,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
       setBackgroundColor(bg)
-      setPadding(dp(28), dp(28), dp(28), dp(28))
+      setPaddingRelative(dp(28), dp(28), dp(28), dp(28))
     }
 
     page.addView(TextView(this).apply {
@@ -964,7 +964,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     val layout = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER
-      setPadding(48, 48, 48, 48)
+      setPaddingRelative(48, 48, 48, 48)
     }
 
     layout.addView(TextView(this).apply {
@@ -976,7 +976,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     layout.addView(TextView(this).apply {
       text = body
       gravity = Gravity.CENTER
-      setPadding(0, 24, 0, 24)
+      setPaddingRelative(0, 24, 0, 24)
     })
 
     layout.addView(Button(this).apply {
@@ -1051,7 +1051,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     setContentView(TextView(this).apply {
       setText(text)
       gravity = Gravity.CENTER
-      setPadding(48, 48, 48, 48)
+      setPaddingRelative(48, 48, 48, 48)
     })
   }
 

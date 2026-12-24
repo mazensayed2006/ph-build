@@ -170,7 +170,7 @@ object NativeChatColors {
           }
           val rim = FrameLayout(host).apply {
             background = shape(surface, 50).apply { if (selected) setStroke(dp(2), accent) }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPaddingRelative(dp(4), dp(4), dp(4), dp(4))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
           }
           val swatch = value?.colors
