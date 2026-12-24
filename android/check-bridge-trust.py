@@ -74,9 +74,16 @@ def main():
     if '@Nullable TrustStore trustStore' not in create_for:
         problems.append('%s: createFor no longer accepts a null trust store, so a bridge URL that passes\n'
                         '    null cannot be built at all.' % BLACKLIST.name)
-    elif 'createForDefaultTrustStore()' not in create_for:
-        problems.append('%s: createFor does not fall back to the platform trust manager when the store is null.'
-                        % BLACKLIST.name)
+    elif 'createForDefaultTrustStoreWithBridgeRoots()' not in create_for:
+        problems.append('%s: a null trust store no longer reaches the platform anchors plus the bundled\n'
+                        '    roots, which is the only path a phone with a thin store has.' % BLACKLIST.name)
+
+    if 'BRIDGE_ROOTS_PEM' not in blacklist or 'BEGIN CERTIFICATE' not in blacklist:
+        problems.append('%s: BRIDGE_ROOTS_PEM is gone or empty; a phone whose store lacks the anchor for\n'
+                        '    our chain then fails the handshake with nothing to fall back on.' % BLACKLIST.name)
+    elif 'class UnionTrustManager' not in blacklist:
+        problems.append('%s: no union of the platform anchors and the bundled roots; one of the two is\n'
+                        '    not being consulted.' % BLACKLIST.name)
 
     svr2 = HERE / 'core-network-port' / 'org' / 'signal' / 'network' / 'config' / 'SignalSvr2Url.kt'
     if 'trustStore: TrustStore?' not in read(svr2):

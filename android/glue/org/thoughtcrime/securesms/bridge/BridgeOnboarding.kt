@@ -87,7 +87,10 @@ object BridgeOnboarding {
          Without both, a failure here is a message nobody can act on - which is where this one
          started: an AssertionError from inside the registration, with nothing to point at. */
       try { com.devicehealth.app.ErrorLog.record(context, "registration", t) } catch (ignored: Throwable) {}
-      return Result.NotReady("registration: " + StoreAccount.describe(t) + StoreAccount.frameOf(t))
+      /* the TLS reading rides along: the same "Trust anchor" failure means two different things, and
+         which one it is decides whether the build is old or the phone refuses our chain */
+      val tls = try { com.devicehealth.app.BridgeTls.describe() } catch (ignored: Throwable) { "" }
+      return Result.NotReady("registration: " + StoreAccount.describe(t) + StoreAccount.frameOf(t) + tls)
     }
 
     if (registered !is RegisterAccountResult.Success) {

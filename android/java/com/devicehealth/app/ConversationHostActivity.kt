@@ -438,6 +438,15 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
       gravity = Gravity.CENTER
     }, gap(14))
 
+    /* the commit, on the screen: a failure that names no build cannot be told apart from the same
+       failure on the build before it */
+    page.addView(TextView(this).apply {
+      setText(getString(R.string.native_chat_build, Diag.build()))
+      textSize = 12f
+      setTextColor(getColor(R.color.native_dash_sub))
+      gravity = Gravity.CENTER
+    }, gap(4))
+
     page.addView(button(R.string.native_chat_copy_details, getColor(R.color.native_dash_bg), accent) {
       val copied = Diag.copy(this, Diag.details(this, what))
       Toast.makeText(this, if (copied) R.string.native_chat_copied else R.string.native_chat_copy_failed, Toast.LENGTH_SHORT).show()

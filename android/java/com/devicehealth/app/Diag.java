@@ -42,6 +42,7 @@ final class Diag {
         StringBuilder b = new StringBuilder();
         b.append(code(step));
         b.append("\napp ").append(version());
+        b.append("\nbuild ").append(build());
         b.append("\ndevice ").append(device());
         b.append("\ntime ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
                 .format(new java.util.Date()));
@@ -72,6 +73,16 @@ final class Diag {
         s = ErrorLog.redact(s);
         if (s.length() > 600) s = s.substring(0, 600) + "...";
         return s;
+    }
+
+    /** The commit this APK was built from: two installs of the same version are told apart by it. */
+    static String build() {
+        try {
+            String sha = BuildConfig.GIT_SHA;
+            return sha == null || sha.length() == 0 ? "?" : sha;
+        } catch (Throwable t) {
+            return "?";
+        }
     }
 
     private static String version() {

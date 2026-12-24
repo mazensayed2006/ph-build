@@ -31,6 +31,19 @@ if (!(bridgeOrigin ==~ /https:\/\/[^\/\s]+/)) {
 def vp = new Properties()
 file('../version.properties').withInputStream { vp.load(it) }
 
+/* the short commit, read once at configuration time; "unknown" outside a git checkout rather than
+   failing the build over a label */
+def gitSha = {
+    try {
+        def process = ['git', 'rev-parse', '--short=7', 'HEAD'].execute(null, rootDir)
+        def out = process.text.trim()
+        process.waitFor()
+        return out ? out : 'unknown'
+    } catch (Exception ignored) {
+        return 'unknown'
+    }
+}()
+
 android {
     /* the libsignal jars ship desktop natives and a testing library: 698.8 MB of .dylib/.dll/.so
        in the client jar (they land in the APK as resources, the jar has no jni/ layout) and 628 MB
@@ -66,6 +79,10 @@ android {
         buildConfigField 'int', 'CANONICAL_VERSION_CODE', "${vp.VERSION_CODE}"
         /* the host their outage job resolves to decide whether their service is down */
         buildConfigField 'String', 'SIGNAL_SERVICE_STATUS_URL', '"status.signal.org"'
+        /* the commit this APK was built from. Two builds of the same versionName look identical on a
+           phone, and a failure report that names no build cannot be matched to the source it came
+           from - which is how four build cycles went by on a fix that was already in the tree. */
+        buildConfigField 'String', 'GIT_SHA', "\"${gitSha}\""
 
     }
 

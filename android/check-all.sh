@@ -103,6 +103,9 @@ run python3 "$HERE/check-bridge-trust.py"
 # the other half of the same failure: the host the APK ships with answers HTTPS to a default trust
 # context. A box with no route to the internet says so and moves on.
 run python3 "$HERE/check-bridge-tls.py"
+# two builds of the same version are the same string on a phone unless the commit is on the screen:
+# a failure that names no build cannot be matched to the source it came from
+run python3 "$HERE/check-build-stamp.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices
