@@ -67,6 +67,13 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- THEIRS: the chat colour and wallpaper screen. It is started from the appearance settings
+             and from a conversation's own settings, and it was never declared here: an undeclared
+             activity is ActivityNotFoundException, so both of those rows opened nothing. -->
+        <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
         <activity android:name=".EditorActivity"
             android:exported="false"

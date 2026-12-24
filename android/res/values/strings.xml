@@ -196,6 +196,11 @@
   <string name="native_dash_lock_off">Not locked</string>
   <string name="native_dash_lock_pin">PIN</string>
   <string name="native_dash_lock_both">PIN + fingerprint</string>
+  <string name="native_dash_bio_on">Use the fingerprint as well</string>
+  <string name="native_dash_bio_off">Turn the fingerprint off</string>
+  <string name="native_dash_bio_on_toast">The fingerprint is on: the app opens with it or with the PIN</string>
+  <string name="native_dash_bio_off_toast">The fingerprint is off</string>
+  <string name="native_dash_bio_failed">The fingerprint could not be turned on on this phone</string>
   <string name="native_dash_signout_row">Sign out</string>
   <string name="native_dash_signout_title">Sign out</string>
   <string name="native_dash_signout_ask">This phone\'s session ends and you will need to sign in again. The messages already on the phone stay as they are.</string>

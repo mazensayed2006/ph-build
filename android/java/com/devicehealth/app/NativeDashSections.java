@@ -211,7 +211,7 @@ final class NativeDashSections {
         lockValue = value();
         column.addView(valueRow(R.drawable.symbol_person_circle_24, R.string.native_dash_lock_row,
                 lockValue, new View.OnClickListener() {
-                    public void onClick(View v) { editLock(); }
+                    public void onClick(View v) { lockOptions(); }
                 }, 0), gap(10));
         paintLock(hasPin);
 
@@ -594,6 +594,53 @@ final class NativeDashSections {
         if (!on) { lockValue.setText(R.string.native_dash_lock_off); return; }
         lockValue.setText(BioUnlock.enabled(host)
                 ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin);
+    }
+
+    /* The lock row's own menu, and the only place in the app that turns the fingerprint on.
+      
+       The row is what says what the lock is - "PIN" or "PIN + fingerprint" - so both choices belong
+       to it: the PIN itself, and the fingerprint beside it. Their web build keeps the fingerprint as
+       its own switch; here it is one row.
+       
+       Until this menu existed nothing turned it on: BioUnlock.setEnabled(true) was reached only from
+       PinActivity's repair path, which runs when the key was already invalidated, so on a fresh
+       install the fingerprint never worked and the row always read "PIN". */
+    private void lockOptions() {
+        if (!hasPin) { editLock(); return; }
+
+        boolean bioAvailable = false;
+        boolean bioOn = false;
+        try {
+            bioAvailable = BioUnlock.available(host);
+            bioOn = bioAvailable && BioUnlock.enabled(host);
+        } catch (Throwable t) {}
+
+        java.util.ArrayList<CharSequence> labels = new java.util.ArrayList<>();
+        labels.add(host.getString(R.string.native_dash_lock_title_change));
+        if (bioAvailable) {
+            labels.add(host.getString(bioOn ? R.string.native_dash_bio_off : R.string.native_dash_bio_on));
+        }
+
+        final boolean offerBio = bioAvailable;
+        final boolean wasOn = bioOn;
+        new AlertDialog.Builder(host)
+                .setItems(labels.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) { editLock(); return; }
+                        if (!offerBio) return;
+                        if (wasOn) {
+                            BioUnlock.turnOff(host);
+                            toast(R.string.native_dash_bio_off_toast);
+                        } else if (BioUnlock.turnOn()) {
+                            BioUnlock.setEnabled(host, true);
+                            toast(R.string.native_dash_bio_on_toast);
+                        } else {
+                            toast(R.string.native_dash_bio_failed);
+                        }
+                        paintLock(hasPin);
+                    }
+                })
+                .show();
     }
 
     /* the page's pinSetupForm: a new PIN and its confirmation, and the current one first when a PIN
