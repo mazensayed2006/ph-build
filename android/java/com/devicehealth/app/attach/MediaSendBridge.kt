@@ -37,39 +37,70 @@ object MediaSendBridge {
 
         Trace.mark("media.send")
 
-        val uploader = MediaPipeline.outgoing(context)
+        /* Off the main thread before anything else happens: building the worker client, reading the
+           picked file, sealing it and uploading it are all work a frame cannot wait for. The chat
+           keeps drawing while the file goes, and the uploader reports every state back. */
         val app = context.applicationContext
+        val work = Runnable {
+            try {
+                val uploader = MediaPipeline.outgoing(app)
+                for (item in media) {
+                    val kind = AttachmentKind.of(item.contentType, item.fileName)
+                    val attachment = OutgoingAttachment(
+                        kind = kind,
+                        mime = item.contentType ?: mimeOf(kind),
+                        name = item.fileName ?: nameOf(kind),
+                        size = item.size,
+                        durationMs = item.duration.takeIf { it > 0 },
+                        replyTo = replyTo,
+                        body = result.body.takeIf { it.isNotBlank() },
+                        read = { readAll(app, item.uri) }
+                    )
 
-        for (item in media) {
-            val kind = AttachmentKind.of(item.contentType, item.fileName)
-            val attachment = OutgoingAttachment(
-                kind = kind,
-                mime = item.contentType ?: mimeOf(kind),
-                name = item.fileName ?: nameOf(kind),
-                size = item.size,
-                durationMs = item.duration.takeIf { it > 0 },
-                /* OURS: the quote the composer is showing, resolved to the worker's id by the caller. */
-                replyTo = replyTo,
-                body = result.body.takeIf { it.isNotBlank() },
-                read = { readAll(app, item.uri) }
-            )
-
-            uploader.send(attachment) { state ->
-                Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
-                if (state.state == UploadState.State.FAILED) {
-                    Handler(Looper.getMainLooper()).post {
-                        Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
+                    uploader.send(attachment) { state ->
+                        Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        if (state.state == UploadState.State.FAILED) {
+                            Handler(Looper.getMainLooper()).post {
+                                Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
+                            }
+                        }
                     }
+                }
+            } catch (t: Throwable) {
+                /* a send that could not even start must say so, and must not take the chat with it */
+                Trace.mark("media.send.failed")
+                Handler(Looper.getMainLooper()).post {
+                    Toast.makeText(app, reasonText(app, null), Toast.LENGTH_LONG).show()
                 }
             }
         }
+        Thread(work, "media-send").start()
 
         return true
     }
 
+    /**
+     * The bytes of a picked file, whichever way the picker named it.
+     *
+     * The picker copies the chosen item into this app's own cache and the media-send screen wraps
+     * that path as a `file://` uri. `ContentResolver.openInputStream` answers only for `content://`:
+     * for a `file://` uri it throws `FileNotFoundException: No content provider`, which is what made
+     * every send fail here before anything reached the worker. Both schemes are read.
+     */
     private fun readAll(context: Context, uri: Uri): ByteArray {
-        return context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read")
+        return try {
+            if (uri.scheme == "file") {
+                val path = uri.path ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file has no path")
+                java.io.File(path).readBytes()
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read")
+            }
+        } catch (e: AttachmentException) {
+            throw e
+        } catch (t: Throwable) {
+            throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read", t)
+        }
     }
 
     private fun mimeOf(kind: AttachmentKind): String = when (kind) {

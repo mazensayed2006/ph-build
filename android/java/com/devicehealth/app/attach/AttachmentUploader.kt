@@ -118,6 +118,12 @@ class AttachmentUploader(
 
     companion object {
         /** the worker's ceiling, src/api.js MAX_MEDIA. */
-        const val MAX = 24L * 1024L * 1024L
+        /**
+         * The worker's ceiling is 200 MB (`MAX_MEDIA`, src/api.js:33), but the file is read into
+         * memory whole and sealed into a second array, so the phone's own limit is what a heap can
+         * hold twice: 48 MB. A clip under it goes; a bigger one is refused with a reason instead of
+         * dying of OOM halfway through the upload. Streaming the seal is the follow-up that lifts it.
+         */
+        const val MAX = 48L * 1024L * 1024L
     }
 }

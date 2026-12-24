@@ -65,6 +65,9 @@ public class MediaPickerActivity extends Activity {
     };
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
 
+    /** true while the picked files are being copied, so a second tap cannot start it twice */
+    private boolean sending = false;
+
     private boolean dark;
     private int cBg, cText, cSub, cField, cAccent, cOnAccent, cDivider, cPlace;
 
@@ -668,31 +671,58 @@ public class MediaPickerActivity extends Activity {
             Toast.makeText(this, L("اختر صورة أو فيديو", "Pick a photo or a video"), Toast.LENGTH_SHORT).show();
             return;
         }
-        JSONArray out = new JSONArray();
-        try {
-            for (java.util.Map.Entry<Long, Integer> e : picked.entrySet()) {
-                Item it = null;
-                for (Item x : all) if (x.id == e.getKey() && x.video == false) { it = x; break; }
-                if (it == null) for (Item x : all) if (x.id == e.getKey()) { it = x; break; }
-                if (it == null) continue;
-                String p = copy(it);
-                if (p == null) continue;
-                JSONObject o = new JSONObject();
-                o.put("path", p);
-                o.put("mime", it.mime);
-                o.put("name", it.name);
-                o.put("size", it.size);
-                o.put("kind", it.video ? "video" : "image");
-                o.put("dur", it.dur);
-                out.put(o);
+
+        /* the copy is the slow part - a clip is tens of megabytes - and it used to run on the main
+           thread, which is an ANR the moment somebody picks a video. The grid keeps drawing, the
+           button says it is working, and the answer goes back when the bytes are on disk. */
+        if (sending) return;
+        sending = true;
+        sendBtn.setEnabled(false);
+        sendBtn.setText("\u2026");
+
+        final String caption = cap.getText() == null ? "" : cap.getText().toString().trim();
+        final java.util.List<Item> chosen = new java.util.ArrayList<Item>();
+        for (java.util.Map.Entry<Long, Integer> e : picked.entrySet()) {
+            Item found = null;
+            for (Item x : all) if (x.id == e.getKey() && !x.video) { found = x; break; }
+            if (found == null) for (Item x : all) if (x.id == e.getKey()) { found = x; break; }
+            if (found != null) chosen.add(found);
+        }
+
+        pool.execute(new Runnable() {
+            @Override
+            public void run() {
+                JSONArray out = new JSONArray();
+                try {
+                    for (Item it : chosen) {
+                        String p = copy(it);
+                        if (p == null) continue;
+                        JSONObject o = new JSONObject();
+                        o.put("path", p);
+                        o.put("mime", it.mime);
+                        o.put("name", it.name);
+                        o.put("size", it.size);
+                        o.put("kind", it.video ? "video" : "image");
+                        o.put("dur", it.dur);
+                        out.put(o);
+                    }
+                } catch (Throwable t) { }
+
+                final Intent r = new Intent();
+                r.putExtra("picked", out.toString());
+                r.putExtra("caption", caption);
+
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isFinishing()) return;
+                        sending = false;
+                        setResult(RESULT_OK, r);
+                        finish();
+                    }
+                });
             }
-        } catch (Throwable t) {}
-        String caption = cap.getText() == null ? "" : cap.getText().toString().trim();
-        Intent r = new Intent();
-        r.putExtra("picked", out.toString());
-        r.putExtra("caption", caption);
-        setResult(RESULT_OK, r);
-        finish();
+        });
     }
 
     private String copy(Item it) {
