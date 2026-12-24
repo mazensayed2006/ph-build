@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="dsl_settings_gutter">16dp</dimen>
+    <dimen name="signal_m3_toolbar_height">64dp</dimen>
+    <dimen name="contact_selection_item_height">@dimen/selection_item_header_height</dimen>
+    <dimen name="conversation_list_avatar_size">48dp</dimen>
+</resources>
