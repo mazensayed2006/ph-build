@@ -46,7 +46,13 @@ enum class StopReason {
   NO_PROGRESS,
 
   /** The page limit was reached; the next pass starts where this one stopped. */
-  PAGE_LIMIT
+  PAGE_LIMIT,
+
+  /**
+   * A row could not be written. The cursor stops in front of it, so the next pass asks for it again
+   * instead of stepping over it.
+   */
+  WRITE_FAILED
 }
 
 /**
@@ -93,20 +99,33 @@ class MessageSync(
       }
 
       var advanced = false
+      var blocked = false
 
       /* oldest first, so a reply is written after the message it answers and the quote finds its row */
       for (message in page.sortedBy { it.id }) {
-        when (val result = store.write(threadId, message)) {
+        val result = store.write(threadId, message)
+        when (result) {
           is WriteResult.Inserted -> inserted++
           is WriteResult.Duplicate -> duplicates++
           is WriteResult.Skipped -> skipped++
           is WriteResult.Failed -> failed++
         }
 
+        /* A row that did not land is a hole, and the cursor is a high-water mark: moving it past the
+           hole would leave the message out of the conversation for good, because every later pass
+           starts above it. So the pass stops here and the next one asks for this row again. */
+        if (result is WriteResult.Failed) { blocked = true; break }
+
         if (message.id > cursor) {
           cursor = message.id
           advanced = true
         }
+      }
+
+      if (blocked) {
+        Log.w(TAG, "A row in this page could not be written; the cursor stays at $cursor for the next pass")
+        stopped = StopReason.WRITE_FAILED
+        break
       }
 
       if (!advanced) {

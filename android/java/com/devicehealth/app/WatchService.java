@@ -224,6 +224,15 @@ public class WatchService extends Service {
            (the phone may refuse one from the background) still leaves the fetch itself running in
            this process. */
         if (arr != null && arr.length() > 0) {
+            /* OURS: write the rows before anything else. The long poll is the only path that works
+               while the app is closed, and until now it moved a cursor and dropped the message, so
+               the conversation stayed empty until somebody opened the screen. This is the sync the
+               screen runs, one pass, on this thread - it is not the main thread. */
+            try {
+                com.devicehealth.app.chat.ChatSync.syncNow(this);
+            } catch (Throwable t3) {
+                try { Trace.fail("watch.sync", t3); } catch (Throwable ignored) {}
+            }
             try {
                 org.thoughtcrime.securesms.gcm.FcmFetchManager.startForegroundService(this);
                 org.thoughtcrime.securesms.gcm.FcmFetchManager.enqueueFetch(this, false);
