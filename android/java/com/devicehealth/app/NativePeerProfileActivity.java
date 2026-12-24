@@ -25,7 +25,6 @@ import org.json.JSONObject;
 
 import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.ui.util.ExpirationUtil;
-import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.recipients.ui.disappearingmessages.RecipientDisappearingMessagesActivity;
 
 import com.devicehealth.app.chat.ChatPeer;
@@ -254,9 +253,7 @@ public class NativePeerProfileActivity extends Activity {
     /** The conversation's timer, in their own words ("Off", "1 hour", "1 day"). */
     private String disappearingLabel() {
         try {
-            RecipientId peer = ChatPeer.recipientId();
-            if (peer == null) return getString(R.string.native_peer_off);
-            return ExpirationUtil.getExpirationAbbreviatedDisplayValue(this, Recipient.resolved(peer).getExpiresInSeconds());
+            return ExpirationUtil.getExpirationAbbreviatedDisplayValue(this, ChatPeer.expireSeconds());
         } catch (Throwable t) {
             android.util.Log.w("NativePeerProfile", "Could not read the conversation's timer", t);
             return getString(R.string.native_peer_off);

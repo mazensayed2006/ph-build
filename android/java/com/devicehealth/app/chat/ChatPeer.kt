@@ -2,6 +2,7 @@ package com.devicehealth.app.chat
 
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.RecipientTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.ThreadTable
 
@@ -41,6 +42,30 @@ object ChatPeer {
     } catch (t: Throwable) {
       Log.w(TAG, "Could not read the conversation's thread", t)
       null
+    }
+  }
+
+  /**
+   * The disappearing-messages timer on this conversation, in seconds, or 0 for none.
+   *
+   * One integer in one column, read straight from the recipient row: the screens that show it are
+   * native views refreshed on the main thread, and [org.thoughtcrime.securesms.recipients.Recipient.resolved]
+   * is explicitly a worker-thread call that builds the whole recipient graph.
+   */
+  @JvmStatic
+  fun expireSeconds(): Int {
+    return try {
+      val peer = recipientId() ?: return 0
+      val cursor = SignalDatabase.readableDatabase.rawQuery(
+        "SELECT ${RecipientTable.MESSAGE_EXPIRATION_TIME} FROM ${RecipientTable.TABLE_NAME} " +
+          "WHERE ${RecipientTable.ID} = ? LIMIT 1",
+        arrayOf(peer.serialize())
+      )
+
+      cursor.use { if (it.moveToFirst() && !it.isNull(0)) it.getInt(0) else 0 }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not read the conversation's timer", t)
+      0
     }
   }
 
