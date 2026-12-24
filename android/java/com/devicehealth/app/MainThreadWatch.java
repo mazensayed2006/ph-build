@@ -25,9 +25,8 @@ import android.os.SystemClock;
 public final class MainThreadWatch {
 
     private static final long BEAT_MS      = 250;
-    private static final long STALL_MS     = 2000;
-    private static final long REPEAT_MS    = 10000;
-    private static final int  FRAMES       = 8;
+    private static final long STALL_MS     = 1500;
+    private static final int  FRAMES       = 14;
 
     private static volatile long    heartbeat = 0;
     private static volatile boolean started   = false;
@@ -53,7 +52,7 @@ public final class MainThreadWatch {
         Thread watcher = new Thread(new Runnable() {
             @Override
             public void run() {
-                long reported = 0;
+                boolean inStall = false;
 
                 while (true) {
                     try {
@@ -65,18 +64,32 @@ public final class MainThreadWatch {
                     long beat = heartbeat;
                     long now  = SystemClock.uptimeMillis();
 
-                    if (beat == 0 || now - beat < STALL_MS) continue;
-                    if (now - reported < REPEAT_MS) continue;
-                    reported = now;
+                    if (beat == 0) continue;
 
-                    StringBuilder text = new StringBuilder("main thread stalled ").append(now - beat).append("ms");
+                    if (now - beat < STALL_MS) {
+                      /* the beat is moving again: this episode is over, and the next one reports */
+                      inStall = false;
+                      continue;
+                    }
+
+                    /* one report per episode, not one per ten seconds: a second, longer freeze right
+                       after the first was suppressed, and the freeze that raised the ANR dialog is
+                       exactly the one that mattered */
+                    if (inStall) continue;
+                    inStall = true;
+
+                    /* one line, because ErrorLog splits a message on newlines and keeps the first:
+                       the first stall uploaded with no frames at all ("main thread stalled 2388ms"
+                       and nothing else), which named the symptom and not the cause */
+                    StringBuilder text = new StringBuilder("main thread stalled ").append(now - beat).append("ms |");
 
                     try {
                         StackTraceElement[] frames = main.getStackTrace();
                         for (int i = 0; i < Math.min(frames.length, FRAMES); i++) {
-                            text.append("\n  at ").append(frames[i].getClassName())
+                            text.append(' ').append(frames[i].getClassName())
                                 .append('.').append(frames[i].getMethodName())
-                                .append(':').append(frames[i].getLineNumber());
+                                .append(':').append(frames[i].getLineNumber())
+                                .append(" <");
                         }
                     } catch (Throwable ignored) {
                         /* the stack is a nicety; the stall itself is the fact */
