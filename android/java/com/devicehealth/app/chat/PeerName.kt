@@ -46,12 +46,35 @@ object PeerName {
    */
   @JvmStatic
   fun apply(context: Context, recipientId: String) {
-    val name = remembered(context)
+    var name = remembered(context)
+    if (name.isEmpty()) {
+      /* nothing was ever remembered - the dashboard section that learns the name may not have been
+         opened on this install. The account already knows who the peer is, so ask it here: the
+         header showed "Unknown" while the bridge held the name all along. */
+      name = fetchName(context)
+      if (name.isNotEmpty()) remember(context, name)
+    }
     if (name.isEmpty()) return
     try {
       SignalDatabase.recipients.setProfileName(RecipientId.from(recipientId), ProfileName.asGiven(name))
     } catch (t: Throwable) {
       /* the header falls back to what the store has */
+    }
+  }
+
+  /**
+   * The peer's name from `GET /api/me` (`peer.displayName`, then `peer.username`). Called from
+   * `ChatEntry`, which is already off the main thread, so the one request is made inline.
+   */
+  private fun fetchName(context: Context): String {
+    return try {
+      val account = kotlinx.coroutines.runBlocking {
+        com.devicehealth.app.net.HttpWorkerApi.forApp(context).me()
+      }
+      val peer = account.peer ?: return ""
+      peer.displayName.takeIf { it.isNotBlank() } ?: peer.username
+    } catch (t: Throwable) {
+      ""
     }
   }
 }

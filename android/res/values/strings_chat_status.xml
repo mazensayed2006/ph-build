@@ -11,4 +11,6 @@
     <string name="chat_quote_missing">Original message not found</string>
     <!-- A body this phone holds no key for: the page's old ratchet, or a body that will not open. -->
     <string name="chat_body_locked">This message can\'t be opened on this phone</string>
+    <string name="chat_send_failed">The message did not go. It is still in the chat, try again</string>
+    <string name="chat_send_no_key">No key for this conversation yet, so nothing was sent</string>
 </resources>

@@ -61,20 +61,21 @@ object TextSendBridge {
       message.messageToEdit == 0L
 
   /**
-   * Sends [message] to the worker. True when the worker took it.
+   * Sends [message] to the worker. Null when it went; otherwise the reason it did not, in the few
+   * words a screen can say out loud ("no-key", "insert-failed", "refused").
    *
    * Blocking on purpose: it is one small request, and the caller runs it on the IO scheduler, the
-   * same place their own send ran. A false leaves a failed row in the thread, which is the honest
+   * same place their own send ran. A reason leaves a failed row in the thread, which is the honest
    * answer - the words are still there to retry.
    */
-  fun send(context: Context, threadId: Long, message: OutgoingMessage): Boolean {
+  fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
     val app = context.applicationContext
 
     val sealed = BodySeal.seal(app, message.body)
     if (sealed == null) {
       Trace.mark("text.send.no-key")
       Log.w(TAG, "No conversation key: the message was not sent")
-      return false
+      return "no-key"
     }
 
     val localId = try {
@@ -82,7 +83,7 @@ object TextSendBridge {
     } catch (t: Throwable) {
       Trace.mark("text.send.insert-failed")
       Log.w(TAG, "The outbox refused the row", t)
-      return false
+      return "insert-failed"
     }
 
     val replyTo = message.outgoingQuote?.let { quote ->
@@ -106,12 +107,12 @@ object TextSendBridge {
       Trace.mark("text.send.failed")
       Log.w(TAG, "The worker did not take the message", t)
       SignalDatabase.messages.markAsSentFailed(localId)
-      return false
+      return "refused"
     }
 
     markSent(localId, sent.message.id)
     Trace.mark("text.send.ok")
-    return true
+    return null
   }
 
   /**

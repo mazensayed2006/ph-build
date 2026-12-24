@@ -552,11 +552,13 @@ class ConversationRepository(
          `MessageSender` below enqueues a job for a server this app does not have, so a typed message
          used to appear and then fail without ever leaving the phone. */
       if (com.devicehealth.app.chat.TextSendBridge.handles(message)) {
-        val sent = com.devicehealth.app.chat.TextSendBridge.send(applicationContext, threadId, message)
-        if (sent) {
+        val reason = com.devicehealth.app.chat.TextSendBridge.send(applicationContext, threadId, message)
+        if (reason == null) {
           emitter.onComplete()
         } else {
-          emitter.tryOnError(IllegalStateException("the worker did not take the message"))
+          /* the reason travels with the error: the screen says which of the three it was instead of
+             the ported "error sending media", which was written for the picture path */
+          emitter.tryOnError(IllegalStateException("text:" + reason))
         }
         return@create
       }

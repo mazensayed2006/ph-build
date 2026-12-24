@@ -3084,7 +3084,20 @@ class ConversationFragment :
         },
         onError = {
           Log.w(TAG, "Error received during send!", it)
-          toast(R.string.ConversationActivity_error_sending_media)
+          /* OURS: a typed message that did not leave the phone is not a media failure. The bridge
+             names the reason ("text:no-key", "text:refused"), so the screen says what happened
+             instead of the ported sentence written for the picture path. */
+          val reason = it.message.orEmpty()
+          if (reason.startsWith("text:")) {
+            toast(
+              when (reason.removePrefix("text:")) {
+                "no-key" -> R.string.chat_send_no_key
+                else -> R.string.chat_send_failed
+              }
+            )
+          } else {
+            toast(R.string.ConversationActivity_error_sending_media)
+          }
         }
       )
   }
