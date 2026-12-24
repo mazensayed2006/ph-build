@@ -248,6 +248,29 @@
             android:foregroundServiceType="dataSync"/>
         <receiver android:name=".WatchdogReceiver" android:exported="false"/>
         <receiver android:name=".DrainReceiver" android:exported="false"/>
+        <!-- OURS: the notification's own buttons. Signal declares these four in its manifest and
+             none of them was declared here, so every action the shade offers was a broadcast with
+             no receiver behind it: Reply typed into nothing, "Mark as read" changed nothing, a
+             swipe-away never stopped the next notification for the same messages, and the
+             repeat-alert alarm woke no one. Each one is started by an explicit Intent naming the
+             class from inside this app, so exported="false" is enough - the shade's PendingIntent
+             carries our own identity, and the system may still deliver to it. -->
+        <receiver android:name="org.thoughtcrime.securesms.notifications.RemoteReplyReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.MarkReadReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.DeleteNotificationReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.MessageNotifier$ReminderReceiver"
+            android:exported="false"/>
+        <!-- a language switch renames the three channels; without this entry they keep the old
+             language until the app is opened again -->
+        <receiver android:name="org.thoughtcrime.securesms.notifications.LocaleChangedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+        </receiver>
         <!-- OURS: the voice note player is a media3 session. A MediaSessionService the manifest
              does not name cannot be bound, so the note never plays: this is the entry that turns
              the ported player into a working one. mediaPlayback is the foreground type media3
