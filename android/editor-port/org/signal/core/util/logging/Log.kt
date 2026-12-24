@@ -128,7 +128,13 @@ object Log {
    */
   @JvmStatic
   fun internal(): Logger {
-    return if (internalCheck!!.isInternal()) {
+    /* OURS: internalCheck is declared nullable and defaults to null, and this line used !! on it.
+       Nothing in this app calls Log.initialize with a check, so every call to Log.internal() threw
+       NullPointerException with no message - and the notifier calls it on every update:
+       DefaultMessageNotifier.updateNotification:180 -> Log.internal -> NPE on the signal-notifier
+       thread, on both phones. A log line is not worth a crash, and an unset check simply means
+       "not internal". */
+    return if (internalCheck?.isInternal() == true) {
       logger
     } else {
       NOOP_LOGGER
