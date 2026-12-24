@@ -548,6 +548,19 @@ class ConversationRepository(
         isViewOnce = isViewOnce
       )
 
+      /* OURS: the words of this conversation go to the worker, not into Signal's job queue. Signal's
+         `MessageSender` below enqueues a job for a server this app does not have, so a typed message
+         used to appear and then fail without ever leaving the phone. */
+      if (com.devicehealth.app.chat.TextSendBridge.handles(message)) {
+        val sent = com.devicehealth.app.chat.TextSendBridge.send(applicationContext, threadId, message)
+        if (sent) {
+          emitter.onComplete()
+        } else {
+          emitter.tryOnError(IllegalStateException("the worker did not take the message"))
+        }
+        return@create
+      }
+
       if (preUploadResults.isEmpty()) {
         MessageSender.send(
           AppDependencies.application,

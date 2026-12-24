@@ -95,7 +95,7 @@ class SignalStoreChatStore(
       put(MessageTable.FROM_RECIPIENT_ID, (if (message.mine) selfRecipientId else peer).toLong())
       put(MessageTable.TO_RECIPIENT_ID, (if (message.mine) peer else selfRecipientId).toLong())
       put(MessageTable.TYPE, if (message.mine) MessageTypes.BASE_SENT_TYPE else MessageTypes.BASE_INBOX_TYPE)
-      put(MessageTable.BODY, message.body)
+      put(MessageTable.BODY, bodyForDisplay(message.body))
       put(MessageTable.READ, if (message.mine || message.readAt != null) 1 else 0)
       put(MessageTable.HAS_DELIVERY_RECEIPT, if (message.deliveredAt != null) 1 else 0)
       put(MessageTable.HAS_READ_RECEIPT, if (message.readAt != null) 1 else 0)
@@ -234,6 +234,20 @@ class SignalStoreChatStore(
   }
 
   /** The thread's peer row. Their thread row names it, so this asks the row, not the address book. */
+  /**
+   * OURS. The body as this phone shows it.
+   *
+   * The worker holds the sealed envelope and nothing else, so every body written into the thread is
+   * opened here first. A body this phone holds no key for - the page's old ratchet, or one that will
+   * not open - becomes a sentence saying so, never base64 on the screen. A body that was never
+   * sealed goes through untouched, which is what keeps an older row readable.
+   */
+  private fun bodyForDisplay(body: String?): String? {
+    if (body == null || !com.devicehealth.app.chat.BodySeal.isSealed(body)) return body
+    val opened = com.devicehealth.app.chat.BodySeal.open(AppDependencies.application, body)
+    return opened ?: AppDependencies.application.getString(com.devicehealth.app.R.string.chat_body_locked)
+  }
+
   private fun recipientForThread(threadId: Long): RecipientId? {
     val cursor = SignalDatabase.readableDatabase.rawQuery(
       "SELECT recipient_id FROM thread WHERE _id = ? LIMIT 1",

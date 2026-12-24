@@ -9,4 +9,6 @@
     <string name="chat_quote_poll">Poll</string>
     <string name="chat_quote_deleted">Message deleted</string>
     <string name="chat_quote_missing">Original message not found</string>
+    <!-- A body this phone holds no key for: the page's old ratchet, or a body that will not open. -->
+    <string name="chat_body_locked">This message can\'t be opened on this phone</string>
 </resources>

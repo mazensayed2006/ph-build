@@ -5568,6 +5568,8 @@ object R {
     }
     object string {
         @JvmField
+        val chat_body_locked = com.devicehealth.app.R.string.chat_body_locked
+        @JvmField
         val device_health_checking = com.devicehealth.app.R.string.device_health_checking
         @JvmField
         val ReactionsRecipientAdapter_you = com.devicehealth.app.R.string.ReactionsRecipientAdapter_you
