@@ -5946,12 +5946,25 @@ class ConversationFragment :
 
       com.devicehealth.app.Trace.mark("voice.send")
 
-      val audioSlide = AudioSlide(note.uri, note.size, MediaUtil.AUDIO_AAC, true)
-
-      sendMessageWithoutComposeInput(
-        slide = audioSlide,
-        quote = inputPanel.quote.orNull()
-      )
+      /* OURS: the note goes to the worker, not into Signal's job queue. Their pipeline has no
+         server here, so a voice note sent that way was recorded, shown and never delivered - the
+         same dead end a typed message had before `TextSendBridge`. `VoiceNoteOutgoing` already
+         hands over the row the worker wants (kind "voice", uploaded first because /api/attach
+         refuses voice), so the media uploader is the whole path. */
+      try {
+        val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(requireContext())
+        uploader.send(note.attachment(requireContext())) { state ->
+          com.devicehealth.app.Trace.mark("voice.send." + state.state.name.lowercase(java.util.Locale.US))
+          if (state.state == com.devicehealth.app.attach.UploadState.State.FAILED) {
+            Handler(Looper.getMainLooper()).post {
+              toast(R.string.chat_send_failed, Toast.LENGTH_LONG)
+            }
+          }
+        }
+      } catch (t: Throwable) {
+        Log.w(TAG, "the voice note did not leave the phone", t)
+        toast(R.string.chat_send_failed, Toast.LENGTH_LONG)
+      }
     }
 
     override fun cancelEphemeralVoiceNoteDraft(draft: VoiceNoteDraft) {
