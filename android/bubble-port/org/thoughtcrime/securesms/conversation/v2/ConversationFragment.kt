@@ -950,6 +950,7 @@ class ConversationFragment :
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    com.devicehealth.app.Trace.mark("chat.fragment.create")
     super.onCreate(savedInstanceState)
     SignalLocalMetrics.ConversationOpen.start()
     registerForResults()
@@ -968,6 +969,7 @@ class ConversationFragment :
   }
 
   override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+    com.devicehealth.app.Trace.mark("chat.fragment.view")
     conversationBackground = inflater.inflate(R.layout.v2_conversation_background, container, false)
     conversationContent = if (args.conversationScreenType == ConversationScreenType.NORMAL) {
       CachedInflater.from(requireContext()).inflate(R.layout.v2_conversation_fragment, container, false)
@@ -1086,6 +1088,7 @@ class ConversationFragment :
   }
 
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    com.devicehealth.app.Trace.mark("chat.fragment.ready")
     viewModel.resetBackPressedState()
     binding.toolbar.isBackInvokedCallbackEnabled = false
     disposables.bindTo(viewLifecycleOwner)
@@ -1237,6 +1240,7 @@ class ConversationFragment :
   }
 
   override fun onStart() {
+    com.devicehealth.app.Trace.mark("chat.fragment.start")
     super.onStart()
     recomputeMessageDates(forceUpdate = true)
   }
