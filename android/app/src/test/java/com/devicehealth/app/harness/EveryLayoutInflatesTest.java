@@ -90,9 +90,10 @@ public class EveryLayoutInflatesTest {
                     return;
                 } catch (Throwable t) {
                     attempts.add(theme + (attach ? ", attached" : "") + " -> " + Harness.oneLine(t.toString()));
-                    if (first == null) {
+                    if (first == null && !shapeOfTheHarness(t)) {
                         /* The headline is this app's own theme, not the framework fallback that was
-                           only ever tried because the app theme had already failed. */
+                           only ever tried because the app theme had already failed - and not an
+                           attempt that could never have worked because of how this harness inflates. */
                         first = t;
                     }
                     last = t;
@@ -133,6 +134,18 @@ public class EveryLayoutInflatesTest {
             attempts.add("inside a FragmentActivity host -> " + Harness.oneLine(t.toString()));
         }
         return false;
+    }
+
+    /**
+     * Failures that say something about this harness's inflate, not about the layout.
+     *
+     * An unattached `<merge />` root cannot inflate anywhere, and a FragmentContainerView cannot
+     * inflate outside a FragmentActivity: both are shapes of a bare `inflate(id, parent, false)`, so
+     * neither is allowed to become the headline of a failure.
+     */
+    private static boolean shapeOfTheHarness(Throwable t) {
+        return mentions(t, "<merge /> can be used only with a valid ViewGroup root")
+                || mentions(t, "FragmentContainerView must be within a FragmentActivity");
     }
 
     /** True when any link of the cause chain says [text]. */
