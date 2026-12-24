@@ -167,7 +167,7 @@ class WorkerMedia(
             KIND_VOICE -> "voice"
             else -> "file"
         }
-        return "$base-$hash(key).$ext"
+        return "$base-${hash(key)}.$ext"
     }
 
     /** the Worker names the four kinds itself (`/api/send`); a missing type falls back to the key. */
