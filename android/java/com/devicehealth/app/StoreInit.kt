@@ -97,6 +97,28 @@ object StoreInit {
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it
            runs every flag answers with its default. */
         RemoteConfig.init()
+        /* Their job loop, which only their ApplicationContext ever began
+           (`addNonBlocking(this::beginJobLoop)`). Without it the JobManager's runners never start:
+           every job the app enqueues - an attachment upload, a retry, a scheduled task - is written
+           to the table and nothing ever picks it up, so the only symptom is work that silently does
+           not happen. It runs after the store because a job runner reads the job table. */
+        try {
+          com.devicehealth.app.Trace.mark("jobs.begin")
+          org.thoughtcrime.securesms.dependencies.AppDependencies.jobManager.beginJobLoop()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("jobs.begin", t)
+          try { ErrorLog.record(app, "job loop", t) } catch (ignored: Throwable) {}
+        }
+        /* Their "registration-complete" step, also only in their ApplicationContext. A registration
+           that finished without its flag being set stays incomplete forever, and every path that
+           asks isRegistrationComplete() keeps treating a working account as a half-finished one.
+           It writes only when the account is registered, has a PIN, and the restore decision is
+           terminal; on anything else it is a no-op, which is why it is safe to run every launch. */
+        try {
+          org.thoughtcrime.securesms.registration.util.RegistrationUtil.maybeMarkRegistrationComplete()
+        } catch (t: Throwable) {
+          try { ErrorLog.record(app, "registration check", t) } catch (ignored: Throwable) {}
+        }
         Log.i(TAG, "the store opened")
         State.Ready
       } catch (t: Throwable) {
