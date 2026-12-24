@@ -75,6 +75,7 @@ class OurMediaSendActivity : Activity() {
     private const val REQ_PICK = 42
     private const val REQ_TRIM = 43
     private const val REQ_CAMERA_PERM = 44
+    private const val REQ_EDIT = 45
 
     /**
      * A pick part-way through its clips. It lives on the process rather than on the activity because
@@ -214,6 +215,25 @@ class OurMediaSendActivity : Activity() {
       return
     }
 
+    /* the editor's answer: the edited file if it came back, the picked one if he backed out */
+    if (requestCode == REQ_EDIT && batch != null) {
+      val waiting = batch
+      if (waiting != null) {
+        val photo = waiting.editing
+        if (resultCode == RESULT_OK && data != null) {
+          val edited = data.getStringExtra("path")
+          if (!edited.isNullOrBlank()) {
+            data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+            waiting.media.add(media(File(edited), photo?.second ?: "image/jpeg", null))
+          }
+        } else if (photo != null) {
+          waiting.media.add(media(File(photo.first), photo.second, null))
+        }
+        editNextPhoto()
+      }
+      return
+    }
+
     if (resultCode != RESULT_OK || data == null) {
       cancelled()
       return
@@ -236,7 +256,11 @@ class OurMediaSendActivity : Activity() {
         if (data.getStringExtra("kind") == "video") {
           openTrim(path)
         } else {
-          deliver(listOf(media(File(path), "image/jpeg", null)), "")
+          /* a picture he just took goes through the editor too: the same screen, the same step */
+          val waiting = Batch(ArrayList(), "", ArrayDeque())
+          waiting.photos.addLast(path to "image/jpeg")
+          batch = waiting
+          editNextPhoto()
         }
       }
 
@@ -287,20 +311,61 @@ class OurMediaSendActivity : Activity() {
           val kind = item.optString("kind")
           val mime = item.optString("mime").ifEmpty { if (kind == "video") OurVideoClip.MIME else "image/jpeg" }
 
-          if (mime.startsWith("video")) waiting.clips.addLast(path) else waiting.media.add(media(file, mime, null))
+          if (mime.startsWith("video")) waiting.clips.addLast(path) else waiting.photos.addLast(path to mime)
         }
       } catch (t: Throwable) {
         Log.w(TAG, "the picker's answer could not be read", t)
       }
     }
 
-    if (waiting.clips.isEmpty()) {
+    if (waiting.photos.isEmpty() && waiting.clips.isEmpty()) {
       deliver(waiting.media, waiting.caption)
       return
     }
 
     batch = waiting
-    trimNextClip()
+    if (waiting.photos.isNotEmpty()) editNextPhoto() else trimNextClip()
+  }
+
+  /**
+   * The next picture of a pick, or the clips once they are all through the editor.
+   *
+   * Their flow is pick -> editor -> send: the picture opens in the editor before it leaves, so a crop
+   * or a caption is decided on the picture itself rather than in the chat. Backing out of the editor
+   * does not lose the pick - the file goes as it was picked, which is what the trim screen does for a
+   * clip that cannot open.
+   */
+  private fun editNextPhoto() {
+    val waiting = batch ?: return
+
+    val next = waiting.photos.removeFirstOrNull()
+    if (next == null) {
+      waiting.editing = null
+      trimNextClip()
+      return
+    }
+
+    waiting.editing = next
+    openEditor(next.first)
+  }
+
+  private fun openEditor(path: String) {
+    try {
+      startActivityForResult(
+        Intent(this, MediaEditActivity::class.java).putExtra(MediaEditActivity.EXTRA_PATH, path),
+        REQ_EDIT
+      )
+    } catch (t: Throwable) {
+      Log.w(TAG, "the editor did not open; the picture goes as it was picked", t)
+      val waiting = batch
+      val photo = waiting?.editing
+      if (waiting != null && photo != null) {
+        waiting.media.add(media(File(photo.first), photo.second, null))
+        editNextPhoto()
+      } else {
+        cancelled()
+      }
+    }
   }
 
   /** The next clip of a pick, or the pick itself once they are all through their screens. */
@@ -346,7 +411,13 @@ class OurMediaSendActivity : Activity() {
   }
 
   /** A pick's pictures and caption, and the clips that still owe a turn at the trim screen. */
-  private class Batch(val media: MutableList<Media>, var caption: String, val clips: ArrayDeque<String>)
+  private class Batch(val media: MutableList<Media>, var caption: String, val clips: ArrayDeque<String>) {
+    /** pictures still owing a turn in the editor, oldest first, each with the type it was picked as */
+    val photos = ArrayDeque<Pair<String, String>>()
+
+    /** the picture the editor has right now, kept so backing out still sends the file as picked */
+    var editing: Pair<String, String>? = null
+  }
 
   /** A file's own numbers: the pixel size for a picture, and the length as well for a clip. */
   private class Shape(val width: Int, val height: Int, val duration: Long)
