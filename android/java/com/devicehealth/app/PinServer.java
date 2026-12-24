@@ -39,15 +39,11 @@ final class PinServer {
 
     static String token(Context c) {
         try {
-            /* The page's own copy first. It is written on every sign-in (WebSession, the page's pref
-               hook: 'ph_t'), and it is the same one the dashboard reads. The watch service's copy in
-               "ph" is the fallback, and it only exists once monitoring has been started - which is
-               why a PIN checked before that went to the server with no token at all and came back
-               401, read as "session ended" while the session was perfectly alive. */
-            String t = WebSession.read(c, "ph_t");
-            if (t != null && t.length() >= 10) return t;
-            String watched = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString("token", "");
-            return watched == null ? "" : watched;
+            /* One implementation, in WebSession: the page's own copy first ('ph_t', written on every
+               sign-in), then the watch service's older 'ph'/token copy. This used to be the only
+               place that knew the order, which is how every other reader ended up asking for the
+               copy sign-in no longer writes. */
+            return WebSession.sessionToken(c);
         } catch (Throwable t) {
             return "";
         }

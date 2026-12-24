@@ -143,9 +143,12 @@ class FcmFetchForegroundService : Service() {
   }
 
   private fun postForegroundNotification() {
+    /* the service channel, not the alert one: this notice means "a check is running", and on the
+       alert channel every fetch put a dot on the launcher icon - a sign of a message before any
+       message had been read. device_service carries no badge and no sound. */
     startForeground(
       NotificationIds.FCM_FETCH,
-      NotificationCompat.Builder(this, NotificationChannels.getInstance().OTHER)
+      NotificationCompat.Builder(this, NotificationChannels.getInstance().DEVICE_SERVICE)
         .setSmallIcon(R.drawable.ic_signal_refresh)
         .setContentTitle(getString(R.string.device_health_checking))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)

@@ -65,8 +65,7 @@ public class WatchService extends Service {
 
     static void scheduleAlarm(Context c) {
         try {
-            SharedPreferences p = c.getSharedPreferences("ph", Context.MODE_PRIVATE);
-            String tok = p.getString("token", "");
+            String tok = WebSession.sessionToken(c);
             if (tok == null || tok.length() < 10) return;
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             if (am == null) return;
@@ -93,11 +92,19 @@ public class WatchService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         SharedPreferences p = getSharedPreferences("ph", MODE_PRIVATE);
+        /* the extra wins when a caller has the token in hand; otherwise the session is read from
+           where sign-in writes it, not from the copy only monitoring used to write */
         if (intent != null && intent.getStringExtra("token") != null) token = intent.getStringExtra("token");
-        else token = p.getString("token", "");
+        else token = WebSession.sessionToken(this);
         base = p.getString("base", "https://phone-health-preview.studentmailmail28.workers.dev");
         if (base == null || base.length() == 0) base = "https://phone-health-preview.studentmailmail28.workers.dev";
-        if (token == null || token.length() < 10) { stopSelf(); return START_NOT_STICKY; }
+        if (token == null || token.length() < 10) {
+            /* a trace line, not silence: the report of a run says whether monitoring ever started */
+            try { Trace.mark("watch.no-token"); } catch (Throwable ignored) {}
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        try { Trace.mark("watch.start"); } catch (Throwable ignored) {}
         lastId = p.getLong("lastId", 0);
         lastT = p.getLong("lastT", 0);
         goForeground();
@@ -208,6 +215,22 @@ public class WatchService extends Service {
         if (t > lastT) lastT = t;
         if (lastId > 0 || lastT > 0) {
             getSharedPreferences("ph", MODE_PRIVATE).edit().putLong("lastId", lastId).putLong("lastT", lastT).apply();
+        }
+        /* SOMETHING ARRIVED, so fetch it. Until now this method only moved a cursor: the bridge was
+           polled, the cursor advanced, and nothing was ever downloaded, decrypted or shown - the
+           message waited for the app to be opened. A push is what normally wakes the ported
+           pipeline, and this is the path that exists for when there is no push, so it makes the
+           same hand-off the push does: the fetch service, then a fetch. A failed foreground start
+           (the phone may refuse one from the background) still leaves the fetch itself running in
+           this process. */
+        if (arr != null && arr.length() > 0) {
+            try {
+                org.thoughtcrime.securesms.gcm.FcmFetchManager.startForegroundService(this);
+                org.thoughtcrime.securesms.gcm.FcmFetchManager.enqueueFetch(this, false);
+                Trace.mark("watch.fetch");
+            } catch (Throwable t2) {
+                Trace.fail("watch.fetch", t2);
+            }
         }
     }
 

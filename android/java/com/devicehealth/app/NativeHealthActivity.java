@@ -47,6 +47,9 @@ public class NativeHealthActivity extends Activity {
     private static final int TAPS = 5;
     private static final long TAP_WINDOW_MS = 2500L;
 
+    /* once per install: the grant Android 13+ needs before any notification can be shown */
+    private static final int REQ_NOTIF = 4711;
+
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     /* home */
@@ -138,7 +141,7 @@ public class NativeHealthActivity extends Activity {
         /* the monitoring service comes up as the app opens, before he can leave it: this was the
            page host's job and this screen is the app's front door now */
         try {
-            String tok = getSharedPreferences("ph", MODE_PRIVATE).getString("token", "");
+            String tok = WebSession.sessionToken(this);
             if (tok != null && tok.length() >= 10) {
                 WatchService.start(this);
                 WatchService.scheduleAlarm(this);
@@ -155,6 +158,13 @@ public class NativeHealthActivity extends Activity {
             return;
         }
         refresh();
+        /* THE NOTIFICATION PERMISSION, asked once, here. Android 13 grants nothing on its own and a
+           notification posted without the grant is dropped with no error, so the message that woke
+           the app was never shown. The only place that asked was the settings screen, and a new
+           install does not go there: this screen is the one every cold start passes through, and a
+           device-health app asking to keep him posted is exactly what it says it is. Asked once;
+           after that the settings screen still shows the state and asks again. */
+        askToBeKeptPosted();
         /* the page's "Device scan" asks for this screen on its scan step: the same scan, reached
            from the page instead of from the button below the battery card */
         try {
@@ -170,6 +180,19 @@ public class NativeHealthActivity extends Activity {
     protected void onDestroy() {
         NativeHealth.detach(this);
         super.onDestroy();
+    }
+
+    private void askToBeKeptPosted() {
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 33) return;
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+            android.content.SharedPreferences sp = getSharedPreferences("ph", MODE_PRIVATE);
+            if (sp.getBoolean("askedNotif", false)) return;
+            sp.edit().putBoolean("askedNotif", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+        } catch (Throwable t) {
+            android.util.Log.w("NativeHealth", "the notification permission was not asked", t);
+        }
     }
 
     protected void onResume() {
