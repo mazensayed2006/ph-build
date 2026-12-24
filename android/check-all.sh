@@ -58,6 +58,10 @@ run python3 "$HERE/check-brand-urls.py"
 run python3 "$HERE/check-conflict-markers.py"
 # an activity that exists and no <activity> names is a button that does nothing
 run python3 "$HERE/check-declared-components.py"
+# the same rule for the rest of the tree: every class code names in an explicit Intent, a
+# ComponentName or a PendingIntent has to be declared, or the tap throws ActivityNotFoundException
+# (Settings -> color & wallpaper, Dec 24: PassphraseCreateActivity was named and never declared)
+run python3 "$HERE/check-explicit-components.py"
 # the release APK is 220 MB only because libsignal's desktop and testing natives are excluded
 run python3 "$HERE/check-packaging-natives.py"
 # a sealed Route with a `when` that misses a member is a build failure minutes later

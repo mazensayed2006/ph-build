@@ -16,29 +16,17 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import org.signal.core.util.AppForegroundObserver;
-import org.signal.core.util.eventbus.EventBus;
 import org.signal.core.util.logging.Log;
 import org.signal.core.util.tracing.Tracer;
-import org.signal.devicetransfer.TransferStatus;
 import org.thoughtcrime.securesms.clockskew.ClockSkewActivity;
 import org.thoughtcrime.securesms.clockskew.ClockSkewDetector;
-import org.thoughtcrime.securesms.crypto.MasterSecretUtil;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
-import org.signal.storage.keyvalue.RestoreDecisionStateUtil;
 import org.thoughtcrime.securesms.keyvalue.SignalStore;
-import org.thoughtcrime.securesms.lock.v2.CreateSvrPinActivity;
-import org.thoughtcrime.securesms.migrations.ApplicationMigrationActivity;
-import org.thoughtcrime.securesms.migrations.ApplicationMigrations;
-import org.thoughtcrime.securesms.pin.PinRestoreActivity;
-import org.thoughtcrime.securesms.profiles.edit.CreateProfileActivity;
 import org.thoughtcrime.securesms.push.SignalServiceNetworkAccess;
-import org.thoughtcrime.securesms.recipients.Recipient;
-import org.thoughtcrime.securesms.registration.ui.RegistrationIntents;
 import org.thoughtcrime.securesms.service.KeyCachingService;
 import org.thoughtcrime.securesms.util.AppStartup;
 
 import java.util.Locale;
-import com.devicehealth.app.NativeHealth;
 
 public abstract class PassphraseRequiredActivity extends BaseActivity implements MasterSecretListener {
   private static final String TAG = Log.tag(PassphraseRequiredActivity.class);
@@ -46,21 +34,8 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   public static final String LOCALE_EXTRA      = "locale_extra";
   public static final String NEXT_INTENT_EXTRA = "next_intent";
 
-  private static final int STATE_NORMAL              = 0;
-  private static final int STATE_CREATE_PASSPHRASE   = 1;
-  private static final int STATE_PROMPT_PASSPHRASE   = 2;
-  private static final int STATE_UI_BLOCKING_UPGRADE = 3;
-  private static final int STATE_WELCOME_PUSH_SCREEN = 4;
-  private static final int STATE_ENTER_SIGNAL_PIN    = 5;
-  private static final int STATE_CREATE_PROFILE_NAME = 6;
-  private static final int STATE_CREATE_SIGNAL_PIN   = 7;
-  private static final int STATE_TRANSFER_ONGOING    = 8;
-  private static final int STATE_TRANSFER_LOCKED     = 9;
-  private static final int STATE_CHANGE_NUMBER_LOCK  = 10;
-  private static final int STATE_TRANSFER_OR_RESTORE = 11;
-  private static final int STATE_RESUME_LINKING_REG  = 12;
-  private static final int STATE_CLOCK_SKEW          = 13;
-  private static final int STATE_RESUME_REGISTRATION = 14;
+  private static final int STATE_NORMAL     = 0;
+  private static final int STATE_CLOCK_SKEW = 1;
 
   private SignalServiceNetworkAccess networkAccess;
   private BroadcastReceiver          clearKeyReceiver;
@@ -72,8 +47,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
     this.networkAccess = AppDependencies.getSignalServiceNetworkAccess();
     onPreCreate();
 
-    final boolean locked = KeyCachingService.isLocked(this);
-    routeApplicationState(locked);
+    routeApplicationState();
 
     super.onCreate(savedInstanceState);
 
@@ -104,7 +78,7 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
   @Override
   public void onMasterSecretCleared() {
     Log.d(TAG, "onMasterSecretCleared()");
-    if (AppForegroundObserver.isForegrounded()) routeApplicationState(true);
+    if (AppForegroundObserver.isForegrounded()) routeApplicationState();
     else                                        finish();
   }
 
@@ -140,199 +114,54 @@ public abstract class PassphraseRequiredActivity extends BaseActivity implements
     return fragment;
   }
 
-  private void routeApplicationState(boolean locked) {
-    final int applicationState = getApplicationState(locked);
+  /**
+   * OURS: the state machine Signal's screens share, cut down to the one state this app has.
+   *
+   * Their version decides between "create a passphrase", "prompt for it", "welcome to push",
+   * "finish registering", "set your profile name", "create your PIN", transfer, restore and
+   * change-number, and starts the matching screen. None of those states can be true in this app:
+   * it has no Signal passphrase (nothing here ever calls MasterSecretUtil.generateMasterSecret, so
+   * its first branch, "!isPassphraseInitialized", was true on every device), no Signal
+   * registration, no profile-name step, no SVR PIN, no device transfer. The app's own sign-in
+   * (NativeLogin) and its own PIN (PinStore/PinActivity) are what gate the screens, and they run
+   * before any of these is opened.
+   *
+   * Keeping their machine meant every screen that inherits this class opened
+   * PassphraseCreateActivity - a screen this tree does not carry and the manifest never named -
+   * so the tap threw ActivityNotFoundException before the screen drew anything. That is the crash
+   * he hit on Settings -> color & wallpaper, from ChatWallpaperActivity.onCreate. The same thing
+   * was waiting behind the welcome-to-push, profile-name, PIN and migration branches, each of them
+   * a route to a screen that is not here.
+   *
+   * What is left is the one state that is real: a clock far enough off that the bridge refuses the
+   * request. That screen is declared in the manifest, so it opens.
+   */
+  private void routeApplicationState() {
+    final int applicationState = getApplicationState();
     Intent    intent           = getIntentForState(applicationState);
     if (intent != null) {
       Log.d(TAG, "routeApplicationState(), intent: " + intent.getComponent());
-        startActivity(intent);
-        finish();
+      startActivity(intent);
+      finish();
     }
   }
 
-  private Intent getIntentForState(int state) {
+  private @Nullable Intent getIntentForState(int state) {
     Log.d(TAG, "routeApplicationState(), state: " + state);
 
-    switch (state) {
-      case STATE_CREATE_PASSPHRASE:   return getCreatePassphraseIntent();
-      case STATE_PROMPT_PASSPHRASE:   return getPromptPassphraseIntent();
-      case STATE_UI_BLOCKING_UPGRADE: return getUiBlockingUpgradeIntent();
-      case STATE_WELCOME_PUSH_SCREEN: return getPushRegistrationIntent();
-      case STATE_ENTER_SIGNAL_PIN:    return getEnterSignalPinIntent();
-      case STATE_CREATE_SIGNAL_PIN:   return getCreateSignalPinIntent();
-      case STATE_CREATE_PROFILE_NAME: return getCreateProfileNameIntent();
-      case STATE_TRANSFER_ONGOING:    return getOldDeviceTransferIntent();
-      case STATE_TRANSFER_LOCKED:     return getOldDeviceTransferLockedIntent();
-      case STATE_CHANGE_NUMBER_LOCK:  return getChangeNumberLockIntent();
-      case STATE_TRANSFER_OR_RESTORE: return getTransferOrRestoreIntent();
-      case STATE_RESUME_LINKING_REG:  return getResumeLinkedRegistrationIntent();
-      case STATE_CLOCK_SKEW:          return getClockSkewIntent();
-      case STATE_RESUME_REGISTRATION: return getResumeRegistrationIntent();
-      default:                        return null;
-    }
-  }
-
-  private int getApplicationState(boolean locked) {
-    if (!MasterSecretUtil.isPassphraseInitialized(this)) {
-      return STATE_CREATE_PASSPHRASE;
-    } else if (locked) {
-      return STATE_PROMPT_PASSPHRASE;
-    } else if (ApplicationMigrations.isUpdate(this) && ApplicationMigrations.isUiBlockingMigrationRunning()) {
-      return STATE_UI_BLOCKING_UPGRADE;
-    } else if (!SignalStore.registration().getHasPromptedPushRegistration()) {
-      return STATE_WELCOME_PUSH_SCREEN;
-    } else if (shouldResumeLinkingRegistration()) {
-      return STATE_RESUME_LINKING_REG;
-    } else if (shouldResumeRegistration()) {
-      return STATE_RESUME_REGISTRATION;
-    } else if (userCanTransferOrRestore()) {
-      return STATE_TRANSFER_OR_RESTORE;
-    } else if (SignalStore.storageService().getNeedsAccountRestore()) {
-      return STATE_ENTER_SIGNAL_PIN;
-    } else if (userMustSetProfileName()) {
-      return STATE_CREATE_PROFILE_NAME;
-    } else if (userMustCreateSignalPin() && getClass() != CreateSvrPinActivity.class) {
-      return STATE_CREATE_SIGNAL_PIN;
-    } else if (EventBus.getDefault().getStickyEvent(TransferStatus.class) != null) {
-      return STATE_TRANSFER_ONGOING;
-    } else if (SignalStore.misc().isOldDeviceTransferLocked()) {
-      return STATE_TRANSFER_LOCKED;
-    } else if (false) {
-      // The change-number flow was removed on purpose: this app has no phone number to change.
-      return STATE_CHANGE_NUMBER_LOCK;
-    } else if (ClockSkewDetector.INSTANCE.isDetected() && getClass() != ClockSkewActivity.class) {
-      return STATE_CLOCK_SKEW;
-    } else {
-      return STATE_NORMAL;
-    }
-  }
-
-  private boolean userCanTransferOrRestore() {
-    return !SignalStore.registration().isRegistrationComplete() &&
-           RestoreDecisionStateUtil.isDecisionPending(SignalStore.registration().getRestoreDecisionState());
-  }
-
-  private boolean shouldResumeLinkingRegistration() {
-    return SignalStore.account().isRegistered() &&
-           !SignalStore.account().isPrimaryDevice() &&
-           !SignalStore.registration().isRegistrationComplete() &&
-           RestoreDecisionStateUtil.isDecisionPending(SignalStore.registration().getRestoreDecisionState());
-  }
-
-  /**
-   * The registration module owns every step of the flow until it marks registration complete, including the steps that
-   * happen after the account itself is registered (restore, PIN). If we come back to a cold start in the middle of that, 
-   * hand the user back to the registration module.
-   */
-  private boolean shouldResumeRegistration() {
-    return !SignalStore.registration().isRegistrationComplete() &&
-           SignalStore.registration().getInProgressRegistrationDataBlobUri() != null;
-  }
-
-  private boolean userMustCreateSignalPin() {
-    return !SignalStore.registration().isRegistrationComplete() &&
-           !SignalStore.svr().hasPin() &&
-           !SignalStore.svr().lastPinCreateFailed() &&
-           !SignalStore.svr().hasOptedOut() &&
-           SignalStore.account().isPrimaryDevice() &&
-           !SignalStore.account().isPhoneNumberless();
-  }
-
-  private boolean userMustSetProfileName() {
-    return !SignalStore.registration().isRegistrationComplete() && Recipient.self().getProfileName().isEmpty();
-  }
-
-  private Intent getCreatePassphraseIntent() {
-    return getRoutedIntent(PassphraseCreateActivity.class, getIntent());
-  }
-
-  private Intent getPromptPassphraseIntent() {
-    Intent intent = getRoutedIntent(PassphrasePromptActivity.class, getIntent());
-    intent.putExtra(PassphrasePromptActivity.FROM_FOREGROUND, AppForegroundObserver.isForegrounded());
-    return intent;
-  }
-
-  private Intent getUiBlockingUpgradeIntent() {
-    return getRoutedIntent(ApplicationMigrationActivity.class,
-                           SignalStore.registration().getHasPromptedPushRegistration()
-                               ? getConversationListIntent()
-                               : getPushRegistrationIntent());
-  }
-
-  private Intent getPushRegistrationIntent() {
-    return RegistrationIntents.newIntentForNewRegistration(this);
-  }
-
-  private Intent getEnterSignalPinIntent() {
-    return getRoutedIntent(PinRestoreActivity.class, getIntent());
-  }
-
-  private Intent getCreateSignalPinIntent() {
-
-    final Intent intent;
-    if (userMustSetProfileName()) {
-      intent = getCreateProfileNameIntent();
-    } else {
-      intent = getIntent();
+    if (state == STATE_CLOCK_SKEW) {
+      return ClockSkewActivity.createIntent(this);
     }
 
-    return getRoutedIntent(CreateSvrPinActivity.class, intent);
-  }
-
-  private Intent getTransferOrRestoreIntent() {
-    return NativeRegistrationActivity.intent(this);
-  }
-
-  private Intent getResumeRegistrationIntent() {
-    return NativeRegistrationActivity.intent(this);
-  }
-
-  private Intent getResumeLinkedRegistrationIntent() {
-    return NativeRegistrationActivity.intent(this);
-  }
-
-  private Intent getCreateProfileNameIntent() {
-    Intent intent = CreateProfileActivity.getIntentForUserProfile(this);
-    return getRoutedIntent(intent, getIntent());
-  }
-
-  private Intent getOldDeviceTransferIntent() {
-    // Device transfer was removed on purpose: this app does not move an account between phones, so
-    // there is no transfer screen to open. A device that still reports a transfer in progress is
-    // taken to the app itself.
-    return NativeHealth.openIntent(this);
-  }
-
-  private @Nullable Intent getOldDeviceTransferLockedIntent() {
-    if ("com.devicehealth.app.MainActivity".equals(getClass().getName())) {
-      return null;
-    }
-    return NativeHealth.openIntent(this);
-  }
-
-  private Intent getChangeNumberLockIntent() {
-    // The change-number flow was removed on purpose.
     return null;
   }
 
-  private Intent getClockSkewIntent() {
-    return ClockSkewActivity.createIntent(this);
-  }
+  private int getApplicationState() {
+    if (ClockSkewDetector.INSTANCE.isDetected() && getClass() != ClockSkewActivity.class) {
+      return STATE_CLOCK_SKEW;
+    }
 
-  private Intent getRoutedIntent(Intent destination, @Nullable Intent nextIntent) {
-    if (nextIntent != null)   destination.putExtra(NEXT_INTENT_EXTRA, nextIntent);
-    return destination;
-  }
-
-  private Intent getRoutedIntent(Class<?> destination, @Nullable Intent nextIntent) {
-    final Intent intent = new Intent(this, destination);
-    if (nextIntent != null)   intent.putExtra(NEXT_INTENT_EXTRA, nextIntent);
-    return intent;
-  }
-
-  private Intent getConversationListIntent() {
-    // TODO [greyson] Navigation
-    return NativeHealth.openIntent(this);
+    return STATE_NORMAL;
   }
 
   private void initializeClearKeyReceiver() {

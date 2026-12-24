@@ -64,6 +64,7 @@ import org.thoughtcrime.securesms.recipients.ui.bottomsheet.RecipientBottomSheet
 import org.thoughtcrime.securesms.starred.StarredMessagesActivity
 import org.thoughtcrime.securesms.stories.StoryViewerArgs
 import org.thoughtcrime.securesms.util.CommunicationActions
+import org.thoughtcrime.securesms.recipients.ui.disappearingmessages.RecipientDisappearingMessagesActivity
 import org.thoughtcrime.securesms.util.navigation.safeNavigate
 import org.thoughtcrime.securesms.verify.VerifyIdentityActivity
 import org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity
@@ -324,9 +325,13 @@ class ConversationSettingsFragment : ComposeFragment() {
         MuteUntilTimePickerBottomSheet.show(childFragmentManager)
       }
       is ConversationSettingsAction.NavigateToDisappearingMessages -> {
-        navController.safeNavigate(
-          ConversationSettingsExpireTimerDirection.toAppSettingsExpireTimer(action.initialValue, action.recipientId, false)
-        )
+        /* OURS: their row navigated to a destination inside the settings graph. The action this tree
+           can build for that destination carries no action id (see
+           ConversationSettingsExpireTimerDirection), so safeNavigate found nothing to match and the
+           tap did nothing at all - the dead "Disappearing messages" row. The screen itself is ported
+           and stands on its own as an activity, so it is started directly; the row behind it then
+           reads the recipient's timer, which is what the conversation saves. */
+        startActivity(RecipientDisappearingMessagesActivity.forRecipient(requireContext(), action.recipientId))
       }
       is ConversationSettingsAction.EditNickname -> {
         nicknameLauncher.launch(NicknameActivity.Args(action.recipientId, false))
