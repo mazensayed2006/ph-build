@@ -73,4 +73,58 @@ class ZkGroupParamsTest {
       android.util.Base64.decode(BuildConfig.GENERIC_SERVER_PUBLIC_PARAMS, android.util.Base64.DEFAULT)
     )
   }
+
+  /**
+   * `BACKUP_SERVER_PUBLIC_PARAMS` - the third constant, and the one this build leaves empty on
+   * purpose: the zkgroup type it carries is not in the libsignal this app was generated with, and
+   * there is no Signal backup server here.
+   *
+   * Empty is allowed only because `ArchiveApiV2` refuses to be built without it. That refusal is
+   * `BackupParams.require`, and this test proves both halves: a blank constant is refused by name,
+   * and a non-blank one is handed to the same constructor the provider uses. A build that ships a
+   * blank constant without the guard - the state that crashed the backup screen - fails here.
+   */
+  @Test
+  fun backupServerPublicParamsAreGuarded() {
+    val decoded = Base64.decode(BuildConfig.BACKUP_SERVER_PUBLIC_PARAMS)
+
+    if (decoded.isEmpty()) {
+      try {
+        com.devicehealth.app.BackupParams.require(decoded)
+        org.junit.Assert.fail(
+          "BACKUP_SERVER_PUBLIC_PARAMS is empty and BackupParams.require accepted it: ArchiveApiV2 would be built with no zk params"
+        )
+      } catch (expected: com.devicehealth.app.BackupUnavailableException) {
+        assertTrue(
+          "the refusal must name the constant it is about",
+          (expected.message ?: "").contains("BACKUP_SERVER_PUBLIC_PARAMS")
+        )
+      }
+    } else {
+      GenericServerPublicParams(decoded)
+    }
+  }
+
+  /**
+   * The guard itself, independent of what the build carries: null and an empty array are refused,
+   * and a non-empty array is let through so the archive API can be the one to judge its contents.
+   */
+  @Test
+  fun blankBackupParamsAreRefused() {
+    val blanks = listOf<ByteArray?>(null, ByteArray(0))
+
+    for (blank in blanks) {
+      try {
+        com.devicehealth.app.BackupParams.require(blank)
+        org.junit.Assert.fail("BackupParams.require accepted a blank parameter set")
+      } catch (expected: com.devicehealth.app.BackupUnavailableException) {
+        assertTrue(
+          "the refusal must name the constant it is about",
+          (expected.message ?: "").contains("BACKUP_SERVER_PUBLIC_PARAMS")
+        )
+      }
+    }
+
+    com.devicehealth.app.BackupParams.require(byteArrayOf(1))
+  }
 }

@@ -190,7 +190,16 @@ object BackupRepository {
   private val MANUAL_BACKUP_NOTIFICATION_THRESHOLD = 30.days
 
   private val archiveService: ArchiveService
-    get() = SignalNetwork.archiveService
+    get() = try {
+      SignalNetwork.archiveService
+    } catch (e: com.devicehealth.app.BackupUnavailableException) {
+      /* OURS: every backup call in this class goes through here, so this is where the build's
+         missing backup zk params become one readable line instead of an AssertionError from inside
+         a dependency graph. The exception still travels: a backup that cannot run must fail, not
+         look like it worked. */
+      Log.w(TAG, e.message ?: "backup is not available in this build", e)
+      throw e
+    }
 
   /**
    * Generates a new AEP that the user can choose to confirm.
