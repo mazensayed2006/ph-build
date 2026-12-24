@@ -81,6 +81,17 @@ jobs:
             || { echo "SIGNING CERT MISMATCH - not shipping this apk"; exit 1; }
           rm -f "$RUNNER_TEMP/ph.jks"
 
+      - name: harness report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-report
+          path: |
+            android/app/build/harness/**
+            android/app/build/reports/tests/**
+            android/app/build/test-results/**
+          if-no-files-found: warn
+
       - name: upload apk
         uses: actions/upload-artifact@v4
         with:
