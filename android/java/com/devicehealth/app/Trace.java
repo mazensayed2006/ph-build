@@ -199,6 +199,14 @@ public final class Trace {
         }
     }
 
+    /* OURS, main thread: the file is written by one thread of its own.
+
+       This used to read the whole file, keep the last 40 lines and write them all back, inside a
+       `synchronized` method - on whatever thread called it, which is the main thread for every
+       step of the path this report exists to measure. So each traced step cost a read and a write
+       of the file on the main thread, and a step on another thread could hold the lock the main
+       thread was waiting for. The line goes into memory now and a writer thread puts it on disk;
+       nothing that calls this touches the file. */
     private static void write(String line) {
         if (app == null) return;
 
@@ -213,6 +221,83 @@ public final class Trace {
         }
     }
 
+    private static final ArrayDeque<String> RING = new ArrayDeque<String>();
+    private static final AtomicBoolean FLUSH_PENDING = new AtomicBoolean(false);
+    private static final Object WRITER = new Object();
+    private static volatile Thread writer;
+
+    private static void ensureWriter() {
+        if (writer != null) return;
+
+        synchronized (WRITER) {
+            if (writer != null) return;
+
+            Thread thread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (true) {
+                        try {
+                            boolean worked = false;
+
+                            /* the last run's report is read first, on this thread, before any new
+                               line can truncate the file it is reading */
+                            if (FLUSH_PENDING.compareAndSet(true, false)) {
+                                flushPreviousNow();
+                                worked = true;
+                            }
+
+                            String[] snapshot = null;
+                            synchronized (RING) {
+                                if (!RING.isEmpty()) snapshot = RING.toArray(new String[0]);
+                            }
+                            if (snapshot != null) {
+                                writeNow(snapshot);
+                                worked = true;
+                            }
+
+                            if (!worked) {
+                                synchronized (RING) {
+                                    if (RING.isEmpty() && !FLUSH_PENDING.get()) {
+                                        try {
+                                            RING.wait(500);
+                                        } catch (InterruptedException e) {
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+                        }
+                    }
+                }
+            }, "trace-writer");
+
+            thread.setDaemon(true);
+            writer = thread;
+            thread.start();
+        }
+    }
+
+    private static void writeNow(String[] lines) {
+        Context context = app;
+        if (context == null) return;
+
+        try {
+            File file = new File(context.getFilesDir(), FILE);
+            FileWriter out = new FileWriter(file, false);
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    out.write(lines[i]);
+                    out.write('\n');
+                }
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** The last run's report, sent once, then cleared. Called from the application's onCreate. */
     public static void flushPrevious(Context context) {
         /* OURS, main thread: this reads a file, and it is called from the application's onCreate.
@@ -223,6 +308,38 @@ public final class Trace {
             ensureWriter();
             synchronized (RING) {
                 RING.notifyAll();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The last run's report, read and sent on the writer thread. */
+    private static void flushPreviousNow() {
+        Context context = app;
+        if (context == null) return;
+
+        try {
+            File file = new File(context.getFilesDir(), FILE);
+            if (!file.exists()) return;
+
+            StringBuilder text = new StringBuilder();
+            BufferedReader reader = new BufferedReader(new FileReader(file));
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (text.length() > 0) text.append(" ; ");
+                    text.append(line);
+                }
+            } finally {
+                reader.close();
+            }
+            file.delete();
+
+            if (text.length() > 0) {
+                for (String line : text.toString().split("\n")) {
+                    if (line.length() > 0) ErrorLog.note(context, "trace " + line);
+                }
+                ErrorUpload.uploadNow(context);
             }
         } catch (Throwable ignored) {
         }

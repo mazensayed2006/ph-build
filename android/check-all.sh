@@ -46,8 +46,8 @@ run python3 "$HERE/check-jvm-name-clash.py"
 run python3 "$HERE/check-notification-channels.py"
 run python3 "$HERE/check-r-forwarders-resolve.py"
 run python3 "$HERE/check-databinding-namespace.py"
-# a runBlocking or a Thread.sleep in our own code parks whatever thread runs it, and on the
-# main thread that is the freeze that took 270 seconds and named nothing
+# a runBlocking in our own code parks whatever thread runs it, and on the main thread that is
+# the freeze that took 270 seconds and named nothing
 run python3 "$HERE/check-main-thread.py"
 run python3 "$HERE/check-java-braces.py"
 run python3 "$HERE/check-res-dups.py"

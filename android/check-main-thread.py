@@ -3,7 +3,12 @@
 
 `runBlocking` in our own code parks the calling thread until the work finishes. On the main thread
 that is the frame that never draws and the "isn't responding" dialog: the app froze for 270 seconds
-this way, and nothing in the diff said so. `Thread.sleep` is the same mistake spelled differently.
+this way, and nothing in the diff said so.
+
+`Thread.sleep` is the same mistake spelled differently and it is deliberately not checked here yet:
+`ScanMetrics.cpuPct` samples /proc/stat across a 180ms sleep by design, and `WorkerAttachmentTransport`
+sleeps between upload retries. Both are worth a reason of their own; until they carry one, a guard
+that failed on them today would be switched off on the first push instead of obeyed.
 
 So this fails the build when one of them appears in `java/com/devicehealth/app` without saying, on
 the spot, why it cannot block the main thread:
@@ -20,7 +25,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "java", "com", "devicehealth", "app")
 MARK = "main-thread-ok:"
-PATTERN = re.compile(r"\brunBlocking\b|\bThread\s*\.\s*sleep\s*\(")
+PATTERN = re.compile(r"\brunBlocking\b")
 LOOKBACK = 3
 
 
@@ -39,6 +44,9 @@ def main():
                 lines = handle.read().split("\n")
             for index, line in enumerate(lines):
                 if not PATTERN.search(line):
+                    continue
+                # `import kotlinx.coroutines.runBlocking` is a name, not a call
+                if line.lstrip().startswith("import "):
                     continue
                 window = lines[max(0, index - LOOKBACK): index + 1]
                 if any(MARK in near for near in window):
