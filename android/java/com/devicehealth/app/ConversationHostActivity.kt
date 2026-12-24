@@ -59,6 +59,8 @@ import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import org.thoughtcrime.securesms.bridge.ChatEntry
 import org.thoughtcrime.securesms.bridge.Identity
@@ -172,6 +174,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onCreate(savedInstanceState: Bundle?) {
     com.devicehealth.app.Trace.mark("chat.screen")
+
+    /* the media key: this phone's identity blob against the other phone's published key. Off the
+       main thread, and only a preparation - a chat with no key yet still opens, and a picture sent
+       before it lands fails with a reason instead of going up in the clear. */
+    try { com.devicehealth.app.attach.MediaPipeline.prepare(this) } catch (t: Throwable) {
+      Log.w(TAG, "the media key was not prepared", t)
+    }
     var themed = true
     try {
       /* their activities set their theme before the window is built, and the ported layouts expect
@@ -293,6 +302,28 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         }
       })
       .commitNowAllowingStateLoss()
+
+    startSync(threadId)
+  }
+
+  /**
+   * The conversation's own sync, for as long as this screen is in front.
+   *
+   * `repeatOnLifecycle(STARTED)` is the whole of the lifecycle handling: the loop is cancelled when
+   * the chat goes to the background and started again when it comes back, so no timer outlives the
+   * screen and nothing has to be cancelled by hand on the way out.
+   */
+  private fun startSync(threadId: Long) {
+    try {
+      lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+          com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+        }
+      }
+    } catch (t: Throwable) {
+      /* a chat that cannot sync still opens: the messages that are here stay here */
+      Log.w(TAG, "the message sync did not start", t)
+    }
   }
 
   /**

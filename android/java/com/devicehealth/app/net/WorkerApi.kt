@@ -58,6 +58,15 @@ interface WorkerApi {
   suspend fun me(): Account
 
   /**
+   * `GET /api/keys` -> `{pub, id, username, verified, bundle, cap}`: the other phone's public keys.
+   *
+   * `pub` is what the conversation key is derived against (ECDH P-256 with this phone's identity
+   * key, then HKDF with info `ph-conv-media-v1`), so it is the one field the media path needs. Null
+   * when nobody is paired yet or the other phone has not published a key.
+   */
+  suspend fun peerPublic(): String?
+
+  /**
    * `POST /api/account/phone`: the number the chat account is created on, set once for the account
    * this session belongs to. Returns the number the worker stored.
    */

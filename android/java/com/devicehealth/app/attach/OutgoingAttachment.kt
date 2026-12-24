@@ -13,6 +13,8 @@ class OutgoingAttachment(
     val size: Long,
     val durationMs: Long? = null,
     val replyTo: Long? = null,
+    /** the caption the picker carried, or null. It is the row's body, not a second message. */
+    val body: String? = null,
     val clientId: String = "c" + System.currentTimeMillis().toString(36) + Integer.toHexString(name.hashCode()),
     val read: () -> ByteArray
 )

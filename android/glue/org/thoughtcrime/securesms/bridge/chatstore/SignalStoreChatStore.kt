@@ -32,10 +32,14 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
  * @param history told about every row this store writes, so the recovery snapshot never lags the
  *   conversation. [RecoveryHistoryWiring] is the wired sink; [HistorySink.None] is a build with no
  *   recovery, and is the default so a caller that knows nothing about it still gets a working store.
+ * @param media told about every row this store writes, so a message that carries a picture, a clip,
+ *   a voice note or a file gets its attachment row. [MessageMedia.None] is a build with no media
+ *   slice, and is the default for the same reason.
  */
 class SignalStoreChatStore(
   private val selfRecipientId: RecipientId,
-  private val history: HistorySink = HistorySink.None
+  private val history: HistorySink = HistorySink.None,
+  private val media: MessageMedia = MessageMedia.None
 ) : ChatStore {
 
   private val TAG = Log.tag(SignalStoreChatStore::class)
@@ -140,7 +144,20 @@ class SignalStoreChatStore(
 
     /* after the commit, not inside it: the snapshot seals each body, and holding the write transaction
        for that would keep the conversation's own writes waiting on a hash */
+    com.devicehealth.app.Trace.mark("sync.write")
+
     history.record(threadId, rowId, message)
+
+    /* the attachment row goes in after the message row it belongs to: their attachment table is keyed
+       by that row id, and the bubble reads its picture by it. A message with no media key is not this
+       slice's business, and MessageMedia.None is a build with no media slice at all. */
+    try {
+      media.write(threadId, rowId, message)
+    } catch (t: Throwable) {
+      /* a picture that could not be attached must not lose the message: the row is written, the
+         reason is in the log, and the next pass finds the message already stored */
+      Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
+    }
 
     return WriteResult.Inserted(message.id, rowId)
   }

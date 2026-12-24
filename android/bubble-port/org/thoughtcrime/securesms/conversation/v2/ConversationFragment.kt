@@ -5162,6 +5162,13 @@ class ConversationFragment :
         return
       }
 
+      /* OURS: this conversation sends through the bridge worker, so the media the picker returned
+         goes down our own path - sealed on the phone, uploaded to the worker, row first. A false
+         answer means it was not ours, and their pipeline below runs unchanged. */
+      if (com.devicehealth.app.attach.MediaSendBridge.send(requireContext(), result)) {
+        return
+      }
+
       if (result.isPushPreUpload) {
         sendPreUploadMediaMessage(result)
         return

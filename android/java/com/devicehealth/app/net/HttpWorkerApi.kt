@@ -167,6 +167,12 @@ class HttpWorkerApi(
     )
   }
 
+  override suspend fun peerPublic(): String? = io {
+    val o = callJson("GET", "/api/keys")
+    val pub = o.optString("pub", "")
+    if (pub.isEmpty()) null else pub
+  }
+
   override suspend fun attach(
     messageId: Long,
     mediaKey: String,

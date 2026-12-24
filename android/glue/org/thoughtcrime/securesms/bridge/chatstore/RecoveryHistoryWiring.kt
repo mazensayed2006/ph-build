@@ -93,7 +93,19 @@ object RecoveryHistoryWiring : HistorySink {
     val self = SignalDatabase.recipients.getByE164(material.e164).orElse(null)
       ?: throw IllegalStateException("No recipient row for the account number: write the account first")
 
-    val store = SignalStoreChatStore(self, this)
+    /* the media binding, so a message that carries a picture, a clip, a voice note or a file gets its
+       attachment row and the file behind it as soon as the sync writes it. Both halves are the
+       attachments slice's: the transport is the worker client, the cipher is whatever key is
+       installed (NoCipher until the conversation key is derived, which fails a file rather than
+       writing one that cannot be opened). */
+    val media = com.devicehealth.app.attach.MediaPipeline.incoming(
+      context.applicationContext,
+      com.devicehealth.app.attach.ApiAttachmentTransport(
+        com.devicehealth.app.net.HttpWorkerApi.forApp(context.applicationContext)
+      )
+    )
+
+    val store = SignalStoreChatStore(self, this, media)
 
     install(
       server = server,

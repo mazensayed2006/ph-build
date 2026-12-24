@@ -31,7 +31,7 @@ class WorkerAttachmentTransport(
     private val baseUrl: String,
     private val token: String,
     private val chunkSize: Int = 2 * 1024 * 1024,
-    private val maxBytes: Int = 24 * 1024 * 1024
+    private val maxBytes: Int = 200 * 1024 * 1024
 ) : AttachmentTransport {
 
     override fun upload(

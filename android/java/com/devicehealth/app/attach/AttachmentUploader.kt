@@ -64,7 +64,7 @@ class AttachmentUploader(
             if (item.kind.attachesAfterSend) {
                 if (job.messageId == 0L) {
                     emit(job, UploadState.State.SENDING)
-                    job.messageId = sink.sendPending(item.kind.wire, null, item.mime, item.size.toLong(),
+                    job.messageId = sink.sendPending(item.kind.wire, item.body, item.mime, item.size.toLong(),
                         item.durationMs, item.replyTo, item.clientId)
                 }
                 val key = upload(job, sealed, item)
@@ -79,7 +79,7 @@ class AttachmentUploader(
                 check(job)
                 emit(job, UploadState.State.SENDING)
                 job.messageId = sink.sendWithMedia(item.kind.wire, key, item.mime, item.size.toLong(),
-                    item.durationMs, null, item.clientId, item.replyTo)
+                    item.durationMs, item.body, item.clientId, item.replyTo)
                 index?.put(job.messageId,
                     MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
             }
