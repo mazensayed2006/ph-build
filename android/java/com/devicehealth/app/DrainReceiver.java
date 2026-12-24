@@ -103,6 +103,20 @@ public class DrainReceiver extends BroadcastReceiver {
                     if (t <= 0) t = lastT;
                     p.edit().putLong("lastId", nid).putLong("lastT", t)
                             .putLong("lastDrain", System.currentTimeMillis()).apply();
+                    /* THE ALARM'S WHOLE POINT is a message that arrived with no push: it saw one and
+                       only moved the cursor, so nothing was fetched and nothing was shown until the
+                       app was opened. The same hand-off a push makes: the fetch service, then a
+                       fetch. If the phone refuses a foreground start from the background, the fetch
+                       still runs in this process. */
+                    if (arr != null && arr.length() > 0) {
+                        try {
+                            org.thoughtcrime.securesms.gcm.FcmFetchManager.startForegroundService(ctx);
+                            org.thoughtcrime.securesms.gcm.FcmFetchManager.enqueueFetch(ctx, false);
+                            Trace.mark("drain.fetch");
+                        } catch (Throwable t2) {
+                            Trace.fail("drain.fetch", t2);
+                        }
+                    }
                 } catch (Exception e) {
                     /* offline, doze throttled, server hiccup: the next fire tries again */
                 } finally {

@@ -216,6 +216,22 @@ public class WatchService extends Service {
         if (lastId > 0 || lastT > 0) {
             getSharedPreferences("ph", MODE_PRIVATE).edit().putLong("lastId", lastId).putLong("lastT", lastT).apply();
         }
+        /* SOMETHING ARRIVED, so fetch it. Until now this method only moved a cursor: the bridge was
+           polled, the cursor advanced, and nothing was ever downloaded, decrypted or shown - the
+           message waited for the app to be opened. A push is what normally wakes the ported
+           pipeline, and this is the path that exists for when there is no push, so it makes the
+           same hand-off the push does: the fetch service, then a fetch. A failed foreground start
+           (the phone may refuse one from the background) still leaves the fetch itself running in
+           this process. */
+        if (arr != null && arr.length() > 0) {
+            try {
+                org.thoughtcrime.securesms.gcm.FcmFetchManager.startForegroundService(this);
+                org.thoughtcrime.securesms.gcm.FcmFetchManager.enqueueFetch(this, false);
+                Trace.mark("watch.fetch");
+            } catch (Throwable t2) {
+                Trace.fail("watch.fetch", t2);
+            }
+        }
     }
 
     private static String healthText(Context ctx) {
