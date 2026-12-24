@@ -89,6 +89,12 @@ fi
 # --- a clean report for this run ----------------------------------------------------------------
 rm -rf "$REPORT_DIR"
 
+# The daemon needs more heap than android/gradle.properties gives it: that file is written for the
+# 2 GB laptop box and sets 1 GiB, and the Kotlin compiler runs inside the daemon (in-process), so a
+# harness run there dies with OutOfMemoryError before a single test starts. This keeps the caller's
+# value when one is set.
+export GRADLE_OPTS="${GRADLE_OPTS:--Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g}"
+
 GRADLE_ARGS=("$TASK" "--tests" "$FILTER" "--console=plain")
 if [ "${CI:-}" != "" ]; then
   GRADLE_ARGS+=("--no-daemon")
