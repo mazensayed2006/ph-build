@@ -110,24 +110,34 @@ object BridgeOnboarding {
           + (if (cause != null) " - " + StoreAccount.describe(cause) else ""))
     }
 
-    try {
+    /* Two steps, each with its own name on the screen. "store" alone cost a build cycle: the account
+       was registered and the failure said only that word, so neither the step nor the exception
+       could be read off the phone. */
+    val metadata = try {
       /* registerAccount() generated the identity keys if the store had none, so they exist by now
          and are the ones the server just stored. There is no PIN in this build, so no reglock. */
-      val metadata = LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(
+      LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(
         localAciIdentityKeyPair = SignalStore.account.aciIdentityKey,
         localPniIdentityKeyPair = SignalStore.account.pniIdentityKey,
         registrationData = registrationData,
         remoteResult = registered.accountRegistrationResult,
         reglockEnabled = false
       )
+    } catch (t: Throwable) {
+      Log.w(TAG, "The account was registered but its metadata could not be built", t)
+      try { com.devicehealth.app.ErrorLog.record(context, "store:metadata", t) } catch (ignored: Throwable) {}
+      return Result.NotReady("store:metadata: " + StoreAccount.describe(t) + StoreAccount.frameOf(t))
+    }
 
+    try {
       RegistrationRepository.registerAccountLocally(context, metadata)
 
       /* a token that arrived before this install had an account was kept on the phone */
       runCatching { org.thoughtcrime.securesms.gcm.BridgeFcmService.flushStoredToken(context) }
     } catch (t: Throwable) {
       Log.w(TAG, "The account was registered but could not be written into the store", t)
-      return Result.NotReady("store")
+      try { com.devicehealth.app.ErrorLog.record(context, "store:write", t) } catch (ignored: Throwable) {}
+      return Result.NotReady("store:write: " + StoreAccount.describe(t) + StoreAccount.frameOf(t))
     }
 
     /* the store the transport will read, compared against the account the server linked */

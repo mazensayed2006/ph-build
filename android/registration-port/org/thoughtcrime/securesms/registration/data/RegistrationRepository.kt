@@ -204,11 +204,15 @@ object RegistrationRepository {
     storeSignedAndLastResortPreKeys(pniProtocolStore, pniMetadataStore, pniPreKeyCollection)
 
     val recipientTable = SignalDatabase.recipients
-    val selfId = Recipient.trustedPush(aci, pni, data.e164).id
+    /* OURS: an account with no number (225083161) carries "" in the metadata, and "" is not a
+       number - it is the absence of one. The recipient tables take a null for that, and formatting
+       an empty string as an E.164 is not what "this account has no number" means. */
+    val selfE164: String? = data.e164.ifEmpty { null }
+    val selfId = Recipient.trustedPush(aci, pni, selfE164).id
 
     recipientTable.setProfileSharing(selfId, true)
     recipientTable.markRegisteredOrThrow(selfId, aci)
-    recipientTable.linkIdsForSelf(aci, pni, data.e164)
+    recipientTable.linkIdsForSelf(aci, pni, selfE164)
     recipientTable.setProfileKey(selfId, ProfileKey(data.profileKey.toByteArray()))
     SignalStore.account.notSyncedRotatedSelfProfileKey = null
 
