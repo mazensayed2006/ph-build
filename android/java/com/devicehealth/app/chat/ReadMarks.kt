@@ -50,6 +50,7 @@ object ReadMarks {
     if (prefs.getLong(key, 0L) >= newest) return
 
     val ok = try {
+      // main-thread-ok: markNow is submitted to this object's single worker by seen(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).markRead(newest) }
       true
     } catch (t: Throwable) {

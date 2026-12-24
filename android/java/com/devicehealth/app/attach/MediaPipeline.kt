@@ -43,6 +43,7 @@ object MediaPipeline {
             try {
                 com.devicehealth.app.Trace.mark("media.prepare")
                 val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+                // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts, never on the caller's thread
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")

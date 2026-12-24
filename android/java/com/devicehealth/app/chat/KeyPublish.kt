@@ -72,6 +72,7 @@ object KeyPublish {
     }
 
     try {
+      // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
       prefs.edit().putString(KEY, pub).apply()
       Trace.mark("key.published")
