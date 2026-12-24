@@ -28,12 +28,14 @@ data class SyncReport(
   val skipped: Int,
   val failed: Int,
   val removed: Int,
+  val applied: Int,
+  val changesAt: Long,
   val pages: Int,
   val stopped: StopReason
 ) {
   /** True when this pass changed nothing: a poll that found nothing new. */
   val quiet: Boolean
-    get() = inserted == 0 && removed == 0
+    get() = inserted == 0 && removed == 0 && applied == 0
 }
 
 /** Why a pass ended. */
@@ -79,7 +81,7 @@ class MessageSync(
    * Errors from the Worker propagate: a network failure is the caller's to retry, and a pass that
    * swallowed it would look like "nothing new" for as long as the network stayed down.
    */
-  suspend fun sync(threadId: Long): SyncReport = gate.withLock {
+  suspend fun sync(threadId: Long, changesSince: Long = 0L): SyncReport = gate.withLock {
     val cursorBefore = store.lastWorkerId()
     var cursor = cursorBefore
     var inserted = 0
@@ -146,6 +148,7 @@ class MessageSync(
     }
 
     val removed = sweepRemovals()
+    val marks = applyMarks(changesSince)
 
     val report = SyncReport(
       threadId = threadId,
@@ -156,14 +159,51 @@ class MessageSync(
       skipped = skipped,
       failed = failed,
       removed = removed,
+      applied = marks.applied,
+      changesAt = marks.changesAt,
       pages = pages,
       stopped = stopped
     )
 
-    Log.i(TAG, "Thread $threadId: ${report.cursorBefore} -> ${report.cursorAfter}, +$inserted new, $duplicates already there, $skipped skipped, $failed failed, $removed removed, ${report.pages} page(s), ${report.stopped}")
+    Log.i(TAG, "Thread $threadId: ${report.cursorBefore} -> ${report.cursorAfter}, +$inserted new, $duplicates already there, $skipped skipped, $failed failed, $removed removed, ${marks.applied} mark(s) applied, ${report.pages} page(s), ${report.stopped}")
 
     report
   }
+
+  /**
+   * The other phone's delivery and read marks, applied to rows this store already holds.
+   *
+   * Without this the tick is frozen at whatever the row was written with: `write` is the only thing
+   * that ever set the receipt columns, and it only ever sees messages that are new. A message of
+   * mine that the other phone fetched ten seconds later is not new - it arrives in `updates`, on
+   * every poll after the mark moved - and that array is what this pass reads.
+   *
+   * It runs after the messages and the deletions so a row inserted by this pass is there to be
+   * marked, and it is asked last because a mark for a message that does not exist yet is a no-op
+   * rather than an error. The cursor moves whether or not a row changed: it is the Worker's own time,
+   * not a count of what was written.
+   */
+  private suspend fun applyMarks(changesSince: Long): Marks {
+    val updates = source as? WorkerUpdates ?: return Marks(0, changesSince)
+
+    val batch = updates.updatesSince(changesSince)
+    var applied = 0
+
+    for (row in batch.rows) {
+      if (row.deletedAt != null) {
+        continue
+      }
+
+      if (store.applyStatus(row.id, row.deliveredAt, row.readAt)) {
+        applied++
+      }
+    }
+
+    return Marks(applied, batch.changesAt)
+  }
+
+  /** What one pass of the marks did: how many rows changed, and where the next pass asks from. */
+  private data class Marks(val applied: Int, val changesAt: Long)
 
   /** Deletions, for a source that can answer them. A source that cannot is simply not asked. */
   private suspend fun sweepRemovals(): Int {

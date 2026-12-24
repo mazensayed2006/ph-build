@@ -70,11 +70,16 @@ object ChatSync {
         return SignalStoreChatStore(self, HistorySink.None, media)
     }
 
-    /** One pass. Null when there is nothing to sync as (no account row yet). */
-    suspend fun once(context: Context, threadId: Long): SyncReport? {
+    /**
+     * One pass. Null when there is nothing to sync as (no account row yet).
+     *
+     * @param changesSince where the last pass stopped reading the other phone's marks. 0 asks for
+     *   all of them, which is what the first pass of a screen - and every background pass - wants.
+     */
+    suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
         val store = store(context) ?: return null
         val source = StoreSource(HttpWorkerApi.forApp(context.applicationContext))
-        return MessageSync(source, store).sync(threadId)
+        return MessageSync(source, store).sync(threadId, changesSince)
     }
 
     /**
@@ -120,15 +125,23 @@ object ChatSync {
      */
     suspend fun loop(context: Context, threadId: Long) {
         Trace.mark("sync.start")
+
+        /* the other phone's marks are read from where the last pass stopped, so a poll asks for what
+           moved rather than for every mark the worker holds. The first pass asks from 0 on purpose:
+           the rows written while the app was closed carry the marks they were written with, and the
+           ticks have to catch up before the screen shows them. */
+        var changesAt = 0L
+
         while (currentCoroutineContext().isActive) {
             try {
                 /* the store writes rows with synchronous SQLite and the media slice fetches files:
                    none of that belongs on the thread that draws the conversation */
                 val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    once(context, threadId)
+                    once(context, threadId, changesAt)
                 }
                 if (report != null) {
-                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
+                    changesAt = report.changesAt
+                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied)
                 }
             } catch (c: CancellationException) {
                 throw c

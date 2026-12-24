@@ -222,6 +222,51 @@ class SignalStoreChatStore(
     return true
   }
 
+  /**
+   * The second and third tick: their `has_delivery_receipt` and `has_read_receipt` columns, which the
+   * ported footer reads (`ConversationItemFooter.presentDeliveryStatus`), plus their receipt time.
+   *
+   * The row is found by the same `server_guid` the write put there, so a mark for a message this
+   * phone never received finds nothing and says so rather than inventing a row. The write is guarded
+   * on the two columns actually differing, so a poll that changes nothing writes nothing and the
+   * conversation is not told to redraw for no reason.
+   *
+   * A read mark implies delivery: the footer wants both flags for the filled pair, and a message
+   * that was read was necessarily delivered first.
+   */
+  override fun applyStatus(workerId: Long, deliveredAt: Long?, readAt: Long?): Boolean {
+    if (deliveredAt == null && readAt == null) {
+      return false
+    }
+
+    val guid = guidFor(workerId)
+    val threadId = threadOf(guid) ?: return false
+
+    val delivered = if (deliveredAt != null || readAt != null) 1 else 0
+    val read = if (readAt != null) 1 else 0
+
+    val values = ContentValues().apply {
+      put(MessageTable.HAS_DELIVERY_RECEIPT, delivered)
+      put(MessageTable.HAS_READ_RECEIPT, read)
+      put(MessageTable.RECEIPT_TIMESTAMP, readAt ?: deliveredAt ?: -1L)
+    }
+
+    val rows = SignalDatabase.writableDatabase.update(
+      MessageTable.TABLE_NAME,
+      values,
+      "$SERVER_GUID = ? AND ($HAS_DELIVERY_RECEIPT != ? OR $HAS_READ_RECEIPT != ?)",
+      arrayOf<Any>(guid, delivered, read)
+    )
+
+    if (rows <= 0) {
+      return false
+    }
+
+    notifyChanged(threadId)
+
+    return true
+  }
+
   /** The row already written for [guid], with the three facts a reply to it needs. */
   private fun rowFor(guid: String): QuotedRow? {
     val cursor = SignalDatabase.readableDatabase.rawQuery(
@@ -353,6 +398,8 @@ class SignalStoreChatStore(
     const val THREAD_ID = MessageTable.THREAD_ID
     const val FROM_RECIPIENT_ID = MessageTable.FROM_RECIPIENT_ID
     const val SERVER_GUID = MessageTable.SERVER_GUID
+    const val HAS_DELIVERY_RECEIPT = MessageTable.HAS_DELIVERY_RECEIPT
+    const val HAS_READ_RECEIPT = MessageTable.HAS_READ_RECEIPT
     const val STORY_TYPE = MessageTable.STORY_TYPE
     const val PARENT_STORY_ID = MessageTable.PARENT_STORY_ID
     const val SCHEDULED_DATE = MessageTable.SCHEDULED_DATE

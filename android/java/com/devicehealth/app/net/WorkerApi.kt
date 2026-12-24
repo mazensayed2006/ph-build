@@ -120,6 +120,17 @@ interface WorkerApi {
   suspend fun fetchSince(id: Long): List<WorkerMessage>
 
   /**
+   * `GET /api/thread?since=0&t=<changesSince>&limit=1` -> the same answer as [thread], with the
+   * message list narrowed to one row and `updates` left whole.
+   *
+   * This is where the second and third tick come from: the other phone's delivery and read marks are
+   * written by the worker onto rows this account already has, so they are never in a `since=` page -
+   * only in `updates`, keyed by `upd_at` against the `t` cursor. Pass [ThreadPage.serverTime] back as
+   * `changesSince` next time; 0 asks for everything the worker still holds.
+   */
+  suspend fun updatesSince(changesSince: Long): ThreadPage
+
+  /**
    * The ids the worker holds deleted for this account: `/api/removed` (`src/api.js` line 1143).
    * Matches the storage slice's `WorkerRemovals`.
    */
