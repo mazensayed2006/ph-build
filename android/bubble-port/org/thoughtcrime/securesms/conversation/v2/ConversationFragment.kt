@@ -2339,9 +2339,9 @@ class ConversationFragment :
 
     if (!args.conversationScreenType.isInPopup) {
       titleView.setOnClickListener {
-        /* OURS: the header is the other phone - tapping it opens his profile (the picture, the
-           name, the username), not an empty settings host. */
-        com.devicehealth.app.NativePeerProfile.startIfEnabled(requireActivity())
+        /* OURS: the header and the menu's "chat settings" open the same screen, by his decision:
+           the chat's own settings, where the other phone's details are a row inside it. */
+        optionsMenuCallback.handleConversationSettings()
       }
     }
 
