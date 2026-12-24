@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import java.util.UUID
 
@@ -86,6 +87,18 @@ object TextSendBridge {
       return "insert-failed"
     }
 
+    /* OURS: the disappearing-messages clock on the user's own message.
+
+       Their footer starts that clock for an incoming message (ConversationItemFooter.presentTimer)
+       and, for an outgoing one, waits for the peer's read receipt - which this Worker never sends.
+       A message written with a timer set therefore kept its timer in the row and never counted down,
+       so the setting looked like it was saved and nothing else. What this app promises is "N after
+       it was sent", so the clock starts here, where the row is written; the manager deletes the row
+       when it runs out, and reads expire_started back on the next start, so a restart keeps it. */
+    if (message.expiresIn > 0) {
+      startExpiryClock(localId, message.expiresIn)
+    }
+
     val replyTo = message.outgoingQuote?.let { quote ->
       serverIdOf(app, threadId, quote.id, quote.author.toLong())
     }
@@ -151,6 +164,21 @@ object TextSendBridge {
     } catch (t: Throwable) {
       Log.w(TAG, "Could not resolve the quoted message's worker id", t)
       null
+    }
+  }
+
+  /**
+   * Starts the disappearing-messages clock on a row this phone wrote, and asks the manager to delete
+   * it when it runs out. Both halves matter: the column is what survives a restart (the manager reads
+   * `expire_started` back), and the manager is what deletes it while the app is open.
+   */
+  private fun startExpiryClock(rowId: Long, expiresInMillis: Long) {
+    try {
+      val now = System.currentTimeMillis()
+      SignalDatabase.messages.markExpireStarted(rowId, now)
+      AppDependencies.expiringMessageManager.scheduleDeletion(rowId, false, now, expiresInMillis)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not start the disappearing-messages clock for row $rowId", t)
     }
   }
 

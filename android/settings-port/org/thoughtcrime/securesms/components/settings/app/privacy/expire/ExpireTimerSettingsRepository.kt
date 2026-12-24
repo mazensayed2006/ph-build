@@ -21,9 +21,7 @@ import org.thoughtcrime.securesms.groups.GroupManager
 import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
 import org.thoughtcrime.securesms.keyvalue.SignalStore
-import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.recipients.Recipient
-import org.thoughtcrime.securesms.sms.MessageSender
 import org.thoughtcrime.securesms.storage.StorageSyncHelper
 import java.io.IOException
 
@@ -65,10 +63,20 @@ object ExpireTimerSettingsRepository {
         SetExpirationResult.Failure(GroupErrors.getUserDisplayMessage(GroupChangeFailureReason.fromException(e)))
       }
     } else {
-      val expireTimerVersion = SignalDatabase.recipients.setExpireMessagesAndIncrementVersion(recipientId, seconds)
-      val outgoingMessage = OutgoingMessage.expirationUpdateMessage(Recipient.resolved(recipientId), System.currentTimeMillis(), seconds * 1000L, expireTimerVersion)
-      val threadId = SignalDatabase.threads.getOrCreateThreadIdFor(Recipient.resolved(recipientId))
-      MessageSender.send(AppDependencies.application, outgoingMessage, threadId, MessageSender.SendType.SIGNAL, null, null)
+      SignalDatabase.recipients.setExpireMessagesAndIncrementVersion(recipientId, seconds)
+
+      /* OURS: the timer is set, and no expiration-update message is sent.
+
+         Their 1:1 path writes the timer and then hands the peer an "expiration update" through
+         MessageSender, which is Signal's job queue talking to Signal's servers. This app has
+         neither: that is the same queue that used to leave a typed message stuck at "sending"
+         (see chat/TextSendBridge), so every change of the timer would add a bubble that failed.
+
+         The timer is applied where it is read instead: an outgoing row takes it from the recipient
+         (ConversationRepository.sendMessage), and a row the sync writes for the peer is stamped
+         with it (SignalStoreChatStore), so on this phone both directions go after the time he
+         picked. Telling the other phone would need a message kind this bridge does not have; a
+         doomed Signal job is not a way to do it. */
       SetExpirationResult.Success
     }
   }

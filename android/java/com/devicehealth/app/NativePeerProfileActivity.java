@@ -23,6 +23,13 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import org.signal.core.models.recipients.RecipientId;
+import org.signal.core.ui.util.ExpirationUtil;
+import org.thoughtcrime.securesms.recipients.Recipient;
+import org.thoughtcrime.securesms.recipients.ui.disappearingmessages.RecipientDisappearingMessagesActivity;
+
+import com.devicehealth.app.chat.ChatPeer;
+
 /**
  * The other account's profile, opened by the owner.
  *
@@ -30,7 +37,9 @@ import org.json.JSONObject;
  * rows we add (edit username, edit password, show the current password) are the owner's controls over
  * the other account and use the same row shape as everything else.
  *
- * Not wired in: NativePeerProfileActivity is not in the manifest and nothing points at it.
+ * OURS: the "Disappearing messages" row used to be a label with the word "Off" beside it and no
+ * listener at all - a tap that nothing answered. It now opens their own timer screen for this
+ * conversation and shows the timer the conversation holds.
  */
 public class NativePeerProfileActivity extends Activity {
 
@@ -51,6 +60,7 @@ public class NativePeerProfileActivity extends Activity {
     private String peerId = "";
     private String safetyNumber = "";
     private TextView passwordValue;
+    private TextView disappearingValue;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -58,6 +68,13 @@ public class NativePeerProfileActivity extends Activity {
         readPalette();
         setContentView(build());
         load();
+    }
+
+    /* the timer row is the one row whose value changes on another screen: coming back from their
+       timer screen, it has to read the timer the conversation now holds */
+    @Override protected void onResume() {
+        super.onResume();
+        if (disappearingValue != null) disappearingValue.setText(disappearingLabel());
     }
 
     private void readPalette() {
@@ -89,7 +106,7 @@ public class NativePeerProfileActivity extends Activity {
         body.addView(buttonRow());
         body.addView(divider());
 
-        body.addView(textRow(R.drawable.symbol_timer_24, getString(R.string.native_peer_disappearing), getString(R.string.native_peer_off), null));
+        body.addView(disappearingRow());
         body.addView(textRow(R.drawable.symbol_edit_24, getString(R.string.native_peer_nickname), displayName, new View.OnClickListener() {
             @Override public void onClick(View v) { editNickname(); }
         }));
@@ -209,6 +226,56 @@ public class NativePeerProfileActivity extends Activity {
         b.addView(t, tp);
         b.setOnClickListener(onClick);
         return b;
+    }
+
+    /*
+     * OURS: the disappearing-messages row.
+     *
+     * Their timer screen is the one that decides the value (RecipientDisappearingMessagesActivity,
+     * which writes the recipient's expire timer); this row only opens it and reads the answer back.
+     * A tap with no listener here was a row that showed "Off" and did nothing.
+     */
+    private View disappearingRow() {
+        disappearingValue = new TextView(this);
+        disappearingValue.setTextColor(onSurfaceVariant);
+        disappearingValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        disappearingValue.setText(disappearingLabel());
+
+        View row = textRow(R.drawable.symbol_timer_24,
+                getString(R.string.native_peer_disappearing),
+                null,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { openDisappearingMessages(); }
+                });
+        if (row instanceof LinearLayout) ((LinearLayout) row).addView(disappearingValue);
+        return row;
+    }
+
+    /** The conversation's timer, in their own words ("Off", "1 hour", "1 day"). */
+    private String disappearingLabel() {
+        try {
+            RecipientId peer = ChatPeer.recipientId();
+            if (peer == null) return getString(R.string.native_peer_off);
+            return ExpirationUtil.getExpirationAbbreviatedDisplayValue(this, Recipient.resolved(peer).getExpiresInSeconds());
+        } catch (Throwable t) {
+            android.util.Log.w("NativePeerProfile", "Could not read the conversation's timer", t);
+            return getString(R.string.native_peer_off);
+        }
+    }
+
+    private void openDisappearingMessages() {
+        try {
+            RecipientId peer = ChatPeer.recipientId();
+            if (peer == null) {
+                toast(getString(R.string.native_peer_none));
+                return;
+            }
+            startActivity(RecipientDisappearingMessagesActivity.forRecipient(this, peer));
+        } catch (Throwable t) {
+            /* a screen that will not open has to say so, in the log and on the screen */
+            android.util.Log.e("NativePeerProfile", "the disappearing-messages screen did not start", t);
+            toast(getString(R.string.native_peer_none));
+        }
     }
 
     private View textRow(int iconRes, String text, String value, View.OnClickListener onClick) {

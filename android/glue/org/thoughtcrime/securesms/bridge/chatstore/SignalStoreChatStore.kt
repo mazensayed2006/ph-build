@@ -22,8 +22,11 @@ import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
+import org.thoughtcrime.securesms.database.RecipientTable
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.dependencies.AppDependencies
+
+import java.util.concurrent.TimeUnit
 
 /**
  * @param selfRecipientId this account's own recipient row. It is the `from` of a message we wrote and
@@ -101,6 +104,19 @@ class SignalStoreChatStore(
       put(MessageTable.HAS_READ_RECEIPT, if (message.readAt != null) 1 else 0)
       put(MessageTable.RECEIPT_TIMESTAMP, message.readAt ?: message.deliveredAt ?: -1L)
       put(MessageTable.SERVER_GUID, guid)
+
+      /* OURS: the conversation's disappearing-messages timer, on the peer's messages too.
+
+         Their rows take the timer from the envelope, which this Worker does not send: a message
+         that arrived here carried 0, so setting a timer made the user's own words disappear and
+         left the other side's in place - the setting looked like it only half worked. The timer
+         the user picked lives on the recipient row, and it applies to both directions of one
+         conversation, so it is stamped here and their own footer starts the clock on the first
+         draw (presentTimer, for an incoming row). Zero stays zero: no timer, no stamp. */
+      val expireSeconds = expireSecondsFor(peer)
+      if (expireSeconds > 0) {
+        put(MessageTable.EXPIRES_IN, TimeUnit.SECONDS.toMillis(expireSeconds))
+      }
     }
 
     /* A reply is a quote in their schema: the quoted row's sent time is the id they render it by, so
@@ -246,6 +262,22 @@ class SignalStoreChatStore(
     if (body == null || !com.devicehealth.app.chat.BodySeal.isSealed(body)) return body
     val opened = com.devicehealth.app.chat.BodySeal.open(AppDependencies.application, body)
     return opened ?: AppDependencies.application.getString(com.devicehealth.app.R.string.chat_body_locked)
+  }
+
+  /**
+   * The disappearing-messages timer the user set on this conversation, in seconds, or 0 for none.
+   *
+   * Read straight out of the recipient row rather than through [org.thoughtcrime.securesms.recipients.Recipient]:
+   * this store is handed the rows it needs (the self id) and does not build the recipient graph
+   * itself, and a timer is one integer in one column.
+   */
+  private fun expireSecondsFor(recipientId: RecipientId): Long {
+    val cursor = SignalDatabase.readableDatabase.rawQuery(
+      "SELECT ${RecipientTable.MESSAGE_EXPIRATION_TIME} FROM ${RecipientTable.TABLE_NAME} WHERE ${RecipientTable.ID} = ? LIMIT 1",
+      arrayOf(recipientId.serialize())
+    )
+
+    return cursor.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L }
   }
 
   private fun recipientForThread(threadId: Long): RecipientId? {
