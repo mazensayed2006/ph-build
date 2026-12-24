@@ -424,7 +424,28 @@ public final class Harness {
         String where = r.phase.isEmpty() ? "" : " [" + r.phase + "]";
         Throwable root = rootCause(r.failure);
         String detail = root.getMessage() == null ? "" : ": " + oneLine(root.getMessage());
-        return r.name + where + " -> " + cls + detail;
+        return r.name + where + " -> " + cls + detail + "  ||  " + causeChain(r.failure);
+    }
+
+    /* TEMPORARY DIAGNOSTIC: the innermost frame of the whole cause chain, so a shared static
+       initializer is named in the failure line instead of guessed at. */
+    private static String causeChain(Throwable t) {
+        StringBuilder out = new StringBuilder();
+        Throwable c = t;
+        int depth = 0;
+        while (c != null && depth < 6) {
+            if (depth > 0) {
+                out.append(" <- ");
+            }
+            out.append(c.getClass().getSimpleName());
+            StackTraceElement[] st = c.getStackTrace();
+            if (st.length > 0) {
+                out.append(" at ").append(st[0]);
+            }
+            c = c.getCause();
+            depth++;
+        }
+        return out.toString();
     }
 
     private static void writeReport(Results results,
