@@ -109,7 +109,25 @@ if missing_services:
     print(f'\nREFUSING: {len(missing_services)} of {checked_services} service(s) a start would throw '
           f'on. The work never runs and the caller sees an exception instead.')
 
+# 3. A ComponentName built for a class the manifest does not name is the same hole one layer down:
+#    JobScheduler schedules against exactly that component and throws on the main thread.
+component_targets = []
+for where, text in texts.items():
+    for cls in re.findall(r'new\s+ComponentName\s*\(\s*[^,]+,\s*(\w+)\.class', text):
+        component_targets.append((where, cls))
+
+missing_components = [(os.path.relpath(where, HERE), cls)
+                      for where, cls in component_targets
+                      if cls not in declared_services]
+
+if missing_components:
+    for where, cls in missing_components:
+        print(f'{where}: schedules a job on {cls}, and no <service> names it')
+    print(f'\nREFUSING: {len(missing_components)} component(s) the system would refuse to schedule. '
+          f'On the phone that is "Tried to schedule job for non-existent component", thrown on the '
+          f'main thread as the app opens.')
+
 print(f'{checked} activity class(es), all declared')
-if missing_services:
+if missing_services or missing_components:
     sys.exit(1)
 print(f'{checked_services} service class(es) started by name, all declared')

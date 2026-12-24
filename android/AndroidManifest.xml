@@ -189,6 +189,13 @@
             android:name="org.thoughtcrime.securesms.gcm.FcmJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <!-- the queue's own job service: JobSchedulerScheduler schedules every job against this
+             nested class, and without this line the first schedule throws "Tried to schedule job
+             for non-existent component" on the main thread and the app dies as it opens -->
+        <service
+            android:name="org.thoughtcrime.securesms.jobmanager.JobSchedulerScheduler$SystemService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
         <!-- the progress notification a backup or a fetch runs under -->
         <service
             android:name="org.thoughtcrime.securesms.service.GenericForegroundService"
