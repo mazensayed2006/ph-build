@@ -20,10 +20,15 @@ object ConversationSettingsArgs {
     kind: ConversationSettingsKind
   ): Bundle {
     val bundle = Bundle()
-    bundle.putParcelable("recipientId", recipientId)
-    bundle.putParcelable("groupId", groupId)
-    bundle.putLongArray("callMessageIds", callMessageIds)
-    bundle.putString("kind", kind.name)
+    /* The names are the graph's (`navigation/conversation_settings.xml`), not this class's: the Safe
+       Args class reads `recipient_id`, `group_id`, `call_message_ids` and `kind`, and every one of
+       them is required - `recipient_id` even when it is null, which is why the key is written either
+       way. `kind` is the enum itself: it is Serializable, and a String under that key is what the
+       class cannot read. */
+    bundle.putParcelable("recipient_id", recipientId)
+    bundle.putParcelable("group_id", groupId)
+    bundle.putLongArray("call_message_ids", callMessageIds)
+    bundle.putSerializable("kind", kind)
     return bundle
   }
 }
