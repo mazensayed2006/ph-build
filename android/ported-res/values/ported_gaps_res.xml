@@ -117,10 +117,10 @@
     <!-- what the ported layouts name, copied from the reference resources by name:
          the stories, donations, badges and media-overview screens are not open in this app,
          but their layouts are in a compiled res dir, so their words have to resolve. -->
-    <string name="ApplicationMigrationActivity__signal_is_updating">Signal is updating…</string>
+    <string name="ApplicationMigrationActivity__signal_is_updating">Device Health is updating…</string>
     <string name="BadgesOverviewFragment__featured_badge">Featured badge</string>
     <string name="ChooseInitialMyStoryMembershipFragment__all_except">All except…</string>
-    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Signal connections</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Device Health connections</string>
     <string name="ChooseInitialMyStoryMembershipFragment__choose_who_can_see_posts_to_my_story_you_can_always_make_changes_in_settings">Choose who can see posts to My Story. You can always make changes in settings.</string>
     <string name="ChooseInitialMyStoryMembershipFragment__my_story_privacy">My Story Privacy</string>
     <string name="ChooseInitialMyStoryMembershipFragment__only_share_with">Only share with…</string>
