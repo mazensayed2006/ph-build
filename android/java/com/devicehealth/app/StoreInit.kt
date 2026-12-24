@@ -38,6 +38,10 @@ object StoreInit {
   @Volatile
   private var state: State = State.Pending
 
+  /** The thread that opens the store, so a call made from inside it never waits for itself. */
+  @Volatile
+  private var storeThread: Thread? = null
+
   private val lock = Object()
 
   @JvmStatic
@@ -133,12 +137,15 @@ object StoreInit {
       }
     }, "store-init")
     worker.isDaemon = true
+    storeThread = worker
     worker.start()
   }
 
   /** Waits up to [millis] for the store, and answers what happened. Never blocks longer than that. */
   @JvmStatic
   fun await(millis: Long = 5000): State {
+    /* the store's own thread is the one opening it: waiting here would be waiting for itself */
+    if (Thread.currentThread() === storeThread) return state
     synchronized(lock) {
       val deadline = System.currentTimeMillis() + millis
       while (state is State.Pending) {
@@ -153,6 +160,21 @@ object StoreInit {
       }
       return state
     }
+  }
+
+  /** The thread that opens the store. */
+  @JvmStatic
+  fun onStoreThread(): Boolean = Thread.currentThread() === storeThread
+
+  /**
+   * What a caller can be told about the store right now, for an error that names the real cause
+   * instead of an NPE from a `lateinit` or a `!!`.
+   */
+  @JvmStatic
+  fun stateDescription(): String = when (val current = state) {
+    is State.Pending -> "the database is still opening"
+    is State.Ready -> "ready"
+    is State.Failed -> "it failed: " + current.reason
   }
 
   /** "Type: message <- Type: message ..." - the whole chain, because the first one rarely says it. */
