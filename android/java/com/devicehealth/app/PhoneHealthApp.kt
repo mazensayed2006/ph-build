@@ -1,0 +1,261 @@
+package com.devicehealth.app
+
+/*
+ * OURS. Two things this app has to do before any ported screen can run, and one rule about where
+ * the app is allowed to come back to.
+ *
+ * 1. Start their dependency graph. `SignalStore`, `SignalDatabase` and every view model behind the
+ *    conversation read `AppDependencies.requireApplication()` / `requireProvider()`, and both throw
+ *    until `AppDependencies.init(...)` has run. In their app that happens in
+ *    `ApplicationContext.onCreate` (`bubble-port/org/thoughtcrime/securesms/ApplicationContext.java:443`);
+ *    this app had no `Application` at all, so a native screen would have thrown on its first store
+ *    access. It is wrapped: if their graph refuses to start on this build, the health page still
+ *    opens. The disguise is the one thing that must never fail because of the port.
+ *
+ * 2. Keep the chat where it belongs. The health page is the app's front door and the thing it comes
+ *    back to; the conversation is a screen behind the hidden entry and the PIN. The page's own chat
+ *    has always followed that rule (`__phPause` sends the page home, `__phResume` puts the health
+ *    page back in front). The native chat has to follow it too, or leaving the app from it would
+ *    put the conversation in front of whoever picks the phone up, with no PIN in the way.
+ *
+ *    So: when the *whole app* leaves the foreground with the conversation on top, the conversation
+ *    closes. The health page underneath is what is left, so opening the app again lands on it, and
+ *    the PIN is asked again before the chat opens. A screen of ours opening on top of the chat (the
+ *    camera, the profile, the picker) never reaches that branch: those start before the chat stops,
+ *    so the count below never falls to zero.
+ */
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.os.Bundle
+import android.util.Log
+import org.conscrypt.ConscryptSignal
+import org.signal.aesgcmprovider.AesGcmProvider
+import org.signal.core.util.PartAuthorityUris
+import org.signal.remoteconfig.RemoteConfig
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import org.thoughtcrime.securesms.dependencies.AppRemoteConfigDependencies
+import org.thoughtcrime.securesms.dependencies.ApplicationDependencyProvider
+import java.security.Security
+
+class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
+
+  companion object {
+    private const val TAG = "PhoneHealthApp"
+
+    /**
+     * Why their dependency graph did not start on this launch, or null when it did.
+     *
+     * The app is built to open the health page whatever happens here, so a failure used to be a
+     * line in a log nobody can read. It is kept because it is the root cause behind the chat not
+     * opening: the store refuses every write when it never started, and the screen that reports a
+     * refused write can say this too.
+     */
+    @Volatile
+    var initFailure: String? = null
+      private set
+
+    private fun describe(t: Throwable): String {
+      val message = t.message
+      return t.javaClass.simpleName + ": " + (if (message.isNullOrBlank()) "no message" else message)
+    }
+  }
+
+  /** Activities of this app that are started and not yet stopped. Zero means the app is away. */
+  private var started = 0
+
+  override fun attachBaseContext(base: Context) {
+    /* their plain-text key/value store is read before anything else (their
+       ApplicationContext.attachBaseContext does the same, line 657); it needs no database */
+    try {
+      org.signal.storage.keyvalue.PlainTextKeyValueStore.init(base, BuildConfig.VERSION_CODE)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the plain-text store did not start", t)
+    }
+    super.attachBaseContext(base)
+  }
+
+  override fun onCreate() {
+    /* OURS: crashes reach us without anybody copying anything.
+
+       First thing in onCreate, before a screen, a theme or their dependency graph can die: the
+       crash reporter is started and told which build and which install this is. The steps that led
+       to a crash are not set here - Trace feeds those from the paths it already measures, so the
+       report arrives with the last steps the app took instead of a bare stack. Never fatal: a
+       reporting failure is a line in the log, and the health page still opens. */
+    try {
+      CrashReporting.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "crash reporting did not start", t)
+    }
+
+    /* a theme chosen by hand is the app's, and AppCompat carries it to every screen after this */
+    NativeTheme.applyStored(this)
+    super.onCreate()
+
+    /* the feature flags (android/FEATURE-FLAGS.md): the cached answer and the local override file are
+       read here, once, and the worker is asked on a background thread. A failure leaves every area
+       on, which is the direction this must fail in. */
+    try {
+      FeatureFlags.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the feature flags did not install", t)
+    }
+
+    /* Two of their singletons that only their ApplicationContext ever initialized, and this app has
+       no such class: a call missing here is missing everywhere, and it shows up much later as a
+       crash that does not name its cause.
+
+       RemoteConfig: the network stack reads it - AccountManagerFactory reads
+       RemoteConfig.okHttpAutomaticRetry() and RemoteConfig.groupLimits() on the way into
+       registration - and until initDependencies runs, every read throws
+       UninitializedPropertyAccessException: lateinit property dependencies has not been initialized.
+       That was the chat's "The chat is not ready yet (registration: ...)".
+
+       PartAuthorityUris: every attachment uri is built from it, and it was initialized only in their
+       ApplicationContext (and lazily on the first avatar request).
+
+       Both are a field assignment and need no database, so they happen here, before anything can read
+       them. RemoteConfig's stored values are loaded later, in StoreInit, because reading those needs
+       the store. */
+    /* Their "security-provider" step, which only their ApplicationContext ran: AES/GCM and Conscrypt
+       are inserted at the front of the JCA list, and their crypto code asks for them by name. Without
+       it the platform provider answers instead. Their startup list runs this before the store is
+       opened, and so does this.
+
+       Conscrypt needs its native library; on a build without it checkAvailability() throws, and that
+       must not take the health page down with it - so it is caught and logged, and the platform
+       provider stays in place. */
+    try {
+      val aes = Security.insertProviderAt(AesGcmProvider(), 1)
+      if (aes < 0) Log.e(TAG, "the AES/GCM provider was not installed")
+      val conscrypt = Security.insertProviderAt(ConscryptSignal.newProvider(), 2)
+      if (conscrypt < 0) Log.w(TAG, "the Conscrypt provider was not installed; it may already be present")
+    } catch (t: Throwable) {
+      Log.w(TAG, "the security providers were not installed", t)
+    }
+
+    try {
+      RemoteConfig.initDependencies(AppRemoteConfigDependencies)
+    } catch (t: Throwable) {
+      Log.e(TAG, "the remote config dependencies were not installed", t)
+      if (initFailure == null) initFailure = describe(t)
+    }
+
+    try {
+      PartAuthorityUris.init(packageName)
+    } catch (t: Throwable) {
+      Log.e(TAG, "the attachment uris were not initialized", t)
+    }
+
+    /* The image loader's own components, which only their ApplicationContext ever registered (their
+       "glide" startup step). Without them Glide has no loader for a DecryptableUri, a blurhash, a
+       badge or an APNG: a sticker, a thumbnail or an avatar that comes out of the store as
+       ciphertext never draws, and the request fails where nobody sees it. Assigned here, before any
+       screen can ask for an image; a failure is logged and traced rather than taking the app down. */
+    try {
+      org.thoughtcrime.securesms.mms.SignalGlideModule.registerGlideComponents =
+        org.thoughtcrime.securesms.glide.SignalGlideComponents()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the image loader components were not registered", t)
+      try { Trace.fail("glide.components", t) } catch (ignored: Throwable) {}
+    }
+
+    try {
+      if (!AppDependencies.isInitialized) {
+        AppDependencies.init(this, ApplicationDependencyProvider(this))
+      }
+    } catch (t: Throwable) {
+      /* the ported layers are not what the app is for; the health page has to open regardless -
+         and the reason is kept, because a store that did not start is why the chat cannot open */
+      Log.e(TAG, "their dependency graph did not start", t)
+      initFailure = describe(t)
+    }
+
+    /* the database and the store, in their order, off this thread: the health page opens now and
+       anything that needs the store waits for it (StoreInit.await) */
+    /* one report for the whole path, and the last run's sent on this launch. Installed before the
+       crash recorder, because a crash writes its whole cause chain through it */
+    try {
+      Trace.install(this)
+      Trace.flushPrevious(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the path report did not start", t)
+    }
+
+    /* before anything else can die: the last crash is written where the next launch reads it */
+    try {
+      Crash.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the crash recorder did not install", t)
+    }
+
+    /* a freeze is not an exception, so the crash recorder cannot see one: this writes the main
+       thread's own stack when it stops beating, under the step name "stall" */
+    try {
+      MainThreadWatch.start(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the main-thread watch did not start", t)
+    }
+
+    /* whatever the last run recorded goes to the server by itself, at most every five minutes */
+    try {
+      ErrorUpload.uploadSoon(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the error log was not sent", t)
+    }
+
+    try {
+      StoreInit.start(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the store bootstrap did not start", t)
+    }
+
+    try {
+      registerActivityLifecycleCallbacks(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the activity counter did not start", t)
+    }
+  }
+
+  override fun onActivityStarted(activity: Activity) {
+    started++
+  }
+
+  override fun onActivityStopped(activity: Activity) {
+    if (started > 0) started--
+
+    /* the whole app is away: the PIN gate is locked again, so the next open asks for the PIN
+       before anything of the conversation is in front of him */
+    if (started == 0) {
+      try {
+        PinActivity.appWentAway()
+      } catch (t: Throwable) {
+        Log.w(TAG, "the PIN gate was not told the app went away", t)
+      }
+    }
+
+    /* the whole app went away with the conversation in front: it closes, and the health page is
+       what is there when he comes back. The PIN sits in front of the chat again because the page
+       gates every entry into it. */
+    if (started == 0 && activity is ConversationHostActivity && !activity.isFinishing) {
+      try {
+        activity.finish()
+      } catch (t: Throwable) {
+        Log.w(TAG, "the conversation did not close with the app", t)
+      }
+    }
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+
+  override fun onActivityResumed(activity: Activity) {}
+
+  override fun onActivityPaused(activity: Activity) {}
+
+  override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+
+  override fun onActivityDestroyed(activity: Activity) {}
+}
+

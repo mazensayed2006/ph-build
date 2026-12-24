@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the transfer states of an outgoing file. Nothing here names another app. -->
+    <string name="attach_failed">Send failed</string>
+    <string name="attach_too_big">File is over 24 MB</string>
+    <string name="attach_no_key">Waiting for the other phone key - the file was not sent</string>
+    <string name="attach_offline">No connection</string>
+    <string name="attach_unauthorized">Session expired, sign in again</string>
+    <string name="attach_store">Could not write the file on this phone</string>
+    <string name="attach_empty">The file is empty</string>
+    <string name="attach_downloading">Downloading</string>
+    <string name="attach_retry">Retry</string>
+    <string name="attach_cancel">Cancel</string>
+</resources>
