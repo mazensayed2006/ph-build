@@ -141,6 +141,10 @@ android {
         release {
             minifyEnabled false
             shrinkResources false
+            /* the keep rules are named here, not when shrinking is switched on: a rule file the release
+               build type does not name changes nothing, and that is how a class that only appears in a
+               layout gets deleted the day minifyEnabled becomes true. See proguard-rules.pro. */
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
