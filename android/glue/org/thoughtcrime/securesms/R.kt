@@ -3076,10 +3076,6 @@ object R {
         @JvmField
         val edit_reactions_reset_emoji = com.devicehealth.app.R.id.edit_reactions_reset_emoji
         @JvmField
-        val edit_text = com.devicehealth.app.R.id.edit_text
-        @JvmField
-        val edit_text_wrapper = com.devicehealth.app.R.id.edit_text_wrapper
-        @JvmField
         val edittext_bold = com.devicehealth.app.R.id.edittext_bold
         @JvmField
         val edittext_clear_formatting = com.devicehealth.app.R.id.edittext_clear_formatting
@@ -4224,10 +4220,6 @@ object R {
         @JvmField
         val story_info_view_sent_label = com.devicehealth.app.R.id.story_info_view_sent_label
         @JvmField
-        val story_name = com.devicehealth.app.R.id.story_name
-        @JvmField
-        val story_name_wrapper = com.devicehealth.app.R.id.story_name_wrapper
-        @JvmField
         val story_privacy_settings = com.devicehealth.app.R.id.story_privacy_settings
         @JvmField
         val story_reacted_label = com.devicehealth.app.R.id.story_reacted_label
@@ -4509,8 +4501,6 @@ object R {
         val mentions_picker_recipient_list_item = com.devicehealth.app.R.layout.mentions_picker_recipient_list_item
         @JvmField
         val message_details_header = com.devicehealth.app.R.layout.message_details_header
-        @JvmField
-        val message_details_recipient = com.devicehealth.app.R.layout.message_details_recipient
         @JvmField
         val message_details_recipient_header = com.devicehealth.app.R.layout.message_details_recipient_header
         @JvmField
@@ -5043,10 +5033,6 @@ object R {
         val sticker_suggestion_list_item = com.devicehealth.app.R.layout.sticker_suggestion_list_item
         @JvmField
         val sticker_view = com.devicehealth.app.R.layout.sticker_view
-        @JvmField
-        val stories_create_story_name_field_item = com.devicehealth.app.R.layout.stories_create_story_name_field_item
-        @JvmField
-        val stories_edit_story_name_fragment = com.devicehealth.app.R.layout.stories_edit_story_name_fragment
         @JvmField
         val stories_private_story_add_viewer_item = com.devicehealth.app.R.layout.stories_private_story_add_viewer_item
         @JvmField
