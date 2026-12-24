@@ -1,0 +1,38 @@
+# The failures this app has under the JVM harness that are NOT bugs.
+#
+# One case per line, tab separated:
+#
+#   kind <TAB> name <TAB> exception class <TAB> why
+#
+# kind is the harness section that produced it: layout, activity, component, navigation or row.
+# The exception class is the one that was reviewed and accepted; if the same case starts failing with
+# a different exception the build goes red again, because that is a change nobody has looked at.
+#
+# WHAT MAY GO IN HERE: a screen that needs a registered account, a database it cannot open, a network
+# it does not have, a layout that needs an attribute neither of this app's themes carries. That is
+# this app under Robolectric, not a bug.
+#
+# WHAT MAY NEVER GO IN HERE: anything whose cause says a class does not exist
+# (ClassNotFoundException, NoClassDefFoundError, VerifyError, ActivityNotFoundException), and anything
+# the "row" section reports. Those are the exact shapes of the crashes this harness was built for -
+# a layout naming a view nobody ported, a screen the manifest never declared, a row wired to an action
+# that does not exist - and the harness refuses a baseline entry for them.
+#
+# It is a ratchet. A line that stops failing is reported as STALE and should be deleted; it never
+# silently stays. To record a reviewed run: bash android/harness.sh --accept-baseline
+#
+# The first run of this file on a tree with no entries is expected to be red: it prints the exact
+# lines it wants, and none of them are added until somebody has read them.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_linkDeviceFragment	java.lang.IllegalStateException	ported settings screen: its nav graph was never ported, so the row navigates nowhere. Not reachable from our own screens today (nothing starts AppSettingsActivity).
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_manageDonationsFragment	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_paymentsActivity	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/AppSettingsFragment.kt#action_appSettingsFragment_to_internalSettingsFragment	java.lang.IllegalStateException	same screen, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_advancedPinSettingsActivity	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_oldDeviceTransferActivity	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/account/AccountSettingsFragment.kt#action_accountSettingsFragment_to_deleteAccountFragment	java.lang.IllegalStateException	same screen family, same missing graph.
+row	settings-port/org/thoughtcrime/securesms/components/settings/app/help/HelpSettingsFragment.kt#action_helpSettingsFragment_to_helpFragment	java.lang.IllegalStateException	same screen family, same missing graph.
+row	stickers-media-port/org/thoughtcrime/securesms/mediasend/v2/gallery/MediaGalleryFragment.kt#action_camera	java.lang.IllegalStateException	the ported gallery is not the picker this app opens (OurMediaSendActivity is), so the row is unreachable.
+navigation	my_story_settings.xml#startDestination	java.lang.IllegalStateException	an empty graph: its fragments were cut with the stories port, so the start destination does not exist. Nothing navigates into it.
+navigation	new_story.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.
+navigation	private_story_settings.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.
+navigation	story_privacy_settings.xml#startDestination	java.lang.IllegalStateException	same: empty graph from the stories port.

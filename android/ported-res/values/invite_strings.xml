@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The invite sheet's words, in this app's voice. Nothing here names their product. -->
+<resources>
+    <string name="Invite__invite_to_signal">Invite to Device Health</string>
+    <string name="Invite__no_app_to_share_to">There is no app on this device to share with.</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: native chat appearance. -->
+    <string name="native_cc_title">Chat color</string>
+    <string name="native_cc_back">Back</string>
+    <string name="native_cc_sample_first">Hey, did you get there?</string>
+    <string name="native_cc_sample_second">I made it!</string>
+    <string name="native_cc_sample_third">See you tomorrow.</string>
+    <string name="native_cc_sample_fourth">See you tomorrow!</string>
+    <string name="native_cc_custom">Custom color</string>
+    <string name="native_cc_auto">Auto</string>
+    <string name="native_cc_single">Single color</string>
+    <string name="native_cc_gradient">Gradient</string>
+    <string name="native_cc_hue">Hue</string>
+    <string name="native_cc_sat">Saturation</string>
+    <string name="native_cc_hue_2">Second color hue</string>
+    <string name="native_cc_sat_2">Second color saturation</string>
+    <string name="native_cc_angle">Gradient angle</string>
+    <string name="native_cc_save">Save</string>
+    <string name="native_cc_selected">%1$s, selected</string>
+    <string-array name="native_cc_swatches">
+        <item>Auto</item>
+        <item>Ultramarine</item>
+        <item>Crimson</item>
+        <item>Vermilion</item>
+        <item>Burlap</item>
+        <item>Forest</item>
+        <item>Wintergreen</item>
+        <item>Teal</item>
+        <item>Blue</item>
+        <item>Indigo</item>
+        <item>Violet</item>
+        <item>Plum</item>
+        <item>Taupe</item>
+        <item>Steel</item>
+        <item>Ember</item>
+        <item>Midnight</item>
+        <item>Infrared</item>
+        <item>Lagoon</item>
+        <item>Fluorescent</item>
+        <item>Basil</item>
+        <item>Sublime</item>
+        <item>Sea</item>
+        <item>Tangerine</item>
+        <item>Custom color</item>
+    </string-array>
+</resources>

@@ -1,0 +1,3328 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their resources, copied verbatim from Signal-Android v8.39.5 for the conversation
+     item: every entry below is referenced by their conversation_item_* layouts, by
+     ConversationItem and the components it inflates, or by another entry here. -->
+<resources>
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="AudioView">
+        <attr name="foregroundTintColor" format="color" />
+        <attr name="backgroundTintColor" format="color" />
+        <attr name="waveformThumbTint" format="color" />
+        <attr name="waveformPlayedBarsColor" format="color" />
+        <attr name="waveformUnplayedBarsColor" format="color" />
+        <attr name="audioView_showSeekBar" format="boolean" />
+        <attr name="progressAndPlayTint" format="color" />
+        <attr name="autoRewind" format="boolean" />
+        <attr name="audioView_mode" format="enum">
+            <enum name="normal" value="0" />
+            <enum name="small" value="1" />
+            <enum name="draft" value="2" />
+        </attr>
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="AvatarImageView">
+        <attr name="inverted" format="boolean" />
+        <attr name="fallbackImageSize" format="enum">
+            <enum name="large" value="1" />
+            <enum name="small" value="2" />
+        </attr>
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="ConversationItemFooter">
+        <attr name="footer_text_color" format="color" />
+        <attr name="footer_icon_color" format="color" />
+        <attr name="footer_reveal_dot_color" format="color" />
+        <attr name="footer_mode" format="enum">
+            <enum name="outgoing" value="0" />
+            <enum name="incoming" value="1" />
+        </attr>
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="DocumentView">
+        <attr name="doc_titleColor" format="color" />
+        <attr name="doc_captionColor" format="color" />
+        <attr name="doc_downloadButtonTint" format="color" />
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="EmojiTextView">
+        <attr name="measureLastLine" format="boolean" />
+        <attr name="scaleEmojis" format="boolean" />
+        <attr name="emoji_maxLength" format="integer" />
+        <attr name="emoji_renderMentions" format="boolean" />
+        <attr name="emoji_forceJumbo" format="boolean" />
+        <attr name="emoji_renderSpoilers" format="boolean" />
+        <attr name="emoji_shrinkWrap" format="boolean" />
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="QuoteView">
+        <attr name="message_type" format="enum">
+            <enum name="preview" value="0" />
+            <enum name="outgoing" value="1" />
+            <enum name="incoming" value="2" />
+            <enum name="story_reply_outgoing" value="3" />
+            <enum name="story_reply_incoming" value="4" />
+            <enum name="story_reply_preview" value="5" />
+        </attr>
+        <attr name="quote_colorPrimary" format="color" />
+        <attr name="quote_colorSecondary" format="color" />
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/attrs.xml -->
+    <declare-styleable name="SharedContactView">
+        <attr name="contact_titleColor" format="color" />
+        <attr name="contact_captionColor" format="color" />
+        <attr name="contact_chevronColor" format="color" />
+        <attr name="contact_footerIconColor" format="color" />
+        <attr name="contact_footerAlpha" format="float" />
+        <attr name="contact_actionTextColor" format="color" />
+        <attr name="contact_actionBackgroundColor" format="color" />
+    </declare-styleable>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="audio_play_pause_sent_background_tint">@color/core_grey_02</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="audio_seek_bar_sent_played_color">@color/core_grey_60</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="audio_seek_bar_sent_unplayed_color">@color/core_grey_25</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="bottom_sheet_navigation_bar_surface">@color/signal_colorSurface</color>
+
+    <!-- demo/image-editor/src/main/res/values/colors.xml -->
+    <color name="colorAccent">#D81B60</color>
+
+    <!-- demo/image-editor/src/main/res/values/colors.xml -->
+    <color name="colorPrimaryDark">#00574B</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_blue">#336ba3</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_blue_shade">#285480</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_blue_tint">#adc8e1</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_burlap">#746c53</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_burlap_shade">#58513c</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_burlap_tint">#c4b997</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_crimson">#cc163d</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_crimson_shade">#8a0f29</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_crimson_tint">#eda6ae</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_forest">#3b7845</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_forest_shade">#2b5934</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_forest_tint">#8fcc9a</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_group">@color/core_ultramarine</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_group_shade">#1851b4</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_group_tint">#b0c8f9</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_indigo">#5951c8</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_indigo_shade">#4840a0</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_indigo_tint">#c2c1e7</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_audio_foreground_tint_normal">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_audio_foreground_tint_wallpaper">@color/signal_colorNeutralInverse</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_audio_play_pause_background_tint_normal">@color/signal_colorTransparent5</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_audio_play_pause_background_tint_wallpaper">@color/signal_colorTransparentInverse2</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_view_once_circle">@color/transparent_white_80</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_view_once_circle_wallpaper">@color/core_grey_05</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_view_once_opened">@color/core_grey_50</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_incoming_view_once_unopened">@color/core_grey_90</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_outgoing_audio_foreground_tint">@color/signal_colorNeutral</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_quote_text_color">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_quote_text_color_sent">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_recv_bubble_color_normal">@color/signal_colorSurfaceVariant</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_recv_bubble_color_wallpaper">@color/signal_colorNeutral</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_recv_icon_color">@color/core_grey_60</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_text_primary_color">@color/core_white</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_text_secondary_color">@color/transparent_white_80</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_view_once_circle">@color/transparent_white_20</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_view_once_circle_wallpaper">@color/transparent_white_20</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_view_once_opened">@color/transparent_white_90</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_sent_view_once_unopened">@color/core_white</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_item_update_text_color">@color/signal_colorOnSurfaceVariant</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_mention_background_color">@color/core_grey_20</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_navigation_wallpaper">#80FFFFFF</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_outgoing_body_color">@color/signal_colorNeutral</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="conversation_outgoing_footer_color">@color/signal_colorNeutralVariant</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_plumb">#a23474</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_plumb_shade">#881b5b</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_plumb_tint">#dcb2ca</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_steel">#6b6b78</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_steel_shade">#5a5a63</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_steel_tint">#bebec6</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_taupe">#895d66</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_taupe_shade">#6a4e54</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_taupe_tint">#cfb5bb</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_teal">#067589</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_teal_shade">#055968</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_teal_tint">#a5cad5</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_ultramarine">@color/core_ultramarine</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_ultramarine_shade">#1851b4</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_ultramarine_tint">#b0c8f9</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_vermillion">#c73800</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_vermillion_shade">#872600</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_vermillion_tint">#eba78e</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_violet">#862caf</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_violet_shade">#6b248a</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_violet_tint">#cdaddc</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_wintergreen">#1c8260</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_wintergreen_shade">#36544a</color>
+
+    <!-- app/src/main/res/values/conversation_colors.xml -->
+    <color name="conversation_wintergreen_tint">#9bcfbd</color>
+
+    <!-- app/src/main/res/values/material_colors.xml -->
+    <color name="grey_500">#9E9E9E</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="media_preview_bar_background">#90010101</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="notification_background_ultramarine">#3B45FD</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="pulse_incoming_message">@color/transparent_black_10</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="pulse_outgoing_message">@color/transparent_black_25</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_missing_icon_color">@color/core_grey_60</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_background_incoming_normal">@color/signal_colorTransparent3</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_background_incoming_wallpaper">@color/signal_colorTransparentInverse2</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_background_outgoing_normal">@color/signal_colorTransparent4</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_background_outgoing_wallpaper">@color/signal_neutralSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_bar_incoming_normal">@color/signal_colorOnCustom</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_bar_incoming_wallpaper">@color/signal_colorTransparentInverse2</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_bar_outgoing_normal">@color/signal_colorOnCustom</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_bar_outgoing_wallpaper">@color/signal_colorOnCustom</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_foreground_incoming_normal">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_foreground_incoming_wallpaper">@color/signal_colorNeutralInverse</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_foreground_outgoing_normal">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_foreground_outgoing_wallpaper">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_label_background_incoming_normal">@color/signal_colorOnSurface_8</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_label_background_incoming_wallpaper">@color/signal_colorOnSurface_8</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_label_background_outgoing_normal">@color/transparent_white_36</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="quote_view_label_background_outgoing_wallpaper">@color/transparent_white_36</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="react_with_any_background">@color/signal_colorSurface1</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="reactions_pill_selected_text_color">@color/core_grey_75</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="reactions_screen_dark_shade_color">#6670747D</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="reactions_screen_light_shade_color">@color/transparent_white_20</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="recv_gift_button_tint">@color/transparent_white_80</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="release_notes_background">#FFF3F3F7</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="release_notes_background_pattern">#FFE3E4E9</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="release_notes_bubble">#FF9294BC</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="release_notes_bubble_text">#FFFFFFFF</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="release_notes_cta_background">#FFD0D1E9</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="sent_gift_button_tint">@color/transparent_white_70</color>
+
+    <!-- app/src/main/res/values/set_up_username_banner_colors.xml -->
+    <color name="set_up_username_banner_background">#FFE5E8F8</color>
+
+    <!-- app/src/main/res/values/set_up_username_banner_colors.xml -->
+    <color name="set_up_username_banner_button_background">#FFC2C8EE</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="shared_contact_item_button_color">@color/core_grey_02</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_background_dialog">@color/signal_colorSurface2</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_background_primary">@color/signal_colorBackground</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_background_secondary">@color/signal_colorSurface1</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_icon_tint_secondary">@color/signal_colorOnSurfaceVariant</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_inverse_transparent">@color/transparent_black</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_hint">@color/core_grey_45</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_primary">@color/signal_colorOnSurface</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_primary_disabled">@color/core_grey_25</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="signal_text_toolbar_title">@color/signal_colorBackground</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="sticky_header_foreground_wallpaper">@color/signal_colorNeutralVariantInverse</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="touch_highlight">#400099cc</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent">#00FFFFFF</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black">#00000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_05">#0D000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_08">#14000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_10">#18000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_15">#26000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_20">#33000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_25">#40000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_black_80">#CC000000</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_10">#18ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_15">#26ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_20">#33ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_40">#66ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_60">#99ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_70">#b2ffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_80">#ccffffff</color>
+
+    <!-- app/src/main/res/values/colors.xml -->
+    <color name="transparent_white_90">#e6ffffff</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="voice_note_player_view_background">@color/signal_colorSurface1</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="wallpaper_bubble_color">@color/signal_colorTransparent4</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="wallpaper_compose_background">@color/signal_colorTransparent4</color>
+
+    <!-- app/src/main/res/values/light_colors.xml -->
+    <color name="wallpaper_preview_background">@color/transparent_white_30</color>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="contact_selection_actions_tap_area">10dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_bottom_padding">2dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_compose_height">44dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_group_left_gutter">52dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_individual_left_gutter">16dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_individual_received_left_gutter">8dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_individual_right_gutter">16dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_item_avatar_size">28dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_item_date_text_size">12sp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_item_reply_size">38dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_vertical_message_spacing_collapse">1dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="conversation_vertical_message_spacing_default">8dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="default_custom_keyboard_size">260dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="dsl_settings_gutter">16dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_default_dimens">210dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_edit_button_size">24dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_gif_width">240dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_max_height">320dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_max_height_condensed">150dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_max_width">240dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_min_height">100dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_min_width_solo">150dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_min_width_with_content">240dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_remove_button_size">24dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="media_bubble_sticker_dimens">175dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_audio_width">212dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_bottom_padding">7dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_collapsed_bottom_padding">7dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_collapsed_footer_padding">6dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_default_footer_bottom_margin">-4dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_delivery_status_width">20dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_edge_margin">32dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_horizontal_padding">12dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_revealable_padding">12dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_text_only_top_margin">4dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_top_image_margin">4dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_top_padding">7dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_bubble_top_padding_audio">12dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_corner_collapse_radius">4dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="message_corner_radius">18dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="min_custom_keyboard_size">110dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="min_custom_keyboard_top_margin_landscape_bubble">56dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="min_custom_keyboard_top_margin_portrait">170dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="min_keyboard_size">60dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="progress_dialog_size">120dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_corner_radius_bottom">4dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_corner_radius_large">10dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_corner_radius_preview">18dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_story_emoji_margin">24dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_story_thumb_height">64dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_story_thumb_width">40dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="quote_thumb_size">60dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="react_with_any_emoji_bottom_sheet_dialog_fragment_min_height">340dp</dimen>
+
+    <!-- app/src/main/res/values/registration_dimens.xml -->
+    <dimen name="registration_body_text">12sp</dimen>
+
+    <!-- app/src/main/res/values/registration_dimens.xml -->
+    <dimen name="registration_headline_text">18sp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="shared_contact_action_button_spacing">12dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="shared_contact_action_button_stacked_spacing">8dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="shared_contact_bubble_min_width">240dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="signal_m3_toolbar_height">64dp</dimen>
+
+    <!-- app/src/main/res/values/dimens.xml -->
+    <dimen name="thumbnail_default_radius">4dp</dimen>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__add_a_profile_photo">Add a profile photo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__add_photo">Add photo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__choose_a_look_and_color">Choose a look and color or customize your initials.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">Device Health needs permission to show your photos and videos</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_allow_access">Allow Access</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_contact">Contact</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_file">File</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_gallery">Gallery</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_go_to_settings">Go to Settings</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_location">Location</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_manage">Manage</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_no_photos_found">No photos found, select photos and videos to appear here or change permissions</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_payment">Payment</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_poll">Poll</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentKeyboard_select_more_photos">Select more photos</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager__cancel">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager__not_activated_payments">%1$s hasn\'t activated Payments </string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager__request_to_activate_payments">Do you want to send them a request to activate Payments?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager__send_request">Send request</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_cant_open_media_selection">Can\'t find an app to select media.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_allow_storage">Allow access to storage</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_needs_storage_access">Device Health needs access to show your photos and videos.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">Device Health requires Contacts permission in order to attach contact information, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Contacts\".</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">Device Health requires Location permission in order to attach a location, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Location\".</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">Device Health requires the Storage permission in order to attach photos, videos, or audio, but it has been permanently denied. Please continue to the app settings menu, select \"Permissions\", and enable \"Storage\".</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentManager_signal_to_show_photos">To show photos and videos:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentUploadJob_compressing_video_start">Compressing video…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AttachmentUploadJob_uploading_media">Uploading media…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="AudioView_duration" translatable="false">%1$d:%2$02d</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackgroundMessageRetriever_checking_for_messages">Checking for messages…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupAlertBottomSheet__learn_more">Learn more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMediaUpsell__body">Paid Device Health Secure Backup plans keep all your media, up to 100GB.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMediaUpsell__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMediaUpsell__title">Back up all your media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMediaUpsell__upgrade">Upgrade</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMessagesUpsell__body">Turn on Device Health Secure Backups to preserve your messages and media.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMessagesUpsell__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMessagesUpsell__title">Never lose a message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupMessagesUpsell__turn_on">Turn on</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupProgressService_title">Restoring backup…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupProgressService_title_downloading">Downloading backup data…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__allow">Allow</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__allow_the_alarms_permission_to_improve_automatic_daily_backups">Allow the \"alarms\" permission to improve automatic daily backups.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__improve_backup_reliability">Improve backup scheduling</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStatus__restoring_media">Restoring media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStatus__status_size_of_size">%1$s of %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStorageUpsell__body">Paid secure backup plans can save storage space by offloading media.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStorageUpsell__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStorageUpsell__title">Save space with paid backups</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStorageUpsell__turn_on">Turn on</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupStorageUpsell__upgrade">Upgrade</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__body">Paid Device Health Secure Backup plans save all media you send and receive, up to a maximum of 100GB. Never lose a photo or video when you get a new phone or reinstall Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__full_text_media_backup">Full text + media backup</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__no_thanks">No thanks</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__price_per_month">%s/month</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__save_on_device_storage">Save on-device storage</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__storage_100gb">100GB storage</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__subscribe_for">Subscribe for %s/month</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__text_and_all_media">Text + all your media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__thanks_for_supporting">Thanks for supporting Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUpsellBottomSheet__title">Upgrade to back up all media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUtil_never">Never</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BackupUtil_unknown">Unknown</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BadDecryptLearnMoreDialog_couldnt_be_delivered_group">A message, sticker, reaction, or read receipt couldn\'t be delivered to you from %s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BadDecryptLearnMoreDialog_couldnt_be_delivered_individual">A message, sticker, reaction, or read receipt couldn\'t be delivered to you from %s. They may have tried sending it to you directly, or in a group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_block">Block</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_block_and_leave">Block and Leave</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_block_and_leave_s">Block and leave %1$s?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">Block getting Device Health updates and news.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_block_s">Block %1$s?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_blocked_people_wont_be_able_to_call_you_or_send_you_messages">Blocked people won\'t be able to call you or send you messages.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_blocked_people_wont_be_able_to_send_you_messages">Blocked people won\'t be able to send you messages.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_group_members_will_be_able_to_add_you">Group members will be able to add you to this group again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_group_members_wont_be_able_to_add_you">Group members won\'t be able to add you to this group again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam">Report spam</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_and_block">Report and block</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_description">Device Health will be notified that this person may be sending spam. Device Health can’t see the content of any chats.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_group_named_adder">Device Health will be notified that %1$s, who invited you to this group, may be sending spam. Device Health can’t see the content of any chats.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">Device Health will be notified that the person who invited you to this group may be sending spam. Device Health can’t see the content of any chats.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_title">Report spam?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">Resume getting Device Health updates and news.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_unblock_s">Unblock %1$s?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_be_able_to_call_and_message_each_other">You will be able to message and call each other and your name and photo will be shared with them.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_be_able_to_message_each_other">You will be able to message each other.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates">You will no longer receive messages or updates from this group, and members won\'t be able to add you to this group again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BubbleOptOutTooltip__description">Bubbles are an Android feature that you can turn off for Device Health chats.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BubbleOptOutTooltip__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="BubbleOptOutTooltip__turn_off">Turn off</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallLogFragment__cant_start_call_no_longer_a_member">You\'re no longer a member of this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_group_call">Incoming Device Health group call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_video_call">Incoming Device Health video call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_voice_call">Incoming Device Health voice call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_group_call">Ongoing Device Health group call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_video_call">Ongoing Device Health video call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_voice_call">Ongoing Device Health voice call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__open_signal">Open Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">The other person can\'t hear you until you open Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallNotificationBuilder_connecting">Connecting…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallParticipant__s_on_another_device">%1$s (on another device)</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallParticipant__you">You</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallParticipant__you_on_another_device">You (on another device)</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CallScreenTopBar__go_back">Go back</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_no_thanks">No thanks</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_turn_off">Turn off</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_turn_off_censorship_circumvention">Turn off censorship circumvention?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">You can now connect to the Device Health service directly for a better experience.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ChatStickerConfirmation__reply_to_s">Reply to %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ChatStickerConfirmation__reply_to_yourself">Reply to yourself</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ChooseNewAdminActivity_you_left">You left \"%1$s.\"</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions__dont_transfer">Don\'t transfer</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions__transfer_dialog_message">To transfer this account to a new device, tap \"Continue\" and scan the QR code again with the Device Health camera. Make sure you only scan QR codes that come directly from Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions__transfer_dialog_title">Transfer account to new device?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions__you_are_already_in_a_call">You are already in a call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_a_cellular_call_is_already_in_progress">A cellular call is already in progress.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_call">Call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_cancel">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_cant_join_call">Can\'t join call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_carrier_charges_may_apply">Carrier charges may apply. The number you are calling is not registered with Device Health. This call will be placed through your mobile carrier, not over the internet.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_insecure_call">Insecure call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_invalid_link">Invalid link</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_no_browser_found">No web browser found.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_send_email">Send email</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_start_voice_call">Start voice call?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_this_call_link_is_no_longer_valid">This call link is no longer valid.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CommunicationActions_this_is_not_a_valid_call_link">This is not a valid call link. Make sure the entire link is intact and correct before attempting to join.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_body">Restarting your device may help solve the message delivery issue. If this problem continues, contact Device Health support.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_dismiss_button">Got it</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_title">You may not be receiving messages</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ContactSelectionListFragment_error_retrieving_contacts_check_your_network_connection">Error retrieving contacts, check your network connection</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ContactsDatabase_message_s">Message %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ContactsDatabase_signal_call_s">Device Health Voice Call %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ContactsDatabase_signal_video_call_s">Device Health Video Call %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">To start a call, allow Device Health access to your microphone.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity__to_start_call">To start a call:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_added_to_home_screen">Added to home screen</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_allow_access_microphone">Allow access to your microphone</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_calls_not_supported">Calls not supported</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_cancel">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_cant_start_group_call">Can\'t start group call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_delete">Delete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_delete_and_leave">Delete and leave</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_delete_and_leave_group">Delete and leave group?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_delete_conversation">Delete chat?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_error_sending_media">Error sending media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_full">Full</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_invalid_recipient">Invalid recipient!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_join">Join</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_message_is_empty_exclamation">Message is empty!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_no_results">No results</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_only_admins_of_this_group_can_start_a_call">Only admins of this group can start a call.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_search_position">%1$d of %2$d</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_send_message_content_description">Send message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">Device Health needs microphone access to start a call.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">Device Health needs microphone access to record a voice message.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">Device Health requires the Microphone permission in order to send audio messages, but it has been permanently denied. Please continue to app settings, select \"Permissions\", and enable \"Microphone\".</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_signal_to_send_audio_messages">To send voice messages:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_there_is_no_app_available_to_handle_this_link_on_your_device">There is no app available to handle this link on your device.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_this_conversation_will_be_deleted_from_all_of_your_devices">This chat will be deleted from all of your devices.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_this_device_does_not_appear_to_support_dial_actions">This device does not appear to support dial actions.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">To send voice messages, allow Device Health access to your microphone.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationActivity_you_will_leave_this_group_and_it_will_be_deleted_from_all_of_your_devices">You will leave this group, and it will be deleted from all your devices.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__block_request">Block request?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__block_request_button">Block request</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__blocked">Blocked</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__cancel">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__content_description_back_button">Navigate back.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__content_description_launch_signal_button">Open Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__deleted_for_me">Deleted for me</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__keep_pinned">Keep pinned for…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__no_longer_verified">No longer verified</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__press_and_hold_a_sticker_to_add_to_favorites">Press and hold a sticker to add to Favorites</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__replace">Replace</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__replace_body">Pinning message will replace the oldest one</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__replace_title">Replace oldest pin?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment__s_will_not_be_able_to_join_or_request_to_join_this_group_via_the_group_link">%1$s will not be able to join or request to join this group via the group link. They can still be added to the group manually.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_failed_title">Can\'t download media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_not_found">This media is no longer available on your phone and can\'t be downloaded.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_timeout">Check this device and your phone\'s internet connection. Open Device Health on your phone, then try downloading again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_block">Block</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_cannot_record_voice_message_during_call">Cannot record voice message during call.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_contact_us">Contact us</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_delete">Delete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_delete_for_everyone">Delete for everyone</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_delete_for_everyone_title">Delete for everyone?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_delete_for_me">Delete for me</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_deleting">Deleting</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_deleting_messages">Deleting messages…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_failed_to_open_message">Failed to open message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_group_names">Group names</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_photo_failed">Photo failed to download. Try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_profile_names">Profile names</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_quoted_message_and_group_not_found">Original message and group not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_quoted_message_no_longer_available">Original message no longer available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_quoted_message_not_found">Original message not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_reply_directly_not_supported">This person is on a version of Device Health that does not support direct replies</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_report_spam">Report spam</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_reported_as_spam">Reported as spam</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_reported_as_spam_and_blocked">Reported as spam and blocked</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_reported_spam">Reported spam</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_reported_spam_message">Device Health has been notified that this person may be sending spam. Device Health can’t see the content of any chats.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation">This message will be deleted for everyone in the chat. They will be able to see that you deleted a message.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_verify">Verify</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_view_once_media_is_deleted_after_sending">View-once media is deleted after sending</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_you_accepted_a_message_request_from_s">You accepted a message request from %1$s. If this was a mistake, you can choose an action below.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_you_already_viewed_this_message">You already viewed this message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_you_can_swipe_to_the_left_reply">You can swipe to the left on any message to quickly reply</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_you_can_swipe_to_the_right_reply">You can swipe to the right on any message to quickly reply</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_your_safety_number_with_s_changed">Your safety number with %s changed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">Your safety number with %s changed, likely because they reinstalled Device Health or changed devices. Tap Verify to confirm the new safety number. This is optional.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem__join_call">Join call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem__reacted_to_a_story">Reacted to a story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem__reacted_to_your_story">Reacted to your story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem__view_pack">View pack</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem__you_reacted_to_s_story">You reacted to %1$s\'s story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_admin_s_deleted_this_message">Admin %1$s deleted this message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_image_s_will_need_to_send_it_again">Can\'t download image. %1$s will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_image_you_will_need_to_send_it_again">Can\'t download image. You will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_message_s_will_need_to_send_it_again">Can\'t download message. %1$s will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_message_you_will_need_to_send_it_again">Can\'t download message. You will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_video_s_will_need_to_send_it_again">Can\'t download video. %1$s will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_cant_download_video_you_will_need_to_send_it_again">Can\'t download video. You will need to send it again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_copied_text">Copied %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_download_more">&#160; Download More</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_edited_absolute_timestamp_footer">Edited\u2000%1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_edited_now_timestamp_footer">Edited\u2000Now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_edited_relative_timestamp_footer">Edited\u2000%1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_error_delete_failed">Delete failed, tap for details</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_error_network_not_delivered">Send failed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_error_not_sent_tap_for_details">Not sent, tap for details</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_error_partially_not_deleted">Partially deleted, tap for details</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_error_partially_not_delivered">Partially sent, tap for details</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_from_s">from %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_pending">&#160; Pending</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_read_more">&#160; Read More</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_s_deleted_this_message">%1$s deleted this message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_send_paused">Send paused</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_this_message_was_deleted">This message was deleted</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_to_s">to %s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_unable_to_open_media">Can\'t find an app able to open this media.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationItem_you_deleted_this_message">You deleted this message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationListTabs__calls">Calls</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationListTabs__chats">Chats</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationListTabs__stories">Stories</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationTitleView_verified">Verified</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ConversationTitleView_you">You</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CreateGroupActivity__accessibility_next">Next</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CreateGroupActivity__select_members">Select members</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="CreateGroupActivity__skip">Skip</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_just_now">Now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_minutes_ago">%dm</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_schedule_at">%1$s at %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_today">Today</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_tomorrow">Tomorrow</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_tonight">Tonight</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DateUtils_yesterday">Yesterday</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">Device Health Android Debug Log Submission</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DefaultBanner__cancel">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceListItem_today">Today</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceProvisioningActivity_continue">Continue</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__continue">Continue</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">Disable battery optimizations for Device Health to ensure that message notifications will not be delayed. Tap “Continue” to see device-specific instructions.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__no_thanks">No thanks</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__notifications_may_be_delayed">Notifications may be delayed due to battery optimizations</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DocumentView_document_file">Document file</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DocumentView_unnamed_file">Unnamed file</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__double_tap_edit_title">Double tap to edit</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__got_it">Got it</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__quickly_tap_twice">Quickly tap twice on your messages to edit them. You can edit your messages up to 24hrs after they’ve been sent.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EditMessageHistoryDialog_title">Edit history</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__call_notifications_enabled">Call notifications enabled.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__enable_background_activity">Enable background activity</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__enable_call_notifications">Enable call notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__settings">Settings</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings">To receive call notifications, tap Settings and enable background activity in \"Battery\" settings.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications">To receive call notifications, tap Settings and turn on notifications and make sure Sound and Pop-up are enabled.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications">To receive call notifications, tap Settings and turn on \"Show notifications.\"</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredBuildReminder_update_now">Update now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__make_a_monthly_donation">Make a monthly donation</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__to_continue">To continue supporting technology that is built for you, please consider becoming a monthly Sustainer.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__your_badge_has_expired">Your badge has expired</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__your_badge_has_expired_and_is">Your badge has expired, and is no longer visible to others on your profile.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="FcmFetchManager__you_may_have_messages">You may have new messages</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__donation_on_behalf_of_s">Donation on behalf of %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__redeem">Redeem</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__redeemed">Redeemed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__redeeming">Redeeming…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__s_donated_to_signal_on">%1$s donated to Device Health on your behalf</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiftMessageView__view">View</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Gifts__expired">Expired</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GiphyActivity_error_while_retrieving_full_resolution_gif">Error while retrieving full resolution GIF</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_step2">2. %1$s Allow full screen notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_subtitle">To receive call notifications from your contacts and groups:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_title">Turn on full screen notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_body">Never miss a call from your contacts and groups.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_title">Turn on full screen notifications?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_turn_on">Turn on</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupCallSafetyNumberChangeNotification__someone_has_joined_this_call_with_a_safety_number_that_has_changed">Someone has joined this call with a safety number that has changed.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupDescriptionDialog__group_description">Group description</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group">Failed to update the group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group_due_to_a_network_error_please_retry_later">Failed to update the group due to a network error, please retry later</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group_please_retry_later">Failed to update the group please retry later</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__not_announcement_capable">Someone you added does not support announcement groups and needs to update Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__not_capable">Someone you added does not support new groups and needs to update Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__the_group_was_terminated">The group ended.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__you_dont_have_the_rights_to_do_this">You don\'t have the rights to do this</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupErrors__youre_not_a_member_of_the_group">You\'re not a member of the group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_encountered_a_network_error">Encountered a network error.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_unable_to_enable_group_link_please_try_again_later">Unable to enable group link. Please try again later</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_are_not_currently_a_member_of_the_group">You are not currently a member of the group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_dont_have_the_right_to_enable_group_link">You don\'t have the right to enable the group link. Please ask an admin.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_admin_approval_needed">An admin of this group must approve your request before you can join this group. When you request to join, your name and photo will be shared with its members.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_cant_join_group">Can\'t join group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_direct_join">Do you want to join this group and share your name and photo with its members?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_encountered_a_network_error">Encountered a network error.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_group_limit_reached">Group limit reached, unable to join group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_join">Join</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_joining_via_this_link_failed_try_joining_again_later">Joining via this link failed. Try joining again later.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_link_error">Link error</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_request_to_join">Request to join</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_has_been_ended">Unable to join this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_link_is_no_longer_valid">This group link is no longer valid.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_link_is_not_active">This group link is not active</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_unable_to_join_group_please_try_again_later">Unable to join group. Please try again later</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_you_are_already_a_member">You are already a member</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_you_cant_join_this_group_via_the_group_link_because_an_admin_removed_you">You can\'t join this group via the group link because an admin removed you. Contact an admin to be added back to the group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_group_link_is_not_valid">Group link is not valid</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">The version of Device Health you’re using does not support this group link. Update to the latest version to join this group via link.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">Update Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">Update Device Health to use group links</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupManagement_access_level_all_members">All members</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupManagement_access_level_no_one">No one</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupManagement_access_level_only_admins">Only admins</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupManagement_invite_multiple_users">These users can’t be automatically added to this group by you.\n\nThey’ve been invited to join the group, and won’t see any group messages until they accept.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupManagement_invite_single_user">“%1$s” can’t be automatically added to this group by you.\n\nThey’ve been invited to join, and won’t see any group messages until they accept.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupUtil_group_name_is_now">Group name is now \'%1$s\'.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupsV1MigrationLearnMore_you_will_need_to_accept_an_invite_to_join_this_group_again">You will need to accept an invite to join this group again, and will not receive group messages until you accept.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="GroupsV1MigrationSuggestionsReminder_no_thanks">No thanks</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="HelpFragment__could_not_upload_logs">Could not upload logs</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="HelpFragment__debug_log" translatable="false">Debug Log:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="HelpFragment__support_info">Support Info</string>
+
+    <!-- feature/app-settings/src/main/res/values/strings.xml -->
+    <string name="HelpSettingsFragment__debug_log">Debug log</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_many">Your safety numbers with %1$s, %2$s, and %3$s just changed.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_one">Your safety number with %s just changed.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_two">Your safety numbers with %1$s and %2$s just changed.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_many">Your safety numbers with %1$s, %2$s, and %3$s are no longer verified</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_one">Your safety number with %s has changed and is no longer verified</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_two">Your safety numbers with %1$s and %2$s are no longer verified</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_many">Your safety numbers with %1$s, %2$s, and %3$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_one">Your safety number with %1$s has changed and is no longer verified. This could either mean that someone is trying to intercept your communication, or that %1$s simply reinstalled Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_two">Your safety numbers with %1$s and %2$s are no longer verified. This could either mean that someone is trying to intercept your communication, or that they simply reinstalled Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InactivePrimary__body">To keep your account active, open Device Health on your primary device.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InactivePrimary__got_it">Got it</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InactivePrimary__learn_more">Learn more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InactivePrimary__title">Open Device Health on your phone</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InputPanel__discard">Discard</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InputPanel__discard_draft">Discard draft?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InputPanel__this_action_cant_be_undone">This action can\'t be undone.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="InputPanel_tap_and_hold_to_record_a_voice_message_release_to_send">Tap and hold to record a voice message, release to send</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsMegaphone__create_a_pin">Create a PIN</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsMegaphone__create_pin">Create PIN</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">PINs keep information that’s stored with Device Health encrypted.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsReminderDialog__forgot_pin">Forgot PIN?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsReminderDialog__incorrect_pin_try_again">Incorrect PIN. Try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KbsReminderDialog__to_help_you_memorize_your_pin">To help you memorize your PIN, we\'ll ask you to enter it periodically. We ask you less over time.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KeyCachingService_lock">Lock Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KeyCachingService_passphrase_cached">Device Health is unlocked</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="KeyCachingService_signal_passphrase_cached">Touch to open.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_before_you_leave_you_must_choose_at_least_one_new_admin_for_this_group">Before you leave, you must choose at least one new admin for this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_choose_admin">Choose admin</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_choose_new_admin">Choose new admin</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_leave">Leave</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_leave_group">Leave group?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LeaveGroupDialog_you_will_no_longer_be_able_to_send_or_receive_messages_in_this_group">You will no longer be able to send or receive messages in this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewRepository_sticker_pack">Sticker pack</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewRepository_sticker_pack_by_s">Sticker pack by %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">Use this link to join a Device Health Call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewView_domain_date">%1$s · %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewView_no_link_preview_available">No link preview available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkPreviewView_this_group_link_is_not_active">This group link is not active</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_dont_remind_button_label">Don\'t remind me</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_got_it_button_label">Got it</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_title">Inactive linked device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_backup_failed">Backup failed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_tap_to_manage_backups">Tap to manage backups.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_there_is_not_enough_space">There is not enough space to store your backup.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_contains_a_very_large_file">Your backup contains a very large file that cannot be backed up. Please delete it and create a new backup.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_could_not_be_verified">Your recent backup could not be created and verified. Please create a new one.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_directory_has_been_deleted_or_moved">Your backup directory has been deleted or moved.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_file_is_too_large">Your backup file is too large to store on this volume.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJob_creating_signal_backup">Creating Device Health backup…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LocalBackupJob_verifying_signal_backup">Verifying Device Health backup…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LoggedOutNotification_you_have_been_logged_out">You have been logged out of Device Health on this device.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LongMessageActivity_message_from_s">Message from %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LongMessageActivity_unable_to_find_message">Unable to find message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="LongMessageActivity_your_message">Your message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ManageGroupActivity_more">more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MediaReviewFragment__add_to_story">Add to story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MediaReviewFragment__add_to_the_group_story">Add to the group story \"%s\"</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MediaReviewFragment__send_to">Send to</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Megaphones_verify_pin">Verify PIN</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Megaphones_verify_your_signal_pin">Verify your Device Health PIN</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Megaphones_well_occasionally_ask_you_to_verify_your_pin">We\'ll occasionally ask you to verify your PIN so that you remember it.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MemberLabelsEducation__body">Use a member label to describe yourself or your role in this group. Member labels are only visible within this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MemberLabelsEducation__edit_label">Edit your label</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MemberLabelsEducation__set_label">Set a member label</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MemberLabelsEducation__title">Member labels</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageBackupsFlowFragment__a_backup_deletion_is_in_progress">A backup deletion is in progress.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageBackupsKeyVerifyScreen__backup_key">Recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageBackupsKeyVerifyScreen__incorrect_backup_key">Incorrect recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_contact_message">%1$s %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_error_delivering_message">Error delivering message.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_failed_to_deliver_message">Failed to deliver message.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_group_story_title">You to %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_message_delivery_failed">Message delivery failed.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_message_delivery_paused">Message delivery paused.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_s_in_s">%1$s in %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_story_delivery_failed">Story failed to send</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_unknown_contact_message">Contact</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageNotifier_verify_to_continue_messaging_on_signal">Verify to continue messaging on Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageQuotesBottomSheet_replies">Replies</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRecord_s_updated_group">%s updated the group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_many_groups">Member of %1$s, %2$s, and %3$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_one_group">Member of %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_two_groups">Member of %1$s and %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRetrievalService_background_connection_enabled">Background connection enabled</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MessageRetrievalService_signal">Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiShareDialogs__failed_to_send_to_some_users">Failed to send to some users</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiShareDialogs__you_can_only_share_with_up_to">You can only share with up to %1$d chats</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__faster_forwards">Faster forwards</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__forward_to">Forward to</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__forwarded_messages_are_now">Forwarded messages are now sent immediately.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__only_admins_can_send_messages_to_this_group">Only admins can send messages to this group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__share_with">Share with</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__videos_sent_to_stories_cant">Videos sent to Stories can\'t be longer than 30s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__videos_will_be_trimmed">Videos will be trimmed to 30s clips and sent as multiple Stories.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MultiselectForwardFragment__you_cant_select_more_chats">You can\'t select more than 5 chats</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MuteDialog__mute_until">Until…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="MuteDialog_mute_notifications">Mute notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__accessibility_open_top_bar_menu">Open menu</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__cant_delete_s">Can\'t delete %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__hide">Hide</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__hide_s">Hide %1$s?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__new_message">New message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__remove">Remove</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__remove_from_system_contacts_first">This person is saved in your phone\'s contacts. Remove them from your phone\'s contacts first, then try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__remove_s">Remove %1$s?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_blocked">%1$s has been blocked</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_hidden">%1$s has been hidden</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_removed">%1$s has been removed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__s_was_deleted">%1$s was deleted</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__this_person_wont_appear">This person won\'t appear in your contact list and search. If they message you in the future, you\'ll receive a message request. You can manage people you\'ve hidden in settings.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewConversationActivity__you_wont_see_this_person">You won\'t see this person when searching. You\'ll get a message request if they message you in the future.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__a_new_device_was_linked">A new device was linked to your account %1$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__ok">OK</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__view_device">View device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewLinkedDeviceNotification__you_linked_new_device">You linked a new device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__new_ways_to_connect">New ways to connect</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__people_can_now_message_you_using_your_optional_username">People can now message you using your optional username so you don\'t have to give out your phone number. Usernames aren\'t visible on your profile.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__phone_number_privacy">Phone number privacy</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__qr_codes_and_links">QR codes and links</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__set_up_your_username">Set up username</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__usernames">Usernames</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__usernames_have_a_unique_qr_code">Usernames have a unique QR code and link you can share with friends to quickly start a chat with you.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__your_phone_number_is_no_longer_shared">Your phone number is no longer shared with chats. If your number is saved to a friend\'s contacts, they will still see it.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__clear_first_name">Clear first name</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__clear_last_name">Clear last name</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__delete_nickname">Delete?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__first_name">First name</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__last_name">Last name</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__nickname">Nickname</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__nicknames_amp_notes">Nicknames &amp; notes are stored with Device Health and end-to-end encrypted. They are only visible to you.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__note">Note</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__save">Save</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NicknameActivity__this_will_permanently_delete_this_nickname_and_note">This will permanently delete any nickname and note you’ve set.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationBarManager__cancel_call">Cancel call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationBarManager__establishing_signal_call">Establishing Device Health call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationBarManager__starting_signal_call_service">Starting Device Health call service</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationBarManager__stopping_signal_call_service">Stopping Device Health call service</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_additional_message_notifications">Additional message notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_app_updates">App updates</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_background_connection">Background connection</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_backups">Backups</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_call_status">Call status</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_calls">Calls</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_channel_messages">Messages</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_contact_joined_signal">Contact joined Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_critical_app_alerts">Critical app alerts</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_failures">Failures</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_group_chats">Chats</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_internal_issues">Internal Issues</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_locked_status">Lock status</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_missing_display_name">Unknown</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_new_linked_device">New linked device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_other">Other</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_unread_reminders">Unread reminders</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannel_voice_notes">Voice Notes</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationChannels__no_activity_available_to_open_notification_channel_settings">No activity available to open notification channel settings.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationProfileSelection__on_until_s">On until %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationProfilesFragment__on">On</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Notification_an_error_occurred_and_your_backup">An error occurred and your backup could not be completed. Tap for details.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Notification_backup_failed">Backup failed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Notification_backup_storage_full">Backup storage full</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up chats and media.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationsMegaphone_never_miss_a_message">Never miss a message from your contacts and groups.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationsMegaphone_not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationsMegaphone_turn_on">Turn on</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="NotificationsMegaphone_turn_on_notifications">Turn on Notifications?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">This version of Device Health will expire today. Update to the most recent version.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PassphrasePromptActivity_enter_passphrase">Enter passphrase</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PassphrasePromptActivity_invalid_passphrase_exclamation">Invalid passphrase!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PassphrasePromptActivity_signal_android_lock_screen">Device Health Android - Lock Screen</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PassphrasePromptActivity_unlock_signal">Unlock Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PaymentMessageView_s_sent_you">%1$s sent you</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PaymentMessageView_you_sent_s">You sent %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PaymentTombstoneLearnMoreDialog_message">This details of this payment are not available because your messages were restored from a source that did not contain this payment history. This does not affect your wallet balance or the status of past payments.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PaymentTombstoneLearnMoreDialog_title">Payment details not available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PendingGroupJoinRequestsReminder_view">View</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PendingMembersActivity_invites">Invites</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PendingMembersActivity_requests">Requests</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__check_connection">Check your connection and try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__couldnt_pin">Couldn\'t pin message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__couldnt_unpin">Couldn\'t unpin message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__couldnt_unpin_all">Couldn\'t unpin messages</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__not_found">Message not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__unpin">Unpin</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__unpin_body">Messages will be unpinned for all members.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PinnedMessage__unpin_title">Unpin all messages?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1p5x">1.5x</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1x">1x</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__2x">2x</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__p5x">.5x</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PnpLaunchMegaphone_body">Introducing phone number privacy, optional usernames and links.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PnpLaunchMegaphone_dismiss">Dismiss</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PnpLaunchMegaphone_learn_more">Learn more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PnpLaunchMegaphone_title">New ways to connect</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__check_connection">Check your connection and try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__couldnt_end_poll">Couldn\'t end poll</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__end_poll">End poll</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__end_poll_body">Members of this chat will no longer be able to vote in this poll.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__end_poll_title">End poll?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__no_votes">No votes</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__poll_details">Poll details</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__poll_question">Poll: %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__poll_results">Poll results</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__poll_winner">Winner</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__question">Question</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__see_all">See all</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__unable_poll">Poll not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Poll__waiting_for_network">Waiting for network…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__be_cautious_of_accounts">Be cautious of accounts that impersonate others</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__be_cautious_of_groups">Be cautious of groups that impersonate organizations and businesses</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__dont_share_personal">Don\'t share personal information with people you don\'t know</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__group_names_on_signal">%1$s are chosen by members of the group.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__profile_names_on_signal">%s on Device Health are chosen by their account holder.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__signal_cant_verify">Device Health can\'t verify names and photos</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProfileNameBottomSheet__signal_will_never_contact">Device Health will never contact you for your registration code, PIN, or recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false"></string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title">We noticed notifications are delayed. Submit debug log?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title_connectivity_warning">You may not be receiving messages. Submit debug log?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title_crash">Device Health encountered a problem. Submit debug log?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ProxyBottomSheetFragment_successfully_connected_to_proxy">Successfully connected to proxy.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuickRestoreInfoDialog__okay">Okay</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuickRestoreInfoDialog__scan_qr_code">Scan QR code</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuickRestoreInfoDialog__use_this_device_to_scan_qr_code">Use this device to scan the QR code on the device you want to transfer to</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView__donation_for_a_friend">Donation for a friend</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_audio">Audio</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_author_with_suffix" translatable="false">%1$s · %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_gif">GIF</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_no_longer_available">No longer available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_original_and_group_missing">Original message and group not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_original_missing">Original message not found</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_photo">Photo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_s_story">%1$s · Story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_sticker">Sticker</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_unknown_group">Unknown group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_video">Video</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_view_once_media">View-once media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_you">You</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="QuoteView_your_story">You · Story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RatingManager_if_you_enjoy_using_this_app_please_take_a_moment">If you enjoy using this app, please take a moment to help us by rating it.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RatingManager_later">Later</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RatingManager_no_thanks">No thanks</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RatingManager_rate_now">Rate now!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RatingManager_rate_this_app">Rate this app</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReactionsBottomSheetDialogFragment_all">All &#183; %1$d</string>
+    <string name="ReactionsBottomSheetDialogFragment_tap_to_remove">Tap to remove</string>
+    <string name="ReactionsRecipientAdapter_you">You</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReactionsConversationView_plus">+%1$d</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientLookup_error__s_is_not_a_signal_user">%1$s is not a Device Health user</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientPreferenceActivity_block">Block</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientPreferenceActivity_unblock">Unblock</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientSearchBar__search_name_or_number">Name, username or number</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_clear_search">Reset search filter</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_switch_to_alphanumeric_keyboard">Switch to alphanumeric keyboard</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_switch_to_numeric_keyboard">Switch to numeric keyboard</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Recipient_my_story">My Story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Recipient_signal_call">Device Health call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Recipient_you">You</string>
+
+    <!-- feature/registration/src/main/res/values/strings.xml -->
+    <string name="RegistrationActivity_next">Next</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__authentication_required">Authentication required</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__to_view_your_key">To view your key, confirm it\'s you</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__unlock_to_view_backup_key">Unlock to view recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReregisterSignalDialog__cancel_action">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReregisterSignalDialog__message">This device is no longer registered. Re-register to continue using Device Health on this device.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReregisterSignalDialog__reregister_action">Re-register</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReregisterSignalDialog__title">Device not registered</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RevealableMessageView_media">Media</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RevealableMessageView_view_photo">View Photo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RevealableMessageView_view_video">View Video</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="RevealableMessageView_viewed">Viewed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__failed_to_remove_group_member">Failed to remove group member.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__no_groups_in_common">No groups in common.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__no_other_groups_in_common">No other groups in common.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__remove">Remove</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__remove_s_from_group">Remove %1$s from group?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__review_members">Review members</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ReviewCardDialogFragment__review_request">Review request</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_date_title">Select date</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_in_past_dialog_positive_button">Send immediately</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_in_past_dialog_warning">Selected time is in the past. This will send the message immediately.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_title">Select time</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__timezone_disclaimer">All times in (%1$s) %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_delete_dialog_action">Delete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_delete_dialog_message">Delete selected scheduled message?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_deleting_progress_message">Deleting scheduled message…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_menu_reschedule">Reschedule</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_menu_send_now">Send now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ScheduledMessages_pick_time">Pick Date &amp; Time</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpUsernameBanner__choose_a_username">Choose a username</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpUsernameBanner__dismiss">Dismiss</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpUsernameBanner__set_up">Set up</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpYourUsername__dismiss">Dismiss</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpYourUsername__introducing_phone_number_privacy">Introducing phone number privacy, optional usernames and links.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SetUpYourUsername__learn_more">Learn more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ShareActivity__could_not_get_share_data_from_intent">Could not get share data from intent.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactDetailsScreen__join_me_on_signal">Join me on Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_add_s_to_s">Add %1$s to “%2$s”?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_add_to_contacts">Add to Contacts</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_add_to_group">Add to group</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_invite_to_signal">Invite to Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SharedContactView_message_button">Message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalBottomActionBar_more">More</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__verify">Verify</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">Verify your Device Health Login</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify">We\'ll occasionally ask you to verify your login info to ensure you still know it.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_couple_weeks">We\'ll remind you again in a couple weeks.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_few_days">We\'ll remind you again in a few days.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_month">We\'ll remind you again in a month.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_week">We\'ll remind you again in a week.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_later">We\'ll remind you again later.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_tomorrow">We\'ll remind you again tomorrow.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_couple_weeks">PIN verified successfully. We\'ll remind you again in a couple weeks.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_few_days">PIN verified successfully. We\'ll remind you again in a few days.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_month">PIN verified successfully. We\'ll remind you again in a month.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_week">PIN verified successfully. We\'ll remind you again in a week.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_later">PIN verified successfully. We\'ll remind you again later.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_tomorrow">PIN verified successfully. We\'ll remind you again tomorrow.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SingleRecipientNotificationBuilder_signal">Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SingleRecipientNotificationBuilder_you">You</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Slide_audio">Audio</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Slide_image">Image</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Slide_sticker">Sticker</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="Slide_video">Video</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StarredMessages__s_chevron_s" translatable="false">%1$s \u203A %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerFavorites__added_to_favorites">Sticker added to Favorites</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerFavorites__favorites_limit_reached">You can only add %1$d stickers to Favorites</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerFavorites__removed_from_favorites">Sticker removed from Favorites</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerFavorites__unknown_error">Unknown error. Try again later.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerKeyboard__recently_used">Recently used</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement__add_stickers">Add stickers</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement__anyone">Anyone with this link can install and share this sticker pack.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement__see_all">See all</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_clear_search">Clear search</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_close_search">Close search</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_collapse_section">Collapse</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_exit_multi_select_mode">Exit selection mode and clear selections</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_expand_section">Expand</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_open_context_menu">Open context menu</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_accessibility_open_top_bar_menu">Open menu</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_action_delete_selected">Delete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_action_deselect_all">Deselect all</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_action_select_all">Select all</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_all_tab_empty_text">No sticker packs are available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_all_tab_label">All</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_author_unknown">Unknown</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_copied">Link copied</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_deleted_pack_s">Removed %1$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_hidden_header">Hidden sticker packs</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_hidden_pack">Sticker pack hidden</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_hide_installed_pack_confirmation_body">This will remove the sticker pack and hide it from your available packs.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_hide_pack_confirmation">Hide sticker pack?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_hide_pack_confirmation_body">This will hide the sticker pack from your available packs.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_installed_pack_s">Installed %1$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_installed_stickers_header">Installed stickers</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_installed_tab_empty_text">No sticker packs, add stickers to send to your friends.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_copy_pack">Copy link</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_hide_pack">Hide</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_link_pack">Link</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_remove_pack">Remove</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_select_packs">Select sticker packs</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_send_pack">Send</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_send_signal_pack">Send via Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_menu_share_pack">Share</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_my_stickers_tab_label">My Stickers</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_search">Search</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_search_no_results_s">No results found for \'%1$s\'</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_share_sheet_title">Forward to</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_shared_with_you_header">Shared with you</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_signal_artist_series_header">Device Health artist series</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_title_stickers">Stickers</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_undo">Undo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerManagement_when_you_receive">When you receive a sticker from someone, the sticker pack will appear here.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerPackPreviewActivity_failed_to_load_sticker_pack">Failed to load sticker pack</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerPackPreviewActivity_untitled">Untitled</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerPreviewBottomSheet__send_sticker">Send sticker</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerPreviewBottomSheet__title_author">%1$s · %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="StickerPreviewBottomSheet__view_pack">View pack</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_close">Close</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_copy_this_url_and_add_it_to_your_issue">Copy this URL and add it to your issue report or support email:\n\n<b>%1$s</b></string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_failed_to_save">Failed to save</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_failed_to_submit_logs">Failed to submit logs</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_save_complete">Save complete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_share">Share</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_slow_log_message" translatable="false">Generating the debug log header took %1$d seconds. We should figure out what\'s slowing things down.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_slow_log_title" translatable="false">Slow log generation</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubmitDebugLogActivity_success">Success!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubscribeThanksForYourSupportBottomSheetDialogFragment__display_on_profile">Display on Profile</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SubscribeThanksForYourSupportBottomSheetDialogFragment__make_featured_badge">Make featured badge</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_android_version">Android version:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_backups" translatable="false">Backups:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_challenge_received" translatable="false">Challenge Received:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_device_info">Device info:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_filter">Filter:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_locale" translatable="false">Locale:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_registered" translatable="false">Registered:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_registration_lock">Registration lock:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_signal_package" translatable="false">Device Health package:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_signal_version" translatable="false">Device Health version:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="SupportEmailUtil_support_email" translatable="false"></string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_bold">Bold</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_clear_formatting">Clear formatting</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_italic">Italic</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_monospace">Monospace</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_spoiler">Spoiler</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextFormatting_strikethrough">Strikethrough</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextStoryPostCreationFragment__failed_to_send_story">Failed to send story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TextStoryPostCreationFragment__sent_story">Sent story</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ThanksForYourSupportBottomSheetFragment__when_you_have_more">When you have more than one badge, you can choose one to feature for others to see on your profile.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TransferAccount_unlock_to_transfer">Unlock to transfer account</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__1_tap_settings_below">1. Tap “Settings” below</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__2_s_turn_on_notifications">2. %1$s Turn on notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__settings">Settings</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__to_receive_notifications">To receive notifications for new messages:</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__turn_on_notifications">Turn on notifications</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnSignalBackups__body">Never lose a message when you get a new phone or reinstall Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnSignalBackups__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnSignalBackups__title">Turn on Device Health Secure Backups</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnSignalBackups__toast_not_now">You can enable backups in \"Settings\"</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TurnOnSignalBackups__turn_on">Turn on</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__verify">Verify</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__verify_your_two_factor_method">Verify your two-factor method</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__well_occasionally_ask_you_to_verify">We\'ll occasionally ask you to verify your two-factor authentication method to ensure it\'s still set up correctly.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnauthorizedReminder_relink_action">Re-link device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnauthorizedReminder_reregister_action">Re-register device</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">This device is no longer linked. Re-link Device Health with your phone to continue messaging.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">This device is no longer registered. This is likely because you registered your phone number with Device Health on a different device.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__authors_many">%1$s and others</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__authors_one">%1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__authors_two">%1$s and %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__calls_or_unread">You have %1$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__calls_or_unread_author">You have %1$s from %2$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__mentions_one">a mention of you by %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__replies_one">a reply from %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__unread_both_summary">You have %1$s, including %2$s and %3$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UnreadReminderJob__unread_one_summary">You have %1$s, including %2$s.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__cancel_action">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__message">This version of Device Health has expired. Update now to continue using Device Health.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__title">Update Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__update_action">Update</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpgradeToStartMediaBackupSheet__subscribe_for_s_month">Subscribe for %1$s/month</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UpgradeToStartMediaBackupSheet__this_media_is_no_longer_available">This media is no longer available</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UploadAttachmentToArchiveJob_uploading_media">Backing up media…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UsernameEditFragment_successfully_removed_username">Successfully removed username.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="UsernameLinkSettings_qr_result_not_found_no_username">This user could not be found.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__body_1">Do not give your verification code to anyone. Device Health will never message you for it. If you received a message from someone pretending to be Device Health, it is a scam.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__body_2">You can safely ignore this message if you requested the code yourself.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__ok">OK</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__safety_tips">Safety tips</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__time_with_day">%1$s %2$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__title">A verification code was requested</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupKey__body">We\'ll occasionally ask you to verify your key to ensure you still know it</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupKey__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupKey__title">Verify your recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupKey__verify">Verify</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupKey__we_will_ask_again">We will ask you again in a week.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupPinScreen__enter_the_backup_key_that_you_recorded">Enter the 64-character code you recorded when you enabled backups.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupPinScreen__enter_your_backup_key">Enter your recovery key</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyBackupPinScreen__forgot_key">Forgot key?</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_learn_more">Learn more</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_message">A safety number will be created with this person after they exchange messages with you.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_ok">OK</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewOnceMessageActivity_video_duration" translatable="false">%1$02d:%2$02d</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_for_you">%1$s made a donation for you</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">%1$s made a donation to Device Health on your behalf! Show your support for Device Health on your profile.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewReceivedGiftSheet__not_now">Not now</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewReceivedGiftSheet__redeem">Redeem</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewSentGiftBottomSheet__thanks_for_your_support">Thanks for your support!</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">You\'ve made a donation to Device Health on behalf of %1$s. They\'ll be given the option to show their support on their profile.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VoiceNotePlayerView__dot_s">· %1$s</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VoiceNotePlayerView__navigate_to_voice_message">Navigate to voice message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VoiceNotePlayerView__pause_voice_message">Pause voice message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="VoiceNotePlayerView__play_voice_message">Play voice message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="arrays__always">Always</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="arrays__mute_for_eight_hours">8 Hours</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="arrays__mute_for_one_day">1 Day</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="arrays__mute_for_one_hour">1 Hour</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="arrays__mute_for_seven_days">1 Week</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="audio_view__download_accessibility_description">Download</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="audio_view__play_pause_accessibility_description">Play … Pause</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__group_action_not_allowed_group_ended">This action is unavailable because the group has ended.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__message_could_not_be_sent">Message could not be sent. Check your connection and try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__message_failed_to_delete">Message failed to delete.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__message_failed_to_delete_retry">Message failed to delete. Check your connection and try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__send">Send</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__send_failed_group_ended">You can no longer send and receive messages in this group because the group has ended.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__sim_n">SIM %1$d</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_activity__type_message_push">Device Health message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_export__export_cancelled" translatable="false">Export cancelled</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_export__export_complete" translatable="false">Chat exported successfully</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_export__export_failed" translatable="false">Export failed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_export__exporting" translatable="false">Exporting chat…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_export__preparing" translatable="false">Preparing export…</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_item__mms_image_description">Media message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_item__secure_message_description">Secure message</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_item_received__contact_photo_description">Contact photo</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_item_sent__pending_approval_description">Pending Approval</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_item_sent__send_failed_indicator_description">Send Failed</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_copy">Copy</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_delete">Delete</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_edit">Edit</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_forward">Forward</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_message_details">Info</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_reply">Reply</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_reply_directly">Reply directly</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_save">Save</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_star" translatable="false">Star (Labs)</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="conversation_selection__menu_unstar" translatable="false">Unstar (Labs)</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__cancel_accessibility_description">Cancel</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__download_accessibility_description">Download</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="document_view__upload_accessibility_description">Upload</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="inactive_primary_support" translatable="false"></string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="new_conversation_activity__refresh">Refresh</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="note_to_self">Note to Self</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="preferences_couldnt_connect_to_the_proxy">Couldn\'t connect to the proxy. Check the proxy address and try again.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="preferences_failed_to_connect">Failed to connect</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="prompt_passphrase_activity__contact_support">Contact support</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="prompt_passphrase_activity__screen_lock_is_on">Screen lock is on and Device Health is safely secured with your device lock settings. Unlock Device Health the same way as you would normally unlock your phone, this could be with Face Unlock, Fingerprint Unlock, a PIN, password or pattern.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="prompt_passphrase_activity__try_again">Try again</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="prompt_passphrase_activity__unlock">Unlock</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="prompt_passphrase_activity__unlock_signal">Unlock Device Health</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="reminder_header_service_outage_text">Device Health is experiencing technical difficulties. We are working hard to restore service as quickly as possible.</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__accept">Accept</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__call_anyway">Call anyway</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__continue_call">Continue call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__join_call">Join call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__leave_call">Leave call</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="safety_number_change_dialog__safety_number_changes">Safety Number Changes</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="text_secure_normal__invite_friends">Invite friends</string>
+
+    <!-- app/src/main/res/values/strings.xml -->
+    <string name="text_secure_normal__menu_new_group">New group</string>
+
+    <!-- app/src/main/res/values/integers.xml -->
+    <integer name="text_entry_exit_duration">150</integer>
+    <string name="voice_note_playback_failed">Can\'t play this voice message</string>
+</resources>
