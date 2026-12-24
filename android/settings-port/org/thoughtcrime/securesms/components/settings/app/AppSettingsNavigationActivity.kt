@@ -5,6 +5,7 @@
 
 package org.thoughtcrime.securesms.components.settings.app
 
+import com.devicehealth.app.FeatureFlags
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -67,6 +68,10 @@ class AppSettingsNavigationActivity : PassphraseRequiredActivity(), GooglePayCom
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
     enableSettingsEdgeToEdge()
     super.onCreate(savedInstanceState, ready)
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.SETTINGS)) {
+      return
+    }
     dynamicTheme.onCreate(this)
 
     val startRoute = intent.getParcelableExtraCompat(START_ROUTE, AppSettingsRoute::class.java)

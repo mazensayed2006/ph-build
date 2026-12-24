@@ -97,6 +97,10 @@ class MediaEditActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.MEDIA_EDITOR)) {
+      return
+    }
     Recents.on(this)
 
     /* Their dependency objects, answered by us in one place (OurCameraWiring), exactly as the camera

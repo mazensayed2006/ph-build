@@ -12,6 +12,7 @@ import android.os.Parcelable
 import org.signal.core.models.media.Media
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.getParcelableExtraCompat
+import com.devicehealth.app.FeatureFlags
 import com.devicehealth.app.OurMediaSendActivity
 import org.thoughtcrime.securesms.contacts.paged.ContactSearchKey
 
@@ -31,6 +32,9 @@ object MediaSendLauncher {
 
   @JvmStatic
   fun camera(context: Context, isStory: Boolean): Intent {
+    if (isStory && !FeatureFlags.isEnabled(context, FeatureFlags.STORIES)) {
+      return Intent()
+    }
     return ourIntent(context, OurMediaSendActivity.MODE_CAMERA, null, isReply = false)
   }
 
@@ -48,7 +52,11 @@ object MediaSendLauncher {
   }
 
   fun addToGroupStory(context: Context, recipientId: RecipientId): Intent {
-    /* no stories in this app: an empty intent, as it was, so the caller gets nothing to open */
+    /* no stories in this app: an empty intent, as it was, so the caller gets nothing to open.
+       The flag is read first, so the day a story screen lands here it is already switchable off. */
+    if (!FeatureFlags.isEnabled(context, FeatureFlags.STORIES)) {
+      return Intent()
+    }
     return Intent()
   }
 

@@ -44,6 +44,10 @@ public class CameraActivity extends ComponentActivity implements OurCameraSink {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+        if (FeatureFlags.guard(this, FeatureFlags.MEDIA_PICKER)) {
+          return;
+        }
         Recents.on(this);
 
         FrameLayout root = new FrameLayout(this);

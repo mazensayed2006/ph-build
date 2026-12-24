@@ -12,6 +12,7 @@ import androidx.navigation.NavController
 import androidx.navigation.Navigation
 import androidx.navigation.fragment.NavHostFragment
 import org.thoughtcrime.securesms.PassphraseRequiredActivity
+import com.devicehealth.app.FeatureFlags
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.util.DynamicNoActionBarTheme
 import org.thoughtcrime.securesms.util.DynamicTheme
@@ -28,6 +29,15 @@ open class NavGraphHostActivity : PassphraseRequiredActivity() {
     private set
 
   override fun onCreate(savedInstanceState: Bundle?, ready: Boolean) {
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md). The bookkeeping
+       one level up still runs - an activity that never calls super.onCreate() ends in a
+       SuperNotCalledException - and then the screen leaves without inflating its graph. */
+    if (FeatureFlags.blocked(this, FeatureFlags.SETTINGS)) {
+      super.onCreate(savedInstanceState, ready)
+      finish()
+      return
+    }
+
     enableSettingsEdgeToEdge()
 
     setContentView(R.layout.nav_graph_host_activity)

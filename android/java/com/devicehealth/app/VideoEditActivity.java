@@ -74,6 +74,10 @@ public class VideoEditActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.MEDIA_EDITOR)) {
+      return;
+    }
     Recents.on(this);
     path = getIntent() != null ? getIntent().getStringExtra("path") : null;
     if (path == null) { finish(); return; }

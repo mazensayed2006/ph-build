@@ -100,6 +100,10 @@ class OurMediaSendActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.MEDIA_PICKER)) {
+      return
+    }
     Recents.on(this)
 
     recipientId = intent.getLongExtra(EXTRA_RECIPIENT, 0L)
