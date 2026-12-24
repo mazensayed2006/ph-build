@@ -36,6 +36,10 @@ class SignalStoreAccountSeedTarget : AccountSeedTarget {
   }
 
   override fun setE164(e164: String) {
+    /* A blank number is "no number", not a number that is empty. Writing "" made every downstream
+       `e164 == null` test believe this account has one, and the first E164 parser threw. An account
+       created without a number leaves the key unset. */
+    if (e164.isBlank()) return
     SignalStore.account.setE164(e164)
   }
 

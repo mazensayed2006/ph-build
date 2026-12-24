@@ -7,19 +7,23 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.signal.core.util.Util;
+import org.signal.core.util.logging.Log;
 import org.signal.mediasend.MediaConstraints;
 import org.signal.core.models.media.SentMediaQuality;
 import org.signal.remoteconfig.RemoteConfig;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.jobs.AttachmentUploadJob;
 import org.thoughtcrime.securesms.util.LocaleRemoteConfig;
+import org.thoughtcrime.securesms.util.SignalE164Util;
 import org.thoughtcrime.securesms.video.TranscodingConfig;
 import org.whispersystems.signalservice.api.crypto.AttachmentCipherStreamUtil;
 
 import java.util.Arrays;
 import java.util.List;
 
-public class PushMediaConstraints implements MediaConstraints {
+public class PushMediaConstraints extends MediaConstraints {
+
+  private static final String TAG = Log.tag(PushMediaConstraints.class);
 
   private static final int KB = 1024;
   private static final int MB = 1024 * KB;
@@ -64,7 +68,7 @@ public class PushMediaConstraints implements MediaConstraints {
 
   @Override
   public long getUncompressedVideoMaxSize() {
-    return MediaConstraints.isVideoTranscodeAvailable() ? RemoteConfig.maxSourceTranscodeVideoSizeBytes()
+    return isVideoTranscodeAvailable() ? RemoteConfig.maxSourceTranscodeVideoSizeBytes()
                                        : getVideoMaxSize();
   }
 
@@ -97,7 +101,7 @@ public class PushMediaConstraints implements MediaConstraints {
 
   @Override
   public List<TranscodingConfig.QualityTier> getVideoTranscodingSettings() {
-   return sentMediaQuality == SentMediaQuality.HIGH ? currentConfig.videoConfigs.getHigh() : currentConfig.videoConfigs.getStandard();
+   return sentMediaQuality == SentMediaQuality.HIGH ? currentConfig.videoConfigs().getHigh() : currentConfig.videoConfigs().getStandard();
   }
 
   private static @NonNull MediaConfig getCurrentConfig(@NonNull Context context, @Nullable SentMediaQuality sentMediaQuality) {
@@ -123,7 +127,12 @@ public class PushMediaConstraints implements MediaConstraints {
     private final int                               maxImageFileSize;
     private final int[]                             imageSizeTargets;
     private final int                               qualitySetting;
-    private final TranscodingConfig.TranscodeConfig videoConfigs;
+    /**
+     * Built on first use, never in the enum's initializer: the configs ask the locale remote config
+     * which country this account is in, and anything that throws in a static initializer poisons the
+     * class for the life of the process (ExceptionInInitializerError, then every later call fails).
+     */
+    private volatile TranscodingConfig.TranscodeConfig videoConfigs;
 
     MediaConfig(boolean isLowMemory,
                 int level,
@@ -136,7 +145,7 @@ public class PushMediaConstraints implements MediaConstraints {
       this.maxImageFileSize = maxImageFileSize;
       this.imageSizeTargets = imageSizeTargets;
       this.qualitySetting   = qualitySetting;
-      this.videoConfigs     = TranscodingConfigProvider.getAllConfigs();
+      this.videoConfigs     = null;
     }
 
     public int getMaxImageFileSize() {
@@ -149,6 +158,26 @@ public class PushMediaConstraints implements MediaConstraints {
 
     public int getImageQualitySetting() {
       return qualitySetting;
+    }
+
+    /** The transcoding tiers, built once and never allowed to take the class down with them. */
+    private @NonNull TranscodingConfig.TranscodeConfig videoConfigs() {
+      TranscodingConfig.TranscodeConfig built = videoConfigs;
+      if (built != null) return built;
+
+      synchronized (this) {
+        if (videoConfigs != null) return videoConfigs;
+        try {
+          built = TranscodingConfigProvider.getAllConfigs();
+        } catch (Throwable t) {
+          /* the locale lookup could not answer (no number, unparseable number, bad remote config).
+             The account-less country code is the same answer Signal gives a phone with no account. */
+          Log.w(TAG, "the transcoding configs could not be built; using the account-less defaults", t);
+          built = TranscodingConfig.getTranscodeConfig("", SignalE164Util.NUMBERLESS_COUNTRY_CODE);
+        }
+        videoConfigs = built;
+        return built;
+      }
     }
 
     public static @Nullable MediaConfig forLevel(int level) {
