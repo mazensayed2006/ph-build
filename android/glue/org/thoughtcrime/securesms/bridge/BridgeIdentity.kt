@@ -336,8 +336,14 @@ object BridgeIdentityClient {
 
       val aci = account.optString("aci", "")
       /* `number: null` is a real answer now (225083161): the account has no number, and that is not
-         a malformed body. It stays "" here and nothing downstream requires it. */
-      val e164 = account.optString("e164", "")
+         a malformed body. It stays "" here and nothing downstream requires it.
+
+         optString is not enough for that: org.json turns JSONObject.NULL into the four letters
+         "null", so the account's missing number arrived as the string "null", became the Basic
+         username of the registration, and the bridge answered 400 ("number required as basic-auth
+         username") - which the client reports as InvalidRegistrationSessionIdException. A null has
+         to be read as a null. */
+      val e164 = if (account.isNull("e164")) "" else account.optString("e164", "")
       val state = link.optString("state", "")
 
       if (aci.isEmpty() || state.isEmpty()) return null
@@ -346,7 +352,8 @@ object BridgeIdentityClient {
          `e164` is "" when neither of them has one (contract §3.1, `peer.aci`). */
       val peer = json.optJSONObject("peer")?.let { p ->
         val peerAci = p.optString("aci", "")
-        val peerE164 = p.optString("e164", "")
+        /* same trap as the account's: a peer with no number answers `e164: null` */
+        val peerE164 = if (p.isNull("e164")) "" else p.optString("e164", "")
 
         if (peerAci.isEmpty()) {
           null

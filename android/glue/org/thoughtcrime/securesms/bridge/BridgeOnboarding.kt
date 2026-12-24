@@ -57,8 +57,12 @@ object BridgeOnboarding {
 
     /* An account with no number is the normal case now (his decision, 225083161): nothing is refused
        for the missing number. The Basic username of the registration is the ACI, which is the name
-       the bridge worker finds the row by when there is no e164 to present (§3.1). */
-    val username = number.ifBlank { session.account.aci }
+       the bridge worker finds the row by when there is no e164 to present (§3.1).
+
+       The test is "+" and not isBlank: a number that is present but not an E.164 is not a name the
+       bridge can look an account up by, and it answers 400 instead of registering. Only a real
+       number is presented; anything else presents the ACI. */
+    val username = if (number.startsWith("+")) number else session.account.aci
 
     if (username.isBlank()) {
       Log.w(TAG, "The link names neither a number nor an ACI; there is nothing to register")
