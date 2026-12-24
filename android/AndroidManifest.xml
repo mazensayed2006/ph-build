@@ -133,6 +133,14 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme"/>
+        <!-- OURS: the ported registration module still builds its intents here (RegistrationIntents,
+             PassphraseRequiredActivity's transfer/restore/resume paths). Registration by number is
+             cancelled, so the screen is a door with one hinge: it opens the app's own sign-in. -->
+        <activity android:name="org.thoughtcrime.securesms.NativeRegistrationActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
         <!-- OURS: the owner's dashboard, a screen of its own. The settings row that opens it is
              drawn only after /api/me says user.isOwner, and the screen asks again on open. -->
         <activity android:name=".NativeOwnerDashActivity"
