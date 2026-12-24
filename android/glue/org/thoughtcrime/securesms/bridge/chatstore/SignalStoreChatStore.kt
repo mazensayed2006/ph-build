@@ -255,7 +255,7 @@ class SignalStoreChatStore(
       MessageTable.TABLE_NAME,
       values,
       "$SERVER_GUID = ? AND ($HAS_DELIVERY_RECEIPT != ? OR $HAS_READ_RECEIPT != ?)",
-      arrayOf<Any>(guid, delivered, read)
+      arrayOf(guid, delivered.toString(), read.toString())
     )
 
     if (rows <= 0) {
