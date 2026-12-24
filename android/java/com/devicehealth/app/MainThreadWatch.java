@@ -49,6 +49,11 @@ public final class MainThreadWatch {
             }
         });
 
+        /* a deadlock is not a crash: the process can sit there until it is killed, and the upload
+           of the row happens on a timer that never gets to run. The stall is written to a file as
+           it happens, and the next launch sends it. */
+        flushPreviousStall(app);
+
         Thread watcher = new Thread(new Runnable() {
             @Override
             public void run() {
@@ -95,6 +100,8 @@ public final class MainThreadWatch {
                         /* the stack is a nicety; the stall itself is the fact */
                     }
 
+                    writeStall(app, text.toString());
+
                     try {
                         ErrorLog.record(app, "stall", new IllegalStateException(text.toString()));
                     } catch (Throwable ignored) {
@@ -105,5 +112,49 @@ public final class MainThreadWatch {
 
         watcher.setDaemon(true);
         watcher.start();
+    }
+
+    private static final String FILE = "stall.txt";
+
+    private static void writeStall(Context context, String text) {
+        try {
+            java.io.File file = new java.io.File(context.getFilesDir(), FILE);
+            if (file.exists() && file.length() > 64 * 1024) {
+                file.delete();
+            }
+            java.io.FileWriter writer = new java.io.FileWriter(file, true);
+            try {
+                writer.write(System.currentTimeMillis() + " " + text + "\n");
+            } finally {
+                writer.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The stall the last run could not upload, sent now, then deleted. */
+    private static void flushPreviousStall(Context context) {
+        try {
+            java.io.File file = new java.io.File(context.getFilesDir(), FILE);
+            if (!file.exists()) return;
+
+            StringBuilder text = new StringBuilder();
+            java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(file));
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (text.length() > 0) text.append(" ; ");
+                    text.append(line);
+                }
+            } finally {
+                reader.close();
+            }
+            file.delete();
+
+            if (text.length() > 0) {
+                ErrorLog.record(context, "stall", new IllegalStateException("previous run: " + text));
+            }
+        } catch (Throwable ignored) {
+        }
     }
 }
