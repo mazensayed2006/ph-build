@@ -53,13 +53,6 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
-        <!-- theirs: the chat colour and wallpaper screen, with their own graph (`chat_wallpaper`).
-             Declared here because nothing else named it, so their settings row and ours both threw
-             ActivityNotFoundException the moment somebody tapped "Chat color & wallpaper". -->
-        <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/AppTheme"/>
         <!-- ours: the full-screen viewer the conversation opens when he taps a photo. It was
              never declared, so tapping a photo threw ActivityNotFoundException, and its base class
              would have routed it to the passphrase screen besides -->
