@@ -8,7 +8,7 @@
     <string name="ChatFoldersFragment__groups">Groups</string>
     <string name="ChatFoldersFragment__one_on_one_chats">1:1 chats</string>
     <string name="ChooseInitialMyStoryMembershipFragment__all_except">All except…</string>
-    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Signal connections</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Device Health connections</string>
     <string name="ContactSearchItems__delete_story">Delete story</string>
     <string name="ContactSearchItems__only_share_with">Only share with</string>
     <string name="ContactSearchItems__remove_story">Remove story</string>
