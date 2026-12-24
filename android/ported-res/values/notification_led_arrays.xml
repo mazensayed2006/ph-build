@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The LED blink patterns, as the settings store keeps them: on and off times in milliseconds. -->
+<resources>
+    <string-array name="pref_led_blink_pattern_entries">
+        <item>Fast</item>
+        <item>Normal</item>
+        <item>Slow</item>
+    </string-array>
+    <string-array name="pref_led_blink_pattern_values" translatable="false">
+        <item>300,300</item>
+        <item>500,2000</item>
+        <item>3000,3000</item>
+    </string-array>
+</resources>

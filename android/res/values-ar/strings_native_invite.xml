@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the invite code - one code the owner makes, one field the other person types. -->
+    <string name="native_inv_pairing">ربط الجهاز</string>
+    <string name="native_inv_enter">عندي كود دعوة</string>
+    <string name="native_inv_invite">دعوة طرف تاني</string>
+    <string name="native_inv_title">دعوة طرف تاني</string>
+    <string name="native_inv_note">صالح لحد %1$s · مرة واحدة · اقروه بصوت</string>
+    <string name="native_inv_copy">نسخ</string>
+    <string name="native_inv_share">مشاركة</string>
+    <string name="native_inv_close">إغلاق</string>
+    <string name="native_inv_copied">الكود اتنسخ</string>
+    <string name="native_inv_share_text">كود الدعوة بتاعي في Device care: %1$s — صالح ساعة، وبيستخدم مرة واحدة.</string>
+    <string name="native_inv_enter_title">كود الدعوة</string>
+    <string name="native_inv_code_label">الكود (٨ حروف)</string>
+    <string name="native_inv_code_short">الكود ٨ حروف</string>
+    <string name="native_inv_join">ربط</string>
+    <string name="native_inv_ok">اتربطتوا</string>
+    <string name="native_inv_paired_row">الربط</string>
+    <string name="native_inv_paired_value">مربوط</string>
+    <string name="native_inv_err_invalid">الكود غلط</string>
+    <string name="native_inv_err_used">الكود ده اتستخدم قبل كده</string>
+    <string name="native_inv_err_expired">الكود انتهت صلاحيته — اطلب واحد جديد</string>
+    <string name="native_inv_err_paired">الحساب ده مربوط بحساب تاني</string>
+    <string name="native_inv_err_self">ده الكود بتاعك إنت</string>
+    <string name="native_inv_err_owner">الدعوة للمالك بس</string>
+    <string name="native_inv_unavailable">الدعوة مش متاحة دلوقتي</string>
+</resources>

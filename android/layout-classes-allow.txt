@@ -1,0 +1,15 @@
+# Layouts that name a their-class this tree does not have, with the reason.
+# Read by android/check-layout-classes.py. Every entry is a layout nothing in THIS build inflates:
+# the screen it belongs to is not reachable, so the missing class cannot throw at runtime. Delete the
+# line the day that screen is ported.
+#
+# stories: the story viewer and its composer were left out of this build on purpose.
+org.thoughtcrime.securesms.stories.StoryVolumeBar
+org.thoughtcrime.securesms.stories.StoryFirstTimeNavigationView
+org.thoughtcrime.securesms.stories.viewer.reply.composer.StoryReplyComposer
+# the media overview is deferred ("the media layer is not ported"), and its row is hidden from the menu
+org.thoughtcrime.securesms.components.ControllableViewPager
+# the conversation list: this app has one conversation and no list screen
+org.thoughtcrime.securesms.conversationlist.ConversationListItem
+# the group member list: there are no groups in this build
+org.thoughtcrime.securesms.groups.ui.PopupMenuView
