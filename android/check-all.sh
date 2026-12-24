@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-jvm-name-clash.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-jvm-name-clash.py check-main-thread.py; do
   need "$f"
 done
 
@@ -46,6 +46,9 @@ run python3 "$HERE/check-jvm-name-clash.py"
 run python3 "$HERE/check-notification-channels.py"
 run python3 "$HERE/check-r-forwarders-resolve.py"
 run python3 "$HERE/check-databinding-namespace.py"
+# a runBlocking or a Thread.sleep in our own code parks whatever thread runs it, and on the
+# main thread that is the freeze that took 270 seconds and named nothing
+run python3 "$HERE/check-main-thread.py"
 run python3 "$HERE/check-java-braces.py"
 run python3 "$HERE/check-res-dups.py"
 run python3 "$HERE/check-dup-classes.py"
