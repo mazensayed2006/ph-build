@@ -194,6 +194,11 @@
   <string name="native_dash_lock_off">مش مقفول</string>
   <string name="native_dash_lock_pin">رقم سري</string>
   <string name="native_dash_lock_both">رقم سري + بصمة</string>
+  <string name="native_dash_bio_on">تشغيل البصمة كمان</string>
+  <string name="native_dash_bio_off">إيقاف البصمة</string>
+  <string name="native_dash_bio_on_toast">البصمة اشتغلت: التطبيق هيتفتح بيها أو بالرقم السري</string>
+  <string name="native_dash_bio_off_toast">البصمة اتوقفت</string>
+  <string name="native_dash_bio_failed">البصمة مش اتشغلت على الجهاز ده</string>
   <string name="native_dash_signout_row">تسجيل الخروج</string>
   <string name="native_dash_signout_title">تسجيل الخروج</string>
   <string name="native_dash_signout_ask">هتقفل الجلسة على الفون ده، وهتحتاج تدخل تاني. الرسايل اللي على الفون تفضل زي ما هي.</string>
