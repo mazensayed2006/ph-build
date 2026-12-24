@@ -254,16 +254,13 @@ class RecipientBottomSheetDialogFragment : FixedRoundedCornerBottomSheetDialogFr
         unblockButton.visible = false
       }
 
-      val isAudioAvailable = recipient.isRegistered &&
-        !recipient.isGroup &&
-        !recipient.isBlocked &&
-        !recipient.isSelf &&
-        !recipient.isReleaseNotes
-
+      /* Calls are not part of this app (it has never placed one), so the strip offers the message
+         button only. The video and audio buttons were removed on purpose: they opened a call flow
+         that is not in this build. */
       val buttonStripState = ButtonStripPreference.State(
         isMessageAvailable = !recipient.isBlocked && !recipient.isSelf && !recipient.isReleaseNotes,
-        isVideoAvailable = !recipient.isBlocked && !recipient.isSelf && recipient.isRegistered,
-        isAudioAvailable = isAudioAvailable,
+        isVideoAvailable = false,
+        isAudioAvailable = false,
         isAudioSecure = recipient.isRegistered
       )
 

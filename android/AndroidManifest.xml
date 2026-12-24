@@ -341,10 +341,6 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.messagerequests.CalleeMustAcceptMessageRequestActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <receiver android:name="org.signal.core.util.ClearClipboardAlarmReceiver" android:exported="false"/>
         <activity android:name="org.thoughtcrime.securesms.clockskew.ClockSkewActivity"
             android:exported="false"
@@ -388,10 +384,6 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <activity android:name="org.thoughtcrime.securesms.groups.memberlabel.MemberLabelActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.NativeConversationActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
@@ -463,15 +455,7 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.components.settings.app.account.twofactor.verify.TwoFactorVerifyActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <activity android:name="org.thoughtcrime.securesms.components.settings.app.usernamelinks.main.UsernameQrScannerActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.backup.v2.ui.verify.VerifyBackupKeyActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>

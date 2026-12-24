@@ -484,3 +484,53 @@ the screen it opens exists.
 The sticker tab's top bar carried a "manage stickers" button that called
 `MediaKeyboardAction.StickerManagementClicked`, whose handler is empty because the management screen
 was removed. The button is gone; the sticker tab itself still lists what has been received.
+
+## Twentieth cut: the call buttons, the call log, the badge and group sections, the "see all" row
+
+His instruction (Dec 24): the app is one conversation; every screen he never opens is another crash
+waiting for him. Entry points first, dead code second, and nothing that changes the chat, media,
+voice or settings he does use.
+
+What was still reachable, and is not any more:
+
+- **The two call buttons in the chat's settings** (`IndividualSettingsViewModel.CallBarState`): they
+  were shown whenever the peer was registered, which is always, and `ConversationSettingsAction
+  .StartVideoCall/StartAudioCall` still called `CommunicationActions.startVideoCall`. Calls are not
+  in this build, so both flags are now `false`. Message, mute and search stay.
+- **The two call buttons on the recipient sheet** (`RecipientBottomSheetDialogFragment`), the sheet a
+  tap on an avatar opens: same two flags, now `false`. The message button stays.
+- **The call log section** in the same settings screen (`callLogSection(state.calls)`), and with it
+  `shared/CallLogSection.kt`, which nothing else called. `CallRowResources.kt` stays (it is a mapping,
+  not a surface) with its one doc line updated.
+- **The internal-details row** (`InternalDetailsButton`): a debug screen this app does not ship.
+- **The starred-messages row**: keeping messages is not part of this app; the screen it opened is now
+  unreachable and stays where it is, as with every other cut screen.
+- **The badge section and the groups-in-common section**: both returned early (no badges, no groups),
+  so neither could paint anything; the three private composables behind them (`badgeSection`,
+  `groupsInCommonSection`, `BadgeRow`) are deleted.
+- **The shared media rail's "see all" row** (`SharedMediaSection`): it opened `MediaOverviewActivity`,
+  whose view model is a stand-in, so the screen listed nothing (`KNOWN-GAPS.md`). The rail itself
+  still opens each picture it shows. This is the one row whose removal touches a feature that is
+  *wanted and deferred*, so it is noted here rather than done silently.
+
+Four activities deleted with their manifest entries, because nothing in the tree starts them (checked
+by name across every source directory, every layout and the page's own `src/`):
+
+- `glue/.../NativeConversationActivity.kt` - the earlier host design. `ChatEntry` starts
+  `ConversationHostActivity`; this one had only its own `intent()` factory naming it.
+- `bubble-port/.../messagerequests/CalleeMustAcceptMessageRequestActivity.java`
+- `settings-port/.../account/twofactor/verify/TwoFactorVerifyActivity.kt`
+- `backup-port/.../backup/v2/ui/verify/VerifyBackupKeyActivity.kt`
+
+Not touched, and why: `MediaEditActivity` (the editor screen he asked for; its only entry point,
+`MainActivity.openEditor`, no longer exists, so it is unreachable but it is *his* screen, not Signal's
+dead weight - reported rather than deleted). The attachment keyboard's POLL and LOCATION buttons, the
+in-chat search, message requests and the sticker tab all stay: each is chat behaviour, and removing
+one would change the screen he actually uses.
+
+## Not a cut: `IdentityKey` is public
+
+`check-public-cross-package.py` refused the tree before any of the above: 53 uses of a package-private
+`com.devicehealth.app.IdentityKey` from `org.thoughtcrime.*`. Those ported files mean Signal's own
+`IdentityKey` and the guard matches on the bare name, but the guard is right about the cost of being
+wrong, and `public` costs nothing. One word, no behaviour.

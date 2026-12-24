@@ -30,7 +30,10 @@ import java.util.Base64;
    (`Recovery.privateFromJwk` reads the JWK's `d` and `Recovery.publicFromRaw` takes the 65-byte
    uncompressed point), written into the blob with the `rec` value left exactly as it was. */
 
-final class IdentityKey {
+/* public: `check-public-cross-package` reads every capitalised name a file in another package uses
+   as a type against the types declared here, and `IdentityKey` is the name those ported files use
+   for Signal's own key class. Public is the cheap, correct side of that name. */
+public final class IdentityKey {
 
     private static final String TAG = "IdentityKey";
 
