@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="AndroidManifest_archived_conversations">Archived chats</string>
+    <string name="CallLogFragment__clear_call_history">Clear call history</string>
+    <string name="CallLogFragment__clear_filter">Clear filter</string>
+    <string name="CallLogFragment__filter_missed_calls">Filter missed calls</string>
+    <string name="CallScreenTopBar__go_back">Go back</string>
+    <string name="ChatFoldersFragment__groups">Groups</string>
+    <string name="ChatFoldersFragment__one_on_one_chats">1:1 chats</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_except">All except…</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Device Health connections</string>
+    <string name="ContactSearchItems__delete_story">Delete story</string>
+    <string name="ContactSearchItems__only_share_with">Only share with</string>
+    <string name="ContactSearchItems__remove_story">Remove story</string>
+    <string name="ContactSearchItems__story_settings">Story settings</string>
+    <string name="ContactSearchItems__tap_to_choose_your_viewers">Tap to choose your viewers</string>
+    <string name="ContactSearchMediator__delete">Delete</string>
+    <string name="ContactSearchMediator__delete_story">Delete story?</string>
+    <string name="ContactSearchMediator__delete_the_custom">Delete the custom story \"%1$s\"?</string>
+    <string name="ContactSearchMediator__remove">Remove</string>
+    <string name="ContactSearchMediator__remove_group_story">Remove group story?</string>
+    <string name="ContactSearchMediator__this_will_remove">This will remove the story from this list. You will still be able to view stories from this group.</string>
+    <string name="ContactsCursorLoader__chat_types">Chat types</string>
+    <string name="ContactsCursorLoader__chats">Chats</string>
+    <string name="ContactsCursorLoader__messages">Messages</string>
+    <string name="ContactsCursorLoader_contacts">Contacts</string>
+    <string name="ContactsCursorLoader_group_members">Group members</string>
+    <string name="ContactsCursorLoader_groups">Groups</string>
+    <string name="ContactsCursorLoader_my_stories">My Stories</string>
+    <string name="ContactsCursorLoader_recent_chats">Recent chats</string>
+    <string name="ConversationListFragment__notification_profile">Notification profile</string>
+    <string name="ConversationListFragment__turn_your_notification_profile_on_or_off_here">Turn your notification profile on or off here.</string>
+    <string name="ConversationTitleView_you">You</string>
+    <string name="FindByActivity__find_by_phone_number">Find by phone number</string>
+    <string name="FindByActivity__find_by_username">Find by username</string>
+    <string name="MainToolbar__clear_search_content_description">Clear search</string>
+    <string name="MainToolbar__close_search_content_description">Close search</string>
+    <string name="MainToolbar__donate">Donate</string>
+    <string name="MainToolbar__more_options_content_description">More options</string>
+    <string name="MainToolbar__notification_profile_content_description">Notification Profile</string>
+    <string name="MainToolbar__proxy_content_description">Proxy</string>
+    <string name="MainToolbar__search_filter_content_description" translatable="false">Search filter</string>
+    <string name="RecipientSearchBar__search_name_or_number">Name, username or number</string>
+    <string name="Recipient_my_story">My Story</string>
+    <string name="Recipient_you">You</string>
+    <string name="SearchFilterBottomSheet__anyone" translatable="false">Anyone</string>
+    <string name="SearchFilterBottomSheet__apply" translatable="false">Apply</string>
+    <string name="SearchFilterBottomSheet__author" translatable="false">Author</string>
+    <string name="SearchFilterBottomSheet__clear" translatable="false">Clear</string>
+    <string name="SearchFilterBottomSheet__end_date" translatable="false">End date</string>
+    <string name="SearchFilterBottomSheet__filter_search" translatable="false">Filter search</string>
+    <string name="SearchFilterBottomSheet__not_set" translatable="false">Not set</string>
+    <string name="SearchFilterBottomSheet__select_date" translatable="false">Select date</string>
+    <string name="SearchFilterBottomSheet__start_date" translatable="false">Start date</string>
+    <string name="SearchFragment_no_results">No results found for \'%s\'</string>
+    <string name="SearchFragment_no_results_empty">No results found</string>
+    <string name="SearchToolbar_search">Search</string>
+    <string name="StoriesLandingFragment__story_privacy">Story privacy</string>
+    <string name="StoryArchive__story_archive" translatable="false">Story archive (Labs)</string>
+    <string name="contact_selection_list__new_call">New call to…</string>
+    <string name="contact_selection_list__unknown_contact_add_to_group">Add to group</string>
+    <string name="contact_selection_list__unknown_contact_block">Block user</string>
+    <string name="conversation_list_search_description">Search</string>
+    <string name="conversation_list_settings_shortcut">Settings shortcut</string>
+    <string name="note_to_self">Note to Self</string>
+    <string name="text_secure_normal__clear_unread_filter">Clear unread filter</string>
+    <string name="text_secure_normal__filter_unread_chats">Filter unread chats</string>
+    <string name="text_secure_normal__mark_all_as_read">Mark all read</string>
+    <string name="text_secure_normal__menu_clear_passphrase">Lock</string>
+    <string name="text_secure_normal__menu_new_group">New group</string>
+    <string name="text_secure_normal__menu_settings">Settings</string>
+    <string name="text_secure_normal__starred_messages" translatable="false">Starred messages (Labs)</string>
+    <string name="ChatFilter__tip_pull_down">Tip: Pull down on the chat list to filter</string>
+    <string name="ConversationListFragment__clear_filter">Clear filter</string>
+    <string name="ExpandModel__view_more">View more</string>
+    <string name="GroupRecipientListItem_admin">Admin</string>
+    <string name="ImageView__badge">Badge</string>
+    <string name="SingleContactSelectionActivity_contact_photo">Contact Photo</string>
+    <string name="conversation_list_item_view__archived">Archived</string>
+    <string name="conversation_list_item_view__contact_photo_image">Contact Photo Image</string>
+    <plurals name="ContactSearchItems__custom_story_d_viewers">
+        <item quantity="one">Custom story · %1$d viewer</item>
+        <item quantity="other">Custom story · %1$d viewers</item>
+    </plurals>
+    <plurals name="ContactSearchItems__group_d_members">
+        <item quantity="one">%1$d member</item>
+        <item quantity="other">%1$d members</item>
+    </plurals>
+    <plurals name="ContactSearchItems__group_story_d_viewers">
+        <item quantity="one">Group story · %1$d viewer</item>
+        <item quantity="other">Group story · %1$d viewers</item>
+    </plurals>
+    <plurals name="ContactSearchItems__my_story_s_dot_d_excluded">
+        <item quantity="one">%1$s · %2$d excluded</item>
+        <item quantity="other">%1$s · %2$d excluded</item>
+    </plurals>
+    <plurals name="ContactSearchItems__my_story_s_dot_d_viewers">
+        <item quantity="one">%1$s · %2$d viewer</item>
+        <item quantity="other">%1$s · %2$d viewers</item>
+    </plurals>
+    <plurals name="ConversationListFragment_s_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+</resources>
