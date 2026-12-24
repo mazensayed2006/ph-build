@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- their attribute set, kept as it is: the player reads playerLayoutId from it
+         (lib/video/src/main/res/values/attrs.xml) -->
+    <declare-styleable name="VideoPlayer">
+        <attr name="playerLayoutId" format="dimension" />
+    </declare-styleable>
+</resources>

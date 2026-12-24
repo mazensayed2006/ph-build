@@ -1,0 +1,4 @@
+# Names a Java file may use as a type without importing it, one per line, with the reason.
+# Read by android/check-unimported-types.py. Keep this list tiny: every line is a place the check
+# cannot see.
+FileChooserParams nested type of the anonymous WebChromeClient the file is already inside

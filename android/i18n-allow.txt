@@ -1,0 +1,15 @@
+# Entries that are correct without a second language. One per line, with the reason.
+# Read by android/check-i18n.py.
+
+# the digits the app draws in Arabic numerals; it is a character set, not a word
+٠١٢٣٤٥٦٧٨٩
+java/com/devicehealth/app/net/HttpWorkerApi.kt:205  the worker's own 400 reason, never shown on a screen
+java/com/devicehealth/app/chat/MessageSender.kt:54  an internal send failure looked up by id, not displayed
+
+# the message on a WorkerException: it reaches the log and the failure report, and the screen
+# shows the reason through its own translated strings (MediaSendBridge.reasonText), never this
+java/com/devicehealth/app/net/HttpWorkerApi.kt
+
+# the two sentences of the media failure toast: the same text is written twice, once per
+# language, and each half is a plain literal chosen by Locale.getDefault()
+java/com/devicehealth/app/attach/MediaSendBridge.kt
