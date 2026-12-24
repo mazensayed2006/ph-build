@@ -147,6 +147,14 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       Log.w(TAG, "the crash recorder did not install", t)
     }
 
+    /* a freeze is not an exception, so the crash recorder cannot see one: this writes the main
+       thread's own stack when it stops beating, under the step name "stall" */
+    try {
+      MainThreadWatch.start(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the main-thread watch did not start", t)
+    }
+
     /* whatever the last run recorded goes to the server by itself, at most every five minutes */
     try {
       ErrorUpload.uploadSoon(this)

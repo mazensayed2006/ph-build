@@ -548,9 +548,11 @@ class AccountValues internal constructor(store: KeyValueStore, context: Context)
       BackupRepository.haltBackupWritesForDeregistration()
     }
 
-    if ((previous && !registered) || isAciChanged) {
-      AppDependencies.donationPermitsRepository.clearPermits()
-    }
+    /* OURS: donations are not part of this app, and this call built the donation repository - which
+       parses the zk group parameters in its constructor - on the account-write path. With no
+       parameters in this build that threw
+           store:write: AssertionError: ... InvalidInputException at provideDonationPermitsRepository
+       There are no permits to clear, so there is nothing to call. */
 
     if (registered && (!previous || isAciChanged)) {
       registeredAtTimestamp = System.currentTimeMillis()

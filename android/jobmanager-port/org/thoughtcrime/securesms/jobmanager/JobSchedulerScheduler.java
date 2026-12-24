@@ -45,21 +45,30 @@ public final class JobSchedulerScheduler implements Scheduler {
 
       int jobId = constraintNames.hashCode();
 
-      if (jobScheduler.getPendingJob(jobId) != null) {
-        return;
+      try {
+        if (jobScheduler.getPendingJob(jobId) != null) {
+          return;
+        }
+
+        Log.i(TAG, String.format(Locale.US, "JobScheduler enqueue of %s (%d)", constraintNames, jobId));
+
+        JobInfo.Builder jobInfoBuilder = new JobInfo.Builder(jobId, new ComponentName(application, SystemService.class))
+                                                    .setMinimumLatency(delay)
+                                                    .setPersisted(true);
+
+        for (Constraint constraint : constraints) {
+          constraint.applyToJobInfo(jobInfoBuilder);
+        }
+
+        jobScheduler.schedule(jobInfoBuilder.build());
+      } catch (IllegalArgumentException | SecurityException e) {
+        /* OURS: the component this queue schedules against has to be declared in the manifest with
+           BIND_JOB_SERVICE, and when it is not the system throws here - the whole app died as it
+           opened with "Tried to schedule job for non-existent component". The in-app scheduler in
+           the composite still runs the job, so a refused component costs the persisted wakeup, not
+           the process. check-declared-components.py refuses the missing declaration itself. */
+        Log.w(TAG, "JobScheduler refused the job; the in-app scheduler still runs it", e);
       }
-
-      Log.i(TAG, String.format(Locale.US, "JobScheduler enqueue of %s (%d)", constraintNames, jobId));
-
-      JobInfo.Builder jobInfoBuilder = new JobInfo.Builder(jobId, new ComponentName(application, SystemService.class))
-                                                  .setMinimumLatency(delay)
-                                                  .setPersisted(true);
-
-      for (Constraint constraint : constraints) {
-        constraint.applyToJobInfo(jobInfoBuilder);
-      }
-
-      jobScheduler.schedule(jobInfoBuilder.build());
     });
   }
 
