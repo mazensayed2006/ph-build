@@ -1,6 +1,7 @@
 package com.devicehealth.app;
 
 import android.content.Context;
+import android.os.Build;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -13,14 +14,20 @@ import java.io.OutputStream;
  * OURS: the last crash, kept where the next launch can read it.
  *
  * There is no log to read on the phone this app is tested on, and a crash is a black screen with no
- * way out. So the uncaught exception is written to a file before the process dies: type, message,
- * and the top of the stack. The next launch shows it, and it stays until it is cleared.
+ * way out. So the uncaught exception is written to a file before the process dies: when it happened,
+ * which build, which device, the whole chain of the exception with its frames, and the last fifty
+ * lines of the trace - the marks the run made on its way to the crash, which live in memory only
+ * and would otherwise die with the process. The next launch shows it, and it stays until it is
+ * cleared.
  */
 final class Crash {
 
     private static final String FILE = "crash-last.txt";
     private static final int STACK_LINES = 30;
     private static final int CHAIN = 8;
+    /* the marks written with the crash: the trace's ring holds 60, and this is what a person reads
+       first when the frames of the crash name a library rather than the step that led there */
+    private static final int MARKS = 50;
 
     private Crash() {}
 
@@ -32,7 +39,7 @@ final class Crash {
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
             public void uncaughtException(Thread thread, Throwable t) {
                 try {
-                    write(app, text(thread, t));
+                    write(app, record(thread, t));
                 } catch (Throwable ignored) {
                     /* the ring log below is the second copy, and it never throws */
                 }
@@ -51,6 +58,32 @@ final class Crash {
                 if (previous != null) previous.uncaughtException(thread, t);
             }
         });
+    }
+
+    /**
+     * The crash record: when, which build, which device, the whole chain of the exception, and the
+     * marks the run made before it.
+     *
+     * The marks are the reason this is written here rather than left to the next launch. A crash is
+     * the last thing a run does, so the fifty lines before it are the only account of how it got
+     * there - and until this wrote them down they existed in Trace's ring and nowhere else.
+     */
+    static String record(Thread thread, Throwable t) {
+        StringBuilder b = new StringBuilder(4096);
+        b.append("time: ").append(DiagReport.stamp(System.currentTimeMillis())).append('\n');
+        b.append("app: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE)
+                .append(") sha ").append(BuildConfig.GIT_SHA).append('\n');
+        b.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+                .append(" android ").append(Build.VERSION.RELEASE)
+                .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n\n");
+        b.append(text(thread, t));
+
+        String[] marks = Trace.recent(MARKS);
+        b.append("\n-- last ").append(marks.length).append(" trace lines --\n");
+        for (int i = 0; i < marks.length; i++) {
+            b.append(marks[i]).append('\n');
+        }
+        return b.toString();
     }
 
     /**

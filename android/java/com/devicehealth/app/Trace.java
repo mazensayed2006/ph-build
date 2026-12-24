@@ -34,7 +34,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class Trace {
 
     private static final String FILE     = "trace.txt";
-    private static final int    KEEP     = 40;
+    /* OURS, 2026-12-24: 60, not 40. The crash record carries the last 50 marks of the run, and the
+       ring it reads them from has to hold them - at 40 the crash file would have cut the ten lines
+       that led up to the crash. The file on disk is still written from this ring, so the only
+       change is that trace.txt keeps 20 more lines. */
+    private static final int    KEEP     = 60;
     private static final long   SLOW_MAIN  = 1500;
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;
@@ -175,6 +179,37 @@ public final class Trace {
                 if (line.length() > 0) write(line);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The last [max] lines of the ring, oldest first: the marks this process has made, with their
+     * timings. Read by the crash record, which has to write them before the process dies, and by
+     * the report screen.
+     *
+     * A copy taken under the ring's lock: the writer thread is putting the same ring on disk, and a
+     * crash handler that walked it live would be reading a collection another thread is trimming.
+     * Never throws - it is called from the uncaught-exception handler.
+     */
+    public static String[] recent(int max) {
+        if (max <= 0) return new String[0];
+        try {
+            synchronized (RING) {
+                int keep = Math.min(max, RING.size());
+                String[] out = new String[keep];
+                int skip = RING.size() - keep;
+                int i = 0;
+                for (String line : RING) {
+                    if (skip > 0) {
+                        skip--;
+                        continue;
+                    }
+                    out[i++] = line;
+                }
+                return out;
+            }
+        } catch (Throwable ignored) {
+            return new String[0];
         }
     }
 
