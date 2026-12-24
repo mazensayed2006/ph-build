@@ -81,6 +81,10 @@ if command -v node >/dev/null 2>&1; then
   for suite in "$HERE"/../test/*.test.mjs; do
     run node --experimental-sqlite "$suite"
   done
+  # the one-message proof, offline. It ran in a GitHub Actions workflow, and that workflow reported
+  # a failure on every push without ever starting a job (the account cannot start jobs), so the
+  # workflow is gone and the proof runs here - where a red result is a red build, not an email.
+  run node "$HERE/../bridge/test/e2e.mjs"
 else
   echo "--- node is not on this box: the Worker tests did not run"
 fi

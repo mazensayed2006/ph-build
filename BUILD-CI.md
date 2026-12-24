@@ -14,6 +14,15 @@
   عشان كده شلت الـ`push` trigger: مش منطقي كل push يطلّع run فاشل. الـworkflow سايبه `workflow_dispatch`
   وبيرجع يشتغل بزرار واحد يوم ما الفوترة تتظبط.
 
+## الـworkflows اللي اتشالت
+
+- `.github/workflows/bridge.yml` اتشال (٢٤ ديسمبر ٢٠٢٦). كان بيتبعت على كل push فيه `bridge/**`
+  أو `src/bridge.js`، وكل مرة كان بيطلع run فاشل في ٦ ثواني **من غير أي step** (نفس سبب الفوترة فوق)
+  وبعت إيميل فشل لمازن مع كل رفعة. الإثبات اللي كان بيشغّله (`node bridge/test/e2e.mjs`) بقى بيتشغّل
+  في `android/check-all.sh` مع باقي الاختبارات، فمفيش حاجة اتضاعت.
+- `.github/workflows/apk.yml` سايبه، وهو `workflow_dispatch` بس: مش بيتبعت على push فمش بيزعج حد،
+  ويرجع يشتغل بزرار يوم ما الفوترة تتظبط.
+
 ## المسار الجديد: Codemagic (مجاني، لينكس، من غير كارت)
 
 الملف `codemagic.yaml` في الريبو وجاهز. اللي بيعمله: Gradle 9.6، SDK 37 + build-tools 37 + NDK
