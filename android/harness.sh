@@ -17,7 +17,7 @@ REPO="$(cd "$HERE/.." && pwd)"
 REPORT_DIR="$HERE/app/build/harness"
 BASELINE="$HERE/harness/baseline.tsv"
 
-VARIANT=release
+VARIANT=debug
 FILTER='com.devicehealth.app.harness.*'
 QUIET=0
 ACCEPT=0
@@ -36,8 +36,8 @@ done
 say() { [ "$QUIET" -eq 1 ] || printf '%s\n' "$*"; }
 
 case "$VARIANT" in
-  release) TASK=":app:testReleaseUnitTest" ;;
-  debug) TASK=":app:testDebugUnitTest" ;;
+  release) TASK=":app:testReleaseUnitTest"; TASK_NAME="testReleaseUnitTest" ;;
+  debug) TASK=":app:testDebugUnitTest"; TASK_NAME="testDebugUnitTest" ;;
   *) echo "unknown variant: $VARIANT (release or debug)" >&2; exit 2 ;;
 esac
 
@@ -63,6 +63,27 @@ printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$HERE/local.properties"
 if ! command -v gradle >/dev/null 2>&1; then
   echo "harness: no gradle on PATH. AGP 9.4 needs Gradle 9.6; the harness did NOT run." >&2
   exit 2
+fi
+
+# --- which unit-test task this module actually has ----------------------------------------------
+# AGP creates a unit-test task per build type it considers testable, and this module only has the
+# debug one: asking for :app:testReleaseUnitTest dies inside Gradle with "Cannot locate tasks that
+# match", which is a task-selection error and not a test result. So the task is looked up first and
+# a missing one is said out loud, in this script's own words, before anything runs.
+TASKS="$( (cd "$HERE" && gradle :app:tasks --all --console=plain) 2>/dev/null )"
+if [ -n "$TASKS" ] && ! printf '%s\n' "$TASKS" | grep -qE "^${TASK_NAME}([[:space:]]|$)"; then
+  AVAILABLE="$(printf '%s\n' "$TASKS" | grep -oE "^test[A-Za-z]*UnitTest" | sort -u | tr '\n' ' ')"
+  if printf '%s\n' "$TASKS" | grep -qE "^testDebugUnitTest([[:space:]]|$)"; then
+    echo "harness: this module has no $TASK_NAME task (Gradle has: ${AVAILABLE:-none})." >&2
+    echo "harness: the tests are the same in every variant, so the debug one runs instead." >&2
+    VARIANT=debug
+    TASK=":app:testDebugUnitTest"
+    TASK_NAME="testDebugUnitTest"
+  else
+    echo "harness: no unit-test task to run (Gradle has: ${AVAILABLE:-none})." >&2
+    echo "harness: the harness did NOT run." >&2
+    exit 2
+  fi
 fi
 
 # --- a clean report for this run ----------------------------------------------------------------

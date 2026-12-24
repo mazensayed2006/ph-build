@@ -16,11 +16,18 @@ It is Robolectric on the JVM. No device, no emulator, no account, no APK. It run
 ## Running it
 
 ```bash
-bash android/harness.sh                  # all of it, release variant
-bash android/harness.sh --variant debug  # the debug variant: same tests, no release signing
+bash android/harness.sh                  # all of it, on the debug variant
+bash android/harness.sh --variant release  # only if this module ever grows a release unit-test task
 bash android/harness.sh --test 'com.devicehealth.app.harness.NavigationGraphTest'
 bash android/harness.sh --quiet          # what check-all.sh and the build use
 ```
+
+The default is **debug** because this module has no `:app:testReleaseUnitTest` task: AGP only makes
+the debug one here, and asking for the other dies inside Gradle with a task-selection error instead
+of a test result. The tests are the same sources in every variant, and `ci/merge-gate.sh` still
+compiles release Kotlin and release Java before it runs them, so the shipped variant is what gets
+compiled. If a variant has no unit-test task, the script says so and runs the debug one rather than
+failing on a task name.
 
 The report is printed at the end and written to `android/app/build/harness/report.txt`, with full
 stacks. The exit status is the tests' own.
