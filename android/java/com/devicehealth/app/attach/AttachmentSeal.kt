@@ -31,6 +31,9 @@ class AttachmentSeal(
         const val TAG_CONVERSATION = 0x32
         const val IV = 12
 
+        /** AES-GCM's tag, inside the ciphertext. */
+        const val TAG = 16
+
         /** reads the metadata a stored file carries in its own first bytes. */
         fun fromEnvelope(bytes: ByteArray): AttachmentSeal {
             if (bytes.size > IV + 2 && (bytes[0].toInt() and 0xff) == HEADER) {
@@ -40,7 +43,10 @@ class AttachmentSeal(
                         bytes,
                         if (tag == TAG_PASSPHRASE) ALG_PASSPHRASE else ALG_CONVERSATION,
                         bytes.copyOfRange(2, 2 + IV),
-                        (bytes.size - 2 - IV).toLong()
+                        /* OURS: the 16-byte GCM tag rides inside the ciphertext, so the plain
+                           length is what is left after the tag as well as after the header and IV.
+                           The page writes no plainSize at all; this is the same arithmetic. */
+                        (bytes.size - 2 - IV - TAG).toLong()
                     )
                 }
             }

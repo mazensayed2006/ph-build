@@ -49,7 +49,6 @@ import org.signal.mediaviewer.MediaViewerAction
 import org.signal.mediaviewer.MediaViewerEvent
 import org.signal.mediaviewer.MediaViewerScreen
 import org.signal.mediaviewer.MediaViewerState
-import org.thoughtcrime.securesms.PassphraseRequiredActivity
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.attachments.AttachmentSaver
 import org.thoughtcrime.securesms.components.settings.app.AppSettingsActivity
