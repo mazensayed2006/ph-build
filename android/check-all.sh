@@ -148,6 +148,9 @@ run python3 "$HERE/check-singleton-init.py"
 # button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout
 run python3 "$HERE/check-layout-classes.py"
 
+# a menu row or a screen row with nothing behind it is a tap the user makes and nothing answers
+run python3 "$HERE/check-dead-rows.py"
+
 # Kotlin in another package ("cannot access 'NativeHealth': it is package-private")
 run python3 "$HERE/check-public-cross-package.py"
 # the failure that repeated three times: a symbol removed and a reference to it left behind, in a
