@@ -547,6 +547,30 @@ fun main() {
     check("the paper path restores the same material", same(storeMaterial.serialize(), byPaper.serialize()))
   }
 
+  section("the written code alone enrols, and restores")
+  run {
+    val server = InMemoryRecoveryServer()
+    val service = RecoveryService(server, random)
+    val material = RecoveryMaterial.sample(random, "aci-d-0005", "+201005613468")
+    val code = PaperCode.generate(random)
+
+    service.enrollPaper(material, code)
+    val stored = server.envelopes(material.e164)
+    check("one envelope, the written-code suite", stored.size == 1 && stored.single().envelope.suite == Suite.PAPER_CODE)
+
+    val back = service.restoreWithPaperCode(material.e164, code)
+    check("it restores the same account", back.aci == material.aci && back.e164 == material.e164)
+    check("and the conversation key with it", same(back.conversationKey("peer-1"), material.conversationKey("peer-1")))
+
+    var refused = false
+    try {
+      service.restoreWithPaperCode(material.e164, PaperCode.generate(random))
+    } catch (e: Exception) {
+      refused = true
+    }
+    check("another code opens nothing", refused)
+  }
+
   section("an envelope cannot be re-labelled")
   run {
     val server = InMemoryRecoveryServer()

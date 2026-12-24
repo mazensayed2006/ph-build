@@ -3616,13 +3616,26 @@ async function recBasicAccount(req, env){
    because two routes take it from the body and one takes it from the session itself. */
 async function recSessionAny(req, env){
   const h = req.headers.get('Authorization') || '';
-  const m = /^Bearer\s+([A-Za-z0-9-]{8,64})$/i.exec(h);
+  const m = /^Bearer\s+([A-Za-z0-9._~+/=-]{8,512})$/i.exec(h);
   if(!m) return null;
   const row = await bridgeDb(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
     .bind(m[1]).first();
-  if(!row) return null;
-  if(!Number(row.verified)) return null;
-  return row;
+  if(row && Number(row.verified)) return row;
+
+  /* the second door, and the one this app actually has: a phone that was reinstalled signs in with
+     its username and password (the same account the dashboard uses), and that session is the only
+     thing it holds. The envelope is still ciphertext only the recovery code opens, so letting the
+     signed-in account fetch its own bytes changes nothing the design protects - and it is what
+     makes a restore possible on a phone that never had a registration session.
+     The number comes from the link, not from the request: an app account's e164 may be the
+     identity-path placeholder, and the caller may not name a row it is not linked to. */
+  let user = null;
+  try { user = await sessionUser(env, m[1]); } catch(e){ user = null; }
+  if(!user) return null;
+  const hit = await bridgeActiveLinkForUser(env, user.id);
+  const link = hit.ok ? hit.row : null;
+  if(!link || !link.e164) return null;
+  return {id: 'app:' + user.id, e164: String(link.e164), verified: 1};
 }
 
 /* the same session, and it has to be for this number */

@@ -57,11 +57,15 @@ class RecoveryHttpServer(
   }
 
   override fun envelopes(e164: String): List<StoredRecovery> {
-    val (status, body) = call("GET", "/v1/recovery/envelope?e164=${url(e164)}", null, bearer = true)
+    val (status, body) = call("GET", "/v1/recovery/envelope" + if (e164.isEmpty()) "" else "?e164=${url(e164)}", null, bearer = true)
     check(status == 200) { "unexpected status $status" }
     return Json.array(body, "envelopes").mapNotNull { item ->
-      val aci = Json.field(item, "aci") ?: return@mapNotNull null
-      StoredRecovery(aci, e164, RecoveryEnvelope.decode(Base64.getDecoder().decode(Json.field(item, "envelope") ?: return@mapNotNull null)))
+      /* the worker answers {purpose, suite, envelope, expiresAt} and no aci: the row it read is the
+         session's own, and nothing in the answer can name a different account. The old code required
+         an aci here, so every envelope was dropped and a restore always said there was none. */
+      val encoded = Json.field(item, "envelope") ?: return@mapNotNull null
+      val aci = Json.field(item, "aci") ?: e164
+      StoredRecovery(aci, e164, RecoveryEnvelope.decode(Base64.getDecoder().decode(encoded)))
     }
   }
 

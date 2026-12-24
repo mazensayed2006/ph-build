@@ -123,7 +123,23 @@ final class RecoverySync {
             public String privateJwk() { return RecoveryStore.identityPrivateJwk(app); }
             public boolean keep(String w, long at) { return RecoveryStore.storeWords(app, w, at); }
         };
-        return ensure(api, words, wordList(app), new SecureRandom());
+        Result r = ensure(api, words, wordList(app), new SecureRandom());
+        if (r.words != null && r.words.length() > 0) uploadPaper(app, r.words);
+        return r;
+    }
+
+    /**
+     * The code on screen is also sealed and left on the server, so a new phone can pull it: one code,
+     * two carriers. Best effort by design - a dead network leaves the screen exactly as it was, and
+     * the next open tries again. The words are the ones [RecoveryStore] already holds, never a second
+     * code: two codes would be an account nobody can recover.
+     */
+    private static void uploadPaper(Context app, String words) {
+        try {
+            org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE.enrollPaper(app, words);
+        } catch (Throwable t) {
+            /* offline, or this install has no account yet: nothing on this phone changes */
+        }
     }
 
     private static List<String> wordList(Context c) {

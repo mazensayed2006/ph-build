@@ -20,8 +20,11 @@ object RecoveryInstallFlow {
     random: SecureRandom = SecureRandom()
   ): List<RecoveryEnvelope> = RecoveryService(server, random).enroll(material, passkeyPrf, paperCode)
 
-  fun restoreWithPasskey(e164: String, server: RecoveryServer, passkeyPrf: ByteArray, random: SecureRandom = SecureRandom()): RecoveryMaterial =
-    RecoveryService(server, random).restoreWithPasskey(e164, passkeyPrf)
+  /** The written code on its own: the enrolment this build can run without a passkey ceremony. */
+  fun enrollPaper(material: RecoveryMaterial, server: RecoveryServer, paperCode: String, random: SecureRandom = SecureRandom()): RecoveryEnvelope =
+    RecoveryService(server, random).enrollPaper(material, paperCode)
+
+  fun restoreWithPasskey(e164: String, server: RecoveryServer, passkeyPrf: ByteArray, random: SecureRandom = SecureRandom()): RecoveryMaterial =    RecoveryService(server, random).restoreWithPasskey(e164, passkeyPrf)
 
   fun restoreWithPaperCode(e164: String, server: RecoveryServer, paperCode: String, random: SecureRandom = SecureRandom()): RecoveryMaterial =
     RecoveryService(server, random).restoreWithPaperCode(e164, paperCode)
