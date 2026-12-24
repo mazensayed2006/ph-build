@@ -140,19 +140,20 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
     /* the database and the store, in their order, off this thread: the health page opens now and
        anything that needs the store waits for it (StoreInit.await) */
-    /* before anything else can die: the last crash is written where the next launch reads it */
-    try {
-      Crash.install(this)
-    } catch (t: Throwable) {
-      Log.w(TAG, "the crash recorder did not install", t)
-    }
-
-    /* one report for the whole path, and the last run's sent on this launch */
+    /* one report for the whole path, and the last run's sent on this launch. Installed before the
+       crash recorder, because a crash writes its whole cause chain through it */
     try {
       Trace.install(this)
       Trace.flushPrevious(this)
     } catch (t: Throwable) {
       Log.w(TAG, "the path report did not start", t)
+    }
+
+    /* before anything else can die: the last crash is written where the next launch reads it */
+    try {
+      Crash.install(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the crash recorder did not install", t)
     }
 
     /* a freeze is not an exception, so the crash recorder cannot see one: this writes the main

@@ -165,6 +165,17 @@ public final class Trace {
      * message: the stall that started all of this arrived cut at 300 characters, before the frame
      * that named it. A line per frame is what the reader gets whole.
      */
+    /** Several lines at once, each kept whole: a cause chain is not one line. */
+    public static void text(String block) {
+        try {
+            if (block == null) return;
+            for (String line : block.split("\n")) {
+                if (line.length() > 0) write(line);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static String[] frames(Thread thread) {
         try {
             StackTraceElement[] stack = thread.getStackTrace();

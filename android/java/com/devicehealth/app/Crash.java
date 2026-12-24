@@ -19,7 +19,8 @@ import java.io.OutputStream;
 final class Crash {
 
     private static final String FILE = "crash-last.txt";
-    private static final int STACK_LINES = 25;
+    private static final int STACK_LINES = 30;
+    private static final int CHAIN = 8;
 
     private Crash() {}
 
@@ -40,27 +41,68 @@ final class Crash {
                 } catch (Throwable ignored) {
                     /* a crash that cannot be written is still a crash: fall through to the platform */
                 }
+                try {
+                    /* and the whole chain into the report file, line by line: the ring log keeps one
+                       line of a message, so the frames of the cause would be cut away again */
+                    Trace.text("uncaught " + text(thread, t));
+                } catch (Throwable ignored) {
+                    /* the file above already has it */
+                }
                 if (previous != null) previous.uncaughtException(thread, t);
             }
         });
     }
 
-    /** "Type: message" then the stack, the shape a person can read and send on. */
+    /**
+     * The whole exception, not its outside.
+     *
+     * This used to write the outer throwable's stack and one line for the cause - no frames of the
+     * cause, no cause of the cause. The screen that started this showed
+     *
+     *     RuntimeException: java.lang.reflect.InvocationTargetException
+     *       at RuntimeInit$MethodAndArgsCaller.run
+     *       at ZygoteInit.main
+     *     caused by: InvocationTargetException: no message
+     *
+     * which names nothing at all: the exception that actually killed the app was further down and
+     * its frames were never written. Every level is written now, with its own frames and its
+     * suppressed exceptions, until the chain ends.
+     */
     static String text(Thread thread, Throwable t) {
         StringBuilder b = new StringBuilder();
-        b.append(t == null ? "no exception" : t.getClass().getName()).append(": ")
-                .append(t == null || t.getMessage() == null ? "no message" : t.getMessage()).append('\n');
         if (thread != null) b.append("thread: ").append(thread.getName()).append('\n');
-        StackTraceElement[] stack = t == null ? new StackTraceElement[0] : t.getStackTrace();
-        for (int i = 0; i < stack.length && i < STACK_LINES; i++) {
-            b.append("    at ").append(stack[i].toString()).append('\n');
+
+        Throwable current = t;
+        int depth = 0;
+        while (current != null && depth < CHAIN) {
+            b.append(depth == 0 ? "" : "caused by: ")
+                    .append(current.getClass().getName()).append(": ").append(message(current)).append('\n');
+            StackTraceElement[] stack = current.getStackTrace();
+            for (int i = 0; i < stack.length && i < STACK_LINES; i++) {
+                b.append("    at ").append(stack[i].toString()).append('\n');
+            }
+            if (stack.length > STACK_LINES) {
+                b.append("    ... ").append(stack.length - STACK_LINES).append(" more\n");
+            }
+            for (Throwable suppressed : current.getSuppressed()) {
+                b.append("  suppressed: ").append(suppressed.getClass().getName()).append(": ")
+                        .append(message(suppressed)).append('\n');
+            }
+
+            Throwable next = current.getCause();
+            if (next == current) break;
+            current = next;
+            depth++;
         }
-        Throwable cause = t == null ? null : t.getCause();
-        if (cause != null && cause != t) {
-            b.append("caused by: ").append(cause.getClass().getName()).append(": ")
-                    .append(cause.getMessage() == null ? "no message" : cause.getMessage()).append('\n');
+        if (current != null) {
+            b.append("caused by: ... deeper than ").append(CHAIN).append(" levels, stopped\n");
         }
         return b.toString();
+    }
+
+    private static String message(Throwable t) {
+        String m = t.getMessage();
+        return m == null ? "no message" : m;
     }
 
     static boolean has(Context c) {
