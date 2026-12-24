@@ -102,3 +102,48 @@ android/build-arm64.sh /path/to/phonehealth.jks /path/to/ks.pass2
 
 **المفتاح مش جوه الريبو.** `phonehealth.jks` وكلمة السر بيتنقلوا من برّه (Drive أو أي مكان آمن)،
 والسكربت بياخد مساراتهم كوسائط ويمرّرهم كمتغيّرات بيئة — مفيش أي مفتاح أو كلمة سر متسجّلة هنا.
+
+## بوابة الدمج: اختبارات الـJVM قبل أي push
+
+كل bug وصل التليفون الأسبوع ده كان ممكن يتقفّل قبل البناء: layout بينادي class مش موجود
+(`ControllableViewPager`)، شاشة بتتفتح من الكود ومش متسجّلة في الـmanifest (`PassphraseCreateActivity`
+و٤٣ غيرها)، و`onResume` مكرّر ما ظهرش غير وقت البناء. التلاتة بيتقفلوا على الـJVM، من غير موبايل.
+وزرار "الرسائل المؤقتة" الميت (action مش موجود، من غير crash ومن غير log) بيتبني في الكوميت اللي بعده
+على نفس البرانش.
+
+**الأمر قبل أي push على `integration/chat`:**
+
+```
+bash ci/merge-gate.sh
+```
+
+- بياخد الشغل اللي على القرص زي ما هو (بما فيه اللي لسه ما اتعملوش commit).
+- لو عايز تفحص برانش تاني: `bash ci/merge-gate.sh origin/feat/chat-store`. بيجيبه لو مش موجود،
+  ويفتحه في worktree مؤقت في `/tmp/merge-gate-<sha>`، وبيمسحه في الآخر. مش بيلمس الشغل اللي انت فيه
+  ومش بيعمل push.
+- بيعمل حاجتين: يترجم `:app:compileReleaseKotlin` و`:app:compileReleaseJavaWithJavac`، وبعدين يشغّل
+  الـharness. بيطبع `GATE PASSED` مع الـSHA، أو بيقف عند أول خطوة فاشلة ويقول اللوج فين.
+- `--checks` بيشغّل `android/check-all.sh` كمان (أبطأ بحوالي دقيقتين).
+- التكلفة: ٦ لـ١٢ دقيقة على codespace بـ٤ كور، وحوالي ٣ دقايق لو الكاش سخن.
+
+**الharness لوحده** (لو عايز تشوف تقريره كامل): `bash android/harness.sh`. التقرير بيتطبع في الآخر
+وفي `android/app/build/harness/report.txt` بالـstack كامل.
+
+**مربوط فين:** `android/check-all.sh` بيشغّله في الآخر، و`ci/build-release.sh` بيشغّله قبل ما Gradle
+يعمل أي APK، فأي فشل بيوقف البناء. (لو عايز تتخطاه في check-all عن قصد: `PH_SKIP_HARNESS=1`.)
+
+**أول تشغيل بيكون أحمر عن قصد.** فيه شاشات كتير في التطبيق ده مش بتفتح من غير حساب أو database،
+وده مش bug، فهو بيسجّلها في `android/harness/baseline.tsv` بالاسم ونوع الاستثناء. أول مرة بيطبع
+بالظبط السطور اللي عايزها، ومش بيضيفها لوحده لحد ما حد يقراها:
+
+```
+bash android/harness.sh
+bash android/harness.sh --accept-baseline
+git diff -- android/harness/baseline.tsv
+```
+
+**اللي الـbaseline مش بيعفيه أبداً:** أي فشل سببه إن class مش موجود (`ClassNotFoundException`,
+`NoClassDefFoundError`, `VerifyError`, `ActivityNotFoundException`)، وأي حاجة بيقولها فحص الصفوف
+(`DeadRowTargetsTest`). دي بالظبط أشكال الـcrashes اللي الـharness اتعمل عشانها.
+
+التفاصيل الكاملة، وكل test بيمسك إيه، في `android/HARNESS.md`.
