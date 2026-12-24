@@ -19,6 +19,10 @@
         <item name="android:navigationBarColor">@color/bg</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
+             the four contact_search_* rows ask for it by name; a theme of ours that does not
+             answer it is "Failed to resolve attribute at index 13" at inflate. -->
+        <item name="contactCheckboxBackground">@drawable/contact_selection_checkbox</item>
     </style>
 
     <!-- OURS: the theme for the screens that host THEIR views. Their widgets are built on
@@ -33,6 +37,10 @@
         <item name="android:statusBarColor">@android:color/black</item>
         <item name="android:navigationBarColor">@android:color/black</item>
         <item name="android:windowLightStatusBar">false</item>
+        <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
+             the four contact_search_* rows ask for it by name; a theme of ours that does not
+             answer it is "Failed to resolve attribute at index 13" at inflate. -->
+        <item name="contactCheckboxBackground">@drawable/contact_selection_checkbox</item>
     </style>
     <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
 
