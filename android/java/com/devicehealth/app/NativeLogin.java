@@ -185,6 +185,11 @@ final class NativeLogin {
                 WatchService.start(act);
                 WatchService.scheduleAlarm(act);
                 DrainReceiver.schedule(act);
+                /* THE IDENTITY KEY GOES UP WITH THE SESSION. The other phone seals to it, and it used
+                   to be published only when this phone opened a conversation - so a freshly paired
+                   pair of phones each told the other "no key" until both had opened the chat, and
+                   neither had. */
+                com.devicehealth.app.chat.KeyPublish.INSTANCE.ensure(act);
             } catch (Throwable t) {
                 android.util.Log.w("NativeLogin", "monitoring did not start at sign-in", t);
             }

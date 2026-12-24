@@ -103,7 +103,10 @@ public final class MediaCipher implements AttachmentCipher {
      * publishes (`KeyPublish`).
      */
     public static String identityPublicB64(android.content.Context c) {
-        return RecoveryStore.identityPublic(c);
+        /* Made here when this phone has none. The blob's `id` object was written by the page, and the
+           page is gone: a phone that has only run the native app had no identity at all, so nothing
+           was published to /api/keys and the other side sealed to nothing. */
+        return IdentityKey.publicB64(c);
     }
 
     /** The 32-byte conversation key, for a caller that wants to keep it rather than hold a cipher. */
