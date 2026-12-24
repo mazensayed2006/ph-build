@@ -552,13 +552,19 @@ class ConversationRepository(
          `MessageSender` below enqueues a job for a server this app does not have, so a typed message
          used to appear and then fail without ever leaving the phone. */
       if (com.devicehealth.app.chat.TextSendBridge.handles(message)) {
-        val reason = com.devicehealth.app.chat.TextSendBridge.send(applicationContext, threadId, message)
-        if (reason == null) {
-          emitter.onComplete()
-        } else {
-          /* the reason travels with the error: the screen says which of the three it was instead of
-             the ported "error sending media", which was written for the picture path */
-          emitter.tryOnError(IllegalStateException("text:" + reason))
+        /* OURS, main thread: this Completable is subscribed from the send button, and with no
+           subscribeOn the block above runs on the thread that subscribed - the main thread - so
+           TextSendBridge.send and its runBlocking network call were on the UI thread for every
+           message sent. The send goes to IO, and the answer comes back through the same emitter. */
+        SignalExecutors.BOUNDED_IO.execute {
+          val reason = com.devicehealth.app.chat.TextSendBridge.send(applicationContext, threadId, message)
+          if (reason == null) {
+            emitter.onComplete()
+          } else {
+            /* the reason travels with the error: the screen says which of the three it was instead
+               of the ported "error sending media", which was written for the picture path */
+            emitter.tryOnError(IllegalStateException("text:" + reason))
+          }
         }
         return@create
       }
