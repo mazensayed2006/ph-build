@@ -151,6 +151,10 @@ run python3 "$HERE/check-layout-classes.py"
 # a menu row or a screen row with nothing behind it is a tap the user makes and nothing answers
 run python3 "$HERE/check-dead-rows.py"
 
+# a long press row or a selection row whose action is a comment is the same dead tap: "view sticker
+# pack" was offered on every sticker message while its function was empty
+run python3 "$HERE/check-chat-actions.py"
+
 # Kotlin in another package ("cannot access 'NativeHealth': it is package-private")
 run python3 "$HERE/check-public-cross-package.py"
 # the failure that repeated three times: a symbol removed and a reference to it left behind, in a
