@@ -167,6 +167,12 @@ internal object ConversationOptionsMenu {
         hideMenuItem(menu, R.id.menu_conversation_settings)
       }
 
+      /* OURS: their conversation-settings graph is not ported - the host it opens is empty by
+         design (`ConversationSettingsNavHostFragment.onCreate`). A row that opens a blank screen is
+         worse than no row, so it is hidden until a real screen exists. The peer's profile, which is
+         what he wanted from that row, is the header tap. */
+      hideMenuItem(menu, R.id.menu_conversation_settings)
+
       hideMenuItem(menu, R.id.menu_create_bubble)
       lifecycleDisposable += canShowAsBubble.subscribeBy(onNext = { yes: Boolean ->
         val item = menu.findItem(R.id.menu_create_bubble)

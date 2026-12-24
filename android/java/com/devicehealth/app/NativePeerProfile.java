@@ -31,7 +31,7 @@ public final class NativePeerProfile {
     }
 
     /** The chat header's picture reaches this. Same shape as the other screens' bridges. */
-    static void startIfEnabled(android.app.Activity from) {
+    public static void startIfEnabled(android.app.Activity from) {
         if (!ENABLED || from == null) return;
         try {
             from.startActivity(new android.content.Intent(from, NativePeerProfileActivity.class));
