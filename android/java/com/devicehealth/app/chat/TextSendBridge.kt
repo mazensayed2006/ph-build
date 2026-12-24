@@ -115,6 +115,15 @@ object TextSendBridge {
   }
 
   /**
+   * The worker id of the message [quote] points at, for a caller that is not a typed message (the
+   * media path builds its own request). Null when there is no quote, or when the quoted row is not
+   * one of ours yet - a reply to a message still on its way is sent without a quote rather than
+   * pointing at something the other phone cannot resolve.
+   */
+  fun replyIdFor(context: Context, threadId: Long, quote: org.thoughtcrime.securesms.mms.QuoteModel?): Long? =
+    quote?.let { serverIdOf(context.applicationContext, threadId, it.id, it.author.toLong()) }
+
+  /**
    * The worker id of the message a reply quotes.
    *
    * Signal's quote carries the quoted row's `date_sent`, not its id (`MessageTable.QUOTE_ID` is

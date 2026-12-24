@@ -5183,7 +5183,12 @@ class ConversationFragment :
       /* OURS: this conversation sends through the bridge worker, so the media the picker returned
          goes down our own path - sealed on the phone, uploaded to the worker, row first. A false
          answer means it was not ours, and their pipeline below runs unchanged. */
-      if (com.devicehealth.app.attach.MediaSendBridge.send(requireContext(), result)) {
+      /* OURS: a picture sent as a reply keeps the quote - the id is resolved from the row the
+         composer is pointing at, the same way a typed reply resolves it. */
+      val mediaReplyTo = com.devicehealth.app.chat.TextSendBridge.replyIdFor(
+        requireContext(), args.threadId, inputPanel.quote.orNull()
+      )
+      if (com.devicehealth.app.attach.MediaSendBridge.send(requireContext(), result, mediaReplyTo)) {
         return
       }
 

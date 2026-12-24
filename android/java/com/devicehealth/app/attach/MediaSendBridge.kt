@@ -30,7 +30,7 @@ import java.util.Locale
 object MediaSendBridge {
 
     /** @return true when this media was taken over and their pipeline must not run. */
-    fun send(context: Context, result: MediaSendActivityResult): Boolean {
+    fun send(context: Context, result: MediaSendActivityResult, replyTo: Long? = null): Boolean {
         if (result.isPushPreUpload) return false
         val media = result.nonUploadedMedia
         if (media.isEmpty()) return false
@@ -48,7 +48,8 @@ object MediaSendBridge {
                 name = item.fileName ?: nameOf(kind),
                 size = item.size,
                 durationMs = item.duration.takeIf { it > 0 },
-                replyTo = null,
+                /* OURS: the quote the composer is showing, resolved to the worker's id by the caller. */
+                replyTo = replyTo,
                 body = result.body.takeIf { it.isNotBlank() },
                 read = { readAll(app, item.uri) }
             )
