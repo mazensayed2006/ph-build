@@ -74,7 +74,7 @@ object ReadMarks {
   private fun newestIncomingId(threadId: Long): Long {
     val e164 = SignalStore.account.e164
     val self = if (e164.isNullOrBlank()) null else SignalDatabase.recipients.getByE164(e164).orElse(null)
-    val selfId = self?.id?.toLong() ?: return 0L
+    val selfId = self?.toLong() ?: return 0L
     val sql = "SELECT ${MessageTable.SERVER_GUID} FROM ${MessageTable.TABLE_NAME} " +
       "WHERE ${MessageTable.THREAD_ID} = ? AND ${MessageTable.SERVER_GUID} LIKE ? " +
       "AND ${MessageTable.FROM_RECIPIENT_ID} != ? " +
