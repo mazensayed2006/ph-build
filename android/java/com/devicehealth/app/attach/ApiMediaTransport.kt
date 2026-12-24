@@ -21,6 +21,11 @@ import kotlinx.coroutines.runBlocking
 /** Bytes up and down over the worker's own media endpoints. */
 class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
 
+    private companion object {
+        /** past this the upload goes up in 2 MB pieces, which is where the page switches too. */
+        const val CHUNKED_ABOVE = 8L * 1024L * 1024L
+    }
+
     override fun upload(
         seal: AttachmentSeal,
         mime: String,
@@ -36,7 +41,22 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         onProgress(0L, bytes.size.toLong())
         val ref = try {
             // main-thread-ok: AttachmentUploader runs upload() on its own single-thread io executor
-            runBlocking { api.upload(bytes, mime) }
+            runBlocking {
+                if (bytes.size > CHUNKED_ABOVE) {
+                    /* the worker's own rule, from the page: one body up to 8 MB, pieces above it
+                       (src/api.js uploadBlob). A single 40 MB POST from a phone is what it stopped
+                       doing - one dropped request loses the whole file instead of one piece. */
+                    val temp = java.io.File.createTempFile("ph-upload-", ".bin", null)
+                    try {
+                        temp.writeBytes(bytes)
+                        api.upload(temp, mime) { sent, total -> onProgress(sent, total) }
+                    } finally {
+                        temp.delete()
+                    }
+                } else {
+                    api.upload(bytes, mime)
+                }
+            }
         } catch (e: Throwable) {
             Trace.mark("media.upload.failed")
             throw reasonOf(e)

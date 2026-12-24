@@ -67,9 +67,28 @@ object MediaSendBridge {
         return true
     }
 
+    /**
+     * The bytes of a picked file, whichever way the picker named it.
+     *
+     * The picker copies the chosen item into this app's own cache and the media-send screen wraps
+     * that path as a `file://` uri. `ContentResolver.openInputStream` answers only for `content://`:
+     * for a `file://` uri it throws `FileNotFoundException: No content provider`, which is what made
+     * every send fail here before anything reached the worker. Both schemes are read.
+     */
     private fun readAll(context: Context, uri: Uri): ByteArray {
-        return context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read")
+        return try {
+            if (uri.scheme == "file") {
+                val path = uri.path ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file has no path")
+                java.io.File(path).readBytes()
+            } else {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read")
+            }
+        } catch (e: AttachmentException) {
+            throw e
+        } catch (t: Throwable) {
+            throw AttachmentException(AttachmentException.Reason.STORE, "the picked file could not be read", t)
+        }
     }
 
     private fun mimeOf(kind: AttachmentKind): String = when (kind) {
