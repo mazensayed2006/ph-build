@@ -146,6 +146,11 @@ public class NativeHealthActivity extends Activity {
                 WatchService.start(this);
                 WatchService.scheduleAlarm(this);
                 DrainReceiver.schedule(this);
+                /* the identity public key, published on every cold start as well as at sign-in and
+                   when a conversation opens: the other phone seals to it, and a phone that only ever
+                   opens this screen has to have published it too. Once per process, off the main
+                   thread, and free when the value has not changed. */
+                com.devicehealth.app.chat.KeyPublish.INSTANCE.ensure(this);
             }
         } catch (Exception e) {}
         /* a screen that cannot be built closes itself: the page's own health screen is underneath,
