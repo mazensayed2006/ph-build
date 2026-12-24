@@ -132,6 +132,17 @@ if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; the
   fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
 fi
 
+# What the harness excused, on a green run too. An excused case is a screen this APK ships that the
+# harness did not exercise, so it is printed here where a person reads it, not left in the report
+# file: "10 checked, 0 failed" and "10 checked, 0 failed, 64 excused" are different builds.
+REPORT="$REPO/android/app/build/harness/report.txt"
+if [ -f "$REPORT" ]; then
+  SUMMARY="$(grep -E '^(harness |[0-9]+ checked|EXCUSED BY THE BASELINE|  [0-9]+  )' "$REPORT" || true)"
+  if [ -n "$SUMMARY" ]; then
+    printf '%s\n' "$SUMMARY" | tee -a "$LOG"
+  fi
+fi
+
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
 gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \

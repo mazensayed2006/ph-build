@@ -338,6 +338,7 @@ public final class Harness {
         List<String> fresh = new ArrayList<>();
         List<String> changed = new ArrayList<>();
         List<String> known = new ArrayList<>();
+        Map<String, Integer> excused = new LinkedHashMap<>();
         Map<String, String> suggest = new LinkedHashMap<>();
         Set<String> seen = new LinkedHashSet<>();
 
@@ -359,6 +360,7 @@ public final class Harness {
             } else {
                 known.add(describe(r, cls));
                 suggest.put(key, cls);
+                excused.merge(accepted, 1, Integer::sum);
             }
         }
 
@@ -369,7 +371,7 @@ public final class Harness {
             }
         }
 
-        writeReport(results, wiring, fresh, changed, known, stale, suggest);
+        writeReport(results, wiring, fresh, changed, known, stale, suggest, excused);
 
         boolean red = !wiring.isEmpty() || !fresh.isEmpty() || !changed.isEmpty();
         if (!red) {
@@ -416,6 +418,7 @@ public final class Harness {
                 message.append("    ").append(line).append('\n');
             }
         }
+        message.append(excusedSummary(excused));
         message.append("\n  full report: ").append(new File(reportDir(), "report.txt")).append('\n');
         Assert.fail(message.toString());
     }
@@ -454,7 +457,8 @@ public final class Harness {
                                     List<String> changed,
                                     List<String> known,
                                     List<String> stale,
-                                    Map<String, String> suggest) {
+                                    Map<String, String> suggest,
+                                    Map<String, Integer> excused) {
         File dir = reportDir();
         if (!dir.isDirectory() && !dir.mkdirs()) {
             return;
@@ -471,6 +475,7 @@ public final class Harness {
         section(out, "NEW", fresh);
         section(out, "CHANGED", changed);
         section(out, "KNOWN (accepted in the baseline)", known);
+        out.append(excusedSummary(excused));
         if (!stale.isEmpty()) {
             out.append("\nSTALE (accepted once, passing now - delete from the baseline)\n");
             for (String line : stale) {
@@ -503,6 +508,29 @@ public final class Harness {
                     .append(entry.getValue()).append('\t').append('\n');
         }
         append(new File(dir, "suggest-" + results.kind + ".tsv"), suggestFile.toString());
+    }
+
+    /**
+     * What the baseline excused, grouped by the reason on the line.
+     *
+     * Printed on every run, green or red, and not only inside the report: an excused case is a screen
+     * this build does not exercise, so it has to be visible in the summary a person actually reads.
+     */
+    private static String excusedSummary(Map<String, Integer> excused) {
+        StringBuilder out = new StringBuilder();
+        if (excused.isEmpty()) {
+            return out.toString();
+        }
+        int total = 0;
+        for (int n : excused.values()) {
+            total += n;
+        }
+        out.append("\nEXCUSED BY THE BASELINE: ").append(total)
+                .append(" cases this run did not exercise (not bugs, not silently dropped)\n");
+        for (Map.Entry<String, Integer> entry : excused.entrySet()) {
+            out.append("  ").append(entry.getValue()).append("  ").append(entry.getKey()).append('\n');
+        }
+        return out.toString();
     }
 
     private static void section(StringBuilder out, String title, List<String> lines) {
