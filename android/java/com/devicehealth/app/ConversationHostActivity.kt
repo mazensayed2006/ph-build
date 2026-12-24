@@ -164,6 +164,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onCreate(savedInstanceState: Bundle?) {
     com.devicehealth.app.Trace.mark("chat.screen")
+
+    /* the media key: this phone's identity blob against the other phone's published key. Off the
+       main thread, and only a preparation - a chat with no key yet still opens, and a picture sent
+       before it lands fails with a reason instead of going up in the clear. */
+    try { com.devicehealth.app.attach.MediaPipeline.prepare(this) } catch (t: Throwable) {
+      Log.w(TAG, "the media key was not prepared", t)
+    }
     var themed = true
     try {
       /* their activities set their theme before the window is built, and the ported layouts expect

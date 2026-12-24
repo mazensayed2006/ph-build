@@ -30,6 +30,37 @@ object MediaPipeline {
 
     fun cipher(): AttachmentCipher = cipherProvider()
 
+    /**
+     * Derives the conversation key from this phone's identity blob and the other phone's public key
+     * (`GET /api/keys`) and installs it. Off the main thread: it is one network call and one ECDH.
+     *
+     * Called when the chat opens, and safe to call again: a phone that had no key yet (nothing
+     * published, no session) simply tries again next time instead of caching the failure.
+     */
+    fun prepare(context: Context) {
+        val app = context.applicationContext
+        val work = Runnable {
+            try {
+                com.devicehealth.app.Trace.mark("media.prepare")
+                val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+                val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+                if (pub == null) {
+                    com.devicehealth.app.Trace.mark("media.prepare.no-key")
+                } else {
+                    val cipher = com.devicehealth.app.MediaCipher.forPeer(app, pub)
+                    if (cipher == null) {
+                        com.devicehealth.app.Trace.mark("media.prepare.failed")
+                    } else {
+                        installCipher { cipher }
+                    }
+                }
+            } catch (t: Throwable) {
+                com.devicehealth.app.Trace.mark("media.prepare.failed")
+            }
+        }
+        Thread(work, "media-key").start()
+    }
+
     /** The incoming half: one message's media, downloaded, opened, and written as their attachment row. */
     fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia =
         WorkerMedia(context.applicationContext, transport, ::cipher)
