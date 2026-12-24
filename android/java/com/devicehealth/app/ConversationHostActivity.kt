@@ -78,6 +78,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   companion object {
     private const val TAG = "ConversationHost"
 
+    /** How often the waiting chat asks the bridge whether the other phone has linked. */
+    private const val PAIRING_POLL_MS = 5000L
+
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
     private const val EXTRA_THREAD_ID = "thread_id"
@@ -156,11 +159,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   /** True while the waiting chat is on screen and asking the bridge again. */
   private var polling = false
-
-  private companion object {
-    /** How often the waiting chat asks the bridge whether the other phone has linked. */
-    const val PAIRING_POLL_MS = 5000L
-  }
 
   /* The voice-note player asks its activity for a controller: the fragment does
      requireListener<VoiceNoteMediaControllerOwner>() on its first render, which casts the activity.
