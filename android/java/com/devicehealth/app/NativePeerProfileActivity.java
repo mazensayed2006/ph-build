@@ -73,6 +73,7 @@ public class NativePeerProfileActivity extends Activity {
        timer screen, it has to read the timer the conversation now holds */
     @Override protected void onResume() {
         super.onResume();
+        Recents.show(this);
         if (disappearingValue != null) disappearingValue.setText(disappearingLabel());
     }
 
@@ -540,15 +541,8 @@ public class NativePeerProfileActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_LONG).show();
     }
 
-        @Override
-        protected void onPause() {
-            super.onPause();
-            Recents.hide(this);
-        }
-
-        @Override
-        protected void onResume() {
-            super.onResume();
-            Recents.show(this);
-        }
+    @Override protected void onPause() {
+        super.onPause();
+        Recents.hide(this);
+    }
 }
