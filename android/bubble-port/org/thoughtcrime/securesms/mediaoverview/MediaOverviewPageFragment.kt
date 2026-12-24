@@ -55,11 +55,8 @@ class MediaOverviewPageFragment : Fragment() {
 
     private const val GRID_COLUMNS = 3
 
-    /** Whether a page follows the toolbar's grid switch or is pinned to one layout. */
-    enum class GridMode { FOLLOW_MODEL, FIXED_DETAIL }
-
     @JvmStatic
-    fun newInstance(threadId: Long, mediaType: MediaLoader.MediaType, gridMode: GridMode): Fragment {
+    fun newInstance(threadId: Long, mediaType: MediaLoader.MediaType, gridMode: MediaOverviewPageFragment.GridMode): Fragment {
       val fragment = MediaOverviewPageFragment()
       fragment.arguments = Bundle().apply {
         putLong(ARG_THREAD, threadId)
@@ -69,6 +66,15 @@ class MediaOverviewPageFragment : Fragment() {
       return fragment
     }
   }
+
+  /**
+   * Whether a page follows the toolbar's grid switch or is pinned to one layout.
+   *
+   * It sits in the class, not in the companion: `MediaOverviewActivity` (Java) names it as
+   * `MediaOverviewPageFragment.GridMode`, and a type nested in a companion is only reachable from
+   * Java through `Companion`, which is three "cannot find symbol" lines on the build.
+   */
+  enum class GridMode { FOLLOW_MODEL, FIXED_DETAIL }
 
   private var threadId: Long = 0L
   private var mediaType: MediaLoader.MediaType = MediaLoader.MediaType.GALLERY
