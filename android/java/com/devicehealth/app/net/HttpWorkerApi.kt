@@ -154,6 +154,11 @@ class HttpWorkerApi(
     Unit
   }
 
+  override suspend fun deleteMessage(id: Long): Boolean = io {
+    val o = callJson("POST", "/api/delete", json = JSONObject().put("id", id))
+    o.optBoolean("ok", false)
+  }
+
   override suspend fun react(messageId: Long, emoji: String): ReactionResult = io {
     val o = callJson(
       "POST",

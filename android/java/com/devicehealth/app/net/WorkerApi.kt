@@ -124,6 +124,17 @@ interface WorkerApi {
   suspend fun markRead(upToId: Long)
 
   /**
+   * `POST /api/delete {id}`: the sender takes a message back (`src/api.js` line 3019). The row stays
+   * on the worker, marked `deleted_at` and `deleted_by`, and its media key is cleared with it; every
+   * read path already filters on `deleted_at IS NULL`, so it disappears on both phones.
+   *
+   * Only the account that sent the message may do this: a recipient clearing his own screen is the
+   * phone's business. True when the worker took it, false when it refused (a message that is not
+   * mine, or one the worker no longer holds).
+   */
+  suspend fun deleteMessage(id: Long): Boolean
+
+  /**
    * `POST /api/msg/react {id, emoji}` -> `{ok, id, reactions, reactedAt}`. An empty `emoji` removes
    * this account's reaction. The returned list is the whole tally for that message.
    */

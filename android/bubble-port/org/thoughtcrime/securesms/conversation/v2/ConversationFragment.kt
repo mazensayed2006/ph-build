@@ -3659,6 +3659,12 @@ class ConversationFragment :
         if (result is DeleteDialog.DeleteResult.DeletedForMe) {
           maybeShowDeletedForMeSnackbar(records)
         }
+
+        /* OURS: "for everyone" is the worker's call in this app - there is no Signal server to carry
+           a remote delete, so the same choice is sent to the worker and the row goes with it. */
+        if (result is DeleteDialog.DeleteResult.DeletedForEveryone) {
+          com.devicehealth.app.chat.MessageDelete.forEveryone(requireContext(), records)
+        }
       }
   }
 

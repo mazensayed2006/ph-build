@@ -665,6 +665,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   override fun onResume() {
     super.onResume()
     Recents.show(this)
+    /* OURS: the conversation is open, so the other phone's second tick is earned here - the one
+       moment this app shows a chat. It runs off the main thread and only moves forward. */
+    try {
+      com.devicehealth.app.chat.ReadMarks.seen(this, intent.getLongExtra(EXTRA_THREAD_ID, -1L))
+    } catch (t: Throwable) {
+      Log.w(TAG, "the read mark was not sent", t)
+    }
     try { theme.onResume(this) } catch (t: Throwable) { Log.w(TAG, "the conversation theme did not resume", t) }
     cover?.visibility = View.GONE
     /* the chat is the thing he is looking at: no notification for the message on the screen, and
