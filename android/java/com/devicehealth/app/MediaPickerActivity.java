@@ -127,7 +127,7 @@ public class MediaPickerActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(6), dp(4), dp(12), dp(4));
+        bar.setPaddingRelative(dp(6), dp(4), dp(12), dp(4));
         bar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
 
         TextView back = new TextView(this);
@@ -155,7 +155,7 @@ public class MediaPickerActivity extends Activity {
         albumBtn.setText(L("الأحدث", "Recent") + "  \u25BE");
         albumBtn.setTextSize(13.5f);
         albumBtn.setTextColor(cText);
-        albumBtn.setPadding(dp(14), dp(8), dp(14), dp(8));
+        albumBtn.setPaddingRelative(dp(14), dp(8), dp(14), dp(8));
         albumBtn.setBackground(round(cField, dp(16)));
         albumBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { showAlbums(v); }
@@ -177,7 +177,7 @@ public class MediaPickerActivity extends Activity {
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         grid.setHorizontalSpacing(dp(2));
         grid.setVerticalSpacing(dp(2));
-        grid.setPadding(0, dp(1), 0, 0);
+        grid.setPaddingRelative(0, dp(1), 0, 0);
         grid.setVerticalScrollBarEnabled(false);
         grid.setBackgroundColor(cBg);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -209,7 +209,7 @@ public class MediaPickerActivity extends Activity {
         railScroll.setVisibility(View.GONE);
         rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.HORIZONTAL);
-        rail.setPadding(dp(12), dp(8), dp(12), dp(8));
+        rail.setPaddingRelative(dp(12), dp(8), dp(12), dp(8));
         railScroll.addView(rail, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(railScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -222,7 +222,7 @@ public class MediaPickerActivity extends Activity {
         LinearLayout bottom = new LinearLayout(this);
         bottom.setOrientation(LinearLayout.HORIZONTAL);
         bottom.setGravity(Gravity.CENTER_VERTICAL);
-        bottom.setPadding(dp(12), dp(10), dp(12), dp(10));
+        bottom.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
         bottom.setBackgroundColor(cBg);
 
         cap = new EditText(this);
@@ -233,7 +233,7 @@ public class MediaPickerActivity extends Activity {
         cap.setSingleLine(true);
         cap.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         cap.setBackground(round(cField, dp(22)));
-        cap.setPadding(dp(16), dp(10), dp(16), dp(10));
+        cap.setPaddingRelative(dp(16), dp(10), dp(16), dp(10));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, dp(44), 1f);
         clp.setMargins(0, 0, dp(10), 0);
         cap.setLayoutParams(clp);
@@ -443,7 +443,7 @@ public class MediaPickerActivity extends Activity {
                 dur.setLayoutParams(dlp);
                 dur.setTextSize(11);
                 dur.setTextColor(0xFFFFFFFF);
-                dur.setPadding(dp(6), dp(1), dp(6), dp(1));
+                dur.setPaddingRelative(dp(6), dp(1), dp(6), dp(1));
                 dur.setBackground(round(0x73000000, dp(9)));
                 dur.setVisibility(View.GONE);
                 box.addView(dur);

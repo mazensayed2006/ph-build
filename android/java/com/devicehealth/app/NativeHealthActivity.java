@@ -468,7 +468,7 @@ public class NativeHealthActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(16), dp(16), dp(26));
+        col.setPaddingRelative(dp(16), dp(16), dp(16), dp(26));
         scroll.addView(col, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -503,7 +503,7 @@ public class NativeHealthActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(rounded(color(R.color.native_health_card), 16));
-        card.setPadding(dp(18), dp(18), dp(18), dp(16));
+        card.setPaddingRelative(dp(18), dp(18), dp(18), dp(16));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(14);
@@ -522,7 +522,7 @@ public class NativeHealthActivity extends Activity {
         battPct.setIncludeFontPadding(false);
         LinearLayout meta = new LinearLayout(this);
         meta.setOrientation(LinearLayout.VERTICAL);
-        meta.setPadding(0, dp(6), 0, 0);
+        meta.setPaddingRelative(0, dp(6), 0, 0);
         chgState = new TextView(this);
         chgState.setTextSize(15);
         chgState.setTextColor(color(R.color.native_health_text));
@@ -560,7 +560,7 @@ public class NativeHealthActivity extends Activity {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setBackground(rounded(color(R.color.native_health_card), 16));
-        list.setPadding(dp(16), dp(2), dp(16), dp(2));
+        list.setPaddingRelative(dp(16), dp(2), dp(16), dp(2));
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         listLp.topMargin = dp(14);
@@ -631,7 +631,7 @@ public class NativeHealthActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.setPadding(dp(16), dp(16), dp(16), dp(26));
+        col.setPaddingRelative(dp(16), dp(16), dp(16), dp(26));
         scroll.addView(col, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -665,7 +665,7 @@ public class NativeHealthActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackground(rounded(color(R.color.native_health_card), 16));
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
+        card.setPaddingRelative(dp(16), dp(16), dp(16), dp(16));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cardLp.topMargin = dp(14);
@@ -694,7 +694,7 @@ public class NativeHealthActivity extends Activity {
 
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.setPadding(dp(16), 0, 0, 0);
+        words.setPaddingRelative(dp(16), 0, 0, 0);
         scanTitle = new TextView(this);
         scanTitle.setText(R.string.native_health_scan_running);
         scanTitle.setTextSize(16);
@@ -703,7 +703,7 @@ public class NativeHealthActivity extends Activity {
         scanSub.setText(R.string.native_health_scan_analysing);
         scanSub.setTextSize(12.5f);
         scanSub.setTextColor(color(R.color.native_health_muted));
-        scanSub.setPadding(0, dp(5), 0, 0);
+        scanSub.setPaddingRelative(0, dp(5), 0, 0);
         words.addView(scanTitle);
         words.addView(scanSub);
         card.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -711,7 +711,7 @@ public class NativeHealthActivity extends Activity {
         LinearLayout listCard = new LinearLayout(this);
         listCard.setOrientation(LinearLayout.VERTICAL);
         listCard.setBackground(rounded(color(R.color.native_health_card), 16));
-        listCard.setPadding(dp(16), dp(2), dp(16), dp(2));
+        listCard.setPaddingRelative(dp(16), dp(2), dp(16), dp(2));
         LinearLayout.LayoutParams listLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         listLp.topMargin = dp(14);
@@ -738,7 +738,7 @@ public class NativeHealthActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        box.setPadding(dp(24), dp(24), dp(24), dp(24));
+        box.setPaddingRelative(dp(24), dp(24), dp(24), dp(24));
         ProgressBar spinner = new ProgressBar(this);
         spinner.setIndeterminate(true);
         spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
@@ -748,12 +748,12 @@ public class NativeHealthActivity extends Activity {
         text.setTextSize(16);
         text.setTextColor(Color.WHITE);
         text.setGravity(Gravity.CENTER);
-        text.setPadding(0, dp(12), 0, 0);
+        text.setPaddingRelative(0, dp(12), 0, 0);
         optSub = new TextView(this);
         optSub.setTextSize(12.5f);
         optSub.setTextColor(color(R.color.signal_colorOnCustomVariant));
         optSub.setGravity(Gravity.CENTER);
-        optSub.setPadding(0, dp(6), 0, 0);
+        optSub.setPaddingRelative(0, dp(6), 0, 0);
         box.addView(spinner);
         box.addView(text);
         box.addView(optSub);
@@ -778,7 +778,7 @@ public class NativeHealthActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(0, dp(14), 0, dp(14));
+        root.setPaddingRelative(0, dp(14), 0, dp(14));
 
         FrameLayout tile = new FrameLayout(this);
         tile.setBackground(rounded(color(tileColorRes), 9));
@@ -824,7 +824,7 @@ public class NativeHealthActivity extends Activity {
         row.sub.setText(R.string.native_health_dash);
         row.sub.setTextSize(12);
         row.sub.setTextColor(color(R.color.native_health_muted2));
-        row.sub.setPadding(0, dp(3), 0, 0);
+        row.sub.setPaddingRelative(0, dp(3), 0, 0);
         body.addView(row.sub);
 
         root.addView(body, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -867,7 +867,7 @@ public class NativeHealthActivity extends Activity {
         b.setText(labelRes);
         b.setTextSize(16);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(14), dp(14), dp(14), dp(14));
+        b.setPaddingRelative(dp(14), dp(14), dp(14), dp(14));
         if (primary) {
             b.setBackground(rounded(color(R.color.native_health_blue), 99));
             b.setTextColor(color(R.color.native_health_on_accent));
@@ -910,7 +910,7 @@ public class NativeHealthActivity extends Activity {
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setPadding(0, dp(14), 0, dp(14));
+            line.setPaddingRelative(0, dp(14), 0, dp(14));
             LinearLayout words = new LinearLayout(this);
             words.setOrientation(LinearLayout.VERTICAL);
             TextView name = new TextView(this);
@@ -921,7 +921,7 @@ public class NativeHealthActivity extends Activity {
             r.sub.setText(R.string.native_health_scan_checking);
             r.sub.setTextSize(12);
             r.sub.setTextColor(color(R.color.native_health_muted));
-            r.sub.setPadding(0, dp(2), 0, 0);
+            r.sub.setPaddingRelative(0, dp(2), 0, 0);
             words.addView(name);
             words.addView(r.sub);
             r.value = new TextView(this);

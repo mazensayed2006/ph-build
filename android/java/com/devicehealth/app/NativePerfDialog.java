@@ -257,7 +257,7 @@ final class NativePerfDialog {
                 LinearLayout content = new LinearLayout(dialog.getContext());
                 content.setGravity(Gravity.CENTER_VERTICAL);
                 content.setMinimumHeight(dp(46));
-                content.setPadding(0, dp(6), 0, dp(6));
+                content.setPaddingRelative(0, dp(6), 0, dp(6));
                 TextView label = text(15, TEXT, false);
                 TextView time = text(14, MUTED, true);
                 time.setTextDirection(View.TEXT_DIRECTION_LOCALE);

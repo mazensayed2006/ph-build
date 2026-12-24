@@ -84,7 +84,7 @@ final class NativePicture {
         preview.setImageBitmap(bm);
         preview.setAdjustViewBounds(true);
         int pad = Math.round(host.getResources().getDisplayMetrics().density * 16);
-        preview.setPadding(pad, pad, pad, pad);
+        preview.setPaddingRelative(pad, pad, pad, pad);
         new AlertDialog.Builder(host)
                 .setTitle(R.string.native_profile_picture_confirm)
                 .setView(preview)

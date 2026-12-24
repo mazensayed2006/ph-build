@@ -159,7 +159,7 @@ object NativeChatWallpaperScreen {
       }
       val rim = FrameLayout(host).apply {
         background = shape(surface, 50)
-        setPadding(dp(4), dp(4), dp(4), dp(4))
+        setPaddingRelative(dp(4), dp(4), dp(4), dp(4))
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
       }
       val wallpaper = NativeChatWallpaper.wallpaper(choice)
