@@ -3194,8 +3194,12 @@ async function api(req, env, url, ctx){
        the thread fetch only asks for ids past the newest one it holds, and the update cursor reads
        upd_at - so the bubble sat on "Sending..." for good. every other write in this file bumps it;
        these two did not. */
-    await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ?, upd_at = ? WHERE id = ?')
-      .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, Date.now(), id).run();
+    /* the clip's length travels with the attach: the row-first send creates the row before the file
+       is uploaded, so a client that only sends durationMs here (the page did) lost it, and the other
+       phone showed a video with no duration under it. COALESCE keeps a value already on the row. */
+    const durMs = Math.max(0, parseInt(b.durationMs || 0, 10) || 0);
+    await db(env).prepare('UPDATE messages SET media_key = ?, media_type = ?, media_size = ?, duration_ms = COALESCE(NULLIF(?, 0), duration_ms), upd_at = ? WHERE id = ?')
+      .bind(key, String(b.mediaType || ''), parseInt(b.mediaSize || 0, 10) || 0, durMs, Date.now(), id).run();
     const aT1 = Date.now();
     try { await reindexMessage(env, id); } catch(e){}
     const aT2 = Date.now();
@@ -3516,7 +3520,10 @@ async function api(req, env, url, ctx){
     if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
     const meta = await mStoreMeta(env, key);
     const headers = {
-      'cache-control': 'private, max-age=86400',
+      /* the endpoint still accepts the session token in ?t= (a client may put it there), so the
+         answer must not sit in a shared or on-disk cache and must not travel as a referrer */
+      'cache-control': 'private, no-store',
+      'referrer-policy': 'no-referrer',
       'accept-ranges': 'bytes'
     };
 
