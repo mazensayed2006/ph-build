@@ -127,6 +127,19 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       Log.e(TAG, "the attachment uris were not initialized", t)
     }
 
+    /* The image loader's own components, which only their ApplicationContext ever registered (their
+       "glide" startup step). Without them Glide has no loader for a DecryptableUri, a blurhash, a
+       badge or an APNG: a sticker, a thumbnail or an avatar that comes out of the store as
+       ciphertext never draws, and the request fails where nobody sees it. Assigned here, before any
+       screen can ask for an image; a failure is logged and traced rather than taking the app down. */
+    try {
+      org.thoughtcrime.securesms.mms.SignalGlideModule.registerGlideComponents =
+        org.thoughtcrime.securesms.glide.SignalGlideComponents()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the image loader components were not registered", t)
+      try { Trace.fail("glide.components", t) } catch (ignored: Throwable) {}
+    }
+
     try {
       if (!AppDependencies.isInitialized) {
         AppDependencies.init(this, ApplicationDependencyProvider(this))
