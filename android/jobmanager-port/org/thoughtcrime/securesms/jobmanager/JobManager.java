@@ -95,6 +95,8 @@ public class JobManager implements ConstraintObserver.Notifier {
        The init now goes to the real background executor, which cannot run it on the caller's
        thread, and a second entry is a no-op rather than a second initialization. */
     backgroundExecutor.execute(() -> {
+      com.devicehealth.app.Trace.enter("jobmanager.init");
+      try {
       synchronized (this) {
         if (initialized) {
           Log.d(TAG, "Initialization already ran; this entry is a no-op");
@@ -124,6 +126,9 @@ public class JobManager implements ConstraintObserver.Notifier {
         jobController.wakeUp();
 
         Log.d(TAG, "Initialized");
+      }
+      } finally {
+        com.devicehealth.app.Trace.exit("jobmanager.init");
       }
     });
   }

@@ -41,6 +41,7 @@ class WorkerAttachmentTransport(
         onProgress: (Long, Long) -> Unit,
         isCancelled: () -> Boolean
     ): String {
+        com.devicehealth.app.Trace.mark("media.upload")
         val bytes = seal.bytes
         if (bytes.isEmpty()) throw AttachmentException(AttachmentException.Reason.EMPTY)
         if (bytes.size > maxBytes) throw AttachmentException(AttachmentException.Reason.TOO_BIG)
@@ -58,6 +59,7 @@ class WorkerAttachmentTransport(
         onProgress: (Long, Long) -> Unit,
         isCancelled: () -> Boolean
     ): AttachmentSeal {
+        com.devicehealth.app.Trace.mark("media.download")
         val url = URL(trim(baseUrl) + "/api/media/" + URLEncoder.encode(key, "UTF-8") + "?t=" + URLEncoder.encode(token, "UTF-8"))
         val c = url.openConnection() as HttpURLConnection
         c.connectTimeout = 20000

@@ -147,6 +147,14 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       Log.w(TAG, "the crash recorder did not install", t)
     }
 
+    /* one report for the whole path, and the last run's sent on this launch */
+    try {
+      Trace.install(this)
+      Trace.flushPrevious(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the path report did not start", t)
+    }
+
     /* a freeze is not an exception, so the crash recorder cannot see one: this writes the main
        thread's own stack when it stops beating, under the step name "stall" */
     try {

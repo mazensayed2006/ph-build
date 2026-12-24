@@ -152,6 +152,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink {
   private var retry: Button? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    com.devicehealth.app.Trace.mark("chat.screen")
     var themed = true
     try {
       /* their activities set their theme before the window is built, and the ported layouts expect

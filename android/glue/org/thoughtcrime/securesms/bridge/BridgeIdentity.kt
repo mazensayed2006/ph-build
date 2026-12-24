@@ -227,6 +227,8 @@ object BridgeIdentityClient {
 
   private fun call(client: OkHttpClient, request: Request, what: String): Identity {
     val url = request.url.toString()
+    com.devicehealth.app.Trace.enter("bridge." + what)
+    try {
     return try {
       client.newCall(request).execute().use { response ->
         val body = response.body?.string().orEmpty()
@@ -245,6 +247,9 @@ object BridgeIdentityClient {
       Log.w(TAG, "identity " + what + " " + url + " -> no answer (" +
         e.javaClass.simpleName + ": " + e.message + ")")
       Identity.Failed("transport", 0, Identity.KIND_TRANSPORT)
+    }
+    } finally {
+      com.devicehealth.app.Trace.exit("bridge." + what)
     }
   }
 

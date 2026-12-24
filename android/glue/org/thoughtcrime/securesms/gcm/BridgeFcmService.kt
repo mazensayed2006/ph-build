@@ -39,6 +39,7 @@ import org.thoughtcrime.securesms.keyvalue.SignalStore
 class BridgeFcmService : FirebaseMessagingService() {
 
   override fun onMessageReceived(message: RemoteMessage) {
+    com.devicehealth.app.Trace.mark("fcm.received")
     if (registeredAccount() == null) {
       Log.i(TAG, "Push arrived before this install has an account; nothing to fetch.")
       return

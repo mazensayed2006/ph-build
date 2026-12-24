@@ -83,7 +83,12 @@ object BridgeOnboarding {
     )
 
     val registered = try {
-      RegistrationRepository.registerAccount(context, null, registrationData)
+      com.devicehealth.app.Trace.enter("registration")
+      try {
+        RegistrationRepository.registerAccount(context, null, registrationData)
+      } finally {
+        com.devicehealth.app.Trace.exit("registration")
+      }
     } catch (t: Throwable) {
       Log.w(TAG, "The registration call itself failed", t)
       /* Two ways out of a screen that only has room for one line: the frame it stopped in, on the
@@ -117,6 +122,7 @@ object BridgeOnboarding {
     val metadata = try {
       /* registerAccount() generated the identity keys if the store had none, so they exist by now
          and are the ones the server just stored. There is no PIN in this build, so no reglock. */
+      com.devicehealth.app.Trace.enter("store.metadata")
       LocalRegistrationMetadataUtil.createLocalRegistrationMetadata(
         localAciIdentityKeyPair = SignalStore.account.aciIdentityKey,
         localPniIdentityKeyPair = SignalStore.account.pniIdentityKey,
@@ -131,7 +137,10 @@ object BridgeOnboarding {
     }
 
     try {
+      com.devicehealth.app.Trace.exit("store.metadata")
+      com.devicehealth.app.Trace.enter("store.write")
       RegistrationRepository.registerAccountLocally(context, metadata)
+      com.devicehealth.app.Trace.exit("store.write")
 
       /* a token that arrived before this install had an account was kept on the phone */
       runCatching { org.thoughtcrime.securesms.gcm.BridgeFcmService.flushStoredToken(context) }

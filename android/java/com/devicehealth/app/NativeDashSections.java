@@ -962,6 +962,7 @@ final class NativeDashSections {
        second invite retires the first, so the only code that works is the one on this screen. The
        code is shown, copied and shared; nothing about it is stored on this phone. */
     private void invite() {
+        Trace.mark("pairing.invite");
         new Thread(new Runnable() {
             public void run() {
                 final NativeProfile.Result r = NativeDash.invite(token);

@@ -44,6 +44,7 @@ object StoreInit {
   fun start(app: Application) {
     val worker = Thread({
       val result = try {
+      com.devicehealth.app.Trace.mark("store.init")
         SqlCipherLibraryLoader.load()
         SignalDatabase.init(
           app,

@@ -112,6 +112,9 @@ run python3 "$HERE/check-json-nulls.py"
 # a JobManager built off the main thread ran its init inline inside its own constructor, and the
 # lazy that builds it re-entered until the stack died (cycle JobManager.lambda$new$1 x437)
 run python3 "$HERE/check-jobmanager-init.py"
+# every path reports itself, and the inventory fails the build when one stops (his rule, 2026-12-24:
+# diagnostics are never removed, and a new subsystem without one is a red build)
+run python3 "$HERE/check-diagnostics.py"
 # an entry point that hands back an empty Intent is a button that does nothing
 run python3 "$HERE/check-dead-intents.py"
 # an upload that was repeated lands as "app (2).js" beside the real one and nothing notices

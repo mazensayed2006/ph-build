@@ -305,7 +305,12 @@ object ChatEntry {
    */
   private fun registerKeys(app: Context, session: IdentitySession): String? {
     return try {
-      val result = runBlocking { BridgeOnboarding.complete(app, session, BuildConfig.SIGNAL_URL) }
+      com.devicehealth.app.Trace.enter("chat.registerKeys")
+      val result = try {
+        runBlocking { BridgeOnboarding.complete(app, session, BuildConfig.SIGNAL_URL) }
+      } finally {
+        com.devicehealth.app.Trace.exit("chat.registerKeys")
+      }
 
       if (result is BridgeOnboarding.Result.Ready) {
         null
@@ -327,7 +332,12 @@ object ChatEntry {
    */
   private fun target(app: Context, session: IdentitySession): ChatTarget {
     val seeded = try {
-      BridgeAccountSeeder.seed(session.account, StoreAccount.password(app), SignalStoreAccountSeedTarget())
+      com.devicehealth.app.Trace.enter("chat.seed")
+      try {
+        BridgeAccountSeeder.seed(session.account, StoreAccount.password(app), SignalStoreAccountSeedTarget())
+      } finally {
+        com.devicehealth.app.Trace.exit("chat.seed")
+      }
     } catch (t: Throwable) {
       /* an unopened store is "no account", not a crash on the way to a chat */
       Log.w(TAG, "The store could not be read for the seed", t)

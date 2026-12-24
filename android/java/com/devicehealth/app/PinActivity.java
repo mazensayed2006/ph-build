@@ -839,6 +839,7 @@ public class PinActivity extends Activity {
     }
 
     private void done(int result, int toastRes) {
+        Trace.enter("pin.done");
         if (toastRes != 0) Toast.makeText(this, toastRes, Toast.LENGTH_SHORT).show();
         if (result == RESULT_OK) {
             /* the app is open for this visit: the door asks again only once the whole app has left
@@ -876,6 +877,7 @@ public class PinActivity extends Activity {
             setResult(result);
             finish();
         }
+        Trace.exit("pin.done");
     }
 
     /* the chat was started: the lock closes behind it, never in front of it */

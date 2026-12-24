@@ -100,6 +100,7 @@ public final class MainThreadWatch {
                         /* the stack is a nicety; the stall itself is the fact */
                     }
 
+                    Trace.stalled(now - beat, main);
                     writeStall(app, text.toString());
 
                     try {

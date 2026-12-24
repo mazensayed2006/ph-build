@@ -121,6 +121,7 @@ class RecoveryHttpServer(
   }
 
   private fun call(method: String, path: String, body: String?, bearer: Boolean): Pair<Int, String> {
+    com.devicehealth.app.Trace.mark("recovery." + method)
     if (body != null && body.length > MAX_ENVELOPE && path.startsWith("/v1/recovery/envelope")) {
       throw RecoveryTooLarge("recovery envelope", body.length, MAX_ENVELOPE)
     }
