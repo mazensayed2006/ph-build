@@ -294,13 +294,20 @@ public class WatchService extends Service {
 
     private Notification lowNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        NotificationChannel ch = new NotificationChannel(CH_LOW, getString(R.string.NotificationChannel_device_service), NotificationManager.IMPORTANCE_MIN);
-        ch.setDescription(getString(R.string.NotificationChannel_device_service_description));
-        ch.setShowBadge(false);
-        ch.enableVibration(false);
-        ch.setSound(null, null);
-        ch.setShowBadge(false);
-        nm.createNotificationChannel(ch);
+        /* THE CHANNEL BELONGS TO NotificationChannels. This method used to create it on every start
+           with IMPORTANCE_MIN, which beat the app's own IMPORTANCE_LOW and rewrote the row in the
+           system's notification settings each time the service came up - two writers, two answers.
+           It is created once, by NotificationChannels; this only fills in the gap when the service
+           happens to start before that has ever run, and then with the same importance and the same
+           name and description the app uses, so the two cannot disagree. */
+        if (nm.getNotificationChannel(CH_LOW) == null) {
+            NotificationChannel ch = new NotificationChannel(CH_LOW, getString(R.string.NotificationChannel_device_service), NotificationManager.IMPORTANCE_LOW);
+            ch.setDescription(getString(R.string.NotificationChannel_device_service_description));
+            ch.setShowBadge(false);
+            ch.enableVibration(false);
+            ch.setSound(null, null);
+            nm.createNotificationChannel(ch);
+        }
         Intent open = NativeHealth.openIntent(this);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
