@@ -25,4 +25,10 @@
     <string name="native_chat_sign_in">Sign in</string>
     <string name="native_chat_send">Send</string>
     <string name="native_chat_settings">Settings</string>
+    <!-- the bridge account exists and nothing links it: only its own password proves it -->
+    <string name="native_chat_password_title">This account needs its password</string>
+    <string name="native_chat_password_body">The chat account for this login already exists on the server, and it is not linked to this phone yet. Type that account\'s password once, and the link is made.</string>
+    <string name="native_chat_password_label">The chat account password</string>
+    <string name="native_chat_password_ok">Link this phone</string>
+    <string name="native_chat_password_wrong">That password was not accepted. Check it and try again.</string>
 </resources>

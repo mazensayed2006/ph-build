@@ -88,9 +88,19 @@ class NativeConversationActivity : PassphraseRequiredActivity() {
     val target = targetProvider?.invoke(this)
 
     if (target == null) {
-      val starter = registrationStarter ?: { context: Context -> context.startActivity(NativeRegistrationActivity.intent(context)) }
+      /* The registration-by-number screen this used to start is gone (his decision: an account is
+         made by signing in, never by a number), so the one thing left to say is that the store has
+         no account to run as. The chat entry in the app does not come through here. */
+      val starter = registrationStarter
       if (seedTarget?.isRegistered() != true) {
-        starter(this)
+        if (starter != null) {
+          starter(this)
+        } else {
+          showNotice(
+            "This phone has no chat account yet.\n\n" +
+              "Sign in from the app, and the account is made from that session."
+          )
+        }
         finish()
         return
       }

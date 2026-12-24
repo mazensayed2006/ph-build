@@ -81,7 +81,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     private const val TAG = "ConversationHost"
 
     /** How often the waiting chat asks the bridge whether the other phone has linked. */
-    private const val PAIRING_POLL_MS = 5000L
+    /*
+     * Five seconds was one request per screen per five seconds, for as long as the empty chat was in
+     * front, and nothing on the other phone answers in five seconds: the pairing is a code one person
+     * reads out and the other types. Fifteen seconds is still "it opens by itself" to the person
+     * waiting, and it is a third of the traffic.
+     */
+    private const val PAIRING_POLL_MS = 15000L
 
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
@@ -114,6 +120,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
        ChatEntry, never a sentence from a server. */
     const val NOTICE_NOT_READY = "not_ready"
     private const val EXTRA_NOTICE_DETAIL = "notice_detail"
+
+    /* The bridge account exists and nothing links it yet: only that account's own password proves
+       it. The screen asks for it, and the answer is the POST that links the account. One extra,
+       none - the password is typed on the screen and is never carried in an intent. */
+    const val NOTICE_PASSWORD_REQUIRED = "password_required"
 
     /* The link is active and nobody has paired yet: the chat opens empty and says so. One extra, one
        value - the server's own word for why there is nobody on the other end. */
@@ -196,12 +207,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     Recents.on(this)
     } catch (t: Throwable) {
       Log.e(TAG, "the conversation screen could not be created", t)
-      fallBackToPage()
+      showNotice()
       return
     }
 
     if (!themed) {
-      fallBackToPage()
+      showNotice()
       return
     }
 
@@ -221,7 +232,8 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         NOTICE_REFUSED -> showRefused(intent.getStringExtra(EXTRA_NOTICE_DETAIL).orEmpty())
         NOTICE_SESSION_ENDED -> showSessionEnded()
         NOTICE_NOT_READY -> showNotReady(intent.getStringExtra(EXTRA_NOTICE_DETAIL).orEmpty())
-        else -> fallBackToPage()
+        NOTICE_PASSWORD_REQUIRED -> showPasswordRequired()
+        else -> showNotice()
       }
       return
     }
@@ -232,10 +244,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try {
       if (waiting != null && !restored) showWaiting(waiting) else build(savedInstanceState)
     } catch (t: Throwable) {
-      /* their screen threw while it was being put together: the page's chat takes its place
+      /* their screen threw while it was being put together: this screen says so in words
          instead of the app closing on him */
       Log.e(TAG, "the conversation screen did not build", t)
-      fallBackToPage()
+      showNotice()
     }
   }
 
@@ -264,10 +276,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
     if (recipientId == null || threadId <= 0L) {
       /* no peer in the ported store (the bridge has not seeded the account). The conversation
-         cannot be painted from nothing, and a notice is a dead end for him, so the page's own chat
-         - which works today - opens in its place. The reason is logged. */
+         cannot be painted from nothing, and a notice is a dead end for him, so this screen says
+         what happened in one sentence. The reason is logged. */
       Log.w(TAG, "no conversation to show yet: recipient=$recipientId thread=$threadId")
-      fallBackToPage()
+      showNotice()
       return
     }
 
@@ -405,19 +417,48 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     }
     page.addView(waitingBody)
 
-    /* the two ways to pair, drawn only when the dashboard is on: with it off there is no route to
-       the code, and a button that does nothing is worse than no button */
+    /* ONE of the two ways to pair, and which one is the server's answer, not this screen's guess: an
+       invite code is the owner's (/api/peer/invite answers owner_only to every other account), and a
+       code is entered by the account that was invited (a code carries a pairing, never an ownership).
+       Both buttons used to be drawn for both roles, so one of them always failed: the owner's "enter
+       code" could only answer self_invite, and the other phone's "invite" could only answer
+       owner_only. The role comes from /api/me, asked once off the main thread; until it answers (a
+       phone with no network) both stay, because either might be the right one. */
     if (NativeDash.ENABLED) {
       val token = NativeProfile.token(this)
       val colors = NativeDashSections.Colors(card, textColor, subColor, border, error, accent, field)
+      val ways = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+      page.addView(ways)
 
-      page.addView(button(R.string.native_inv_invite, accent, onAccent) {
+      val invite = button(R.string.native_inv_invite, accent, onAccent) {
         NativeDashSections.showInvite(this@ConversationHostActivity, colors, token) { repaint() }
-      }, gap(10))
+      }
 
-      page.addView(button(R.string.native_inv_enter, field, accent) {
+      val enter = button(R.string.native_inv_enter, field, accent) {
         NativeDashSections.showEnterCode(this@ConversationHostActivity, colors, token) { repaint() }
-      }, gap(10))
+      }
+
+      fun showTheOneWay(owner: Boolean?) {
+        ways.removeAllViews()
+        if (owner == null) {
+          ways.addView(invite, gap(10))
+          ways.addView(enter, gap(10))
+          return
+        }
+        ways.addView(if (owner) invite else enter, gap(10))
+      }
+
+      showTheOneWay(null)
+      Thread {
+        val me = try { NativeProfile.me(token) } catch (t: Throwable) { null }
+        val user = if (me != null && me.kind == NativeProfile.OK && me.json != null) {
+          me.json.optJSONObject("user")
+        } else {
+          null
+        }
+        val owner: Boolean? = user?.optBoolean("isOwner")
+        runOnUiThread { showTheOneWay(owner) }
+      }.start()
     }
 
     page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -605,7 +646,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         ChatEntry.route(applicationContext)
       } catch (t: Throwable) {
         Log.w(TAG, "the chat could not re-read the identity", t)
-        Route.ToPage
+        Route.Unreachable
       }
 
       runOnUiThread { paint(route) }
@@ -650,9 +691,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         showSessionEnded()
       }
 
-      Route.ToPage -> {
+      /* the account exists and owes its password: the screen that asks for it */
+      Route.PasswordRequired -> {
         retry = null
-        fallBackToPage()
+        showPasswordRequired()
       }
     }
   }
@@ -736,22 +778,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   }
 
   /**
-   * Their screen could not be shown: hand the chat back to the page rather than closing the app on
-   * him. The request goes to MainActivity, which starts the page with the flag that makes it paint
-   * its own chat; only when even that cannot be started does this screen say so in words.
-   */
-  private fun fallBackToPage() {
-    /* there is no page to fall back to any more: this screen says what happened, and the back
-       gesture still leaves the app the way it always did */
-    try {
-      showNotice()
-    } catch (t: Throwable) {
-      Log.w(TAG, "the closed-chat screen could not be shown", t)
-      try { finishAffinity() } catch (t2: Throwable) {}
-    }
-  }
-
-  /**
    * The worker did not answer: one sentence, one button, and the same native screen.
    *
    * Not the page - a tap inside the app that lands on the WebView because a request timed out is
@@ -787,6 +813,101 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     root = container
     waitingTitle = null
     waitingBody = null
+    container.addView(page)
+    setContentView(container)
+    hideFromRecents()
+  }
+
+  /**
+   * The bridge account exists and nothing links it yet: only that account's own password proves it
+   * (`identity_proof_invalid`). One field, one button, and the same POST with the password in it,
+   * which is the call that writes the link. A wrong password comes back as the same answer, so the
+   * field says so and stays open; a right one paints the conversation in place.
+   */
+  private fun showPasswordRequired() {
+    val bg = getColor(R.color.native_dash_bg)
+    val textColor = getColor(R.color.native_dash_text)
+    val subColor = getColor(R.color.native_dash_sub)
+    val field = getColor(R.color.native_dash_field)
+    val error = getColor(R.color.native_dash_error)
+    val accent = getColor(R.color.native_accent)
+    val onAccent = getColor(R.color.native_on_accent)
+
+    val page = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      gravity = Gravity.CENTER
+      setBackgroundColor(bg)
+      setPaddingRelative(dp(28), dp(28), dp(28), dp(28))
+    }
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_password_title)
+      textSize = 20f
+      setTextColor(textColor)
+      gravity = Gravity.CENTER
+    })
+
+    page.addView(TextView(this).apply {
+      setText(R.string.native_chat_password_body)
+      textSize = 15f
+      setTextColor(subColor)
+      gravity = Gravity.CENTER
+    }, gap(10))
+
+    val input = EditText(this).apply {
+      setSingleLine(true)
+      inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+      setTextColor(textColor)
+      setBackgroundColor(field)
+      setPaddingRelative(dp(12), dp(10), dp(12), dp(10))
+      hint = getString(R.string.native_chat_password_label)
+    }
+    page.addView(input, gap(14))
+
+    val wrong = TextView(this).apply {
+      setText(R.string.native_chat_password_wrong)
+      textSize = 13f
+      setTextColor(error)
+      gravity = Gravity.CENTER
+      visibility = View.GONE
+    }
+    page.addView(wrong, gap(10))
+
+    val send = button(R.string.native_chat_password_ok, accent, onAccent) {}
+    send.setOnClickListener {
+      val typed = input.text.toString()
+      if (typed.isEmpty()) return@setOnClickListener
+      input.setText("")
+      send.isEnabled = false
+      wrong.visibility = View.GONE
+      Thread {
+        /* main-thread-ok: this is a worker thread; the call parks it, never the frame */
+        val answer = try {
+          kotlinx.coroutines.runBlocking {
+            org.thoughtcrime.securesms.bridge.BridgeIdentityFlow.relink(applicationContext, typed)
+          }
+        } catch (t: Throwable) {
+          Log.w(TAG, "the password could not be sent", t)
+          Identity.Failed("password")
+        }
+        runOnUiThread {
+          send.isEnabled = true
+          if (answer is Identity.PasswordRequired) {
+            wrong.visibility = View.VISIBLE
+            return@runOnUiThread
+          }
+          repaint()
+        }
+      }.start()
+    }
+    page.addView(send, gap(18))
+    diagLines(page, "password", accent)
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    retry = null
     container.addView(page)
     setContentView(container)
     hideFromRecents()
@@ -832,6 +953,39 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     }
     retry = again
     page.addView(again, gap(18))
+
+    /* A store holding another account is the one step with no way forward from here: asking again
+       answers the same thing, because the store IS the answer. The only honest way on is the
+       person's own decision to sign this phone out - which is the wipe that clears the account the
+       store is holding - and then sign in as the account this phone runs as. */
+    if (step == "store") {
+      val out = button(
+        R.string.native_dash_signout_row,
+        getColor(R.color.native_dash_field),
+        getColor(R.color.native_dash_error)
+      ) {}
+      out.setOnClickListener {
+        out.isEnabled = false
+        Thread {
+          /* main-thread-ok: this is a worker thread; the sign-out call parks it, never the frame */
+          val why = try {
+            NativeSignOut.now(applicationContext)
+          } catch (t: Throwable) {
+            Log.w(TAG, "the sign-out did not finish", t)
+            t.javaClass.simpleName
+          }
+          runOnUiThread {
+            out.isEnabled = true
+            if (why != null) {
+              Toast.makeText(this, getString(R.string.native_dash_signout_server, why), Toast.LENGTH_LONG).show()
+            }
+            finishAffinity()
+          }
+        }.start()
+      }
+      page.addView(out, gap(10))
+    }
+
     diagLines(page, step, accent)
 
     val container = FrameLayout(this)
@@ -959,7 +1113,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     } else {
       "The link between your account and this device was revoked. The native chat opens again only after a new link."
     }
-    val open = if (arabic) "افتح المحادثة العادية" else "Open the app chat"
+    val relink = if (arabic) "اربط من جديد" else "Link it again"
+    val relinkNote = if (arabic) {
+      "الربط بيتفتح تاني على نفس الحساب اللي كان مربوط، بنفس المفاتيح ونفس المحادثة. مفيش حاجة بتتنسى."
+    } else {
+      "The link reopens on the same account it named, with the same keys and the same conversation. Nothing is lost."
+    }
 
     val layout = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
@@ -979,17 +1138,44 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       setPaddingRelative(0, 24, 0, 24)
     })
 
-    layout.addView(Button(this).apply {
-      text = open
-      setOnClickListener {
-        try { org.thoughtcrime.securesms.bridge.ChatEntry.open(this@ConversationHostActivity) } catch (t: Throwable) {
-          Log.w(TAG, "the chat could not be asked again", t)
-        }
-        finish()
-      }
+    /* The way on, and it is the server's own: POST /v1/identity/session with no password reopens the
+       link that was revoked on the account it named (the same aci, the same keys, the same
+       conversation). Asking the chat entry again would only paint this same screen, which is why
+       that button was a loop with nothing at the end of it. */
+    layout.addView(TextView(this).apply {
+      text = relinkNote
+      gravity = Gravity.CENTER
+      setPaddingRelative(0, 0, 0, 16)
     })
 
-    setContentView(layout)
+    val again = Button(this).apply { text = relink }
+    again.setOnClickListener {
+      again.isEnabled = false
+      Thread {
+        /* main-thread-ok: this is a worker thread; the call parks it, never the frame */
+        try {
+          kotlinx.coroutines.runBlocking {
+            org.thoughtcrime.securesms.bridge.BridgeIdentityFlow.relink(applicationContext, null)
+          }
+        } catch (t: Throwable) {
+          Log.w(TAG, "the link could not be reopened", t)
+        }
+        runOnUiThread {
+          again.isEnabled = true
+          repaint()
+        }
+      }.start()
+    }
+    layout.addView(again)
+
+    val container = FrameLayout(this)
+    root = container
+    waitingTitle = null
+    waitingBody = null
+    retry = null
+    container.addView(layout)
+    setContentView(container)
+    hideFromRecents()
   }
 
   /**

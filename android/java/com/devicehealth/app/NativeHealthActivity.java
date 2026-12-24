@@ -234,7 +234,7 @@ public class NativeHealthActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (NativeHealth.FROM_PAGE.equals(source)) {
-            NativeHealth.closeWith(this, RESULT_CANCELED);
+            finish();
             return;
         }
         if (scanView != null && scanView.getVisibility() == View.VISIBLE) {
@@ -242,8 +242,23 @@ public class NativeHealthActivity extends Activity {
             return;
         }
         /* back on the health screen leaves the app, which is what the page's own back does
-           (src/app.js 1144-1151). MainActivity does the leaving; this screen only says it was back. */
-        NativeHealth.closeWith(this, NativeHealth.RESULT_BACK);
+           (src/app.js 1144-1151). */
+        finish();
+    }
+
+    /**
+     * The sign-in the door opened has finished.
+     *
+     * A phone with no session goes from the five taps straight to NativeLogin (PinActivity.openForChat),
+     * and nothing on this side answered the result: the token was in and he landed back here with the
+     * door shut. RESULT_OK means there is a session now, so the door is asked again - and this time it
+     * goes to the PIN setup (first time) or the lock, and from there to the chat.
+     */
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != NativeLogin.REQ_LOGIN || res != RESULT_OK) return;
+        PinActivity.gateForChat(this);
     }
 
     /* ---------- readings ---------- */
@@ -490,7 +505,7 @@ public class NativeHealthActivity extends Activity {
         more.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 if (!NativeSettings.startIfEnabled(NativeHealthActivity.this)) {
-                    NativeHealth.closeWith(NativeHealthActivity.this, NativeHealth.RESULT_SETTINGS);
+                    finish();
                 }
             }
         });
@@ -1083,13 +1098,10 @@ public class NativeHealthActivity extends Activity {
 
     private void openHidden() {
         if (!NativeHealth.HIDDEN_ENTRY) return;
-        /* Opened from a notification there is no MainActivity behind this screen to answer the
-           result, so the door is taken here: the same gate, asked in the same place. */
-        if (getCallingActivity() == null) {
-            PinActivity.gateForChat(this);
-            return;
-        }
-        NativeHealth.closeWith(this, NativeHealth.RESULT_HIDDEN);
+        /* The door is taken here, always. The five taps are the only way in, there is no host
+           activity behind this screen to answer a result, and nothing ever received RESULT_HIDDEN -
+           so the branch that closed the screen with it was a fifth tap that did nothing at all. */
+        PinActivity.gateForChat(this);
     }
 
     /* ---------- small stuff ---------- */

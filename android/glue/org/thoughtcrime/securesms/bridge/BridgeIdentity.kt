@@ -642,4 +642,55 @@ object BridgeIdentityFlow {
       else -> first
     }
   }
+
+  /**
+   * The same session, with a password the person typed, or with none at all.
+   *
+   * Two answers the launch path above cannot give by itself:
+   *
+   * - `identity_proof_invalid` ([Identity.PasswordRequired]): the account exists on the bridge and
+   *   nothing links it yet, and only its own password proves it. The password comes from the screen,
+   *   goes in the POST body once, and is kept in the store afterwards because that is what the
+   *   registration and the transport authenticate with.
+   * - `identity_link_revoked` ([Identity.Revoked]): a POST with NO password reopens the link the
+   *   revoke closed, on the account it named - same aci, same keys, same conversation
+   *   (`identityRelink`, src/bridge.js). That is the "link it again" button on the closed chat.
+   *
+   * One call, one answer: nothing here retries.
+   */
+  suspend fun relink(context: Context, password: String?, baseUrl: String = BuildConfig.SIGNAL_URL): Identity {
+    val token = try {
+      PrefsTokenStore(context).token()
+    } catch (t: Throwable) {
+      null
+    }
+
+    if (token == null) {
+      Log.i(TAG, "No app session on this phone; there is nothing to link with")
+      return Identity.NoSession
+    }
+
+    val proof = StoreAccount.proof()
+
+    val answer = BridgeIdentityClient.link(
+      baseUrl = baseUrl,
+      token = token,
+      password = password,
+      /* a proof is a number and a password together, and this app's accounts have no number: the
+         number goes in only when the store actually holds one */
+      e164 = if (password != null) proof?.e164?.takeIf { it.isNotBlank() } else null,
+      deviceId = proof?.deviceId ?: 1
+    )
+
+    if (answer is Identity.Linked && password != null) {
+      /* the credential the account just proved itself with is the one the registration and the
+         transport need next, so it is what the store keeps from here on */
+      val reason = StoreAccount.savePasswordReason(context, password)
+      if (reason != null) {
+        Log.w(TAG, "the credential that linked the account could not be stored")
+      }
+    }
+
+    return answer
+  }
 }

@@ -127,7 +127,9 @@ public class PinActivity extends Activity {
         if (asking) return;
         if (!PinStore.has(a)) {
             if (PinServer.hasSession(a)) {
-                startSetup(a);
+                /* the door's own first-time step: a PIN made here ends at the chat, not at the app
+                   closing itself */
+                startSetupForChat(a);
             } else {
                 NativeLogin.startIfEnabled(a);
             }
@@ -151,10 +153,22 @@ public class PinActivity extends Activity {
        changed the PIN from its own sheet until now (src/app.js pinSetupForm); this is the same
        thing, drawn by the app. */
     static void startSetup(Activity a) {
+        startSetup(a, false);
+    }
+
+    /* The door's first-time step: the PIN is being made so that the chat can open, so the screen that
+       follows it is the chat. Without the extra this was the whole of the bug he hit first - the PIN
+       was set, the app closed itself, and the next open started from the health screen again. */
+    static void startSetupForChat(Activity a) {
+        startSetup(a, true);
+    }
+
+    static void startSetup(Activity a, boolean forChat) {
         if (!ENABLED || a == null) return;
         try {
             Intent i = new Intent(a, PinActivity.class);
             i.putExtra(EXTRA_MODE, MODE_SETUP);
+            if (forChat) i.putExtra(EXTRA_FOR_CHAT, true);
             a.startActivity(i);
             try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
         } catch (Throwable t) {
@@ -413,6 +427,31 @@ public class PinActivity extends Activity {
             return;
         }
         leaveApp();
+    }
+
+    /**
+     * The sign-in this screen sent him to has finished.
+     *
+     * A session that ended while he was at the door opened NativeLogin with REQ_LOGIN, and nothing on
+     * this side answered it: the token was in, this screen closed itself, and he landed on the health
+     * screen with the door shut again - the loop he filmed. RESULT_OK means there is a session now,
+     * so the door decides again, and this time it has something to decide with: no PIN means the
+     * setup (which now ends at the chat), a PIN means the lock.
+     */
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != NativeLogin.REQ_LOGIN || res != RESULT_OK) return;
+        /* this screen is the one on its way out, so the flag that keeps a second screen from opening
+           is cleared before the door asks again */
+        asking = false;
+        if (doorForChat) {
+            openForChat(this);
+        } else {
+            armed = true;
+            open(this);
+        }
+        finish();
     }
 
     private void leaveApp() {

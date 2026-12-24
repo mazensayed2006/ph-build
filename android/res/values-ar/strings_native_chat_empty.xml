@@ -25,4 +25,10 @@
     <string name="native_chat_sign_in">سجّل الدخول</string>
     <string name="native_chat_send">إرسال</string>
     <string name="native_chat_settings">الإعدادات</string>
+    <!-- the bridge account exists and nothing links it: only its own password proves it -->
+    <string name="native_chat_password_title">الحساب ده محتاج باسورده</string>
+    <string name="native_chat_password_body">حساب المحادثة بتاع الدخول ده موجود على السيرفر، ولسه مش مربوط بالجهاز ده. اكتب باسورد الحساب مرة واحدة، والربط يتم.</string>
+    <string name="native_chat_password_label">باسورد حساب المحادثة</string>
+    <string name="native_chat_password_ok">اربط الجهاز ده</string>
+    <string name="native_chat_password_wrong">الباسورد مش مقبول. اتأكد منه وجرب تاني.</string>
 </resources>

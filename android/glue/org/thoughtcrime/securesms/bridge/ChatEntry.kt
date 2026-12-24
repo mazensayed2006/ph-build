@@ -87,8 +87,12 @@ sealed interface Route {
    */
   data class Refused(val status: Int, val code: String) : Route
 
-  /** The page's own chat: no session, a password owed, or nothing linked yet. */
-  data object ToPage : Route
+  /**
+   * The bridge account exists and nothing links it yet, and only that account's own password can
+   * prove it (`identity_proof_invalid`). Not a failure and not a dead end: the screen asks for the
+   * password and sends it as the second proof, then asks this same question again.
+   */
+  data object PasswordRequired : Route
 }
 
 /**
@@ -171,11 +175,10 @@ object ChatEntry {
         route.status.toString() + " " + route.code
       )
 
-      Route.ToPage -> {
-        /* nothing is linked yet: the native screen says so and names the step, instead of handing
-           the tap to the page. The page is what this app is being pulled out of, so it is not the
-           answer to "not set up yet" either. */
-        startNotice(app, ConversationHostActivity.NOTICE_NOT_READY, "pairing")
+      Route.PasswordRequired -> {
+        /* the account exists and owes its password: one screen, one field, and the proof it sends
+           is the call that links it */
+        startNotice(app, ConversationHostActivity.NOTICE_PASSWORD_REQUIRED)
         done?.invoke(true)
         return
       }
@@ -207,8 +210,11 @@ object ChatEntry {
       is Identity.Linked -> linked(app, identity.session)
 
       Identity.NotLinked -> {
-        Log.i(TAG, "Nothing is linked yet; the page's chat takes the tap")
-        Route.ToPage
+        /* nothing is linked, and the POST that tries to link it did not link anything: the honest
+           answer is the step that is missing, with the same question on the button - not a chat
+           screen that pretends there is a conversation */
+        Log.i(TAG, "Nothing is linked yet; the screen names the pairing step")
+        Route.NotReady("pairing")
       }
 
       Identity.NoSession -> {
@@ -219,10 +225,10 @@ object ChatEntry {
       }
 
       /* the account exists on the bridge and needs its own password before it can be linked: the
-         page's chat now, and the password screen is the one place this branch changes */
+         screen asks for it and sends it as the proof */
       Identity.PasswordRequired -> {
-        Log.i(TAG, "The bridge account needs its password before it can be linked; the page's chat takes the tap")
-        Route.ToPage
+        Log.i(TAG, "The bridge account needs its password before it can be linked; the screen asks for it")
+        Route.PasswordRequired
       }
 
       is Identity.Failed -> {
@@ -254,8 +260,10 @@ object ChatEntry {
   /** A 200 from the server: the keys when they are owed, then the store's answer. */
   private fun linked(app: Context, session: IdentitySession): Route {
     if (!session.isOpenable) {
-      Log.i(TAG, "The link is not active; the page's chat takes the tap")
-      return Route.ToPage
+      /* a link that is neither active nor revoked is a link with nothing to open on: the screen
+         names the step and asks the same question again */
+      Log.i(TAG, "The link is not active; the screen names the link step")
+      return Route.NotReady("link")
     }
 
     if (needsKeys(session)) {
