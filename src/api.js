@@ -1169,9 +1169,9 @@ function linksIn(body){
 }
 async function indexMessage(env, r){
   try {
-    /* a poll or a contact card is a sealed box: scanning it for links would be reading what this
-       server is not allowed to open, and would find nothing anyway */
-    if(r.kind === 'poll' || r.kind === 'contact') return;
+    /* a poll, a contact card and a location are sealed boxes: scanning one for links would be
+       reading what this server is not allowed to open, and would find nothing anyway */
+    if(r.kind === 'poll' || r.kind === 'contact' || r.kind === 'location') return;
     if(r.media_key){
       const mime = guessMime(r.media_key, r.media_type, r.kind);
       const kind = indexKind(r.kind, mime);
@@ -1548,9 +1548,10 @@ const CLEANUP_E164_EXACT = ['+20100000001', '+20100000002', '+20100000003', '+20
                             '+20100000007', '+20100000008', '+20100000009', '+20100000010', '+20100000011', '+20100000012'];
 const CLEANUP_E164_LIKE = ['app:28:%', 'app:29:%'];
 
-/* the longest sealed poll or contact envelope the server will carry. a poll of a question and
-   twelve options, sealed and base64'd, is far under this; anything over it is refused, not cut */
-const POLL_MAX = 4000;
+/* the longest sealed envelope the server will carry: a poll, a contact card, a location. a poll of
+   a question and twelve options, sealed and base64'd, is far under this; anything over it is
+   refused, not cut, because half a box is a message nobody can ever open */
+const SEALED_MAX = 4000;
 
 const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
 const PROV_TTL = 60 * 60 * 1000;
@@ -3148,20 +3149,21 @@ async function api(req, env, url, ctx){
          the cap is refused rather than cut - half a box is a poll nobody can ever open, and the
          sender would have no way to know it happened. */
       const s = String(b.body || '');
-      if(!s || s.length > POLL_MAX) return j({error: 'تصويت غير صالح'}, 400);
+      if(!s || s.length > SEALED_MAX) return j({error: 'تصويت غير صالح'}, 400);
       body = s;
     } else if(kind === 'contact'){
       /* the same box, the same rule: a name and a number travel sealed, and the server keeps
          neither the name nor the number it cannot read */
       const s = String(b.body || '');
-      if(!s || s.length > POLL_MAX) return j({error: 'جهة اتصال غير صالحة'}, 400);
+      if(!s || s.length > SEALED_MAX) return j({error: 'جهة اتصال غير صالحة'}, 400);
       body = s;
     } else if(kind === 'location'){
-      let l = null;
-      try { l = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'موقع غير صالح'}, 400); }
-      const la = Number(l && l.lat), ln = Number(l && l.lng);
-      if(!isFinite(la) || !isFinite(ln)) return j({error: 'موقع غير صالح'}, 400);
-      body = JSON.stringify({lat: la, lng: ln, acc: Number(l.acc) || 0});
+      /* sealed like the poll: the coordinates are the phone's, the map and the address are drawn
+         from the box, and this server keeps bytes it cannot read. there is nothing here to
+         validate - a coordinate is either inside a box or it is not a location */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'موقع غير صالح'}, 400);
+      body = s;
     }
     const peer = await peerRow(env, me.id);
     if(!peer) return j({error: 'الحساب مش مربوط بجهاز تاني', code: 'unpaired'}, 409);

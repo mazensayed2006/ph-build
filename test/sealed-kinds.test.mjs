@@ -1,8 +1,9 @@
-/* test/poll-sealed.test.mjs — a poll and a contact card travel sealed, and a vote still crosses.
+/* test/sealed-kinds.test.mjs — a poll, a contact card and a location travel sealed.
 
-   The server may carry a poll and may not read it. What it keeps is the box, the picks, and the
-   fact that the message changed; what it must never do is parse the box, guess how many options
-   the poll has, or decide for itself whether one voter may pick one option or several. */
+   The server may carry them and may not read them. For a poll it keeps the box, the picks, and the
+   fact that the message changed; what it must never do is parse the box, guess how many options the
+   poll has, or decide for itself whether one voter may pick one option or several. For a contact
+   card it keeps neither the name nor the number. For a location it keeps no coordinate. */
 import { makeEnv, call, loadWorker } from './harness.mjs';
 
 const worker = await loadWorker();
@@ -27,6 +28,18 @@ const pollId = r.data.message && r.data.message.id;
 
 r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'contact', body: CARD } });
 check('a sealed contact card is stored exactly as it arrived', r.status === 200 && r.data.message && r.data.message.body === CARD, r.data);
+
+const PLACE = 'PH1.' + 'Zx9Kd3Tq7LmB'.repeat(5);
+r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'location', body: PLACE } });
+check('a sealed location is stored exactly as it arrived', r.status === 200 && r.data.message && r.data.message.body === PLACE, r.data);
+
+r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'location', body: '' } });
+check('an empty location is refused', r.status === 400, r.data);
+r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'location', body: 'x'.repeat(4001) } });
+check('a location over the cap is refused, not cut', r.status === 400, r.data);
+r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'location', body: '{"lat":"not a number","lng":null}' } });
+check('the server no longer reads a location either: plain JSON is just a box', r.status === 200
+  && r.data.message.body === '{"lat":"not a number","lng":null}', r.data);
 
 r = await call(worker, h, '/api/send', { token: tA, body: { kind: 'poll', body: '' } });
 check('an empty poll is refused', r.status === 400, r.data);
