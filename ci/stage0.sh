@@ -65,6 +65,21 @@ sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+# IS THE CONVERSATION ON SCREEN? The composer is the honest test, and its hint is NOT one string:
+# this build's reads "Device Health message" with "Message composition" in the content description,
+# older ones read "Type a message". The gate spent a whole run reporting "the chat did not open"
+# while the dump held the peer name, "Name not verified", a message bubble, "Message read" and the
+# composer - because it only ever looked for one of the three. All three now, plus the bubble.
+chat_open() { # prefix
+  has "$1" "Message composition" || has "$1" "Device Health message" ||
+    has "$1" "Type a message" || has "$1" "Name not verified"
+}
+composer() { # prefix -> the composer's coordinates
+  local p
+  p=$(fx "$1" "Message composition"); [ "$p" = "0 0" ] && p=$(fx "$1" "Device Health message")
+  [ "$p" = "0 0" ] && p=$(fx "$1" "Type a message")
+  printf '%s' "$p"
+}
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
@@ -179,7 +194,7 @@ door() { # serial, prefix
     done
     for i in $(seq 1 12); do
       dump "$s" "$p-door"
-      if has "$p-door" "Sign in" || has "$p-door" "PIN" || has "$p-door" "Type a message" ||
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || chat_open "$p-door" ||
         has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
         has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
         has "$p-door" "Cannot reach the server"; then
@@ -208,7 +223,7 @@ to_chat() { # serial, user, pass, prefix
   local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
   for attempt in 1 2 3; do
     dump "$s" "$p-state"
-    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+    if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
     # the app may already be sitting on the screen that says why it will not open the chat. Report
     # that once and stop: it is the finding, and a door gesture cannot apply from inside.
     line=$(refusal "$p-state")
@@ -260,7 +275,7 @@ to_chat() { # serial, user, pass, prefix
 
     sleep 3
     dump "$s" "$p-state"
-    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+    if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
 
     if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
       has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||

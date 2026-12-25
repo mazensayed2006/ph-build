@@ -41,6 +41,21 @@ sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+# IS THE CONVERSATION ON SCREEN? The composer is the honest test, and its hint is NOT one string:
+# this build's reads "Device Health message" with "Message composition" in the content description,
+# older ones read "Type a message". The gate spent a whole run reporting "the chat did not open"
+# while the dump held the peer name, "Name not verified", a message bubble, "Message read" and the
+# composer - because it only ever looked for one of the three. All three now, plus the bubble.
+chat_open() { # prefix
+  has "$1" "Message composition" || has "$1" "Device Health message" ||
+    has "$1" "Type a message" || has "$1" "Name not verified"
+}
+composer() { # prefix -> the composer's coordinates
+  local p
+  p=$(fx "$1" "Message composition"); [ "$p" = "0 0" ] && p=$(fx "$1" "Device Health message")
+  [ "$p" = "0 0" ] && p=$(fx "$1" "Type a message")
+  printf '%s' "$p"
+}
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
@@ -124,7 +139,7 @@ door() { # serial, prefix
     for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
     for i in $(seq 1 12); do
       dump "$s" "$p-door"
-      if has "$p-door" "Sign in" || has "$p-door" "PIN" || has "$p-door" "Type a message" ||
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || chat_open "$p-door" ||
         has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
         has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
         has "$p-door" "Cannot reach the server"; then
@@ -149,7 +164,7 @@ to_chat() { # serial, user, pass, prefix
   local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
   for attempt in 1 2 3; do
     dump "$s" "$p-state"
-    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+    if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
     # the app may already be sitting on the screen that says why it will not open the chat. Report
     # that once and stop: it is the finding, and a door gesture cannot apply from inside.
     line=$(refusal "$p-state")
@@ -189,8 +204,16 @@ to_chat() { # serial, user, pass, prefix
         if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
       else break; fi
     done
-    sleep 3; dump "$s" "$p-state"
-    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+    # THE OPEN CAN TAKE MINUTES, AND THE OLD CODE KILLED IT WHILE IT WAS OPENING. Register #10
+    # measured ~98s; run 51851454907 took about four and a half minutes on a cold emulator, and the
+    # gate looked for 3 seconds, then retried the door - which force-stops the app - so it reported
+    # "no door" about a conversation that was already on screen. Wait for the conversation, and only
+    # give up when the screen says something that is not a chat and not a wait.
+    for w in $(seq 1 60); do
+      sleep 6; dump "$s" "$p-state"
+      if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
+      line=$(refusal "$p-state"); [ -n "$line" ] && break
+    done
     if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
       has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
       has "$p-state" "Cannot reach the server"; then
@@ -207,7 +230,7 @@ to_chat() { # serial, user, pass, prefix
 sendtext() { # serial, prefix, text
   local s=$1 p=$2 t=$3 box
   dump "$s" "$p-chat"
-  box=$(fx "$p-chat" "Type a message")
+  box=$(composer "$p-chat")
   if [ -z "$box" ] || [ "$box" = "0 0" ]; then fail "no composer on $s"; return 1; fi
   adb -s "$s" shell input tap $box; sleep 1
   sh "$s" input text "$t"; sleep 2
@@ -363,8 +386,8 @@ to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
 inventory $A a-chat-inv "A's chat"
 inventory $B b-chat-inv "B's chat"
 A_OPEN=0; B_OPEN=0
-has a-chat-inv "Type a message" && A_OPEN=1
-has b-chat-inv "Type a message" && B_OPEN=1
+chat_open a-chat-inv && A_OPEN=1
+chat_open b-chat-inv && B_OPEN=1
 say "chat open: A=$A_OPEN B=$B_OPEN"
 [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
 
@@ -458,7 +481,7 @@ else block "1b text B->A: the chats were not both open"; fi
 echo "##### 7 TYPING INDICATOR on B while A types"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   TYPED=0
-  box=$(fx a-chat-inv "Type a message")
+  box=$(composer a-chat-inv)
   if [ -n "$box" ] && [ "$box" != "0 0" ]; then
     adb -s $A shell input tap $box; sleep 1
     sh $A input text "typing"; sleep 1
