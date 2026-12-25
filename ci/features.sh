@@ -36,6 +36,10 @@ say() { echo "$*"; REPORT+=("$*"); }
 pass() { echo "PASS: $*"; REPORT+=("PASS $*"); }
 fail() { echo "FAIL: $*"; REPORT+=("FAIL $*"); FAIL=1; }
 block() { echo "BLOCKED: $*"; REPORT+=("BLOCKED $*"); }
+# NOT TESTABLE IS NOT A FAILURE. When the thing a check needs has genuinely failed before it (the key
+# did not publish), the dependent checks were never run - so they are recorded as NOT TESTABLE with the
+# reason, never as FAIL. A check that was attempted always gets its full window before any verdict.
+nt() { echo "NOT TESTABLE - blocked by the key: $*"; REPORT+=("NOT TESTABLE $*"); }
 
 # SECTIONS. A run can execute a subset, so a key failure costs the key section and not the night:
 #   PH_SECTIONS=d,e   the screens that do not depend on the message key at all
@@ -339,7 +343,7 @@ expect() { # serial(receiving), prefix, needle, seconds
   while [ "$i" -lt "$t" ]; do
     dump "$s" "$p"
     if has "$p" "$n"; then echo "ARRIVED AND RENDERED on $s: [$n] after ${i}s"; shot "$s" "$p-arrived"; return 0; fi
-    sleep 5; i=$((i + 5))
+    sleep 2; i=$((i + 2))
   done
   echo "NOT ON $s AFTER ${t}s: [$n]"; shot "$s" "$p-missing"; return 1
 }
@@ -761,7 +765,7 @@ fi
 KEY_OK=1
 printf '%s\n' "${REPORT[@]}" | grep -qE '^FAIL (0a|0b) ' && KEY_OK=0
 if [ "$KEY_OK" = "0" ]; then
-  block "text and media skipped on purpose: the key did not publish (the FAIL lines above say which phone and which row), so a message check here would measure the key and not the message. D and E above do not depend on it."
+  nt "text (1a/1b/7/6), media (2/3/4/5) and nine (9/9b) were not run: the key did not publish on both phones (the FAIL lines above name the phone and the row). They are NOT TESTABLE in this run, not failed - nothing was attempted, so nothing is written as FAIL. The D and E sections above do not depend on the key and are reported on their own."
 fi
 
 if want text && [ "$KEY_OK" = "1" ]; then
@@ -869,9 +873,10 @@ printf '%s\n' "${REPORT[@]}"
 D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
 F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
 B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+N=$(printf '%s\n' "${REPORT[@]}" | grep -c '^NOT TESTABLE' || true)
 echo
 echo "SECTIONS: $SECTIONS"
-echo "SUMMARY: $D passed, $F failed, $B blocked - a partial gate is not a full one; the blocked lines above say what was not driven and why"
+echo "SUMMARY: $D passed, $F failed, $B blocked, $N not testable - a partial gate is not a full one; the blocked lines above say what was not driven and why"
 echo "RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL)"
 ls "$W"
 exit "$FAIL"
