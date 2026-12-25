@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_quote_photo">صورة</string>
+    <string name="chat_quote_video">فيديو</string>
+    <string name="chat_quote_voice">رسالة صوتية</string>
+    <string name="chat_quote_file">ملف</string>
+    <string name="chat_quote_location">موقع</string>
+    <string name="chat_quote_contact">جهة اتصال</string>
+    <string name="chat_quote_poll">استطلاع</string>
+    <string name="chat_quote_deleted">الرسالة اتمسحت</string>
+    <string name="chat_quote_missing">الرسالة الأصلية مش موجودة</string>
+    <!-- جسم مفيش مفتاح ليه على التليفون ده: ratchet الصفحة القديم، أو جسم مش بيفتح -->
+    <string name="chat_body_locked">الرسالة دي مش قادر تفتحها على التليفون ده</string>
+    <string name="chat_send_failed">الرسالة مابعتتش. لسه في الشات، جرّب تاني</string>
+    <string name="chat_send_no_key">الطرف التاني لسه ما ربطش، فمفيش مفتاح للمحادثة وما اتبعتش حاجة</string>
+</resources>

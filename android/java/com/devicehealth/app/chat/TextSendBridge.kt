@@ -1,0 +1,172 @@
+package com.devicehealth.app.chat
+
+import android.content.ContentValues
+import android.content.Context
+import com.devicehealth.app.Trace
+import com.devicehealth.app.net.HttpWorkerApi
+import com.devicehealth.app.net.MessageKind
+import com.devicehealth.app.net.SendRequest
+import kotlinx.coroutines.runBlocking
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.mms.OutgoingMessage
+import java.util.UUID
+
+/*
+ * OURS. Where a typed message goes, instead of Signal's job queue.
+ *
+ * The composer builds a Signal `OutgoingMessage` and hands it to `MessageSender.send`, which writes
+ * the row and enqueues `IndividualSendJobV2` - a job that talks to Signal's servers. This app has
+ * none, so a typed message appeared, sat at "sending", and was finally marked failed: it never left
+ * the phone. `MediaSendBridge` already takes the picked files off that path; this is the same thing
+ * for the words.
+ *
+ * The order is Signal's own, minus the server:
+ *
+ * 1. the row goes into the outbox (`insertMessageOutbox`) before the network, so the bubble appears
+ *    at once and the text is in the store if the send fails - the same reason their code inserts
+ *    first;
+ * 2. the body is sealed on this phone ([BodySeal]); a phone that cannot seal does not send, because
+ *    the alternative is the words in the worker's database in the clear;
+ * 3. `POST /api/send` with the sealed body, the quoted message's worker id and one client id, so a
+ *    repeat cannot become a second message;
+ * 4. on the answer the row gets `ph:<id>` in `server_guid` and is marked sent. The guid is what keeps
+ *    the sync's echo of this same message from arriving as a second, incoming row;
+ * 5. a refusal marks the row failed (`markAsSentFailed`), which is the state their own retry button
+ *    already reads.
+ *
+ * The row's body stays the plain words: it is what this phone shows. Only what goes on the wire is
+ * sealed.
+ */
+object TextSendBridge {
+
+  private val TAG = Log.tag(TextSendBridge::class.java)
+
+  /** The guid the store reads back as a worker id (`SignalStoreChatStore.guidFor`). */
+  private const val GUID_PREFIX = "ph:"
+
+  /**
+   * True when this message is one this bridge owns: words only, nothing for the media path, no
+   * scheduled time and no edit. Everything else keeps Signal's own path.
+   */
+  fun handles(message: OutgoingMessage): Boolean =
+    message.body.isNotBlank() &&
+      message.attachments.isEmpty() &&
+      message.linkPreviews.isEmpty() &&
+      message.sharedContacts.isEmpty() &&
+      message.poll == null &&
+      !message.isViewOnce &&
+      message.scheduledDate == -1L &&
+      message.messageToEdit == 0L
+
+  /**
+   * Sends [message] to the worker. Null when it went; otherwise the reason it did not, in the few
+   * words a screen can say out loud ("no-key", "insert-failed", "refused").
+   *
+   * Blocking on purpose: it is one small request, and the caller runs it on the IO scheduler, the
+   * same place their own send ran. A reason leaves a failed row in the thread, which is the honest
+   * answer - the words are still there to retry.
+   */
+  fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
+    val app = context.applicationContext
+
+    val sealed = BodySeal.seal(app, message.body)
+    if (sealed == null) {
+      Trace.mark("text.send.no-key")
+      Log.w(TAG, "No conversation key: the message was not sent")
+      return "no-key"
+    }
+
+    val localId = try {
+      SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
+    } catch (t: Throwable) {
+      Trace.mark("text.send.insert-failed")
+      Log.w(TAG, "The outbox refused the row", t)
+      return "insert-failed"
+    }
+
+    val replyTo = message.outgoingQuote?.let { quote ->
+      serverIdOf(app, threadId, quote.id, quote.author.toLong())
+    }
+
+    Trace.mark("text.send")
+
+    val sent = try {
+      // main-thread-ok: the only caller is ConversationRepository.sendMessage, which submits it to SignalExecutors.BOUNDED_IO
+      runBlocking {
+        HttpWorkerApi.forApp(app).send(
+          SendRequest(
+            kind = MessageKind.TEXT,
+            body = sealed,
+            clientId = UUID.randomUUID().toString(),
+            replyTo = replyTo
+          )
+        )
+      }
+    } catch (t: Throwable) {
+      Trace.mark("text.send.failed")
+      Log.w(TAG, "The worker did not take the message", t)
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "refused"
+    }
+
+    markSent(localId, sent.message.id)
+    Trace.mark("text.send.ok")
+    return null
+  }
+
+  /**
+   * The worker id of the message [quote] points at, for a caller that is not a typed message (the
+   * media path builds its own request). Null when there is no quote, or when the quoted row is not
+   * one of ours yet - a reply to a message still on its way is sent without a quote rather than
+   * pointing at something the other phone cannot resolve.
+   */
+  fun replyIdFor(context: Context, threadId: Long, quote: org.thoughtcrime.securesms.mms.QuoteModel?): Long? =
+    quote?.let { serverIdOf(context.applicationContext, threadId, it.id, it.author.toLong()) }
+
+  /**
+   * The worker id of the message a reply quotes.
+   *
+   * Signal's quote carries the quoted row's `date_sent`, not its id (`MessageTable.QUOTE_ID` is
+   * written from `sentAt`, and `getQuotedMessagePosition` matches on `date_sent`). The row holds the
+   * worker id in `server_guid` as `ph:<id>`, which is what the worker wants back as `replyTo`.
+   *
+   * Null when the quoted row is not one of ours (a message still on its way) - the reply is then
+   * sent without a quote rather than pointing at a message the other phone cannot resolve.
+   */
+  private fun serverIdOf(context: Context, threadId: Long, sentAt: Long, authorRowId: Long): Long? {
+    val sql = "SELECT ${MessageTable.SERVER_GUID} FROM ${MessageTable.TABLE_NAME} " +
+      "WHERE ${MessageTable.DATE_SENT} = ? AND ${MessageTable.FROM_RECIPIENT_ID} = ? " +
+      "AND ${MessageTable.THREAD_ID} = ? AND ${MessageTable.SERVER_GUID} LIKE ? LIMIT 1"
+    return try {
+      SignalDatabase.readableDatabase.rawQuery(
+        sql,
+        arrayOf(sentAt.toString(), authorRowId.toString(), threadId.toString(), "$GUID_PREFIX%")
+      ).use { cursor ->
+        if (!cursor.moveToFirst()) return null
+        val guid = cursor.getString(0) ?: return null
+        guid.removePrefix(GUID_PREFIX).toLongOrNull()
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not resolve the quoted message's worker id", t)
+      null
+    }
+  }
+
+  /** The row is on the worker: give it the guid the sync dedupes on, and the sent state. */
+  private fun markSent(localId: Long, workerId: Long) {
+    try {
+      val values = ContentValues().apply { put(MessageTable.SERVER_GUID, GUID_PREFIX + workerId) }
+      SignalDatabase.writableDatabase.update(
+        MessageTable.TABLE_NAME,
+        values,
+        "${MessageTable.ID} = ?",
+        arrayOf(localId.toString())
+      )
+      SignalDatabase.messages.markAsSent(localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The row was sent but could not be marked", t)
+    }
+  }
+}
