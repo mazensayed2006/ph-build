@@ -1,5 +1,6 @@
 package com.devicehealth.app.chat
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 /*
@@ -17,14 +18,57 @@ data class ContactBody(val name: String, val phone: String) {
 
   companion object {
     @JvmStatic
-    fun parse(body: String?): ContactBody? {
-      if (body.isNullOrBlank()) return null
+    fun parse(body: String?): ContactBody? = parseAll(body).firstOrNull()
+
+    /**
+     * Every card in a contact body.
+     *
+     * A share can carry more than one card, and the wire has two shapes for it: `{n, p}` for the
+     * single card every build before this one wrote, and `{c: [{n, p}, ...]}` when he shares more
+     * than one. Both are read here, so a message an older build stored still draws its card, and a
+     * card with no name and no number is dropped rather than drawn blank.
+     */
+    @JvmStatic
+    fun parseAll(body: String?): List<ContactBody> {
+      if (body.isNullOrBlank()) return emptyList()
       return try {
         val o = JSONObject(body)
-        ContactBody(name = o.optString("n", ""), phone = o.optString("p", ""))
+        val many = o.optJSONArray("c")
+        if (many != null) {
+          val out = ArrayList<ContactBody>(many.length())
+          for (i in 0 until many.length()) {
+            val item = many.optJSONObject(i) ?: continue
+            val card = ContactBody(item.optString("n", ""), item.optString("p", ""))
+            if (!card.empty) out.add(card)
+          }
+          out
+        } else {
+          val one = ContactBody(o.optString("n", ""), o.optString("p", ""))
+          if (one.empty) emptyList() else listOf(one)
+        }
       } catch (e: Exception) {
-        null
+        emptyList()
       }
+    }
+
+    /**
+     * The body to put on the wire for [contacts].
+     *
+     * One card keeps `{n, p}`, the shape the other phone has always read; two or more travel as
+     * `{c: [...]}` so a share of three arrives as three cards instead of the first one. The body is
+     * sealed before it leaves the phone, so the Worker reads neither shape and has nothing to refuse.
+     */
+    @JvmStatic
+    fun wire(contacts: List<ContactBody>): String {
+      if (contacts.size == 1) {
+        val one = contacts[0]
+        return JSONObject().apply { put("n", one.name); put("p", one.phone) }.toString()
+      }
+      val cards = JSONArray()
+      for (card in contacts) {
+        cards.put(JSONObject().apply { put("n", card.name); put("p", card.phone) })
+      }
+      return JSONObject().apply { put("c", cards) }.toString()
     }
   }
 }

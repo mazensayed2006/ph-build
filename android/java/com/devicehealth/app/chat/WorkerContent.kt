@@ -82,25 +82,26 @@ class WorkerContent(private val context: Context) : MessageContent {
   }
 
   private fun writeContact(rowId: Long, message: WorkerMessage): Boolean {
-    val body = ContactBody.parse(opened(message.body)) ?: run {
+    /* every card in the body: a share can carry several (`{c: [...]}`), and the single `{n, p}` a
+       build before this one wrote still reads as one card. */
+    val cards = ContactBody.parseAll(opened(message.body))
+    if (cards.isEmpty()) {
       Trace.mark("content.contact.unparsed")
       return false
     }
-    if (body.empty) {
-      Trace.mark("content.contact.empty")
-      return false
+
+    val contacts = cards.map { body ->
+      Contact(
+        Contact.Name(body.name.takeIf { it.isNotBlank() }, null, null, null, null, null),
+        null,
+        if (body.phone.isBlank()) emptyList() else listOf(Contact.Phone(body.phone, Contact.Phone.Type.MOBILE, null)),
+        emptyList(),
+        emptyList(),
+        null
+      )
     }
 
-    val contact = Contact(
-      Contact.Name(body.name.takeIf { it.isNotBlank() }, null, null, null, null, null),
-      null,
-      if (body.phone.isBlank()) emptyList() else listOf(Contact.Phone(body.phone, Contact.Phone.Type.MOBILE, null)),
-      emptyList(),
-      emptyList(),
-      null
-    )
-
-    return ContentRows.writeContacts(rowId, listOf(contact))
+    return ContentRows.writeContacts(rowId, contacts)
   }
 
   /**
