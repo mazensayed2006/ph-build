@@ -28,7 +28,7 @@ dump 02-login
 read -r UX UY <<<"$(where /tmp/shots/02-login.xml class 'android.widget.EditText#0')"
 read -r PX PY <<<"$(where /tmp/shots/02-login.xml class 'android.widget.EditText#1')"
 echo "user field at $UX,$UY pass field at $PX,$PY"
-if [ "$UX" != "0" ]; then
+if [ -n "${UX:-}" ] && [ "$UX" != "0" ] && [ -n "${PX:-}" ] && [ "$PX" != "0" ]; then
   adb shell input tap "$UX" "$UY"; sleep 1
   adb shell input text "${PH_CI_USER}"
   sleep 1
@@ -40,10 +40,14 @@ if [ "$UX" != "0" ]; then
   dump 03-form-filled
   read -r BX BY <<<"$(where /tmp/shots/03-form-filled.xml text 'Sign in')"
   echo "sign in button at $BX,$BY"
-  if [ "$BX" != "0" ]; then adb shell input tap "$BX" "$BY"; fi
+  if [ -n "${BX:-}" ] && [ "$BX" != "0" ]; then adb shell input tap "$BX" "$BY"; fi
   sleep 12
   shot 04-after-signin
   adb shell dumpsys window | grep -E 'mCurrentFocus' > /tmp/shots/04-focus.txt || true
+else
+  echo "NO FORM FOUND - dumping what is on screen instead"
+  dump 02b-whats-there
+  adb shell dumpsys window | grep -E 'mCurrentFocus' > /tmp/shots/02b-focus.txt || true
 fi
 
 adb shell am start -n com.devicehealth.app/.ConversationHostActivity || true
