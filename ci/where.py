@@ -1,5 +1,6 @@
 import sys, re, xml.etree.ElementTree as ET
-path, mode, arg = sys.argv[1], sys.argv[2], sys.argv[3]
+path, mode = sys.argv[1], sys.argv[2]
+arg = sys.argv[3] if len(sys.argv) > 3 else ""
 try:
     root = ET.parse(path).getroot()
 except Exception:
@@ -10,7 +11,12 @@ def center(n):
     if len(m) != 4: return "0 0"
     x1, y1, x2, y2 = map(int, m)
     return "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2)
-if mode == "class":
+if mode == "texts":
+    for n in nodes:
+        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
+        if t or d:
+            print("%s | %s | %s | %s" % (n.get("class"), t[:50], d[:30], n.get("bounds")))
+elif mode == "class":
     cls, idx = arg.split("#")
     hits = [n for n in nodes if n.get("class") == cls]
     print(center(hits[int(idx)]) if len(hits) > int(idx) else "0 0")
