@@ -98,6 +98,31 @@ print("")
 PY
 }
 
+# ---------------------------------------------------------------------------------------------------
+# THE PIN. The app's chat lock is an ACCOUNT pin, checked on the server (POST /api/pin/verify), and it
+# is not the password. Every run tonight reached this screen and stopped on it: four taps of 1234, a
+# confirm, and the lock still up - because the CI account already HAS a pin and 1234 is not it.
+#
+# The gate clears it first, over HTTP with the account's own credentials, so the digits the keypad
+# types are the digits the account will hold. POST /api/pin/clear {password} with the session token
+# sets pin_hash NULL (src/api.js:2668); /api/pin/verify then answers {ok:true, hasPin:false} and the
+# app's first entry becomes the pin. Reversible: the same account can set one again with
+# POST /api/pin/set. Said plainly because it changes shared CI state: the two CI accounts run with
+# their pin cleared while this gate is driving them.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+pin_clear() { # username, password
+  local tok
+  export U="$1" P="$2"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  if [ -z "$tok" ]; then echo "pin_clear: could not sign in as $U - the pin was not cleared"; return 1; fi
+  jq -n '{password: env.P}' \
+    | curl -fsS -X POST "$BASE/api/pin/clear" -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null \
+    | jq -c . 2>/dev/null || { echo "pin_clear: the call failed for $U"; return 1; }
+}
+
 prep() { # serial
   local s=$1
   adb -s "$s" root >/dev/null 2>&1 || true

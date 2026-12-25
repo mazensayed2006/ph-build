@@ -48,6 +48,31 @@ clear_dialog() { local s=$1 p=$2; has "$p" "isn't responding" || has "$p" "keeps
 wait_for() { local s=$1 p=$2 n=$3 t=${4:-60} i=0; while [ "$i" -lt "$t" ]; do dump "$s" "$p"; has "$p" "$n" && return 0; clear_dialog "$s" "$p"; sleep 3; i=$((i+3)); done; return 1; }
 applog() { local s=$1 p=$2; adb -s "$s" shell 'cat /data/data/com.devicehealth.app/files/errors.log' > "$W/$p-errors.log" 2>/dev/null || true; adb -s "$s" logcat -d > "$W/$p-logcat.txt" 2>/dev/null || true; tail -20 "$W/$p-errors.log" 2>/dev/null || true; }
 
+# ---------------------------------------------------------------------------------------------------
+# THE PIN. The app's chat lock is an ACCOUNT pin, checked on the server (POST /api/pin/verify), and it
+# is not the password. Every run tonight reached this screen and stopped on it: four taps of 1234, a
+# confirm, and the lock still up - because the CI account already HAS a pin and 1234 is not it.
+#
+# The gate clears it first, over HTTP with the account's own credentials, so the digits the keypad
+# types are the digits the account will hold. POST /api/pin/clear {password} with the session token
+# sets pin_hash NULL (src/api.js:2668); /api/pin/verify then answers {ok:true, hasPin:false} and the
+# app's first entry becomes the pin. Reversible: the same account can set one again with
+# POST /api/pin/set. Said plainly because it changes shared CI state: the two CI accounts run with
+# their pin cleared while this gate is driving them.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+pin_clear() { # username, password
+  local tok
+  export U="$1" P="$2"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  if [ -z "$tok" ]; then echo "pin_clear: could not sign in as $U - the pin was not cleared"; return 1; fi
+  jq -n '{password: env.P}' \
+    | curl -fsS -X POST "$BASE/api/pin/clear" -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null \
+    | jq -c . 2>/dev/null || { echo "pin_clear: the call failed for $U"; return 1; }
+}
+
 prep() { # serial
   local s=$1
   adb -s "$s" root >/dev/null 2>&1 || true
@@ -112,7 +137,9 @@ to_chat() { # serial, user, pass, prefix
       if has "$p-pin" "PIN"; then
         echo "PIN screen on $s (round $k)"
         for c in "251 750" "539 750" "828 750" "251 982"; do adb -s "$s" shell input tap $c; sleep 1; done
-        adb -s "$s" shell input keyevent 66; sleep 4
+        # the pad's own confirm cell: bottom row, right - the same place the delete key mirrors on
+        # the left. ENTER is not wired on this screen, which is why the earlier runs sat here.
+        adb -s "$s" shell input tap 828 1355; sleep 4
         dump "$s" "$p-pin"
         if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
       else break; fi
@@ -197,8 +224,6 @@ STAMP="gate$(date +%H%M%S)"
 #       table, whose read-back route needs DIAG_KEY, which this gate does not hold. So (c) is BLOCKED
 #       until media is driven, and the HTTP read in (b) is the equivalent the gate can assert today -
 #       said here so a BLOCKED (c) is never read as a pass.
-BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
-
 traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
 
 echo "##### 0 KEY PUBLISH"
