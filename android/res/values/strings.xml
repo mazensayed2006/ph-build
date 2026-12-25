@@ -126,6 +126,7 @@
   <string name="native_profile_picture_failed">Could not change the picture</string>
   <string name="native_profile_picture_confirm">Use this picture?</string>
   <string name="native_profile_picture_use">Use</string>
+  <string name="native_profile_picture_no_key">The conversation key is not there yet, so a new picture could not be sealed for the other phone. Unify the two phones\' keys first, then try again.</string>
   <string name="native_profile_picture_uploading">Uploading the picture…</string>
   <string name="native_settings_title">Settings</string>
   <string name="native_settings_back">Back</string>

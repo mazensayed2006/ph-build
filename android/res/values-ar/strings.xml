@@ -122,6 +122,7 @@
   <string name="native_profile_picture_failed">تعذّر تغيير الصورة</string>
   <string name="native_profile_picture_confirm">أستخدم الصورة دي؟</string>
   <string name="native_profile_picture_use">استخدم</string>
+  <string name="native_profile_picture_no_key">مفتاح المحادثة لسه مش موجود، فالصورة الجديدة مش هتتقفل بشكل يفتح عند التليفون التاني. وحّد المفتاحين الأول وبعدها جرّب تاني.</string>
   <string name="native_profile_picture_uploading">بيترفع الصورة…</string>
   <string name="native_settings_title">الإعدادات</string>
   <string name="native_settings_back">رجوع</string>
