@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1020">
+<title>خطة Phone Health</title>
+<style>
+  :root{
+    --bg:#0a1020;
+    --card:#121a2a;
+    --card2:#0f1725;
+    --line:rgba(255,255,255,.08);
+    --txt:#e8eef7;
+    --muted:#93a1b8;
+    --done:#22c55e;
+    --work:#f59e0b;
+    --todo:#8fa0b8;
+    --radius:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 100% -10%, rgba(34,197,94,.10), transparent 60%),
+      radial-gradient(900px 500px at 0% 0%, rgba(245,158,11,.08), transparent 55%),
+      var(--bg);
+    color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Geeza Pro","Noto Naskh Arabic","Segoe UI",Tahoma,Arial,sans-serif;
+    font-size:16px;
+    line-height:1.8;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:620px;margin:0 auto;padding:22px 16px 56px}
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;
+    font-size:12px;letter-spacing:.06em;color:var(--muted);
+    background:rgba(255,255,255,.04);border:1px solid var(--line);
+    padding:4px 10px;border-radius:999px;
+  }
+  .eyebrow .live{width:7px;height:7px;border-radius:50%;background:var(--done);box-shadow:0 0 0 4px rgba(34,197,94,.16)}
+  h1{font-size:27px;line-height:1.35;margin:14px 0 4px;font-weight:800;letter-spacing:-.2px}
+  .sub{margin:0 0 18px;color:var(--muted);font-size:14px}
+
+  .progress{
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px 16px 14px;margin-bottom:26px;
+  }
+  .progress-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .progress-top .lbl{font-size:13px;color:var(--muted)}
+  .progress-top .val{font-size:15px;font-weight:700}
+  .progress-top .val b{color:var(--done);font-size:19px}
+  .bar{height:10px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+  .bar span{display:block;height:100%;width:0;border-radius:999px;
+    background:linear-gradient(90deg,#16a34a,#34d399);
+    box-shadow:0 0 14px rgba(52,211,153,.45);
+    transition:width .5s ease}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .chip.done{color:#86efac;border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.10)}
+  .chip.work{color:#fcd34d;border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.10)}
+  .chip.todo{color:#c2ccdb;border-color:rgba(148,163,184,.28);background:rgba(148,163,184,.08)}
+  .updated{margin-top:12px;font-size:12px;color:var(--muted)}
+
+  .stage{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    margin-bottom:10px;overflow:hidden;
+    transition:border-color .2s ease, background .2s ease, transform .12s ease;
+  }
+  .stage:active{transform:scale(.995)}
+  .stage.open{border-color:rgba(255,255,255,.16);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}
+  .head{
+    width:100%;display:flex;align-items:center;gap:12px;
+    background:none;border:0;color:inherit;font:inherit;text-align:right;
+    padding:14px 14px;cursor:pointer;
+  }
+  .num{
+    flex:0 0 auto;width:34px;height:34px;border-radius:11px;
+    display:grid;place-items:center;font-size:15px;font-weight:800;
+  }
+  .name{flex:1 1 auto;font-size:16px;font-weight:700;line-height:1.4}
+  .pill{
+    flex:0 0 auto;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap;
+  }
+  .chev{
+    flex:0 0 auto;width:9px;height:9px;margin-inline-start:2px;
+    border-left:2px solid var(--muted);border-bottom:2px solid var(--muted);
+    transform:rotate(-45deg);transition:transform .25s ease;opacity:.8;
+  }
+  .stage.open .chev{transform:rotate(135deg)}
+
+  .stage[data-status="done"] .num{background:rgba(34,197,94,.14);color:#86efac}
+  .stage[data-status="done"] .pill{background:rgba(34,197,94,.14);color:#86efac;border:1px solid rgba(34,197,94,.3)}
+  .stage[data-status="done"]{border-inline-start:3px solid rgba(34,197,94,.75)}
+  .stage[data-status="work"] .num{background:rgba(245,158,11,.15);color:#fcd34d}
+  .stage[data-status="work"] .pill{background:rgba(245,158,11,.15);color:#fcd34d;border:1px solid rgba(245,158,11,.32)}
+  .stage[data-status="work"]{border-inline-start:3px solid rgba(245,158,11,.8)}
+  .stage[data-status="todo"] .num{background:rgba(148,163,184,.14);color:#cbd5e1}
+  .stage[data-status="todo"] .pill{background:rgba(148,163,184,.12);color:#cbd5e1;border:1px solid rgba(148,163,184,.28)}
+  .stage[data-status="todo"]{border-inline-start:3px solid rgba(148,163,184,.45)}
+  .stage[data-status="todo"] .name{color:#c8d2e0}
+
+  .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+  .stage.open .body{grid-template-rows:1fr}
+  .body>.inner{overflow:hidden}
+  .body .pad{padding:0 16px 16px 16px}
+  .body p{margin:0 0 8px;color:#cbd6e6;font-size:15px}
+  .body p:last-child{margin-bottom:0}
+  .body .dim{color:var(--muted);font-size:13.5px}
+  .kpi{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);
+    border-radius:12px;padding:9px 12px;margin:2px 0 10px;
+  }
+  .kpi .k{font-size:12px;color:var(--muted)}
+  .kpi .v{font-size:16px;font-weight:800;letter-spacing:.5px}
+  .kpi .v .n{direction:ltr;unicode-bidi:isolate;display:inline-block}
+  .kpi .v em{color:var(--done);font-style:normal;margin:0 4px}
+  .groups{display:block;direction:ltr;unicode-bidi:isolate;text-align:right;font-size:12.5px;color:#9fb0c6;margin-top:3px;line-height:2}
+  .body ul{margin:6px 0 0;padding-inline-start:18px;color:#cbd6e6;font-size:15px}
+  .body li{margin-bottom:4px}
+  .nw{white-space:nowrap}
+  .ltr{direction:ltr;unicode-bidi:isolate;display:inline-block;font-size:13px;color:#c9d6e8}
+  .tag{display:inline-block;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:1px 7px;font-size:12.5px;color:#dbe4f0;direction:ltr;unicode-bidi:isolate}
+
+  h2{font-size:16px;margin:30px 0 12px;display:flex;align-items:center;gap:8px}
+  h2 .count{
+    font-size:12px;font-weight:700;color:var(--muted);
+    background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:999px;padding:1px 9px;
+  }
+  .wait{
+    display:flex;gap:12px;align-items:flex-start;
+    background:var(--card2);border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+    margin-bottom:8px;
+  }
+  .wait .tick{
+    flex:0 0 auto;width:26px;height:26px;border-radius:50%;
+    display:grid;place-items:center;font-size:14px;font-weight:800;
+    background:rgba(34,197,94,.15);color:#86efac;border:1px solid rgba(34,197,94,.35);
+  }
+  .wait .t{flex:1 1 auto}
+  .wait .t p{margin:0;font-size:15.5px;font-weight:700}
+  .wait .t span{display:block;margin-top:2px;font-size:13px;color:var(--muted);line-height:1.7}
+  .wait .t .when{white-space:nowrap;unicode-bidi:isolate;direction:rtl;font-size:12px}
+
+  ol.timeline{list-style:none;margin:0;padding:0;position:relative}
+  ol.timeline:before{
+    content:"";position:absolute;inset-inline-start:5px;top:8px;bottom:8px;
+    width:1px;background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03));
+  }
+  ol.timeline li{position:relative;padding:0 22px 16px 0;margin:0}
+  ol.timeline li:last-child{padding-bottom:0}
+  ol.timeline .dot{
+    position:absolute;inset-inline-start:0;top:7px;width:11px;height:11px;border-radius:50%;
+    background:#1b2434;border:1px solid rgba(255,255,255,.22);
+  }
+  ol.timeline li:first-child .dot{background:var(--done);border-color:rgba(34,197,94,.6);box-shadow:0 0 0 4px rgba(34,197,94,.12)}
+  ol.timeline p{margin:0;font-size:14.5px;color:#d5deeb;line-height:1.65}
+  ol.timeline .when{display:block;font-size:12px;color:var(--muted);margin-top:1px;white-space:nowrap;unicode-bidi:isolate;direction:rtl}
+  footer{margin-top:34px;text-align:center;font-size:12px;color:#6f7f95}
+</style>
+</head>
+<body>
+
+<!-- ============================================================
+     بيانات الخطة: عدّل من هنا وبس. كل حاجة تحت بتترسم من الجزء ده.
+     status: done = خلص | work = شغال | todo = لسه
+     ============================================================ -->
+<script id="plan-data" type="application/json">
+{
+  "title": "خطة Phone Health",
+  "subtitle": "ثمان مراحل من تصفير البورت لحد الآب النهائي",
+  "updated": "٢٢ ديسمبر ٢٠٢٦",
+  "stages": [
+    {
+      "num": "٠",
+      "name": "تصفير البورت",
+      "status": "work",
+      "html": "<div class=\"kpi\"><span class=\"k\">العدد</span><span class=\"v\"><span class=\"n\">٤١٩١</span> <em>←</em> <span class=\"n\">٢٢٤٦</span></span></div><ul><li>اتدمج: network وevents وbackup وcontacts-db وmediasend، وفروع الكوبري <span class=\"ltr\">(store + app-adapter)</span>، والريسورس، وقطع المكالمات كامل.</li><li>الفاضل: settings <span class=\"nw\">(٩٠)</span> وconversation <span class=\"nw\">(٥)</span> بيتدمجوا.</li><li>وبعدها مرحلة جافا (الكوتلن بيسبقها فبتخفي أخطاءها).</li></ul>"
+    },
+    {
+      "num": "١",
+      "name": "الباكدج",
+      "status": "todo",
+      "html": "<p>بعد التصفير: APK يتركب جنب اللي على تليفونه مش مكانه.</p>"
+    },
+    {
+      "num": "٢",
+      "name": "الفيجوال",
+      "status": "work",
+      "html": "<p>الطريق جاهز وشغال: ٣ مقاسات + مقارنة بالبكسل.</p><p class=\"dim\">بيشتغل على التطبيق أول ما البناء يبقى نضيف.</p>"
+    },
+    {
+      "num": "٣",
+      "name": "وثيقة السيرفر",
+      "status": "done",
+      "html": "<div class=\"kpi\"><span class=\"k\">الحجم</span><span class=\"v\">٧١٥ سطر</span></div><p>خطة تنفيذ مرقّمة <span class=\"tag\">B0 → B11</span>.</p>"
+    },
+    {
+      "num": "٤",
+      "name": "سيرفر الكوبري",
+      "status": "done",
+      "html": "<p>خلص واتنشر واتجرب: ٣٢/٣٢ محلي و١٥/١٥ على المنشور.</p><p>بقى بيخدم التسجيل كامل كمان: <span class=\"ltr\">session → code → registration → whoami</span>، واتجرب ٤١/٤١ محلي و١٧/١٧ على المنشور.</p>"
+    },
+    {
+      "num": "٥",
+      "name": "رسالة واحدة من التطبيق",
+      "status": "work",
+      "html": "<p>شغال دلوقتي: الاتصال بالسيرفر، والـAPI، وتوجيه <span class=\"tag\">SIGNAL_URL</span> على سيرفرنا.</p><p>ناحية التطبيق اتكتبت (الاتصال + الـAPI)، ونقطة دخول الشات وشاشة التسجيل اتكتبوا.</p><p>والتسجيل بقى headless على كودهم: <span class=\"ltr\">registerAccountLocally</span> بيكتب المفاتيح.</p><p class=\"dim\">والباقي: دمج الفرعين، ثم أول بناء كامل، ثم اختبار رسالة.</p>"
+    },
+    {
+      "num": "٦",
+      "name": "الكوبري كامل",
+      "status": "todo",
+      "html": "<p>استقبال، ومزامنة، وإشعارات FCM، ونسخة المفاتيح للاسترجاع.</p>"
+    },
+    {
+      "num": "٧",
+      "name": "الآب النهائي + مرحلة التيست",
+      "status": "todo",
+      "html": "<p>تايمر لكل فيتشر وجدول قياس، وتقرير.</p>"
+    }
+  ],
+  "waiting": {
+    "items": []
+  },
+  "updates": [
+    {
+      "text": "قطع المكالمات خلص (٣٨٠ خطأ)"
+    },
+    {
+      "text": "العدد ٤١٩١ ← ٢٢٤٦"
+    },
+    {
+      "text": "السيرفر بقى بيخدم التسجيل كامل"
+    },
+    {
+      "text": "Firebase خلص والتحقق بخطوتين اتفعّل"
+    },
+    {
+      "text": "خمس مجموعات بورت اتدمجت"
+    },
+    {
+      "text": "السيرفر اتنشر وعدّى اختبار رسالة كاملة"
+    },
+    {
+      "text": "إصلاح مسار مصر اتسجل"
+    },
+    {
+      "text": "وكيل الدمج شال ٥ تعارضات و٩ ملفات مكررة"
+    },
+    {
+      "text": "طريق الفيجوال اشتغل"
+    }
+  ]
+}
+</script>
+<!-- ==================== نهاية البيانات ==================== -->
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow"><span class="live"></span> Phone Health · متابعة المراحل</div>
+    <h1 id="page-title"></h1>
+    <p class="sub" id="page-sub"></p>
+    <div class="progress">
+      <div class="progress-top">
+        <span class="lbl">المراحل اللي خلصت</span>
+        <span class="val"><b id="done-count"></b> من <span id="total-count"></span></span>
+      </div>
+      <div class="bar" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" aria-label="المراحل اللي خلصت">
+        <span></span>
+      </div>
+      <div class="chips">
+        <span class="chip done" id="chip-done"></span>
+        <span class="chip work" id="chip-work"></span>
+        <span class="chip todo" id="chip-todo"></span>
+      </div>
+      <div class="updated" id="updated"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="stages" id="stages" aria-label="المراحل"></section>
+
+    <section aria-labelledby="waiting">
+      <h2 id="waiting">واقف على مازن <span class="count" id="wait-count"></span></h2>
+      <div id="wait-list"></div>
+    </section>
+
+    <section aria-labelledby="updates">
+      <h2 id="updates">آخر تحديثات</h2>
+      <ol class="timeline" id="timeline"></ol>
+    </section>
+  </main>
+
+  <footer>Phone Health · الصفحة بتتحدث لما الحالة تتغير</footer>
+</div>
+
+<script>
+  (function () {
+    var data = JSON.parse(document.getElementById('plan-data').textContent);
+    var LABEL = { done: 'خلص', work: 'شغال', todo: 'لسه' };
+    function ar(n) {
+      return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; });
+    }
+
+    document.getElementById('page-title').textContent = data.title;
+    document.getElementById('page-sub').textContent = data.subtitle;
+    document.title = data.title;
+    document.getElementById('updated').textContent = 'آخر تحديث: ' + data.updated;
+
+    var total = data.stages.length;
+    var counts = { done: 0, work: 0, todo: 0 };
+    data.stages.forEach(function (s) { counts[s.status] = (counts[s.status] || 0) + 1; });
+
+    document.getElementById('done-count').textContent = ar(counts.done);
+    document.getElementById('total-count').textContent = ar(total);
+    var bar = document.getElementById('bar');
+    bar.setAttribute('aria-valuemax', String(total));
+    bar.setAttribute('aria-valuenow', String(counts.done));
+    bar.firstElementChild.style.width = (total ? (counts.done / total) * 100 : 0) + '%';
+    document.getElementById('chip-done').textContent = 'خلص ' + ar(counts.done);
+    document.getElementById('chip-work').textContent = 'شغال ' + ar(counts.work);
+    document.getElementById('chip-todo').textContent = 'لسه ' + ar(counts.todo);
+
+    var host = document.getElementById('stages');
+    var firstWork = null;
+    data.stages.forEach(function (s, i) {
+      var art = document.createElement('article');
+      art.className = 'stage';
+      art.setAttribute('data-status', s.status);
+      if (s.status === 'work' && firstWork === null) firstWork = i;
+
+      var btn = document.createElement('button');
+      btn.className = 'head';
+      btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-controls', 'stage-' + i);
+      btn.innerHTML = '<span class="num">' + s.num + '</span>' +
+                      '<span class="name">' + s.name + '</span>' +
+                      '<span class="pill">' + (LABEL[s.status] || s.status) + '</span>' +
+                      '<span class="chev" aria-hidden="true"></span>';
+
+      var body = document.createElement('div');
+      body.className = 'body';
+      body.id = 'stage-' + i;
+      body.innerHTML = '<div class="inner"><div class="pad">' + s.html + '</div></div>';
+
+      art.appendChild(btn);
+      art.appendChild(body);
+      host.appendChild(art);
+
+      btn.addEventListener('click', function () {
+        var open = art.classList.toggle('open');
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    });
+
+    var openIndex = (firstWork === null) ? 0 : firstWork;
+    var openArt = host.children[openIndex];
+    if (openArt) {
+      openArt.classList.add('open');
+      openArt.querySelector('.head').setAttribute('aria-expanded', 'true');
+    }
+
+    var items = (data.waiting && data.waiting.items) || [];
+    var openItems = items.filter(function (it) { return !it.done; });
+    document.getElementById('wait-count').textContent = ar(openItems.length);
+    var waitHost = document.getElementById('wait-list');
+    if (!items.length) {
+      var box = document.createElement('div');
+      box.className = 'wait';
+      box.innerHTML = '<span class="tick" aria-hidden="true">✓</span>' +
+                      '<div class="t"><p>مفيش حاجة واقفة عليك دلوقتي</p>' +
+                      '<span>حساب جوجل خلص والتحقق بخطوتين اتفعّل</span></div>';
+      waitHost.appendChild(box);
+    }
+    items.forEach(function (it) {
+      var box = document.createElement('div');
+      box.className = 'wait';
+      box.innerHTML = '<span class="tick" aria-hidden="true">' + (it.done ? '✓' : '•') + '</span>' +
+                      '<div class="t"><p>' + it.title + '</p>' +
+                      '<span>' + it.note + '</span>' +
+                      (it.when ? '<span class="when">' + it.when + '</span>' : '') +
+                      '</div>';
+      waitHost.appendChild(box);
+    });
+
+    var list = document.getElementById('timeline');
+    (data.updates || []).slice(0, 5).forEach(function (u) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="dot" aria-hidden="true"></span><p>' + u.text +
+                     (u.when ? '<span class="when">' + u.when + '</span>' : '') + '</p>';
+      list.appendChild(li);
+    });
+  })();
+</script>
+</body>
+</html>
