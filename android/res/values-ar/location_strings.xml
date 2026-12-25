@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: Arabic wording for the place sheet and the place card. Same keys as
+     res/values/location_strings.xml, same meaning, nothing here names another app. -->
+<resources>
+    <string name="place_share_title">ابعت مكان الجهاز ده</string>
+    <string name="place_share_explanation">التليفون التاني هيشوف المكان ده، ويقدر يفتحه على الخريطة.</string>
+    <string name="place_share_locating">بندوّر على مكان الجهاز…</string>
+    <string name="place_share_unavailable">مكان الجهاز مش متاح دلوقتي</string>
+    <string name="place_share_permission">محتاجين إذن الموقع عشان نعرف الجهاز فين</string>
+    <string name="place_share_send">ابعت</string>
+    <string name="place_share_cancel">إلغاء</string>
+    <string name="place_share_unknown_address">مكان محدّد</string>
+    <string name="place_share_open_map">افتح على الخريطة</string>
+    <string name="place_card_open_hint">بيفتح المكان ده على تطبيق خرائط</string>
+</resources>

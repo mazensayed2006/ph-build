@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: their combined "Chat color & wallpaper" screen, section for section.
+     The preview is this app's ported preview view (the wallpaper behind, the bubbles in the chat
+     colour), and the rows below it are theirs in their order. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/signal_background_primary"
+    android:orientation="vertical"
+    tools:viewBindingIgnore="true">
+
+    <org.thoughtcrime.securesms.util.views.DarkOverflowToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:theme="?attr/settingsToolbarStyle"
+        app:navigationIcon="@drawable/symbol_arrow_start_24"
+        app:title="@string/preferences__chat_color_and_wallpaper"
+        app:titleTextAppearance="@style/Signal.Text.Title" />
+
+    <ScrollView
+        android:id="@+id/chat_wallpaper_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <org.thoughtcrime.securesms.conversation.colors.ui.ChatColorPreviewView
+                android:id="@+id/preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:ccpv_chat_bubble_count="2" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:background="@color/signal_inverse_transparent_05" />
+
+            <LinearLayout
+                android:id="@+id/chat_wallpaper_set_chat_color"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/ChatWallpaperFragment__chat_color"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="17sp" />
+
+                <View
+                    android:id="@+id/chat_wallpaper_color_dot"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/chat_wallpaper_reset_chat_colors"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/ChatWallpaperFragment__reset_chat_color"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="17sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="2dp"
+                android:background="@color/signal_inverse_transparent_05" />
+
+            <TextView
+                android:id="@+id/chat_wallpaper_set_wallpaper"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/ChatWallpaperFragment__set_wallpaper"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="17sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/ChatWallpaperFragment__dark_mode_dims_wallpaper"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="17sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/chat_wallpaper_dark_theme_dims_wallpaper"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/chat_wallpaper_reset_all_wallpapers"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/ChatWallpaperFragment__reset_wallpaper"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="17sp" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
