@@ -234,25 +234,64 @@ to_chat() { # serial, user, pass, prefix
 #
 # The chat's own dump on this build carries: "Add attachment" [931,2136][1041,2246], "Toggle quick
 # camera attachment", "Record and send audio attachment", "Device Health message" (the composer).
-attach_survey() { # serial, prefix
-  local s=$1 p=$2
-  dump "$s" "$p-at0"
-  if ! has "$p-at0" "Add attachment"; then
-    block "attach ($s): no 'Add attachment' control in the chat dump - the media items stay blocked; the screen is in $p-at0-texts.txt"
-    return 1
+# WHICH COMPOSER IS ON SCREEN, asserted before anything tries to attach a file. The native composer
+# (ConversationHostActivity) carries only native_chat_settings and native_chat_send - no attach
+# control at all - so a build that shows it cannot send a photo and no picker check can pass. That is
+# a defect to report with the screen, not a BLOCKED on a control that was never there.
+composer_kind() { # prefix
+  if has "$1" "Add attachment" || grep -q 'attach_button' "$W/$1.xml" 2>/dev/null; then
+    echo rich
+  elif grep -q 'native_chat_send' "$W/$1.xml" 2>/dev/null; then
+    echo native
+  else
+    echo unknown
   fi
-  tapf "$p-at0" "Add attachment" "$s" || { block "attach ($s): the control was in the dump but not tappable"; return 1; }
+}
+
+# THE ATTACH PATH, DRIVEN BY THE CONTROL'S OWN NAME. `Add attachment` on @id/attach_button in
+# conversation_input_panel.xml, and `Send` to send - never a coordinate. Each step that cannot find
+# its control is a FAIL with the screen, because a BLOCKED with no reason is what kept every media
+# item untested for a whole night.
+attach_photo() { # serial, prefix -> 0 when a photo was sent
+  local s=$1 p=$2 kind
+  dump "$s" "$p-at0"
+  kind=$(composer_kind "$p-at0")
+  echo "composer on $s: $kind"
+  case "$kind" in
+    rich) pass "composer ($s): the rich composer is on screen - it carries an attach control" ;;
+    native) fail "composer ($s): the NATIVE composer is on screen and has no attach control, so a photo cannot be sent at all - the screen is in $p-at0-texts.txt"; shot "$s" "$p-native"; return 1 ;;
+    *) fail "composer ($s): neither composer's controls were found - the screen is in $p-at0-texts.txt"; shot "$s" "$p-nocomposer"; return 1 ;;
+  esac
+  if ! tapf "$p-at0" "Add attachment" "$s"; then
+    fail "attach ($s): 'Add attachment' is in the dump but not tappable; the screen is in $p-at0-texts.txt"; shot "$s" "$p-attachmiss"; return 1
+  fi
   sleep 3; dump "$s" "$p-at1"
   echo "===== what the attach control opened on $s ====="
   head -30 "$W/$p-at1-texts.txt"
-  pass "attach ($s): the attach control opened a sheet - its controls are in $p-at1-texts.txt for the next run to pin"
-  # back to the chat without sending anything: this step measures, it does not send
-  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
-  dump "$s" "$p-at2"
-  if chat_open "$p-at2"; then
-    pass "attach ($s): back returned to the chat, so the sheet is a sheet and not a new screen"
+  if ! tapf "$p-at1" "Gallery" "$s" && ! tapf "$p-at1" "Photos" "$s"; then
+    fail "attach ($s): no Gallery/Photos entry in the sheet; its controls are in $p-at1-texts.txt"; shot "$s" "$p-attachsheet"; return 1
+  fi
+  sleep 5; dump "$s" "$p-at2"
+  echo "===== the picker on $s ====="
+  head -30 "$W/$p-at2-texts.txt"
+  # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate
+  local tile
+  tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class 'android.widget.ImageView#2' 2>/dev/null)
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    fail "attach ($s): no image tile in the picker; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; return 1
+  fi
+  adb -s "$s" shell input tap $tile; sleep 4
+  dump "$s" "$p-at3"
+  echo "===== after picking a photo on $s ====="
+  head -30 "$W/$p-at3-texts.txt"
+  if ! tapf "$p-at3" "Send" "$s"; then
+    fail "attach ($s): the photo was picked but no 'Send' control followed; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; return 1
+  fi
+  sleep 4; dump "$s" "$p-at4"
+  if chat_open "$p-at4"; then
+    pass "attach ($s): a photo was picked and Send was tapped; the chat is still on screen"
   else
-    block "attach ($s): after back the screen is not the chat; it reads: $(head -1 "$W/$p-at2-texts.txt" 2>/dev/null | tr -s ' ')"
+    fail "attach ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-at4-texts.txt" 2>/dev/null | tr -s ' ')"; shot "$s" "$p-afterphoto"
   fi
   return 0
 }
@@ -426,7 +465,15 @@ to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
 
 # the attach and settings routes are measured on A while both chats are open
-if [ "${A_OPEN:-0}" = "1" ]; then attach_survey $A a; route_survey $A a-menu "More options"; else block "attach: A's chat was not open, so the attach path could not be measured"; fi
+if [ "${A_OPEN:-0}" = "1" ]; then
+  if attach_photo $A a; then
+    PHOTO_SENT=1
+    if expect $B b-photo "photo" 120; then pass "2 photo: a photo sent from A rendered on B"; else fail "2 photo: the photo did not render on B within 120s"; fi
+  fi
+  route_survey $A a-menu "More options"
+else
+  block "attach: A's chat was not open, so the attach path could not be measured"
+fi
 
 inventory $A a-chat-inv "A's chat"
 inventory $B b-chat-inv "B's chat"
@@ -573,7 +620,8 @@ if [ "$A_OPEN" = "1" ]; then
 else block "6 read ticks: A's chat was not open"; fi
 
 echo "##### 2 PHOTO, 3 VIDEO, 4 VOICE NOTE, 5 PROFILE PHOTO, 8 WALLPAPER+COLOUR"
-block "2 photo: not driven yet - the attach control has not been measured on this build; A's and B's chat inventories are in the artifact and are what the next run pins it from"
+# 2 photo is driven above, where the attach control lives: see attach_photo and its expect on B.
+if [ "${PHOTO_SENT:-0}" = "1" ]; then :; else block "2 photo: the attach path did not get as far as a send - the reason is the FAIL above it, with the screen in the artifact"; fi
 block "3 video: same, and the emulator's camera is synthetic - a video here is emulator content, not a person's"
 block "4 voice note: same, and the emulator's microphone is synthetic - a voice note here is emulator audio, not a person's voice"
 block "5 profile photo: not driven yet - the chat menu to the profile has not been measured on this build"
