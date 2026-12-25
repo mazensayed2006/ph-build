@@ -110,7 +110,11 @@ class MessageSync(
           is WriteResult.Inserted -> inserted++
           is WriteResult.Duplicate -> duplicates++
           is WriteResult.Skipped -> skipped++
-          is WriteResult.Failed -> failed++
+          is WriteResult.Failed -> {
+            failed++
+            /* the id, so a message that never reached the screen can be named from the report */
+            com.devicehealth.app.Trace.mark("sync.row-failed " + message.id)
+          }
         }
 
         /* A row that did not land is a hole, and the cursor is a high-water mark: moving it past the

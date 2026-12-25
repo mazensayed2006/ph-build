@@ -199,6 +199,8 @@
   <string name="native_dash_info_lock">A PIN that opens the app. His phone has its own lock.</string>
   <string name="native_dash_my_account">My account</string>
   <string name="native_dash_lock_row">Lock the app</string>
+  <string name="native_dash_freeze">Freeze updates</string>
+  <string name="native_dash_freeze_note">Her side stops moving: last seen stays at the moment it is switched on, and ticks stop at delivered. Your own screen stays live.</string>
   <string name="native_dash_lock_off">Not locked</string>
   <string name="native_dash_lock_pin">PIN</string>
   <string name="native_dash_lock_both">PIN + fingerprint</string>

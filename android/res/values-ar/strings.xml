@@ -197,6 +197,8 @@
   <string name="native_dash_info_lock">PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده.</string>
   <string name="native_dash_my_account">حسابي</string>
   <string name="native_dash_lock_row">قفل التطبيق</string>
+  <string name="native_dash_freeze">تجميد التحديثات</string>
+  <string name="native_dash_freeze_note">عندها بيقف عند لحظة التفعيل، والتيك بيقف عند التسليم. شاشتك إنت فضلها شغالة عادي.</string>
   <string name="native_dash_lock_off">مش مقفول</string>
   <string name="native_dash_lock_pin">رقم سري</string>
   <string name="native_dash_lock_both">رقم سري + بصمة</string>

@@ -251,6 +251,20 @@ final class NativeDashSections {
                 }, 0), gap(10));
         paintLock(hasPin);
 
+        /* THE FREEZE. What the other phone is told about this account stops moving while it is on:
+           last seen frozen at the moment it was switched on, and no read receipts (her ticks stop at
+           delivered). Everything on this phone keeps working normally - her last seen, her receipts,
+           this account's own message states. The truth is written by the worker (`frozen_at`), not
+           drawn here, so nothing on the other side can out-run it by re-syncing. */
+        final boolean frozen = full.optLong("frozenAt", 0L) > 0L;
+        column.addView(switchRow(R.drawable.symbol_timer_slash_24, R.string.native_dash_freeze,
+                R.string.native_dash_freeze_note, frozen,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    public void onCheckedChanged(android.widget.CompoundButton button, boolean on) {
+                        setFreeze(button, on);
+                    }
+                }), gap(10));
+
         /* The profile screen's last row, moved here with everything else it had: the way out of the
            account on this phone. Red like the row it was, in the same section, and it asks first -
            the session on this phone ends and the next open asks him to sign in. */
@@ -427,6 +441,44 @@ final class NativeDashSections {
 
     /* one rounded row: its icon, the label, a value and a chevron, and - when there is a sentence
        for it - the little i at the end (0 = no icon, 0 = no i) */
+    /**
+     * One row with a switch at its end: the label, and the switch. The switch is drawn from the
+     * worker's own answer (whether the freeze is on), never from a value this phone remembers, so
+     * two phones and a reinstall all read the same thing.
+     */
+    private View switchRow(int iconRes, int labelRes, int noteRes, boolean on,
+                           android.widget.CompoundButton.OnCheckedChangeListener listener) {
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPaddingRelative(dp(18), dp(10), dp(12), dp(10));
+        box.setMinimumHeight(dp(54));
+        box.setBackground(round(c.card, dp(14), dp(1), c.border));
+
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (iconRes != 0) row.addView(icon(iconRes, c.sub));
+        TextView label = new TextView(host);
+        label.setText(labelRes);
+        label.setTextSize(15);
+        label.setTextColor(c.text);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        android.widget.Switch sw = new android.widget.Switch(host);
+        sw.setChecked(on);
+        sw.setOnCheckedChangeListener(listener);
+        row.addView(sw);
+        box.addView(row);
+
+        TextView note = new TextView(host);
+        note.setText(noteRes);
+        note.setTextSize(12);
+        note.setTextColor(c.sub);
+        note.setPaddingRelative(dp(30), dp(2), 0, 0);
+        box.addView(note);
+        return box;
+    }
+
     private View valueRow(int iconRes, int labelRes, TextView value, View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -639,6 +691,27 @@ final class NativeDashSections {
         boolean bio = false;
         try { bio = host != null && BioUnlock.enabled(host); } catch (Throwable t) {}
         return bio ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin;
+    }
+
+    /** The switch, sent to the worker; the answer is the state, so a failure puts the switch back. */
+    private void setFreeze(final android.widget.CompoundButton button, final boolean on) {
+        button.setEnabled(false);
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.setFreeze(token, on);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        button.setEnabled(true);
+                        if (r == null || r.kind != NativeProfile.OK) {
+                            button.setChecked(!on);
+                            toast(R.string.native_profile_network);
+                            return;
+                        }
+                        reload.run();
+                    }
+                });
+            }
+        }).start();
     }
 
     private void paintLock(boolean on) {

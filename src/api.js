@@ -482,7 +482,7 @@ async function currentUser(req, env){
 async function sessionUser(env, t){
   if(!t) return null;
   const row = await db(env).prepare(
-    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.frozen_at, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
   if(row){
     if(Number(row.expires_at) < Date.now()) return null;
@@ -1059,6 +1059,9 @@ function ensureSchema(env){
     /* reads cost quota: every hot query below is driven by one of these indexes */
     'ALTER TABLE messages ADD COLUMN upd_at INTEGER',
     'ALTER TABLE users ADD COLUMN typing_at INTEGER',
+    /* the freeze: the moment this account turned it on, 0 when it is off. One number, read by the
+       two places that tell the other phone what this one is doing - presence and the read mark. */
+    'ALTER TABLE users ADD COLUMN frozen_at INTEGER',
     'ALTER TABLE users ADD COLUMN peer_id INTEGER',
     'ALTER TABLE users ADD COLUMN avatar_key TEXT',
     'ALTER TABLE users ADD COLUMN pin_hash TEXT',
@@ -1169,6 +1172,9 @@ function linksIn(body){
 }
 async function indexMessage(env, r){
   try {
+    /* a poll, a contact card and a location are sealed boxes: scanning one for links would be
+       reading what this server is not allowed to open, and would find nothing anyway */
+    if(r.kind === 'poll' || r.kind === 'contact' || r.kind === 'location') return;
     if(r.media_key){
       const mime = guessMime(r.media_key, r.media_type, r.kind);
       const kind = indexKind(r.kind, mime);
@@ -1378,10 +1384,22 @@ async function bridgeIdentityBody(env, me, link){
 }
 
 async function peerPresence(env, meId){
-  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
+  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key, frozen_at');
   if(!row) return null;
   const now = Date.now();
   const seen = Number(row.app_seen) || 0;
+
+  /* THE FREEZE. While it is on, the other phone is handed the moment it was turned on and nothing
+     else: not the live heartbeat, not "online", not "seen recently", not a typing mark. The value is
+     written once, when the switch is flipped, so this is a still picture of a real moment rather
+     than a lie about what is happening now - and it stays the same value however often it is asked
+     for, which is the whole point. Off (0) is the plain answer below, unchanged. */
+  const frozen = Number(row.frozen_at) || 0;
+  if(frozen > 0){
+    return {avatar: row.avatar_key || null, online: false, lastSeen: frozen, seenRecently: false,
+            alarmSeen: frozen, typingAt: 0, frozen: true};
+  }
+
   return {avatar: row.avatar_key || null, online: (now - seen) < 70000, lastSeen: seen || null, seenRecently: (now - (Number(row.svc_seen) || 0)) < 90000, alarmSeen: Number(row.alarm_seen) || 0, typingAt: Number(row.typing_at) || 0};
 }
 
@@ -1427,7 +1445,9 @@ async function attachReactions(env, meId, msgs){
   return msgs;
 }
 
-/* a poll message carries its own tally: votes per option plus the viewer's own pick */
+/* a poll message carries its own tally: votes per option, keyed by the option's index, plus the
+   viewer's own picks. the poll itself is sealed, so the map is the only shape that works without
+   the server knowing how many options there are */
 async function attachPolls(env, meId, msgs){
   try {
     const polls = (msgs || []).filter(m => m.kind === 'poll' && m.id);
@@ -1437,13 +1457,16 @@ async function attachPolls(env, meId, msgs){
     const by = {};
     (rows.results || []).forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
     polls.forEach(m => {
-      let n = 0;
-      try { n = (JSON.parse(m.body || '{}').o || []).length; } catch(e){}
-      const votes = new Array(n).fill(0);
+      /* the tally is a map keyed by the option's own index, not an array: the worker does not know
+         how many options a sealed poll has, and it must not need to. an option the poll does not
+         have is simply a key the phone never asks for. */
+      const votes = {};
       const mine = [];
       (by[m.id] || []).forEach(r => {
-        if(r.opt >= 0 && r.opt < n) votes[r.opt] += 1;
-        if(r.user_id === meId && r.opt >= 0 && r.opt < n) mine.push(r.opt);
+        const o = Number(r.opt);
+        if(!Number.isInteger(o) || o < 0) return;
+        votes[o] = (votes[o] || 0) + 1;
+        if(r.user_id === meId) mine.push(o);
       });
       mine.sort((a, b) => a - b);
       m.votes = votes;
@@ -1480,12 +1503,28 @@ async function hiddenSet(env, meId){
 }
 
 async function updatesSince(env, meId, t){
-  if(!(t > 0)) return [];
+  /* t < 0: the caller only wants messages this time (fetchSince asks for those), so no updates. */
+  if(t < 0) return [];
+  /* t = 0: the first pass of a session, and every background pass. It asks for everything the worker
+     still holds - the same rule removedSince() follows below - because the client's contract says so
+     and because returning [] here lost the second tick for good: a delivery mark written while the
+     phone was not looking is older than the cursor the next pass starts from, and the row that mark
+     belongs to already exists, so the since= page never hands it over again. Newest first, so the
+     marks that matter to a conversation are in the one page. */
+  if(!(t > 0)){
+    const recent = await allRows(env,
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at IS NOT NULL AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at DESC LIMIT 200',
+      [meId, meId]);
+    const rows = (recent.results || []).slice().reverse();
+    return await attachReactions(env, meId, rows.map(r => mapMsgRow(r, meId)));
+  }
   /* driven by idx_msg_upd: only the rows that actually changed are read */
   const up = await allRows(env,
     'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at > ? AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at ASC LIMIT 200',
     [t, meId, meId]);
-  return await attachReactions(env, meId, (up.results || []).map(r => mapMsgRow(r, meId)));
+  /* tallies travel with the updates too: a vote on one phone changes no column the phone can
+     read except upd_at, so without this the other bubble would keep the count it had at send */
+  return await attachPolls(env, meId, await attachReactions(env, meId, (up.results || []).map(r => mapMsgRow(r, meId))));
 }
 
 /* ids removed since the cursor: the client drops those bubbles, no placeholder */
@@ -1537,6 +1576,11 @@ const CLEANUP_ACCOUNT_IDS = [18, 19, 20, 21, 22, 23, 24, 26, 27, 30];
 const CLEANUP_E164_EXACT = ['+20100000001', '+20100000002', '+20100000003', '+20100000004', '+20100000005', '+20100000006',
                             '+20100000007', '+20100000008', '+20100000009', '+20100000010', '+20100000011', '+20100000012'];
 const CLEANUP_E164_LIKE = ['app:28:%', 'app:29:%'];
+
+/* the longest sealed envelope the server will carry: a poll, a contact card, a location. a poll of
+   a question and twelve options, sealed and base64'd, is far under this; anything over it is
+   refused, not cut, because half a box is a message nobody can ever open */
+const SEALED_MAX = 4000;
 
 const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
 const PROV_TTL = 60 * 60 * 1000;
@@ -2186,6 +2230,20 @@ async function api(req, env, url, ctx){
     return j({ok: true, avatar: key || null});
   }
 
+  /* THE FREEZE SWITCH. On: this account's last-seen and its read marks stop being reported to the
+     other phone, from this moment (the moment is kept, and it is what the other side is shown). Off:
+     everything reports again, and the other side sees the live values from the next poll. It is
+     one-sided by construction - it changes what is written about this account, never what this
+     account is shown about the other one. */
+  if(p === '/api/freeze' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const on = !!b.on;
+    const at = on ? Date.now() : 0;
+    await db(env).prepare('UPDATE users SET frozen_at = ? WHERE id = ?').bind(at, me.id).run();
+    return j({ok: true, frozenAt: at});
+  }
+
   if(p === '/api/me' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
     /* the owner's own screen shows the other account even before a pairing exists - the same rule
@@ -2203,6 +2261,8 @@ async function api(req, env, url, ctx){
       /* whether this account is paired. `peer` below is the owner dashboard's view and names the
          other account even when nothing is paired, so a client that needs the truth reads this. */
       paired: !!(mineRow && Number(mineRow.peer_id || 0)),
+      /* the freeze, as the switch that sets it reads it back */
+      frozenAt: Number(me.frozen_at || 0),
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
   }
 
@@ -2908,6 +2968,11 @@ async function api(req, env, url, ctx){
 
   /* the receiver opened the thread: mark everything up to id as read */
   if(p === '/api/read' && m === 'POST'){
+    /* FROZEN: nothing this phone reads becomes a read receipt on the other side. The messages are
+       read here, on this phone, exactly as before - the row that says so is the local one. Delivered
+       still happens (it is written by this phone's fetch, not by this call), which is the ceiling the
+       freeze promises: the other side sees "delivered" and never "read". */
+    if(Number(me && me.frozen_at) > 0) return j({ok: true, frozen: true});
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const id = parseInt(b.id || 0, 10) || 0;
@@ -3129,25 +3194,26 @@ async function api(req, env, url, ctx){
       if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
       body = String(b.body || '').slice(0, 200);
     } else if(kind === 'poll'){
-      let p = null;
-      try { p = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'تصويت غير صالح'}, 400); }
-      const q = String((p && p.q) || '').slice(0, 200);
-      const o = (Array.isArray(p && p.o) ? p.o : []).map(x => String(x).slice(0, 80)).filter(x => x).slice(0, 12);
-      if(!q || o.length < 2) return j({error: 'تصويت غير صالح'}, 400);
-      body = JSON.stringify({q: q, o: o, multi: !!(p && p.multi)});
+      /* sealed end to end: the question and its options are a box this server may carry and may
+         not open, so there is nothing here to parse and nothing to normalise. an envelope over
+         the cap is refused rather than cut - half a box is a poll nobody can ever open, and the
+         sender would have no way to know it happened. */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'تصويت غير صالح'}, 400);
+      body = s;
     } else if(kind === 'contact'){
-      let c = null;
-      try { c = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'جهة اتصال غير صالحة'}, 400); }
-      const n = String((c && c.n) || '').slice(0, 80);
-      const ph = String((c && c.p) || '').slice(0, 40);
-      if(!n && !ph) return j({error: 'جهة اتصال غير صالحة'}, 400);
-      body = JSON.stringify({n: n, p: ph});
+      /* the same box, the same rule: a name and a number travel sealed, and the server keeps
+         neither the name nor the number it cannot read */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'جهة اتصال غير صالحة'}, 400);
+      body = s;
     } else if(kind === 'location'){
-      let l = null;
-      try { l = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'موقع غير صالح'}, 400); }
-      const la = Number(l && l.lat), ln = Number(l && l.lng);
-      if(!isFinite(la) || !isFinite(ln)) return j({error: 'موقع غير صالح'}, 400);
-      body = JSON.stringify({lat: la, lng: ln, acc: Number(l.acc) || 0});
+      /* sealed like the poll: the coordinates are the phone's, the map and the address are drawn
+         from the box, and this server keeps bytes it cannot read. there is nothing here to
+         validate - a coordinate is either inside a box or it is not a location */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'موقع غير صالح'}, 400);
+      body = s;
     }
     const peer = await peerRow(env, me.id);
     if(!peer) return j({error: 'الحساب مش مربوط بجهاز تاني', code: 'unpaired'}, 409);
@@ -3218,21 +3284,22 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const id = parseInt(b.id, 10) || 0;
-    const row = await db(env).prepare('SELECT id, kind, body FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
+    const row = await db(env).prepare('SELECT id, kind FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
     if(!row || row.kind !== 'poll') return j({error: 'not found'}, 404);
-    let p = {};
-    try { p = JSON.parse(row.body || '{}'); } catch(e){}
-    const n = (p.o || []).length;
-    const multi = !!p.multi;
+    /* the poll is sealed, so the number of options is the phone's to know. the range here is a
+       sanity bound on what may be written at all, not a check of the poll's own shape, and how
+       many picks one voter may make (one, or several) is the poll's own rule, read on the phone. */
     let wanted = Array.isArray(b.opts) ? b.opts.map(x => parseInt(x, 10)) : [parseInt(b.opt, 10)];
-    wanted = wanted.filter(x => x >= 0 && x < n);
-    if(!multi) wanted = wanted.slice(0, 1);
+    wanted = wanted.filter(x => Number.isInteger(x) && x >= 0 && x < 64);
     wanted = Array.from(new Set(wanted)).sort((a, c) => a - c);
     await db(env).prepare('DELETE FROM poll_picks WHERE msg_id = ? AND user_id = ?').bind(id, me.id).run();
     for(const o of wanted){
       await db(env).prepare('INSERT INTO poll_picks (msg_id, user_id, opt, created_at) VALUES (?,?,?,?)').bind(id, me.id, o, Date.now()).run();
     }
-    const one = await attachPolls(env, me.id, [{id: id, kind: 'poll', body: row.body}]);
+    /* the vote is a change to the message, and upd_at is what tells the other phone to read it:
+       without this bump a vote lands in the table and reaches nobody */
+    await db(env).prepare('UPDATE messages SET upd_at = ? WHERE id = ?').bind(Date.now(), id).run();
+    const one = await attachPolls(env, me.id, [{id: id, kind: 'poll'}]);
     return j({ok: true, id: id, votes: one[0].votes, myVotes: one[0].myVotes});
   }
 

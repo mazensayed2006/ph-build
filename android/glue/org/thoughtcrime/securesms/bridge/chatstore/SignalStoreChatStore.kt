@@ -88,6 +88,11 @@ class SignalStoreChatStore(
 
     val guid = guidFor(message.id)
     if (rowFor(guid) != null) {
+      /* The row is here, but the page may carry a mark it did not have when it was written: the
+         worker writes the delivery mark *after* the page that first delivered the message, so the
+         copy on this phone was stored without it and every later page skipped the row as a
+         duplicate. A duplicate is still worth the status write - that is the second tick. */
+      applyStatus(message.id, message.deliveredAt, message.readAt)
       return WriteResult.Duplicate(message.id, guid)
     }
 

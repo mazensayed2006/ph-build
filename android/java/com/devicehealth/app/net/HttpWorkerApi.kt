@@ -138,7 +138,9 @@ class HttpWorkerApi(
   }
 
   override suspend fun fetchSince(id: Long): List<WorkerMessage> = io {
-    thread(since = id, changesSince = 0L, limit = PAGE_SIZE).messages
+    /* -1 is "messages only": the worker answers no updates for a negative t, so a page of messages
+       does not carry two hundred mark rows the caller will not read. The marks have their own call. */
+    thread(since = id, changesSince = -1L, limit = PAGE_SIZE).messages
   }
 
   override suspend fun updatesSince(changesSince: Long): ThreadPage =
