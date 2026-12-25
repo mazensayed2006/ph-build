@@ -4039,41 +4039,6 @@ async function recoveryApi(req, env, url){
     return j({envelopes: out});
   }
 
-  if(p === '/v1/recovery/temp/claim' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const e164 = String((b && b.e164) || '').trim();
-    const codeId = String((b && b.codeId) || '').trim();
-    if(!e164) return j({error: 'e164 required'}, 400);
-    if(!codeId) return j({error: 'codeId required'}, 400);
-
-    const session = await recVerifiedSession(req, env, e164);
-    if(!session) return j({error: 'unauthorized'}, 401);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
-
-    const burnKey = recTempKey(e164);
-    let burned = null;
-    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
-    if(burned && burned.codeId) return j({error: 'used'}, 410);
-
-    /* KV has no compare-and-swap: write the burn, then read it back. Two claims racing means the
-       last writer wins and the other one sees a different codeId and is refused, which is the
-       behaviour a one-shot code needs. */
-    try {
-      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
-    } catch(e){ return j({error: 'store failed'}, 500); }
-
-    let after = null;
-    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
-    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
-
-    return j({envelope: item.envelope, expiresAt: item.expiresAt});
-  }
-
   if(p === '/v1/recovery/envelope' && m === 'DELETE'){
     const acc = await recBasicAccount(req, env);
     if(!acc) return j({error: 'unauthorized'}, 401);
@@ -4161,70 +4126,13 @@ async function recoveryApi(req, env, url){
     return j({snapshots: snapshots});
   }
 
-  /* ---------- the temporary code, in two steps ----------
-     A claim used to fetch and burn in one call, which is the wrong shape for the person holding the
-     code: the codeId is inside the sealed header, so the client cannot know it before it has the
-     envelope, and a typo at that point would burn a code the owner has to re-issue. Fetch hands the
-     envelope over and burns nothing; burn is called once the envelope has actually opened. */
-  if(p === '/v1/recovery/temp/fetch' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const e164 = String((b && b.e164) || '').trim();
-    if(!e164) return j({error: 'e164 required'}, 400);
+  /* OURS: the temporary-code routes (/v1/recovery/temp/fetch, /burn, /claim) are gone.
 
-    const session = await recVerifiedSession(req, env, e164);
-    if(!session) return j({error: 'unauthorized'}, 401);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    /* nothing to hand over: no temporary envelope, or one that has run its hour. 204 either way,
-       because which of the two it is is not something a caller can act on */
-    if(!item || !item.envelope) return new Response(null, {status: 204});
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return new Response(null, {status: 204});
-
-    const acc = await bridgeDb(env).prepare('SELECT aci FROM bridge_accounts WHERE e164 = ? LIMIT 1').bind(e164).first();
-    if(!acc) return j({error: 'no such account'}, 404);
-
-    return j({aci: String(acc.aci), envelope: item.envelope, expiresAt: item.expiresAt});
-  }
-
-  if(p === '/v1/recovery/temp/burn' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const codeId = String((b && b.codeId) || '').trim();
-    if(!codeId) return j({error: 'codeId required'}, 400);
-
-    /* the session names the number: the body does not have to, and an e164 sent with it has to
-       agree with the session rather than choose the row */
-    const session = await recSessionAny(req, env);
-    if(!session) return j({error: 'unauthorized'}, 401);
-    const e164 = String(session.e164 || '');
-    const claimed = String((b && b.e164) || '').trim();
-    if(claimed && claimed !== e164) return j({error: 'e164 does not match the session'}, 403);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
-
-    const burnKey = recTempKey(e164);
-    let burned = null;
-    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
-    if(burned && burned.codeId) return j({error: 'used'}, 410);
-
-    try {
-      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
-    } catch(e){ return j({error: 'store failed'}, 500); }
-
-    /* KV has no compare-and-swap: read the marker back and let the last writer win, which is the
-       behaviour a one-shot code needs */
-    let after = null;
-    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
-    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
-
-    return j({burned: true});
-  }
-
+     They were the old way a code from the owner became a key on a new phone, and they were dead:
+     the design that replaced them hands the identity over through the wrapped key the account
+     already escrows (chat/KeyEscrow.kt), so there is no temporary envelope to fetch, nothing to
+     burn, and no second path that could disagree with the first. A phone that still asks for them
+     gets the same 404 as any other route this worker does not serve. */
   return j({error: 'not found'}, 404);
 }
 

@@ -67,13 +67,19 @@ r = await call(worker, h, '/v1/recovery/envelope', {
 });
 check('a temporary envelope is stored for the real account', r.status === 200 && r.data.stored === undefined || r.status === 200, r.data);
 
-/* ---------- 2. the verified session: recSessionAny ---------- */
-r = await call(worker, h, '/v1/recovery/temp/fetch', { token: 'sess-real-1234', body: { e164: E164 } });
+/* ---------- 2. the verified session: recVerifiedSession, through the history route ----------
+   OURS: this used to run through /v1/recovery/temp/fetch, which is gone with the temporary-code
+   design. /v1/recovery/history makes the same check (the session must be for the number this aci
+   belongs to), so the coverage stays where the route is. */
+r = await call(worker, h, '/v1/recovery/history?aci=aci-real', { token: 'sess-real-1234' });
 check('a verified session is found in the bridge store', r.status === 200, r.data);
-check('and the e164 -> aci lookup answers the bridge account, not the decoy', r.status === 200 && r.data.aci === 'aci-real', r.data);
 
-r = await call(worker, h, '/v1/recovery/temp/fetch', { token: 'sess-decoy-9999', body: { e164: E164 } });
+r = await call(worker, h, '/v1/recovery/history?aci=aci-real', { token: 'sess-decoy-9999' });
 check('the D1 session decoy is not accepted', r.status === 401, r.data);
+
+/* the temporary-code routes are gone: the phone that still asks gets the same 404 as anything else */
+r = await call(worker, h, '/v1/recovery/temp/fetch', { token: 'sess-real-1234', body: { e164: E164 } });
+check('the temporary-code routes are gone', r.status === 404, r.data);
 
 /* ---------- 3. history: the aci -> e164 lookup ---------- */
 r = await call(worker, h, '/v1/recovery/history?aci=aci-real', { token: 'sess-real-1234' });

@@ -347,14 +347,14 @@
   <string name="native_dash_link_short_unknown">ما عرفتش</string>
 
   <string name="native_dash_peer_key_row">مفتاح التليفون التاني</string>
-  <string name="native_dash_peer_key_info">لو المفتاح عند التليفون التاني، اكتب كلمة سر حسابه هنا مرة واحدة. بعدها التليفونين بيستخدموا نفس المفتاح، وحسابك هنا بيفضل بكلمة سرّه.</string>
+  <string name="native_dash_peer_key_info">لو المفتاح عند التليفون التاني، اكتب كلمة سر حسابه هنا مرة واحدة. بعدها التليفونين بيستخدموا نفس المفتاح، وحسابك هنا بيفضل بكلمة سرّه. ولو كلمة سر الحساب ده اتغيرت بعدين، أي تليفون جديد هيحتاج الكلمة الجديدة — مفيش أي تبليغ بيوصلك لما بتتغير.</string>
   <string name="native_dash_peer_key_title">مفتاح التليفون التاني</string>
   <string name="native_dash_peer_key_password">كلمة سر حسابه</string>
   <string name="native_dash_peer_key_empty">اكتب كلمة السر</string>
   <string name="native_dash_peer_key_failed">كلمة السر دي ما فتحتش المفتاح، أو مفيش مفتاح متساب</string>
   <string name="native_dash_peer_key_done">التليفون ده بقى بيستخدم نفس المفتاح</string>
   <string name="native_dash_peer_key_mismatch_title">التليفونين شايلين مفاتيح مختلفة</string>
-  <string name="native_dash_peer_key_mismatch">كل اللي التليفون التاني قفله - الصور، وصورة البروفايل، والكلام - مقفول بمفتاحه، والتليفون ده شايل مفتاح تاني. اكتب كلمة سر حسابه مرة واحدة، والتليفون ده ياخد مفتاحه؛ وحسابك هنا بيفضل بكلمة سرّه.</string>
+  <string name="native_dash_peer_key_mismatch">كل اللي التليفون التاني قفله - الصور، وصورة البروفايل، والكلام - مقفول بمفتاحه، والتليفون ده شايل مفتاح تاني. اكتب كلمة سر حسابه مرة واحدة، والتليفون ده ياخد مفتاحه؛ وحسابك هنا بيفضل بكلمة سرّه. ولو الكلمة دي اتغيرت بعدين، أي تليفون جديد هيحتاج الجديدة — مفيش أي تبليغ بيوصلك لما بتتغير.</string>
   <string name="native_dash_peer_key_use">استخدم مفتاحه</string>
   <string name="native_dash_peer_key_leave">سيبها</string>
   <string name="native_dash_peer_key_kept">المفتاح الحالي هيفضل زي ما هو، فالرسايل والصور المقفولة بالمفتاح التاني مش هتتفك على التليفون ده.</string>
