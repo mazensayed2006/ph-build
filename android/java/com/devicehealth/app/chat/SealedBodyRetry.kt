@@ -85,6 +85,7 @@ object SealedBodyRetry {
    *   it changed. Worth one request when the caller is a sign-in or a publish; not worth it on every
    *   sync pass, which is why the sync does not ask.
    */
+  @JvmOverloads
   fun request(context: Context, refreshPeerKey: Boolean = false, force: Boolean = false) {
     val app = context.applicationContext
     if (!busy.compareAndSet(false, true)) return
@@ -113,6 +114,7 @@ object SealedBodyRetry {
    * Runs at most once per install on its own, and again whenever a locked row with no envelope is
    * seen, so a phone that updates into this build heals without anybody tapping anything.
    */
+  @JvmOverloads
   fun requestRepair(context: Context, force: Boolean = false) {
     val app = context.applicationContext
     val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -171,6 +173,7 @@ object SealedBodyRetry {
    *
    * @return how many bodies opened this time.
    */
+  @JvmOverloads
   fun runNow(context: Context, refreshPeerKey: Boolean, force: Boolean = false): Int {
     if (Looper.myLooper() == Looper.getMainLooper()) {
       Trace.mark("sealed.retry.main")
