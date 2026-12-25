@@ -5951,13 +5951,17 @@ class ConversationFragment :
          same dead end a typed message had before `TextSendBridge`. `VoiceNoteOutgoing` already
          hands over the row the worker wants (kind "voice", uploaded first because /api/attach
          refuses voice), so the media uploader is the whole path. */
+      val voiceContext = requireContext().applicationContext
       try {
-        val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(requireContext())
-        uploader.send(note.attachment(requireContext())) { state ->
+        val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(voiceContext)
+        uploader.send(note.attachment(voiceContext)) { state ->
           com.devicehealth.app.Trace.mark("voice.send." + state.state.name.lowercase(java.util.Locale.US))
           if (state.state == com.devicehealth.app.attach.UploadState.State.FAILED) {
+            /* OURS: the reason, not a shrug. "no key" and "no connection" are different sentences and
+               different next steps, and the note that did not go is the one thing he can act on. */
+            val said = com.devicehealth.app.attach.MediaSendBridge.reasonText(voiceContext, state.reason)
             Handler(Looper.getMainLooper()).post {
-              toast(R.string.chat_send_failed, Toast.LENGTH_LONG)
+              Toast.makeText(voiceContext, said, Toast.LENGTH_LONG).show()
             }
           }
         }

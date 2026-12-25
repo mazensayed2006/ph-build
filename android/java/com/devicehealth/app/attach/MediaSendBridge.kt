@@ -117,8 +117,8 @@ object MediaSendBridge {
         AttachmentKind.FILE -> "file"
     }
 
-    /** the phone's language, and never a stack trace. */
-    private fun reasonText(context: Context, reason: AttachmentException.Reason?): String {
+    /** the phone's language, and never a stack trace. Public so the voice note's failure says the same. */
+    fun reasonText(context: Context, reason: AttachmentException.Reason?): String {
         val arabic = Locale.getDefault().language.startsWith("ar")
         return when (reason) {
             AttachmentException.Reason.NO_KEY ->

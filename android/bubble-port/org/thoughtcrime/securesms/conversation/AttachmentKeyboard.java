@@ -33,12 +33,15 @@ import java.util.stream.Collectors;
 public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.InputView {
 
   private static final int                            ANIMATION_DURATION  = 150;
+  /* Their order, from their own AttachmentKeyboard (8.40.2): gallery, file, poll, contact,
+     location, payment. Payment is the one row this app has no screen for, so it is the one row
+     missing; the other five keep their place. */
   private static final List<AttachmentKeyboardButton> DEFAULT_BUTTONS     = Arrays.asList(
       AttachmentKeyboardButton.GALLERY,
       AttachmentKeyboardButton.FILE,
+      AttachmentKeyboardButton.POLL,
       AttachmentKeyboardButton.CONTACT,
-      AttachmentKeyboardButton.LOCATION,
-      AttachmentKeyboardButton.POLL
+      AttachmentKeyboardButton.LOCATION
   );
 
   private View                            container;

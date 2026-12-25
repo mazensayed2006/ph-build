@@ -22,13 +22,53 @@ object MediaPipeline {
     @Volatile
     private var cipherProvider: () -> AttachmentCipher = { NoCipher }
 
+    /** the context the key is derived with, so the caller that needs it need not be the one that prepared it */
+    @Volatile
+    private var app: Context? = null
+
     /** Installs the real cipher. A provider that returns [NoCipher] means "not ready yet". */
     fun installCipher(provider: () -> AttachmentCipher) {
         cipherProvider = provider
         com.devicehealth.app.Trace.mark("media.cipher.installed")
     }
 
-    fun cipher(): AttachmentCipher = cipherProvider()
+    /**
+     * The cipher for this file, derived here when nothing installed one.
+     *
+     * [prepare] is one shot at the chat opening, and anything that goes wrong inside it - the key
+     * publish refused, `/api/keys` answering nothing before the session is up - used to leave
+     * [NoCipher] in place for the whole session: every voice note and every file then failed at the
+     * seal with "no key", while typed words still went out because `BodySeal` derives its own lazily.
+     * This derives the same way, on the thread that is already sealing (the uploader, the downloader,
+     * never the UI), so a key that arrives late is used by the next send rather than the next launch.
+     */
+    fun cipher(): AttachmentCipher {
+        val held = cipherProvider()
+        if (held !== NoCipher) return held
+        return derive() ?: NoCipher
+    }
+
+    private fun derive(): AttachmentCipher? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            com.devicehealth.app.Trace.mark("media.key.main-thread")
+            return null
+        }
+        val context = app ?: return null
+        return try {
+            // main-thread-ok: refused on the main looper just above; the uploader's own thread calls this
+            val pub = kotlinx.coroutines.runBlocking { com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic() }
+            if (pub.isNullOrEmpty()) {
+                com.devicehealth.app.Trace.mark("media.key.no-peer")
+                return null
+            }
+            val made = com.devicehealth.app.MediaCipher.forPeer(context, pub)
+            if (made != null) installCipher { made }
+            made
+        } catch (t: Throwable) {
+            com.devicehealth.app.Trace.mark("media.key.call-failed")
+            null
+        }
+    }
 
     /**
      * Derives the conversation key from this phone's identity blob and the other phone's public key
@@ -39,6 +79,7 @@ object MediaPipeline {
      */
     fun prepare(context: Context) {
         val app = context.applicationContext
+        this.app = app
         val work = Runnable {
             try {
                 com.devicehealth.app.Trace.mark("media.prepare")
@@ -46,11 +87,19 @@ object MediaPipeline {
                 // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts, never on the caller's thread
                 /* our own key first: the other phone can only derive the conversation key if this
                    phone has published its half. Cheap (one KV put) and safe to repeat. */
-                val mine = com.devicehealth.app.RecoveryStore.identityPublic(app)
+                /* Made here when the blob has none: `RecoveryStore` only reads the `id` object, so a
+                   phone that has only ever run the native app published nothing at all. */
+                val mine = com.devicehealth.app.MediaCipher.identityPublicB64(app)
                 if (mine.isNotEmpty()) {
-                    // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
-                    kotlinx.coroutines.runBlocking { api.publishKey(mine) }
-                    com.devicehealth.app.Trace.mark("media.prepare.published")
+                    try {
+                        // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
+                        kotlinx.coroutines.runBlocking { api.publishKey(mine) }
+                        com.devicehealth.app.Trace.mark("media.prepare.published")
+                    } catch (t: Throwable) {
+                        /* best effort: the other phone needs this half, but this phone's own cipher only
+                           needs theirs - a refused publish must not cost this session its key */
+                        com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
+                    }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
                 }
@@ -75,8 +124,10 @@ object MediaPipeline {
     }
 
     /** The incoming half: one message's media, downloaded, opened, and written as their attachment row. */
-    fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia =
-        WorkerMedia(context.applicationContext, transport, ::cipher)
+    fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia {
+        app = context.applicationContext
+        return WorkerMedia(context.applicationContext, transport, ::cipher)
+    }
 
     /**
      * The outgoing half, one instance for the whole app: the uploader keeps a live job per file, so a
@@ -87,6 +138,7 @@ object MediaPipeline {
     private var uploader: AttachmentUploader? = null
 
     fun outgoing(context: Context): AttachmentUploader {
+        app = context.applicationContext
         uploader?.let { return it }
         synchronized(this) {
             uploader?.let { return it }
