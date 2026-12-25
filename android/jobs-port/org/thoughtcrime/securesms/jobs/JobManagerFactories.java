@@ -516,6 +516,14 @@ public final class JobManagerFactories {
       put("ResumableUploadSpecJob",                      new FailingJob.Factory());
       put("PaymentNotificationSendJob",                  new FailingJob.Factory());
     }};
+
+    /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
+       key listed in BRIDGE_ONLY_JOB_KEYS never reaches its own class. */
+    for (String key : BRIDGE_ONLY_JOB_KEYS) {
+      factories.put(key, new BridgeOnlyJob.Factory(key));
+    }
+
+    return factories;
   }
 
   public static Map<String, Constraint.Factory> getConstraintFactories(@NonNull Application application) {
@@ -541,14 +549,6 @@ public final class JobManagerFactories {
       put(WifiConstraint.KEY,                                    new WifiConstraint.Factory(application));
 
     }};
-
-    /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
-       key listed in BRIDGE_ONLY_JOB_KEYS never reaches its own class. */
-    for (String key : BRIDGE_ONLY_JOB_KEYS) {
-      factories.put(key, new BridgeOnlyJob.Factory(key));
-    }
-
-    return factories;
   }
 
   public static List<ConstraintObserver> getConstraintObservers(@NonNull Application application) {
