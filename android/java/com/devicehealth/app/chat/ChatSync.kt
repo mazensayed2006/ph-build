@@ -57,7 +57,9 @@ object ChatSync {
         val app = context.applicationContext
         val e164 = SignalStore.account.e164
         if (e164.isNullOrBlank()) {
-            Trace.mark("sync.no-account")
+            /* once per process: a screen with no account asked this on every pass, and the ring
+               filled with the same line instead of the failures worth reading */
+            if (noAccountNoted.compareAndSet(false, true)) Trace.mark("sync.no-account")
             return null
         }
         val self = SignalDatabase.recipients.getByE164(e164).orElse(null)
@@ -115,6 +117,12 @@ object ChatSync {
     /** true once the "no conversation yet" line has been written to the trace ring */
     private val noThreadNoted = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** true once the "no account on this phone" line has been written to the trace ring */
+    private val noAccountNoted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** a pass with nothing to sync as backs off to this: the account is not there, asking faster is noise */
+    private const val NO_ACCOUNT_INTERVAL_MS = 60_000L
+
     @JvmStatic
     fun syncNow(context: Context): SyncReport? {
         val threadId = ChatPeer.threadId() ?: run {
@@ -169,7 +177,9 @@ object ChatSync {
                 Trace.mark("sync.error")
                 Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
             }
-            delay(INTERVAL_MS)
+            /* a pass that found no account (or no conversation) is not going to find one five seconds
+               later: back off, so a signed-out phone is not asking sixty times a minute */
+            delay(if (report == null) NO_ACCOUNT_INTERVAL_MS else INTERVAL_MS)
         }
     }
 }
