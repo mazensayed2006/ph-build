@@ -183,6 +183,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   /** True once the conversation itself is on screen; saved so a rotation does not undo a pairing. */
   private var showingConversation = false
 
+    /** the conversation this screen is drawing; -1 until paint() or the intent has one */
+    private var drawnThreadId = -1L
+
   /** The one button on the "could not reach the server" screen, off while a retry is in flight. */
   private var retry: Button? = null
 
@@ -340,6 +343,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     showingConversation = true
     waitingTitle = null
     waitingBody = null
+    /* OURS: the id this screen is drawing, and the intent it was opened with now agree. Everything
+       that reads the intent later (onResume's read mark, the visible thread, a recreated activity)
+       was getting -1 on a chat that was painted rather than opened. */
+    drawnThreadId = threadId
+    intent.putExtra(EXTRA_THREAD_ID, threadId)
 
     supportFragmentManager
       .beginTransaction()
@@ -846,8 +854,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     Recents.show(this)
     /* OURS: the conversation is open, so the other phone's second tick is earned here - the one
        moment this app shows a chat. It runs off the main thread and only moves forward. */
+    val openThreadId = com.devicehealth.app.chat.readThreadId(
+      drawnThreadId, intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+    )
     try {
-      com.devicehealth.app.chat.ReadMarks.seen(this, intent.getLongExtra(EXTRA_THREAD_ID, -1L))
+      com.devicehealth.app.chat.ReadMarks.seen(this, openThreadId)
     } catch (t: Throwable) {
       Log.w(TAG, "the read mark was not sent", t)
     }
@@ -873,7 +884,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
        notification's own state never emptied: the notification stayed after the chat was opened, and
        the unread count behind it never went down. It is done off the main thread - it is a write, and
        the notifier reads the whole thread after it. */
-    val openThreadId = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
     if (openThreadId > 0L) {
       try {
         org.thoughtcrime.securesms.dependencies.AppDependencies.messageNotifier.setVisibleThread(

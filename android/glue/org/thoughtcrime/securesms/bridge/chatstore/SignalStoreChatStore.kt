@@ -377,7 +377,31 @@ class SignalStoreChatStore(
   private fun bodyForDisplay(body: String?): String? {
     if (body == null || !com.devicehealth.app.chat.BodySeal.isSealed(body)) return body
     val opened = com.devicehealth.app.chat.BodySeal.open(AppDependencies.application, body)
-    return opened ?: AppDependencies.application.getString(com.devicehealth.app.R.string.chat_body_locked)
+    if (opened == null) {
+      /* OURS: a body this phone could not open is the one failure nobody can see - the bubble shows
+         a sentence, which is right, and the reason stays on the phone. This puts the reason in the
+         worker's diag table (readable with the read key), so "her message did not open" is answered
+         from the server instead of from a screenshot. Best effort: a diagnostic must never cost the
+         message. */
+      com.devicehealth.app.Trace.mark("body.locked")
+      try {
+        val app = AppDependencies.application
+        Thread({
+          try {
+            val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+            kotlinx.coroutines.runBlocking {
+              api.diagClient("body", "locked", org.json.JSONObject().put("len", body.length))
+            }
+          } catch (t: Throwable) {
+            /* nothing to add */
+          }
+        }, "body-locked").start()
+      } catch (t: Throwable) {
+        /* nothing to add */
+      }
+      return AppDependencies.application.getString(com.devicehealth.app.R.string.chat_body_locked)
+    }
+    return opened
   }
 
   /**
