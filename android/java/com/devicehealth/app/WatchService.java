@@ -49,7 +49,7 @@ public class WatchService extends Service {
        chat is open; the notification layer needs the id to know that the message it is about to
        post is the one already being read. Written and cleared by ConversationHostActivity's
        resume/pause, and read by DefaultMessageNotifier before it builds a notification. */
-    static volatile long chatThreadId = 0L;
+    public static volatile long chatThreadId = 0L;
 
     Thread worker;
     volatile boolean alive = false;
