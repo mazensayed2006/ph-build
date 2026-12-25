@@ -90,22 +90,6 @@ object StoreInit {
           com.devicehealth.app.Trace.fail("blob.init", t)
           try { ErrorLog.record(app, "blob init", t) } catch (ignored: Throwable) {}
         }
-        /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
-           parks the calling thread until the startup load opens its latch, and the first caller is
-           the emoji keyboard drawing on the main thread: up to five seconds of a panel that does not
-           answer, and then the emoji JSON parsed on that same thread. Their app opens the latch in a
-           startup step (`ApplicationContext`, `addNonBlocking(EmojiSource::refresh)`); this app has
-           no such step, which is the freeze that path kept producing. Loading it on this thread
-           means the panel's first tap finds the data already there. */
-        try {
-          com.devicehealth.app.Trace.enter("emoji.warm")
-          org.signal.emoji.EmojiSource.refresh()
-        } catch (t: Throwable) {
-          com.devicehealth.app.Trace.fail("emoji.warm", t)
-          try { ErrorLog.record(app, "emoji warm", t) } catch (ignored: Throwable) {}
-        } finally {
-          com.devicehealth.app.Trace.exit("emoji.warm")
-        }
         /* their order again: the store, then the remote config that reads it (ApplicationContext runs
            "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it
@@ -134,6 +118,33 @@ object StoreInit {
           try { ErrorLog.record(app, "registration check", t) } catch (ignored: Throwable) {}
         }
         Log.i(TAG, "the store opened")
+        /* OURS: the store is open here, so say so before the emoji warm-up.
+         *
+         * `await` waits on this state and the chat's open path sits behind it. The emoji load is not
+         * part of the store - it parses JSON and parks on a latch its own refresh opens - so keeping
+         * it before the publish made every waiter, the chat's identity call included, sit through
+         * it. It still runs on this thread immediately after, so the panel's first tap still finds
+         * the data there; it just no longer holds the answer everyone else is waiting for. */
+        synchronized(lock) {
+          state = State.Ready
+          lock.notifyAll()
+        }
+        /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
+           parks the calling thread until the startup load opens its latch, and the first caller is
+           the emoji keyboard drawing on the main thread: up to five seconds of a panel that does not
+           answer, and then the emoji JSON parsed on that same thread. Their app opens the latch in a
+           startup step (`ApplicationContext`, `addNonBlocking(EmojiSource::refresh)`); this app has
+           no such step, which is the freeze that path kept producing. Loading it on this thread
+           means the panel's first tap finds the data already there. */
+        try {
+          com.devicehealth.app.Trace.enter("emoji.warm")
+          org.signal.emoji.EmojiSource.refresh()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("emoji.warm", t)
+          try { ErrorLog.record(app, "emoji warm", t) } catch (ignored: Throwable) {}
+        } finally {
+          com.devicehealth.app.Trace.exit("emoji.warm")
+        }
         State.Ready
       } catch (t: Throwable) {
         /* the reason travels to the screen: on this phone there is no log to read */

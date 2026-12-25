@@ -7,6 +7,8 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -46,6 +48,25 @@ import java.util.concurrent.Executors;
 /* the app's own media picker: the phone's photos and videos in one grid, picked several at a time
    and sent from here. No other app opens, nothing is copied into the page. */
 public class MediaPickerActivity extends Activity {
+
+    /* OURS, 2026-12-25: a picked picture is prepared before it is stored.
+       The picker used to write the picked bytes straight to the cache and pass them on: a twelve
+       megapixel file went up as it came, sideways if its EXIF said so, in whatever format the
+       gallery handed over. The port has no crop screen and their crop screen was what bounded and
+       normalised the file, so the work is done here - decoded once, bounded, rotated the way the
+       file asks, re-encoded as a JPEG - and the answer says what the file now is instead of what it
+       was picked as. Videos, PNGs and GIFs still go as they came: a video is not re-encoded on the
+       way out (the trim screen owns that), and re-encoding a PNG or a GIF would trade its alpha or
+       its animation for bytes saved. */
+    private static final int MAX_EDGE = 2048;
+    private static final int MAX_BYTES = 1_500_000;
+
+    /** What a picked file became on disk: where it is, the type it was written as, and its size. */
+    static class Prepared {
+        String path;
+        String mime;
+        long size;
+    }
 
     static class Item {
         long id;
@@ -702,16 +723,26 @@ public class MediaPickerActivity extends Activity {
                 JSONArray out = new JSONArray();
                 try {
                     for (Item it : chosen) {
-                        String p = copy(it);
-                        if (p == null) continue;
+                        Prepared prepared = copy(it);
+                        if (prepared == null) continue;
                         JSONObject o = new JSONObject();
-                        o.put("path", p);
-                        o.put("mime", it.mime);
+                        o.put("path", prepared.path);
+                        o.put("mime", prepared.mime);
                         o.put("name", it.name);
-                        o.put("size", it.size);
+                        o.put("size", prepared.size);
                         o.put("kind", it.video ? "video" : "image");
                         o.put("dur", it.dur);
                         out.put(o);
+                    }
+                    if (out.length() == 0 && !chosen.isEmpty()) {
+                        final String words = L("الصورة دي مش قابلة للاستخدام", "That picture could not be used");
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isFinishing()) return;
+                                Toast.makeText(MediaPickerActivity.this, words, Toast.LENGTH_LONG).show();
+                            }
+                        });
                     }
                 } catch (Throwable t) {
                     MediaDiag.step("pick", "failed", t.getClass().getSimpleName());
@@ -735,7 +766,21 @@ public class MediaPickerActivity extends Activity {
         });
     }
 
-    private String copy(Item it) {
+    private Prepared copy(Item it) {
+        if (!it.video && !isKeptAsItIs(it)) {
+            try {
+                Prepared prepared = preparePicture(it);
+                if (prepared != null) {
+                    MediaDiag.step("pick.prepare", "ok", "", prepared.size, prepared.mime);
+                    return prepared;
+                }
+                MediaDiag.step("pick.prepare", "failed", "undecodable", it.size, it.mime == null ? "" : it.mime);
+                return null;
+            } catch (Throwable t) {
+                MediaDiag.step("pick.prepare", "failed", t.getClass().getSimpleName(), it.size, it.mime == null ? "" : it.mime);
+                return null;
+            }
+        }
         try {
             java.io.InputStream in = getContentResolver().openInputStream(it.uri);
             if (in == null) {
@@ -755,11 +800,130 @@ public class MediaPickerActivity extends Activity {
             try { in.close(); } catch (Exception e) {}
             try { fo.close(); } catch (Exception e) {}
             MediaDiag.step("pick.copy", "ok", "", f.length(), it.mime == null ? "" : it.mime);
-            return f.getAbsolutePath();
+            Prepared prepared = new Prepared();
+            prepared.path = f.getAbsolutePath();
+            prepared.mime = it.mime == null || it.mime.length() == 0 ? (it.video ? "video/mp4" : "image/jpeg") : it.mime;
+            prepared.size = f.length();
+            return prepared;
         } catch (Throwable t) {
             MediaDiag.step("pick.copy", "failed", t.getClass().getSimpleName(), it.size, it.mime == null ? "" : it.mime);
             return null;
         }
+    }
+
+    /** PNG keeps its transparency and GIF its animation; only a still photo is re-encoded. */
+    private boolean isKeptAsItIs(Item it) {
+        String mime = it.mime == null ? "" : it.mime.toLowerCase(Locale.US);
+        return mime.contains("png") || mime.contains("gif");
+    }
+
+    /**
+     * OURS: the picked picture, bounded and upright, as the JPEG that goes up.
+     *
+     * Returns null when the file is not a picture this phone can decode - the caller refuses the pick
+     * with the picker's own words instead of uploading a file nothing can draw. The uri is read
+     * three times on purpose: the header read consumes the stream, and the grant is good while this
+     * screen is up.
+     */
+    private Prepared preparePicture(Item it) throws Exception {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        java.io.InputStream header = getContentResolver().openInputStream(it.uri);
+        if (header == null) return null;
+        try { BitmapFactory.decodeStream(header, null, bounds); } finally { try { header.close(); } catch (Exception e) {} }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight);
+        java.io.InputStream body = getContentResolver().openInputStream(it.uri);
+        if (body == null) return null;
+        Bitmap decoded;
+        try { decoded = BitmapFactory.decodeStream(body, null, options); } finally { try { body.close(); } catch (Exception e) {} }
+        if (decoded == null) return null;
+
+        Bitmap upright = rotate(decoded, orientation(it.uri));
+        Bitmap bounded = scaleDown(upright, MAX_EDGE);
+        byte[] bytes = encode(bounded);
+        if (bounded != upright) bounded.recycle();
+        if (upright != decoded) upright.recycle();
+        decoded.recycle();
+        if (bytes == null) return null;
+
+        java.io.File f = new java.io.File(getCacheDir(), "pick_" + System.currentTimeMillis() + "_" + it.id + ".jpg");
+        java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+        try { fo.write(bytes); } finally { try { fo.close(); } catch (Exception e) {} }
+
+        Prepared prepared = new Prepared();
+        prepared.path = f.getAbsolutePath();
+        prepared.mime = "image/jpeg";
+        prepared.size = f.length();
+        return prepared;
+    }
+
+    /** The largest power of two that still leaves the long edge at or above [MAX_EDGE]. */
+    private int sampleSize(int width, int height) {
+        int longest = Math.max(width, height);
+        int sample = 1;
+        while (longest / (sample * 2) >= MAX_EDGE) sample *= 2;
+        return sample;
+    }
+
+    private Bitmap scaleDown(Bitmap bitmap, int edge) {
+        int longest = Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (longest <= edge) return bitmap;
+        float ratio = (float) edge / longest;
+        int width = Math.max(1, (int) (bitmap.getWidth() * ratio));
+        int height = Math.max(1, (int) (bitmap.getHeight() * ratio));
+        return Bitmap.createScaledBitmap(bitmap, width, height, true);
+    }
+
+    /** What the file says about which way up it is; a file that says nothing is upright. */
+    private int orientation(Uri uri) {
+        java.io.InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return ExifInterface.ORIENTATION_NORMAL;
+            return new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (Throwable t) {
+            MediaDiag.step("pick.prepare", "orientation", t.getClass().getSimpleName());
+            return ExifInterface.ORIENTATION_NORMAL;
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception e) {}
+        }
+    }
+
+    private Bitmap rotate(Bitmap bitmap, int orientation) {
+        Matrix matrix = new Matrix();
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_ROTATE_90: matrix.postRotate(90f); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: matrix.postRotate(180f); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: matrix.postRotate(270f); break;
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: matrix.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: matrix.postScale(1f, -1f); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: matrix.postRotate(90f); matrix.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: matrix.postRotate(270f); matrix.postScale(-1f, 1f); break;
+            default: return bitmap;
+        }
+        try {
+            Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+            return rotated == null ? bitmap : rotated;
+        } catch (Throwable t) {
+            MediaDiag.step("pick.prepare", "rotate", t.getClass().getSimpleName());
+            return bitmap;
+        }
+    }
+
+    /** JPEG at 85, falling to 70 and then 60, until it fits under [MAX_BYTES]. */
+    private byte[] encode(Bitmap bitmap) {
+        int[] qualities = {85, 70, 60};
+        byte[] bytes = null;
+        for (int quality : qualities) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out);
+            bytes = out.toByteArray();
+            if (bytes.length <= MAX_BYTES) break;
+        }
+        return bytes;
     }
 
     @Override
