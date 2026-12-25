@@ -60,7 +60,10 @@ class ChatWallpaperFragment : Fragment(R.layout.chat_wallpaper_fragment) {
   override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
     val toolbar: Toolbar = view.findViewById(R.id.toolbar)
     val preview: ChatColorPreviewView = view.findViewById(R.id.preview)
-    val setChatColor: TextView = view.findViewById(R.id.chat_wallpaper_set_chat_color)
+    /* the row, not the text in it: this id is on the container that holds the label and the colour
+       dot, and the only thing done with it is a click - so it is a View. Casting it to TextView threw
+       ClassCastException on the first open (LinearLayout cannot be cast to TextView). */
+    val setChatColor: View = view.findViewById(R.id.chat_wallpaper_set_chat_color)
     val resetChatColors: TextView = view.findViewById(R.id.chat_wallpaper_reset_chat_colors)
     val setWallpaper: View = view.findViewById(R.id.chat_wallpaper_set_wallpaper)
     val resetAllWallpaper: TextView = view.findViewById(R.id.chat_wallpaper_reset_all_wallpapers)
