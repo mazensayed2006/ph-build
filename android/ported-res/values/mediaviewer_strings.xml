@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The media viewer's own words. Forwarding is ported but parked, and the viewer says so rather
+     than opening a sheet that cannot pick a chat. -->
+<resources>
+    <string name="MediaViewerActivity__forward_not_available">Forwarding isn\'t available yet</string>
+</resources>
