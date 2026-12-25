@@ -1021,7 +1021,7 @@ final class NativeDashSections {
         final Activity activity = host;
         new Thread(new Runnable() {
             public void run() {
-                final String state = com.devicehealth.app.chat.KeyCarrier.status(activity);
+                final String state = com.devicehealth.app.chat.KeyCarrier.INSTANCE.status(activity);
                 activity.runOnUiThread(new Runnable() {
                     public void run() {
                         if (activity.isFinishing()) return;
@@ -1041,7 +1041,7 @@ final class NativeDashSections {
         confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
                 R.string.native_dash_own_key_use, new KeySubmit() {
                     public String run(String ignored) {
-                        return com.devicehealth.app.chat.KeyCarrier.ensureUploaded(host);
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.ensureUploaded(host);
                     }
                 }, null, new Runnable() {
                     public void run() { if (reload != null) reload.run(); }
@@ -1054,7 +1054,7 @@ final class NativeDashSections {
         confirmKeyDialog(R.string.native_dash_peer_key_title, R.string.native_dash_peer_key_body,
                 R.string.native_dash_peer_key_use, new KeySubmit() {
                     public String run(String ignored) {
-                        return com.devicehealth.app.chat.KeyCarrier.inheritFromPeerBox(host);
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.inheritFromPeerBox(host);
                     }
                 }, null, new Runnable() {
                     public void run() { if (reload != null) reload.run(); }
@@ -1101,7 +1101,7 @@ final class NativeDashSections {
         confirmKeyDialog(R.string.native_dash_peer_key_mismatch_title, R.string.native_dash_peer_key_mismatch,
                 R.string.native_dash_peer_key_use, new KeySubmit() {
                     public String run(String ignored) {
-                        return com.devicehealth.app.chat.KeyCarrier.inheritFromPeerBox(host);
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.inheritFromPeerBox(host);
                     }
                 }, declined, onApplied);
     }
@@ -1119,7 +1119,7 @@ final class NativeDashSections {
         confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
                 R.string.native_dash_own_key_use, new KeySubmit() {
                     public String run(String ignored) {
-                        return com.devicehealth.app.chat.KeyCarrier.ensureUploaded(host);
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.ensureUploaded(host);
                     }
                 }, declined, onApplied);
     }

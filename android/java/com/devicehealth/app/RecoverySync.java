@@ -141,11 +141,11 @@ public final class RecoverySync {
            A blob written before this flag existed does not say which it is (-1), and the old rule -
            the lower account id - is what made the code that is already out there. Falling back to it
            keeps those phones on the same code they already have. */
-        int made = words.madeHere();
+        int madeHere = words.madeHere();
         boolean maker;
-        if (made == 1) {
+        if (madeHere == 1) {
             maker = true;
-        } else if (made == 0) {
+        } else if (madeHere == 0) {
             maker = false;
         } else {
             maker = mine == 0 || peer == 0 || mine < peer;

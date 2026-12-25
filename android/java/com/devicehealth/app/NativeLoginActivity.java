@@ -405,7 +405,7 @@ public class NativeLoginActivity extends Activity {
                     try {
                         /* OURS: the key is carried by the recovery code, so signing in only makes sure
                            the envelope is up to date. No password is derived into any key here. */
-                        com.devicehealth.app.chat.KeyCarrier.settle(NativeLoginActivity.this);
+                        com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
                     } catch (Throwable t) {
                         com.devicehealth.app.Trace.mark("escrow.login-failed");
                     }
