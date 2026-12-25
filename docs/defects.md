@@ -1,0 +1,64 @@
+# Phone Health - defect register
+
+One list for the whole app. The rule from the user (25 Dec, 20:51): **an item is closed only when it
+is verified on the emulator against a built APK.** A patch that exists is not closed. A fix that is in
+a build he has not installed is not closed either - it is "in code, unverified".
+
+Last updated: 25 Dec 2026, 21:03 EET, by the build/gate agent.
+Evidence for every line is either a run id, a commit, a patch file, or a dump in a run artifact.
+
+## Counts
+
+| state | count |
+|---|---|
+| closed, verified on the emulator | 0 |
+| in code or deployed, waiting for a verified APK | 3 |
+| patch ready, not applied to a build | 5 |
+| open, no fix yet | 7 |
+| blocked behind another item | 3 |
+| not started (screen/button pass) | 1 |
+| **app defects total** | **21** |
+| infrastructure defects (not the app) | 5 |
+
+## App defects
+
+| # | defect | state | evidence / blocker |
+|---|---|---|---|
+| 0 | **PRIORITY 1 (after a launch crash): a cleared PIN still locks the app.** On a fresh install with the account PIN cleared server-side (`{"ok":true,"hasPin":false}` for both accounts), the app still shows its local "Device lock / Enter your PIN" screen and never reaches the chat | open, app-side | proved by the verifier on runs 51831563724 / 51833305048: three attempts, same screen, both emulators. A person installing the app can be locked out by a local PIN they cleared. Owner: the sessions track. Done = with `hasPin:false` from the server, the local lock accepts the typed digits and the chat opens; and clearing the PIN server-side unlocks an install that had one |
+| 1 | Notification arrives, the message is not in the chat | patch ready | `0eddcbdf` (fix/pair-mismatch-screen). Needs the author's rebase onto `stage/stage0`: 3 of 4 files conflict there |
+| 2 | Wallpaper crash `ChatWallpaperViewModel.refreshChatColors:40` from `saveWallpaper$lambda$0` on a SerialExecutor thread | in code, unverified | fixed by `d3b74e33` (setValue -> postValue), which IS in build 10's tree (blob 87ac01f7) and is NOT in build 6, the build he has. He must install build 10 |
+| 3 | Wallpaper preview shows a blank picture and says nothing | patch ready | branch `queue/wallpaper-preview-says-why` `200dd9b0` on phone-health (applied clean onto `e05eba0f`) |
+| 4 | `POST /api/keys` refused a key it accepted before ("Http 400 bad key") | in code, deployed, partly verified | worker fix deployed by the server agent; app side: gate check `0b` PASSES (88 chars / 65 bytes / 0x04 read back as the peer) on the x86_64 build of `34e3d77c` |
+| 5 | Recovery/pairing code failed its own checksum at enrolment | patch ready | `stage1-05a` (one generator, BIP-39 checksum) + `stage1-05b` (failure visible in both languages); both apply clean on `stage/stage0`, base hashes match |
+| 6 | Recovery envelope cannot be stored: `PUT /v1/recovery/envelope` answers 401 without a bridge row | open - DECISION: change the WORKER, not the app | the worker is ours: teach `PUT /v1/recovery/envelope` to accept the Basic `aci:servicePassword` the app already sends (or add the bridge-row lookup it wants). Changing the app's caller would mean shipping a new auth shape for a route that only the worker can verify, and the app is the side that is already right. Owning agent: the server agent; it takes #7 with it |
+| 7 | Restore on a second device cannot work | blocked | blocked by #6: no envelope, no restore |
+| 8 | Read ticks: the second tick never appears | patch ready | `d7d891f` (`isReadReceiptsEnabled` at store init). Not verified: the gate's tick check is blocked until the chat opens |
+| 9 | Typing indicator never seen | open | never driven; the gate's check 7 is written and blocked on the chat opening |
+| 10 | Chat takes ~98 s to open (`ui.fragment.start SLOW +98455ms`) | open | perf branch `bc7b21a9` is staged (job start measurement only - it measures, it does not fix) |
+| 11 | Initialisers with no caller at startup | patch ready | `8b54ac30` (integration/chat) + `STARTUP-AUDIT.md`. Touches only BridgeIdentity.kt and the audit doc |
+| 12 | The link flips to "revoked" / the app does not see a pair that exists server-side | open, CAUSE NAMED (worker, 25 Dec 20:57) | SAME DEFECT as #3 (pair mismatch). Cause: the pair route, when it replaces a pairing with `force`, nulls the previous partner's `peer_id` and never tells that account - so an account goes paired -> unpaired while doing nothing, which is the "revoked" line. Second half: `provision-pair` restores a pairing before the session is issued, so a `present` appears with no pairing call. **App-side consequences to fix:** "the link was revoked" must not be shown for a link someone else's pairing dropped; if the app cannot tell the difference, say so - the worker is adding a distinct result the app can display. **Reproduction for the verifier:** force-pair a third account onto one of the pair, then confirm the dropped account's app reports it correctly rather than as a revocation |
+| 13 | Identity does not survive a sign-out (stage 0) | open, unverified | gate assertion built and run 3x; every run stopped before the sign-out for infrastructure reasons (PIN, then pairing). Now that the pair exists, the next run is the first real attempt |
+| 14 | A voice note records silence | open | never driven. The emulator microphone is synthetic, so a pass here proves the path, not the audio |
+| 15 | Photo and video from the camera | open | never driven. The emulator camera is synthetic |
+| 16 | Profile photo does not show on the peer's copy | open | never driven; the gate check is written |
+| 17 | Wallpaper and chat colour do not survive a reopen without the crash | open | same root as #2; needs a verified APK |
+| 18 | Media picker stores the file verbatim: no downscale, no crop, declares `image/webp` for whatever it is | open, deliberately | needs re-encoding with EXIF rotation; nobody should ship it unverified |
+| 19 | Every button and screen in the build, one pass | not started | the feature gate covers 12 of them; the rest have never been opened |
+| 20 | END-TO-END PASS, owned by the verifier - the release gate itself | not started | the app used like a person, start to finish: messages, media of every kind, a wallpaper from an image, a profile picture, every button and every branch. **A build that passes the item list but fails this pass does not ship.** The cases a test rarely does, and the ones he named: first install with no data, sign-in with a wrong password, an expired code, the app killed mid-send, airplane mode mid-send, a photo from the camera AND one from the gallery, a video long enough to need a thumbnail, switching accounts |
+
+## Infrastructure defects (not the app)
+
+| # | defect | state | evidence / blocker |
+|---|---|---|---|
+| I1 | `ph-build` main's app tree does not compile | open, not mine | `WaveFormSeekBarView.java:71` and `AudioView.java:247`, `cannot find symbol`, on the mirror commit `3500b600`. Every branch cut from main inherits it |
+| I2 | The emulator gate could not get past the PIN | closed | the account PIN is server-side; the gate now clears it with `POST /api/pin/clear` and presses the pad's confirm cell (`77aeb111`). It passes the PIN screen as of run 51830372463 |
+| I3 | The merge gate is not wired into `gate.yml` | staged | `fix/gate-merge-step` `80b3b759`, blocked by I1 |
+| I4 | No way to compile a branch without a full gate or release | closed | `compile-any.yml` (`8142b8be`): dispatch with `-f ref=<branch or sha>`, it prints `COMPILE_EXIT=<code>` and the exact error lines, nothing else. Built after the codespace route died |
+| I5 | Three server-owned items on the worker's own list | open, server-owned, counted here only | invite codes burnt before the pairing is decided; per-isolate rate limits; a stale code that is a silent no-op. Not duplicated as app defects |
+
+## What "verified" means here
+
+A row moves to closed when a run on the x86_64 artifact shows the thing working on the screen: the
+message arrived and rendered on the peer, the picture drew, the tick changed from one to two, the
+safety number was identical across the sign-out. Until then the row stays open, whatever the patch
+says.
