@@ -103,6 +103,16 @@ final class NativeProfile {
     /* POST api/upload?name=<name> with the bytes as the body -> {key}
        the page sends the same thing (uploadPlain, src/app.js lines 9723-9732). The type is the
        caller's: the picture flow sends sealed bytes as application/octet-stream (AvatarSeal). */
+    /* THE FREEZE SWITCH: on freezes what the other phone is told about this account - its last seen,
+       at the moment it is turned on, and its read marks, which stop being sent at all. Off restores
+       both. One-sided on purpose: it changes what is written about this account, never what this
+       account is shown about the other one. */
+    static Result setFreeze(String token, boolean on) {
+        JSONObject body = new JSONObject();
+        try { body.put("on", on); } catch (Exception e) {}
+        return call("api/freeze", "POST", body, token);
+    }
+
     static Result upload(String token, byte[] bytes, String name, String type) {
         HttpURLConnection c = null;
         try {

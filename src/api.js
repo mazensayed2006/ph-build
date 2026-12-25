@@ -482,7 +482,7 @@ async function currentUser(req, env){
 async function sessionUser(env, t){
   if(!t) return null;
   const row = await db(env).prepare(
-    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.frozen_at, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
   if(row){
     if(Number(row.expires_at) < Date.now()) return null;
@@ -1059,6 +1059,9 @@ function ensureSchema(env){
     /* reads cost quota: every hot query below is driven by one of these indexes */
     'ALTER TABLE messages ADD COLUMN upd_at INTEGER',
     'ALTER TABLE users ADD COLUMN typing_at INTEGER',
+    /* the freeze: the moment this account turned it on, 0 when it is off. One number, read by the
+       two places that tell the other phone what this one is doing - presence and the read mark. */
+    'ALTER TABLE users ADD COLUMN frozen_at INTEGER',
     'ALTER TABLE users ADD COLUMN peer_id INTEGER',
     'ALTER TABLE users ADD COLUMN avatar_key TEXT',
     'ALTER TABLE users ADD COLUMN pin_hash TEXT',
@@ -1381,10 +1384,22 @@ async function bridgeIdentityBody(env, me, link){
 }
 
 async function peerPresence(env, meId){
-  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
+  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key, frozen_at');
   if(!row) return null;
   const now = Date.now();
   const seen = Number(row.app_seen) || 0;
+
+  /* THE FREEZE. While it is on, the other phone is handed the moment it was turned on and nothing
+     else: not the live heartbeat, not "online", not "seen recently", not a typing mark. The value is
+     written once, when the switch is flipped, so this is a still picture of a real moment rather
+     than a lie about what is happening now - and it stays the same value however often it is asked
+     for, which is the whole point. Off (0) is the plain answer below, unchanged. */
+  const frozen = Number(row.frozen_at) || 0;
+  if(frozen > 0){
+    return {avatar: row.avatar_key || null, online: false, lastSeen: frozen, seenRecently: false,
+            alarmSeen: frozen, typingAt: 0, frozen: true};
+  }
+
   return {avatar: row.avatar_key || null, online: (now - seen) < 70000, lastSeen: seen || null, seenRecently: (now - (Number(row.svc_seen) || 0)) < 90000, alarmSeen: Number(row.alarm_seen) || 0, typingAt: Number(row.typing_at) || 0};
 }
 
@@ -2215,6 +2230,20 @@ async function api(req, env, url, ctx){
     return j({ok: true, avatar: key || null});
   }
 
+  /* THE FREEZE SWITCH. On: this account's last-seen and its read marks stop being reported to the
+     other phone, from this moment (the moment is kept, and it is what the other side is shown). Off:
+     everything reports again, and the other side sees the live values from the next poll. It is
+     one-sided by construction - it changes what is written about this account, never what this
+     account is shown about the other one. */
+  if(p === '/api/freeze' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const on = !!b.on;
+    const at = on ? Date.now() : 0;
+    await db(env).prepare('UPDATE users SET frozen_at = ? WHERE id = ?').bind(at, me.id).run();
+    return j({ok: true, frozenAt: at});
+  }
+
   if(p === '/api/me' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
     /* the owner's own screen shows the other account even before a pairing exists - the same rule
@@ -2232,6 +2261,8 @@ async function api(req, env, url, ctx){
       /* whether this account is paired. `peer` below is the owner dashboard's view and names the
          other account even when nothing is paired, so a client that needs the truth reads this. */
       paired: !!(mineRow && Number(mineRow.peer_id || 0)),
+      /* the freeze, as the switch that sets it reads it back */
+      frozenAt: Number(me.frozen_at || 0),
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
   }
 
@@ -2937,6 +2968,11 @@ async function api(req, env, url, ctx){
 
   /* the receiver opened the thread: mark everything up to id as read */
   if(p === '/api/read' && m === 'POST'){
+    /* FROZEN: nothing this phone reads becomes a read receipt on the other side. The messages are
+       read here, on this phone, exactly as before - the row that says so is the local one. Delivered
+       still happens (it is written by this phone's fetch, not by this call), which is the ceiling the
+       freeze promises: the other side sees "delivered" and never "read". */
+    if(Number(me && me.frozen_at) > 0) return j({ok: true, frozen: true});
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const id = parseInt(b.id || 0, 10) || 0;
