@@ -17,8 +17,10 @@ import java.nio.charset.StandardCharsets;
 /**
  * The owner's view of the other account: name, username and password.
  *
- * Everything here goes through the worker's owner-only endpoint /api/manage/peer, which returns the
- * peer's decrypted password to the owner and accepts newUsername / newPassword / displayName.
+ * Everything here goes through the worker's owner-only endpoint /api/manage/peer. No answer carries
+ * a password: the endpoint can set one, and the stored copy is never read back to anyone (the route
+ * says so where it builds the answer). It returns the peer's name, username and last-seen times, and
+ * it accepts newUsername / newPassword / displayName.
  * The session token is read from the page's own store by NativeAccount.withToken.
  */
 public final class NativePeerProfile {

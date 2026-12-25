@@ -69,7 +69,7 @@ object MediaPipeline {
         return peerCipher(context)?.open(seal)
     }
 
-    /** The old agreed key, for opening what was sealed before the password-derived one existed. */
+    /** The conversation key: ECDH between the two identity keys, then HKDF (`MediaCipher`). */
     private fun peerCipher(context: Context): AttachmentCipher? {
         return try {
             // main-thread-ok: the callers are the uploader and the downloader, both on their own thread

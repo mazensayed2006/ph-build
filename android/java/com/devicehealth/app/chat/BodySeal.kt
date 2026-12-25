@@ -242,11 +242,13 @@ object BodySeal {
   }
 
   /**
-   * The cipher a body is opened with: the password-derived key first, then the agreed one.
+   * The cipher a body is opened with: the one conversation key.
    *
-   * His decision (Telegram 250549022) made the password the source of the key, so a phone that signs
-   * in with the same password reads the same conversation - and the bodies and files already on the
-   * worker, sealed with the agreed key, still open here through the second half of this.
+   * It is derived, not stored: ECDH between this phone's identity key and the other phone's, then
+   * HKDF (`MediaCipher`). The password does not produce it - the password only wraps the identity
+   * key in the escrow blob, so a phone that signs in with the same password gets the same identity
+   * key back, and therefore the same conversation key. There is no second, password-derived key
+   * here to fall back on, and nothing sealed on the worker needs one.
    */
   private fun openCipher(context: Context, envelope: AttachmentSeal, sealed: ByteArray): ByteArray? {
     return cipher(context)?.open(envelope)
