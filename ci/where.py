@@ -15,11 +15,18 @@ if mode == "texts":
     for n in nodes:
         t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
         if t or d:
-            print("%s | %s | %s | %s" % (n.get("class"), t[:50], d[:30], n.get("bounds")))
+            print("%s | %s | %s | %s" % (n.get("class"), t[:60], d[:30], n.get("bounds")))
 elif mode == "class":
     cls, idx = arg.split("#")
     hits = [n for n in nodes if n.get("class") == cls]
     print(center(hits[int(idx)]) if len(hits) > int(idx) else "0 0")
+elif mode == "find":
+    needle = arg.lower()
+    for n in nodes:
+        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
+        if needle in t.lower() or needle in d.lower():
+            print(center(n)); raise SystemExit(0)
+    print("0 0")
 else:
     for n in nodes:
         if (n.get("text") or "").strip() == arg:
