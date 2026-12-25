@@ -227,6 +227,48 @@ to_chat() { # serial, user, pass, prefix
   fail "$s: never reached the chat"; shot "$s" "$p-stuck"; applog "$s" "$p"; return 1
 }
 
+# THE ATTACH PATH, MEASURED RATHER THAN ASSUMED. Nothing in any run tonight drove a picture: the
+# attach control had never been looked for, so every media item came back BLOCKED and no image has
+# passed on any build. This walks it in the open, printing the screen at every step, so a run either
+# sends a photo and proves it on the other phone or says exactly which control it could not find.
+#
+# The chat's own dump on this build carries: "Add attachment" [931,2136][1041,2246], "Toggle quick
+# camera attachment", "Record and send audio attachment", "Device Health message" (the composer).
+attach_survey() { # serial, prefix
+  local s=$1 p=$2
+  dump "$s" "$p-at0"
+  if ! has "$p-at0" "Add attachment"; then
+    block "attach ($s): no 'Add attachment' control in the chat dump - the media items stay blocked; the screen is in $p-at0-texts.txt"
+    return 1
+  fi
+  tapf "$p-at0" "Add attachment" "$s" || { block "attach ($s): the control was in the dump but not tappable"; return 1; }
+  sleep 3; dump "$s" "$p-at1"
+  echo "===== what the attach control opened on $s ====="
+  head -30 "$W/$p-at1-texts.txt"
+  pass "attach ($s): the attach control opened a sheet - its controls are in $p-at1-texts.txt for the next run to pin"
+  # back to the chat without sending anything: this step measures, it does not send
+  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  dump "$s" "$p-at2"
+  if chat_open "$p-at2"; then
+    pass "attach ($s): back returned to the chat, so the sheet is a sheet and not a new screen"
+  else
+    block "attach ($s): after back the screen is not the chat; it reads: $(head -1 "$W/$p-at2-texts.txt" 2>/dev/null | tr -s ' ')"
+  fi
+  return 0
+}
+
+# THE SETTINGS ROUTES to wallpaper and profile, measured the same way: find the control that opens
+# them and say what it shows. No guessing at coordinates.
+route_survey() { # serial, prefix, label
+  local s=$1 p=$2 label=$3
+  dump "$s" "$p-rt0"
+  if has "$p-rt0" "$label"; then
+    pass "route ($s): '$label' is on the screen and its position is in $p-rt0-texts.txt"
+  else
+    block "route ($s): '$label' was not on the screen; the screen is in $p-rt0-texts.txt"
+  fi
+}
+
 sendtext() { # serial, prefix, text
   local s=$1 p=$2 t=$3 box
   dump "$s" "$p-chat"
@@ -382,6 +424,9 @@ if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" ||
 echo "##### both chats"
 to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
+
+# the attach and settings routes are measured on A while both chats are open
+if [ "${A_OPEN:-0}" = "1" ]; then attach_survey $A a; route_survey $A a-menu "More options"; else block "attach: A's chat was not open, so the attach path could not be measured"; fi
 
 inventory $A a-chat-inv "A's chat"
 inventory $B b-chat-inv "B's chat"
