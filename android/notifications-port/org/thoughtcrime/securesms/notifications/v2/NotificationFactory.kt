@@ -4,7 +4,6 @@ import android.annotation.TargetApi
 import android.app.Notification
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
@@ -19,14 +18,9 @@ import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.ServiceUtil
 import org.signal.core.util.concurrent.SignalExecutors
 import org.signal.core.util.logging.Log
-import org.signal.emoji.EmojiStrings
 import com.devicehealth.app.HealthLine
 import com.devicehealth.app.NativeHealth
 import com.devicehealth.app.R
-import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatar
-import org.thoughtcrime.securesms.avatar.fallback.FallbackAvatarDrawable
-import org.thoughtcrime.securesms.conversation.ConversationIntents
-import org.thoughtcrime.securesms.conversation.colors.AvatarColor
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.database.model.InMemoryMessageRecord
 import org.thoughtcrime.securesms.dependencies.AppDependencies
@@ -38,7 +32,6 @@ import org.thoughtcrime.securesms.util.BubbleUtil
 import org.thoughtcrime.securesms.util.ConversationUtil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import org.signal.core.ui.R as CoreUiR
 
 /**
  * Given a notification state consisting of conversations of messages, show appropriate system notifications.
@@ -267,7 +260,9 @@ object NotificationFactory {
       setPriority(SignalStore.settings.messageNotificationPriority)
       setLights()
       setAlarms(conversation.recipient)
-      setTicker(conversation.mostRecentNotification.getStyledPrimaryText(context, true))
+      /* the ticker is read by the status bar and by TalkBack, and it was the one line that
+         still said "New message" with the privacy default at none */
+      setTicker(HealthLine.summary(context))
       setBubbleMetadata(conversation, if (targetThread == conversation.thread) defaultBubbleState else BubbleUtil.BubbleState.HIDDEN)
     }
 
@@ -311,7 +306,7 @@ object NotificationFactory {
       setPriority(SignalStore.settings.messageNotificationPriority)
       setLights()
       setAlarms(state.mostRecentSender)
-      setTicker(state.mostRecentNotification?.getStyledPrimaryText(context, true))
+      setTicker(HealthLine.summary(context))
     }
 
     Log.d(TAG, "showing summary notification")
@@ -354,103 +349,34 @@ object NotificationFactory {
     ringtone.play()
   }
 
+  /* A FAILED SEND IS A LOG LINE, NOT A NOTIFICATION.
+     This app presents as a device-health app, and the first notification his phone ever showed
+     from it was "Message delivery failed. Failed to deliver message." - two sentences that name
+     the messenger on a lock screen. A send that failed is already said where it happened, in the
+     chat; the only thing this path does now is leave a line behind for a report. */
   fun notifyMessageDeliveryFailed(context: Context, recipient: Recipient, thread: ConversationId, visibleThread: ConversationId?, visibleBubbleThread: ConversationId?) {
     if (thread == visibleThread || thread == visibleBubbleThread) {
       notifyInThread(context, recipient, 0)
       return
     }
 
-    // The stories screens were removed on purpose: every notification opens its conversation.
-    val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-      .build()
-      .makeUniqueToPreventMerging()
-
-    val builder: NotificationBuilder = NotificationBuilder.create(context)
-
-    builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
-      setLargeIcon(BitmapFactory.decodeResource(context.resources, R.drawable.symbol_error_triangle_fill_32))
-      setContentTitle(context.getString(R.string.MessageNotifier_message_delivery_failed))
-      setContentText(context.getString(R.string.MessageNotifier_failed_to_deliver_message))
-      setTicker(context.getString(R.string.MessageNotifier_error_delivering_message))
-      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, intent, PendingIntentFlags.mutable()))
-      setAutoCancel(true)
-      setAlarms(recipient)
-      setChannelId(NotificationChannels.getInstance().FAILURES)
-    }
-
-    NotificationManagerCompat.from(context).safelyNotify(recipient, NotificationIds.getNotificationIdForMessageDeliveryFailed(thread), builder.build())
+    Log.w(TAG, "A send failed; nothing is posted for it.")
   }
 
+  /* same rule: a story that did not go out is not something a device app tells anyone about */
   fun notifyStoryDeliveryFailed(context: Context, recipient: Recipient, thread: ConversationId) {
-    // The stories screens were removed on purpose: this opens the conversation instead.
-    val intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-      .build()
-      .makeUniqueToPreventMerging()
-
-    val contentTitle = if (SignalStore.settings.messageNotificationsPrivacy.isDisplayContact) {
-      if (recipient.isGroup) {
-        context.getString(R.string.MessageNotifier_group_story_title, recipient.getDisplayName(context))
-      } else {
-        recipient.getDisplayName(context)
-      }
-    } else {
-      context.getString(R.string.SingleRecipientNotificationBuilder_app_name)
-    }
-
-    val largeIcon = if (SignalStore.settings.messageNotificationsPrivacy.isDisplayContact) {
-      if (recipient.isMyStory) {
-        Recipient.self().getContactDrawable(context)
-      } else {
-        recipient.getContactDrawable(context)
-      }
-    } else {
-      FallbackAvatarDrawable(context, FallbackAvatar.forTextOrDefault("Unknown", AvatarColor.UNKNOWN)).circleCrop()
-    }.toLargeBitmap(context)
-
-    val builder: NotificationBuilder = NotificationBuilder.create(context)
-
-    builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
-      setLargeIcon(largeIcon)
-      setContentTitle(contentTitle)
-      setContentText(String.format("%s %s", EmojiStrings.FAILED_STORY, context.getString(R.string.MessageNotifier_story_delivery_failed)))
-      setTicker(context.getString(R.string.MessageNotifier_story_delivery_failed))
-      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, intent, PendingIntentFlags.mutable()))
-      setAutoCancel(true)
-      setAlarms(recipient)
-      setChannelId(NotificationChannels.getInstance().FAILURES)
-    }
-
-    NotificationManagerCompat.from(context).safelyNotify(recipient, NotificationIds.getNotificationIdForMessageDeliveryFailed(thread), builder.build())
+    Log.w(TAG, "A story send failed; nothing is posted for it.")
   }
 
+  /* and the proof prompt: "delivery paused, verify to continue messaging" is the messenger in one
+     line, and the screen that resolves it is reached from inside the app */
   fun notifyProofRequired(context: Context, recipient: Recipient, thread: ConversationId, visibleThread: ConversationId?) {
     if (thread == visibleThread) {
       notifyInThread(context, recipient, 0)
       return
     }
 
-    // The stories screens were removed on purpose: every notification opens its conversation.
-    val intent: Intent = ConversationIntents.createBuilderSync(context, recipient.id, thread.threadId)
-      .build()
-      .makeUniqueToPreventMerging()
-
-    val builder: NotificationBuilder = NotificationBuilder.create(context)
-
-    builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
-      setLargeIcon(BitmapFactory.decodeResource(context.resources, CoreUiR.drawable.symbol_info_24))
-      setContentTitle(context.getString(R.string.MessageNotifier_message_delivery_paused))
-      setContentText(context.getString(R.string.MessageNotifier_verify_to_continue_messaging))
-      setContentIntent(NotificationPendingIntentHelper.getActivity(context, 0, intent, PendingIntentFlags.mutable()))
-      setOnlyAlertOnce(true)
-      setAutoCancel(true)
-      setAlarms(recipient)
-      setChannelId(NotificationChannels.getInstance().FAILURES)
-    }
-
-    NotificationManagerCompat.from(context).safelyNotify(recipient, NotificationIds.getNotificationIdForMessageDeliveryFailed(thread), builder.build())
+    Log.w(TAG, "Sending is paused pending proof; nothing is posted for it.")
   }
 
   @WorkerThread

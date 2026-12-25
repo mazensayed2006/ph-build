@@ -1970,7 +1970,7 @@ object BackupRepository {
     try {
       DataRestoreConstraint.isRestoringData = true
       return withContext(Dispatchers.IO) {
-        val result = BackupProgressService.start(context, context.getString(RegistrationR.string.MessageSyncScreen__syncing_messages)).use {
+        val result = BackupProgressService.start(context, context.getString(R.string.BackupProgressService_title)).use {
           restoreLinkAndSyncBackup(response, ephemeralBackupKey, controller = it, cancellationSignal = { !isActive })
         }
         if (result !is RemoteRestoreResult.Success) {
@@ -1992,7 +1992,7 @@ object BackupRepository {
     val progressListener = object : ProgressListener {
       override fun onAttachmentProgress(progress: AttachmentTransferProgress) {
         controller.update(
-          title = AppDependencies.application.getString(RegistrationR.string.MessageSyncScreen__syncing_messages),
+          title = AppDependencies.application.getString(R.string.BackupProgressService_title),
           progress = progress.value,
           indeterminate = false
         )
@@ -2024,7 +2024,7 @@ object BackupRepository {
     }
 
     controller.update(
-      title = AppDependencies.application.getString(RegistrationR.string.MessageSyncScreen__syncing_messages),
+      title = AppDependencies.application.getString(R.string.BackupProgressService_title),
       progress = 0f,
       indeterminate = true
     )
