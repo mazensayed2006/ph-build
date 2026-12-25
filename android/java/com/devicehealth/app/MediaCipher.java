@@ -1,0 +1,318 @@
+package com.devicehealth.app;
+
+import com.devicehealth.app.attach.AttachmentCipher;
+import com.devicehealth.app.attach.AttachmentSeal;
+
+import org.json.JSONObject;
+
+import java.security.PrivateKey;
+import java.security.PublicKey;
+
+import com.devicehealth.app.attach.MediaDiag;
+import java.security.SecureRandom;
+import java.util.Base64;
+
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * OURS. The media cipher the page has always used, written here so the native send path seals the
+ * same bytes the page seals.
+ *
+ * Read from the page's own code (`src/app.js` on commit 1ac97121, `convKey` and `encBytes`), not
+ * guessed:
+ *
+ * - key: ECDH P-256 between this phone's identity private key (`id.priv`, the JWK the page keeps in
+ *   the sealed blob) and the other phone's public key (`GET /api/keys` -> `r.pub`, raw base64,
+ *   0x04 || X || Y); then HKDF-SHA-256 with an empty salt and info `ph-conv-media-v1`, 32 bytes.
+ *   Both phones derive the same key, which is why nothing per-file travels with it.
+ * - file: 0x45 ('E'), then 0x32 for the conversation key (0x31 is the passphrase key, which this
+ *   app does not hold), then a random 12-byte IV, then AES-GCM ciphertext with its 16-byte tag
+ *   inside it. There is no plainSize in the header: the plain length is the ciphertext's length
+ *   minus the tag.
+ *
+ * The primitives are the ones the recovery code already proved against WebCrypto (same P-256
+ * point format, same HKDF, same GCM), so this class adds no second implementation of them: it only
+ * adds the one info string and the media envelope.
+ *
+ * A file with no envelope header is passed through untouched, which is the page's own rule for
+ * bytes that were stored before the envelope existed.
+ */
+public final class MediaCipher implements AttachmentCipher {
+
+    /** `convKey` in the page: HKDF-SHA-256, empty salt, this info. */
+    static final String INFO = "ph-conv-media-v1";
+
+    private static final int TAG_BYTES = 16;
+
+    private final byte[] key;
+    private final SecureRandom random;
+
+    public MediaCipher(byte[] key) {
+        this(key, new SecureRandom());
+    }
+
+    /** OURS: the same cipher with a random source the caller owns, so a test can pin the bytes. */
+    public MediaCipher(byte[] key, SecureRandom random) {
+        this.key = key;
+        this.random = random;
+    }
+
+    /**
+     * The cipher for the one conversation this install has, or null when this phone has no identity
+     * blob yet (nothing is linked) or the worker did not hand back the other phone's key. Null is
+     * the pipeline's "no key": a send fails instead of uploading a file in the clear.
+     *
+     * @param peerPublicRawB64 `GET /api/keys` -> `r.pub`: raw base64 of the other phone's P-256 point.
+     */
+    public static MediaCipher forPeer(android.content.Context c, String peerPublicRawB64) {
+        try {
+            String priv = RecoveryStore.identityPrivateJwk(c);
+            if (priv == null || priv.length() == 0) {
+                Trace.mark("media.key.none");
+            MediaDiag.step("key", "failed", "no-identity");
+                return null;
+            }
+            if (peerPublicRawB64 == null || peerPublicRawB64.length() == 0) {
+                Trace.mark("media.key.no-peer");
+            MediaDiag.step("key", "failed", "no-peer");
+                return null;
+            }
+            byte[] shared = shared(priv, peerPublicRawB64);
+            byte[] k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
+            Trace.mark("media.key.ready");
+            MediaDiag.step("key", "ok", "conversation");
+            return new MediaCipher(k);
+        } catch (Throwable t) {
+            /* the reason is in the report, the key is not */
+            Trace.mark("media.key.failed");
+            MediaDiag.step("key", "failed", t.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** ECDH between this phone's identity key and the other phone's, as the page derives it. */
+    static byte[] shared(String privateJwk, String peerPublicRawB64) throws Exception {
+        PrivateKey mine = Recovery.privateFromJwk(privateJwk);
+        PublicKey theirs = Recovery.publicFromRaw(Base64.getDecoder().decode(peerPublicRawB64));
+        return agree(mine, theirs);
+    }
+
+    /**
+     * The one primitive that is not reachable from here: `Recovery.agree` is private, and it is three
+     * lines of `KeyAgreement` that the recovery code already proves against WebCrypto. Kept here
+     * rather than widening another file's surface.
+     */
+    private static byte[] agree(PrivateKey mine, PublicKey theirs) throws Exception {
+        javax.crypto.KeyAgreement ka = javax.crypto.KeyAgreement.getInstance("ECDH");
+        ka.init(mine);
+        ka.doPhase(theirs, true);
+        return ka.generateSecret();
+    }
+
+    /**
+     * This phone's identity public key, base64 raw - the half the other phone seals to. It is the
+     * same value the recovery code and the safety number are built from, and the one `/api/keys`
+     * publishes (`KeyPublish`).
+     */
+    public static String identityPublicB64(android.content.Context c) {
+        /* Made here when this phone has none. The blob's `id` object was written by the page, and the
+           page is gone: a phone that has only run the native app had no identity at all, so nothing
+           was published to /api/keys and the other side sealed to nothing. */
+        return IdentityKey.publicB64(c);
+    }
+
+    /** The 32-byte conversation key, for a caller that wants to keep it rather than hold a cipher. */
+    public static byte[] conversationKey(String privateJwk, String peerPublicRawB64) throws Exception {
+        return Recovery.hkdfSha256(shared(privateJwk, peerPublicRawB64), new byte[32], INFO.getBytes("UTF-8"), 32);
+    }
+
+    /** A file: the kind the envelope binds, so a body cannot be presented as one. */
+    @Override
+    public AttachmentSeal seal(byte[] plain) {
+        return seal(plain, AttachmentSeal.KIND_FILE);
+    }
+
+    /**
+     * OURS: one data key per element.
+     *
+     * The conversation key used to seal every body and every file itself, so one leak opened the whole
+     * history. Now a random 32-byte data key seals this element, and the conversation key seals only
+     * that data key - once, for this element, bound to its kind and to the payload's nonce.
+     *
+     * The bytes, all big-endian:
+     *
+     *   0x45 0x33 | kind u8 | payloadNonce 12 | wrapNonce 12 | wrappedKey 48 | ciphertext||tag
+     *
+     * The wrapped key is AES-256-GCM over the 32-byte data key, its AAD being
+     * `0x45 0x33 | kind | payloadNonce`. The payload's AAD is
+     * `0x45 0x33 | kind | wrapNonce | wrappedKey`. So the wrap cannot be moved to another element, and
+     * neither half can be re-labelled: change the kind and both AADs stop matching.
+     */
+    public AttachmentSeal seal(byte[] plain, int kind) {
+        if (plain == null || plain.length == 0) return null;
+        try {
+            byte[] dek = new byte[32];
+            random.nextBytes(dek);
+
+            byte[] payloadNonce = new byte[AttachmentSeal.IV];
+            random.nextBytes(payloadNonce);
+            byte[] wrapNonce = new byte[AttachmentSeal.IV];
+            random.nextBytes(wrapNonce);
+
+            byte[] wrapAad = wrapAad(kind, payloadNonce);
+            Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
+            wrap.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
+            wrap.updateAAD(wrapAad);
+            byte[] wrapped = wrap.doFinal(dek);
+            if (wrapped.length != 48) throw new IllegalStateException("unexpected wrapped key length " + wrapped.length);
+
+            byte[] payloadAad = payloadAad(kind, wrapNonce, wrapped);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dek, "AES"), new GCMParameterSpec(128, payloadNonce));
+            c.updateAAD(payloadAad);
+            byte[] ct = c.doFinal(plain);
+
+            byte[] out = new byte[AttachmentSeal.WRAPPED_HEADER + ct.length];
+            out[0] = (byte) AttachmentSeal.HEADER;
+            out[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
+            out[2] = (byte) kind;
+            System.arraycopy(payloadNonce, 0, out, 3, AttachmentSeal.IV);
+            System.arraycopy(wrapNonce, 0, out, 3 + AttachmentSeal.IV, AttachmentSeal.IV);
+            System.arraycopy(wrapped, 0, out, 3 + 2 * AttachmentSeal.IV, wrapped.length);
+            System.arraycopy(ct, 0, out, AttachmentSeal.WRAPPED_HEADER, ct.length);
+
+            Trace.mark("media.seal");
+            MediaDiag.step("seal", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, out.length);
+            return new AttachmentSeal(out, AttachmentSeal.ALG_CONVERSATION_WRAPPED, payloadNonce, plain.length);
+        } catch (Throwable t) {
+            Trace.mark("media.seal.failed");
+            MediaDiag.step("seal", "failed", t.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** `0x45 0x33 | kind | payloadNonce` - what the wrapped data key is bound to. */
+    static byte[] wrapAad(int kind, byte[] payloadNonce) {
+        byte[] aad = new byte[3 + payloadNonce.length];
+        aad[0] = (byte) AttachmentSeal.HEADER;
+        aad[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
+        aad[2] = (byte) kind;
+        System.arraycopy(payloadNonce, 0, aad, 3, payloadNonce.length);
+        return aad;
+    }
+
+    /** `0x45 0x33 | kind | wrapNonce | wrappedKey` - what the payload is bound to. */
+    static byte[] payloadAad(int kind, byte[] wrapNonce, byte[] wrapped) {
+        byte[] aad = new byte[3 + wrapNonce.length + wrapped.length];
+        aad[0] = (byte) AttachmentSeal.HEADER;
+        aad[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
+        aad[2] = (byte) kind;
+        System.arraycopy(wrapNonce, 0, aad, 3, wrapNonce.length);
+        System.arraycopy(wrapped, 0, aad, 3 + wrapNonce.length, wrapped.length);
+        return aad;
+    }
+
+    /**
+     * OURS: the wrapped envelope: the conversation key unwraps this element's data key, the data key
+     * opens the payload.
+     *
+     * Every failure - a wrap that will not open, a payload that will not open, a kind that does not
+     * match what the AADs were built with - comes back as null, which is the pipeline's "cannot read
+     * this file" and the body path's "locked".
+     */
+    private byte[] openWrapped(byte[] bytes) {
+        try {
+            if (bytes.length <= AttachmentSeal.WRAPPED_HEADER + TAG_BYTES) {
+                Trace.mark("media.open.short");
+                return null;
+            }
+            int kind = bytes[2] & 0xff;
+
+            byte[] payloadNonce = new byte[AttachmentSeal.IV];
+            System.arraycopy(bytes, 3, payloadNonce, 0, AttachmentSeal.IV);
+            byte[] wrapNonce = new byte[AttachmentSeal.IV];
+            System.arraycopy(bytes, 3 + AttachmentSeal.IV, wrapNonce, 0, AttachmentSeal.IV);
+
+            int wrappedFrom = 3 + 2 * AttachmentSeal.IV;
+            byte[] wrapped = new byte[48];
+            System.arraycopy(bytes, wrappedFrom, wrapped, 0, wrapped.length);
+
+            Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
+            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
+            wrap.updateAAD(wrapAad(kind, payloadNonce));
+            byte[] dek = wrap.doFinal(wrapped);
+
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dek, "AES"), new GCMParameterSpec(128, payloadNonce));
+            c.updateAAD(payloadAad(kind, wrapNonce, wrapped));
+            byte[] plain = c.doFinal(java.util.Arrays.copyOfRange(bytes, AttachmentSeal.WRAPPED_HEADER, bytes.length));
+
+            Trace.mark("media.open");
+            MediaDiag.step("open", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, plain.length);
+            return plain;
+        } catch (Throwable t) {
+            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
+            Trace.mark("media.open.failed");
+            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
+            return null;
+        }
+    }
+
+    @Override
+    public byte[] open(AttachmentSeal seal) {
+        if (seal == null || seal.getBytes() == null || seal.getBytes().length == 0) return null;
+        byte[] bytes = seal.getBytes();
+
+        boolean header = bytes.length > 2 + AttachmentSeal.IV
+                && (bytes[0] & 0xff) == AttachmentSeal.HEADER
+                && ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE
+                    || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION
+                    || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED);
+
+        if (!header) {
+            /* not ours: the page passes it through untouched, and so does this */
+            Trace.mark("media.open.plain");
+            MediaDiag.step("open", "ok", "plain", bytes.length);
+            return bytes;
+        }
+
+        if ((bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED) {
+            return openWrapped(bytes);
+        }
+
+        if ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE) {
+            /* sealed with the passphrase key, which lives in the page, not here */
+            Trace.mark("media.open.ek");
+            MediaDiag.step("open", "failed", "passphrase-key");
+            return null;
+        }
+
+        try {
+            byte[] iv = new byte[AttachmentSeal.IV];
+            System.arraycopy(bytes, 2, iv, 0, AttachmentSeal.IV);
+            int ctFrom = 2 + AttachmentSeal.IV;
+            int ctLength = bytes.length - ctFrom;
+            if (ctLength <= TAG_BYTES) {
+                Trace.mark("media.open.short");
+            MediaDiag.step("open", "failed", "short");
+                return null;
+            }
+            byte[] ct = new byte[ctLength];
+            System.arraycopy(bytes, ctFrom, ct, 0, ctLength);
+
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
+            byte[] plain = c.doFinal(ct);
+            Trace.mark("media.open");
+            MediaDiag.step("open", "ok", "conversation", plain.length);
+            return plain;
+        } catch (Throwable t) {
+            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
+            Trace.mark("media.open.failed");
+            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
+            return null;
+        }
+    }
+}

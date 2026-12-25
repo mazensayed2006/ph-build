@@ -1,0 +1,88 @@
+# Codemagic build for the Phone Health APK.
+#
+# WHY THIS FILE EXISTS: every APK so far was built in a GitHub Codespace, and Codespaces stopped
+# opening (billing). GitHub Actions is wired up (.github/workflows/apk.yml) but it cannot start a
+# job either - GitHub's own annotation says: "The job was not started because recent account
+# payments have failed or your spending limit needs to be increased." This is the build path that
+# needs no card: Codemagic's free tier runs Linux builds.
+#
+# THE ONE THING THAT IS NOT AUTOMATIC: the signing key. Android refuses an update whose signature
+# differs from the installed app, so the APK must be signed with the same key that signed every
+# build Mazen installed. That key is added once, in Codemagic's UI, as an Android signing identity
+# named `phone_health_keystore`. BUILD-CI.md has the steps, and the fingerprint to compare against.
+
+workflows:
+  android-release:
+    name: Phone Health APK (arm64)
+    instance_type: linux_x2
+    max_build_duration: 120
+    environment:
+      android_signing:
+        - phone_health_keystore
+      vars:
+        GRADLE_VERSION: "9.6.0"
+        ABI: "arm64-v8a"
+    cache:
+      cache_paths:
+        - ~/.gradle/caches
+        - ~/.gradle/wrapper
+    scripts:
+      - name: Gradle 9.6
+        script: |
+          set -e
+          # AGP 9.4.0 is built against Gradle 9.6 (android/build.gradle). The image's own Gradle is
+          # usually older, and AGP refuses it, so the pinned one is fetched here. If the download
+          # fails the build still tries with what the image has, and the version is printed either
+          # way so the log says which one ran.
+          # the distribution is gradle-9.6.0-bin.zip; "9.6" is a 404, so the version carries its
+          # patch number here
+          if curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"; then
+            unzip -q -o /tmp/gradle.zip -d /tmp
+            # CM_ENV is the file Codemagic carries between script steps
+            echo "export PATH=/tmp/gradle-${GRADLE_VERSION}/bin:\$PATH" >> "$CM_ENV"
+          else
+            echo "gradle ${GRADLE_VERSION} was not downloadable; using the image's gradle"
+          fi
+          . "$CM_ENV" 2>/dev/null || true
+          gradle --version | head -5
+
+      - name: Android SDK packages
+        script: |
+          set -e
+          # compileSdk 37, build-tools 37.0.0 and NDK 27.0.12077973 are what android/app/build.gradle
+          # names. The image carries an SDK; this makes sure the three packages exist in it.
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER="$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          fi
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" "ndk;27.0.12077973" || \
+            "$SDKMANAGER" "platform-tools" "build-tools;36.0.0" "platforms;android-36" "ndk;27.0.12077973"
+
+      - name: Build the release APK
+        script: |
+          set -e
+          # the signing identity, in the names android/app/build.gradle reads
+          export PH_KEYSTORE="$CM_KEYSTORE"
+          export PH_KEYSTORE_PASSWORD="$CM_KEYSTORE_PASSWORD"
+          export PH_KEY_ALIAS="$CM_KEY_ALIAS"
+          test -f "$PH_KEYSTORE" || { echo "no keystore at $PH_KEYSTORE - add the android_signing identity"; exit 1; }
+          . "$CM_ENV" 2>/dev/null || true
+          cd "$CM_BUILD_DIR/android"
+          gradle :app:assembleRelease -Pabi="$ABI" --no-daemon --stacktrace
+
+      - name: Check what was built
+        script: |
+          set -e
+          APK=$(ls -1 "$CM_BUILD_DIR"/android/app/build/outputs/apk/release/*.apk | head -1)
+          echo "APK: $APK"
+          ls -l "$APK"
+          # the signature is the whole point: this prints the certificate the APK carries, so the
+          # fingerprint can be compared with the installed app's before anything is published
+          APKSIGNER=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/*/apksigner 2>/dev/null | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | head -10
+
+    artifacts:
+      - android/app/build/outputs/apk/release/*.apk
+      - android/app/build/outputs/mapping/release/mapping.txt

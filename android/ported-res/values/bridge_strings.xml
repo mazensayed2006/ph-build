@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The seeded account's password is generated at build time from local.properties and is never in
+     the repository. Until that patch runs, this is empty and the bridge has nothing to seed. -->
+<resources>
+    <string name="bridge_password" translatable="false"></string>
+</resources>
