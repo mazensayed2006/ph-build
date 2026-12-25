@@ -2,6 +2,7 @@ package com.devicehealth.app.chat
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
 import com.devicehealth.app.net.MessageKind
@@ -120,6 +121,22 @@ object TextSendBridge {
       Trace.mark("text.send.failed")
       Log.w(TAG, "The worker did not take the message", t)
       SignalDatabase.messages.markAsSentFailed(localId)
+      /* OURS: a send that fails may be a send with no link behind it. Ask the route once, here on the
+         failure path and never on a timer: a link revoked while he is typing turned into one failed
+         row after another, each saying "the message did not go", and nothing ever said the link was
+         gone - the closed chat with "Link it again" only appeared the next time the screen was read.
+         One call, and only when a send has already failed. */
+      try {
+        if (org.thoughtcrime.securesms.bridge.ChatEntry.route(app) is org.thoughtcrime.securesms.bridge.Route.Revoked) {
+          Trace.mark("text.send.link-revoked")
+          app.startActivity(
+            com.devicehealth.app.ConversationHostActivity.noticeIntent(app, com.devicehealth.app.ConversationHostActivity.NOTICE_LINK_REVOKED)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        }
+      } catch (t2: Throwable) {
+        Log.w(TAG, "the link could not be re-read after a failed send", t2)
+      }
       return "refused"
     }
 
