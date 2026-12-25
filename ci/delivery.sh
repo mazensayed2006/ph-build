@@ -205,6 +205,15 @@ to_chat() { # serial, user, pass, prefix
       echo "===== the app answered instead of opening the chat on $s ====="
       cat "$W/$p-state-texts.txt"
       shot "$s" "$p-refused"
+      # The screen's "Code PH-xxxx" is a hash of the step behind it, and a release build writes no
+      # log to read: COPY DETAILS puts the step itself on the clipboard, which is the only readable
+      # copy of it. A failure whose class is unknown is a failure nobody can route.
+      if tapf "$p-state" "COPY DETAILS" "$s"; then
+        adb -s "$s" shell dumpsys clipboard > "$W/$p-clip.txt" 2>&1 || true
+        adb -s "$s" shell cmd clipboard get-primary-clip >> "$W/$p-clip.txt" 2>&1 || true
+        echo "--- clipboard:"
+        sed -n '1,25p' "$W/$p-clip.txt"
+      fi
       applog "$s" "$p"
       fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|linked yet|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
       return 1
