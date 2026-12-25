@@ -1,10 +1,14 @@
 /*
  * The worker client.
  *
- * Two authentication shapes, because the worker settled them that way:
- *   - PUT and DELETE carry the account password as HTTP Basic, like every other bridge call;
- *   - GET carries `Authorization: Bearer <session id>`, because a phone that has just signed in has
- *     the session and nothing else.
+ * One authentication shape: `Authorization: Bearer <session>`, the token the phone already carries
+ * for every other `/api` call.
+ *
+ * It used to be two - PUT and DELETE sent the account password as HTTP Basic, GET sent the session -
+ * and the Basic half could not work: the worker looked the password up in the bridge's database,
+ * which the app's worker does not have, so every upload answered 500 before the body was read. The
+ * account this worker can verify is its own (`users.id` behind the session), so that is what every
+ * call here sends now.
  *
  * The limits the worker enforces are checked here first, so a too-large envelope or snapshot fails on
  * the device with a clear error instead of dying halfway through an upload: 8 KiB per envelope,
@@ -65,7 +69,7 @@ class RecoveryHttpServer(
       "envelope" to Json.str(stored.envelope.base64()),
       "expiresAt" to stored.envelope.expiresAt.toString()
     )
-    call("PUT", "/v1/recovery/envelope", body, bearer = false)
+    call("PUT", "/v1/recovery/envelope", body, bearer = true)
   }
 
   override fun envelopes(e164: String): List<StoredRecovery> {
@@ -82,7 +86,7 @@ class RecoveryHttpServer(
   }
 
   override fun delete(e164: String, purpose: Purpose) {
-    call("DELETE", "/v1/recovery/envelope?e164=${url(e164)}&purpose=${purpose.id}", null, bearer = false)
+    call("DELETE", "/v1/recovery/envelope?e164=${url(e164)}&purpose=${purpose.id}", null, bearer = true)
   }
 
   override fun putHistory(aci: String, seq: Long, blob: ByteArray) {
@@ -92,7 +96,7 @@ class RecoveryHttpServer(
       "seq" to seq.toString(),
       "blob" to Json.str(Base64.getEncoder().encodeToString(blob))
     )
-    call("PUT", "/v1/recovery/history", body, bearer = false)
+    call("PUT", "/v1/recovery/history", body, bearer = true)
   }
 
   override fun history(aci: String): List<Pair<Long, ByteArray>> {
