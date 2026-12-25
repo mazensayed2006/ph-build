@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: النسخة العربية من نصوص مفتاح المرور، ومفاتيحها هي نفس مفاتيح
+     res/values/strings-passkey.xml واحد بواحد. -->
+<resources>
+  <string name="passkey_sign_in">الدخول بمفتاح مرور جوجل</string>
+  <string name="passkey_set_up">إعداد مفتاح مرور</string>
+  <string name="passkey_ok_signed_in">تم الدخول بمفتاح المرور</string>
+  <string name="passkey_ok_registered">تمت إضافة مفتاح المرور</string>
+  <string name="passkey_err_unsupported">مش مدعوم على الجهاز ده</string>
+  <string name="passkey_err_no_credential">مفيش مفتاح مرور للحساب ده على الجهاز. اعمل واحد الأول.</string>
+  <string name="passkey_err_unauthorized">مفتاح المرور ده ماشتغلش. جرّب تاني.</string>
+  <string name="passkey_err_expired">خد وقت أكتر من اللازم. ابدأ من جديد.</string>
+  <string name="passkey_err_already_registered">فيه مفتاح مرور متسجل بالفعل على الحساب ده.</string>
+  <string name="passkey_err_bad_request">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_counter_regression">مفتاح المرور ده شكله منسوخ. ادخل بطريقة تانية وبعدين سجّله من جديد.</string>
+  <string name="passkey_err_unknown_credential">مفتاح المرور ده مش متسجل هنا. سجّله من جديد.</string>
+  <string name="passkey_err_network">تعذّر الاتصال</string>
+  <string name="passkey_err_malformed">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_session">انتهت الجلسة</string>
+  <string name="passkey_err_origin">الجهاز ده مش قادر يسجّل مفتاح مرور على السيرفر ده لسه.</string>
+  <string name="passkey_err_ceremony">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_provider">خدمة مفاتيح المرور على التليفون قالت: %1$s</string>
+  <string name="passkey_manage_title">مفاتيح المرور على الحساب ده</string>
+  <string name="passkey_manage_added">اتضاف %1$s</string>
+  <string name="passkey_manage_remove">شيل</string>
+  <string name="passkey_manage_remove_confirm">تشيل مفتاح المرور ده؟ هتدخل بطريقة تانية لحد ما تظبط واحد جديد.</string>
+  <string name="passkey_manage_removed">مفتاح المرور اتشال</string>
+  <string name="passkey_manage_close">قفل</string>
+</resources>
