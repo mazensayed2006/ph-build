@@ -138,6 +138,21 @@ object MediaPipeline {
                    phone that has only ever run the native app published nothing at all. */
                 val mine = com.devicehealth.app.MediaCipher.identityPublicB64(app)
                 if (mine.isNotEmpty()) {
+                    /* OURS: the shape of the value this phone is about to publish, and whether the
+                       worker will take it.
+                       `POST /api/keys` accepts ^[A-Za-z0-9+/=]{40,200}$ and answers 400 to anything
+                       else, and a 400 has two causes that look identical in the row below: a value
+                       that never went through IdentityKey.publicB64's canonical step, or a blob
+                       whose half canonical could not read and returned unchanged. `describe` names
+                       the shape and never the key: 88c/65B/point is a publishable point, not-base64
+                       is a value the canonical step could not read. */
+                    val shape = com.devicehealth.app.PeerPublic.describe(mine)
+                    val accepted = mine.matches(Regex("^[A-Za-z0-9+/=]{40,200}$"))
+                    MediaDiag.step(
+                        "key.publish.shape",
+                        if (accepted) "accepted" else "refused",
+                        shape
+                    )
                     try {
                         // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                         kotlinx.coroutines.runBlocking { api.publishKey(mine) }
@@ -153,7 +168,7 @@ object MediaPipeline {
                         val why = if (t is com.devicehealth.app.net.WorkerException.Http)
                             "Http " + t.status + " " + (t.serverMessage ?: "")
                         else t.javaClass.simpleName
-                        MediaDiag.step("key.publish", "failed", why.trim())
+                        MediaDiag.step("key.publish", "failed", (why.trim() + " " + shape).trim())
                     }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
