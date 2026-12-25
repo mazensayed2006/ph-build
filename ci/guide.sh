@@ -65,14 +65,18 @@ done
 echo "##### 3. after the lock"
 step g07 6
 
-echo "##### 4. the menu on the dashboard"
-if has g07 "Options" || has g07 "⋮"; then
-  adb shell input tap 981 235; sleep 4; step g08 1; need g08 ""
-  for k in 1 2 3; do
-    if has g08 "recovery code" || has g08 "Restore on a new phone" || has g08 "Invite"; then break; fi
-    adb shell input swipe 540 1750 540 800 500; sleep 2; step g08 1
-  done
-fi
+echo "##### 4. back out of the chat, then the menu on the dashboard"
+adb shell input keyevent 4; sleep 3
+step g07 2
+if ! has g07 "Device care"; then adb shell input keyevent 4; sleep 3; step g07 2; fi
+need g07 "Device care"
+adb shell input tap 981 235; sleep 4
+step g08 1; echo "menu screen:"; sed -n '1,30p' $W/g08-texts.txt
+for k in 1 2 3 4; do
+  if has g08 "recovery code" || has g08 "Restore on a new phone" || has g08 "Invite" || has g08 "Remove the device"; then break; fi
+  adb shell input swipe 540 1750 540 800 500; sleep 2; step g08 1
+done
+need g08 "recovery code"
 
 echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
 if tapf g08 "My recovery code"; then
