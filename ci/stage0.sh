@@ -259,6 +259,10 @@ open_screen() { # serial, activity, marker text, prefix
 echo "##### prepare"
 prep $A; prep $B
 
+echo "##### clear the account pins so the keypad's digits are the account's"
+if [ -n "${PH_CI_USER:-}" ]; then pin_clear "$PH_CI_USER" "$PH_CI_PASS" || fail "the pin was not cleared for the first account"; fi
+if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" || fail "the pin was not cleared for the second account"; fi
+
 echo "##### the peer has to exist and be signed in first (B)"
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || fail "B did not reach its chat"
 

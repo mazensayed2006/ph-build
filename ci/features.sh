@@ -192,6 +192,10 @@ inventory() { # serial, prefix, label
 echo "##### prepare both phones"
 prep $A; prep $B
 
+echo "##### clear the account pins so the keypad's digits are the account's"
+if [ -n "${PH_CI_USER:-}" ]; then pin_clear "$PH_CI_USER" "$PH_CI_PASS" || fail "the pin was not cleared for the first account"; fi
+if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" || fail "the pin was not cleared for the second account"; fi
+
 echo "##### both chats"
 to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
