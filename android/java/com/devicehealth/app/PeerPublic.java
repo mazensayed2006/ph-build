@@ -62,7 +62,39 @@ public final class PeerPublic {
             return point(new BigInteger(1, bytes(x)), new BigInteger(1, bytes(y)));
         }
 
-        return fromBytes(bytes(s));
+        try {
+            return fromBytes(bytes(s));
+        } catch (Throwable first) {
+            /* A value with junk on the end. The report's rows are `pub:89c` and `pub:91c`: a valid
+               point of 88 characters with one or three characters after it, so the whole string is
+               not base64 (89 is not a length base64 can end at) and the publish 400s. The point is
+               still in there, so the longest prefix that reads as one is what this uses - and a
+               prefix that is not a point still fails, loudly, at the end. */
+            PublicKey found = longestPrefix(s);
+            if (found != null) return found;
+            throw first;
+        }
+    }
+
+    /**
+     * The longest prefix of [s] that is an uncompressed P-256 point, or null. Only used when the whole
+     * string does not read.
+     *
+     * It insists on exactly 65 bytes starting 0x04, and not on the other shapes [fromBytes] takes: a
+     * shorter prefix can decode to 64 bytes, which [fromBytes] would read as X | Y and which would be
+     * a different key - and a phone that published the wrong key would seal everything to a key it
+     * does not hold.
+     */
+    private static PublicKey longestPrefix(String s) {
+        for (int len = s.length() - 1; len >= 88; len--) {
+            try {
+                byte[] raw = bytes(s.substring(0, len));
+                if (raw.length == 65 && raw[0] == 0x04) return fromBytes(raw);
+            } catch (Throwable ignored) {
+                /* one character shorter */
+            }
+        }
+        return null;
     }
 
     /** The same reading, once the string is already bytes. */
@@ -200,6 +232,11 @@ public final class PeerPublic {
         }
         try {
             return Base64.getUrlDecoder().decode(padded(t));
+        } catch (IllegalArgumentException ignored) {
+            /* a character that is not in the alphabet at all: the mime decoder skips those */
+        }
+        try {
+            return Base64.getMimeDecoder().decode(padded(t));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("not base64: " + t.length() + " characters");
         }
