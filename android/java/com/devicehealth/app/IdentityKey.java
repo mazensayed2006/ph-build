@@ -96,6 +96,35 @@ public final class IdentityKey {
         }
     }
 
+    /**
+     * OURS: the one place an identity is destroyed - "forget this device".
+     *
+     * A sign-out calls [keep], never this. A phone being handed on, or a device being removed from the
+     * account, is the only case where the pair should stop existing here - and after this the phone has
+     * no key at all, so it has to be linked again before it can read anything.
+     *
+     * The Keystore key goes with the blob (`Ek.clear`), which is the point: leaving the wrapper behind
+     * would leave a key that opens nothing, and a blob written later under the same alias would be
+     * wrapped by a key whose history this phone no longer has.
+     */
+    public static boolean forget(Context c) {
+        if (c == null) return false;
+        Context app = c.getApplicationContext();
+        boolean ok;
+        try {
+            ok = Ek.clear(app);
+        } catch (Throwable t) {
+            ok = false;
+        }
+        try {
+            com.devicehealth.app.chat.BodySeal.INSTANCE.forget();
+        } catch (Throwable ignored) {
+            /* a cached cipher: a phone with no blob derives nothing anyway */
+        }
+        Trace.mark(ok ? "identity.forgot" : "identity.forget-failed");
+        return ok;
+    }
+
     /** True when this phone already has an identity: the caller can ask without making one. */
     static boolean has(Context c) {
         if (c == null) return false;
