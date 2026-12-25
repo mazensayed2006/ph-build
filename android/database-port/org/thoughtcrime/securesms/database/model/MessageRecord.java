@@ -311,8 +311,11 @@ public abstract class MessageRecord extends DisplayRecord {
     } else if (isReportedSpam()) {
       return staticUpdateDescription(context.getString(R.string.MessageRecord_reported_as_spam), Glyph.SPAM);
     } else if (isMessageRequestAccepted()) {
-      return getToRecipient().isGroup() ? staticUpdateDescription(context.getString(R.string.MessageRecord_you_accepted_the_group_request), Glyph.THREAD)
-                                        : fromRecipient(getToRecipient(), r -> context.getString(R.string.MessageRecord_you_accepted_s_message_request, r.getDisplayName(context)), Glyph.THREAD);
+      /* OURS: the row says nothing. "You accepted X's message request" is Signal's message-request
+         vocabulary, and this app has none: the row exists only if that flow ran, and the sentence is
+         the last thing left of it. An empty line is the whole row now - the conversation reads as the
+         two people talking, which is all it is. */
+      return staticUpdateDescription("", Glyph.THREAD);
     } else if (isBlocked()) {
       return staticUpdateDescription(context.getString(isGroupV2() ? R.string.MessageRecord_you_blocked_this_group : R.string.MessageRecord_you_blocked_this_person), Glyph.BLOCK);
     } else if (isUnblocked()) {

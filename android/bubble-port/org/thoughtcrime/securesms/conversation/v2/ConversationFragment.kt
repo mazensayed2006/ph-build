@@ -2042,7 +2042,8 @@ class ConversationFragment :
       inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
       inputReadyState.isAnnouncementGroup == true && inputReadyState.isAdmin == false -> disabledInputView.showAsAnnouncementGroupAdminsOnly()
       isReleaseNotes -> Unit
-      inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient, inputReadyState.threadContainsSms)
+      /* OURS: no invite banner. `shouldShowInviteToSignal()` is Signal's directory answer and is
+         always false here (InputReadyState), so this falls through to the composer being live. */
       else -> inputDisabled = false
     }
 
