@@ -226,12 +226,32 @@ final class NativeProfile {
                 body = bos.toByteArray();
             } finally { try { in.close(); } catch (Exception e) {} }
             byte[] plain = AvatarSeal.open(ctx, key, body);
-            if (plain == null || plain.length == 0) return null;
+            if (plain == null || plain.length == 0) {
+                /* OURS: the picture came down and did not open. Two different faults, and the report
+                   has to tell them apart: a body that is sealed and has no key on this install
+                   (`no-key`, which is what a picture uploaded from ANOTHER phone always is - the key
+                   never leaves the phone that made it), and a body that would not open (`open-null`). */
+                diag(ctx, AvatarSeal.isSealed(body)
+                        ? (AvatarSeal.keyFor(ctx, key).length() == 0 ? "no-key" : "open-null")
+                        : "empty", body == null ? 0 : body.length);
+                return null;
+            }
+            diag(ctx, "opened", plain.length);
             return BitmapFactory.decodeByteArray(plain, 0, plain.length);
         } catch (Throwable t) {
+            diag(ctx, "fetch-failed", 0);
             return null;
         } finally {
             if (c != null) { try { c.disconnect(); } catch (Exception e) {} }
+        }
+    }
+
+    /* one row in the worker's diag table, rid "avatar": what the display side did with the picture */
+    private static void diag(Context c, String step, int bytes) {
+        try {
+            com.devicehealth.app.chat.AvatarDiag.mark(c, "picture-" + step, String.valueOf(bytes));
+        } catch (Throwable t) {
+            /* best effort */
         }
     }
 
