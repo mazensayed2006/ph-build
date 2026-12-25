@@ -181,7 +181,7 @@ class AttachmentUploader(
         val e = t as? AttachmentException
         if (e != null) return word(e.reason)
         val http = t as? com.devicehealth.app.net.WorkerException.Http
-        if (http != null) return "http-" + http.status + (if (http.code.isEmpty()) "" else ":" + http.code)
+        if (http != null) return "http-" + http.status + (if (http.code.isNullOrEmpty()) "" else ":" + http.code)
         return "throwable:" + t.javaClass.simpleName
     }
 
