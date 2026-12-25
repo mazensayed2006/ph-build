@@ -22,6 +22,17 @@ object MediaPipeline {
     @Volatile
     private var cipherProvider: () -> AttachmentCipher = { NoCipher }
 
+    /**
+     * Why the last derivation found no cipher, so the sentence a failed file gets is the true one:
+     * "no-peer" (nothing published), "unauthorized" (the session ended), "call-failed" (the call
+     * did not answer), "derive-failed" (the key would not derive), "" when a cipher was made.
+     */
+    @Volatile
+    private var keyFailure: String = ""
+
+    /** The last reason a file had no key. Empty when the key was there. */
+    fun lastKeyFailure(): String = keyFailure
+
     /** the context the key is derived with, so the caller that needs it need not be the one that prepared it */
     @Volatile
     private var app: Context? = null
@@ -51,6 +62,7 @@ object MediaPipeline {
     private fun derive(): AttachmentCipher? {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
             com.devicehealth.app.Trace.mark("media.key.main-thread")
+            keyFailure = "main-thread"
             return null
         }
         val context = app ?: return null
@@ -59,13 +71,23 @@ object MediaPipeline {
             val pub = kotlinx.coroutines.runBlocking { com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic() }
             if (pub.isNullOrEmpty()) {
                 com.devicehealth.app.Trace.mark("media.key.no-peer")
+                keyFailure = "no-peer"
                 return null
             }
             val made = com.devicehealth.app.MediaCipher.forPeer(context, pub)
-            if (made != null) installCipher { made }
+            if (made != null) {
+                installCipher { made }
+                keyFailure = ""
+            } else {
+                keyFailure = "derive-failed"
+            }
             made
         } catch (t: Throwable) {
             com.devicehealth.app.Trace.mark("media.key.call-failed")
+            /* A dead session and an absent key both end at the same seal, and the file then says
+               "the other phone is not linked" for a phone that is linked and a session that is not.
+               The caller asks [lastKeyFailure] and says the true one. */
+            keyFailure = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
             null
         }
     }

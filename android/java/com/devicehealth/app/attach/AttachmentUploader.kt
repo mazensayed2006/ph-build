@@ -60,7 +60,12 @@ class AttachmentUploader(
             if (item.size > MAX) throw AttachmentException(AttachmentException.Reason.TOO_BIG)
             val plain = item.read()
             if (plain.isEmpty()) throw AttachmentException(AttachmentException.Reason.EMPTY)
-            val sealed = cipher.seal(plain) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
+            /* the reason follows why there was no key: a session that ended is not a phone that was
+               never linked, and the sentence he reads has to be the true one */
+            val sealed = cipher.seal(plain) ?: throw AttachmentException(
+                if (MediaPipeline.lastKeyFailure() == "unauthorized") AttachmentException.Reason.UNAUTHORIZED
+                else AttachmentException.Reason.NO_KEY
+            )
             check(job)
 
             if (item.kind.attachesAfterSend) {

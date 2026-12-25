@@ -392,6 +392,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
       } catch (t: Throwable) {
         com.devicehealth.app.Trace.mark("peer.key.call-failed")
+        /* a session that ended reads the same as a key that was never published, and the row says
+           which one it was */
+        val why = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
+        try {
+          api.diagClient("pair", why, org.json.JSONObject().put("paired", paired))
+        } catch (e: Throwable) {
+          /* best effort */
+        }
         return@Thread
       }
       val state = when {
