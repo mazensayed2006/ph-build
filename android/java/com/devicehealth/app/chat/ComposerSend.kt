@@ -177,14 +177,10 @@ object ComposerSend {
     }
 
     val contacts = (record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord)?.sharedContacts
-    val contact = contacts?.firstOrNull()
-    if (contact != null) {
-      val payload = JSONObject().apply {
-        put("n", ContactUtil.getDisplayName(contact))
-        put("p", contact.phoneNumbers.firstOrNull()?.number ?: "")
-      }
+    val cards = cardsOf(contacts.orEmpty())
+    if (cards.isNotEmpty()) {
       Trace.mark("composer.resend.contact")
-      return deliverRow(app, localId, MessageKind.CONTACT, payload.toString(), null) == null
+      return deliverRow(app, localId, MessageKind.CONTACT, ContactBody.wire(cards), null) == null
     }
 
     return false
@@ -224,7 +220,11 @@ object ComposerSend {
   }
 
   private fun sendContacts(app: Context, threadId: Long, message: OutgoingMessage): String? {
-    val contact = message.sharedContacts.firstOrNull() ?: return "empty"
+    /* every card he picked, not the first one: a share of two contacts used to arrive as one, which
+       reads on the other phone as a card having been lost. The row here already keeps all of them,
+       so the wire carries all of them too - `ContactBody.wire` keeps `{n, p}` for a single card. */
+    val cards = cardsOf(message.sharedContacts)
+    if (cards.isEmpty()) return "empty"
 
     val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"
 
@@ -232,12 +232,17 @@ object ComposerSend {
     ContentRows.writeContacts(localId, message.sharedContacts)
     announce(threadId, localId)
 
-    val payload = JSONObject().apply {
-      put("n", ContactUtil.getDisplayName(contact))
-      put("p", contact.phoneNumbers.firstOrNull()?.number ?: "")
-    }
+    return deliver(app, localId, threadId, message, MessageKind.CONTACT, ContactBody.wire(cards))
+  }
 
-    return deliver(app, localId, threadId, message, MessageKind.CONTACT, payload.toString())
+  /** The cards of a share, in the shape the wire takes, with the empty ones dropped. */
+  private fun cardsOf(contacts: List<org.thoughtcrime.securesms.contactshare.Contact>): List<ContactBody> {
+    return contacts.map {
+      ContactBody(
+        name = ContactUtil.getDisplayName(it),
+        phone = it.phoneNumbers.firstOrNull()?.number ?: ""
+      )
+    }.filter { !it.empty }
   }
 
   /**
