@@ -70,8 +70,16 @@ data class RecoveryMaterial(
     .u64(createdAt)
     .toByteArray()
 
-  /** The conversation key the attachment layer derives from, once the material is back. */
-  fun conversationKey(peer: String): ByteArray {
+  /**
+   * The key the recovery *history* snapshot is sealed with, once the material is back.
+   *
+   * Not the chat key, and the name used to say it was: this is HKDF over the identity private key
+   * with info `ph/conversation/v1`, while every message, file and avatar is sealed with the
+   * conversation key `MediaCipher` derives (`ph-conv-media-v1`, ECDH over the two identity keys).
+   * The two are different keys. Anything that seals a chat message must use `MediaCipher`; this one
+   * exists so one phone can hand its history to the other through the recovery material.
+   */
+  fun historyKey(peer: String): ByteArray {
     return RecoveryKdf.hkdf(
       ikm = aciIdentityPrivate,
       salt = RecoveryKdf.sha256(("ph/conv/v1|$aci|$peer").toByteArray(Charsets.UTF_8)),

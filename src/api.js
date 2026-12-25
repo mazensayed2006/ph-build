@@ -3354,7 +3354,10 @@ async function api(req, env, url, ctx){
       }
     } else if(kind === 'file'){
       if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
-      body = String(b.body || '').slice(0, 200);
+      /* the caption of a file travels sealed like any other body, so the cap is the envelope's cap,
+         not the 200 characters plain words used to get: a 200-character slice cuts the envelope in
+         half and the other phone can never open the words that came with the document */
+      body = String(b.body || '').slice(0, SEALED_MAX) || null;
     } else if(kind === 'poll'){
       /* sealed end to end: the question and its options are a box this server may carry and may
          not open, so there is nothing here to parse and nothing to normalise. an envelope over

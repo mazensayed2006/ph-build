@@ -76,8 +76,8 @@ class WorkerMedia(
                 }
                 MediaDiag.step("receive.download", "ok", seal.algorithm,
                     seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
-                /* whichever key it was sealed with: the password-derived one, then the agreed one the
-                   files already on the worker were written with */
+                /* the conversation key, the same one every file on the worker was sealed with:
+                   ECDH between the two identity keys, then HKDF */
                 val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
                 if (plain == null) {
                     MediaDiag.step("receive.open", "failed",
