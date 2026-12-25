@@ -4,6 +4,8 @@
 #   the five taps on the battery card -> the sign-in screen -> the chat
 set -uo pipefail
 
+HERE=$(cd "$(dirname "$0")" && pwd)
+cp "$HERE/where.py" /tmp/shots/where.py
 APK=$(ls /tmp/shots/*.apk | head -1)
 echo "apk: $APK"; sha256sum "$APK"
 adb wait-for-device
@@ -17,8 +19,8 @@ focus() { adb shell dumpsys window | grep -E 'mCurrentFocus' > "/tmp/shots/$1-fo
 texts() { python3 /tmp/shots/where.py "$1" texts; }
 where() { python3 /tmp/shots/where.py "$@"; }
 start() { adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity; sleep 9; }
-tapw() { # tap the centre of "$1" (a "x y" pair), or nothing when it is 0 0
-  if [ -n "${1:-}" ] && [ "$1" != "0" ]; then adb shell input tap $1; else echo "no target"; fi
+tapw() { # tap the centre of "$1" (an "x y" pair), or nothing when there is none
+  if [ -n "${1:-}" ] && [ "$1" != "0" ]; then adb shell input tap $1 || true; else echo "no target"; fi
 }
 
 echo "=== 1 launch"; start; shot 01-launch; dump 01-launch; focus 01
