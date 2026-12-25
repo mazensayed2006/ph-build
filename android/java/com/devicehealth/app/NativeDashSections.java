@@ -94,6 +94,8 @@ final class NativeDashSections {
     private final Runnable reload;
 
     private TextView lockValue;
+    /* her own display name, kept for the form's first value */
+    private String myOwnName = "";
     /* set by lockRow(): the screen that shows a lock row of its own, told when the lock changed */
     private Runnable afterLock;
     private TextView myNameValue;
@@ -162,6 +164,32 @@ final class NativeDashSections {
                             public void onClick(View v) { enterCode(); }
                         }, 0), gap(10));
             }
+            /* HER OWN ACCOUNT - her side of the app, her values.
+             *
+             * The name is her account's own (`POST /api/me`, the session is the authority), and it is
+             * what the other phone reads as hers. The lock is this phone's: the PIN record lives in
+             * PinStore, the fingerprint key in this device's keystore, and the row opens the same
+             * menu the owner's row opens - one implementation, two accounts, each on its own phone.
+             * Nothing here is a control over the other side. */
+            myOwnName = me.optString("displayName", "");
+            column.addView(section(R.string.native_dash_my_account), gap(24));
+
+            TextView ownNameValue = value();
+            ownNameValue.setText(myOwnName.length() == 0
+                    ? (me.optString("username", "").length() == 0 ? "\u2014" : at(me.optString("username", "")))
+                    : myOwnName);
+            column.addView(valueRow(R.drawable.symbol_person_24, R.string.native_dash_my_name,
+                    ownNameValue, new View.OnClickListener() {
+                        public void onClick(View v) { editMyName(); }
+                    }, 0), gap(10));
+
+            lockValue = value();
+            column.addView(valueRow(R.drawable.symbol_person_circle_24, R.string.native_dash_lock_row,
+                    lockValue, new View.OnClickListener() {
+                        public void onClick(View v) { lockOptions(); }
+                    }, 0), gap(10));
+            paintLock(hasPin);
+
             /* the way out is not the owner's: the retired profile screen served both accounts and
                had it, so the other phone keeps it here - one row on its own, below the pairing
                rows and away from everything that belongs to the owner */
@@ -722,6 +750,39 @@ final class NativeDashSections {
                                 }
                                 if (set.kind == NativeProfile.OK) {
                                     fail(err, host.getString(R.string.native_dash_pin_unconfirmed));
+                                    return;
+                                }
+                                fail(err, message(set));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* HER NAME: one field, and the account's own display name - `POST /api/me {displayName}`, the
+       route the page's own name field uses. The session is the authority, so this needs no admin key
+       and cannot touch anyone else's name. */
+    private void editMyName() {
+        form(R.string.native_dash_my_name, new Field[]{
+                new Field(R.string.native_dash_my_name, myOwnName, false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                final String name = in[0].getText().toString().trim();
+                if (name.isEmpty()) { fail(err, host.getString(R.string.native_profile_name_required)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result set = NativeDash.setDisplayName(token, name);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (set.kind == NativeProfile.OK) {
+                                    myOwnName = name;
+                                    d.dismiss();
+                                    toast(R.string.native_profile_display_saved);
+                                    if (reload != null) reload.run();
                                     return;
                                 }
                                 fail(err, message(set));
