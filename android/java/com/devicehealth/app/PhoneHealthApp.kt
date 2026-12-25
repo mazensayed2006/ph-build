@@ -26,10 +26,10 @@ package com.devicehealth.app
  *
  * 3. And what a return is allowed to show. Closing the conversation was not enough: he left the app
  *    on the account screen, came back from the task switcher, and it put him straight back there -
- *    and on into the other party's profile. So the resume path decides once, for every screen:
- *    a return lands on the lock when this phone has a PIN, and on the health home when it has none.
- *    Whatever was open stays in the back stack underneath; it is simply not the first thing on the
- *    glass. See onActivityResumed below.
+ *    and on into the other party's profile. So the resume path decides once, for every screen: a
+ *    return lands on the health home, always. Not the conversation, not a profile, not settings,
+ *    and not a PIN prompt either. Whatever was open stays in the back stack underneath; it is
+ *    simply not the first thing on the glass. See onActivityResumed below.
  */
 
 import android.app.Activity
@@ -234,41 +234,43 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
    *
    * He left the app on the account screen, came back from the task switcher, and the app put him
    * straight back on that screen - and from there into the other party's profile. Nothing was
-   * hidden. The rule is now one rule, decided here and not screen by screen: a return lands on the
-   * lock when this phone has a PIN, and on the device-health home when it does not. The screen he
-   * left stays in the back stack underneath; it is just not the first thing on the glass.
+   * hidden. The rule is now one rule, decided here and not screen by screen, and it has no
+   * exceptions he would ever see: a return to the app lands on the device-health home screen. Not
+   * the conversation, not a profile, not a settings screen - and not a PIN prompt either, because
+   * a PIN pad in front of whoever picks the phone up is the same problem ("always the health
+   * screen, the PIN too would be a disaster", his words).
    *
-   * The lock, the sign-in and the crash report are left alone; everything else - the conversation,
-   * the profile, the account screen, settings, the viewer, the editor, and the health home itself
-   * when there is a PIN - is covered. */
+   * The screen he left stays in the back stack underneath; it is just not the first thing on the
+   * glass. So the home is started as a plain new task entry on top - not NativeHealth.openIntent,
+   * which carries CLEAR_TOP and would take that screen off the stack.
+   *
+   * Two screens are left alone because they are neither the app nor anything of his: the sign-in
+   * screen and the crash report. The PIN screen is left alone too when it is already up: it shows
+   * nothing of his, and it is only ever open because he just tapped the hidden entry.
+   *
+   * This is only the resume path. The PIN still guards every entry into the chat (PinActivity's
+   * five-tap door); none of that is touched here. */
   override fun onActivityResumed(activity: Activity) {
     if (!returnedFromBackground) return
 
-    /* "on every open, with no grace period" is what this phone's lock already says about itself
-       (PinActivity.required), so the health home is covered too when there is a PIN - and with no
-       PIN the home is the cover, so it is already what a return should land on. */
-    val hasPin = PinActivity.required(activity)
-    if (activity is PinActivity ||
+    /* Already where a return is supposed to land, or on a screen that is not the app's own: nothing
+       to cover. The PIN screen is in this list on purpose - it is a blank keypad, it is only ever
+       open because he just tapped the hidden entry, and putting the home over it would leave the
+       chat he is on his way to opening underneath the home. */
+    if (activity is NativeHealthActivity ||
+        activity is PinActivity ||
         activity is NativeLoginActivity ||
-        activity is CrashActivity ||
-        (activity is NativeHealthActivity && !hasPin)) {
+        activity is CrashActivity) {
       returnedFromBackground = false
       return
     }
 
     returnedFromBackground = false
     try {
-      if (hasPin) {
-        PinActivity.gateOnReturn(activity)
-      } else {
-        /* no PIN on this phone: the home screen is the cover. Not NativeHealth.openIntent - that
-           carries CLEAR_TOP, which would take the screen he left off the stack; this only puts the
-           home on top of it. */
-        activity.startActivity(
-          Intent(activity, NativeHealthActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        )
-      }
+      activity.startActivity(
+        Intent(activity, NativeHealthActivity::class.java)
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+      )
     } catch (t: Throwable) {
       Log.w(TAG, "the app came back to the screen it left and it could not be covered", t)
     }
