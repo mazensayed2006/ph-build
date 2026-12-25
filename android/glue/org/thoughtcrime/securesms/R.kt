@@ -5548,6 +5548,8 @@ object R {
     }
     object string {
         @JvmField
+        val place_share_unknown_address = com.devicehealth.app.R.string.place_share_unknown_address
+        @JvmField
         val device_health_status_report_ready = com.devicehealth.app.R.string.device_health_status_report_ready
         @JvmField
         val chat_body_locked = com.devicehealth.app.R.string.chat_body_locked

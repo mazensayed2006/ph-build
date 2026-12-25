@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.print.PrintManager;
 import android.content.res.ColorStateList;
@@ -25,6 +26,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyCredential;
+import com.devicehealth.app.passkey.PasskeyListCallback;
+import com.devicehealth.app.passkey.PasskeyRemoveCallback;
 import com.devicehealth.app.passkey.PasskeyFailure;
 import com.devicehealth.app.passkey.PasskeyOutcome;
 import com.devicehealth.app.passkey.PasskeyState;
@@ -37,6 +41,7 @@ import org.json.JSONObject;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /* OURS: the owner dashboard's four sections.
@@ -322,11 +327,7 @@ final class NativeDashSections {
         passkeyValue = value();
         column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_passkey_row,
                 passkeyValue, new View.OnClickListener() {
-                    public void onClick(View v) {
-                        passkeySetUp(host, token, new Runnable() {
-                            public void run() { passkeyState(host, token, passkeyValue); }
-                        });
-                    }
+                    public void onClick(View v) { passkeyManage(host, token, passkeyValue); }
                 }, 0), gap(10));
         passkeyState(host, token, passkeyValue);
 
@@ -1015,11 +1016,87 @@ final class NativeDashSections {
         Passkeys.status(host, token, new PasskeyStateCallback() {
             @Override public void onState(PasskeyState state) {
                 if (state == null) return;
+                /* an answer that never came keeps the dash: "Set up" is a claim about the account,
+                   and a row that could not ask has nothing to claim */
+                if (!state.getKnown()) return;
                 value.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
                         : state.getRegistered() ? R.string.native_dash_passkey_registered
                         : R.string.native_dash_passkey_none);
             }
         });
+    }
+
+    /* OURS: the row opens what the account actually holds.
+
+       It ran the ceremony on every tap, which is how the account ended up with a second credential
+       nobody asked for, and how the row could say "Set up" while the account was registered - the
+       row was never asking, only offering. This asks the server first, with the session the screen
+       already holds, and then either offers a first passkey or shows the ones that exist with a way
+       to remove each. */
+    static void passkeyManage(final Activity host, final String token, final TextView value) {
+        if (host == null) return;
+        if (token == null || token.length() == 0) {
+            Toast.makeText(host, host.getString(R.string.passkey_err_session), Toast.LENGTH_LONG).show();
+            return;
+        }
+        Passkeys.list(host, token, new PasskeyListCallback() {
+            @Override public void onList(List<PasskeyCredential> credentials, PasskeyFailure failure, String detail) {
+                if (credentials == null) {
+                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (credentials.isEmpty()) {
+                    passkeySetUp(host, token, new Runnable() {
+                        public void run() { passkeyState(host, token, value); }
+                    });
+                    return;
+                }
+                showPasskeys(host, token, value, credentials);
+            }
+        });
+    }
+
+    /* one line per passkey: when it was added. Tapping one offers to remove it, which is the only
+       way to get back to a single credential without a second account. */
+    private static void showPasskeys(final Activity host, final String token, final TextView value,
+                                     final List<PasskeyCredential> credentials) {
+        final String[] labels = new String[credentials.size()];
+        for (int i = 0; i < credentials.size(); i++) {
+            String added = android.text.format.DateFormat.getDateFormat(host)
+                    .format(new Date(credentials.get(i).getCreatedAt()));
+            labels[i] = host.getString(R.string.passkey_manage_added, added);
+        }
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.passkey_manage_title)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        confirmRemove(host, token, value, credentials.get(which));
+                    }
+                })
+                .setNegativeButton(R.string.passkey_manage_close, null)
+                .show();
+    }
+
+    private static void confirmRemove(final Activity host, final String token, final TextView value,
+                                      final PasskeyCredential credential) {
+        new AlertDialog.Builder(host)
+                .setMessage(R.string.passkey_manage_remove_confirm)
+                .setPositiveButton(R.string.passkey_manage_remove, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Passkeys.remove(host, token, credential.getId(), new PasskeyRemoveCallback() {
+                            @Override public void onRemoved(boolean ok, int remaining, PasskeyFailure failure, String detail) {
+                                if (!ok) {
+                                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                                    return;
+                                }
+                                Toast.makeText(host, host.getString(R.string.passkey_manage_removed), Toast.LENGTH_LONG).show();
+                                passkeyState(host, token, value);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton(R.string.passkey_manage_close, null)
+                .show();
     }
 
     /* the ceremony, with the session this screen already read - no second WebView */

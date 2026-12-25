@@ -34,6 +34,8 @@ class PasskeyApi(
     const val LOGIN_OPTIONS = "/v1/passkey/login/options"
     const val LOGIN_VERIFY = "/v1/passkey/login/verify"
     const val STATUS = "/v1/passkey/status"
+    const val LIST = "/v1/passkey/list"
+    const val REMOVE = "/v1/passkey/remove"
 
     private val JSON = "application/json; charset=utf-8".toMediaType()
     private val EMPTY = "{}"
@@ -74,6 +76,29 @@ class PasskeyApi(
       throw PasskeyRefusal(PasskeyFailure.NO_SESSION, null, "the status route needs a session")
     }
     return PasskeyProtocol.registeredFrom(get(STATUS, token))
+  }
+
+  /**
+   * The passkeys this account holds, for the sheet that can take one away.
+   *
+   * The account this app ran on ended up with two credentials - the phone ignored
+   * `excludeCredentials` and nothing on the server refused a second - and there was no way to see
+   * that, let alone undo it. This is that way, and it is the same session the rest of the screen
+   * already holds.
+   */
+  fun list(token: String?): String {
+    if (token.isNullOrBlank()) {
+      throw PasskeyRefusal(PasskeyFailure.NO_SESSION, null, "the list route needs a session")
+    }
+    return get(LIST, token)
+  }
+
+  /** Removes one of this account's own passkeys, answering how many are left. */
+  fun remove(token: String?, credentialId: String): Int {
+    if (token.isNullOrBlank()) {
+      throw PasskeyRefusal(PasskeyFailure.NO_SESSION, null, "removing a passkey needs a session")
+    }
+    return PasskeyProtocol.remainingFrom(post(REMOVE, PasskeyProtocol.removeBody(credentialId), token))
   }
 
   private fun get(path: String, token: String?): String {

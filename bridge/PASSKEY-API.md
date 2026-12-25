@@ -306,3 +306,54 @@ base64url of raw bytes — a client sends what the authenticator produced, not a
   "userId": "a1b2c3d4-0000-4000-8000-000000000001"
 }
 ```
+
+## 5. One credential per account, and the way to take one away
+
+An account holds **one** passkey. `register/options` answers `409 {error:"already registered",
+code:"already-registered"}` when it already has one, before a challenge is minted, and
+`register/verify` answers the same for a challenge that was minted before the first credential
+landed. This is why the account on this app ended up with two: the phone ignored
+`excludeCredentials` (which the options route sends, and which the harness was never exercising
+because its fake database answered no rows to a SELECT), so nothing on either side stopped a second
+ceremony.
+
+Removing one is a route of its own, because a person has to be able to see the state before they can
+undo it.
+
+### 5.1 list — request
+
+```
+GET /v1/passkey/list
+Authorization: Bearer <app session>
+```
+
+### 5.1 list — response
+
+```json
+{
+  "credentials": [
+    { "id": "vui2yzogDM7u1hkTdH-TvA", "createdAt": 1798151211000, "lastUsedAt": 0, "transports": "" }
+  ]
+}
+```
+
+`id` is the handle that removes the row. It is not a secret - the phone presents the same value to
+this server on every sign-in - and it is only ever visible to the session that owns it. The status
+route keeps answering one word; this one answers what a person needs to choose between their own
+passkeys. No public key, no fingerprint and no counter is ever returned.
+
+### 5.2 remove — request
+
+```json
+{ "credentialId": "vui2yzogDM7u1hkTdH-TvA" }
+```
+
+### 5.2 remove — response
+
+```json
+{ "ok": true, "removed": 1, "remaining": 0 }
+```
+
+The delete is scoped to the session's account (`WHERE credential_id = ? AND user_id = ?`), so an id
+that belongs to somebody else removes nothing and answers the same shape with `ok: false`. `remaining`
+is the caller's own count, which is what a screen needs to say "you can set up a new one now".

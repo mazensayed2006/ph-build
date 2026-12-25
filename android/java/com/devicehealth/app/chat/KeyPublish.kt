@@ -66,16 +66,20 @@ object KeyPublish {
     }
 
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    if (prefs.getString(KEY, "") == pub) {
-      Trace.mark("key.published.before")
-      return
-    }
+    val same = prefs.getString(KEY, "") == pub
 
+    /* OURS: published on every launch, not only when the value changes.
+
+       The prefs know what this phone sent, not what the worker still holds. A store that was wiped,
+       a key row that was cleaned up, or a first publish that raced the session left the phone
+       believing it had published while the other side waited for a key that was no longer there -
+       and the only way to find out was a file that would not send. One PUT per launch is the whole
+       cost of not being able to be wrong about it. */
     try {
       // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
       prefs.edit().putString(KEY, pub).apply()
-      Trace.mark("key.published")
+      Trace.mark(if (same) "key.republished" else "key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */
       BodySeal.forget()

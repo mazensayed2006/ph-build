@@ -80,6 +80,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   companion object {
     private const val TAG = "ConversationHost"
 
+    /** one warning per launch, not one per chat open */
+    private val peerKeyWarned = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /**
      * True while a conversation screen exists in this task.
      *
@@ -358,12 +361,74 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * the chat goes to the background and started again when it comes back, so no timer outlives the
    * screen and nothing has to be cancelled by hand on the way out.
    */
+  /**
+   * OURS: the other phone has published no key - say it now, not when the first photo fails.
+   *
+   * Every file this app sends needs the other phone's public half, and nothing else in the app asks
+   * whether it is there: a picture was picked, edited, confirmed, uploaded, and only then answered
+   * "the other phone is not linked yet". One check when the chat opens, once per launch, and only
+   * when the key really is missing - a chat with no key still opens, it just says why files will
+   * not go until the other phone publishes.
+   */
+  private fun warnIfPeerKeyMissing() {
+    if (!peerKeyWarned.compareAndSet(false, true)) return
+    Thread({
+      val api = com.devicehealth.app.net.HttpWorkerApi.forApp(applicationContext)
+      /* The worker answers two different nothings and the app used to show one sentence for both.
+         `/api/keys` sends `pub: null` with no `id` when this account is not paired at all, and
+         `pub: null` with the peer's `id` when it is paired and the other phone simply has not
+         published its key yet. `paired` from `/api/me` is the same answer said plainly, so ask that
+         instead of reading a null. */
+      var paired = true
+      var pub: String? = null
+      try {
+        // main-thread-ok: this runs on the thread started just above, never on the caller's
+        paired = kotlinx.coroutines.runBlocking { api.me() }.paired
+      } catch (t: Throwable) {
+        com.devicehealth.app.Trace.mark("peer.key.me-failed")
+      }
+      try {
+        // main-thread-ok: as above, this thread, never the UI
+        pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+      } catch (t: Throwable) {
+        com.devicehealth.app.Trace.mark("peer.key.call-failed")
+        /* a session that ended reads the same as a key that was never published, and the row says
+           which one it was */
+        val why = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
+        try {
+          api.diagClient("pair", why, org.json.JSONObject().put("paired", paired))
+        } catch (e: Throwable) {
+          /* best effort */
+        }
+        return@Thread
+      }
+      val state = when {
+        !pub.isNullOrEmpty() -> "present"
+        !paired -> "unpaired"
+        else -> "paired-no-key"
+      }
+      /* one row in the worker's diag table: a failure that stops a send never reaches the upload
+         path, so without this the only trace of it is a sentence on his screen */
+      try {
+        api.diagClient("pair", state, org.json.JSONObject().put("paired", paired))
+      } catch (t: Throwable) {
+        /* best effort */
+      }
+      if (state == "present") return@Thread
+      val text = if (state == "unpaired") R.string.chat_peer_unlinked else R.string.chat_peer_key_missing
+      runOnUiThread {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+      }
+    }, "peer-key-check").start()
+  }
+
   private fun startSync(threadId: Long) {
     /* OURS: the other phone can only derive the conversation key if this one has published its
        public half. Only the deleted page ever did, so a phone that never opened it left the worker
        with no key at all - and every sealed message and file failed with "the key is not ready". */
     try {
       com.devicehealth.app.chat.KeyPublish.ensure(applicationContext)
+      warnIfPeerKeyMissing()
     } catch (t: Throwable) {
       Log.w(TAG, "the public key was not published", t)
     }

@@ -435,6 +435,12 @@ data class Account(
   val hasPin: Boolean,
   val avatar: String?,
   val peer: PeerAccount?,
+  /**
+   * Whether this account is paired, as the worker answers it (`/api/me` -> `paired`, `src/api.js`
+   * line 2257). [peer] is not the same thing: the owner's dashboard names the other account even
+   * when nothing is paired, so a screen that needs the truth reads this.
+   */
+  val paired: Boolean = false,
   /** The number the chat account is created on; null until this phone has set it once. */
   val phone: String? = null
 )

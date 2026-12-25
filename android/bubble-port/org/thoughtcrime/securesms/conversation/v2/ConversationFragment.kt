@@ -5995,11 +5995,42 @@ class ConversationFragment :
          hands over the row the worker wants (kind "voice", uploaded first because /api/attach
          refuses voice), so the media uploader is the whole path. */
       val voiceContext = requireContext().applicationContext
+
+      /* OURS: the row first, like a typed message and like a picture.
+
+         A voice note that did not go used to leave nothing on the screen - the worker's row is
+         created after the upload, so there was no bubble to be pending or failed, and the only
+         sign was a toast that had already gone. This writes the note into the thread before a byte
+         goes up: the note, at "sending", and if it fails, a row that says so and can be retried. */
+      val voiceThread = com.devicehealth.app.chat.ChatPeer.threadId()
+      val voiceRow = if (voiceThread != null) {
+        com.devicehealth.app.chat.MediaOutbox.insert(
+          voiceContext,
+          voiceThread,
+          draft.uri,
+          com.devicehealth.app.attach.AttachmentKind.VOICE,
+          com.devicehealth.app.voice.VoiceNoteOutgoing.MIME,
+          draft.uri.lastPathSegment ?: "voice.aac",
+          draft.size,
+          null
+        )
+      } else {
+        null
+      }
+      val voiceMarked = java.util.concurrent.atomic.AtomicBoolean(false)
+
       try {
         val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(voiceContext)
         uploader.send(note.attachment(voiceContext)) { state ->
           com.devicehealth.app.Trace.mark("voice.send." + state.state.name.lowercase(java.util.Locale.US))
+          if (voiceRow != null && state.messageId > 0L && voiceMarked.compareAndSet(false, true)) {
+            com.devicehealth.app.chat.MediaOutbox.rememberWorkerId(voiceRow, state.messageId)
+          }
+          if (state.state == com.devicehealth.app.attach.UploadState.State.DONE && voiceRow != null) {
+            com.devicehealth.app.chat.MediaOutbox.markSent(voiceRow)
+          }
           if (state.state == com.devicehealth.app.attach.UploadState.State.FAILED) {
+            if (voiceRow != null) com.devicehealth.app.chat.MediaOutbox.markFailed(voiceRow)
             /* OURS: the reason, not a shrug. "no key" and "no connection" are different sentences and
                different next steps, and the note that did not go is the one thing he can act on. */
             val said = com.devicehealth.app.attach.MediaSendBridge.reasonText(voiceContext, state.reason)

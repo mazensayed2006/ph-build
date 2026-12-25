@@ -137,9 +137,13 @@ final class NativePicture {
                    leaves a picture on the account that this phone cannot open */
                 if (key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
-                /* the phone's own avatar store gets the same picture, so the chat header draws it
-                   without waiting for anything to come back down */
-                if (set != null && set.kind == NativeProfile.OK) NativeAvatars.remember(host, jpeg);
+                /* the phone's own avatar store gets the same picture, so the chat header and the
+                   account screen draw it without waiting for anything to come back down */
+                /* OURS: and it gets it whatever the account answered. The two screens that show the
+                   picture read this store first, so a refused pointer - or a session that ended
+                   between the upload and the POST - must not leave him without his own picture on
+                   his own phone. The toast below still reports the account's answer. */
+                NativeAvatars.remember(host, jpeg);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (set != null && set.kind == NativeProfile.OK) {

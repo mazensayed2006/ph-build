@@ -12,11 +12,39 @@ import com.devicehealth.app.R
 
 object PasskeyText {
 
-  /** The line for an outcome: what went well, or why it did not. */
+  /**
+   * The line for an outcome: what went well, or why it did not.
+   *
+   * A failure that carries its own detail says it. Three sentences in this file are the same
+   * "Something went wrong. Try again." - the ceremony's, the malformed answer's and the server's
+   * bad request's - and a person reading that has no idea whether the sheet never opened, the
+   * provider refused, or the server turned the answer down. The detail is the provider's own error
+   * name (NotAllowedError, ConstraintError), the field an answer was missing, or the class of the
+   * exception that escaped, so the next attempt names itself instead of costing a build.
+   */
   @JvmStatic
   fun message(context: Context, outcome: PasskeyOutcome): String {
     if (outcome.getOk()) return context.getString(R.string.passkey_ok_signed_in)
-    return context.getString(res(outcome.getFailure()))
+    val failure = outcome.getFailure()
+    val detail = outcome.getDetail()
+    if (!detail.isNullOrBlank() && (failure == PasskeyFailure.CEREMONY_FAILED || failure == PasskeyFailure.MALFORMED)) {
+      return context.getString(R.string.passkey_err_provider, detail)
+    }
+    return context.getString(res(failure))
+  }
+
+  /**
+   * The line for a failure that carries its own detail, the way an outcome's message renders it.
+   * For the screens that hold a failure and its sentence separately - the passkey sheet does.
+   */
+  @JvmStatic
+  fun message(context: Context, failure: PasskeyFailure?, detail: String?): String {
+    if (!detail.isNullOrBlank() &&
+      (failure == PasskeyFailure.CEREMONY_FAILED || failure == PasskeyFailure.MALFORMED)) {
+      return context.getString(R.string.passkey_err_provider, detail)
+    }
+    val id = res(failure)
+    return if (id == 0) "" else context.getString(id)
   }
 
   /** The line for a failure, or an empty string when there is nothing to say. */

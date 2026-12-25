@@ -62,6 +62,9 @@ REQUIRED = [
      "a finished registration that never had its flag set stays 'incomplete' forever"),
     ("StoreInit.start(",
      "the store bootstrap is never entered without it"),
+    ("KeyPublish.ensure(",
+     "the other phone needs this phone's public key before it can open a file; published only when "
+     "the chat opened, a phone that never opened it left the other side with no key at all"),
 ]
 
 

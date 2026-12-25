@@ -2,6 +2,7 @@ package com.devicehealth.app.attach
 
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import com.devicehealth.app.Trace
 
 /*
  * OURS. The upload, in the order the worker expects it (src/api.js):
@@ -59,7 +60,12 @@ class AttachmentUploader(
             if (item.size > MAX) throw AttachmentException(AttachmentException.Reason.TOO_BIG)
             val plain = item.read()
             if (plain.isEmpty()) throw AttachmentException(AttachmentException.Reason.EMPTY)
-            val sealed = cipher.seal(plain) ?: throw AttachmentException(AttachmentException.Reason.NO_KEY)
+            /* the reason follows why there was no key: a session that ended is not a phone that was
+               never linked, and the sentence he reads has to be the true one */
+            val sealed = cipher.seal(plain) ?: throw AttachmentException(
+                if (MediaPipeline.lastKeyFailure() == "unauthorized") AttachmentException.Reason.UNAUTHORIZED
+                else AttachmentException.Reason.NO_KEY
+            )
             check(job)
 
             if (item.kind.attachesAfterSend) {
@@ -93,6 +99,11 @@ class AttachmentUploader(
                 fail(job, e.reason)
             }
         } catch (e: Throwable) {
+            /* OURS: a failure that is not one of the named reasons still has to be nameable. This
+               catch used to swallow the exception whole, so the sentence on the screen was the only
+               trace a send left and the reason had to be guessed at from the outside - the voice
+               note that failed on its own draft looked exactly like a network failure. */
+            Trace.fail("media.send.fail", e)
             fail(job, AttachmentException.Reason.SERVER)
         }
     }
