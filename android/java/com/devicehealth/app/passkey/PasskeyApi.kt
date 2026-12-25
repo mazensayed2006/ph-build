@@ -1,9 +1,9 @@
 /* OURS: the four passkey routes, called the way bridge/PASSKEY-API.md describes them.
 
-   The base is the bridge origin from BuildConfig and not the stored `base` the rest of the app uses:
-   a passkey is scoped to the relying party it was created for, and the contract binds that to the
-   bridge. Following a moved worker address here would present a credential to an origin that cannot
-   verify it, so the address stays the one the RP ID names.
+   The base is the app's own origin, not the stored `base` the page keeps: a passkey is scoped to
+   the relying party it was created for, and the routes that verify it are the ones on that origin.
+   It used to be the bridge worker, which held the credentials in a different database from the one
+   that holds the accounts; the routes are on the app's worker now, over its own database.
 
    Only `register/options` carries a bearer, and it must: a passkey cannot be created for an account
    that has not proved itself first. The other three are anonymous by design, the challenge handle

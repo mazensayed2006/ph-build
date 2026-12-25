@@ -38,12 +38,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.thoughtcrime.securesms.BuildConfig
 import java.io.IOException
 
 object Passkeys {
 
   private const val TAG = "Passkeys"
+
+  /* OURS: the passkey routes live on the app's own worker now, not on the bridge.
+     They were on the bridge, whose database is Turso, while the session that issued the request is
+     minted by the app's worker into D1 - so a real session never resolved there and every ceremony
+     ended in a 401 the screen showed as "that passkey didn't work" (his report, 251149872). One
+     database and one origin: the routes are mounted on the app's worker, and the credential is
+     scoped to the host that holds the account. This must stay the app's own origin - it is the RP
+     ID the phone's provider checks against the asset links that origin publishes. */
+  private val PASSKEY_ORIGIN = com.devicehealth.app.Endpoints.BASE.trimEnd('/')
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -87,7 +95,7 @@ object Passkeys {
       var known = supported && !token.isNullOrBlank()
       if (known) {
         try {
-          registered = withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).status(token) }
+          registered = withContext(Dispatchers.IO) { PasskeyApi(PASSKEY_ORIGIN).status(token) }
         } catch (e: PasskeyRefusal) {
           Trace.fail("passkey.status", e)
           known = false
@@ -121,7 +129,7 @@ object Passkeys {
         return@launch
       }
       try {
-        val body = withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).list(token) }
+        val body = withContext(Dispatchers.IO) { PasskeyApi(PASSKEY_ORIGIN).list(token) }
         callback.onList(PasskeyProtocol.credentialsFrom(body), null, null)
       } catch (e: PasskeyRefusal) {
         Trace.fail("passkey.list." + e.failure.name.lowercase(java.util.Locale.US), e)
@@ -155,7 +163,7 @@ object Passkeys {
     scope.launch {
       try {
         val remaining = withContext(Dispatchers.IO) {
-          PasskeyApi(BuildConfig.BRIDGE_URL).remove(token, credentialId)
+          PasskeyApi(PASSKEY_ORIGIN).remove(token, credentialId)
         }
         Trace.mark("passkey.removed+" + remaining)
         callback.onRemoved(true, remaining, null, null)
@@ -183,7 +191,7 @@ object Passkeys {
 
     Trace.mark("passkey.register")
     return try {
-      val api = PasskeyApi(BuildConfig.BRIDGE_URL)
+      val api = PasskeyApi(PASSKEY_ORIGIN)
       val options = withContext(Dispatchers.IO) { api.registerOptions(token) }
       Trace.mark("passkey.options")
       val answer = create(activity, options)
@@ -219,7 +227,7 @@ object Passkeys {
 
     Trace.mark("passkey.signin")
     return try {
-      val api = PasskeyApi(BuildConfig.BRIDGE_URL)
+      val api = PasskeyApi(PASSKEY_ORIGIN)
       val options = withContext(Dispatchers.IO) { api.loginOptions() }
       Trace.mark("passkey.signin.options")
       val answer = assert(activity, options)
