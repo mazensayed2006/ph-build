@@ -117,6 +117,7 @@ prep() { # serial
   sh "$s" svc power stayon true
   sh "$s" input keyevent 224
   sh "$s" wm dismiss-keyguard
+  seed_photo "$s"
   echo "prepared $s uid=$(adb -s "$s" shell id -u 2>/dev/null | tr -d '\r')"
 }
 
