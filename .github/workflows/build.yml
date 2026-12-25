@@ -1,5 +1,17 @@
 name: build
 
+# SPEED, WITHOUT LETTING A SHORTCUT SHIP A WRONG APK.
+#
+# - Gradle's build cache and the dependency caches are keyed on the gradle files, the wrapper and the
+#   source tree, so a cached task result is only ever reused for inputs that hash the same. A cached
+#   run cannot produce a stale APK: if any input moved, the key moved with it.
+# - The Android SDK and the NDK are downloaded once and cached; the command-line tools URL is pinned,
+#   so the cache cannot silently serve a different SDK.
+# - arm64 and x86_64 are separate jobs, run side by side. The shipping artifact is still arm64 and
+#   still tagged apk-<source sha>; the x86_64 one is a pre-release tagged apk-<source sha>-x86_64.
+# - The sha256 is computed from the file that was actually built and printed in the release notes, so
+#   a mismatch between what the workflow says and what it produced is visible rather than assumed.
+
 on:
   workflow_dispatch:
     inputs:
@@ -14,11 +26,33 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        name: which abis
+        run: |
+          set -euo pipefail
+          # no input: the shipping arm64 and the x86_64 gate build, in parallel. an input: just that one,
+          # so an existing `gh workflow run build.yml -f abi=x86_64` keeps meaning what it meant.
+          if [ -n "${{ inputs.abi }}" ]; then
+            printf 'matrix=["%s"]\n' "${{ inputs.abi }}" >> "$GITHUB_OUTPUT"
+          else
+            printf 'matrix=["arm64-v8a","x86_64"]\n' >> "$GITHUB_OUTPUT"
+          fi
+
   apk:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: e05eba0fe850fafa475cc200b6d2cea8c1068dac
+      SOURCE_SHA: 231fa93995f98a50fa86bf4d67db35b0416ca35b
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +61,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # the caches. keyed on everything that can change a build's inputs, so a hit is only ever a
+      # reuse of the same inputs; a miss costs what it cost before.
+      - name: Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/build-cache
+          key: build-gradle-${{ matrix.abi }}-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile', 'android/**/*.kt', 'android/**/*.java') }}
+          restore-keys: |
+            build-gradle-${{ matrix.abi }}-${{ runner.os }}-
+            build-gradle-
+
       - name: Gradle 9.6.1 (AGP 9.4 needs 9.6)
         run: |
           set -euo pipefail
@@ -34,17 +82,28 @@ jobs:
           unzip -q /tmp/gradle.zip -d "$HOME"
           echo "$HOME/gradle-9.6.1/bin" >> "$GITHUB_PATH"
 
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: build-sdk-${{ runner.os }}-cmdline-17093898-platforms-37.0-buildtools-37.0.0-ndk-27.0.12077973
+          restore-keys: |
+            build-sdk-${{ runner.os }}-
+
       - name: Android SDK
         run: |
           set -euo pipefail
           SDK="$HOME/android-sdk"
           mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
-          unzip -q /tmp/tools.zip -d /tmp/cmdline
-          mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          # sdkmanager is a no-op for anything already present, so a warm cache skips the downloads
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "ndk;27.0.12077973" > /dev/null
           "$SDK/cmdline-tools/latest/bin/sdkmanager" --list_installed | head -20
 
@@ -68,8 +127,8 @@ jobs:
 
       - name: build (harness + release apk, signed with the app key)
         env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g
-          PH_ABI: ${{ inputs.abi }}
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
+          PH_ABI: ${{ matrix.abi == 'arm64-v8a' && '' || matrix.abi }}
           PH_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           PH_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
@@ -90,7 +149,7 @@ jobs:
       - name: upload apk
         uses: actions/upload-artifact@v4
         with:
-          name: apk
+          name: apk-${{ matrix.abi }}
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -104,6 +163,19 @@ jobs:
           cp "$APK" /tmp/final.apk
           SIZE=$(wc -c < /tmp/final.apk)
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
-          gh release create "apk-$SOURCE_SHA" /tmp/final.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "phone-health ${SOURCE_SHA:0:8} - delivery build (arm64)" \
-            --notes "DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, $SIZE bytes, sha256 $SHA."
+          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-$SOURCE_SHA"; else TAG="apk-$SOURCE_SHA-${{ matrix.abi }}"; fi
+          NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
+          NOTES="$NOTES"$'\n\n'"The app prints the BUILD TREE sha in its crash header and on its diagnostics screen, not the source sha: BuildConfig.GIT_SHA comes from the tree CI clones, which is this build branch commit. Quote both when a header is read, or the two numbers will never match."
+          TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
+          # a re-run of the same tree must not fail on its own earlier release: replace the asset and
+          # the notes instead of trying to create a tag that is already there.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/final.apk --clobber --repo "$GITHUB_REPOSITORY"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" /tmp/final.apk \
+              $([ "${{ matrix.abi }}" = "arm64-v8a" ] || echo --prerelease) \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes "$NOTES"
+          fi
