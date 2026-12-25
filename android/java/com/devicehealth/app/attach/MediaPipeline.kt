@@ -147,7 +147,13 @@ object MediaPipeline {
                         /* best effort: the other phone needs this half, but this phone's own cipher only
                            needs theirs - a refused publish must not cost this session its key */
                         com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
-                        MediaDiag.step("key.publish", "failed", t.javaClass.simpleName)
+                        /* the status when there is one: "failed Http" was this row while the worker
+                           was answering 400 "bad key", and a status is the difference between a
+                           refused value and a network that is down */
+                        val why = if (t is com.devicehealth.app.net.WorkerException.Http)
+                            "Http " + t.status + " " + (t.serverMessage ?: "")
+                        else t.javaClass.simpleName
+                        MediaDiag.step("key.publish", "failed", why.trim())
                     }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")

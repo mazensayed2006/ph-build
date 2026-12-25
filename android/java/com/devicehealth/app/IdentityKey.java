@@ -48,8 +48,32 @@ public final class IdentityKey {
         Context app = c.getApplicationContext();
         String blob = Ek.load(app);
         String pub = Recovery.field(RecoveryBlob.objectIn(blob, "id"), "pub");
-        if (pub.length() > 0) return pub;
-        return make(app, blob);
+        if (pub.length() > 0) return canonical(pub);
+        return canonical(make(app, blob));
+    }
+
+    /**
+     * OURS: the half is returned in the one shape the worker takes.
+     *
+     * `POST /api/keys` accepts `^[A-Za-z0-9+/=]{40,200}$` and answers 400 to anything else, and the
+     * media path posts what `publicB64` returns. A blob written by the old page can hold that half in
+     * another shape (URL-safe base64, no 0x04 prefix, DER, a JWK), so the publish was refused and the
+     * other phone read `pub: null` - every photo and video sealed to a key nobody had. Verified on the
+     * worker: standard base64 of a 65-byte point answers 200, the URL-safe form of the same point
+     * answers 400 "bad key".
+     *
+     * `PeerPublic.canonical` reads every one of those shapes; `KeyPublish` already went through it.
+     * A value that is not a P-256 key at all is returned unchanged, so the publish still fails loudly.
+     */
+    private static String canonical(String pub) {
+        if (pub == null || pub.length() == 0) return "";
+        try {
+            return com.devicehealth.app.PeerPublic.canonical(pub);
+        } catch (Throwable t) {
+            android.util.Log.w("IdentityKey", "this phone's public half is not a P-256 key: "
+                    + com.devicehealth.app.PeerPublic.describe(pub), t);
+            return pub;
+        }
     }
 
     /** True when this phone already has an identity: the caller can ask without making one. */
