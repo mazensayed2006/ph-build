@@ -25,5 +25,9 @@
   <string name="passkey_manage_remove">شيل</string>
   <string name="passkey_manage_remove_confirm">تشيل مفتاح المرور ده؟ هتدخل بطريقة تانية لحد ما تظبط واحد جديد.</string>
   <string name="passkey_manage_removed">مفتاح المرور اتشال</string>
+  <!-- OURS: نص الخطأ كامل في ديالوج يتقري ويتنسخ -->
+  <string name="passkey_detail_title">مشكلة في الـpasskey</string>
+  <string name="passkey_detail_copy">انسخ التفاصيل</string>
+  <string name="passkey_detail_copied">اتنسخ</string>
   <string name="passkey_manage_close">قفل</string>
 </resources>
