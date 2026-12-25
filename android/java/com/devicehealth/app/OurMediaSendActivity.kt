@@ -68,6 +68,9 @@ class OurMediaSendActivity : Activity() {
     const val EXTRA_RECIPIENT = "recipient"
     const val EXTRA_IS_REPLY = "is_reply"
 
+    /** the item the caller already had (a thumbnail from the strip, a share): edited, not re-picked */
+    const val EXTRA_MEDIA = "media"
+
     const val MODE_CAMERA = "camera"
     const val MODE_GALLERY = "gallery"
 
@@ -129,7 +132,61 @@ class OurMediaSendActivity : Activity() {
       return
     }
 
-    if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) askCameraThenOpen() else openPicker()
+    /* Their flow, from the attach strip: the thumbnail he tapped goes straight into the editor, and
+       only the gallery button opens the gallery. This screen used to open the picker for both. */
+    val chosen = intent.getStringArrayListExtra(EXTRA_MEDIA)
+    if (!chosen.isNullOrEmpty()) {
+      startChosen(chosen)
+    } else if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) {
+      askCameraThenOpen()
+    } else {
+      openPicker()
+    }
+  }
+
+  /**
+   * A pick the caller already made, taken through the same steps as one made here: a picture opens in
+   * their editor, a clip in their trim screen, and the whole pick leaves as one message.
+   *
+   * The items are uris, and a content uri has to become a file before their editor can read it - the
+   * copy is made here, off the main thread, because it is a whole photo.
+   */
+  private fun startChosen(uris: List<String>) {
+    Thread({
+      val waiting = Batch(ArrayList(), "", ArrayDeque())
+      for (raw in uris) {
+        try {
+          val uri = Uri.parse(raw)
+          val mime = contentResolver.getType(uri) ?: if (raw.contains(".mp4") || raw.contains(".3gp")) OurVideoClip.MIME else "image/jpeg"
+          val path = localPathOf(uri) ?: continue
+          if (mime.startsWith("video")) waiting.clips.addLast(path) else waiting.photos.addLast(path to mime)
+        } catch (t: Throwable) {
+          Log.w(TAG, "a chosen item could not be taken", t)
+        }
+      }
+
+      runOnUiThread {
+        if (waiting.photos.isEmpty() && waiting.clips.isEmpty()) {
+          cancelled()
+          return@runOnUiThread
+        }
+        batch = waiting
+        if (waiting.photos.isNotEmpty()) editNextPhoto() else trimNextClip()
+      }
+    }, "media-chosen").start()
+  }
+
+  /** A file path for an item that arrived as a uri: a file uri is one already, a content uri is copied. */
+  private fun localPathOf(uri: Uri): String? {
+    if (uri.scheme == "file") return uri.path
+    return try {
+      val out = File(cacheDir, "picked-" + System.currentTimeMillis() + "-" + (1000..9999).random() + ".bin")
+      contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
+      if (out.length() > 0) out.absolutePath else null
+    } catch (t: Throwable) {
+      Log.w(TAG, "the chosen item could not be copied", t)
+      null
+    }
   }
 
   /* ---------- the camera, and the permission it needs ---------- */
