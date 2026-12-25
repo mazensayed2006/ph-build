@@ -8,6 +8,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -64,6 +66,19 @@ public class NativeOwnerDashActivity extends Activity {
         }
         return null;
     }
+
+    /* ---------- the link row, watched ---------- */
+
+    /* The same beat the chat's waiting screen uses (ConversationHostActivity.PAIRING_POLL_MS).
+       This screen is where a person sits after a link was cleared, and the row that says whether
+       the link is back used to be read once, when the screen opened, and never again. */
+    private static final long LINK_WATCH_MS = 15000L;
+
+    private final Handler linkBeat = new Handler(Looper.getMainLooper());
+    private View linkRow;
+    private TextView linkValue;
+    private String linkState = "";
+    private boolean linkKnown;
 
     private String token = "";
     private LinearLayout column;
@@ -325,6 +340,83 @@ public class NativeOwnerDashActivity extends Activity {
         avLetter.setVisibility(View.GONE);
     }
 
+    /**
+     * The sections hand their row over: this screen owns the beat, and what a tap does.
+     *
+     * OURS. The row's own dialog is still the answer when the link is not there - it says why, and
+     * when it was read. Once the link is present there is nothing left to explain, and the row
+     * becomes the way out of a screen that has no other way to the health page.
+     */
+    void attachLinkRow(View row, TextView value) {
+        linkRow = row;
+        linkValue = value;
+        if (row == null) return;
+        row.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (com.devicehealth.app.chat.LinkState.PRESENT.equals(linkState)) {
+                    landOnHealth();
+                } else {
+                    NativeDashSections.linkStateDialog(NativeOwnerDashActivity.this, linkValue);
+                }
+            }
+        });
+    }
+
+    private final Runnable linkTick = new Runnable() {
+        public void run() {
+            if (isFinishing() || isDestroyed() || linkValue == null) return;
+            final Activity self = NativeOwnerDashActivity.this;
+            new Thread(new Runnable() {
+                public void run() {
+                    final com.devicehealth.app.chat.LinkState.Report report =
+                            com.devicehealth.app.chat.LinkState.fetch(self);
+                    runOnUiThread(new Runnable() {
+                        public void run() { applyLinkState(report.getState()); }
+                    });
+                }
+            }, "link-watch").start();
+        }
+    };
+
+    /**
+     * One answer from the link, and what the screen does with it.
+     *
+     * A link that is already there when the screen opens is left alone - he opened the account page
+     * on purpose, and a screen that throws itself away is worse than one that waits. A link that
+     * arrives while he is looking at it is the case this exists for: the screen has been telling him
+     * to wait, so it is the screen that ends the wait.
+     */
+    void applyLinkState(String state) {
+        if (isFinishing() || isDestroyed()) return;
+        boolean present = com.devicehealth.app.chat.LinkState.PRESENT.equals(state);
+        boolean turned = present && linkKnown
+                && !com.devicehealth.app.chat.LinkState.PRESENT.equals(linkState);
+        linkState = state;
+        linkKnown = true;
+        if (linkValue != null) linkValue.setText(NativeDashSections.linkStateShort(state));
+        if (!present) return;
+        /* nothing left to wait for: the beat stops here */
+        linkBeat.removeCallbacks(linkTick);
+        if (turned) landOnHealth();
+    }
+
+    /**
+     * The app's own rule for what is on the glass, applied to this screen.
+     *
+     * A return from background already does exactly this (PhoneHealthApp.onActivityResumed): a
+     * screen that is not the front door is covered by the health page. A link that comes back while
+     * this screen is in front is the same situation - the sentence it was waiting on is done - so it
+     * lands the same way, on a new task entry with the screen left underneath, never CLEAR_TOP.
+     */
+    private void landOnHealth() {
+        try {
+            startActivity(new Intent(this, NativeHealthActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        } catch (Throwable t) {
+            android.util.Log.w(TAG, "the health page did not start from the account screen", t);
+        }
+    }
+
     private void showError(String s) {
         errView.setText(s);
         errView.setVisibility(View.VISIBLE);
@@ -337,6 +429,9 @@ public class NativeOwnerDashActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        /* not in front: nothing to keep up to date, and two requests every fifteen seconds are
+           not a thing to spend on a screen nobody is looking at */
+        linkBeat.removeCallbacks(linkTick);
         Recents.hide(this);
     }
 
@@ -344,5 +439,10 @@ public class NativeOwnerDashActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Recents.show(this);
+        /* only while this screen is in front, and only while there is something to wait for */
+        linkBeat.removeCallbacks(linkTick);
+        if (linkValue != null && !com.devicehealth.app.chat.LinkState.PRESENT.equals(linkState)) {
+            linkBeat.postDelayed(linkTick, LINK_WATCH_MS);
+        }
     }
 }
