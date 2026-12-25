@@ -134,7 +134,13 @@ fi
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
-gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
+# The ABI is a parameter, and the default is what ships. The emulators run x86_64; an arm64-only
+# APK there is executed through the image's ARM translation, and libsignal's JNI answers null through
+# it (that is the NPE the delivery gate hit in SignalDatabase.onCreate). A gate build sets
+# PH_ABI=x86_64 so the emulator runs real native code; a delivery build leaves it alone.
+ABI=${PH_ABI:-arm64-v8a}
+echo "abi: $ABI"
+gradle :app:assembleRelease -Pabi=$ABI --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
 
