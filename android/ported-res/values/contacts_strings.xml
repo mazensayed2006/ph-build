@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Contacts package. Keys are theirs; the wording is ours. -->
+
+    <string name="ContactsCursorLoader__chats">Chats</string>
+    <string name="ContactsCursorLoader__messages">Messages</string>
+    <string name="ContactsCursorLoader__chat_types">Chat types</string>
+    <string name="ContactsCursorLoader_contacts">Contacts</string>
+    <string name="ContactsCursorLoader_groups">Groups</string>
+    <string name="ContactsCursorLoader_group_members">Group members</string>
+    <string name="ContactsCursorLoader_recent_chats">Recent chats</string>
+
+    <string name="SearchFragment_no_results">No results found for \'%s\'</string>
+    <string name="SearchFragment_no_results_empty">No results found</string>
+
+    <string name="FindByActivity__find_by_username">Find by username</string>
+    <string name="FindByActivity__find_by_phone_number">Find by phone number</string>
+
+    <string name="contact_selection_list__unknown_contact_block">Block user</string>
+
+    <string name="CdsPermanentErrorBottomSheet_no_contacts_toast">No contacts app found</string>
+
+    <string name="CdsPermanentErrorBottomSheet_title">Your contacts can\'t be processed</string>
+    <string name="CdsPermanentErrorBottomSheet_body">The number of contacts on your phone exceeds the limit this app can process. To find contacts, consider removing contacts or accounts on your phone that are syncing a lot of contacts.</string>
+    <string name="CdsPermanentErrorBottomSheet_contacts_button">Open contacts</string>
+    <string name="CdsPermanentErrorBottomSheet_learn_more">Learn more</string>
+    <string name="CdsTemporaryErrorBottomSheet_title">Too many contacts have been processed</string>
+    <string name="CdsTemporaryErrorBottomSheet_body2">To resolve this issue sooner, you can consider removing contacts or accounts on your phone that are syncing a lot of contacts.</string>
+
+</resources>
