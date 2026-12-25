@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words for the places where a screen asks for a string this app never defined: the rename that took
+     the other product's name out of the resource ids left the ids behind with nothing under them. The
+     wording is ours, and no string here names another product. -->
+<resources>
+    <string name="Recipient_call">Call</string>
+    <string name="MessageNotifier_new_message">New device alert</string>
+    <string name="LocalBackupJob_creating_backup">Creating backup…</string>
+    <string name="ContactsDatabase_call_s">Voice call %s</string>
+    <string name="ContactsDatabase_video_call_s">Video call %s</string>
+    <string name="DeprecatedNotificationJob_update_app">Update app</string>
+    <string name="DeprecatedNotificationJob_this_version_has_expired">This version has expired</string>
+    <string name="CircularProgressMaterialButton_circularProgressMaterialButton__label">Loading</string>
+    <string name="RemoteBackupsSettingsFragment__backup_frequency_dialog_body">Your media and messages are backed up daily.</string>
+    <string name="MediaOverviewActivity_Sort_by">Sort by</string>
+</resources>
