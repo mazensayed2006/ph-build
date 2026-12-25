@@ -156,7 +156,7 @@ jobs:
       - name: release
         if: success()
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
         run: |
           set -euo pipefail
           APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
