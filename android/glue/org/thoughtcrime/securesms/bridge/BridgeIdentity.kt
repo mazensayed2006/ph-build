@@ -691,7 +691,7 @@ object BridgeIdentityFlow {
 
     val proof = StoreAccount.proof()
 
-    val answer = BridgeIdentityClient.link(
+    var answer = BridgeIdentityClient.link(
       baseUrl = baseUrl,
       token = token,
       password = password,
@@ -700,6 +700,29 @@ object BridgeIdentityFlow {
       e164 = if (password != null) proof?.e164?.takeIf { it.isNotBlank() } else null,
       deviceId = proof?.deviceId ?: 1
     )
+
+    /* OURS: a revoked row is sticky - the identity read takes the newest row whatever its state, so
+       the link call this button makes could never get past it, and "LINK IT AGAIN" was a dead
+       button on any account that had ever revoked. The app worker can delete the caller's own
+       non-active rows; after that the same call is a link, not a refusal. One extra request, only
+       on this answer, and a second attempt at most. */
+    if (answer is Identity.Revoked) {
+      if (!com.devicehealth.app.LinkReset.reset(context)) {
+        /* the reset did not land. Saying the same sentence again would read as "try again", so the
+           answer is the one that is true: this could not be done, and the screen offers the question
+           again rather than the same closed door. */
+        Log.w(TAG, "The revoked row could not be cleared; the link stays closed")
+        return Identity.Failed("link_reset_failed", 503, Identity.KIND_TRANSPORT)
+      }
+      Log.i(TAG, "The revoked row is cleared; linking again")
+      answer = BridgeIdentityClient.link(
+        baseUrl = baseUrl,
+        token = token,
+        password = password,
+        e164 = if (password != null) proof?.e164?.takeIf { it.isNotBlank() } else null,
+        deviceId = proof?.deviceId ?: 1
+      )
+    }
 
     if (answer is Identity.Linked && password != null) {
       /* the credential the account just proved itself with is the one the registration and the
