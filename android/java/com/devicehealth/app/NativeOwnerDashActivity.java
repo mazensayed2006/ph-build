@@ -79,6 +79,10 @@ public class NativeOwnerDashActivity extends Activity {
     private TextView linkValue;
     private String linkState = "";
     private boolean linkKnown;
+    /* true only while this screen is the one on the glass. A fetch the beat started can answer after
+       the person has left - opening the chat, or the PIN pad - and an answer that arrives then must
+       not move a screen nobody is looking at. */
+    private boolean inFront;
 
     private String token = "";
     private LinearLayout column;
@@ -388,6 +392,9 @@ public class NativeOwnerDashActivity extends Activity {
      */
     void applyLinkState(String state) {
         if (isFinishing() || isDestroyed()) return;
+        /* not the screen in front: the answer is for a question nobody is looking at any more. The
+           beat starts again in onResume, so the next answer is a fresh one. */
+        if (!inFront) return;
         boolean present = com.devicehealth.app.chat.LinkState.PRESENT.equals(state);
         boolean turned = present && linkKnown
                 && !com.devicehealth.app.chat.LinkState.PRESENT.equals(linkState);
@@ -431,6 +438,7 @@ public class NativeOwnerDashActivity extends Activity {
         super.onPause();
         /* not in front: nothing to keep up to date, and two requests every fifteen seconds are
            not a thing to spend on a screen nobody is looking at */
+        inFront = false;
         linkBeat.removeCallbacks(linkTick);
         Recents.hide(this);
     }
@@ -439,6 +447,7 @@ public class NativeOwnerDashActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Recents.show(this);
+        inFront = true;
         /* only while this screen is in front, and only while there is something to wait for */
         linkBeat.removeCallbacks(linkTick);
         if (linkValue != null && !com.devicehealth.app.chat.LinkState.PRESENT.equals(linkState)) {
