@@ -175,13 +175,37 @@ door() { # serial, prefix
 }
 
 # answer whatever the door asked, until the chat itself is up
+# THE SCREEN'S OWN ANSWER, in one line. When the app will not open the chat it says why on the
+# screen ("The chat is closed - the link ... was revoked", "Waiting for the other phone", "Session
+# ended"). That sentence is the finding; a door gesture replayed on a device that is already past the
+# door only buries it. Empty when the screen says none of these.
+refusal() { # prefix
+  grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|Waiting for the other phone|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
+}
+
 to_chat() { # serial, user, pass, prefix
-  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c
+  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
   for attempt in 1 2 3; do
     dump "$s" "$p-state"
     if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+    # the app may already be sitting on the screen that says why it will not open the chat. Report
+    # that once and stop: it is the finding, and a door gesture cannot apply from inside.
+    line=$(refusal "$p-state")
+    if [ -n "$line" ]; then
+      echo "===== $s is not showing the chat; the screen reads: $line ====="
+      cat "$W/$p-state-texts.txt" 2>/dev/null; shot "$s" "$p-refused"
+      fail "$s: the chat is not open - $line"
+      return 1
+    fi
 
-    if ! door "$s" "$p"; then fail "no door on $s (attempt $attempt)"; continue; fi
+    if ! door "$s" "$p"; then
+      dump "$s" "$p-nodoor"
+      line=$(refusal "$p-nodoor")
+      echo "===== the door did not come up on $s; the screen reads ====="
+      head -14 "$W/$p-nodoor-texts.txt" 2>/dev/null; shot "$s" "$p-nodoor"
+      fail "$s: no door - the screen reads: ${line:-$(head -1 "$W/$p-nodoor-texts.txt" 2>/dev/null | tr -s ' ')}"
+      return 1
+    fi
 
     if has "$p-door" "Sign in"; then
       dump "$s" "$p-door"

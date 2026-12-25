@@ -231,24 +231,28 @@ link_reset() { # username, password, label
         | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
         | jq -r '.token // empty')
   if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
-  # THE ROUTE IS DELETE ON THE PATH THE APP READS. There is no POST /api/bridge/link-reset on the
-  # worker (src/api.js handles GET and DELETE on /api/bridge/identity and nothing else), so the old
-  # POST answered 404; the identity read then used `curl -f`, which DISCARDS the body of every 4xx,
-  # and this route answers 409 for both "not linked" and "revoked". That is why the gate printed
-  # "answered something the gate does not know:" with nothing after it - it was throwing the answer
-  # away. Status and body are both kept now, and both printed.
-  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X DELETE "$BASE/api/bridge/identity" \
-        -H "Authorization: Bearer $tok" 2>"$W/link-reset-$3.err") || code="000"
+  # POST, WITH THE SESSION THE PIN CLEAR USES. The route is live on the worker (6e9e9aa) even though
+  # the repo copy of src/api.js on this branch predates that deploy; a missing route answers 404
+  # "not found", and this one answers 401 app_session_invalid without a session, which is a handler.
+  # DELETE /api/bridge/identity is NOT this: it is the revoke path, and it writes exactly the
+  # non-active row this reset exists to clear.
+  #
+  # The bug was the read, not the route: `curl -f` DISCARDS the body of every 4xx, and the identity
+  # read answers 409 for both "not linked" and "revoked" - so the gate threw away the answer it was
+  # asking for and printed an empty string. Status and body are both kept and both printed now.
+  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X POST "$BASE/api/bridge/link-reset" \
+        -H "Authorization: Bearer $tok" -H 'content-type: application/json' \
+        --data '{"confirm":"RESET"}' 2>"$W/link-reset-$3.err") || code="000"
   body=$(cat "$W/link-reset-$3.json" 2>/dev/null)
-  echo "link-reset ($3): DELETE /api/bridge/identity -> HTTP $code ${body:-<empty body>}"
+  echo "link-reset ($3): POST /api/bridge/link-reset -> HTTP $code ${body:-<empty body>}"
   icode=$(curl -sS -o "$W/identity-$3.json" -w '%{http_code}' "$BASE/api/bridge/identity" \
         -H "Authorization: Bearer $tok" 2>>"$W/link-reset-$3.err") || icode="000"
   ident=$(cat "$W/identity-$3.json" 2>/dev/null)
   echo "identity ($3): GET /api/bridge/identity -> HTTP $icode ${ident:-<empty body>}"
   case "$ident" in
     *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
-    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER a DELETE - it lives in the bridge's store, not this worker's D1" ;;
-    *) block "link-reset ($3): /api/bridge/identity answered HTTP $icode and the gate does not know it: ${ident:-<empty body>} (stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
+    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER the reset - it lives in the bridge's store, not this worker's D1" ;;
+    *) block "link-reset ($3): /api/bridge/identity answered HTTP $icode and the gate does not know it: ${ident:-<empty body>} (reset answered HTTP $code ${body:-<empty body>}; stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
   esac
 }
 
