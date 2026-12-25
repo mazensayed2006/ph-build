@@ -92,6 +92,9 @@ object KeyPublish {
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */
       BodySeal.forget()
+
+      /* and every body that was waiting for a key gets one more try now that this phone has one */
+      SealedBodyRetry.request(context)
     } catch (t: Throwable) {
       /* a phone that cannot publish still reads its own messages; the next launch tries again */
       Trace.mark("key.publish.failed")
