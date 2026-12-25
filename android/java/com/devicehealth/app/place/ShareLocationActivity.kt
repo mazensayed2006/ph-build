@@ -95,7 +95,7 @@ class ShareLocationActivity : AppCompatActivity() {
 
       /* one geocode per share, never per redraw: the answer travels with the message */
       PlaceGeocode.reverse(this, location) { name ->
-        if (isFinishing) return@addressOf
+        if (isFinishing) return@reverse
         address = name
         addressView.text = name ?: getString(R.string.place_share_unknown_address)
       }
