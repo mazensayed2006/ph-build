@@ -397,4 +397,6 @@
   <string name="native_dash_sign_out_others_done">تم الخروج من الأجهزة التانية</string>
   <string name="native_dash_sign_out_others_none">مفيش أجهزة تانية داخلة</string>
   <string name="native_dash_sign_out_others_failed">مقدرتش أخرجهم</string>
+  <string name="native_forgot_done_restore">لرجوع بياناتك، استخدم «استرجاع» على جهاز جديد.</string>
+  <string name="native_forgot_done_continue">متابعة</string>
 </resources>

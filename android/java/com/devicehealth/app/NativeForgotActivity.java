@@ -55,6 +55,8 @@ public class NativeForgotActivity extends Activity {
     private ProgressBar spinner;
 
     private boolean busy = false;
+    /* the form is gone and the confirmation is showing: what back means from here */
+    private boolean done = false;
     private boolean shown = false;
     private int textColor;
     private int subColor;
@@ -363,10 +365,10 @@ public class NativeForgotActivity extends Activity {
                         show(getString(R.string.native_login_err_store));
                         return;
                     }
-                    /* the session is stored, so the screen that opened this one can close too and
-                       the app carries on signed in, exactly as after a sign-in */
-                    setResult(RESULT_OK);
-                    finish();
+                    /* the session is stored, so this screen has done its job - but it says one more
+                       thing before it closes: the password is not the data. A person who resets and
+                       then opens an empty app would think the reset ate it. */
+                    showDone();
                 }
             });
             return;
@@ -382,6 +384,73 @@ public class NativeForgotActivity extends Activity {
         if ("too_many".equals(r.code)) { show(getString(R.string.native_forgot_err_too_many)); return; }
         if ("password_short".equals(r.code)) { show(getString(R.string.native_profile_password_short)); return; }
         show(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_forgot_err_mismatch));
+    }
+
+    /* the session is already stored: leaving this screen any way at all - the button or the system
+       back - has to report the same thing, or the sign-in behind it would sit there looking signed
+       out while a session exists */
+    private void leaveSignedIn() {
+        setResult(RESULT_OK);
+        finish();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (done) { leaveSignedIn(); return; }
+        super.onBackPressed();
+    }
+
+    /* The success side: one sentence, and the way on. Nothing here is a dialog, because a dialog is
+       dismissed without being read and this is the line that stops "the reset deleted everything". */
+    private void showDone() {
+        int bg = getColor(R.color.native_dash_bg);
+        int card = getColor(R.color.native_dash_card);
+        int cardLine = getColor(R.color.native_dash_card_line);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(bg);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPaddingRelative(dp(20), dp(28), dp(20), dp(28));
+        scroll.addView(page, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout cardBox = new LinearLayout(this);
+        cardBox.setOrientation(LinearLayout.VERTICAL);
+        cardBox.setPaddingRelative(dp(22), dp(22), dp(22), dp(18));
+        cardBox.setBackground(round(card, dp(22), dp(1), cardLine));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.topMargin = dp(22);
+        page.addView(cardBox, cardLp);
+
+        TextView done = new TextView(this);
+        done.setText(R.string.native_profile_password_changed);
+        done.setTextSize(18);
+        done.setTextColor(textColor);
+        cardBox.addView(done);
+
+        TextView restore = new TextView(this);
+        restore.setText(R.string.native_forgot_done_restore);
+        restore.setTextSize(14);
+        restore.setTextColor(subColor);
+        restore.setLineSpacing(dp(3), 1f);
+        cardBox.addView(restore, gap(10));
+
+        Button next = new Button(this);
+        next.setAllCaps(false);
+        next.setText(R.string.native_forgot_done_continue);
+        next.setTextSize(16);
+        next.setTextColor(onAccent);
+        next.setBackground(round(accent, dp(14), 0, 0));
+        next.setPaddingRelative(0, 0, 0, 0);
+        next.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { leaveSignedIn(); }
+        });
+        LinearLayout.LayoutParams nextLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        nextLp.topMargin = dp(22);
+        cardBox.addView(next, nextLp);
+
+        done = true;
+        setContentView(scroll);
     }
 
     private void mark(View row, boolean bad) {
