@@ -52,4 +52,5 @@ jobs:
             /tmp/shots/*.png
             /tmp/shots/*.txt
             /tmp/shots/*.xml
+            /tmp/shots/*.log
           if-no-files-found: warn
