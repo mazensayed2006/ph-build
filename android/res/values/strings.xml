@@ -341,4 +341,13 @@
   <string name="native_dash_link_short_unpaired">Not linked</string>
   <string name="native_dash_link_short_signed_out">Signed out</string>
   <string name="native_dash_link_short_unknown">Unknown</string>
+
+  <!-- OURS: taking the other side's key with their password, once. -->
+  <string name="native_dash_peer_key_row">The other phone key</string>
+  <string name="native_dash_peer_key_info">If the other phone holds the key, type its account password here once. Both phones then use the same key, and this phone\'s account keeps its own password.</string>
+  <string name="native_dash_peer_key_title">The other phone key</string>
+  <string name="native_dash_peer_key_password">Its account password</string>
+  <string name="native_dash_peer_key_empty">Type the password</string>
+  <string name="native_dash_peer_key_failed">That password did not open the key, or no key was left</string>
+  <string name="native_dash_peer_key_done">This phone now uses the same key</string>
 </resources>

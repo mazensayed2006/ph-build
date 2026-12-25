@@ -337,4 +337,12 @@
   <string name="native_dash_link_short_unpaired">مش مربوط</string>
   <string name="native_dash_link_short_signed_out">الجلسة خلصت</string>
   <string name="native_dash_link_short_unknown">ما عرفتش</string>
+
+  <string name="native_dash_peer_key_row">مفتاح التليفون التاني</string>
+  <string name="native_dash_peer_key_info">لو المفتاح عند التليفون التاني، اكتب كلمة سر حسابه هنا مرة واحدة. بعدها التليفونين بيستخدموا نفس المفتاح، وحسابك هنا بيفضل بكلمة سرّه.</string>
+  <string name="native_dash_peer_key_title">مفتاح التليفون التاني</string>
+  <string name="native_dash_peer_key_password">كلمة سر حسابه</string>
+  <string name="native_dash_peer_key_empty">اكتب كلمة السر</string>
+  <string name="native_dash_peer_key_failed">كلمة السر دي ما فتحتش المفتاح، أو مفيش مفتاح متساب</string>
+  <string name="native_dash_peer_key_done">التليفون ده بقى بيستخدم نفس المفتاح</string>
 </resources>

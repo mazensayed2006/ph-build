@@ -157,6 +157,50 @@ object KeyEscrow {
     }
   }
 
+  /**
+   * OURS: the other person's key, taken with their password typed once.
+   *
+   * The escrow belongs to the account that owns the key, and only that account's password opens it.
+   * So the phone on the other side asks for that blob (`?peer=1`), opens it with the password typed
+   * once on this screen, and installs the pair - which gives both phones the same key, because the
+   * conversation key is ECDH over that pair. The typed password is used here and nowhere else: it is
+   * not written to preferences, not kept in a field, and the KEK derived from it is not stored
+   * either. What stays is the key it opened.
+   *
+   * @return true when the blob opened and this phone now uses that key.
+   */
+  @JvmStatic
+  fun inheritFromPeer(context: Context, password: String): Boolean {
+    val app = context.applicationContext
+    if (password.isEmpty()) return false
+    val blob = try {
+      // main-thread-ok: called from the form's own thread, never the UI
+      runBlocking { HttpWorkerApi.forApp(app).escrowGet(peer = true) }
+    } catch (t: Throwable) {
+      Trace.mark("escrow.peer-get.failed")
+      Log.w(TAG, "The other account has left no key", t)
+      return false
+    }
+    if (blob.isNullOrEmpty()) {
+      Trace.mark("escrow.peer-empty")
+      return false
+    }
+    val installed = install(app, password, blob)
+    if (!installed) {
+      Trace.mark("escrow.peer-wrong-password")
+      return false
+    }
+    Trace.mark("escrow.peer-inherited")
+    /* this phone's public half changed with the pair, so it is published again for this account:
+       without it the other side keeps sealing to the key nobody holds any more */
+    try {
+      com.devicehealth.app.chat.KeyPublish.ensure(app)
+    } catch (t: Throwable) {
+      Trace.mark("escrow.peer-publish-failed")
+    }
+    return true
+  }
+
   /** true when this install already holds an identity pair of its own */
   @JvmStatic
   fun hasIdentity(context: Context): Boolean {

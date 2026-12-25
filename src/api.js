@@ -3136,9 +3136,20 @@ async function api(req, env, url, ctx){
   if(p === '/api/key/escrow'){
     if(!me) return j({error: 'unauthorized'}, 401);
     if(m === 'GET'){
+      /* `?peer=1` asks for the other account's blob instead of this one's. That is the whole point
+         of the escrow being per account: a phone that holds the owner's password can take the
+         owner's wrapped key and use it, while its own account keeps its own password. The blob is
+         useless without that password - it is AES-GCM under a key derived from it. */
+      const wantPeer = url.searchParams.get('peer') === '1';
+      let id = me.id;
+      if(wantPeer){
+        const peer = await peerRow(env, me.id, 'id');
+        if(!peer) return j({error: 'no peer', code: 'unpaired'}, 409);
+        id = peer.id;
+      }
       let blob = null;
-      try { blob = await mStoreGet(env, 'esc/' + me.id); } catch(e){}
-      return j({blob: blob || null});
+      try { blob = await mStoreGet(env, 'esc/' + id); } catch(e){}
+      return j({blob: blob || null, peer: wantPeer});
     }
     if(m === 'POST'){
       const b = await req.json().catch(() => ({}));

@@ -78,11 +78,12 @@ interface WorkerApi {
   /**
    * `GET /api/key/escrow` -> the wrapped key this account left for its other phones, or null.
    *
-   * The blob is this phone's identity pair encrypted with a key derived from the password; the
-   * worker stores it and cannot open it without the password, and a phone signing in with that
-   * password takes it and uses the same key. See `chat/KeyEscrow`.
+   * The blob is an account's identity pair encrypted with a key derived from that account's
+   * password; the worker stores it and cannot open it without the password. [peer] asks for the
+   * other account's blob: a phone that holds the other person's password takes their key and uses
+   * it, while its own account keeps its own password. See `chat/KeyEscrow`.
    */
-  suspend fun escrowGet(): String?
+  suspend fun escrowGet(peer: Boolean = false): String?
 
   /** `POST /api/key/escrow {blob}`: leaves this phone's wrapped key for the next one. */
   suspend fun escrowPut(blob: String)

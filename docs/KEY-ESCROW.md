@@ -37,3 +37,20 @@ Both accounts on one phone share one blob and therefore one pair, which is what 
   remains is secrecy against anyone without the password or the database.
 * The escrow blob is the whole secret: password + blob = the key. Treat a copy of the blob as
   sensitive as the password itself.
+
+## When the two accounts have different passwords
+
+The escrow belongs to the account that owns the key, and only that account's password opens it. So
+the other side takes it the other way round:
+
+```
+other phone   GET /api/key/escrow?peer=1        -> the owner's wrapped blob
+              the owner's password, typed once   -> KEK -> open -> install the pair
+              KeyPublish.ensure()                -> this account now publishes that pair's public half
+```
+
+Both phones then hold the same pair, so the conversation key (ECDH over it) is the same on both,
+while each account keeps its own login password. The typed password is used for that one call and
+nothing else: it is not written to preferences, not kept in a field, and the KEK derived from it is
+not stored either - what stays is the key it opened. The row is "The other phone key" on the account
+screen.

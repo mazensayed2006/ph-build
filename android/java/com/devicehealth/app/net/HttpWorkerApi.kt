@@ -210,8 +210,8 @@ class HttpWorkerApi(
     if (pub.isEmpty()) null else pub
   }
 
-  override suspend fun escrowGet(): String? = io {
-    val o = callJson("GET", "/api/key/escrow")
+  override suspend fun escrowGet(peer: Boolean): String? = io {
+    val o = callJson("GET", "/api/key/escrow" + if (peer) "?peer=1" else "")
     o.stringOrNull("blob")
   }
 
