@@ -396,7 +396,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
            which one it was */
         val why = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
         try {
-          api.diagClient("pair", why, org.json.JSONObject().put("paired", paired))
+          // main-thread-ok: inside the thread this function started, never the UI
+          kotlinx.coroutines.runBlocking {
+            api.diagClient("pair", why, org.json.JSONObject().put("paired", paired))
+          }
         } catch (e: Throwable) {
           /* best effort */
         }
@@ -410,7 +413,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       /* one row in the worker's diag table: a failure that stops a send never reaches the upload
          path, so without this the only trace of it is a sentence on his screen */
       try {
-        api.diagClient("pair", state, org.json.JSONObject().put("paired", paired))
+        // main-thread-ok: inside the thread this function started, never the UI
+        kotlinx.coroutines.runBlocking {
+          api.diagClient("pair", state, org.json.JSONObject().put("paired", paired))
+        }
       } catch (t: Throwable) {
         /* best effort */
       }
