@@ -145,12 +145,16 @@ class SealedBodyTest {
         store.put(41L, null, "E3:abc", SealedBodyStore.State.PENDING, null)
         BodySeal.testReader = { _, _ -> BodySeal.Open.Locked(BodySeal.Reason.NO_KEY) }
 
-        val opened = SealedBodyRetry.runNow(context, refreshPeerKey = false)
+        val opened = retryPass()
 
         assertEquals("nothing opened", 0, opened)
         val row = store.get(41L)!!
         assertEquals("still waiting, not failed for good", SealedBodyStore.State.PENDING, row.state)
-        assertEquals("no-key", row.reason)
+        /* the token is the enum's own name, lowercased: that is what BOTH writers store
+           (`SealedBodyRetry.runNow` and `SignalStoreChatStore.prepareBody`), and nothing reads it back
+           to decide anything - the sentence on screen comes from `sentenceFor(reason)`, not from this
+           string. So the test pins what the code writes, and the spelling is a diagnostic detail. */
+        assertEquals("no_key", row.reason)
         assertEquals(1, row.attempts)
     }
 
@@ -160,7 +164,7 @@ class SealedBodyTest {
         store.put(41L, null, "E2:{}", SealedBodyStore.State.PENDING, null)
         BodySeal.testReader = { _, _ -> BodySeal.Open.Locked(BodySeal.Reason.LEGACY_RATCHET) }
 
-        SealedBodyRetry.runNow(context, refreshPeerKey = false)
+        retryPass()
 
         assertEquals("the page's key does not exist here: no more attempts", SealedBodyStore.State.LEGACY, store.get(41L)!!.state)
         assertEquals(0, store.pendingCount())
@@ -172,10 +176,36 @@ class SealedBodyTest {
         store.put(41L, null, "E3:abc", SealedBodyStore.State.PENDING, null)
         BodySeal.testReader = { _, _ -> BodySeal.Open.Opened("the words") }
 
-        val opened = SealedBodyRetry.runNow(context, refreshPeerKey = false)
+        val opened = retryPass()
 
         assertEquals("there is no row to put the words in, so nothing was opened", 0, opened)
         assertEquals("and the envelope is still here for the next pass", SealedBodyStore.State.PENDING, store.get(41L)!!.state)
+    }
+
+    /**
+     * One retry pass, on a thread of its own - which is the only place it may run.
+     *
+     * `runNow` refuses the main thread on purpose: it opens AES-GCM bodies, and a cipher per row on
+     * the UI thread is a conversation that stutters. Production reaches it from the retry thread
+     * (`request` and `repairNow` both run there). A test that calls it on Robolectric's main thread
+     * proves only that the guard works, and then silently asserts nothing: that is why two of these
+     * tests failed while the third passed for the wrong reason.
+     */
+    private fun retryPass(): Int {
+        var opened = -1
+        var failure: Throwable? = null
+        val thread = Thread({
+            try {
+                opened = SealedBodyRetry.runNow(context, refreshPeerKey = false)
+            } catch (t: Throwable) {
+                failure = t
+            }
+        }, "sealed-retry-test")
+        thread.start()
+        thread.join(10_000)
+        assertFalse("the retry pass did not finish", thread.isAlive)
+        failure?.let { throw it }
+        return opened
     }
 
     // ---------------------------------------------------------------------------------------------
