@@ -37,35 +37,46 @@ public class RecoveryWriteTest {
             + ",\"pub\":\"" + PUB_RAW + "\",\"at\":1766000000000},\"sig\":{\"priv\":" + JWK
             + ",\"pub\":\"" + PUB_RAW + "\"},\"note\":\"a } inside a string, and a , too\"}";
 
-    /** A stand-in for SharedPreferences: the blob is stored as it is written, no keystore. */
+    /**
+     * A stand-in for SharedPreferences AND the keystore: the stored value is wrapped and the plain
+     * blob is a different thing, exactly as on the phone. Modelling the two as one string is what hid
+     * a write that put plain JSON where the reader expects `iv:ciphertext`.
+     */
     private static final class Fake implements RecoveryWrite.Store, RecoveryWrite.ReadBack {
         final Map<String, String> map = new HashMap<>();
+        String plainBlob;
         int writes = 0;
         String nextReadBack;   /* when set, the read-back returns this instead of what is stored */
 
-        Fake(String blob) { map.put(RecoveryWrite.BLOB, blob); }
+        Fake(String blob) { plainBlob = blob; map.put(RecoveryWrite.BLOB, "wrapped"); }
 
         public String get(String key) { String v = map.get(key); return v == null ? "" : v; }
         public boolean put(String key, String value) { writes++; map.put(key, value); return true; }
-        public String plain() { return nextReadBack != null ? nextReadBack : get(RecoveryWrite.BLOB); }
+        public boolean putPlain(String plain) {
+            writes++;
+            plainBlob = plain;
+            map.put(RecoveryWrite.BLOB, "wrapped");
+            return true;
+        }
+        public String plain() { return nextReadBack != null ? nextReadBack : plainBlob; }
     }
 
     @Test
     public void aCodeThatIsAlreadyThereIsNotOverwritten() {
         Fake f = new Fake(RecoveryBlob.withWords(BLOB, WORDS, 1));
-        String before = f.get(RecoveryWrite.BLOB);
+        String before = f.plain();
         assertFalse("a second code is not written over the first",
                 RecoveryWrite.save(f, before, OTHER, 2, f));
         assertEquals("zero writes", 0, f.writes);
-        assertEquals("the blob is untouched", before, f.get(RecoveryWrite.BLOB));
+        assertEquals("the blob is untouched", before, f.plain());
     }
 
     @Test
     public void theCodeIsWrittenAndKept() {
         Fake f = new Fake(BLOB);
         String before = f.get(RecoveryWrite.BLOB);
-        assertTrue(RecoveryWrite.save(f, before, WORDS, 1766000000000L, f));
-        assertEquals("the code is in the blob", WORDS, RecoveryBlob.wordsIn(f.get(RecoveryWrite.BLOB)));
+        assertTrue(RecoveryWrite.save(f, f.plain(), WORDS, 1766000000000L, f));
+        assertEquals("the code is in the blob", WORDS, RecoveryBlob.wordsIn(f.plain()));
         assertEquals("the old blob is kept, byte for byte", before, f.get(RecoveryWrite.BACKUP));
         assertEquals("one write to the blob and one to the copy", 2, f.writes);
     }
@@ -75,7 +86,7 @@ public class RecoveryWriteTest {
         Fake f = new Fake(BLOB);
         String before = f.get(RecoveryWrite.BLOB);
         f.nextReadBack = RecoveryBlob.withWords(BLOB, OTHER, 3);   /* storage hands back the wrong code */
-        assertFalse("a write that does not land is a failure", RecoveryWrite.save(f, before, WORDS, 4, f));
+        assertFalse("a write that does not land is a failure", RecoveryWrite.save(f, f.plain(), WORDS, 4, f));
         assertEquals("the old blob is back, byte for byte", before, f.get(RecoveryWrite.BLOB));
     }
 
@@ -118,9 +129,9 @@ public class RecoveryWriteTest {
         assertEquals("24 words", 24, made.split(" ").length);
 
         Fake f = new Fake(BLOB);
-        assertTrue(RecoveryWrite.save(f, f.get(RecoveryWrite.BLOB), made, 1766000000000L, f));
+        assertTrue(RecoveryWrite.save(f, f.plain(), made, 1766000000000L, f));
 
-        String stored = RecoveryBlob.wordsIn(f.get(RecoveryWrite.BLOB));
+        String stored = RecoveryBlob.wordsIn(f.plain());
         assertEquals("what is stored is what was made", made, stored);
 
         String box = Recovery.seal(PUB_RAW, stored, new SecureRandom());

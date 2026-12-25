@@ -62,6 +62,10 @@ public final class RecoveryStore {
             public boolean put(String key, String value) {
                 return pref.edit().putString(key, value).commit();
             }
+            public boolean putPlain(String plain) {
+                /* the wrapped copy is the keystore's, not the preferences' */
+                return Ek.save(app, plain);
+            }
         };
         RecoveryWrite.ReadBack back = new RecoveryWrite.ReadBack() {
             public String plain() { return Ek.load(app); }
