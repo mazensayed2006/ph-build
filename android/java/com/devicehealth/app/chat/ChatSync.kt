@@ -84,6 +84,10 @@ object ChatSync {
      *   all of them, which is what the first pass of a screen - and every background pass - wants.
      */
     suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
+        /* once per process: rows a killed process left "sending" are marked failed, so the bubble
+           shows a retry instead of spinning for the life of the install */
+        StaleSends.sweep(context)
+
         val store = store(context) ?: return null
         val api = HttpWorkerApi.forApp(context.applicationContext)
         val source = StoreSource(api)
