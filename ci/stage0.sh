@@ -123,6 +123,23 @@ pin_clear() { # username, password
     | jq -c . 2>/dev/null || { echo "pin_clear: the call failed for $U"; return 1; }
 }
 
+# THIS PHONE'S OWN PUBLIC HALF, read the way the other phone reads it: sign in as the PEER over HTTP and
+# ask GET /api/keys, which answers the peer's key - this account's published point. That is the value
+# #13 is about, and it is NOT the same thing as the safety number on the profile screen:
+# NativePeerProfileActivity.deriveSafetyNumber is SHA-256(peerId + ":" + username), so identical sixty
+# digits only prove the link still names the same peer. This proves the key itself did not change.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+published_key() { # peer_username, peer_password
+  local tok
+  export U="$1" P="$2"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  [ -z "$tok" ] && { echo ""; return 0; }
+  curl -fsS "$BASE/api/keys" -H "Authorization: Bearer $tok" 2>/dev/null | jq -r '.pub // empty'
+}
+
 prep() { # serial
   local s=$1
   adb -s "$s" root >/dev/null 2>&1 || true
@@ -269,6 +286,8 @@ to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || fail "B did not reach its chat"
 echo "##### A: sign in, open the peer screen, read the safety number"
 to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || fail "A did not reach its chat"
 BEFORE=""
+KEY_BEFORE=$(published_key "$PH_CI_USER_2" "$PH_CI_PASS_2")
+say "this phone's published key before sign-out: ${KEY_BEFORE:-<could not read it>}"
 if open_screen $A NativePeerProfileActivity "Safety number" a-peer1; then
   shot $A a-peer-before
   BEFORE=$(safety $A a-peer1)
@@ -303,6 +322,8 @@ to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a2 || fail "A did not reach its chat agai
 
 echo "##### A: the safety number after"
 AFTER=""
+KEY_AFTER=$(published_key "$PH_CI_USER_2" "$PH_CI_PASS_2")
+say "this phone's published key after sign-in: ${KEY_AFTER:-<could not read it>}"
 if open_screen $A NativePeerProfileActivity "Safety number" a-peer2; then
   shot $A a-peer-after
   AFTER=$(safety $A a-peer2)
@@ -311,12 +332,18 @@ else
   fail "the peer screen did not open after the sign-in"
 fi
 
-if [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ]; then
-  say "PASS stage 0: the identity survived the sign-out (same sixty digits)"
+# THE KEY IS THE ASSERTION. The sixty digits are corroboration; they cannot see this phone's key at
+# all, and a stage 0 that passed on them alone could not fail for the right reason.
+if [ -z "$KEY_BEFORE" ] || [ -z "$KEY_AFTER" ]; then
+  fail "stage 0 NOT PROVEN: could not read this phone's published key on one side of the sign-out"
+elif [ "$KEY_BEFORE" != "$KEY_AFTER" ]; then
+  fail "stage 0 FAILED: the published key changed across the sign-out (${KEY_BEFORE:0:12}... -> ${KEY_AFTER:0:12}...)"
+elif [ -n "$BEFORE" ] && [ "$BEFORE" = "$AFTER" ]; then
+  say "PASS stage 0: the identity survived the sign-out - the published key is identical (${KEY_BEFORE:0:12}...) and the sixty digits match"
 elif [ -n "$BEFORE" ] && [ -n "$AFTER" ]; then
-  fail "stage 0 FAILED: the safety number changed across the sign-out ($BEFORE -> $AFTER)"
+  fail "stage 0 FAILED: the published key survived but the safety number changed - the link names a different peer"
 else
-  fail "stage 0 NOT PROVEN: could not read the safety number on both sides of the sign-out"
+  fail "stage 0 NOT PROVEN: the key survived but the safety number could not be read on both sides"
 fi
 
 echo "##### what each side is showing, for the artifact"
