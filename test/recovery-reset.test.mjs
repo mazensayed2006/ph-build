@@ -1,17 +1,20 @@
-/* test/recovery-reset.test.mjs - the two paths a signed-out account has, and the one a signed-in
-   account has to end other devices.
+/* test/recovery-reset.test.mjs - the signed-out reset, and the other-devices sign-out.
 
    What this suite is for:
 
-     1. /v1/recovery/verify takes the one-way value the 24 words leave, and only from the account
-        that owns the row.
-     2. /v1/recovery/password replaces the password with the words as the only proof: no session,
-        no old password, no envelope opened. Wrong words, an unknown name and a missing verifier
-        all answer the same thing; the attempt is counted.
-     3. The reset leaves the key material alone: the envelope in KV is byte for byte what it was.
+     1. PUT /v1/recovery/verify takes the proof with the account's session and writes it under the
+        account's own slot. No session, no row.
+     2. POST /v1/recovery/password replaces the password with the words as the only proof: no
+        session, no old password, no envelope opened. Wrong words, an unknown name and an account
+        with no proof on file all answer the same thing; the attempt is counted.
+     3. The reset leaves the key material alone: the envelope, the history and the proof in KV are
+        byte for byte what they were, and the proof is not spent by a reset.
      4. The reset ends every other session and hands this phone a token that works.
-     5. /api/sessions/revoke-others ends every session but the caller's, and the caller's new token
-        works while the old one does not.
+     5. POST /api/sessions/revoke-others ends every session but the caller's, and the caller's new
+        token works while the old one does not.
+
+   The slot is the account's own (`rec/ver/u<id>`), which is why this suite needs no bridge rows:
+   the account is an app account, and its session is the only thing that names it.
 
    It runs against the built bundle (node build.mjs first), the way the other suites do. */
 import { makeEnv, call } from './harness.mjs';
@@ -23,65 +26,37 @@ let pass = 0, fail = 0;
 const check = (n, ok, d) => { if (ok) { pass++; console.log('ok   ', n); } else { fail++; console.log('FAIL ', n, JSON.stringify(d === undefined ? '' : d).slice(0, 500)); } };
 
 const h = makeEnv();
-/* one database: bridgeDb falls back to db() with no Turso configured, so the bridge rows this
-   suite needs live beside users and sessions, exactly as they do on a standby */
-h.sql.exec("CREATE TABLE bridge_accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, e164 TEXT UNIQUE NOT NULL, aci TEXT UNIQUE NOT NULL, pni TEXT UNIQUE NOT NULL, password TEXT NOT NULL, created_at INTEGER NOT NULL)");
-
-const E164 = '+201005613464';
-const ACI = 'aci-reset-0001';
-const BASIC = 'Basic ' + Buffer.from(ACI + ':' + 'service-password-1').toString('base64');
 
 /* ---------- an account, made the way the app makes one ---------- */
 let r = await call(worker, h, '/api/register', { body: { username: 'mazen', password: 'old-password-1' } });
 check('register answers a session', r.status === 200 && !!r.data.token, r.data);
 const userId = r.data.user.id;
+const slot = 'u' + userId;
 const firstToken = r.data.token;
-
-h.sql.prepare('INSERT INTO bridge_accounts (id, e164, aci, pni, password, created_at) VALUES (1,?,?,?,?,1)')
-  .run(E164, ACI, 'pni-reset-0001', 'service-password-1');
-h.sql.prepare("INSERT INTO bridge_links (user_id, account_id, device_id, state, created_at, created_via) VALUES (?,1,1,'active',1,'app-bearer')")
-  .run(userId);
 
 /* a second session, as a second phone would have */
 r = await call(worker, h, '/api/login', { body: { username: 'mazen', password: 'old-password-1' } });
 check('a second device signs in', r.status === 200 && !!r.data.token, r.data);
 const otherToken = r.data.token;
 
-/* ---------- 1. the verifier ---------- */
+/* ---------- 1. the proof ---------- */
 const PROOF = 'A'.repeat(43);          /* 32 bytes base64url, the shape the phone derives */
 
-r = await call(worker, h, '/v1/recovery/verify', {
-  method: 'PUT', body: { e164: E164, aci: ACI, proof: PROOF }
-});
-check('the verifier is refused with no Basic auth', r.status === 401, r.data);
+r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', body: { proof: PROOF } });
+check('the proof is refused with no session', r.status === 401, r.data);
 
-r = await call(worker, h, '/v1/recovery/verify', {
-  method: 'PUT', headers: { authorization: BASIC },
-  body: { e164: '+201000000000', aci: ACI, proof: PROOF }
-});
-check('a verifier for another number is refused', r.status === 403, r.data);
-
-r = await call(worker, h, '/v1/recovery/verify', {
-  method: 'PUT', headers: { authorization: BASIC },
-  body: { e164: E164, aci: ACI, proof: 'short' }
-});
+r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', token: firstToken, body: { proof: 'short' } });
 check('a proof of the wrong shape is refused', r.status === 400, r.data);
 
-r = await call(worker, h, '/v1/recovery/verify', {
-  method: 'PUT', headers: { authorization: BASIC },
-  body: { e164: E164, aci: ACI, proof: PROOF }
-});
-check('the verifier is stored for the account that owns the row', r.status === 200 && r.data.stored === true, r.data);
-const storedVerifier = JSON.parse(await h.env.MEDIA.get('rec/verify/' + E164));
-check('and what is stored is not the proof itself', storedVerifier.h && storedVerifier.h !== PROOF && storedVerifier.h.length === 64, storedVerifier);
+r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', token: firstToken, body: { proof: PROOF } });
+check('the proof is stored under the account the session names', r.status === 200 && r.data.stored === true, r.data);
+check('and it is that account\'s own slot', (await h.env.MEDIA.get('rec/ver/' + slot)) === PROOF, null);
 
-/* an envelope, so the reset can be shown not to touch it */
-r = await call(worker, h, '/v1/recovery/envelope', {
-  method: 'PUT', headers: { authorization: BASIC },
-  body: { e164: E164, aci: ACI, purpose: 1, suite: 1, envelope: 'c2VhbGVkLWJ5LXRlY29kZQ' }
-});
-check('an envelope is on file before the reset', r.status === 200, r.data);
-const envelopeBefore = await h.env.MEDIA.get('rec/env/' + E164 + '/1');
+/* key material and a history snapshot, so the reset can be shown not to touch them */
+await h.env.MEDIA.put('rec/env/' + slot + '/1', JSON.stringify({ e164: slot, purpose: 1, items: { 1: { envelope: 'c2VhbGVk', expiresAt: 0, updatedAt: 1 } } }));
+await h.env.MEDIA.put('rec/hist/' + slot, JSON.stringify({ items: [{ seq: 3, blob: 'aGlzdG9yeQ' }] }));
+const envelopeBefore = await h.env.MEDIA.get('rec/env/' + slot + '/1');
+const historyBefore = await h.env.MEDIA.get('rec/hist/' + slot);
 
 /* ---------- 2. the reset ---------- */
 r = await call(worker, h, '/v1/recovery/password', {
@@ -110,11 +85,12 @@ r = await call(worker, h, '/v1/recovery/password', {
 check('the right words set the new password', r.status === 200 && !!r.data.token, r.data);
 const resetToken = r.data.token;
 
-/* ---------- 3. nothing the key is sealed with moved ---------- */
+/* ---------- 3. nothing the key is sealed with moved, and the proof is not spent ---------- */
 check('the envelope is byte for byte what it was',
-  (await h.env.MEDIA.get('rec/env/' + E164 + '/1')) === envelopeBefore, null);
-check('the verifier is unchanged too',
-  JSON.parse(await h.env.MEDIA.get('rec/verify/' + E164)).h === storedVerifier.h, null);
+  (await h.env.MEDIA.get('rec/env/' + slot + '/1')) === envelopeBefore, null);
+check('the history is untouched', (await h.env.MEDIA.get('rec/hist/' + slot)) === historyBefore, null);
+check('and the proof is still there for the next reset',
+  (await h.env.MEDIA.get('rec/ver/' + slot)) === PROOF, null);
 
 /* ---------- 4. who can sign in afterwards ---------- */
 r = await call(worker, h, '/api/login', { body: { username: 'mazen', password: 'old-password-1' } });
@@ -132,8 +108,8 @@ check('the session from before the reset is over', r.status === 401, r.data);
 r = await call(worker, h, '/api/me', { token: otherToken });
 check('and so is the other device', r.status === 401, r.data);
 
-/* the proof is spent by being wrong, not by being right: a second reset with the same words works,
-   which is what a person who mistyped the new password twice needs */
+/* the proof is not spent by being right either: a second reset with the same words works, which is
+   what a person who mistyped the new password twice needs */
 r = await call(worker, h, '/v1/recovery/password', {
   body: { username: 'mazen', proof: PROOF, next: 'third-password-1' }
 });

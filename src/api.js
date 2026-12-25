@@ -3891,7 +3891,6 @@ const REC_RESET_IP_PER_HOUR = 20;      /* and per address, so one number cannot 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
-function recVerifyKey(e164){ return 'rec/verify/' + e164; }
 
 /* OURS: whose row this is.
  *
@@ -4029,21 +4028,6 @@ async function recReadDoc(env, e164, purpose){
   } catch(e){ return null; }
 }
 
-/* ---------- the reset proof ----------
- * A forgotten password is replaced on a phone that has no session and no old password, so the only
- * thing it can prove is the 24 words. The words themselves never come here: the phone derives a
- * 32-byte value from them (RecoveryVerifier on the device, HKDF over the same PBKDF2 the envelope
- * uses) and this keeps a SHA-256 of that value under its own label.
- *
- * What that gives, and what it does not:
- *   - a copy of KV is not a set of reset keys: the stored value is one-way, so nobody can forge a
- *     proof from it, and it is derived from the code with its own label, so it opens no envelope;
- *   - the reset proof is not the key and cannot open a single message; it only says "this person
- *     holds the code", which is exactly what replacing a sign-in password needs;
- *   - the label is what stops the same bytes being useful anywhere else.
- */
-async function recVerifierHash(proof){ return sha256hex('ph-reset/v1|' + String(proof)); }
-
 /* a counter in KV, per hour. Unlike qTry it holds across isolates, which is the point on a route
    that changes a password. KV has no atomic increment, so two simultaneous attempts can both slip
    through; this is a speed bump on a 256-bit guess, not a lock. */
@@ -4099,40 +4083,20 @@ async function recoveryApi(req, env, url){
     return j({stored: true});
   }
 
-  /* PUT /v1/recovery/verify - the phone leaves the one-way value that proves the 24 words later.
-
-     Same auth and the same ownership checks as the envelope PUT: the account acting on its own
-     row. It writes no envelope and touches no key material, so re-sending it (every sign-in does)
-     can never invalidate anything a restore reads. */
-  if(p === '/v1/recovery/verify' && m === 'PUT'){
-    const acc = await recBasicAccount(req, env);
-    if(!acc) return j({error: 'unauthorized'}, 401);
-
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
-
-    const e164 = String(b.e164 || '').trim();
-    const aci = String(b.aci || '').trim();
-    const proof = String(b.proof || '').trim();
-
-    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
-    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
-    /* 32 bytes, base64url without padding: the shape the phone derives and nothing else */
-    if(!/^[A-Za-z0-9_-]{43}$/.test(proof)) return j({error: 'bad proof'}, 400);
-
-    await env.MEDIA.put(recVerifyKey(e164), JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
-    return j({stored: true});
-  }
-
   /* POST /v1/recovery/password - the signed-out "forgot password" path.
 
-     No session and no old password, so the proof is the 24 words, through the value the same
-     phone left at /v1/recovery/verify. Nothing here opens an envelope, and nothing here can:
-     the bytes on this worker stay sealed under the code.
+     No session and no old password, so the proof is the 24 words, through the value the phone left
+     at PUT /v1/recovery/verify. Nothing here opens an envelope and nothing here can: the bytes on
+     this worker stay sealed under the code.
 
-     What it deliberately does not touch: the envelope, the history, and every field the key is
-     sealed with. A password is a sign-in credential now; the key travels in the code.
+     The slot is the account's own (`rec/ver/<appSlot>`, the same one that route writes), derived
+     from the row the username resolves to - never from anything in the body, so a caller cannot
+     name another account's proof.
+
+     What it deliberately does not touch: the envelope, the history, the verifier itself, and every
+     field the key is sealed with. A password is a sign-in credential now; the key travels in the
+     code. The proof is not spent by a reset either: it is the same 24 words that will still be the
+     only way in tomorrow.
 
      Answers a session token, because the phone that just reset is signed in. Every token issued
      before this moment stops working, so a reset also ends whoever else was in the account. */
@@ -4167,21 +4131,14 @@ async function recoveryApi(req, env, url){
       if(alt) row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE id = ?').bind(alt).first();
     }
 
-    /* the verifier is per number, and the number comes from the account's link, never from the
-       body: a caller cannot name a row it is not linked to */
-    let stored = null;
+    let stored = '';
     if(row){
-      const hit = await bridgeActiveLinkForUser(env, row.id);
-      const e164 = (hit && hit.ok && hit.row) ? String(hit.row.e164 || '') : '';
-      if(e164){
-        try { const raw = await env.MEDIA.get(recVerifyKey(e164)); if(raw) stored = JSON.parse(raw); } catch(e){ stored = null; }
-      }
+      try { stored = String(await env.MEDIA.get('rec/ver/' + recAppSlot(row.id)) || ''); } catch(e){ stored = ''; }
     }
 
-    /* the hash is computed whatever happened above, so an unknown name costs the same as a wrong
-       proof, and the compare is the same constant-time call either way */
-    const candidate = await recVerifierHash(proof);
-    const ok = !!(stored && stored.h) && eq(candidate, String(stored.h));
+    /* the compare runs whether or not there is a row to compare with, and it does not stop at the
+       first wrong byte: an unknown name costs what a wrong proof costs */
+    const ok = !!stored && recSameText(proof, stored);
     if(!ok) return refuse();
 
     const salt = rndHex(16);

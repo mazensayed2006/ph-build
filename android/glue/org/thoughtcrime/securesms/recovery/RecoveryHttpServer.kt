@@ -91,16 +91,15 @@ class RecoveryHttpServer(
 
   /**
    * OURS: the one-way value the 24 words leave, so a forgotten password can be replaced on a phone
-   * with no session. Basic auth, the same as the envelope PUT, and a route of its own: it touches no
-   * envelope and no key material, so sending it again is always safe.
+   * with no session.
+   *
+   * Bearer, not Basic: the worker resolves the account from the session and writes the proof under
+   * that account's own slot (`rec/ver/<slot>`), which is the slot the reset reads. A body that
+   * named a number or an aci would be a body that could name someone else's row.
    */
-  override fun putVerifier(e164: String, aci: String, proof: String) {
-    val body = Json.obj(
-      "e164" to Json.str(e164),
-      "aci" to Json.str(aci),
-      "proof" to Json.str(proof)
-    )
-    call("PUT", "/v1/recovery/verify", body, bearer = false)
+  override fun putVerifier(proof: String) {
+    val body = Json.obj("proof" to Json.str(proof))
+    call("PUT", "/v1/recovery/verify", body, bearer = true)
   }
 
   override fun putHistory(aci: String, seq: Long, blob: ByteArray) {

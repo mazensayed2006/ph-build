@@ -78,7 +78,7 @@ object RecoveryInstaller {
    */
   private fun enrollVerifier(material: RecoveryMaterial, server: RecoveryServer, paperCode: String): Boolean {
     return try {
-      server.putVerifier(material.e164, material.aci, RecoveryVerifier.of(paperCode))
+      server.putVerifier(RecoveryVerifier.of(paperCode))
       true
     } catch (t: Throwable) {
       /* a wrong-length code, or a worker that would not take it: the reset path is what is missing,
