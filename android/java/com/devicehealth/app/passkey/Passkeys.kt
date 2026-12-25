@@ -1,0 +1,370 @@
+/* OURS: the two ceremonies, from the button to the answer.
+
+   A registration is four steps and a sign-in is four steps, and every one of them can end in a
+   different thing a person has to be told (bridge/PASSKEY-API.md): the options route refuses, the
+   provider's sheet is dismissed, the device has no provider, the provider refuses the origin, the
+   verify route refuses the answer. This file runs the steps in order, turns each of those into one
+   PasskeyFailure, and hands the result back on the main thread. Nothing here builds a view or picks
+   a word: the screen does both.
+
+   No account is chosen here and none is passed. The parameters come from the server, which minted
+   them for the session that asked, and the provider shows the device's own accounts so the person
+   picks one. `user.id` is the handle the server issued, never something this client invents.
+
+   The PRF extension is not part of this version. When it is, it is one more key in the create and get
+   options and one more field in the answer, and it belongs here rather than in the protocol file. */
+package com.devicehealth.app.passkey
+
+import android.app.Activity
+import android.util.Log
+import com.devicehealth.app.Trace
+import androidx.credentials.CreatePublicKeyCredentialRequest
+import androidx.credentials.CreatePublicKeyCredentialResponse
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetPublicKeyCredentialOption
+import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.CreateCredentialCancellationException
+import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.CreateCredentialNoCreateOptionException
+import androidx.credentials.exceptions.CreateCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
+import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.thoughtcrime.securesms.BuildConfig
+import java.io.IOException
+
+object Passkeys {
+
+  private const val TAG = "Passkeys"
+
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+  /** Whether the screens should offer a passkey at all. */
+  @JvmStatic
+  fun isSupported(activity: Activity): Boolean = PasskeySupport.isSupported(activity)
+
+  /**
+   * Adds a passkey to the account [token] belongs to.
+   *
+   * The token is passed in rather than read from a store: the account screen already holds the
+   * page's own session, and a second copy of it is a second session waiting to drift.
+   */
+  @JvmStatic
+  fun register(activity: Activity, token: String?, callback: PasskeyCallback) {
+    scope.launch {
+      callback.onResult(runRegister(activity, token))
+    }
+  }
+
+  /** Signs in with any passkey this device holds for the relying party, and returns the session. */
+  @JvmStatic
+  fun signIn(activity: Activity, callback: PasskeyCallback) {
+    scope.launch {
+      callback.onResult(runSignIn(activity))
+    }
+  }
+
+  /**
+   * Whether the account [token] belongs to already holds a passkey.
+   *
+   * The row asks this on open. A device that cannot run a ceremony answers `supported = false` and
+   * the row says so instead of vanishing, and a call that fails leaves `registered` false rather
+   * than putting an error on a screen nobody asked a question of.
+   */
+  @JvmStatic
+  fun status(activity: Activity, token: String?, callback: PasskeyStateCallback) {
+    val supported = PasskeySupport.isSupported(activity)
+    scope.launch {
+      var registered = false
+      var known = supported && !token.isNullOrBlank()
+      if (known) {
+        try {
+          registered = withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).status(token) }
+        } catch (e: PasskeyRefusal) {
+          Trace.fail("passkey.status", e)
+          known = false
+        } catch (e: PasskeyFormatException) {
+          Trace.fail("passkey.status.malformed", e)
+          known = false
+        } catch (e: IOException) {
+          Trace.fail("passkey.status.io", e)
+          known = false
+        } catch (e: Throwable) {
+          Trace.fail("passkey.status.crash", e)
+          known = false
+        }
+      }
+      callback.onState(PasskeyState.of(registered, supported, known))
+    }
+  }
+
+  /**
+   * The passkeys this account holds, for the sheet that can remove one.
+   *
+   * Off the main thread, and every failure named the way a ceremony's is: the sheet has to be able
+   * to say why it is empty instead of showing an empty list as if the account had none.
+   */
+  @JvmStatic
+  fun list(activity: Activity, token: String?, callback: PasskeyListCallback) {
+    val supported = PasskeySupport.isSupported(activity)
+    scope.launch {
+      if (!supported) {
+        callback.onList(null, PasskeyFailure.UNSUPPORTED, null)
+        return@launch
+      }
+      try {
+        val body = withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).list(token) }
+        callback.onList(PasskeyProtocol.credentialsFrom(body), null, null)
+      } catch (e: PasskeyRefusal) {
+        Trace.fail("passkey.list." + e.failure.name.lowercase(java.util.Locale.US), e)
+        callback.onList(null, e.failure, e.message)
+      } catch (e: PasskeyFormatException) {
+        Trace.fail("passkey.list.malformed", e)
+        callback.onList(null, PasskeyFailure.MALFORMED, e.message)
+      } catch (e: IOException) {
+        Trace.fail("passkey.list.io", e)
+        callback.onList(null, PasskeyFailure.NETWORK, e.message)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        Trace.fail("passkey.list.crash", e)
+        callback.onList(null, PasskeyFailure.CEREMONY_FAILED, describe(e))
+      }
+    }
+  }
+
+  /** Removes one of this account's own passkeys. The session is the authority; the id is a handle. */
+  @JvmStatic
+  fun remove(activity: Activity, token: String?, credentialId: String, callback: PasskeyRemoveCallback) {
+    if (token.isNullOrBlank()) {
+      callback.onRemoved(false, 0, PasskeyFailure.NO_SESSION, null)
+      return
+    }
+    if (credentialId.isBlank()) {
+      callback.onRemoved(false, 0, PasskeyFailure.BAD_REQUEST, null)
+      return
+    }
+    scope.launch {
+      try {
+        val remaining = withContext(Dispatchers.IO) {
+          PasskeyApi(BuildConfig.BRIDGE_URL).remove(token, credentialId)
+        }
+        Trace.mark("passkey.removed+" + remaining)
+        callback.onRemoved(true, remaining, null, null)
+      } catch (e: PasskeyRefusal) {
+        Trace.fail("passkey.remove." + e.failure.name.lowercase(java.util.Locale.US), e)
+        callback.onRemoved(false, 0, e.failure, e.message)
+      } catch (e: PasskeyFormatException) {
+        Trace.fail("passkey.remove.malformed", e)
+        callback.onRemoved(false, 0, PasskeyFailure.MALFORMED, e.message)
+      } catch (e: IOException) {
+        Trace.fail("passkey.remove.io", e)
+        callback.onRemoved(false, 0, PasskeyFailure.NETWORK, e.message)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        Trace.fail("passkey.remove.crash", e)
+        callback.onRemoved(false, 0, PasskeyFailure.CEREMONY_FAILED, describe(e))
+      }
+    }
+  }
+
+  private suspend fun runRegister(activity: Activity, token: String?): PasskeyOutcome {
+    if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+    if (token.isNullOrBlank()) return PasskeyOutcome.failed(PasskeyFailure.NO_SESSION)
+
+    Trace.mark("passkey.register")
+    return try {
+      val api = PasskeyApi(BuildConfig.BRIDGE_URL)
+      val options = withContext(Dispatchers.IO) { api.registerOptions(token) }
+      Trace.mark("passkey.options")
+      val answer = create(activity, options)
+      val body = PasskeyProtocol.registerVerifyBody(options.challengeId, answer)
+      Trace.mark("passkey.verify")
+      withContext(Dispatchers.IO) { api.registerVerify(body) }
+      Trace.mark("passkey.registered")
+      PasskeyOutcome.success(null)
+    } catch (e: PasskeyRefusal) {
+      Trace.fail("passkey.register." + e.failure.name.lowercase(java.util.Locale.US), e)
+      outcome(e)
+    } catch (e: PasskeyFormatException) {
+      Log.w(TAG, "The registration answer was not what the contract describes.", e)
+      Trace.fail("passkey.register.malformed", e)
+      PasskeyOutcome.failed(PasskeyFailure.MALFORMED, null, e.message)
+    } catch (e: IOException) {
+      Trace.fail("passkey.register.io", e)
+      PasskeyOutcome.failed(PasskeyFailure.NETWORK, null, e.message)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
+    } catch (e: Throwable) {
+      /* Anything else used to escape this function and the coroutine with it: the callback was
+         never called, so the screen kept its old word and said nothing at all. A failure nobody
+         hears is worse than a failure with a vague sentence - this one names its own class. */
+      Log.w(TAG, "The registration ceremony threw where it had no business throwing.", e)
+      Trace.fail("passkey.register.crash", e)
+      PasskeyOutcome.failed(PasskeyFailure.CEREMONY_FAILED, null, describe(e))
+    }
+  }
+
+  private suspend fun runSignIn(activity: Activity): PasskeyOutcome {
+    if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+
+    Trace.mark("passkey.signin")
+    return try {
+      val api = PasskeyApi(BuildConfig.BRIDGE_URL)
+      val options = withContext(Dispatchers.IO) { api.loginOptions() }
+      Trace.mark("passkey.signin.options")
+      val answer = assert(activity, options)
+      val body = PasskeyProtocol.loginVerifyBody(options.challengeId, answer)
+      Trace.mark("passkey.signin.verify")
+      val session = withContext(Dispatchers.IO) { api.loginVerify(body) }
+      Trace.mark("passkey.signin.done")
+      PasskeyOutcome.success(session)
+    } catch (e: PasskeyRefusal) {
+      Trace.fail("passkey.signin." + e.failure.name.lowercase(java.util.Locale.US), e)
+      outcome(e)
+    } catch (e: PasskeyFormatException) {
+      Log.w(TAG, "The sign-in answer was not what the contract describes.", e)
+      Trace.fail("passkey.signin.malformed", e)
+      PasskeyOutcome.failed(PasskeyFailure.MALFORMED, null, e.message)
+    } catch (e: IOException) {
+      Trace.fail("passkey.signin.io", e)
+      PasskeyOutcome.failed(PasskeyFailure.NETWORK, null, e.message)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+      throw e
+    } catch (e: Throwable) {
+      Log.w(TAG, "The sign-in ceremony threw where it had no business throwing.", e)
+      Trace.fail("passkey.signin.crash", e)
+      PasskeyOutcome.failed(PasskeyFailure.CEREMONY_FAILED, null, describe(e))
+    }
+  }
+
+  /** Step two of a registration: the provider's own sheet, then its answer. */
+  private suspend fun create(activity: Activity, options: PasskeyOptions): RegistrationAnswer {
+    val requestJson = PasskeyProtocol.createRequestJson(options.publicKey)
+    Trace.mark("passkey.sheet")
+    val response = try {
+      CredentialManager.create(activity).createCredential(
+        context = activity,
+        request = CreatePublicKeyCredentialRequest(requestJson = requestJson)
+      )
+    } catch (e: CreateCredentialException) {
+      throw ceremonyFailure(e)
+    }
+    Trace.mark("passkey.sheet.done")
+
+    if (response !is CreatePublicKeyCredentialResponse) {
+      Log.w(TAG, "The provider answered a registration with another credential type.")
+      throw PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, "the provider answered with another credential type")
+    }
+
+    val answer = PasskeyProtocol.registrationAnswer(response.registrationResponseJson)
+    val stripped = Attestation.withoutAttestation(Base64Url.decode(answer.attestationObject))
+    return answer.copy(attestationObject = Base64Url.encode(stripped))
+  }
+
+  /** Step two of a sign-in: the provider offers the passkeys this device holds, and signs. */
+  private suspend fun assert(activity: Activity, options: PasskeyOptions): AssertionAnswer {
+    val requestJson = PasskeyProtocol.getRequestJson(options.publicKey)
+    Trace.mark("passkey.sheet")
+    val response = try {
+      CredentialManager.create(activity).getCredential(
+        context = activity,
+        request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(requestJson = requestJson)))
+      )
+    } catch (e: GetCredentialException) {
+      throw ceremonyFailure(e)
+    }
+    Trace.mark("passkey.sheet.done")
+
+    val credential = response.credential
+    if (credential !is PublicKeyCredential) {
+      Log.w(TAG, "The provider answered a sign-in with another credential type.")
+      throw PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, "the provider answered with another credential type")
+    }
+
+    return PasskeyProtocol.assertionAnswer(credential.authenticationResponseJson)
+  }
+
+  /** A provider that turned the ceremony down, said in the one word the screen needs. */
+  private fun ceremonyFailure(e: CreateCredentialException): PasskeyRefusal {
+    return when (e) {
+      is CreateCredentialCancellationException -> PasskeyRefusal(PasskeyFailure.CANCELED, null, "the passkey sheet was dismissed")
+      is CreateCredentialNoCreateOptionException -> PasskeyRefusal(PasskeyFailure.UNSUPPORTED, null, "no provider can create a passkey here")
+      is CreateCredentialProviderConfigurationException -> PasskeyRefusal(PasskeyFailure.UNSUPPORTED, null, "the provider is not configured")
+      is CreatePublicKeyCredentialDomException -> domFailure(e.domError.toString())
+      /* the provider's own words, not ours: `type` is the exception class it chose and
+         `errorMessage` is what it wrote about it */
+      else -> PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, providerWords("create", e))
+    }
+  }
+
+  private fun ceremonyFailure(e: GetCredentialException): PasskeyRefusal {
+    return when (e) {
+      is GetCredentialCancellationException -> PasskeyRefusal(PasskeyFailure.CANCELED, null, "the passkey sheet was dismissed")
+      is NoCredentialException -> PasskeyRefusal(PasskeyFailure.NO_CREDENTIAL, null, "this device holds no passkey for the account")
+      is GetPublicKeyCredentialDomException -> domFailure(e.domError.toString())
+      else -> PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, providerWords("get", e))
+    }
+  }
+
+  /**
+   * What the provider said, in its own terms.
+   *
+   * `CredentialException.type` is the class the provider picked ("androidx.credentials.TYPE_...")
+   * and `errorMessage` is the sentence it attached. Both are the only account of a refusal that
+   * exists anywhere: the platform does not log it for us and the screen used to flatten it into
+   * "Something went wrong".
+   */
+  private fun providerWords(step: String, e: Exception): String {
+    val type: String? = when (e) {
+      is CreateCredentialException -> e.type
+      is GetCredentialException -> e.type
+      else -> e.javaClass.simpleName
+    }
+    val message: String? = when (e) {
+      is CreateCredentialException -> e.errorMessage?.toString()
+      is GetCredentialException -> e.errorMessage?.toString()
+      else -> e.message
+    }
+    return listOf(step, type, message).filter { !it.isNullOrBlank() }.joinToString(": ")
+  }
+
+  /** A class name and a message: what an unexpected throw is called, for the sentence and the trace. */
+  private fun describe(e: Throwable): String {
+    val message = e.message
+    return if (message.isNullOrBlank()) e.javaClass.simpleName else e.javaClass.simpleName + ": " + message
+  }
+
+  /**
+   * A DOM exception is the provider refusing on the browser's rules. The one worth telling apart is
+   * the origin check: until the bridge serves its asset links for this app's signing certificate, the
+   * provider declines every ceremony with NotAllowed, and "try again" would be a lie.
+   */
+  private fun domFailure(domError: String): PasskeyRefusal {
+    Log.w(TAG, "The provider turned the ceremony down: " + domError)
+    val origin = domError.contains("NotAllowed", ignoreCase = true) ||
+      domError.contains("Security", ignoreCase = true) ||
+      domError.contains("origin", ignoreCase = true)
+    return if (origin) {
+      PasskeyRefusal(PasskeyFailure.ORIGIN_NOT_ALLOWED, null, "the provider refused this origin: " + domError)
+    } else {
+      PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, domError)
+    }
+  }
+
+  private fun outcome(e: PasskeyRefusal): PasskeyOutcome {
+    if (e.failure == PasskeyFailure.NETWORK) {
+      Log.w(TAG, "A passkey route did not answer.")
+    }
+    return PasskeyOutcome.failed(e.failure, e.code, e.message)
+  }
+}

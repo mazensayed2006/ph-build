@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the stopwatch, only shown when opened from the diagnostic strip. -->
+    <string name="native_perf_title">Measurements</string>
+    <string name="native_perf_close">Close</string>
+    <string name="native_perf_slowest">10 slowest actions</string>
+    <string name="native_perf_all">All actions, newest first</string>
+    <string name="native_perf_empty">No measurements yet</string>
+    <string name="native_perf_ms">%1$s ms</string>
+    <string name="native_perf_request">Request: %1$s</string>
+    <string name="native_perf_open">Open: %1$s</string>
+    <string name="native_perf_chat">Open chat</string>
+    <string name="native_perf_colour">Change colour</string>
+    <string name="native_perf_home">Device health</string>
+    <string name="native_perf_scan">Device scan</string>
+    <string name="native_perf_settings">Settings</string>
+    <string name="native_perf_auth">Sign-in</string>
+    <string name="native_perf_chat_screen">Chat</string>
+    <string name="native_perf_pin">PIN</string>
+    <string name="native_perf_manage">Account management</string>
+    <string name="native_perf_profile">Profile</string>
+    <string name="native_perf_dash">Dashboard</string>
+    <string name="native_perf_chat_colour">Chat colour</string>
+    <string name="native_perf_custom_colour">Custom colour</string>
+</resources>

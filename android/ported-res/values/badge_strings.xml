@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The badge sheet's lines, in this app's voice. This app sells nothing, so the copy says what a
+     badge is rather than asking for a donation, and it never names their product. -->
+<resources>
+    <string name="ViewBadgeBottomSheetDialogFragment__donate_now">Close</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal">%1$s supports this app</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_monthly">%1$s supports this app with a monthly contribution</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__s_supports_signal_with_a_donation">%1$s supports this app with a contribution</string>
+    <string name="ViewBadgeBottomSheetDialogFragment__your_device_doesn_t_support">This device cannot display badges</string>
+</resources>
