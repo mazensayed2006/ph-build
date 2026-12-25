@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their theme family, copied verbatim from Signal-Android v8.39.5.
+     Their chat surfaces are themed by these; our own screens keep ours. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight" parent="TextSecure.DarkTheme" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.BottomSheet.Rounded" parent="Theme.Signal.RoundedBottomSheet" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.ConversationSettings" parent="TextSecure.DarkNoActionBar.ConversationSettings" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.DarkActionBar" parent="TextSecure.DarkTheme.Conversation" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.DarkNoActionBar" parent="TextSecure.DarkNoActionBar.DarkToolbar" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.IntroTheme" parent="TextSecure.DarkIntroTheme" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.Invite" parent="Signal.NoActionBar.Invite" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.NoActionBar" parent="TextSecure.DarkNoActionBar" />
+    <!-- app/src/main/res/values-night/signal_styles.xml -->
+    <style name="Signal.DayNight.Popup" parent="@style/ThemeOverlay.AppCompat.Dark" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.Registration" parent="TextSecure.DarkRegistrationTheme" />
+    <!-- app/src/main/res/values-night/signal_styles.xml -->
+    <style name="Signal.DayNight.Toolbar.Overflow" parent="@style/Signal.Toolbar.Overflow" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Signal.DayNight.WallpaperCropper" parent="Theme.Signal.WallpaperCropper" />
+    <!-- app/src/main/res/values-night/dark_themes.xml -->
+    <style name="Theme.Signal.DayNight.NoActionBar" parent="TextSecure.DarkNoActionBar" />
+</resources>

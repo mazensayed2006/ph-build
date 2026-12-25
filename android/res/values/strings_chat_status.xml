@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_quote_photo">Photo</string>
+    <string name="chat_quote_video">Video</string>
+    <string name="chat_quote_voice">Voice message</string>
+    <string name="chat_quote_file">File</string>
+    <string name="chat_quote_location">Location</string>
+    <string name="chat_quote_contact">Contact</string>
+    <string name="chat_quote_poll">Poll</string>
+    <string name="chat_quote_deleted">Message deleted</string>
+    <string name="chat_quote_missing">Original message not found</string>
+    <!-- A body this phone holds no key for: the page's old ratchet, or a body that will not open. -->
+    <string name="chat_body_locked">This message can\'t be opened on this phone</string>
+    <string name="chat_send_failed">The message did not go. It is still in the chat, try again</string>
+    <!-- The send had no conversation key. It used to say "not linked yet", which was wrong: the two
+         phones can be paired and still have no key, because the key is a separate thing - each phone
+         publishes its identity public key and the other one seals to it. -->
+    <string name="chat_send_no_key">The other phone has not published its key yet, so nothing was sent. Open the chat on that phone once, then send again.</string>
+</resources>
