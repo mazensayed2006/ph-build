@@ -96,6 +96,9 @@ object ComposerSend {
       poll.pollOptions,
       Recipient.self().id.toLong()
     )
+    /* the row was announced before its poll rows existed, so a bubble drawn in between would show
+       the question as plain text. One more word once the poll is there. */
+    announce(threadId, localId)
 
     val payload = JSONObject().apply {
       put("q", poll.question)
@@ -141,6 +144,85 @@ object ComposerSend {
     return deliver(app, localId, threadId, message, MessageKind.LOCATION, payload.toString(), replyTo)
   }
 
+  /**
+   * The retry on a failed bubble.
+   *
+   * Their resend path (`MessageSender.resend`) re-reads the row and queues a Signal job, which for a
+   * poll or a contact is a retry that can never land: the row is here, the payload is here, and the
+   * only thing missing is a caller that posts it. So a row of ours is rebuilt from its own rows -
+   * the poll's question and options from `poll`/`poll_option`, the card from `shared_contacts` - and
+   * posted again with the same client id, which the worker treats as the same message.
+   *
+   * @return true when this was one of ours and was sent; false to let their path run.
+   */
+  fun resend(context: Context, record: org.thoughtcrime.securesms.database.model.MessageRecord): Boolean {
+    val app = context.applicationContext
+    val localId = record.id
+    val threadId = record.threadId
+
+    val poll = try {
+      SignalDatabase.polls.getPoll(localId)
+    } catch (t: Throwable) {
+      null
+    }
+
+    if (poll != null) {
+      val payload = JSONObject().apply {
+        put("q", poll.question)
+        put("o", JSONArray(poll.pollOptions.map { it.text }))
+        put("multi", poll.allowMultipleVotes)
+      }
+      Trace.mark("composer.resend.poll")
+      return deliverRow(app, localId, MessageKind.POLL, payload.toString(), null) == null
+    }
+
+    val contacts = (record as? org.thoughtcrime.securesms.database.model.MmsMessageRecord)?.sharedContacts
+    val contact = contacts?.firstOrNull()
+    if (contact != null) {
+      val payload = JSONObject().apply {
+        put("n", ContactUtil.getDisplayName(contact))
+        put("p", contact.phoneNumbers.firstOrNull()?.number ?: "")
+      }
+      Trace.mark("composer.resend.contact")
+      return deliverRow(app, localId, MessageKind.CONTACT, payload.toString(), null) == null
+    }
+
+    return false
+  }
+
+  /** The Worker call for a row that already exists: no insert, just the seal, the post and the mark. */
+  private fun deliverRow(
+    app: Context,
+    localId: Long,
+    kind: MessageKind,
+    body: String,
+    replyTo: Long?
+  ): String? {
+    val sealed = BodySeal.seal(app, body)
+    if (sealed == null || sealed.length > MAX_BODY) {
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "no-key"
+    }
+
+    val sent = try {
+      // main-thread-ok: ResendClickListener runs this inside SignalExecutors.BOUNDED
+      runBlocking {
+        HttpWorkerApi.forApp(app).send(
+          SendRequest(kind = kind, body = sealed, clientId = clientIdFor(localId), replyTo = replyTo)
+        )
+      }
+    } catch (t: Throwable) {
+      Trace.mark("composer.resend.failed")
+      Log.w(TAG, "The worker did not take the resent " + kind.wire, t)
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "refused"
+    }
+
+    markSent(localId, sent.message.id)
+    Trace.mark("composer.resend.ok")
+    return null
+  }
+
   private fun sendContacts(app: Context, threadId: Long, message: OutgoingMessage): String? {
     val contact = message.sharedContacts.firstOrNull() ?: return "empty"
 
@@ -148,6 +230,7 @@ object ComposerSend {
 
     /* the card is what the bubble draws, so it goes on the row before anything leaves the phone */
     ContentRows.writeContacts(localId, message.sharedContacts)
+    announce(threadId, localId)
 
     val payload = JSONObject().apply {
       put("n", ContactUtil.getDisplayName(contact))
@@ -279,6 +362,18 @@ object ComposerSend {
     markSent(localId, sent.message.id)
     Trace.mark("composer.send.ok")
     return null
+  }
+
+  /** Tells the open conversation that a row it already drew has its content now. */
+  private fun announce(threadId: Long, localId: Long) {
+    try {
+      org.thoughtcrime.securesms.dependencies.AppDependencies.databaseObserver
+        .notifyMessageUpdateObservers(org.thoughtcrime.securesms.database.model.MessageId(localId))
+      org.thoughtcrime.securesms.dependencies.AppDependencies.databaseObserver
+        .notifyConversationListeners(threadId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not tell the conversation that row $localId has its content", t)
+    }
   }
 
   /** Keyed on the row, so a retry the Worker already saw comes back as the same message. */

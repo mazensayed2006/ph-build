@@ -101,7 +101,11 @@ object ConversationDialogs {
       .setNegativeButton(android.R.string.cancel, null)
       .setPositiveButton(R.string.conversation_activity__send) { _, _ ->
         SignalExecutors.BOUNDED.execute {
-          MessageSender.resend(context, messageRecord)
+          /* OURS: a row this app wrote goes back to the Worker. Their resend queues a job for a
+             server this app does not have, so the retry used to do nothing at all. */
+          if (!com.devicehealth.app.chat.SendRetry.attempt(context, messageRecord)) {
+            MessageSender.resend(context, messageRecord)
+          }
         }
       }
       .show()
