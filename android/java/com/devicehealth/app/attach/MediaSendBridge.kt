@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.devicehealth.app.Trace
+import com.devicehealth.app.chat.CaptionSeal
 import com.devicehealth.app.chat.ChatPeer
 import com.devicehealth.app.chat.MediaOutbox
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
@@ -51,7 +52,19 @@ object MediaSendBridge {
                     val kind = AttachmentKind.of(item.contentType, item.fileName)
                     val mime = item.contentType ?: mimeOf(kind)
                     val name = item.fileName ?: nameOf(kind)
-                    val caption = result.body.takeIf { it.isNotBlank() }
+                    /* OURS: the words go sealed, the way a typed message's do. The row on this
+                       phone keeps them as typed, the wire gets the envelope, and a phone that
+                       cannot seal refuses the send rather than putting them up in the clear. */
+                    val caption = when (val answer = CaptionSeal.of(app, result.body)) {
+                        is CaptionSeal.Answer.Both -> answer
+                        CaptionSeal.Answer.Unsealable -> {
+                            Trace.mark("media.caption.no-key")
+                            MediaDiag.step("caption", "failed", "no-key")
+                            fail(app, AttachmentException.Reason.NO_KEY)
+                            return@Runnable
+                        }
+                        CaptionSeal.Answer.None -> null
+                    }
 
                     /* OURS: the row first, the way a typed message has one.
 
@@ -62,7 +75,7 @@ object MediaSendBridge {
                        the store refuses it, and then the send goes ahead exactly as it did before. */
                     val threadId = ChatPeer.threadId()
                     val localId = if (threadId != null) {
-                        MediaOutbox.insert(app, threadId, item.uri, kind, mime, name, item.size, caption)
+                        MediaOutbox.insert(app, threadId, item.uri, kind, mime, name, item.size, caption?.local)
                     } else {
                         null
                     }
@@ -79,7 +92,7 @@ object MediaSendBridge {
                         size = item.size,
                         durationMs = item.duration.takeIf { it > 0 },
                         replyTo = replyTo,
-                        body = caption,
+                        body = caption?.wire,
                         clientId = if (localId != null) MediaOutbox.clientIdFor(localId) else
                             "c" + System.currentTimeMillis().toString(36) + Integer.toHexString(name.hashCode()),
                         read = { readAll(app, item.uri) }

@@ -106,9 +106,9 @@ class WorkerContent(private val context: Context) : MessageContent {
   /**
    * The payload behind a sealed body.
    *
-   * A poll's question and options, and a contact's name and number, travel as the same envelope a
-   * typed message does (`BodySeal`, `E3:`): the worker never reads them, so this is the one place
-   * that opens them on the way in. A body that will not open is left alone - the message is still
+   * A poll's question and options, a contact's name and number, and the caption that came with a
+   * file travel as the same envelope a typed message does (`BodySeal`, `E4:`): the worker never
+   * reads them, so this is the one place that opens them on the way in. A body that will not open is left alone - the message is still
    * stored, and the bubble shows the envelope as the unopenable message it is.
    */
   private fun opened(body: String?): String? {
