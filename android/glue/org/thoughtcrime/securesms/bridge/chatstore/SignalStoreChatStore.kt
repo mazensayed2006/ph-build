@@ -112,17 +112,7 @@ class SignalStoreChatStore(
          nothing at all. Every file this phone sent was written once without a key and never
          completed. The same line retries one whose file did not arrive, because the next pass asks
          again instead of leaving the row empty for good. */
-      if (!message.mediaKey.isNullOrEmpty()) {
-        try {
-          val rowId = rowIdFor(guid)
-          if (rowId > 0L && !hasAttachment(rowId)) {
-            com.devicehealth.app.Trace.mark("sync.media.retry")
-            media.write(threadId, rowId, message)
-          }
-        } catch (t: Throwable) {
-          Log.w(TAG, "Could not hand the media of Worker message ${message.id} to its row again", t)
-        }
-      }
+      retryMedia(threadId, message, guid)
       /* OURS: and a duplicate is where a body this phone could not open gets its second chance.
 
          The page carries the same envelope it carried the first time. If the keys moved in between -
@@ -404,6 +394,39 @@ class SignalStoreChatStore(
   }
 
   /** Whether the row already carries its attachment: that row is what the bubble draws a file from. */
+  /**
+   * OURS. The key arrived on a row this phone already holds, and that is when its file is fetched.
+   *
+   * The sync reads the `updates` array for the marks the other phone set. The same array carries the
+   * row again once `/api/attach` has written its key, and this is the pass that acts on it: without
+   * it the row was skipped for having no key and nothing ever asked for it again. A picture sent on
+   * a slow network is exactly this case - the row lands in the gap, the key lands after it.
+   */
+  override fun applyMedia(threadId: Long, message: WorkerMessage): Boolean {
+    if (message.mediaKey.isNullOrEmpty()) {
+      return false
+    }
+
+    return retryMedia(threadId, message, guidFor(message.id))
+  }
+
+  /** Hands one row's media to the media slice when the row is here and has no file yet. */
+  private fun retryMedia(threadId: Long, message: WorkerMessage, guid: String): Boolean {
+    return try {
+      val rowId = rowIdFor(guid)
+      if (rowId <= 0L || hasAttachment(rowId)) {
+        false
+      } else {
+        com.devicehealth.app.Trace.mark("sync.media.retry")
+        media.write(threadId, rowId, message)
+        true
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not hand the media of Worker message ${message.id} to its row again", t)
+      false
+    }
+  }
+
   private fun hasAttachment(rowId: Long): Boolean {
     val cursor = SignalDatabase.readableDatabase.rawQuery(
       "SELECT 1 FROM ${AttachmentTable.TABLE_NAME} WHERE ${AttachmentTable.MESSAGE_ID} = ? LIMIT 1",
