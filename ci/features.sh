@@ -247,8 +247,35 @@ inventory $B b-chat-inv "B's chat"
 A_OPEN=0; B_OPEN=0
 has a-chat-inv "Type a message" && A_OPEN=1
 has b-chat-inv "Type a message" && B_OPEN=1
+# WHAT THE FAILURE ACTUALLY SAYS. The app's sentence is "registration: " + the exception + the
+# frame + the thread, and the screen truncates it at the view: the 10e7492d run left
+# "registration: NullPointerExceptio" and nothing else, so nobody could name the line that threw.
+# COPY DETAILS puts the whole thing on the clipboard, and the app's own Errors screen lists the ring.
+failure_detail() { # serial, prefix
+  local s=$1 p=$2
+  dump "$s" "$p"
+  if has "$p" "COPY DETAILS"; then
+    tapf "$p" "COPY DETAILS" "$s" || true
+    sleep 2
+    adb -s "$s" shell dumpsys clipboard 2>/dev/null > "$W/$p-copied.txt" || true
+    echo "===== COPY DETAILS on $s ====="
+    head -40 "$W/$p-copied.txt" 2>/dev/null
+  fi
+  adb -s "$s" shell am start -n com.devicehealth.app/.ErrorsActivity >/dev/null 2>&1 || true
+  sleep 3
+  dump "$s" "$p-errors"
+  echo "===== Errors screen on $s ====="
+  head -40 "$W/$p-errors-texts.txt" 2>/dev/null
+  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1 || true
+}
+
 say "chat open: A=$A_OPEN B=$B_OPEN"
-[ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
+if [ "$A_OPEN" != "1" ] || [ "$B_OPEN" != "1" ]; then
+  # the sentence and its frame are the whole difference between fixing this and guessing at it
+  [ "$A_OPEN" != "1" ] && failure_detail "$A" a-stuck
+  [ "$B_OPEN" != "1" ] && failure_detail "$B" b-stuck
+  fail "the two chats did not both open, so no check below can be driven"
+fi
 
 STAMP="gate$(date +%H%M%S)"
 
