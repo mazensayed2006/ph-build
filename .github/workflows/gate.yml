@@ -30,6 +30,12 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # The harness line's node suites need node:sqlite, which is 22.5+. Pinned rather than taken from
+      # the image, so a green gate does not depend on which node the runner happens to ship.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Gradle dependency cache
         uses: actions/cache@v4
         with:
