@@ -26,7 +26,7 @@ on:
 
 # one run per branch, newest wins: ten pushes must not queue ten compiles
 concurrency:
-  group: compile-any-${{ github.ref }}
+  group: compile-any-${{ inputs.ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:

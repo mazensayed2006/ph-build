@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: 'full source sha whose release apk-<sha> is opened'
+        description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
         required: true
         type: string
 
@@ -98,8 +98,17 @@ jobs:
         run: |
           set -euo pipefail
           SHORT=${SHA:0:8}
+          # THE x86_64 ARTIFACT, ALWAYS. The shipping APK is arm64-only and libsignal's JNI does not
+          # survive the emulator's ARM translation, so a run on the arm64 file measures the translation,
+          # not the app. The gate build's tag carries the abi suffix; accept the bare sha and add it,
+          # accept the suffixed form as given.
+          case "$SHA" in
+            *-x86_64) TAG="apk-$SHA" ;;
+            *)        TAG="apk-$SHA-x86_64" ;;
+          esac
+          echo "release: $TAG"
           mkdir -p /tmp/feat
-          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/feat
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/feat
           ls -l /tmp/feat
           sha256sum /tmp/feat/*.apk
 
