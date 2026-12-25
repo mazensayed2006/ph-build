@@ -201,6 +201,42 @@ object KeyEscrow {
     return true
   }
 
+  /**
+   * OURS: do the two phones hold the same key?
+   *
+   * This is the question the whole inheritance hangs on, and it is not "does this phone have an
+   * identity" - a phone that has been in use for a week has one, so it never asked, and the two
+   * keys stayed different while everything sealed to the other one refused to open (his report,
+   * 251107551: no password was ever asked for, and the media stayed frozen, the profile picture
+   * with it). The comparison is against what the other account published (`GET /api/keys` -> `pub`,
+   * `idk/<peer>` on the worker), not against anything remembered here.
+   *
+   * @return true only when the other account has published a key and it is not this phone's. A
+   *         phone with no identity of its own, an unpaired account, or a call that did not answer
+   *         all answer false: there is nothing to compare, and a prompt with no key behind it is
+   *         worse than no prompt.
+   */
+  @JvmStatic
+  fun keysDiffer(context: Context): Boolean {
+    val app = context.applicationContext
+    val mine = try {
+      MediaCipher.identityPublicB64(app)
+    } catch (t: Throwable) {
+      Trace.mark("escrow.mine-failed")
+      ""
+    }
+    if (mine.isNullOrEmpty()) return false
+    val peer = try {
+      // main-thread-ok: called from the chat's own check thread and from the form's thread, never the UI
+      runBlocking { HttpWorkerApi.forApp(app).peerPublic() }
+    } catch (t: Throwable) {
+      Trace.mark("escrow.peer-key-call-failed")
+      return false
+    }
+    if (peer.isNullOrEmpty()) return false
+    return peer != mine
+  }
+
   /** true when this install already holds an identity pair of its own */
   @JvmStatic
   fun hasIdentity(context: Context): Boolean {
@@ -249,6 +285,14 @@ object KeyEscrow {
       /* the key changed: nothing derived from the old one may be reused */
       BodySeal.forget()
       com.devicehealth.app.attach.MediaPipeline.installCipher { com.devicehealth.app.attach.NoCipher }
+      /* and derive it again now, with the pair that was just installed: the conversation key is
+         ECDH over it, so the next picture that opens uses the new one instead of waiting for the
+         next launch. prepare() starts its own thread and is safe to repeat. */
+      try {
+        com.devicehealth.app.attach.MediaPipeline.prepare(context)
+      } catch (t: Throwable) {
+        Trace.mark("escrow.prepare-failed")
+      }
       true
     } catch (t: Throwable) {
       Trace.mark("escrow.save.failed")
