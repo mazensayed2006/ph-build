@@ -1,0 +1,19 @@
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+<dimen name="bank_transfer_mandate_gutter">16dp</dimen>
+<dimen name="chat_folder_row_height">64dp</dimen>
+<dimen name="contact_photo_target_size">64dp</dimen>
+<dimen name="conversation_settings_button_strip_spacing_half">16dp</dimen>
+<dimen name="mention_corner_radius">4dp</dimen>
+<dimen name="message_bubble_corner_radius">2dp</dimen>
+<dimen name="message_bubble_footer_bottom_padding">5dp</dimen>
+<dimen name="recording_voice_lock_target">-150dp</dimen>
+<dimen name="wave_form_bar_width">2dp</dimen>
+<dimen name="registrationactivity_text_view_padding">32dp</dimen>
+<dimen name="selection_item_header_height">64dp</dimen>
+<dimen name="selection_item_header_width">48dp</dimen>
+<dimen name="signal_context_menu_corner_radius">18dp</dimen>
+<dimen name="signal_m3_large_button_height">44sp</dimen>
+<dimen name="transfer_item_spacing">24dp</dimen>
+<dimen name="transfer_top_padding">64dp</dimen>
+    <dimen name="reaction_scrubber_width">320dp</dimen>
+</resources>

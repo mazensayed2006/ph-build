@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the invite code's own line - monospaced and bold, the way the code the owner reads out
+         is drawn. It is a style, not a Typeface call, so the screens do not spell a typeface out. -->
+    <style name="NativeInviteCode" parent="">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- OURS. AppCompat, not DeviceDefault: every screen of ours is drawn under this theme, and the
+         AppCompat widgets inside them (and the ones their ported layouts bring) refuse a theme that
+         does not descend from Theme.AppCompat - "The style on this component requires your app theme
+         to be Theme.AppCompat". Theme.Material3 descends from it, so this is the same light, unbranded
+         screen it was, with the AppCompat lineage underneath. Their own screens keep
+         Theme.PhoneHealth.TheirViews below. -->
+    <style name="AppTheme" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
+             the four contact_search_* rows ask for it by name; a theme of ours that does not
+             answer it is "Failed to resolve attribute at index 13" at inflate. -->
+        <item name="contactCheckboxBackground">@drawable/contact_selection_checkbox</item>
+    </style>
+
+    <!-- OURS: the theme for the screens that host THEIR views. Their widgets are built on
+         AppCompat/Material3 attributes (their MaterialSwitch style is
+         Widget.Signal.CompoundButton.MaterialSwitch, parent Widget.Material3.CompoundButton.MaterialSwitch),
+         and an android:Theme.DeviceDefault base cannot resolve them: that is the crash on opening
+         the editor ("Failed to resolve attribute at index 13" while inflating
+         v2_media_image_editor_hud line 403). Their own ThemeOverlay.Signal.MaterialSwitch stays
+         where they put it, on the switch itself. -->
+    <style name="Theme.PhoneHealth.TheirViews" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/black</item>
+        <item name="android:navigationBarColor">@android:color/black</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
+             the four contact_search_* rows ask for it by name; a theme of ours that does not
+             answer it is "Failed to resolve attribute at index 13" at inflate. -->
+        <item name="contactCheckboxBackground">@drawable/contact_selection_checkbox</item>
+    </style>
+    <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
+
+    <!-- OURS: the header title of a screen we draw ourselves (NativeOwnerDashActivity): the weight
+         the other native screens set with a typeface in code, in a resource instead. -->
+    <style name="NativeScreenTitle">
+        <item name="android:textStyle">bold</item>
+    </style>
+  <!-- Their two gallery shape overlays, verbatim from their app/src/main/res/values/themes.xml
+       (8.40.2, c05596c): 18dp on a folder tile, 10dp on a selected item. -->
+  <style name="ShapeAppearanceOverlay.Signal.MediaSelection" parent="">
+    <item name="cornerFamily">rounded</item>
+    <item name="cornerSizeTopRight">10dp</item>
+    <item name="cornerSizeTopLeft">10dp</item>
+    <item name="cornerSizeBottomLeft">10dp</item>
+    <item name="cornerSizeBottomRight">10dp</item>
+  </style>
+  <style name="ShapeAppearanceOverlay.Signal.MediaOverviewItem" parent="">
+    <item name="cornerFamily">rounded</item>
+    <item name="cornerSize">18dp</item>
+  </style>
+</resources>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the native chat with nobody on the other end yet. -->
+    <string name="native_chat_empty_title">No one is linked yet</string>
+    <string name="native_chat_empty_body">Send an invite code to the other phone, or type the code you were given. The chat fills in as soon as the two are linked.</string>
+    <string name="native_chat_waiting_title">Waiting for the other phone</string>
+    <string name="native_chat_waiting_body">The other phone has not linked yet. This chat opens by itself the moment it does.</string>
+    <string name="native_chat_send_locked">Sending is off until the pairing is done</string>
+    <string name="native_chat_unreachable_body">Cannot reach the server. Check the connection and try again.</string>
+    <string name="native_chat_retry">Try again</string>
+    <!-- the worker answered and this app has no way on: the status and the code, not "no connection" -->
+    <string name="native_chat_refused_body">The server answered %1$s. That is an answer, not a connection problem: this chat cannot open as it is. The page\'s chat still works.</string>
+    <!-- 401 from the worker: the account's session is gone, not the connection -->
+    <!-- the link is fine, this install is not ready: the step is named on the screen -->
+    <string name="native_chat_not_ready_title">The chat is not ready yet</string>
+    <string name="native_chat_not_ready_body">The chat is not ready yet (%1$s). Nothing was lost - ask again, and the next attempt carries on from there.</string>
+    <string name="native_chat_not_ready_setup">The account is still being set up. Try again in a moment - nothing was lost.</string>
+    <!-- the code he can read out, and the whole failure in one paste -->
+    <string name="native_chat_code">Code %1$s</string>
+    <string name="native_chat_build">build %1$s</string>
+    <string name="native_chat_copy_details">Copy details</string>
+    <string name="native_chat_copied">Copied</string>
+    <string name="native_chat_copy_failed">Could not copy</string>
+    <string name="native_chat_session_ended_title">Session ended</string>
+    <string name="native_chat_session_ended_body">The server no longer accepts this session. Sign in again to open the chat.</string>
+    <string name="native_chat_sign_in">Sign in</string>
+    <string name="native_chat_send">Send</string>
+    <string name="native_chat_settings">Settings</string>
+    <!-- the bridge account exists and nothing links it: only its own password proves it -->
+    <string name="native_chat_password_title">This account needs its password</string>
+    <string name="native_chat_password_body">The chat account for this login already exists on the server, and it is not linked to this phone yet. Type that account\'s password once, and the link is made.</string>
+    <string name="native_chat_password_label">The chat account password</string>
+    <string name="native_chat_password_ok">Link this phone</string>
+    <string name="native_chat_password_wrong">That password was not accepted. Check it and try again.</string>
+</resources>
