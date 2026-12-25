@@ -121,6 +121,30 @@ public final class Ek {
         }
     }
 
+    /** The wrapped text as stored, wherever it is stored. "" when there is none. */
+    static String wrapped(Context c) {
+        String inFile = readFile(c);
+        if (inFile.length() > 0) return inFile;
+        try {
+            String legacy = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString(PREF, "");
+            if (legacy != null && legacy.length() > 0) {
+                /* reading it is what moves it, the same way load() does */
+                load(c);
+                return readFile(c);
+            }
+        } catch (Throwable ignored) {
+            /* no preferences to read */
+        }
+        return "";
+    }
+
+    /** Puts a wrapped value back byte for byte: the undo copy's own path. */
+    static boolean putWrapped(Context c, String wrapped) {
+        if (wrapped == null || wrapped.length() == 0) return false;
+        if (!writeFile(c, wrapped)) return false;
+        return wrapped.equals(readFile(c));
+    }
+
     /** The blob as the page wrote it, or "" when this install has none. */
     public static String load(Context c) {
         String inFile = readFile(c);
