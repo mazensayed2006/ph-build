@@ -280,7 +280,7 @@ object Passkeys {
         request = CreatePublicKeyCredentialRequest(requestJson = requestJson)
       )
     } catch (e: CreateCredentialException) {
-      record("create", e, options)
+      record("create", e, options, activity)
       throw ceremonyFailure(e)
     }
     Trace.mark("passkey.sheet.done")
@@ -305,7 +305,7 @@ object Passkeys {
         request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(requestJson = requestJson)))
       )
     } catch (e: GetCredentialException) {
-      record("get", e, options)
+      record("get", e, options, activity)
       throw ceremonyFailure(e)
     }
     Trace.mark("passkey.sheet.done")
@@ -328,7 +328,7 @@ object Passkeys {
    * asked for) and the error log (the exception with its cause chain). `Trace.fail` writes the
    * stack of the step, so the report carries where in the ceremony it stopped as well.
    */
-  private fun record(step: String, e: Exception, options: PasskeyOptions) {
+  private fun record(step: String, e: Exception, options: PasskeyOptions, context: android.content.Context) {
     val type = when (e) {
       is CreateCredentialException -> e.type
       is GetCredentialException -> e.type
@@ -353,6 +353,34 @@ object Passkeys {
       "dom=" + (dom ?: "-")
     ).joinToString(" "))
     Trace.fail("passkey." + step + ".provider", e)
+
+    /* and the same row where the worker's table can read it. The trace ring is on the phone, and a
+       DOM refusal that only exists there is a refusal nobody here can look at: the same lesson the
+       carrier rows taught. Nothing in this row can be a secret - a class name, the provider's type,
+       the rpId, its sentence, and the DOM code. */
+    try {
+      val fields = org.json.JSONObject()
+      fields.put("result", "failed")
+      fields.put("step", step)
+      fields.put("cls", e.javaClass.name)
+      if (!type.isNullOrEmpty()) fields.put("type", type)
+      fields.put("rp", rpIdOf(options.publicKey))
+      if (!message.isNullOrEmpty()) fields.put("msg", message.replace('\n', ' ').take(300))
+      if (!dom.isNullOrEmpty()) fields.put("dom", dom)
+      val app = context.applicationContext
+      Thread({
+        try {
+          // main-thread-ok: inside the thread started just above, never the UI
+          kotlinx.coroutines.runBlocking {
+            com.devicehealth.app.net.HttpWorkerApi.forApp(app).diagClient("passkey", step, fields)
+          }
+        } catch (t: Throwable) {
+          /* a diagnostic never costs the ceremony */
+        }
+      }, "passkey-diag").start()
+    } catch (t: Throwable) {
+      /* nothing to add */
+    }
   }
 
   /** The rpId the server sent, for the trace. "-" when the options carried none. */
