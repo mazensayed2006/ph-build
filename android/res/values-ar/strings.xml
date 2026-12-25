@@ -144,6 +144,10 @@
   <string name="native_settings_light">فاتح</string>
   <string name="native_settings_service">خدمة الخلفية</string>
   <string name="native_settings_service_sub">شغالة والتطبيق مقفول</string>
+  <string name="native_settings_pin">قفل التطبيق</string>
+  <string name="native_settings_pin_sub">اتعمل أو غيّر الرقم السري</string>
+  <string name="native_settings_pin_set">مفعّل</string>
+  <string name="native_settings_pin_unset">مش مفعّل</string>
   <string name="native_settings_running">شغالة</string>
   <string name="native_settings_needs_setup">محتاجة ضبط</string>
   <string name="native_settings_start_it">شغّلها</string>
@@ -154,7 +158,7 @@
   <string name="native_settings_service_fast">خدمة الخلفية واقفة — تحديثات حالة الجهاز بتوصل بس كل ٩ دقايق تقريبًا. شغّلها عشان توصل في ثانية</string>
   <string name="native_settings_service_slow">خدمة الخلفية واقفة — تحديثات حالة الجهاز هتتأخر لحد ما تشغّلها</string>
   <string name="native_settings_version">الإصدار</string>
-  <string name="native_settings_build">build</string>
+  <string name="native_settings_build">بناء</string>
   <string name="native_settings_db">قاعدة البيانات</string>
   <string name="native_settings_db_sub">متزامنة مع الجهاز</string>
   <string name="native_settings_db_val">محدّثة</string>
