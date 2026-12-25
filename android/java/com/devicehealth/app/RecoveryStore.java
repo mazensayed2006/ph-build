@@ -56,10 +56,15 @@ public final class RecoveryStore {
         final SharedPreferences pref = app.getSharedPreferences("ph", Context.MODE_PRIVATE);
         RecoveryWrite.Store store = new RecoveryWrite.Store() {
             public String get(String key) {
+                /* OURS: the blob has its own file now, so the undo copy is taken from there. Reading
+                   the preferences key instead would find nothing, and every save would answer "nothing
+                   was changed" while the code never landed. */
+                if (RecoveryWrite.BLOB.equals(key)) return Ek.wrapped(app);
                 String v = pref.getString(key, "");
                 return v == null ? "" : v;
             }
             public boolean put(String key, String value) {
+                if (RecoveryWrite.BLOB.equals(key)) return Ek.putWrapped(app, value);
                 return pref.edit().putString(key, value).commit();
             }
             public boolean putPlain(String plain) {
