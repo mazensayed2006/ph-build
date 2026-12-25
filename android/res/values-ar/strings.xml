@@ -218,6 +218,11 @@
   <string name="native_dash_signout_server">اتقفلت الجلسة على الفون ده. السيرفر ما اتقالهوش (%1$s)، فالجلسة هناك ممكن تكون لسه مفتوحة.</string>
   <string name="native_dash_signout_no_answer">مفيش رد وصل</string>
   <string name="native_dash_lock_title_set">حدد رقم سري</string>
+  <string name="native_dash_lock_clear">شيل القفل</string>
+  <string name="native_dash_lock_clear_title">شيل القفل</string>
+  <string name="native_dash_lock_password">كلمة مرور الحساب</string>
+  <string name="native_dash_lock_password_needed">اكتب كلمة مرور الحساب.</string>
+  <string name="native_dash_lock_clear_done">القفل اتشال من التليفون ده ومن الحساب.</string>
   <string name="native_dash_lock_title_change">تغيير الرقم السري</string>
   <string name="native_dash_old_pin">الرقم الحالي</string>
   <string name="native_dash_new_pin">الرقم السري الجديد (٤-٦ أرقام)</string>

@@ -223,6 +223,11 @@
   <string name="native_dash_signout_no_answer">nothing came back</string>
   <string name="native_dash_lock_title_set">Set a PIN</string>
   <string name="native_dash_lock_title_change">Change the PIN</string>
+  <string name="native_dash_lock_clear">Turn off the lock</string>
+  <string name="native_dash_lock_clear_title">Turn off the lock</string>
+  <string name="native_dash_lock_password">Your account password</string>
+  <string name="native_dash_lock_password_needed">Type your account password.</string>
+  <string name="native_dash_lock_clear_done">The lock is off on this phone and on the account.</string>
   <string name="native_dash_old_pin">Current PIN</string>
   <string name="native_dash_new_pin">New PIN (4-6 digits)</string>
   <string name="native_dash_confirm_pin">Repeat the PIN</string>

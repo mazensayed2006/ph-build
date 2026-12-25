@@ -821,6 +821,10 @@ final class NativeDashSections {
         if (bioAvailable) {
             labels.add(host.getString(bioOn ? R.string.native_dash_bio_off : R.string.native_dash_bio_on));
         }
+        /* OURS: the way out. The worker keeps the PIN's hash and this phone keeps a copy of its own,
+           and until this item existed the row could set a PIN and change it but never take it off:
+           a lock set once could only be cleared from another device. */
+        labels.add(host.getString(R.string.native_dash_lock_clear));
 
         final boolean offerBio = bioAvailable;
         final boolean wasOn = bioOn;
@@ -828,20 +832,64 @@ final class NativeDashSections {
                 .setItems(labels.toArray(new CharSequence[0]), new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         if (which == 0) { editLock(); return; }
-                        if (!offerBio) return;
-                        if (wasOn) {
-                            BioUnlock.turnOff(host);
-                            toast(R.string.native_dash_bio_off_toast);
-                        } else if (BioUnlock.turnOn()) {
-                            BioUnlock.setEnabled(host, true);
-                            toast(R.string.native_dash_bio_on_toast);
-                        } else {
-                            toast(R.string.native_dash_bio_failed);
+                        if (offerBio && which == 1) {
+                            if (wasOn) {
+                                BioUnlock.turnOff(host);
+                                toast(R.string.native_dash_bio_off_toast);
+                            } else if (BioUnlock.turnOn()) {
+                                BioUnlock.setEnabled(host, true);
+                                toast(R.string.native_dash_bio_on_toast);
+                            } else {
+                                toast(R.string.native_dash_bio_failed);
+                            }
+                            paintLock(hasPin);
+                            return;
                         }
-                        paintLock(hasPin);
+                        clearLock();
                     }
                 })
                 .show();
+    }
+
+    /* OURS: turning the lock off, from the account page.
+     *
+     * The worker is the one that clears it and it asks for the account password, so the form asks for
+     * that here rather than leaving the row with no way out at all. The phone's own record goes only
+     * after the worker says the PIN is gone - the same order the set path uses, where the local copy
+     * follows a good answer and never leads it. The fingerprint goes with it: a lock that is off has
+     * nothing to unlock. */
+    private void clearLock() {
+        form(R.string.native_dash_lock_clear_title, new Field[]{
+                new Field(R.string.native_dash_lock_password, "", true, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String password = in[0].getText().toString();
+                if (password.length() == 0) {
+                    fail(err, host.getString(R.string.native_dash_lock_password_needed));
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result r = NativeDash.pinClear(token, password);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (r.kind == NativeProfile.OK) {
+                                    PinStore.clear(host);
+                                    try { BioUnlock.setEnabled(host, false); } catch (Throwable t) {}
+                                    d.dismiss();
+                                    toast(R.string.native_dash_lock_clear_done);
+                                    paintLock(false);
+                                    return;
+                                }
+                                fail(err, message(r));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
     }
 
     /* the page's pinSetupForm: a new PIN and its confirmation, and the current one first when a PIN
