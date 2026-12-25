@@ -81,9 +81,13 @@ class ChatWallpaperSelectionFragment : Fragment(R.layout.chat_wallpaper_selectio
 
     chooseFromPhotos.setOnClickListener { picturePicker.launch("image/*") }
 
-    val adapter = ChatWallpaperSelectionAdapter { chatWallpaper ->
-      previewLauncher.launch(ChatWallpaperPreviewContract.Args(chatWallpaper, args.dimInDarkTheme))
-    }
+    /* the parameter is typed, not inferred: the holder's listener is an interface in this tree and a
+       bare lambda against a nullable one is an inference failure, not a compile of the same shape */
+    val adapter = ChatWallpaperSelectionAdapter(object : ChatWallpaperViewHolder.EventListener {
+      override fun onClick(chatWallpaper: ChatWallpaper) {
+        previewLauncher.launch(ChatWallpaperPreviewContract.Args(chatWallpaper, args.dimInDarkTheme))
+      }
+    })
 
     recycler.adapter = adapter
 

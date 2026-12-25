@@ -29,7 +29,8 @@ class ChatWallpaperViewHolder(
     }
   }
 
-  interface EventListener {
+  /** `fun interface`: a Kotlin interface is not SAM-converted unless it says so. */
+  fun interface EventListener {
     fun onClick(chatWallpaper: ChatWallpaper)
   }
 
