@@ -335,13 +335,19 @@ object Passkeys {
       is GetCredentialException -> e.errorMessage?.toString()
       else -> e.message
     }
-    val dom = (e as? CreatePublicKeyCredentialDomException)?.domError?.toString()
-      ?: (e as? GetPublicKeyCredentialDomException)?.domError?.toString()
-    Trace.mark("passkey." + step + ".provider cls=" + e.javaClass.name
-        + " type=" + (type ?: "-")
-        + " rp=" + rpIdOf(options.publicKey)
-        + " msg=" + (message ?: "-").replace('\n', ' ').take(300)
-        + (if (dom != null) " dom=" + dom else ""))
+    val createDom = (e as? CreatePublicKeyCredentialDomException)?.domError?.toString()
+    val getDom = (e as? GetPublicKeyCredentialDomException)?.domError?.toString()
+    val dom = createDom ?: getDom
+    /* one string, built as a list: a line that starts with `+` is not a continuation in Kotlin, it
+       is a unary plus on the string above it, and that does not compile */
+    Trace.mark(listOf(
+      "passkey.$step.provider",
+      "cls=" + e.javaClass.name,
+      "type=" + (type ?: "-"),
+      "rp=" + rpIdOf(options.publicKey),
+      "msg=" + (message ?: "-").replace('\n', ' ').take(300),
+      "dom=" + (dom ?: "-")
+    ).joinToString(" "))
     Trace.fail("passkey." + step + ".provider", e)
   }
 
@@ -374,12 +380,14 @@ object Passkeys {
       val alg = (publicKey["pubKeyCredParams"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0
       val excl = (publicKey["excludeCredentials"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0
       val sel = publicKey["authenticatorSelection"] as? JsonObject
-      "rp=" + rpIdOf(publicKey)
-        + " ch=" + (stringOf(publicKey, "challenge")?.length ?: 0)
-        + " user=" + (user?.let { stringOf(it, "id")?.length } ?: 0)
-        + " alg=" + alg
-        + " excl=" + excl
-        + " rk=" + (sel?.let { stringOf(it, "residentKey") } ?: "-")
+      listOf(
+        "rp=" + rpIdOf(publicKey),
+        "ch=" + (stringOf(publicKey, "challenge")?.length ?: 0),
+        "user=" + (user?.let { stringOf(it, "id")?.length } ?: 0),
+        "alg=" + alg,
+        "excl=" + excl,
+        "rk=" + (sel?.let { stringOf(it, "residentKey") } ?: "-")
+      ).joinToString(" ")
     } catch (t: Throwable) {
       "unreadable"
     }
