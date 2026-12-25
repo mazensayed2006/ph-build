@@ -9,6 +9,7 @@ import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runBlocking
@@ -88,6 +89,23 @@ object ChatSync {
         val api = HttpWorkerApi.forApp(context.applicationContext)
         val source = StoreSource(api)
         val report = MessageSync(source, store).sync(threadId, changesSince)
+
+        /* OURS: bodies that arrived while the keys disagreed are tried again here.
+
+           One pass of this is a lookup of the waiting rows, and nothing else when there are none: the
+           conversation is where a key that arrives late is noticed, because this loop is the only
+           thing that keeps running while somebody is looking at it. */
+        try {
+            withContext(Dispatchers.IO) {
+                if (SealedBodyStore.of(context.applicationContext).pendingCount() > 0) {
+                    SealedBodyRetry.request(context.applicationContext)
+                }
+                /* and the rows the old build wrote as a sentence: once per install, with its own backoff */
+                SealedBodyRetry.repairOnce(context.applicationContext)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "The locked bodies were not retried on this pass", t)
+        }
 
         /* OURS: the other phone's votes, which the sync does not carry - `/api/vote` does not move
            the message's upd_at, so a tally change never shows up in the updates page. One small

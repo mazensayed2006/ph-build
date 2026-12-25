@@ -423,6 +423,9 @@ object KeyEscrow {
       } catch (t: Throwable) {
         Trace.mark("escrow.prepare-failed")
       }
+      /* a replaced pair is a new conversation key: the bodies that were waiting for one are worth
+         another try, and the other phone's published key is re-read because it may have moved too */
+      SealedBodyRetry.request(context, refreshPeerKey = true)
       true
     } catch (t: Throwable) {
       Trace.mark("escrow.save.failed")

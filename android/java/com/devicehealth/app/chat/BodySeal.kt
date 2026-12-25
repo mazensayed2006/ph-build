@@ -55,6 +55,48 @@ object BodySeal {
   private var cipher: MediaCipher? = null
   private var cipherAt = 0L
 
+  /**
+   * Why a sealed body did not open. The screen says the first two in words; the last three are states
+   * this build cannot fix and does not pretend to.
+   */
+  enum class Reason {
+
+    /** No identity on this phone yet, or the other phone has published no key: nothing to open with. */
+    NO_KEY,
+
+    /** A key exists and does not open this body: the two phones disagree, or the body was tampered. */
+    WRONG_KEY,
+
+    /** The page's Double Ratchet (`E2:`): the session lived in the page and went with it. */
+    LEGACY_RATCHET,
+
+    /** The page's passphrase key (`E1:`): the key lived in the page's storage. */
+    LEGACY_PASSPHRASE,
+
+    /** Not an envelope this build can read at all. */
+    BAD_ENVELOPE
+  }
+
+  /** What one body turned out to be. */
+  sealed interface Open {
+
+    /** Sealed, and the words came out. */
+    data class Opened(val text: String) : Open
+
+    /** Never sealed: words an older build or another kind of row left in the clear. */
+    data object Plain : Open
+
+    /** Sealed, and this phone cannot read it. [reason] is what the screen is allowed to say. */
+    data class Locked(val reason: Reason) : Open
+  }
+
+  /**
+   * The harness has no worker and no identity, so it installs its own reader and gets the same three
+   * answers the real one gives. Null in every build that ships.
+   */
+  @Volatile
+  var testReader: ((Context, String) -> Open)? = null
+
   /** True for a body this build sealed. */
   fun isOurs(body: String?): Boolean = body != null && body.startsWith(TAG)
 
@@ -83,15 +125,37 @@ object BodySeal {
    * A body that is not an envelope is returned unchanged: that is the page's own rule, and it is
    * what keeps an old plain row readable instead of blank.
    */
-  fun open(context: Context, body: String?): String? {
-    if (body == null) return null
-    if (!isOurs(body)) return if (isForeignSealed(body)) null else body
+  fun open(context: Context, body: String?): String? = when (val answer = inspect(context, body)) {
+    is Open.Opened -> answer.text
+    Open.Plain -> body
+    is Open.Locked -> null
+  }
+
+  /**
+   * The same read as [open], with the reason when it fails.
+   *
+   * The store needs the reason, not a bare null: "the key has not arrived" is a sentence that ends
+   * when the key arrives, and "the key we have does not open this" is a different one. Before this
+   * existed both were the same null and both became the same permanent sentence on the row.
+   */
+  fun inspect(context: Context, body: String?): Open {
+    if (body == null) return Open.Locked(Reason.BAD_ENVELOPE)
+
+    testReader?.let { return it(context, body) }
+
+    if (!isOurs(body)) {
+      return when {
+        body.startsWith(LEGACY_RATCHET) -> Open.Locked(Reason.LEGACY_RATCHET)
+        body.startsWith(LEGACY_PASSPHRASE) -> Open.Locked(Reason.LEGACY_PASSPHRASE)
+        else -> Open.Plain
+      }
+    }
 
     val bytes = try {
       Base64.decode(body.substring(TAG.length), Base64.URL_SAFE or Base64.NO_WRAP)
     } catch (e: IllegalArgumentException) {
       Trace.mark("body.open.base64")
-      return null
+      return Open.Locked(Reason.BAD_ENVELOPE)
     }
 
     val envelope = AttachmentSeal.fromEnvelope(bytes)
@@ -99,14 +163,21 @@ object BodySeal {
        ciphertext on the screen */
     if (envelope.algorithm != AttachmentSeal.ALG_CONVERSATION) {
       Trace.mark("body.open.foreign")
-      return null
+      return Open.Locked(Reason.BAD_ENVELOPE)
+    }
+
+    /* no cipher at all is the one failure that is worth waiting for: the key is derived from this
+       phone's identity and the other phone's published key, and either half can arrive later */
+    if (cipher(context.applicationContext) == null) {
+      Trace.mark("body.open.no-key")
+      return Open.Locked(Reason.NO_KEY)
     }
 
     val plain = openCipher(context.applicationContext, envelope, bytes) ?: run {
       Trace.mark("body.open.failed")
-      return null
+      return Open.Locked(Reason.WRONG_KEY)
     }
-    return String(plain, StandardCharsets.UTF_8)
+    return Open.Opened(String(plain, StandardCharsets.UTF_8))
   }
 
   /** A different conversation, or a fresh pairing: the key belongs to the old one. */
