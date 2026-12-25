@@ -8,10 +8,10 @@ sha256sum "$APK"
 
 adb wait-for-device
 adb shell settings put global window_animation_scale 0.0 || true
-adb install -r "$APK"
+adb install -r -g "$APK"
 adb shell pm list packages | grep devicehealth || true
 
-shot() { adb exec-out screencap -p > "/tmp/shots/$1.png"; }
+shot() { adb shell screencap -p "/sdcard/$1.png" >/dev/null 2>&1 || true; adb pull "/sdcard/$1.png" "/tmp/shots/$1.png" >/dev/null 2>&1 || true; adb shell rm -f "/sdcard/$1.png" >/dev/null 2>&1 || true; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb pull /sdcard/ui.xml "/tmp/shots/$1.xml" >/dev/null 2>&1 || true; }
 where() { python3 /tmp/shots/where.py "$@"; }
 
