@@ -87,4 +87,20 @@ interface ChatStore {
    * @return true when a row changed, so the conversation has to be told to redraw it.
    */
   fun applyStatus(workerId: Long, deliveredAt: Long?, readAt: Long?): Boolean
+
+  /**
+   * OURS. The file of a row that is already written, handed to it again when its key arrives.
+   *
+   * A picture and a clip are sent row-first: `/api/send` creates the row, the sender uploads, and
+   * `/api/attach` writes `media_key` afterwards and bumps `upd_at`. A phone that read the row in that
+   * gap found no key, skipped it, and the row that carries the key is not in any later page - it
+   * comes back only in the `updates` array. Applying the marks and nothing else left that skip
+   * permanent: the bubble stayed empty for good and the file on the Worker was never asked for.
+   *
+   * Idempotent: a row that already has its attachment is left alone and answers false. A store with
+   * no media slice answers false and nothing happens.
+   *
+   * @return true when the media slice was asked for the row.
+   */
+  fun applyMedia(threadId: Long, message: WorkerMessage): Boolean = false
 }

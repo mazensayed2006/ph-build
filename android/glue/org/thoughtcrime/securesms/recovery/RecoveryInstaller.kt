@@ -64,7 +64,7 @@ object RecoveryInstaller {
     // the words also leave the value that proves them on a phone with no session, for a reset
     enrollVerifier(material, server, paperCode)
     // the chat store keeps appending to the snapshot from here on
-    RecoveryHistoryWiring.installFor(context, server, material)
+    wireHistory(context, server, material)
     return envelope
   }
 
@@ -88,6 +88,23 @@ object RecoveryInstaller {
     }
   }
 
+  /**
+   * OURS: the history snapshot is wired after the envelope, and its failure must not undo the
+   * enrolment.
+   *
+   * The envelope on the worker is the thing a restore needs, and at this point it is written. The
+   * snapshot only decides whether messages already on the phone travel with it, and it is wired again
+   * by the next enrolment or restore. Throwing here turned a store lookup into "enrolment failed" on a
+   * screen where the enrolment had in fact succeeded, so the reason is traced and the call returns.
+   */
+  private fun wireHistory(context: Context, server: RecoveryServer, material: RecoveryMaterial) {
+    try {
+      RecoveryHistoryWiring.installFor(context, server, material)
+    } catch (t: Throwable) {
+      Trace.mark("recovery.wiring-failed " + t.javaClass.simpleName + " " + (t.message ?: ""))
+    }
+  }
+
   /** Called once, at the end of registration, with the PRF output and the 24 words on screen. */
   fun enroll(context: Context, passkeyPrf: ByteArray, paperCode: String): RecoveryMaterial {
     val material = RecoveryStoreBridge(context).read()
@@ -95,7 +112,7 @@ object RecoveryInstaller {
     RecoveryInstallFlow.enroll(material, server, passkeyPrf, paperCode, SecureRandom())
     enrollVerifier(material, server, paperCode)
     // the chat store keeps appending to the snapshot from here on
-    RecoveryHistoryWiring.installFor(context, server, material)
+    wireHistory(context, server, material)
     return material
   }
 
@@ -104,7 +121,7 @@ object RecoveryInstaller {
     val server = server(context, e164)
     val material = RecoveryInstallFlow.restoreWithPasskey(e164, server, passkeyPrf, SecureRandom())
     RecoveryStoreBridge(context).write(material)
-    RecoveryHistoryWiring.installFor(context, server, material)
+    wireHistory(context, server, material)
     return material
   }
 
@@ -113,7 +130,7 @@ object RecoveryInstaller {
     val server = server(context, e164)
     val material = RecoveryInstallFlow.restoreWithPaperCode(e164, server, paperCode, SecureRandom())
     RecoveryStoreBridge(context).write(material)
-    RecoveryHistoryWiring.installFor(context, server, material)
+    wireHistory(context, server, material)
     return material
   }
 
@@ -127,7 +144,7 @@ object RecoveryInstaller {
     val server = server(context, "")
     val material = RecoveryInstallFlow.restoreWithPaperCode("", server, paperCode, SecureRandom())
     RecoveryStoreBridge(context).write(material)
-    RecoveryHistoryWiring.installFor(context, server, material)
+    wireHistory(context, server, material)
     return material
   }
 

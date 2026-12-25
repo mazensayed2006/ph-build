@@ -3,8 +3,6 @@ package com.devicehealth.app;
 import android.content.Context;
 import android.util.Log;
 
-import com.devicehealth.app.chat.ChatPeer;
-
 import org.signal.core.models.recipients.RecipientId;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.profiles.AvatarHelper;
@@ -53,27 +51,23 @@ final class NativeAvatars {
            that was saved on the phone still drew the letter there whenever that copy could not be
            fetched or opened - while the chat header (which reads this store) had the picture all
            along. Both screens read this store now, so this row is the one the owner sees on
-           himself; the peer's row below is what the header and the list draw. */
+           himself. */
         applySelf(app, jpeg);
-
-        RecipientId peer = null;
-        try {
-            peer = ChatPeer.recipientId();
-        } catch (Throwable t) {
-            Log.w(TAG, "could not read the conversation's recipient", t);
-        }
-        if (peer == null) {
-            /* nothing is paired yet: the header has no recipient to draw it for until the
-               conversation exists, and the owner's own screens already have it from the line above */
-            Log.w(TAG, "no conversation recipient yet: the picture is on the account and on this phone");
-            return;
-        }
-        /* OURS: the picture he chose is HIS. It used to be written onto the peer's row as well, so
-           the header had something to draw before the other phone's picture was ever fetched. Now
-           that the peer's own picture is fetched (PeerAvatar), this stands in only while there is
-           none - otherwise saving a new picture of himself would replace the other person's face. */
-        if (readBack(app, peer) == 0) apply(app, peer, jpeg);
     }
+
+    /* OURS: and nowhere else.
+
+       This used to write the picture onto the conversation's recipient as well, while that row had
+       none - a stand-in so the chat header had something to draw before the other phone's picture
+       was ever fetched. It is not a stand-in: it is HIS face on HER row. The header, the chat list
+       and the account page all draw that row, so his own phone showed his picture where hers should
+       be, and every reading of "the profile photo shows on the peer's copy" taken from his screen was
+       measuring the stand-in. A person would read it as the other side wearing his face.
+
+       The peer's row is written by PeerAvatar and by nothing else: it fetches their picture from the
+       account and writes it (applyPeer below). Until that arrives the header draws their initial,
+       which is the true answer. */
+    
 
     /**
      * OURS: the other phone's picture, on the recipient the header, the list and the account page draw.

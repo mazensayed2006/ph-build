@@ -153,7 +153,7 @@ class MessageSync(
     }
 
     val removed = sweepRemovals()
-    val marks = applyMarks(changesSince)
+    val marks = applyMarks(threadId, changesSince)
 
     val report = SyncReport(
       threadId = threadId,
@@ -189,11 +189,12 @@ class MessageSync(
    * rather than an error. The cursor moves whether or not a row changed: it is the Worker's own time,
    * not a count of what was written.
    */
-  private suspend fun applyMarks(changesSince: Long): Marks {
+  private suspend fun applyMarks(threadId: Long, changesSince: Long): Marks {
     val updates = source as? WorkerUpdates ?: return Marks(0, 0, changesSince)
 
     val batch = updates.updatesSince(changesSince)
     var applied = 0
+    var media = 0
 
     for (row in batch.rows) {
       if (row.deletedAt != null) {
@@ -203,6 +204,21 @@ class MessageSync(
       if (store.applyStatus(row.id, row.deliveredAt, row.readAt)) {
         applied++
       }
+
+      /* OURS: this array is also where a picture, a clip or a file finally gets its key.
+
+         A picture and a clip are sent row-first: `/api/send` creates the row, the sender uploads,
+         `/api/attach` writes `media_key` and bumps `upd_at`. A phone that read the row in that gap
+         skipped it for having no key, and the row with the key is not in any later page - only here.
+         The marks were applied and the key was not, so the skip was permanent and the bubble stayed
+         empty for good. */
+      if (store.applyMedia(threadId, row)) {
+        media++
+      }
+    }
+
+    if (media > 0) {
+      Log.i(TAG, "Thread $threadId: $media row(s) got their file after the page had already carried them")
     }
 
     return Marks(applied, batch.rows.size, batch.changesAt)

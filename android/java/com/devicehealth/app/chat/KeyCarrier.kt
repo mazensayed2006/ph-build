@@ -43,8 +43,8 @@ object KeyCarrier {
   /** The password-wrapped blob is no longer written; this remembers that the migration ran. */
   private const val CARRIED_BY_CODE = "key_carried_by_code"
 
-  /** The other phone's key as this phone last accepted it, for "has it changed?" */
-  private const val PEER_KEY_SEEN = "peer_key_seen"
+  /* the other phone's key as this phone last accepted it, and the one a person refused: both are
+     per account, so their names carry the account's hash (see `seenKey`/`refusedKey`) */
 
   /** The sentence a key call answers, in a word, so the screen can say the true one. */
   fun status(context: Context): String {
@@ -251,35 +251,73 @@ object KeyCarrier {
     return "ok"
   }
 
+  /** Where this phone stands on the other phone's key. */
+  enum class PeerKeyState {
+    /** The key published now is the one this phone last accepted. */
+    OK,
+
+    /** It moved, and nobody has accepted the new one. */
+    CHANGED,
+
+    /** No published key, or one that is not a key: nothing to compare. */
+    UNKNOWN
+  }
+
   /**
-   * OURS: has the other phone's key changed since this phone last accepted one?
+   * OURS: has the other phone's key moved since this phone last accepted one?
    *
-   * This used to ask a different question - "is my key the same as the peer's?" - and it answered
-   * "no" for every two phones that each hold their own identity, which is what two accounts are. The
-   * chat then refused to open on `pair mismatch` while the server said the link was active and both
-   * published keys were valid points (diag window, 21:04:59: `pair mismatch {"paired":true,"differ":true}`).
-   * Two identities are normal; a *changed* identity is the thing worth noticing, so that is what this
-   * compares: the peer's key as published now against the one this phone last accepted.
+   * This used to ask a different question - "is my key the same as the peer's?" - and answered "no"
+   * for every two phones that each hold their own identity, which is what two accounts are. The chat
+   * then refused to open on `pair mismatch` while the server said the link was active and both
+   * published halves were valid points (21:04:59 diag row: `{"paired":true,"differ":true}`).
    *
-   * First sight is not a change: it is recorded and answers false, so a fresh pair opens normally.
+   * Two identities are normal; a key that MOVED is the thing worth noticing, so that is what this
+   * compares: the peer's key published now against the one this phone last accepted.
+   *
+   * First sight is not a change: a key that parses is recorded and answers OK. A value that is not a
+   * point is never recorded - pinning junk would make the real key read as a change afterwards.
+   *
+   * The answer is per account: two accounts on one phone is a supported shape, and one global record
+   * would make every account switch look like a key change and let one account overwrite the other's.
    */
-  fun peerKeyChanged(context: Context, peerPub: String?): Boolean {
+  fun peerKeyState(context: Context, peerPub: String?): PeerKeyState {
     val app = context.applicationContext
-    if (peerPub.isNullOrEmpty()) return false
-    val seen = app.getSharedPreferences("ph", Context.MODE_PRIVATE)
-      .getString(PEER_KEY_SEEN, "").orEmpty()
+    if (peerPub.isNullOrEmpty()) return PeerKeyState.UNKNOWN
+    if (!isPoint(peerPub)) return PeerKeyState.UNKNOWN
+
+    val seen = prefs(app).getString(seenKey(app), "").orEmpty()
     if (seen.isEmpty()) {
       remember(app, peerPub)
-      return false
+      return PeerKeyState.OK
     }
-    return !sameKey(seen, peerPub)
+    if (sameKey(seen, peerPub)) {
+      prefs(app).edit().remove(pendingKeyName(app)).apply()
+      return PeerKeyState.OK
+    }
+    /* kept so a screen can say "not verified" without asking the worker again */
+    prefs(app).edit().putString(pendingKeyName(app), peerPub).apply()
+    return PeerKeyState.CHANGED
+  }
+
+  /** The published key this phone has not accepted, or "" when there is none. */
+  fun pendingKey(context: Context): String {
+    val app = context.applicationContext
+    return prefs(app).getString(pendingKeyName(app), "").orEmpty()
+  }
+
+  /** True when the person already answered "not now" for this exact key. */
+  fun refused(context: Context, peerPub: String?): Boolean {
+    val app = context.applicationContext
+    if (peerPub.isNullOrEmpty()) return false
+    return prefs(app).getString(refusedKey(app), "").orEmpty() == peerPub
   }
 
   /** A person said yes to the new key: it becomes the one this phone expects from now on. */
   fun acceptPeerKey(context: Context, peerPub: String?) {
     val app = context.applicationContext
-    if (peerPub.isNullOrEmpty()) return
+    if (peerPub.isNullOrEmpty() || !isPoint(peerPub)) return
     remember(app, peerPub)
+    prefs(app).edit().remove(refusedKey(app)).apply()
     /* the conversation key is derived from that key, so the held one is stale now */
     try {
       BodySeal.forget()
@@ -288,7 +326,17 @@ object KeyCarrier {
     }
   }
 
-  /** The safety number for this pair, for the screen that asks whether to accept a changed key. */
+  /**
+   * A person said "not now". The key stays unaccepted - this only records that they were asked, so
+   * the same dialog does not open on every screen - and the state stays CHANGED until they decide.
+   */
+  fun refusePeerKey(context: Context, peerPub: String?) {
+    val app = context.applicationContext
+    if (peerPub.isNullOrEmpty()) return
+    prefs(app).edit().putString(refusedKey(app), peerPub).apply()
+  }
+
+  /** The safety number for this pair. Not for the UI thread: it reaches the keystore. */
   fun safetyNumber(context: Context, peerPub: String?): String {
     val app = context.applicationContext
     val mine = try {
@@ -299,10 +347,42 @@ object KeyCarrier {
     return com.devicehealth.app.SafetyNumber.of(mine, peerPub ?: "")
   }
 
-  private fun remember(app: Context, peerPub: String) {
-    app.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
-      .putString(PEER_KEY_SEEN, peerPub).apply()
+  private fun isPoint(pub: String): Boolean {
+    return try {
+      com.devicehealth.app.PeerPublic.parse(pub)
+      true
+    } catch (t: Throwable) {
+      false
+    }
   }
+
+  private fun remember(app: Context, peerPub: String) {
+    prefs(app).edit().putString(seenKey(app), peerPub).apply()
+  }
+
+  /** The account this record belongs to: the session is what tells one account from another, and a
+   *  hash of it is enough - the token itself is never written here. */
+  private fun account(app: Context): String {
+    val token = try {
+      com.devicehealth.app.WebSession.sessionToken(app).orEmpty()
+    } catch (t: Throwable) {
+      ""
+    }
+    if (token.isEmpty()) return "no-session"
+    return try {
+      val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(token.toByteArray(Charsets.UTF_8))
+      digest.take(8).joinToString("") { "%02x".format(it) }
+    } catch (t: Throwable) {
+      "no-session"
+    }
+  }
+
+  private fun seenKey(app: Context) = "peer_key_seen_" + account(app)
+
+  private fun refusedKey(app: Context) = "peer_key_refused_" + account(app)
+
+  private fun pendingKeyName(app: Context) = "peer_key_pending_" + account(app)
 
   /**
    * OURS: are these two the same key, whatever shape each side published it in?

@@ -263,6 +263,14 @@ public final class Trace {
             synchronized (RING) {
                 RING.addLast(line);
                 while (RING.size() > KEEP) RING.removeFirst();
+                /* OURS, 2026-12-25: the line's own copy for the file.
+
+                   RING is the history `recent()` reads for the crash record, so it has to keep its
+                   last KEEP lines and a written line can never leave it. What the writer consumes
+                   is this second queue: a line leaves it exactly once, when it has been written,
+                   and an empty queue is what tells the writer there is nothing to do. */
+                PENDING.addLast(line);
+                while (PENDING.size() > KEEP) PENDING.removeFirst();
                 RING.notifyAll();
             }
             ensureWriter();
@@ -271,6 +279,7 @@ public final class Trace {
     }
 
     private static final ArrayDeque<String> RING = new ArrayDeque<String>();
+    private static final ArrayDeque<String> PENDING = new ArrayDeque<String>();
     private static final AtomicBoolean FLUSH_PENDING = new AtomicBoolean(false);
     private static final Object WRITER = new Object();
     private static volatile Thread writer;
@@ -285,38 +294,51 @@ public final class Trace {
                 @Override
                 public void run() {
                     while (true) {
-                        try {
-                            boolean worked = false;
+                        boolean  flush    = false;
+                        String[] snapshot = null;
 
-                            /* the last run's report is read first, on this thread, before any new
-                               line can truncate the file it is reading */
-                            if (FLUSH_PENDING.compareAndSet(true, false)) {
-                                flushPreviousNow();
-                                worked = true;
-                            }
+                        /* OURS, 2026-12-25: this loop used to rewrite the file for ever.
 
-                            String[] snapshot = null;
-                            synchronized (RING) {
-                                if (!RING.isEmpty()) snapshot = RING.toArray(new String[0]);
-                            }
-                            if (snapshot != null) {
-                                writeNow(snapshot);
-                                worked = true;
-                            }
+                           It asked whether RING was non-empty, not whether anything was new, and
+                           nothing ever removed a line from RING - so from the first mark of the
+                           process onwards every pass found the same lines, truncated trace.txt,
+                           wrote it out again and went straight back round without waiting. A phone
+                           sitting idle with the app open was doing a file write per loop, and the
+                           ring's monitor - which every traced step takes - was being retaken the
+                           whole time.
 
-                            if (!worked) {
-                                synchronized (RING) {
-                                    if (RING.isEmpty() && !FLUSH_PENDING.get()) {
-                                        try {
-                                            RING.wait(500);
-                                        } catch (InterruptedException e) {
-                                            return;
-                                        }
-                                    }
+                           Now a pass happens only when there is something to do: a line to write
+                           (PENDING), or the last run's report to send. Otherwise the writer parks
+                           on the ring's monitor, and `write` wakes it. The decision and the wait
+                           are taken under the same lock, so a line written between the check and
+                           the wait is not missed. */
+                        synchronized (RING) {
+                            flush = FLUSH_PENDING.compareAndSet(true, false);
+
+                            if (!flush && PENDING.isEmpty()) {
+                                try {
+                                    RING.wait();
+                                } catch (InterruptedException e) {
+                                    return;
                                 }
+                                continue;
                             }
+
+                            if (!PENDING.isEmpty()) {
+                                /* consumed here, so the lines are written once. The file holds the
+                                   ring's tail and not only the new lines, so the whole tail is
+                                   what is written - but only when at least one line is new. */
+                                PENDING.clear();
+                                snapshot = RING.toArray(new String[0]);
+                            }
+                        }
+
+                        try {
+                            /* the last run's report is read and cleared first, on this thread,
+                               before this run's first line can truncate the file it is reading */
+                            if (flush) flushPreviousNow();
+                            if (snapshot != null) writeNow(snapshot);
                         } catch (Throwable ignored) {
-                            try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                         }
                     }
                 }
