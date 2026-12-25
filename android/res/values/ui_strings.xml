@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- their app strings, copied by name because their core:ui components read them;
+     nothing here is shown as a screen of ours -->
+<resources>
+</resources>
