@@ -81,7 +81,10 @@ final class PinServer {
     static Boolean hasPinOnAccount(Context c) {
         JSONObject me = me(c);
         if (me == null) return null;
-        return me.optBoolean("hasPin", false) ? Boolean.TRUE : Boolean.FALSE;
+        boolean on = me.optBoolean("hasPin", false);
+        /* the same fact the door reads later, kept where it can be read without the network */
+        PinStore.setAccountHasPin(c, on);
+        return on ? Boolean.TRUE : Boolean.FALSE;
     }
 
     /* the account this session belongs to, or "" when the server cannot say */
@@ -158,6 +161,14 @@ final class PinServer {
                 int n;
                 while ((n = in.read(buf)) > 0) sink.write(buf, 0, n);
                 in.close();
+                /* OURS: the answer says whether the ACCOUNT has a PIN (`{ok, hasPin}`), and that is
+                   the one fact the door needs before it can reach the network. Recorded here so a
+                   verify that answered "no PIN on this account" is remembered instead of being
+                   thrown away with the body. */
+                try {
+                    JSONObject answer = new JSONObject(sink.toString("UTF-8"));
+                    if (answer.has("hasPin")) PinStore.setAccountHasPin(c, answer.optBoolean("hasPin", false));
+                } catch (Throwable t) {}
             }
             return code;
         } catch (Throwable t) {

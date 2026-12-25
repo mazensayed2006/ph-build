@@ -357,6 +357,8 @@ public class NativeForgotActivity extends Activity {
 
     private void landed(NativeLogin.Result r) {
         if (r.kind == NativeLogin.OK) {
+            /* OURS: the server said whether this account has a PIN; the device lock follows it */
+            if (r.hasPin != null) PinStore.setAccountHasPin(this, r.hasPin.booleanValue());
             passField.setText("");
             confirmField.setText("");
             codeField.setText("");

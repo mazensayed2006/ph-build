@@ -437,6 +437,8 @@ public class NativeLoginActivity extends Activity {
         if (r.kind == NativeLogin.OK) {
             /* the page empties the password box the moment the token is in (src/app.js line 1687);
                the password itself is never written anywhere */
+            /* OURS: the server said whether this account has a PIN; the device lock follows it */
+            if (r.hasPin != null) PinStore.setAccountHasPin(this, r.hasPin.booleanValue());
             passField.setText("");
             NativeLogin.saveSession(this, r.token, new NativeLogin.Saved() {
                 public void onSaved(boolean ok) {

@@ -82,14 +82,22 @@ final class NativeLogin {
            matters here: the phone was removed from the account, and no password will get it back in
            until a code from the owner's phone is typed. "" for every answer that carries none. */
         final String code;
+        /* OURS: whether the ACCOUNT has a PIN, when the answer said so. The sign-in is the first
+           thing a fresh install hears from the server, and without this the device decided its own
+           lock from whatever was left on the phone. null when the answer did not carry it. */
+        final Boolean hasPin;
         Result(int kind, String token, String message) {
-            this(kind, token, message, "");
+            this(kind, token, message, "", null);
         }
         Result(int kind, String token, String message, String code) {
+            this(kind, token, message, code, null);
+        }
+        Result(int kind, String token, String message, String code, Boolean hasPin) {
             this.kind = kind;
             this.token = token;
             this.message = message;
             this.code = code == null ? "" : code;
+            this.hasPin = hasPin;
         }
     }
 
@@ -169,7 +177,10 @@ final class NativeLogin {
                 String token = j.optString("token", "");
                 /* a 2xx without a token is a sign-in that did not happen */
                 if (token.length() == 0) return new Result(FAILED, null, "");
-                return new Result(OK, token, "");
+                /* the account's PIN state travels with the sign-in; the caller records it so the
+                   device lock and the account agree from the first open */
+                Boolean hasPin = j.has("hasPin") ? Boolean.valueOf(j.optBoolean("hasPin", false)) : null;
+                return new Result(OK, token, "", "", hasPin);
             }
             String msg = j.optString("error", "");
             if (msg.length() == 0) msg = j.optString("message", "");
