@@ -73,9 +73,9 @@ object ReadMarks {
    * own lookup - because the type predicate that says "outgoing" is package-private.
    */
   private fun newestIncomingId(threadId: Long): Long {
-    val e164 = SignalStore.account.e164
-    val self = if (e164.isNullOrBlank()) null else SignalDatabase.recipients.getByE164(e164).orElse(null)
-    val selfId = self?.toLong() ?: return 0L
+    /* OURS: the same row ChatSync resolves - by number, or by ACI for an account that has none.
+       Without it the mark was never sent at all, silently. */
+    val selfId = ChatSelf.recipientId()?.toLong() ?: return 0L
     val sql = "SELECT ${MessageTable.SERVER_GUID} FROM ${MessageTable.TABLE_NAME} " +
       "WHERE ${MessageTable.THREAD_ID} = ? AND ${MessageTable.SERVER_GUID} LIKE ? " +
       "AND ${MessageTable.FROM_RECIPIENT_ID} != ? " +

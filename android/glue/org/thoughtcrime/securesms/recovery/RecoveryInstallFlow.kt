@@ -29,9 +29,6 @@ object RecoveryInstallFlow {
   fun restoreWithPaperCode(e164: String, server: RecoveryServer, paperCode: String, random: SecureRandom = SecureRandom()): RecoveryMaterial =
     RecoveryService(server, random).restoreWithPaperCode(e164, paperCode)
 
-  fun restoreWithTempCode(e164: String, server: RecoveryServer, code: String, random: SecureRandom = SecureRandom()): RecoveryMaterial =
-    RecoveryService(server, random).peerClaimTemp(e164, code)
-
   fun restoreHistory(server: RecoveryServer, material: RecoveryMaterial): List<HistoryRecord> =
     HistorySync.restore(server, material)
 }

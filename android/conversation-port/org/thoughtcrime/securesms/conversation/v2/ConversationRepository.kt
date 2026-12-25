@@ -208,14 +208,17 @@ class ConversationRepository(
 
       Log.i(TAG, "Sending poll create to " + message.threadRecipient.id + ", thread: " + threadId)
 
-      MessageSender.sendPollAction(
-        AppDependencies.application,
-        message,
-        threadId,
-        MessageSender.SendType.SIGNAL,
-        null,
-        { emitter.onComplete() }
-      )
+      /* OURS: a poll goes to the Worker as its own kind, not into Signal's job queue, which would
+         have written the poll into the thread and then failed to send it. `ComposerSend` writes the
+         row, the poll's own rows and then `/api/send`. */
+      SignalExecutors.BOUNDED_IO.execute {
+        val reason = com.devicehealth.app.chat.ComposerSend.sendPoll(applicationContext, threadId, message)
+        if (reason == null) {
+          emitter.onComplete()
+        } else {
+          emitter.tryOnError(IllegalStateException("poll:" + reason))
+        }
+      }
     }.subscribeOn(Schedulers.io())
   }
 
@@ -564,6 +567,23 @@ class ConversationRepository(
             /* the reason travels with the error: the screen says which of the three it was instead
                of the ported "error sending media", which was written for the picture path */
             emitter.tryOnError(IllegalStateException("text:" + reason))
+          }
+        }
+        return@create
+      }
+
+      /* OURS: a contact card, a poll and a file picked through the document button.
+
+         Each of them built an `OutgoingMessage` here and handed it to Signal's sender below, which
+         writes a job for a server this app does not have: the bubble appeared and nothing ever left
+         the phone. `ComposerSend` sends them the way the words go - the row first, then the Worker. */
+      if (com.devicehealth.app.chat.ComposerSend.handles(message)) {
+        SignalExecutors.BOUNDED_IO.execute {
+          val reason = com.devicehealth.app.chat.ComposerSend.send(applicationContext, threadId, message)
+          if (reason == null) {
+            emitter.onComplete()
+          } else {
+            emitter.tryOnError(IllegalStateException("composer:" + reason))
           }
         }
         return@create

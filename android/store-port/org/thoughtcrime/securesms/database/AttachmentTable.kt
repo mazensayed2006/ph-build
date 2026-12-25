@@ -2263,6 +2263,33 @@ class AttachmentTable(
   }
 
   /**
+   * OURS: a thumbnail for a row this app wrote itself.
+   *
+   * Their two writers below find the row by digest and remote key, because in their app a thumbnail
+   * always belongs to an attachment that has already been uploaded or downloaded. A clip sent from
+   * this app has neither when its row is written - the row comes first so the bubble is on the
+   * screen, and the upload follows - so neither writer can reach it, and the bubble fell back to a
+   * grey square with a play glyph. This one takes the message the row was written for and puts the
+   * picture where theirs puts it, so the frame is what is drawn.
+   */
+  fun setLocalThumbnailForMessage(messageId: Long, data: ByteArray) {
+    val fileWriteResult: DataFileWriteResult = writeToDataFile(newDataFile(context), ByteArrayInputStream(data), TransformProperties.empty())
+
+    writableDatabase.withinTransaction { db ->
+      db.update(TABLE_NAME)
+        .values(contentValuesOf(
+          THUMBNAIL_FILE to fileWriteResult.file.absolutePath,
+          THUMBNAIL_RANDOM to fileWriteResult.random,
+          THUMBNAIL_RESTORE_STATE to ThumbnailRestoreState.FINISHED.value
+        ))
+        .where("$MESSAGE_ID = ?", messageId)
+        .run()
+    }
+
+    AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
+  }
+
+  /**
    * Updates the state around archive thumbnail uploads, and ensures that all attachments sharing the same digest remain in sync.
    */
   fun finalizeAttachmentThumbnailAfterUpload(

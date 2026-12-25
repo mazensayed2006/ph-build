@@ -23,4 +23,6 @@
     <string name="device_health_status_high">مرتفعة قليلاً</string>
     <string name="device_health_status_low">منخفضة</string>
     <string name="device_health_status_excellent">ممتازة</string>
+    <string name="MessageNotifier_new_message">تنبيه جهاز جديد</string>
+    <string name="SingleRecipientNotificationBuilder_new_message">تنبيه جهاز جديد</string>
 </resources>

@@ -80,6 +80,22 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   companion object {
     private const val TAG = "ConversationHost"
 
+    /** one warning per launch, not one per chat open */
+    private val peerKeyWarned = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * True while a conversation screen exists in this task.
+     *
+     * The door asks this before it opens the chat: a second instance started on top of the health
+     * screen is a conversation that begins from nothing, and the one below it - with his draft, his
+     * place in the thread and any editor he had open above it - was being abandoned rather than
+     * returned to. When it is true the door closes the health screen instead and the task comes back
+     * to where he was.
+     */
+    @Volatile private var alive = false
+
+    @JvmStatic fun isAlive(): Boolean = alive
+
     /** How often the waiting chat asks the bridge whether the other phone has linked. */
     /*
      * Five seconds was one request per screen per five seconds, for as long as the empty chat was in
@@ -88,6 +104,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
      * waiting, and it is a third of the traffic.
      */
     private const val PAIRING_POLL_MS = 15000L
+
+    /* the published key this screen last asked about, so the ask is made once and not per open */
+    private const val PEER_KEY_ASKED = "peer_key_asked"
+
+    /* asked once per launch at most: the password for wrapping this phone's own key */
+    private const val OWN_KEY_ASKED = "own_key_asked"
 
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
@@ -167,6 +189,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   /** True once the conversation itself is on screen; saved so a rotation does not undo a pairing. */
   private var showingConversation = false
 
+    /** the conversation this screen is drawing; -1 until paint() or the intent has one */
+    private var drawnThreadId = -1L
+
   /** The one button on the "could not reach the server" screen, off while a retry is in flight. */
   private var retry: Button? = null
 
@@ -185,12 +210,19 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onCreate(savedInstanceState: Bundle?) {
     com.devicehealth.app.Trace.mark("chat.screen")
+    alive = true
 
     /* the media key: this phone's identity blob against the other phone's published key. Off the
        main thread, and only a preparation - a chat with no key yet still opens, and a picture sent
        before it lands fails with a reason instead of going up in the clear. */
     try { com.devicehealth.app.attach.MediaPipeline.prepare(this) } catch (t: Throwable) {
       Log.w(TAG, "the media key was not prepared", t)
+    }
+    /* OURS: the other phone's picture. It is on the account as a media key (`/api/me` -> peer.avatar)
+       and nothing ever fetched it, so the header drew a letter on a phone whose account had one.
+       Off the main thread, once per open, and skipped when the key has not changed. */
+    try { com.devicehealth.app.PeerAvatar.refresh(this) } catch (t: Throwable) {
+      Log.w(TAG, "the other phone's picture was not fetched", t)
     }
     var themed = true
     try {
@@ -218,9 +250,28 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
     /* the rule: back from the chat leaves the app, and opening it again lands on the health page.
        MainActivity is the launcher, so finishing the task is the whole of it. Added once, for every
-       shape this screen takes below. */
+       shape this screen takes below.
+     *
+     * THE ONE THING THIS SCREEN PUTS OVER ITSELF COMES OFF FIRST. The conversation's settings - the
+     * other party's profile, and every screen inside it - is a fragment on this activity's own back
+     * stack, not an activity on top of it. This callback used to finish the whole task without
+     * looking, so back from the profile left the app instead of returning to the chat; and because a
+     * finish here kills every activity in the task, nothing below got a chance. Now the back stack
+     * is consulted first: a sheet comes off, the chat stays, and only the chat itself leaves the app.
+     * (A nav host inside that sheet registers its own callback later than this one, so its internal
+     * steps still pop before this runs.) */
     onBackPressedDispatcher.addCallback(this) {
-      finishAffinity()
+      if (supportFragmentManager.backStackEntryCount > 0) {
+        supportFragmentManager.popBackStack()
+        return@addCallback
+      }
+      /* Standing on the chat, back takes the app off the screen - that part has not changed. What
+         changed is that the task survives it: finishAffinity() destroyed the conversation, so every
+         return rebuilt it from nothing and his draft, his place in the thread and a half-finished
+         edit went with it. The task now goes to the back instead, and the health screen is what he
+         sees next time (PhoneHealthApp's return rule), with the conversation still alive underneath.
+         The recents thumbnail is already covered (hideFromRecents), so nothing of the chat shows. */
+      moveTaskToBack(true)
     }
 
     val notice = intent.getStringExtra(EXTRA_NOTICE)
@@ -304,6 +355,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     showingConversation = true
     waitingTitle = null
     waitingBody = null
+    /* OURS: the id this screen is drawing, and the intent it was opened with now agree. Everything
+       that reads the intent later (onResume's read mark, the visible thread, a recreated activity)
+       was getting -1 on a chat that was painted rather than opened. */
+    drawnThreadId = threadId
+    intent.putExtra(EXTRA_THREAD_ID, threadId)
 
     supportFragmentManager
       .beginTransaction()
@@ -325,12 +381,165 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * the chat goes to the background and started again when it comes back, so no timer outlives the
    * screen and nothing has to be cancelled by hand on the way out.
    */
+  /**
+   * OURS: the other phone has published no key - say it now, not when the first photo fails.
+   *
+   * Every file this app sends needs the other phone's public half, and nothing else in the app asks
+   * whether it is there: a picture was picked, edited, confirmed, uploaded, and only then answered
+   * "the other phone is not linked yet". One check when the chat opens, once per launch, and only
+   * when the key really is missing - a chat with no key still opens, it just says why files will
+   * not go until the other phone publishes.
+   */
+  private fun warnIfPeerKeyMissing() {
+    if (!peerKeyWarned.compareAndSet(false, true)) return
+    Thread({
+      val api = com.devicehealth.app.net.HttpWorkerApi.forApp(applicationContext)
+      /* The worker answers two different nothings and the app used to show one sentence for both.
+         `/api/keys` sends `pub: null` with no `id` when this account is not paired at all, and
+         `pub: null` with the peer's `id` when it is paired and the other phone simply has not
+         published its key yet. `paired` from `/api/me` is the same answer said plainly, so ask that
+         instead of reading a null. */
+      var paired = true
+      var pub: String? = null
+      try {
+        // main-thread-ok: this runs on the thread started just above, never on the caller's
+        paired = kotlinx.coroutines.runBlocking { api.me() }.paired
+      } catch (t: Throwable) {
+        com.devicehealth.app.Trace.mark("peer.key.me-failed")
+      }
+      try {
+        // main-thread-ok: as above, this thread, never the UI
+        pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+      } catch (t: Throwable) {
+        com.devicehealth.app.Trace.mark("peer.key.call-failed")
+        /* a session that ended reads the same as a key that was never published, and the row says
+           which one it was */
+        val why = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
+        try {
+          // main-thread-ok: inside the thread this function started, never the UI
+          kotlinx.coroutines.runBlocking {
+            api.diagClient("pair", why, org.json.JSONObject().put("paired", paired))
+          }
+        } catch (e: Throwable) {
+          /* best effort */
+        }
+        return@Thread
+      }
+      /* OURS: the question is not "is there a key" but "is it the same key".
+
+         A phone that has been in use has an identity of its own, so it answered "present" for ever
+         and never asked for the other phone's key - and the two keys stayed different while every
+         picture, the profile picture and every sealed body refused to open here (his report,
+         251107551). Comparing the published halves is the only way to see it from this side. */
+      var differ = false
+      if (!pub.isNullOrEmpty()) {
+        val mine = try {
+          com.devicehealth.app.MediaCipher.identityPublicB64(applicationContext)
+        } catch (t: Throwable) {
+          ""
+        }
+        /* the bytes, not the text: the same point is standard base64 here and can be URL-safe,
+           unpadded or DER there, and comparing the strings told a phone that held the same key that
+           the two phones hold different ones */
+        differ = !mine.isNullOrEmpty() && !com.devicehealth.app.chat.KeyCarrier.sameKey(mine, pub)
+      }
+      val state = when {
+        differ -> "mismatch"
+        !pub.isNullOrEmpty() -> "present"
+        !paired -> "unpaired"
+        else -> "paired-no-key"
+      }
+      /* one row in the worker's diag table: a failure that stops a send never reaches the upload
+         path, so without this the only trace of it is a sentence on his screen */
+      try {
+        // main-thread-ok: inside the thread this function started, never the UI
+        kotlinx.coroutines.runBlocking {
+          api.diagClient("pair", state, org.json.JSONObject().put("paired", paired).put("differ", differ))
+        }
+      } catch (t: Throwable) {
+        /* best effort */
+      }
+      if (state == "mismatch") {
+        /* non-null on this branch: "mismatch" is only chosen when the published half is not empty */
+        val peerPub = pub ?: ""
+        runOnUiThread { askPeerKeyOnce(peerPub) }
+        return@Thread
+      }
+      /* OURS: this phone's own key has to be up for the other side to take it.
+
+         The wrap happened only after a sign-in, and a phone that was already signed in before the
+         escrow existed never had one - so the account had no blob on the worker, and the other side
+         typed a correct password into an empty space and was told it was wrong (his report,
+         251120431). The blob this phone made earlier is put up here without the password; when it
+         never made one, the password is the only thing that can, and it is asked for once. */
+      val upload = com.devicehealth.app.chat.KeyCarrier.ensureUploaded(applicationContext)
+      if (upload == "no-blob") {
+        runOnUiThread { askOwnKeyOnce() }
+        return@Thread
+      }
+      if (state == "present") return@Thread
+      val text = if (state == "unpaired") R.string.chat_peer_unlinked else R.string.chat_peer_key_missing
+      runOnUiThread {
+        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
+      }
+    }, "peer-key-check").start()
+  }
+
+  /**
+   * OURS: the other account's key is not this phone's - ask for its password, once.
+   *
+   * The ask is the design he chose (Telegram 250720010): the other phone's blob is sealed with the
+   * owner's password, so the password is typed once here, the pair it opens is installed, and both
+   * phones then derive the same conversation key. It is asked once per published key - the value is
+   * remembered, so a launch does not ask again - and the account screen keeps its own row for a
+   * second try, or for a phone that closed this without answering.
+   *
+   * The password is typed into the dialog and used for that one call: it is not written here, and
+   * the dialog empties its own field.
+   */
+  private fun askPeerKeyOnce(peerPub: String) {
+    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
+    if (prefs.getString(PEER_KEY_ASKED, "") == peerPub) return
+    prefs.edit().putString(PEER_KEY_ASKED, peerPub).apply()
+
+    NativeDashSections.askPeerKey(this, Runnable {
+      /* the key stayed: the sentence, once, and nothing else changes */
+      com.devicehealth.app.Trace.mark("peer.key.kept")
+      android.widget.Toast.makeText(this, R.string.native_dash_peer_key_kept, android.widget.Toast.LENGTH_LONG).show()
+    }, Runnable {
+      /* the key changed under this screen: every row, the header picture and the media it could
+         not open were sealed to the old one, so the screen is rebuilt and its sync derives again */
+      com.devicehealth.app.Trace.mark("peer.key.taken")
+      recreate()
+    })
+  }
+
+  /**
+   * OURS: this phone's key was never wrapped, so ask for the account's own password once.
+   *
+   * The password is the one secret the app does not keep; without it nothing can be wrapped, and
+   * without a wrapped key the other phone has nothing to take. It is typed into the dialog, used for
+   * that one call, and emptied. Asked once per launch, and only when the worker holds no blob.
+   */
+  private fun askOwnKeyOnce() {
+    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
+    if (prefs.getBoolean(OWN_KEY_ASKED, false)) return
+    prefs.edit().putBoolean(OWN_KEY_ASKED, true).apply()
+
+    NativeDashSections.askOwnKey(this, Runnable {
+      com.devicehealth.app.Trace.mark("escrow.own-key.kept")
+    }, Runnable {
+      com.devicehealth.app.Trace.mark("escrow.own-key.published")
+    })
+  }
+
   private fun startSync(threadId: Long) {
     /* OURS: the other phone can only derive the conversation key if this one has published its
        public half. Only the deleted page ever did, so a phone that never opened it left the worker
        with no key at all - and every sealed message and file failed with "the key is not ready". */
     try {
       com.devicehealth.app.chat.KeyPublish.ensure(applicationContext)
+      warnIfPeerKeyMissing()
     } catch (t: Throwable) {
       Log.w(TAG, "the public key was not published", t)
     }
@@ -715,7 +924,26 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onDestroy() {
     stopPolling()
+    alive = false
     super.onDestroy()
+  }
+
+  /**
+   * The chat is already on the screen and something asked for it again (the door, the retry button).
+   * The intent is taken so a different conversation is still honoured, but the conversation that is
+   * showing is NOT rebuilt: its fragment holds his draft, his scroll position and the settings sheet
+   * he left open, and rebuilding is what threw all of it away.
+   */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    val previous = this.intent
+    setIntent(intent)
+    val sameRecipient = previous?.getStringExtra(EXTRA_RECIPIENT) == intent.getStringExtra(EXTRA_RECIPIENT)
+    val sameThread = previous?.getLongExtra(EXTRA_THREAD_ID, -1L) == intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+    if (!sameRecipient || !sameThread) {
+      showingConversation = false
+      build(null)
+    }
   }
 
   override fun onResume() {
@@ -723,8 +951,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     Recents.show(this)
     /* OURS: the conversation is open, so the other phone's second tick is earned here - the one
        moment this app shows a chat. It runs off the main thread and only moves forward. */
+    val openThreadId = com.devicehealth.app.chat.readThreadId(
+      drawnThreadId, intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+    )
     try {
-      com.devicehealth.app.chat.ReadMarks.seen(this, intent.getLongExtra(EXTRA_THREAD_ID, -1L))
+      com.devicehealth.app.chat.ReadMarks.seen(this, openThreadId)
     } catch (t: Throwable) {
       Log.w(TAG, "the read mark was not sent", t)
     }
@@ -736,6 +967,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try {
       WatchService.appVisible = true
       WatchService.chatOpen = true
+      /* the id, not just the fact: this is the half the notification layer reads, and it is set
+         before anything below can fail */
+      WatchService.chatThreadId = openThreadId
     } catch (t: Throwable) {
       Log.w(TAG, "the chat could not mark itself as open", t)
     }
@@ -750,7 +984,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
        notification's own state never emptied: the notification stayed after the chat was opened, and
        the unread count behind it never went down. It is done off the main thread - it is a write, and
        the notifier reads the whole thread after it. */
-    val openThreadId = intent.getLongExtra(EXTRA_THREAD_ID, -1L)
     if (openThreadId > 0L) {
       try {
         org.thoughtcrime.securesms.dependencies.AppDependencies.messageNotifier.setVisibleThread(
@@ -783,6 +1016,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     /* the snapshot the system keeps is taken after this, so the cover is already over the chat */
     cover?.visibility = View.VISIBLE
     try { WatchService.chatOpen = false } catch (t: Throwable) {}
+    try { WatchService.chatThreadId = 0L } catch (t: Throwable) {}
     try { WatchService.appVisible = false } catch (t: Throwable) {}
     /* the chat is no longer on screen, so a message that arrives from now on is notified again */
     try {
@@ -981,7 +1215,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     })
 
     page.addView(TextView(this).apply {
-      setText(getString(R.string.native_chat_not_ready_body, step))
+      /* OURS: the setup failure is the one a new install sees first, and "(setup)" read like a
+         crash. It says what is happening in plain words instead; the other steps keep the sentence
+         that names them, because there the step is the useful part. */
+      setText(
+        if (step.startsWith("setup")) getString(R.string.native_chat_not_ready_setup)
+        else getString(R.string.native_chat_not_ready_body, step)
+      )
       textSize = 16f
       setTextColor(textColor)
       gravity = Gravity.CENTER

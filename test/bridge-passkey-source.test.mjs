@@ -30,7 +30,11 @@ const srcWa = path.join(ROOT, 'src/webauthn.mjs');
 const designWa = path.join(ROOT, 'bridge/webauthn.mjs');
 check('src/webauthn.mjs exists', fs.existsSync(srcWa));
 check('the two copies are the same file', fs.existsSync(designWa) && sha(srcWa) === sha(designWa), [fs.existsSync(designWa) ? sha(designWa) : 'missing', sha(srcWa)]);
-check('and it is the deployed module', sha(srcWa) === '58c806e836828b7fb44890299907c77433d75c751ed2ab93b24fb84ba4950475', sha(srcWa));
+/* OURS: the hash of the module as this commit ships it. The bridge deployer extracts this file, so
+   the pin is the drift alarm between the source and the running bundle - but a deploy is a separate
+   step, and until it happens the routes this version adds (list, remove) answer 404 while the
+   refusal they carry is not live either. Refresh this pin in the same commit as the deploy. */
+check('the module is the one this commit ships', sha(srcWa) === '56068cac61067e4b219670ce460215a16ae3019921d294ac7737ecc374a739d5', sha(srcWa));
 
 const worker = (await import(pathToFileURL(path.join(ROOT, 'src/bridge.js')).href)).default;
 
