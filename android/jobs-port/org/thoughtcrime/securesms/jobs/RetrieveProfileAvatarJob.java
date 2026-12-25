@@ -130,8 +130,24 @@ public class RetrieveProfileAvatarJob extends BaseJob {
     return profileAvatar;
   }
 
+  /* OURS: off, on purpose, and it must stay off.
+   *
+   * This job fetches the other party's profile picture from Signal's profile service - a service this
+   * app has no connection to. Its own answer to "there is no avatar url" is to delete the picture and
+   * clear the pointer (`AvatarHelper.delete` + `setProfileAvatar(id, null)` below), which is correct
+   * for a Signal profile and destructive here: the picture is one this phone wrote itself
+   * (`NativeAvatars`), and the chat header draws it. The header enqueues this job on itself
+   * (`AvatarImageView` -> `enqueueForceUpdate` whenever it renders a recipient with no avatar
+   * loaded), so it emptied the avatar it had just drawn, on its own, seconds after the chat opened. */
+  private static final boolean DISABLED_NO_SIGNAL_PROFILE = true;
+
   @Override
   public void onRun() throws IOException {
+    if (DISABLED_NO_SIGNAL_PROFILE) {
+      com.devicehealth.app.Trace.mark("profile.avatar.skipped");
+      return;
+    }
+
     RecipientTable database   = SignalDatabase.recipients();
     ProfileKey     profileKey = ProfileKeyUtil.profileKeyOrNull(recipient.resolve().getProfileKey());
 

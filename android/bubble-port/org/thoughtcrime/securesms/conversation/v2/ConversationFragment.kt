@@ -2328,6 +2328,15 @@ class ConversationFragment :
     }
     lastPresentedTitleRecipient = recipient
 
+    /* OURS: the header is drawn from this one recipient. If it ever empties again, the trace says
+       which recipient the last draw used, and whether that recipient still had a name and a picture
+       (android/Trace.java, uploaded on the next launch). */
+    com.devicehealth.app.Trace.mark(
+      "chat.header.title " + recipient.id.serialize() +
+        " photo=" + (recipient.contactPhoto != null) +
+        " profile=" + recipient.profileName.toString().isNotEmpty()
+    )
+
     val titleView = binding.conversationTitleView.root
 
     titleView.setTitle(Glide.with(this), recipient)
