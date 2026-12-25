@@ -86,8 +86,8 @@ final class PeerAvatar {
             return;
         }
 
-        JSONObject peer = me.json.optJSONObject("peer");
-        final String key = peer == null ? "" : peer.optString("avatar", "");
+        JSONObject peerJson = me.json.optJSONObject("peer");
+        final String key = peerJson == null ? "" : peerJson.optString("avatar", "");
         if (key.length() == 0) {
             /* no picture on their account: the letter is the true answer, and there is nothing to fetch */
             diag(app, "peer-fetch", "skipped:no-key-on-account");

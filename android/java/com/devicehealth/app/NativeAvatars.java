@@ -72,7 +72,7 @@ final class NativeAvatars {
            the header had something to draw before the other phone's picture was ever fetched. Now
            that the peer's own picture is fetched (PeerAvatar), this stands in only while there is
            none - otherwise saving a new picture of himself would replace the other person's face. */
-        if (PeerAvatar.readBack(app, peer) == 0) apply(app, peer, jpeg);
+        if (readBack(app, peer) == 0) apply(app, peer, jpeg);
     }
 
     /**
