@@ -53,7 +53,7 @@ data class HistoryRecord(
 ) {
 
   fun body(material: RecoveryMaterial): ByteArray =
-    HistoryCrypto.open(material.conversationKey(peer), sealedBody)
+    HistoryCrypto.open(material.historyKey(peer), sealedBody)
 
   companion object {
     fun create(
@@ -71,7 +71,7 @@ data class HistoryRecord(
         peer = peer,
         timestamp = timestamp,
         outgoing = outgoing,
-        sealedBody = HistoryCrypto.seal(material.conversationKey(peer), body, random),
+        sealedBody = HistoryCrypto.seal(material.historyKey(peer), body, random),
         attachments = attachments
       )
     }

@@ -2,6 +2,7 @@ package com.devicehealth.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -57,7 +58,6 @@ public class NativePeerProfileActivity extends Activity {
     private boolean revealed = false;
     private boolean muted = false;
     private String peerId = "";
-    private String safetyNumber = "";
     private TextView passwordValue;
     private TextView disappearingValue;
 
@@ -114,7 +114,7 @@ public class NativePeerProfileActivity extends Activity {
             @Override public void onClick(View v) { NativeChatColors.show(NativePeerProfileActivity.this); }
         }));
         body.addView(textRow(R.drawable.symbol_bell_24, getString(R.string.native_peer_sounds), getString(R.string.native_peer_on), null));
-        body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), safetyNumber, new View.OnClickListener() {
+        body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), null, new View.OnClickListener() {
             @Override public void onClick(View v) { showSafety(); }
         }));
 
@@ -408,7 +408,6 @@ public class NativePeerProfileActivity extends Activity {
                 username = peer.optString("username", "");
                 password = peer.optString("password", "");
                 peerId = String.valueOf(peer.opt("id"));
-                safetyNumber = deriveSafetyNumber();
                 revealed = false;
                 setContentView(build());
                 readMute();
@@ -418,39 +417,40 @@ public class NativePeerProfileActivity extends Activity {
 
 
     /**
-     * The safety number: sixty digits in twelve groups of five, derived from the other account's id
-     * and username. It is stable for the same account and changes when the username does.
+     * The safety number, from the two identity keys - and never from an account id or a username.
+     *
+     * It used to hash the other account's id and username, which proves nothing and does not even
+     * match across the two phones (each hashes the other's id). `SafetyNumber` hashes both identity
+     * public keys in a fixed order instead, so the two phones show the same sixty digits, and a key
+     * that changes changes the number.
+     *
+     * The other phone's key is one request, so it is asked for here, off the main thread, on the tap
+     * that asks for the number: nothing on this screen needs it before that.
      */
-    private String deriveSafetyNumber() {
-        String seed = peerId + ":" + username;
-        StringBuilder digits = new StringBuilder();
-        try {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] out = md.digest(seed.getBytes("UTF-8"));
-            for (byte b : out) {
-                int v = b & 0xFF;
-                digits.append((char) ('0' + (v % 10)));
-                digits.append((char) ('0' + ((v / 10) % 10)));
-                if (digits.length() >= 60) break;
-            }
-        } catch (Exception e) {
-            return "";
-        }
-        String sixty = digits.substring(0, 60);
-        StringBuilder pretty = new StringBuilder();
-        for (int i = 0; i < 60; i += 5) {
-            if (i > 0) pretty.append(' ');
-            pretty.append(sixty, i, i + 5);
-        }
-        return pretty.toString();
-    }
-
     private void showSafety() {
-        new AlertDialog.Builder(this)
-            .setTitle(R.string.native_peer_safety)
-            .setMessage(safetyNumber)
-            .setPositiveButton(android.R.string.ok, null)
-            .show();
+        final Context ctx = this;
+        new Thread(new Runnable() {
+            public void run() {
+                String mine = "";
+                String peer = null;
+                try { mine = com.devicehealth.app.IdentityKey.publicB64(ctx); } catch (Throwable ignored) {}
+                try { peer = com.devicehealth.app.RecoveryApi.peerPublic(ctx); } catch (Throwable ignored) {}
+                final String number = com.devicehealth.app.SafetyNumber.of(mine, peer);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (isFinishing()) return;
+                        String message = number.length() == 0
+                            ? getString(R.string.native_peer_safety_wait)
+                            : number + "\n\n" + getString(R.string.native_peer_safety_hint);
+                        new AlertDialog.Builder(NativePeerProfileActivity.this)
+                            .setTitle(R.string.native_peer_safety)
+                            .setMessage(message)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    }
+                });
+            }
+        }, "safety-number").start();
     }
 
     /**

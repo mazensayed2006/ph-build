@@ -80,7 +80,7 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         Trace.mark("media.download")
         if (isCancelled()) throw AttachmentException(AttachmentException.Reason.CANCELLED)
 
-        // main-thread-ok: AttachmentDownloader and WorkerMedia both call download() inside their own io.execute block
+        // main-thread-ok: WorkerMedia calls download() inside its own io.execute block
         val media = try {
             runBlocking { api.download(key, null) }
         } catch (e: Throwable) {

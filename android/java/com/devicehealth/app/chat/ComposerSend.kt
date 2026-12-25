@@ -39,11 +39,12 @@ import org.thoughtcrime.securesms.recipients.Recipient
  * 4. on the answer the row gets `ph:<id>` and is marked sent, which is what keeps the sync's echo of
  *    this same message from arriving as a second, incoming row.
  *
- * The body on the wire for a contact, a poll and a location is the JSON the Worker validates and
- * stores (`src/api.js`, `/api/send`): it parses it to check it, and for a poll it counts the options
- * to build the tally, so it cannot be a sealed envelope. The words of a message and every file are
- * sealed; these three are not, and that is a decision the Worker's shape forces rather than a
- * preference - it is recorded in the report that came with this change.
+ * The body on the wire for a contact, a poll and a location is sealed exactly like the words of a
+ * message: the Worker stores the envelope and cannot read the question, the options, the name, the
+ * number or the coordinates (`src/api.js`, `/api/send`, the `poll`, `contact` and `location`
+ * branches). A poll's tally is a map keyed by option index built from the picks table, so the Worker
+ * never needs to know how many options the box holds. An envelope over the cap is refused rather
+ * than cut: half a box is a message nobody can ever open.
  */
 object ComposerSend {
 
