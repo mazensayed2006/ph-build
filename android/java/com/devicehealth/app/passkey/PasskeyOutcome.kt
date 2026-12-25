@@ -74,6 +74,45 @@ class PasskeyState private constructor(
   }
 }
 
+/** One passkey the account holds, as the list route answers it. */
+class PasskeyCredential private constructor(
+  private val id: String,
+  private val createdAt: Long,
+  private val lastUsedAt: Long
+) {
+
+  /** The handle that removes it. Not a secret: the phone presents it on every sign-in. */
+  fun getId(): String = id
+
+  fun getCreatedAt(): Long = createdAt
+
+  /** Zero when it has never been used, which is the normal state of a passkey added a minute ago. */
+  fun getLastUsedAt(): Long = lastUsedAt
+
+  companion object {
+    @JvmStatic
+    fun of(id: String, createdAt: Long, lastUsedAt: Long): PasskeyCredential =
+      PasskeyCredential(id, createdAt, lastUsedAt)
+  }
+}
+
+/** How the manage sheet hears the account's own credentials. Called on the main thread. */
+interface PasskeyListCallback {
+
+  /**
+   * @param credentials the account's passkeys, oldest first, or null when the list could not be
+   *   read - then [failure] says why and [detail] is the sentence that names it.
+   */
+  fun onList(credentials: List<PasskeyCredential>?, failure: PasskeyFailure?, detail: String?)
+}
+
+/** How the manage sheet hears about one removal. Called on the main thread. */
+interface PasskeyRemoveCallback {
+
+  /** @param remaining how many passkeys the account has left. */
+  fun onRemoved(ok: Boolean, remaining: Int, failure: PasskeyFailure?, detail: String?)
+}
+
 /** How the account screen hears the answer to [Passkeys.status]. Called on the main thread. */
 interface PasskeyStateCallback {
   fun onState(state: PasskeyState)

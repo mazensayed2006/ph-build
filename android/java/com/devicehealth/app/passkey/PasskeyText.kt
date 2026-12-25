@@ -33,6 +33,20 @@ object PasskeyText {
     return context.getString(res(failure))
   }
 
+  /**
+   * The line for a failure that carries its own detail, the way an outcome's message renders it.
+   * For the screens that hold a failure and its sentence separately - the passkey sheet does.
+   */
+  @JvmStatic
+  fun message(context: Context, failure: PasskeyFailure?, detail: String?): String {
+    if (!detail.isNullOrBlank() &&
+      (failure == PasskeyFailure.CEREMONY_FAILED || failure == PasskeyFailure.MALFORMED)) {
+      return context.getString(R.string.passkey_err_provider, detail)
+    }
+    val id = res(failure)
+    return if (id == 0) "" else context.getString(id)
+  }
+
   /** The line for a failure, or an empty string when there is nothing to say. */
   @JvmStatic
   fun message(context: Context, failure: PasskeyFailure?): String {

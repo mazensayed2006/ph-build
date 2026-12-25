@@ -106,6 +106,77 @@ object Passkeys {
     }
   }
 
+  /**
+   * The passkeys this account holds, for the sheet that can remove one.
+   *
+   * Off the main thread, and every failure named the way a ceremony's is: the sheet has to be able
+   * to say why it is empty instead of showing an empty list as if the account had none.
+   */
+  @JvmStatic
+  fun list(activity: Activity, token: String?, callback: PasskeyListCallback) {
+    val supported = PasskeySupport.isSupported(activity)
+    scope.launch {
+      if (!supported) {
+        callback.onList(null, PasskeyFailure.UNSUPPORTED, null)
+        return@launch
+      }
+      try {
+        val body = withContext(Dispatchers.IO) { PasskeyApi(BuildConfig.BRIDGE_URL).list(token) }
+        callback.onList(PasskeyProtocol.credentialsFrom(body), null, null)
+      } catch (e: PasskeyRefusal) {
+        Trace.fail("passkey.list." + e.failure.name.lowercase(java.util.Locale.US), e)
+        callback.onList(null, e.failure, e.message)
+      } catch (e: PasskeyFormatException) {
+        Trace.fail("passkey.list.malformed", e)
+        callback.onList(null, PasskeyFailure.MALFORMED, e.message)
+      } catch (e: IOException) {
+        Trace.fail("passkey.list.io", e)
+        callback.onList(null, PasskeyFailure.NETWORK, e.message)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        Trace.fail("passkey.list.crash", e)
+        callback.onList(null, PasskeyFailure.CEREMONY_FAILED, describe(e))
+      }
+    }
+  }
+
+  /** Removes one of this account's own passkeys. The session is the authority; the id is a handle. */
+  @JvmStatic
+  fun remove(activity: Activity, token: String?, credentialId: String, callback: PasskeyRemoveCallback) {
+    if (token.isNullOrBlank()) {
+      callback.onRemoved(false, 0, PasskeyFailure.NO_SESSION, null)
+      return
+    }
+    if (credentialId.isBlank()) {
+      callback.onRemoved(false, 0, PasskeyFailure.BAD_REQUEST, null)
+      return
+    }
+    scope.launch {
+      try {
+        val remaining = withContext(Dispatchers.IO) {
+          PasskeyApi(BuildConfig.BRIDGE_URL).remove(token, credentialId)
+        }
+        Trace.mark("passkey.removed+" + remaining)
+        callback.onRemoved(true, remaining, null, null)
+      } catch (e: PasskeyRefusal) {
+        Trace.fail("passkey.remove." + e.failure.name.lowercase(java.util.Locale.US), e)
+        callback.onRemoved(false, 0, e.failure, e.message)
+      } catch (e: PasskeyFormatException) {
+        Trace.fail("passkey.remove.malformed", e)
+        callback.onRemoved(false, 0, PasskeyFailure.MALFORMED, e.message)
+      } catch (e: IOException) {
+        Trace.fail("passkey.remove.io", e)
+        callback.onRemoved(false, 0, PasskeyFailure.NETWORK, e.message)
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Throwable) {
+        Trace.fail("passkey.remove.crash", e)
+        callback.onRemoved(false, 0, PasskeyFailure.CEREMONY_FAILED, describe(e))
+      }
+    }
+  }
+
   private suspend fun runRegister(activity: Activity, token: String?): PasskeyOutcome {
     if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
     if (token.isNullOrBlank()) return PasskeyOutcome.failed(PasskeyFailure.NO_SESSION)
