@@ -10,25 +10,45 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.widget.ImageView;
 import android.widget.Toast;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 
 /* OURS: the profile picture, in one place.
 
-   Pick from the gallery, show the picture as the avatar it becomes, upload it, and put the key on
-   the account. The picture is used WHOLE: no crop, no zoom, no pan (his decision, 2:37). It is
-   scaled down to fit and nothing else, and the avatar draws it fitted inside the disc with the
-   background showing at the two sides it does not fill, so what the dialog shows is exactly what the
-   avatar shows. The picture is sealed on the phone before it goes up (AvatarSeal): the worker stores
-   ciphertext, and the key stays here.
+   The flow is the one he asked for, and the one the attach path already had: pick from the gallery,
+   EDIT IT IN THEIR OWN EDITOR (MediaEditActivity - the ported image editor, pan, zoom, crop, rotate
+   and draw, all of it theirs), then show him the disc the avatar will be, and only then upload it.
+   What he confirms in the preview is what is saved: the bytes that go up are the middle square of
+   the picture he left the editor with, at 512px, which is exactly what the disc shows.
 
-   The caller keeps its own request code and hands the result back here:
+   Before this, the profile path had no editor at all: the picked file was cut to a square here and
+   shown in an ImageView, so the step answered no touch and showed a frame he had not chosen. Their
+   editor was in the tree and wired into the attach flow, and nothing on the profile path ever opened
+   it - the same "exists, nothing calls it" gap this build keeps finding.
+
+   The picture also goes into the phone's own avatar store (NativeAvatars), so the chat header and
+   every other avatar in the app draw the same picture instead of a placeholder.
+
+   The caller keeps its own request code and hands every result back here:
      NativePicture.pick(this, REQ_PICK);
-     ... onActivityResult: NativePicture.onResult(this, req, REQ_PICK, res, data, token, after); */
+     ... onActivityResult: NativePicture.onResult(this, req, REQ_PICK, res, data, token, after);
+   Two results come back through that one call: the gallery's, and the editor's (the same code plus
+   EDIT_REQUEST_OFFSET). */
 final class NativePicture {
+
+    private static final String TAG = "NativePicture";
+
+    /* the editor's result rides on the caller's own request code, so the caller needs no second one */
+    private static final int EDIT_REQUEST_OFFSET = 2000;
+
+    /* the saved avatar's side, in pixels: 512 is more than the disc shows on a 3x screen */
+    private static final int AVATAR_SIDE = 512;
 
     private NativePicture() {}
 
@@ -53,35 +73,72 @@ final class NativePicture {
         }
     }
 
-    /* true when this was the picker's result: the caller stops there */
+    /* true when this was one of our results: the caller stops there */
     static boolean onResult(final Activity host, int req, int expected, int res, Intent data,
                             final String token, final Runnable after) {
-        if (host == null || req != expected) return false;
+        if (host == null) return false;
+
+        /* 2. their editor came back */
+        if (req == expected + EDIT_REQUEST_OFFSET) {
+            if (res != Activity.RESULT_OK || data == null) return true;
+            final String edited = data.getStringExtra("path");
+            if (edited == null || !new File(edited).exists()) return true;
+            new Thread(new Runnable() {
+                public void run() {
+                    final Bitmap bm = decodeFile(edited);
+                    host.runOnUiThread(new Runnable() {
+                        public void run() { ask(host, bm, token, after); }
+                    });
+                }
+            }).start();
+            return true;
+        }
+
+        if (req != expected) return false;
+
+        /* 1. the gallery came back: their editor edits the file, so the pick becomes one */
         if (res != Activity.RESULT_OK || data == null) return true;
         final Uri u = data.getData();
         if (u == null) return true;
         new Thread(new Runnable() {
             public void run() {
-                final byte[] jpeg = avatarJpeg(host, u);
+                final String path = copyToCache(host, u);
                 host.runOnUiThread(new Runnable() {
-                    public void run() { ask(host, jpeg, token, after); }
+                    public void run() { openEditor(host, path, req + EDIT_REQUEST_OFFSET, token, after); }
                 });
             }
         }).start();
         return true;
     }
 
-    /* The picture, shown as the avatar it is about to become - the same disc the dashboard draws,
-       the whole picture inside it - and then accept or cancel. It is not an editor: there is nothing
-       to drag, nothing to zoom, nothing to crop, because the picture goes up whole. */
-    private static void ask(final Activity host, final byte[] jpeg, final String token, final Runnable after) {
+    /* Their editor, with the picked file. When it cannot open, the picture is not lost: it goes to
+       the preview as it was picked, which is what the attach flow does too. */
+    private static void openEditor(Activity host, String path, int req, String token, Runnable after) {
         if (host.isFinishing()) return;
+        if (path == null) { toast(host, R.string.native_profile_picture_failed); return; }
+        try {
+            host.startActivityForResult(
+                    new Intent(host, MediaEditActivity.class).putExtra(MediaEditActivity.EXTRA_PATH, path), req);
+        } catch (Throwable t) {
+            Log.w(TAG, "their editor did not open; the picture goes to the preview as it was picked", t);
+            final Bitmap bm = decodeFile(path);
+            ask(host, bm, token, after);
+        }
+    }
+
+    /* The picture as the avatar it is about to become: the same disc the dashboard and the chat
+       header draw, at its own size and with no bounds adjustment, so it cannot be stretched - and
+       accept or cancel. This is the last step before it goes up, so it shows the crop that is saved,
+       not the file that came out of the editor. */
+    private static void ask(final Activity host, final Bitmap edited, final String token, final Runnable after) {
+        if (host.isFinishing()) return;
+        final byte[] jpeg = avatarJpeg(edited);
         if (jpeg == null) { toast(host, R.string.native_profile_picture_failed); return; }
-        final Bitmap bm = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
-        if (bm == null) { toast(host, R.string.native_profile_picture_failed); return; }
+        final Bitmap shown = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
+        if (shown == null) { toast(host, R.string.native_profile_picture_failed); return; }
         int density = Math.max(1, Math.round(host.getResources().getDisplayMetrics().density));
         ImageView preview = new ImageView(host);
-        preview.setImageBitmap(circle(bm, 200 * density));
+        preview.setImageBitmap(circle(shown, 200 * density));
         preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
         preview.setAdjustViewBounds(false);
         int pad = 16 * density;
@@ -113,6 +170,9 @@ final class NativePicture {
                    leaves a picture on the account that this phone cannot open */
                 if (key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
+                /* the phone's own avatar store gets the same picture, so the chat header draws it
+                   without waiting for anything to come back down */
+                if (set != null && set.kind == NativeProfile.OK) NativeAvatars.remember(host, jpeg);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (set != null && set.kind == NativeProfile.OK) {
@@ -131,37 +191,17 @@ final class NativePicture {
         }).start();
     }
 
-    /* The picture that goes up: the whole frame, scaled down so its longer side is at most 640px,
-       and nothing else - no square, no cut, no stretch. The aspect ratio is the source's own, which
-       is why a wide picture stays wide and the disc letterboxes it instead of cutting his face off.
-       640px is more than the disc can show even on a 3x screen; the JPEG quality is the one the page
-       wrote (src/app.js lines 1815-1820). */
-    private static byte[] avatarJpeg(Activity host, Uri u) {
+    /* What the disc shows, as bytes: the middle square of what he left the editor with, at 512px and
+       the same JPEG quality the page wrote. The avatar fills the disc from this square, so the circle
+       he approved and the circle the header draws are the same picture. */
+    private static byte[] avatarJpeg(Bitmap edited) {
+        if (edited == null) return null;
         try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            InputStream in1 = host.getContentResolver().openInputStream(u);
-            BitmapFactory.decodeStream(in1, null, bounds);
-            try { in1.close(); } catch (Exception e) {}
-            int w = bounds.outWidth, h = bounds.outHeight;
-            if (w <= 0 || h <= 0) return null;
-            int sample = 1;
-            while (w / sample > 1024 || h / sample > 1024) sample *= 2;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            InputStream in2 = host.getContentResolver().openInputStream(u);
-            Bitmap src = BitmapFactory.decodeStream(in2, null, opts);
-            try { in2.close(); } catch (Exception e) {}
-            if (src == null) return null;
-            int sw = src.getWidth(), sh = src.getHeight();
-            if (sw <= 0 || sh <= 0) return null;
-            Bitmap out = src;
-            int longestSide = Math.max(sw, sh);
-            if (longestSide > 640) {
-                float scale = 640f / longestSide;
-                out = Bitmap.createScaledBitmap(src, Math.max(1, Math.round(sw * scale)),
-                        Math.max(1, Math.round(sh * scale)), true);
-            }
+            int w = edited.getWidth(), h = edited.getHeight();
+            int side = Math.min(w, h);
+            if (side <= 0) return null;
+            Bitmap square = Bitmap.createBitmap(edited, (w - side) / 2, (h - side) / 2, side, side);
+            Bitmap out = Bitmap.createScaledBitmap(square, AVATAR_SIDE, AVATAR_SIDE, true);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             out.compress(Bitmap.CompressFormat.JPEG, 88, bos);
             return bos.toByteArray();
@@ -170,38 +210,57 @@ final class NativePicture {
         }
     }
 
-    /* the round avatar: the whole picture, scaled to fit inside the disc, with the background showing
-       at the two sides it does not fill. It used to fill the disc by cutting the middle square out of
-       the picture, which is why the framing he saw was not the framing he got. */
-    static Bitmap circle(Bitmap src, int size) {
-        return circle(src, size, 0);
+    /* their editor reads a file, the gallery answers a content URI */
+    private static String copyToCache(Activity host, Uri u) {
+        FileOutputStream out = null;
+        InputStream in = null;
+        try {
+            File target = new File(host.getCacheDir(), "picked-" + System.currentTimeMillis() + ".jpg");
+            in = host.getContentResolver().openInputStream(u);
+            if (in == null) return null;
+            out = new FileOutputStream(target);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            out.flush();
+            return target.getAbsolutePath();
+        } catch (Throwable t) {
+            Log.w(TAG, "the picked picture could not be copied for the editor", t);
+            return null;
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception e) {}
+            try { if (out != null) out.close(); } catch (Exception e) {}
+        }
     }
 
-    /** the same disc, with the letterbox painted in the surface it will sit on (0 leaves it clear) */
-    static Bitmap circle(Bitmap src, int size, int background) {
+    /* the edited file, sampled down only so a big picture does not have to be held at full size */
+    private static Bitmap decodeFile(String path) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, bounds);
+            int w = bounds.outWidth, h = bounds.outHeight;
+            if (w <= 0 || h <= 0) return null;
+            int sample = 1;
+            while (Math.max(w, h) / sample > 2048) sample *= 2;
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sample;
+            return BitmapFactory.decodeFile(path, opts);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /* the round avatar both screens draw: the picture is cut to a disc, not left as a square */
+    static Bitmap circle(Bitmap src, int size) {
         try {
             if (src == null || size <= 0) return src;
             Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(out);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setColor(background);
+            p.setShader(new android.graphics.BitmapShader(Bitmap.createScaledBitmap(src, size, size, true),
+                    android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
             cv.drawCircle(size / 2f, size / 2f, size / 2f, p);
-
-            int sw = src.getWidth(), sh = src.getHeight();
-            if (sw <= 0 || sh <= 0) return out;
-            float scale = Math.min(size / (float) sw, size / (float) sh);
-            float w = sw * scale, h = sh * scale;
-            android.graphics.RectF dst = new android.graphics.RectF(
-                    (size - w) / 2f, (size - h) / 2f, (size + w) / 2f, (size + h) / 2f);
-
-            android.graphics.Path disc = new android.graphics.Path();
-            disc.addCircle(size / 2f, size / 2f, size / 2f, android.graphics.Path.Direction.CW);
-            cv.save();
-            cv.clipPath(disc);
-            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
-            img.setFilterBitmap(true);
-            cv.drawBitmap(src, null, dst, img);
-            cv.restore();
             return out;
         } catch (Throwable t) {
             return src;

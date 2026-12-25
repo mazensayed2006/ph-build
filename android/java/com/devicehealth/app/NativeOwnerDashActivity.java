@@ -243,7 +243,7 @@ public class NativeOwnerDashActivity extends Activity {
                                 avLetter.setVisibility(View.VISIBLE);
                                 return;
                             }
-                            avImage.setImageBitmap(NativePicture.circle(bm, dp(88), cardColor));
+                            avImage.setImageBitmap(NativePicture.circle(bm, dp(88)));
                             avImage.setVisibility(View.VISIBLE);
                             avLetter.setVisibility(View.GONE);
                         }
