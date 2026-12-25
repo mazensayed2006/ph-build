@@ -1658,15 +1658,42 @@ async function devAllow(env, userId, deviceId){
   if(!d) return;
   await db(env).prepare('UPDATE devices SET revoked_at = NULL, provisioned_at = ? WHERE user_id = ? AND device_id = ?').bind(Date.now(), userId, d).run();
 }
+/* The other kind of eight characters the owner reads out: an invite code (/api/peer/invite). It is
+   made for a first pairing, and it is also the code the owner still has in front of him after a
+   phone was removed - because "remove the device" clears the pairing, and the row that issues a
+   device code needs a peer to name. Taking it here means one code, one field, one story: the code
+   the owner reads out works on the other phone whichever screen it is typed on. One use, an hour,
+   never the account's own code. */
+async function inviteTake(env, userId, code){
+  const given = provNorm(code);
+  if(given.length !== PROV_LEN) return null;
+  const inv = await db(env).prepare('SELECT code, owner_id, expires_at, used_at FROM peer_invites WHERE code = ?').bind(given).first();
+  if(!inv || inv.used_at) return null;
+  if(Number(inv.expires_at) < Date.now()) return null;
+  if(Number(inv.owner_id) === Number(userId)) return null;
+  const at = Date.now();
+  const claim = await db(env).prepare('UPDATE peer_invites SET used_at = ?, used_by = ? WHERE code = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(at, userId, given, at).run();
+  const took = Number(claim && claim.meta && claim.meta.changes) || 0;
+  if(took !== 1) return null;
+  return {by: Number(inv.owner_id)};
+}
+
 /* the door itself: an account held at the door, or a device that was revoked, needs a code from
-   the owner's phone before it gets a session. Returns null when the door opens. */
+   the owner's phone before it gets a session. Returns null when the door opens.
+
+   A code typed at the sign-in screen is used whether or not the door is shut: shut, it is the way
+   back in for a phone that was removed; open, it is the pairing itself for a phone that was
+   invited and has just signed in. A code that does not open is not a reason to refuse a sign-in
+   that the door would have allowed - the account is fine, and the pairing row says what is true. */
 async function devGate(env, userId, deviceId, code){
   const flags = await db(env).prepare('SELECT needs_provision FROM users WHERE id = ?').bind(userId).first();
   const held = !!(flags && Number(flags.needs_provision) === 1);
   const dev = await devTouch(env, userId, deviceId);
-  if(!held && !(dev && dev.revoked)) return null;
-  const rec = code ? await provTake(env, userId, code) : null;
-  if(!rec) return 'provision';
+  const shut = held || !!(dev && dev.revoked);
+  if(!code) return shut ? 'provision' : null;
+  const rec = (await provTake(env, userId, code)) || (await inviteTake(env, userId, code));
+  if(!rec) return shut ? 'provision' : null;
   /* the code is the pairing: the account that issued it and the account that used it point at each
      other before the device is let in, so a phone that comes back through provisioning is never
      left without a conversation, and no server key is needed to put the two together. */
