@@ -38,10 +38,20 @@ sleep 8; shot 03-after-enter; dump 03-after-enter; focus 03
 texts /tmp/shots/03-after-enter.xml | head -8
 
 echo "=== 4 choose the PIN, twice if it asks to confirm"
-pin; sleep 3; shot 04-pin-first; dump 04-pin-first; focus 04
-texts /tmp/shots/04-pin-first.xml | head -6
-pin; sleep 6; shot 05-pin-second; dump 05-pin-second; focus 05
-texts /tmp/shots/05-pin-second.xml | head -10
+n=0
+while [ $n -lt 4 ]; do
+  n=$((n+1))
+  sleep 4
+  shot "04-pin-$n"; dump "04-pin-$n"; focus "04-pin-$n"
+  head3=$(python3 /tmp/shots/where.py "/tmp/shots/04-pin-$n.xml" texts | head -3)
+  echo "screen $n: $head3"
+  case "$head3" in
+    *"Choose a PIN"*|*"Enter the PIN again"*) pin ;;
+    *) echo "the lock is done"; break ;;
+  esac
+done
+sleep 6; shot 05-after-pin; dump 05-after-pin; focus 05
+texts /tmp/shots/05-after-pin.xml | head -10
 
 echo "=== 5 the chat"
 sleep 8; shot 06-chat; dump 06-chat; focus 06
