@@ -8,8 +8,8 @@
     <string name="set_theme_sub">يتبع إعداد النظام</string>
     <string name="set_theme_dark">داكن</string>
     <string name="set_theme_light">فاتح</string>
-    <string name="set_service">خدمة المراقبة</string>
-    <string name="set_service_sub">الرسايل بتوصل والتطبيق مقفول</string>
+    <string name="set_service">خدمة الخلفية</string>
+    <string name="set_service_sub">شغالة والتطبيق مقفول</string>
     <string name="set_service_running">شغالة</string>
     <string name="set_service_needs">محتاجة ضبط</string>
     <string name="set_service_started">الخدمة شغالة</string>
