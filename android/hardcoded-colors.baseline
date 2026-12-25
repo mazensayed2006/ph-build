@@ -1,0 +1,94 @@
+# colours and typefaces written in code, one line per occurrence.
+# delete a line when its colour moves into res/values/colors.xml.
+java/com/devicehealth/app/CameraActivity.java	root.setBackgroundColor(0xFF000000);
+java/com/devicehealth/app/ConversationHostActivity.kt	private const val COVER_COLOR = 0xFF0B0F14.toInt()
+java/com/devicehealth/app/EditorActivity.java	return android.graphics.Typeface.DEFAULT;
+java/com/devicehealth/app/MainActivity.java	int sc = android.graphics.Color.parseColor(statusColor);
+java/com/devicehealth/app/MainActivity.java	int nc = android.graphics.Color.parseColor(navColor);
+java/com/devicehealth/app/MediaEditActivity.kt	scheme's onSurface (0xFF1B1B1D, near black) on our black bar. */
+java/com/devicehealth/app/MediaEditActivity.kt	a Surface at the root of every screen; this is that, in their dark onSurface (0xFFE2E1E5). */
+java/com/devicehealth/app/MediaEditActivity.kt	): android.graphics.Typeface = android.graphics.Typeface.DEFAULT
+java/com/devicehealth/app/MediaPickerActivity.java	cBg      = dark ? 0xFF1B1C1F : 0xFFFBFCFF;
+java/com/devicehealth/app/MediaPickerActivity.java	cText    = dark ? 0xFFE2E1E5 : 0xFF1B1B1D;
+java/com/devicehealth/app/MediaPickerActivity.java	cSub     = dark ? 0xFFBEBFC5 : 0xFF545863;
+java/com/devicehealth/app/MediaPickerActivity.java	cField   = dark ? 0xFF272A31 : 0xFFF1F3F8;
+java/com/devicehealth/app/MediaPickerActivity.java	cAccent  = 0xFF2C6BED;
+java/com/devicehealth/app/MediaPickerActivity.java	cOnAccent= 0xFFFFFFFF;
+java/com/devicehealth/app/MediaPickerActivity.java	cDivider = dark ? 0xFF303133 : 0xFFE3E6EC;
+java/com/devicehealth/app/MediaPickerActivity.java	cPlace   = dark ? 0xFF303133 : 0xFFE7EBF3;
+java/com/devicehealth/app/MediaPickerActivity.java	dur.setTextColor(0xFFFFFFFF);
+java/com/devicehealth/app/MediaPickerActivity.java	dur.setBackground(round(0x73000000, dp(9)));
+java/com/devicehealth/app/MediaPickerActivity.java	badge.setTextColor(0xFFFFFFFF);
+java/com/devicehealth/app/MediaPickerActivity.java	sg.setColor(0x472C6BED);
+java/com/devicehealth/app/MediaPickerActivity.java	img.setBackgroundColor(0x00000000);
+java/com/devicehealth/app/NativeLoginActivity.java	The look is the app's own, not the page's: the green it uses everywhere (#03CF78), rounded
+java/com/devicehealth/app/NativeLoginActivity.java	int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
+java/com/devicehealth/app/NativeLoginActivity.java	int card = night ? 0xFF111820 : 0xFFFFFFFF;
+java/com/devicehealth/app/NativeLoginActivity.java	textColor = night ? 0xFFF1F5F7 : 0xFF0F1519;
+java/com/devicehealth/app/NativeLoginActivity.java	subColor = night ? 0xFF8FA1AC : 0xFF6B7A85;
+java/com/devicehealth/app/NativeLoginActivity.java	fieldColor = night ? 0xFF1A232C : 0xFFF2F5F6;
+java/com/devicehealth/app/NativeLoginActivity.java	borderColor = night ? 0xFF26323C : 0xFFE2E8EB;
+java/com/devicehealth/app/NativeLoginActivity.java	errorColor = night ? 0xFFFF6B6B : 0xFFE5484D;
+java/com/devicehealth/app/NativeLoginActivity.java	title.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeLoginActivity.java	pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
+java/com/devicehealth/app/NativeLoginActivity.java	cardBox.setBackground(round(card, dp(22), dp(1), night ? 0xFF1D2731 : 0xFFE8EDF0));
+java/com/devicehealth/app/NativeLoginActivity.java	go.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeLoginActivity.java	go.setTextColor(0xFF06231A);
+java/com/devicehealth/app/NativeLoginActivity.java	go.setTextColor(on ? 0x00000000 : 0xFF06231A);
+java/com/devicehealth/app/NativeProfileActivity.java	The look is the app's own (the green #03CF78, rounded rows, light and dark), the words are the
+java/com/devicehealth/app/NativeProfileActivity.java	int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
+java/com/devicehealth/app/NativeProfileActivity.java	cardColor = night ? 0xFF111820 : 0xFFFFFFFF;
+java/com/devicehealth/app/NativeProfileActivity.java	textColor = night ? 0xFFF1F5F7 : 0xFF0F1519;
+java/com/devicehealth/app/NativeProfileActivity.java	subColor = night ? 0xFF8FA1AC : 0xFF6B7A85;
+java/com/devicehealth/app/NativeProfileActivity.java	fieldColor = night ? 0xFF1A232C : 0xFFF2F5F6;
+java/com/devicehealth/app/NativeProfileActivity.java	borderColor = night ? 0xFF26323C : 0xFFE2E8EB;
+java/com/devicehealth/app/NativeProfileActivity.java	errorColor = night ? 0xFFFF6B6B : 0xFFE5484D;
+java/com/devicehealth/app/NativeProfileActivity.java	title.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeProfileActivity.java	acct.setBackground(round(cardColor, dp(20), dp(1), night ? 0xFF1D2731 : 0xFFE8EDF0));
+java/com/devicehealth/app/NativeProfileActivity.java	avLetter.setTextColor(0xFF06231A);
+java/com/devicehealth/app/NativeProfileActivity.java	nameView.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeSettingsActivity.java	int bg = night ? 0xFF070B12 : 0xFFF5F7F8;
+java/com/devicehealth/app/NativeSettingsActivity.java	cardColor = night ? 0xFF111820 : 0xFFFFFFFF;
+java/com/devicehealth/app/NativeSettingsActivity.java	textColor = night ? 0xFFF1F5F7 : 0xFF0F1519;
+java/com/devicehealth/app/NativeSettingsActivity.java	subColor = night ? 0xFF8FA1AC : 0xFF6B7A85;
+java/com/devicehealth/app/NativeSettingsActivity.java	borderColor = night ? 0xFF26323C : 0xFFE2E8EB;
+java/com/devicehealth/app/NativeSettingsActivity.java	errorColor = night ? 0xFFFF6B6B : 0xFFE5484D;
+java/com/devicehealth/app/NativeSettingsActivity.java	title.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeSettingsActivity.java	pill.setBackground(round(0x00000000, dp(20), dp(1), accent));
+java/com/devicehealth/app/NativeSettingsActivity.java	fixBox.setBackground(round(night ? 0xFF1A232C : 0xFFF7F9FA, dp(14), dp(1), borderColor));
+java/com/devicehealth/app/PinActivity.java	return (color & 0x00FFFFFF) | (alpha << 24);
+java/com/devicehealth/app/ScanActivity.java	return (color & 0x00FFFFFF) | (alpha << 24);
+java/com/devicehealth/app/VideoEditActivity.java	root.setBackgroundColor(0xFF000000);
+java/com/devicehealth/app/VideoEditActivity.java	playBadge.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	playBadge.setBackground(circle(0x99000000));
+java/com/devicehealth/app/VideoEditActivity.java	close.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	close.setBackground(circle(0xCC333333));
+java/com/devicehealth/app/VideoEditActivity.java	sizeHint.setTextColor(0xB3FFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	qualityBtn.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	qualityBtn.setBackground(circle(0xCC333333));
+java/com/devicehealth/app/VideoEditActivity.java	muteBtn.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	muteBtn.setBackground(circle(0xCC333333));
+java/com/devicehealth/app/VideoEditActivity.java	saveBtn.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	saveBtn.setBackground(circle(0xCC333333));
+java/com/devicehealth/app/VideoEditActivity.java	caption.setTextColor(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	caption.setHintTextColor(0xB3FFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	fbg.setColor(0xFF262626);
+java/com/devicehealth/app/VideoEditActivity.java	send.setColorFilter(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	send.setBackground(circle(0xFF2C6BED));
+java/com/devicehealth/app/VideoEditActivity.java	bg.setColor(0xFF1F1F1F);
+java/com/devicehealth/app/VideoEditActivity.java	title.setTextColor(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	g.setColor((high == qualityHigh) ? 0xFF3A3A3A : 0x00000000);
+java/com/devicehealth/app/VideoEditActivity.java	t.setTextColor(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	d.setTextColor(0xB3FFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xCC333333);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFF1B1B1B);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xB3000000);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0x33000000);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFF1B1B1B);
+java/com/devicehealth/app/VideoEditActivity.java	p.setColor(0xFFFFFFFF);
+java/com/devicehealth/app/NativeDashSections.java	t.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeDashSections.java	peerNameView.setTypeface(Typeface.DEFAULT_BOLD);
+java/com/devicehealth/app/NativeDashSections.java	value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+java/com/devicehealth/app/Fonts.java	return Typeface.DEFAULT;
