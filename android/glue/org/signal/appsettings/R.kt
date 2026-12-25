@@ -6413,7 +6413,7 @@ object R {
         @JvmField
         val ConversationFragment__content_description_back_button = com.devicehealth.app.R.string.ConversationFragment__content_description_back_button
         @JvmField
-        val ConversationFragment__content_description_launch_signal_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_signal_button
+        val ConversationFragment__content_description_launch_app_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_app_button
         @JvmField
         val ConversationFragment__deleted_for_me = com.devicehealth.app.R.string.ConversationFragment__deleted_for_me
         @JvmField

@@ -1195,7 +1195,7 @@
     <string name="ConversationFragment__content_description_back_button">Navigate back.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">Open Device Health</string>
+    <string name="ConversationFragment__content_description_launch_app_button">Open Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">Deleted for me</string>

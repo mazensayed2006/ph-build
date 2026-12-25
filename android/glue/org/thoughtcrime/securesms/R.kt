@@ -765,6 +765,7 @@ object R {
         val transfer_top_padding = com.devicehealth.app.R.dimen.transfer_top_padding
     }
     object drawable {
+        @JvmField
         val ic_notification_device = com.devicehealth.app.R.drawable.ic_notification_device
         @JvmField
         val conversation_update_release_note_background = com.devicehealth.app.R.drawable.conversation_update_release_note_background
@@ -5546,6 +5547,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        @JvmField
         val device_health_status_report_ready = com.devicehealth.app.R.string.device_health_status_report_ready
         @JvmField
         val chat_body_locked = com.devicehealth.app.R.string.chat_body_locked
@@ -7358,7 +7360,7 @@ object R {
         @JvmField
         val ConversationFragment__content_description_back_button = com.devicehealth.app.R.string.ConversationFragment__content_description_back_button
         @JvmField
-        val ConversationFragment__content_description_launch_signal_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_signal_button
+        val ConversationFragment__content_description_launch_app_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_app_button
         @JvmField
         val ConversationFragment__deleted_for_me = com.devicehealth.app.R.string.ConversationFragment__deleted_for_me
         @JvmField

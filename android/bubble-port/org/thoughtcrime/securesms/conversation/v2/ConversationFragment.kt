@@ -2304,7 +2304,7 @@ class ConversationFragment :
       ContextCompat.getColor(requireContext(), CoreUiR.color.signal_accent_primary)
     )
 
-    binding.toolbar.setNavigationContentDescription(R.string.ConversationFragment__content_description_launch_signal_button)
+    binding.toolbar.setNavigationContentDescription(R.string.ConversationFragment__content_description_launch_app_button)
 
     binding.toolbar.setNavigationOnClickListener {
       startActivity(NativeHealth.openIntent(requireContext()))

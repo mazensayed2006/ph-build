@@ -338,7 +338,7 @@
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment__content_description_back_button">رجوع إلى الوراء.</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">افتح تطبيق التطبيق</string>
+    <string name="ConversationFragment__content_description_launch_app_button">افتح عناية بالجهاز</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">تمَّ الحذف لدي</string>
     <!-- app/src/main/res/values-ar/strings.xml -->
