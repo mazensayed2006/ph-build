@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: ما يقوله الجزء الموقوف مؤقتًا (FeatureFlags). -->
+<resources>
+  <string name="feature_flags_unavailable">هذا الجزء غير متاح مؤقتًا</string>
+</resources>
