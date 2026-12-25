@@ -3846,18 +3846,18 @@ async function api(req, env, url, ctx){
  * here writes to a bridge table.
  */
 
-const REC_PURPOSES = [1, 2, 3];        /* SELF, OWNER_ESCROW, TEMP_PROVISION */
-const REC_SUITES = [1, 2, 3, 4];       /* PAPER_CODE, PASSKEY_PRF, TEMP_CODE, OWNER_ESCROW */
-const REC_TEMP_SUITE = 3;
-const REC_TEMP_PURPOSE = 3;
+/* OURS: purpose 3 (TEMP_PROVISION) and suite 3 (TEMP_CODE) are gone with the temporary-code design:
+   nothing writes or reads them any more, and the key a new phone takes now comes from the account's
+   own wrapped blob. A client that still asks for them is refused as a bad purpose or a bad suite,
+   which is the truth - the server has no such envelope. */
+const REC_PURPOSES = [1, 2];           /* SELF, OWNER_ESCROW */
+const REC_SUITES = [1, 2, 4];          /* PAPER_CODE, PASSKEY_PRF, OWNER_ESCROW */
 const REC_MAX_ENVELOPE = 8192;         /* the design's blob is ~400 bytes; this is a ceiling */
-const REC_TEMP_TTL = 60 * 60 * 1000;   /* a temporary code lives an hour */
 const REC_GET_PER_HOUR = 5;
 const REC_MAX_HISTORY = 4 * 1024 * 1024;   /* a compressed snapshot of 2000 messages with attachments measured 499 KB; 4 MB leaves room */
 const REC_HISTORY_KEEP = 2;            /* two snapshots per account, so a torn upload costs nothing */
 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
-function recTempKey(e164){ return 'rec/temp/' + e164; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
 
@@ -3978,15 +3978,8 @@ async function recoveryApi(req, env, url){
     if(!envelope || envelope.length > REC_MAX_ENVELOPE) return j({error: 'bad envelope', max: REC_MAX_ENVELOPE}, 400);
 
     const at = Date.now();
-    let expiresAt = 0;
-    if(suite === REC_TEMP_SUITE){
-      /* the server owns a temporary code's hour: the envelope is opaque, so its own expiry is not
-         readable here and must not be taken on trust from the client either */
-      expiresAt = at + REC_TEMP_TTL;
-    } else {
-      const asked = parseInt(b.expiresAt || 0, 10);
-      expiresAt = asked > 0 ? asked : 0;
-    }
+    const asked = parseInt(b.expiresAt || 0, 10);
+    const expiresAt = asked > 0 ? asked : 0;
 
     const doc = (await recReadDoc(env, e164, purpose)) || {e164: e164, purpose: purpose, items: {}};
     doc.e164 = e164;
@@ -3994,10 +3987,6 @@ async function recoveryApi(req, env, url){
     doc.items[String(suite)] = {envelope: envelope, expiresAt: expiresAt, updatedAt: at};
     await env.MEDIA.put(recEnvKey(e164, purpose), JSON.stringify(doc));
 
-    /* a fresh temporary envelope is a fresh code: whatever was claimed before no longer counts */
-    if(suite === REC_TEMP_SUITE){
-      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
-    }
     return j({stored: true});
   }
 
@@ -4066,10 +4055,6 @@ async function recoveryApi(req, env, url){
         const raw = await env.MEDIA.get(key);
         if(raw){ await env.MEDIA.delete(key); deleted++; }
       } catch(e){}
-    }
-    /* the claim marker goes with the temporary envelope it belonged to */
-    if(purposes.indexOf(REC_TEMP_PURPOSE) >= 0){
-      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
     }
     return j({deleted: deleted});
   }
