@@ -43,7 +43,7 @@ public final class IdentityKey {
      * The public half, base64 raw - the value `/api/keys` publishes. Empty only when this phone
      * cannot make a key at all (no keystore), which is a failure the screen says out loud.
      */
-    static synchronized String publicB64(Context c) {
+    public static synchronized String publicB64(Context c) {
         if (c == null) return "";
         Context app = c.getApplicationContext();
         String blob = Ek.load(app);
