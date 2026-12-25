@@ -48,6 +48,23 @@ class AttachmentUploader(
         io.execute { run(job) }
     }
 
+    /**
+     * The retry on a failed attachment, addressed by the row it belongs to.
+     *
+     * [retry] is keyed by the file's client id, which nobody outside the uploader holds; the bubble
+     * that says "failed" knows its message row and the Worker id in it. The job is still live while
+     * the process is, and it carries the row id it was sending for, so that is the key this looks up.
+     *
+     * @return true when a live job for that row was found and re-run.
+     */
+    fun retryRow(workerId: Long): Boolean {
+        if (workerId <= 0L) return false
+        val job = synchronized(live) { live.values.firstOrNull { it.messageId == workerId } } ?: return false
+        if (job.cancelled) return false
+        retry(job.item.clientId)
+        return true
+    }
+
     fun cancel(clientId: String) {
         val job = synchronized(live) { live[clientId] } ?: return
         job.cancelled = true

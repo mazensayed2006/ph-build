@@ -244,6 +244,12 @@ object MediaPipeline {
         }
     }
 
+    /** The retry on a failed attachment, by the row it belongs to. See [AttachmentUploader.retryRow]. */
+    fun retryRow(context: Context, workerId: Long): Boolean {
+        app = context.applicationContext
+        return outgoing(context.applicationContext).retryRow(workerId)
+    }
+
     /** answers with whatever cipher is installed now, so a key that arrives later still counts. */
     private object DelegatingCipher : AttachmentCipher {
         override fun seal(plain: ByteArray): AttachmentSeal? = cipher().seal(plain)
