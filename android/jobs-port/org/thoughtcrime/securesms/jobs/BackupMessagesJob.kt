@@ -687,14 +687,7 @@ class BackupMessagesJob private constructor(
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Unexpected remote key missing!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "Unexpected remote key missing; nothing is posted for it.")
   }
 
   private fun Set<ArchiveAttachmentInfo>.toFullSizeMediaEntries(mediaRootBackupKey: MediaRootBackupKey): Set<BackupMediaSnapshotTable.MediaEntry> {

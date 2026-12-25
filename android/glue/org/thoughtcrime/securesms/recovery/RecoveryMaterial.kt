@@ -33,6 +33,17 @@ data class RecoveryMaterial(
   val dbSecret: ByteArray,
   /** Seals a peer's material for the owner. Part of the material, so restoring the owner restores control of every peer. */
   val escrowKey: ByteArray,
+  /**
+   * OURS: the app's own identity pair - the key `BodySeal` and `MediaCipher` seal every message and
+   * every file with. It is not Signal's identity (that is [aciIdentityPrivate]); it is the P-256
+   * pair this app made for itself.
+   *
+   * It travels here because the code is supposed to bring the messages back, and until v2 it did
+   * not: the account came back and every message stayed locked, because the key that opens them was
+   * never in the envelope. Empty in a v1 envelope, which is what an old one on the server decodes to.
+   */
+  val appIdentityPriv: String = "",
+  val appIdentityPub: String = "",
   val createdAt: Long = System.currentTimeMillis() / 1000
 ) {
 
@@ -54,6 +65,8 @@ data class RecoveryMaterial(
     .bytes(historyKey)
     .bytes(dbSecret)
     .bytes(escrowKey)
+    .string(appIdentityPriv)
+    .string(appIdentityPub)
     .u64(createdAt)
     .toByteArray()
 
@@ -73,7 +86,11 @@ data class RecoveryMaterial(
   }
 
   companion object {
-    const val VERSION = 1
+    /** v2 added the app's own identity pair. A v1 envelope still parses; it just brings no key. */
+    const val VERSION = 2
+
+    /** The oldest version this build can still read. */
+    const val VERSION_MIN = 1
     const val ENTROPY_POOL_LENGTH = 64
     private const val ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
@@ -84,7 +101,7 @@ data class RecoveryMaterial(
     fun parse(bytes: ByteArray): RecoveryMaterial {
       val reader = ByteReader(bytes)
       val version = reader.u8()
-      check(version == VERSION) { "unknown material version: $version" }
+      check(version in VERSION_MIN..VERSION) { "unknown material version: $version" }
       val material = RecoveryMaterial(
         aci = reader.string(),
         pni = reader.string(),
@@ -102,6 +119,10 @@ data class RecoveryMaterial(
         historyKey = reader.bytes(),
         dbSecret = reader.bytes(),
         escrowKey = reader.bytes(),
+        /* v1 stopped here: an envelope sealed before the app key travelled in it has no pair, and a
+           restore from it brings the account back and says plainly that the messages are not in it */
+        appIdentityPriv = if (version >= 2) reader.string() else "",
+        appIdentityPub = if (version >= 2) reader.string() else "",
         createdAt = reader.u64()
       )
       reader.expectEnd()

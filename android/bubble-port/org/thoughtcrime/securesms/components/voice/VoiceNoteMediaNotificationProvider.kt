@@ -53,7 +53,7 @@ class VoiceNoteMediaNotificationProvider(val context: Context) : MediaNotificati
   override fun createNotification(mediaSession: MediaSession, customLayout: ImmutableList<CommandButton>, actionFactory: MediaNotification.ActionFactory, onNotificationChangedCallback: MediaNotification.Provider.Callback): MediaNotification {
     val player = mediaSession.player
     val builder = NotificationCompat.Builder(context, notificationChannel)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setColorized(true)
     if (player.isCommandAvailable(Player.COMMAND_GET_METADATA)) {
       val metadata: MediaMetadata = player.mediaMetadata

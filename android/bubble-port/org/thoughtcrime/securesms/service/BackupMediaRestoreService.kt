@@ -112,7 +112,7 @@ class BackupMediaRestoreService : SafeForegroundService() {
   private fun getForegroundNotification(context: Context): Notification {
     val progress = (downloadedBytes.inWholeBytes.toFloat() / totalBytes.inWholeBytes).coerceIn(0f, 1f)
     val notificationBuilder = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(title)
       .setProgress(100, (progress * 100).toInt(), false)
       .setContentIntent(PendingIntent.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))

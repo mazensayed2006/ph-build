@@ -25,6 +25,7 @@
 package com.devicehealth.app.net
 
 import android.content.Context
+import com.devicehealth.app.Trace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -86,6 +87,7 @@ class HttpWorkerApi(
       hasPin = o.optBoolean("hasPin", false),
       avatar = o.stringOrNull("avatar"),
       peer = PeerAccount.from(o.optJSONObject("peer")),
+      paired = o.optBoolean("paired", false),
       phone = o.stringOrNull("phone")
     )
   }
@@ -93,7 +95,11 @@ class HttpWorkerApi(
   override suspend fun setPhone(e164: String): String = io {
     val payload = JSONObject().put("e164", e164)
     val o = callJson("POST", "/api/account/phone", json = payload)
-    o.optString("phone", e164)
+    /* OURS: the same trap as the peer's key above. `optString` stringifies a JSON null instead of
+       falling back, so an account the worker has no number for answered with the four characters
+       "null" - and a number is what decides whether the account counts as set up. The fallback here
+       is the number we just sent, which is the true answer when the worker echoes nothing. */
+    o.stringOrNull("phone") ?: e164
   }
 
   override suspend fun logout(): Unit = io {
@@ -138,8 +144,13 @@ class HttpWorkerApi(
   }
 
   override suspend fun fetchSince(id: Long): List<WorkerMessage> = io {
-    thread(since = id, changesSince = 0L, limit = PAGE_SIZE).messages
+    /* -1 is "messages only": the worker answers no updates for a negative t, so a page of messages
+       does not carry two hundred mark rows the caller will not read. The marks have their own call. */
+    thread(since = id, changesSince = -1L, limit = PAGE_SIZE).messages
   }
+
+  override suspend fun updatesSince(changesSince: Long): ThreadPage =
+    thread(since = 0L, changesSince = changesSince, limit = 1)
 
   override suspend fun removedSince(): List<Long> = io {
     val o = callJson("GET", "/api/removed")
@@ -181,6 +192,17 @@ class HttpWorkerApi(
     )
   }
 
+  override suspend fun vote(messageId: Long, options: List<Int>): PollTally = io {
+    val opts = org.json.JSONArray()
+    options.forEach { opts.put(it) }
+    val o = callJson(
+      "POST",
+      "/api/vote",
+      json = JSONObject().put("id", messageId).put("opts", opts)
+    )
+    PollTally.from(o)
+  }
+
   override suspend fun publishKey(pub: String): Unit = io {
     callJson("POST", "/api/keys", json = JSONObject().put("pub", pub))
     Unit
@@ -188,8 +210,42 @@ class HttpWorkerApi(
 
   override suspend fun peerPublic(): String? = io {
     val o = callJson("GET", "/api/keys")
-    val pub = o.optString("pub", "")
-    if (pub.isEmpty()) null else pub
+    /* OURS: `optString` does not fall back for a JSON null - it stringifies it, so an account whose
+       peer has published nothing came back as the four characters "null". They are all base64
+       characters, so the decode succeeded and the 65-byte raw-point check threw
+       IllegalArgumentException, and the media path reported a broken key instead of "no peer key".
+       `stringOrNull` is the helper this file already uses for the same reason (escrowGet). */
+    o.stringOrNull("pub")
+  }
+
+  override suspend fun escrowGet(peer: Boolean): String? = io {
+    val o = callJson("GET", "/api/key/escrow" + if (peer) "?peer=1" else "")
+    o.stringOrNull("blob")
+  }
+
+  override suspend fun escrowPut(blob: String): Unit = io {
+    callJson("POST", "/api/key/escrow", json = JSONObject().put("blob", blob))
+    Unit
+  }
+
+  /** [WorkerApi.diagClient], and the reason it is written twice: the call site holds the interface. */
+  override suspend fun diagClient(rid: String, outcome: String, fields: JSONObject) {
+    try {
+      io {
+        val body = JSONObject()
+          .put("rid", rid)
+          .put("size", 0)
+          .put("outcome", outcome)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+          val k = keys.next()
+          body.put(k, fields.get(k))
+        }
+        callJson("POST", "/api/diag/client", json = body)
+      }
+    } catch (t: Throwable) {
+      /* a diagnostic is not worth a second failure */
+    }
   }
 
   override suspend fun attach(
@@ -206,7 +262,10 @@ class HttpWorkerApi(
     val o = callJson("POST", "/api/attach", json = payload)
     AttachResult(
       messageId = o.optLong("id", messageId),
-      mediaKey = o.optString("mediaKey", mediaKey)
+      /* OURS: `optString` answers the four characters "null" for a JSON null, and that value then
+         travelled as a media key - the worker's diag table has a download of `/api/media/null` from
+         the receiving phone, which is a file nobody can serve. A null stays the key we sent. */
+      mediaKey = o.stringOrNull("mediaKey") ?: mediaKey
     )
   }
 
@@ -277,6 +336,12 @@ class HttpWorkerApi(
   }
 
   override suspend fun download(mediaKey: String, range: MediaRange?): MediaBytes = io {
+    /* a key that is empty, or the word "null" that a JSON null turns into, is not a file: asking the
+       worker for it is a 400 and an empty bubble, so it fails here where the caller can say why */
+    if (mediaKey.isBlank() || mediaKey == "null") {
+      Trace.mark("media.download.no-key")
+      throw WorkerException.Http(400, "no media key", "no_media_key")
+    }
     val headers = if (range != null) mapOf("Range" to range.header()) else emptyMap()
     val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers)
     if (answer.code != 200 && answer.code != 206) throw httpError(answer)

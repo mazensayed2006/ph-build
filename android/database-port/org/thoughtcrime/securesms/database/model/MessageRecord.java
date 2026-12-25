@@ -311,8 +311,11 @@ public abstract class MessageRecord extends DisplayRecord {
     } else if (isReportedSpam()) {
       return staticUpdateDescription(context.getString(R.string.MessageRecord_reported_as_spam), Glyph.SPAM);
     } else if (isMessageRequestAccepted()) {
-      return getToRecipient().isGroup() ? staticUpdateDescription(context.getString(R.string.MessageRecord_you_accepted_the_group_request), Glyph.THREAD)
-                                        : fromRecipient(getToRecipient(), r -> context.getString(R.string.MessageRecord_you_accepted_s_message_request, r.getDisplayName(context)), Glyph.THREAD);
+      /* OURS: the row says nothing. "You accepted X's message request" is Signal's message-request
+         vocabulary, and this app has none: the row exists only if that flow ran, and the sentence is
+         the last thing left of it. An empty line is the whole row now - the conversation reads as the
+         two people talking, which is all it is. */
+      return staticUpdateDescription("", Glyph.THREAD);
     } else if (isBlocked()) {
       return staticUpdateDescription(context.getString(isGroupV2() ? R.string.MessageRecord_you_blocked_this_group : R.string.MessageRecord_you_blocked_this_person), Glyph.BLOCK);
     } else if (isUnblocked()) {
@@ -922,7 +925,16 @@ public abstract class MessageRecord extends DisplayRecord {
 
   public boolean isJumbomoji(Context context) {
     if (isJumboji == null) {
-      if (getBody().length() <= EmojiSource.getLatest().getMaxEmojiLength() * JumboEmoji.MAX_JUMBOJI_COUNT) {
+      /* OURS, main thread: this runs while a row binds, and getLatest() parks the calling thread on
+         the startup latch when the emoji data is not there yet. The row draws as a normal bubble and
+         asks again on the next bind instead. */
+      org.signal.emoji.EmojiSource source = org.signal.emoji.EmojiSource.getLatestOrNull();
+
+      if (source == null) {
+        return false;
+      }
+
+      if (getBody().length() <= source.getMaxEmojiLength() * JumboEmoji.MAX_JUMBOJI_COUNT) {
         EmojiParser.CandidateList candidates = EmojiProvider.getCandidates(getDisplayBody(context));
         isJumboji = candidates != null && candidates.allEmojis && candidates.size() <= JumboEmoji.MAX_JUMBOJI_COUNT && (candidates.hasJumboForAll() || JumboEmoji.canDownloadJumbo());
       } else {
