@@ -237,6 +237,49 @@ inventory() { # serial, prefix, label
 echo "##### prepare both phones"
 prep $A; prep $B
 
+# THE VEHICLE, BEFORE ANYTHING IS DRIVEN. An emulator running the app's arm64 libraries under
+# translation produces verdicts about translated code - that is what every verdict tonight was, and
+# the logcat that proves it was in the artifacts the whole time:
+#   nativeloader: ... library_path=.../lib/arm64:...base.apk!/lib/arm64-v8a
+# on an x86_64 emulator, 25 ms before `ECPublicKey.<init>` threw. So the artifact must carry x86_64
+# and the app must have loaded x86_64, checked here, before the link, the door or the exchange.
+vehicle() { # serial, prefix
+  local s=$1 p=$2 abis libs
+  abis=$(unzip -l "$APK" 2>/dev/null | awk '/lib\//{print $4}' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+  echo "apk abis: ${abis:-<none>}"
+  case " $abis " in
+    *" x86_64 "*) : ;;
+    *) fail "vehicle ($s): the gate artifact carries [${abis:-none}], not x86_64 - every verdict from this run would be about translated code, so the run is void"; return 1 ;;
+  esac
+  sh "$s" am force-stop com.devicehealth.app
+  sleep 2
+  sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  sleep 8
+  libs=$(adb -s "$s" logcat -d 2>/dev/null | grep -m1 -o 'library_path=[^ ]*' | tr -d '\r')
+  echo "library_path on $s: ${libs:-<not in logcat>}"
+  case "$libs" in
+    *lib/x86_64*) pass "vehicle ($s): the app loaded x86_64 libraries, so this run is about native code" ;;
+    *lib/arm64*) fail "vehicle ($s): the app loaded ARM libraries on an x86_64 emulator ($libs) - the run is void, and no UI is driven"; return 1 ;;
+    *) block "vehicle ($s): the app's library_path was not in logcat, so what ran is unproven" ;;
+  esac
+  return 0
+}
+
+if ! vehicle $A a-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $A a-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+if ! vehicle $B b-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $B b-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+
 # THE LINK, BEFORE ANY CHAT IS OPENED. A revoked row makes the app say "The chat is closed - the link
 # between your account and this device was revoked", and no amount of tapping LINK IT AGAIN clears it:
 # the row lives on the server. POST /api/bridge/link-reset clears it for the account's own session, and
