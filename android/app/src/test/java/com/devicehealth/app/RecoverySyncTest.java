@@ -21,7 +21,9 @@ import java.util.List;
  *   1. the lower id makes the code and leaves a box for the other phone;
  *   2. the higher id makes nothing and writes nothing - it waits;
  *   3. a box the other phone left is opened, not replaced by a second code;
- *   4. a write that does not land leaves this phone exactly as it was, and nothing is sent.
+ *   4. a write that does not land leaves this phone exactly as it was, and nothing is sent;
+ *   5. a phone with no identity says so and makes nothing, instead of making a code it could never
+ *      seal and letting the screen blame the network for it.
  */
 public class RecoverySyncTest {
 
@@ -36,6 +38,7 @@ public class RecoverySyncTest {
         String pub = "";
         String have = "";
         boolean keepWorks = true;
+        boolean hasIdentity = true;
 
         String stored = "";
         int keeps = 0;
@@ -49,6 +52,7 @@ public class RecoverySyncTest {
         public boolean postBox(String b) { posts++; posted = b; return true; }
 
         public String have() { return have; }
+        public boolean hasIdentity() { return hasIdentity; }
         public String privateJwk() { return JWK; }
         public boolean keep(String words, long at) {
             keeps++;
@@ -126,6 +130,36 @@ public class RecoverySyncTest {
         assertTrue("the screen is told it failed", r.failed);
         assertEquals("nothing kept", "", p.stored);
         assertEquals("nothing posted, so the two phones cannot disagree", 0, p.posts);
+    }
+
+    @Test
+    public void noIdentityRefusesInsteadOfBlamingTheNetwork() throws Exception {
+        Phone p = new Phone();
+        p.hasIdentity = false;
+        p.me = "{\"user\":{\"id\":7},\"peer\":{\"id\":9}}";
+        p.pub = PUB_RAW;
+
+        RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
+
+        assertEquals("named for what it is", RecoverySync.Result.Why.NO_IDENTITY, r.why);
+        assertTrue("nothing to show, and it is a failure", r.failed);
+        assertFalse("not a wait", r.waiting);
+        assertEquals("no code was made", "", r.words);
+        assertEquals("nothing written", 0, p.keeps);
+        assertEquals("nothing sent", 0, p.posts);
+        assertEquals("and the server was not even asked", 0, p.meCalls);
+    }
+
+    @Test
+    public void aWriteThatDoesNotLandSaysSoAndNotOffline() throws Exception {
+        Phone p = new Phone();
+        p.me = "{\"user\":{\"id\":7},\"peer\":{\"id\":9}}";
+        p.pub = PUB_RAW;
+        p.keepWorks = false;
+
+        RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
+
+        assertEquals("the write failed, not the server", RecoverySync.Result.Why.STORE_FAILED, r.why);
     }
 
     @Test

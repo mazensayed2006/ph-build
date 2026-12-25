@@ -1296,9 +1296,14 @@ final class NativeDashSections {
         extras.setOrientation(LinearLayout.HORIZONTAL);
         extras.addView(shareBtn);
         extras.addView(printBtn);
+        /* whether the words are backed up is part of the answer, not a footnote: the sheet says
+           which of the two it is every time it opens, and retries the backup while it says so */
+        final TextView status = note(R.string.native_dash_recovery_not_backed_up);
+        status.setVisibility(View.GONE);
         final LinearLayout wrap = new LinearLayout(host);
         wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.addView(holder);
+        wrap.addView(status);
         wrap.addView(extras);
         /* the words on paper: the sheet copies what it is showing and nothing else, so the button
            is dead until there are words on it - the page's own recCopy does the same, and it is
@@ -1320,35 +1325,53 @@ final class NativeDashSections {
             public void onClick(View v) { printWords(shown[0]); }
         });
         d.show();
-        if (ready) return;
         new Thread(new Runnable() {
             public void run() {
                 RecoverySync.Result r;
                 try {
                     r = RecoverySync.ensure(host);
                 } catch (Throwable t) {
-                    r = RecoverySync.Result.failed();
+                    r = RecoverySync.Result.internal(t);
                 }
                 final RecoverySync.Result result = r;
                 host.runOnUiThread(new Runnable() {
                     public void run() {
-                        holder.removeAllViews();
                         java.util.List<String> words = Recovery.split(result.words);
                         if (words.size() == 24 || words.size() == 12) {
-                            holder.addView(gridOf(words));
-                            shown[0] = joined(words);
-                            shareBtn.setEnabled(true);
-                            printBtn.setEnabled(true);
-                            copyEnabled(d, true);
+                            if (!ready) {
+                                holder.removeAllViews();
+                                holder.addView(gridOf(words));
+                                shown[0] = joined(words);
+                                shareBtn.setEnabled(true);
+                                printBtn.setEnabled(true);
+                                copyEnabled(d, true);
+                            }
+                            status.setText(result.backedUp
+                                    ? R.string.native_dash_recovery_backed_up
+                                    : R.string.native_dash_recovery_not_backed_up);
+                            status.setVisibility(View.VISIBLE);
                         } else {
-                            holder.addView(note(result.waiting
-                                    ? R.string.native_dash_recovery_wait
-                                    : R.string.native_dash_recovery_offline));
+                            holder.removeAllViews();
+                            holder.addView(note(sentence(result.why)));
+                            status.setVisibility(View.GONE);
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    /* one sentence per cause. "This phone has no identity yet" and "the server did not answer" are
+       two different nights of chasing, and the screen is not allowed to name the wrong one. */
+    private static int sentence(RecoverySync.Result.Why why) {
+        switch (why) {
+            case WAITING:     return R.string.native_dash_recovery_wait;
+            case NO_IDENTITY: return R.string.native_dash_recovery_no_identity;
+            case STORE_FAILED: return R.string.native_dash_recovery_store_failed;
+            case INTERNAL:    return R.string.native_dash_recovery_internal;
+            case NETWORK:
+            default:          return R.string.native_dash_recovery_offline;
+        }
     }
 
     /* the words as one line, in the order they are numbered on the sheet: what a copy has to be,

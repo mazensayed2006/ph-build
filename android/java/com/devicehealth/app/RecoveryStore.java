@@ -23,6 +23,19 @@ public final class RecoveryStore {
         return WebSession.read(c, NativeDash.KEY_REC_WORDS).trim();
     }
 
+    /**
+     * Whether this phone has an identity at all: `ph_ek_wrapped` exists, and the `id` inside it has
+     * the private half the code is sealed to. A code made without one is sealed to nothing, and a
+     * screen that offers to make one anyway can only ever fail - so it is asked before anything is
+     * made, and the screen says "not set up yet" instead of blaming the network.
+     */
+    static boolean hasIdentity(Context c) {
+        String blob = Ek.load(c);
+        if (blob.length() == 0) return false;
+        if (RecoveryBlob.objectIn(blob, "id").length() == 0) return false;
+        return identityPrivateJwk(c).length() > 0;
+    }
+
     /** The identity's private half as the JWK the page keeps (a nested object), or "". */
     static String identityPrivateJwk(Context c) {
         String id = RecoveryBlob.objectIn(Ek.load(c), "id");

@@ -284,6 +284,11 @@
   <string name="native_open_waiting">بيفتح…</string>
   <string name="native_open_slow">لسه بيفتح. دوس هنا للمحاولة تاني.</string>
   <string name="native_dash_recovery_wait">الكود بيتعمل على الفون التاني دلوقتي. افتح التطبيق هناك وهيظهر هنا.</string>
+  <string name="native_dash_recovery_no_identity">الفون ده لسه معملش هويته، فمش قادر يعمل كود استرداد. مفيش حاجة اتغيرت.</string>
+  <string name="native_dash_recovery_store_failed">الكود ماتحفظش على الفون. مفيش حاجة اتغيرت. جرّب تاني.</string>
+  <string name="native_dash_recovery_internal">حصلت مشكلة على الفون. مفيش حاجة اتغيرت؛ شاشة التشخيص فيها التفاصيل.</string>
+  <string name="native_dash_recovery_not_backed_up">الكلمات دي على الفون بس. لسه ماتعملتش نسخة على السيرفر.</string>
+  <string name="native_dash_recovery_backed_up">الكلمات دي على الفون ومحفوظة على السيرفر.</string>
   <string name="native_dash_recovery_offline">مش قادر أوصل بالسيرفر دلوقتي. افتح الشاشة تاني للمحاولة.</string>
   <string name="native_dash_recovery_copy">نسخ الكلمات</string>
   <string name="native_dash_recovery_copied">اتنسخ</string>

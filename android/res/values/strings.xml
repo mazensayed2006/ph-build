@@ -286,6 +286,11 @@
   <string name="native_open_waiting">Opening…</string>
   <string name="native_open_slow">Still opening. Tap here to try again.</string>
   <string name="native_dash_recovery_wait">The other phone is making the code now. Open the app there and it will show up here.</string>
+  <string name="native_dash_recovery_no_identity">This phone has not set up its identity yet, so it cannot make a recovery code. Nothing was changed.</string>
+  <string name="native_dash_recovery_store_failed">The code could not be saved on this phone. Nothing was changed. Try again.</string>
+  <string name="native_dash_recovery_internal">Something went wrong on this phone. Nothing was changed; the diagnostics screen has the detail.</string>
+  <string name="native_dash_recovery_not_backed_up">These words are on this phone only. They are not backed up to the server yet.</string>
+  <string name="native_dash_recovery_backed_up">These words are on this phone and backed up to the server.</string>
   <string name="native_dash_recovery_offline">Could not reach the server just now. Open this screen again to retry.</string>
   <string name="native_dash_recovery_copy">Copy the words</string>
   <string name="native_dash_recovery_copied">Copied</string>
