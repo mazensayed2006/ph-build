@@ -38,11 +38,14 @@ P=$(where /tmp/shots/03-signin.xml class 'android.widget.EditText#1')
 echo "user at $U pass at $P"
 tapw "$U"; sleep 1; adb shell input text "${PH_CI_USER}"; sleep 1
 tapw "$P"; sleep 1; adb shell input text "${PH_CI_PASS}"; sleep 1
+sleep 1
+adb shell input keyevent 66 || true   # ENTER on the password field: the form's own submit action
+sleep 6; shot 04-form-filled; dump 04-form-filled; focus 04
 adb shell input keyevent 4 || true    # BACK closes the keyboard, which otherwise eats the tap
-sleep 2; shot 04-form-filled; dump 04-form-filled
+sleep 2; shot 04b-keyboard-closed; dump 04b-keyboard-closed
 
 echo "=== 5 sign in"
-B=$(where /tmp/shots/04-form-filled.xml text 'Sign in')
+B=$(where /tmp/shots/04b-keyboard-closed.xml text 'Sign in')
 echo "button at $B"
 tapw "$B"; sleep 3; tapw "$B"
 sleep 15; shot 05-after-signin; dump 05-after-signin; focus 05
