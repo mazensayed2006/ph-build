@@ -6,9 +6,19 @@
 #      before the sign-out and after the sign-in. If the phone minted a new key, it changes.
 #   2. the account still opens its chat afterwards (no "not ready", no session ended).
 #
-# The safety number is read off NativePeerProfileActivity, which is not exported, so it is started as
-# root - the same door the capture run uses for the account screen. It reads the peer from the store,
-# so this test does not depend on the chat screen opening.
+# HOW THE SCREENS ARE REACHED, AND WHY IT IS WRITTEN THIS WAY.
+#
+# NativePeerProfileActivity and NativeOwnerDashActivity are not exported: they are reached by a tap
+# inside the app, so the gate starts them as root. That works ONLY while the app's process is alive
+# and its session is unlocked. PhoneHealthApp.onActivityResumed puts the health page over any screen
+# that is not its own when the app thinks it has come back from the background, so an injected
+# screen started after a force-stop is covered by the home a moment later and the dump reads
+# "Device care". That is what made the first x86_64 run report "the peer screen is not up": the
+# app was force-stopped, the injected activity was started cold, and the home came up over it.
+#
+# So: enter the app the way a person does - five taps inside the 2.5 s window on the battery card,
+# then the sign-in form or the PIN - and only then start the internal screen, on the live process,
+# with no force-stop anywhere between the two. `to_chat` is the same loop ci/delivery.sh uses.
 #
 # Sign-out is driven by EXACT text match on "Sign out", never a substring: "Remove the device" sits on
 # the same screen and must never be pressed. The confirmation dialog's own message is asserted before
@@ -29,8 +39,10 @@
 #     at org.signal.libsignal.protocol.ecc.ECPublicKey.<init>(ECPublicKey.kt:53)
 #     at org.signal.libsignal.protocol.IdentityKey.<init>(IdentityKey.java:42)
 #
-# So: anything that touches native crypto must be gated on an x86_64 build, not on the arm64 one that
-# ships. Make one with the `abi: x86_64` input on build.yml (PH_ABI is also honoured by
+# Measured on the x86_64 build of 34e3d77c (run 51827228733): neither happens. SignalDatabase opens,
+# the incoming observer runs, the sign-in form and the PIN keypad both render, and errors.log is
+# empty. So: anything that touches native crypto must be gated on an x86_64 build, not on the arm64
+# one that ships. Make one with the `abi: x86_64` input on build.yml (PH_ABI is also honoured by
 # ci/build-release.sh in the tree, which is the copy a build branch actually runs); its release tag
 # carries `-x86_64` so it can never be mistaken for a delivery build. A result from an arm64 APK on
 # this emulator is evidence about the translation, not about the app.
@@ -45,6 +57,7 @@ A=emulator-5554
 B=emulator-5556
 FAIL=0
 declare -a REPORT
+
 say() { echo "$*"; REPORT+=("$*"); }
 fail() { echo "FAIL: $*"; REPORT+=("FAIL: $*"); FAIL=1; }
 
@@ -53,24 +66,20 @@ shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s
 dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
-# exact text only - the whole point of this script is not to confuse two rows on one screen
 exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
 tapx() { local p; p=$(exact "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS exact [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP exact [$2] at $p on $3"; sleep 2; return 0; }
 clear_dialog() { # serial, prefix
-  local s=$1 p=$2 k
-  for k in 1 2 3; do
-    dump "$s" "$p"
-    if has "$p" "isn't responding" || has "$p" "not responding" || has "$p" "keeps stopping"; then
-      echo "system dialog: $(grep -i -m1 -E 'responding|stopping' "$W/$p-texts.txt")"
-      tapf "$p" "Wait" "$s" || tapf "$p" "Close app" "$s" || true
-      sleep 2
-    else return 0; fi
-  done
+  local s=$1 p=$2
+  has "$p" "isn't responding" || has "$p" "keeps stopping" || return 0
+  echo "a system dialog is over the app on $s"
+  if ! tapf "$p" "Wait" "$s"; then
+    if ! tapf "$p" "Close app" "$s"; then tapf "$p" "OK" "$s" || true; fi
+  fi
+  sleep 2
 }
 wait_for() { local s=$1 p=$2 n=$3 t=${4:-60} i=0; while [ "$i" -lt "$t" ]; do dump "$s" "$p"; has "$p" "$n" && return 0; clear_dialog "$s" "$p"; sleep 3; i=$((i+3)); done; return 1; }
 
-# sixty digits, however the screen groups them
 safety() { # serial, prefix  -> prints the digits, empty when not on the screen
   local s=$1 p=$2
   dump "$s" "$p"
@@ -103,62 +112,135 @@ prep() { # serial
   echo "prepared $s uid=$(adb -s "$s" shell id -u 2>/dev/null | tr -d '\r')"
 }
 
-signin() { # serial, user, pass, prefix
-  local s=$1 u=$2 pw=$3 p=$4 round k U P
-  sh "$s" am force-stop com.devicehealth.app; sleep 2
-  sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-  wait_for "$s" "$p-home" "Device care" 60 || { echo "no health screen on $s"; return 1; }
-  clear_dialog "$s" "$p-home"
-  dump "$s" "$p-home"
-  local pct; pct=$(fx "$p-home" "Charging"); [ -z "$pct" ] || [ "$pct" = "0 0" ] && pct="500 420"
-  for round in 1 2 3; do
-    for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
-    sleep 6; dump "$s" "$p-form"
-    if has "$p-form" "Sign in"; then echo "sign-in form up on $s"; break; fi
-    if has "$p-form" "PIN"; then echo "already signed in on $s (PIN)"; break; fi
-    sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 6
+# The door: five taps on the battery card, then whatever the app answered with.
+# Answers 0 when one of the app's own screens is up (sign-in, PIN, chat, or a notice that names why).
+door() { # serial, prefix
+  local s=$1 p=$2 attempt i pct
+  for attempt in 1 2 3 4; do
+    sh "$s" am force-stop com.devicehealth.app
+    sleep 2
+    sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+    if ! wait_for "$s" "$p-home" "Device care" 60; then
+      echo "the health screen did not come up on $s (attempt $attempt)"
+      continue
+    fi
+    clear_dialog "$s" "$p-home"
+    dump "$s" "$p-home"
+    pct=$(fx "$p-home" "Charging")
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct=$(fx "$p-home" "Overall status"); fi
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct="500 420"; fi
+    echo "battery card at $pct on $s"
+    # the app counts five taps where each is inside 2.5s of the one before it
+    for i in 1 2 3 4 5; do
+      adb -s "$s" shell input tap $pct
+      sleep 0.4
+    done
+    for i in $(seq 1 12); do
+      dump "$s" "$p-door"
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || has "$p-door" "Type a message" ||
+        has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
+        has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
+        has "$p-door" "Cannot reach the server"; then
+        echo "the door on $s answered with:"
+        head -14 "$W/$p-door-texts.txt"
+        return 0
+      fi
+      clear_dialog "$s" "$p-door"
+      sleep 2
+    done
+    echo "the door did not open on $s (attempt $attempt)"
   done
-  if has "$p-form" "Sign in"; then
-    U=$(python3 "$W/where.py" "$W/$p-form.xml" class 'android.widget.EditText#0')
-    P=$(python3 "$W/where.py" "$W/$p-form.xml" class 'android.widget.EditText#1')
-    if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "no sign-in fields on $s"; return 1; fi
-    adb -s "$s" shell input tap $U; sleep 1; sh "$s" input text "$u"; sleep 1
-    adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "$pw"; sleep 1
-    sh "$s" input keyevent 66; sleep 10
-  fi
-  for k in 1 2 3; do
-    dump "$s" "$p-pin"
-    if has "$p-pin" "PIN"; then
-      echo "PIN on $s (round $k)"
-      for c in "251 750" "539 750" "828 750" "251 982"; do adb -s "$s" shell input tap $c; sleep 1; done
-      sh "$s" input keyevent 66; sleep 4
-      dump "$s" "$p-pin"; if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
-    else break; fi
-  done
-  return 0
+  return 1
 }
 
-peer_screen() { # serial, prefix -> 0 when the peer screen is up
-  local s=$1 p=$2
-  sh "$s" am force-stop com.devicehealth.app; sleep 2
-  sh "$s" am start -n com.devicehealth.app/.NativePeerProfileActivity >/dev/null 2>&1
-  sleep 6
-  dump "$s" "$p"
-  clear_dialog "$s" "$p"
-  has "$p" "Safety number" || { echo "the peer screen is not up on $s:"; head -8 "$W/$p-texts.txt"; return 1; }
-  return 0
+# answer whatever the door asked, until the chat itself is up
+to_chat() { # serial, user, pass, prefix
+  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c
+  for attempt in 1 2 3; do
+    dump "$s" "$p-state"
+    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+
+    if ! door "$s" "$p"; then fail "no door on $s (attempt $attempt)"; continue; fi
+
+    if has "$p-door" "Sign in"; then
+      dump "$s" "$p-door"
+      U=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#0')
+      P=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#1')
+      echo "sign-in form on $s: user=$U pass=$P"
+      if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "sign-in form on $s has no fields"; return 1; fi
+      adb -s "$s" shell input tap $U; sleep 1; sh "$s" input text "$u"; sleep 1
+      adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "$pw"; sleep 1
+      sh "$s" input keyevent 66
+      sleep 8
+    fi
+
+    # the PIN, once for the lock and twice when it is being chosen
+    for k in 1 2 3; do
+      dump "$s" "$p-pin"
+      if has "$p-pin" "PIN"; then
+        echo "PIN screen on $s (round $k)"
+        for c in "251 750" "539 750" "828 750" "251 982"; do
+          adb -s "$s" shell input tap $c
+          sleep 1
+        done
+        adb -s "$s" shell input keyevent 66
+        sleep 4
+        dump "$s" "$p-pin"
+        if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
+      else
+        break
+      fi
+    done
+
+    sleep 3
+    dump "$s" "$p-state"
+    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+
+    if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
+      has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
+      has "$p-state" "Cannot reach the server"; then
+      echo "===== the app answered instead of opening the chat on $s ====="
+      cat "$W/$p-state-texts.txt"
+      shot "$s" "$p-refused"
+      fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|linked yet|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
+      return 1
+    fi
+    echo "the chat did not open on $s (attempt $attempt), retrying the door"
+  done
+  fail "$s: the chat never opened"
+  return 1
+}
+
+# An internal screen, started on the LIVE process. No force-stop: the app covers an injected screen
+# with the health page when it thinks it came back from the background, and a cold process looks
+# exactly like that. Answers 0 when the screen named in $3 is up.
+open_screen() { # serial, activity, marker text, prefix
+  local s=$1 act=$2 marker=$3 p=$4 i
+  for i in 1 2 3; do
+    sh "$s" am start -n "com.devicehealth.app/.$act" >/dev/null 2>&1
+    sleep 5
+    dump "$s" "$p"
+    clear_dialog "$s" "$p"
+    if has "$p" "$marker"; then echo "$act is up on $s"; return 0; fi
+    echo "$act is not up on $s (try $i); the screen reads:"
+    head -8 "$W/$p-texts.txt"
+    # the app put the home over it: go back through the door and try once more on a warm process
+    sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+    sleep 3
+  done
+  return 1
 }
 
 echo "##### prepare"
 prep $A; prep $B
 
 echo "##### the peer has to exist and be signed in first (B)"
-signin $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || fail "B did not sign in"
+to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || fail "B did not reach its chat"
 
-echo "##### A: sign in, read the safety number"
-signin $A "$PH_CI_USER" "$PH_CI_PASS" a || fail "A did not sign in"
+echo "##### A: sign in, open the peer screen, read the safety number"
+to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || fail "A did not reach its chat"
 BEFORE=""
-if peer_screen $A a-peer1; then
+if open_screen $A NativePeerProfileActivity "Safety number" a-peer1; then
   shot $A a-peer-before
   BEFORE=$(safety $A a-peer1)
   say "safety number before sign-out: ${BEFORE:-<none found>}"
@@ -167,15 +249,7 @@ else
 fi
 
 echo "##### A: sign out (exact text, dialog asserted first)"
-sh "$A" am force-stop com.devicehealth.app; sleep 2
-sh "$A" am start -n com.devicehealth.app/.NativeOwnerDashActivity >/dev/null 2>&1; sleep 8
-dump $A a-dash
-if ! has a-dash "Sign out"; then
-  sh "$A" am start -n com.devicehealth.app/.NativeOwnerDashActivity >/dev/null 2>&1; sleep 8; dump $A a-dash
-fi
-if ! has a-dash "Sign out"; then
-  fail "the account screen did not show Sign out - nothing was tapped"
-else
+if open_screen $A NativeOwnerDashActivity "Sign out" a-dash; then
   if tapx a-dash "Sign out" $A; then
     sleep 3; dump $A a-ask
     # the confirmation has to be the sign-out one, not anything else on that screen
@@ -191,14 +265,16 @@ else
       shot $A a-ask
     fi
   fi
+else
+  fail "the account screen did not show Sign out - nothing was tapped"
 fi
 
 echo "##### A: sign in again"
-signin $A "$PH_CI_USER" "$PH_CI_PASS" a2 || fail "A did not sign in again"
+to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a2 || fail "A did not reach its chat again"
 
 echo "##### A: the safety number after"
 AFTER=""
-if peer_screen $A a-peer2; then
+if open_screen $A NativePeerProfileActivity "Safety number" a-peer2; then
   shot $A a-peer-after
   AFTER=$(safety $A a-peer2)
   say "safety number after sign-in: ${AFTER:-<none found>}"
