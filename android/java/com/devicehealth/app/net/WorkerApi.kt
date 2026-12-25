@@ -24,6 +24,7 @@
 package com.devicehealth.app.net
 
 import java.io.File
+import org.json.JSONObject
 
 interface WorkerApi {
 
@@ -73,6 +74,19 @@ interface WorkerApi {
    * the conversation key with, and every sealed body or file fails with "the key is not ready".
    */
   suspend fun publishKey(pub: String)
+
+  /**
+   * `POST /api/diag/client {rid, outcome, ...}`: one row in the worker's `diag_upload` table, the
+   * same table `/api/diag/upload` reads back with the read key.
+   *
+   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
+   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
+   * was a sentence on the screen. This puts the state in the table instead, so the answer is read
+   * from the server rather than from a screenshot. Best effort by contract: a phone that cannot
+   * report a diagnostic is still a phone that works, and an implementation with nothing to report
+   * may do nothing.
+   */
+  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject())
 
   /**
    * `POST /api/account/phone`: the number the chat account is created on, set once for the account

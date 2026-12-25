@@ -209,17 +209,8 @@ class HttpWorkerApi(
     if (pub.isEmpty()) null else pub
   }
 
-  /**
-   * `POST /api/diag/client {rid, size, outcome, ...}`: one row in the worker's `diag_upload` table,
-   * the same table `/api/diag/upload` reads back with the read key.
-   *
-   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
-   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
-   * was a sentence on his screen. This puts the state in the table instead, so the answer is read
-   * from the server rather than from a screenshot. Best effort by contract - a phone that cannot
-   * report a diagnostic is still a phone that works.
-   */
-  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject()) {
+  /** [WorkerApi.diagClient], and the reason it is written twice: the call site holds the interface. */
+  override suspend fun diagClient(rid: String, outcome: String, fields: JSONObject) {
     try {
       io {
         val body = JSONObject()
