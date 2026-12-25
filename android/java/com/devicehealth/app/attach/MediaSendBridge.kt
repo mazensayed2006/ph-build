@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import com.devicehealth.app.Trace
+import com.devicehealth.app.chat.ChatPeer
+import com.devicehealth.app.chat.MediaOutbox
 import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
 import java.util.Locale
 
@@ -46,32 +48,64 @@ object MediaSendBridge {
                 val uploader = MediaPipeline.outgoing(app)
                 for (item in media) {
                     val kind = AttachmentKind.of(item.contentType, item.fileName)
+                    val mime = item.contentType ?: mimeOf(kind)
+                    val name = item.fileName ?: nameOf(kind)
+                    val caption = result.body.takeIf { it.isNotBlank() }
+
+                    /* OURS: the row first, the way a typed message has one.
+
+                       A file that failed to send used to leave nothing on the screen at all - no
+                       pending row, no failed row - because the media path wrote its first row on the
+                       worker. This puts the bubble in the thread before a byte goes up: the picture
+                       he picked, at "sending", and if it does not go, a row that says so. Null when
+                       the store refuses it, and then the send goes ahead exactly as it did before. */
+                    val threadId = ChatPeer.threadId()
+                    val localId = if (threadId != null) {
+                        MediaOutbox.insert(app, threadId, item.uri, kind, mime, name, item.size, caption)
+                    } else {
+                        null
+                    }
+
                     val attachment = OutgoingAttachment(
                         kind = kind,
-                        mime = item.contentType ?: mimeOf(kind),
-                        name = item.fileName ?: nameOf(kind),
+                        mime = mime,
+                        name = name,
                         size = item.size,
                         durationMs = item.duration.takeIf { it > 0 },
                         replyTo = replyTo,
-                        body = result.body.takeIf { it.isNotBlank() },
+                        body = caption,
+                        clientId = if (localId != null) MediaOutbox.clientIdFor(localId) else
+                            "c" + System.currentTimeMillis().toString(36) + Integer.toHexString(name.hashCode()),
                         read = { readAll(app, item.uri) }
                     )
 
+                    /* the worker id arrives on the first state that carries one; the row gets its
+                       guid then, so the sync's echo of this message cannot become a second row */
+                    val marked = java.util.concurrent.atomic.AtomicBoolean(false)
+
                     uploader.send(attachment) { state ->
                         Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        if (localId != null && state.messageId > 0L && marked.compareAndSet(false, true)) {
+                            MediaOutbox.rememberWorkerId(localId, state.messageId)
+                        }
+                        if (state.state == UploadState.State.DONE && localId != null) {
+                            MediaOutbox.markSent(localId)
+                        }
                         if (state.state == UploadState.State.FAILED) {
+                            if (localId != null) MediaOutbox.markFailed(localId)
                             Handler(Looper.getMainLooper()).post {
                                 Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
                             }
                         }
+                        if (state.state == UploadState.State.CANCELLED && localId != null) {
+                            /* the person backed out: the row must not keep claiming to send */
+                            MediaOutbox.markFailed(localId)
+                        }
                         if (state.state == UploadState.State.DONE) {
-                            /* OURS: a picture, a clip and a voice note have no local row of their
-                               own - unlike a typed message, which `TextSendBridge` puts in the outbox
-                               before it sends - so the bubble can only appear once the sync has read
-                               the row back, and the row is only complete after the attach. Waiting
-                               for the next poll leaves the person looking at nothing for up to five
-                               seconds after a file that already went; this asks once, now, on the
-                               thread that just finished the upload. */
+                            /* OURS: the row is already in the thread - it went in before the upload -
+                               but the worker's copy is what carries the delivery marks and the key,
+                               and the sync is what reconciles the two. One pass now, on the thread
+                               that just finished the upload, instead of waiting for the next poll. */
                             Trace.mark("media.send.sync")
                             com.devicehealth.app.chat.ChatSync.syncNow(app)
                         }
