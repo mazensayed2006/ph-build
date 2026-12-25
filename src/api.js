@@ -3861,6 +3861,36 @@ function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
 
+/* OURS: whose row this is.
+ *
+ * A row used to be filed under the number or the aci the request claimed, and the claim was checked
+ * against the bridge's table - which this worker does not have. The account this worker can verify
+ * is its own: `users.id`, behind the same session every other call carries. So an app account gets
+ * one slot of its own, and the bridge's accounts keep the slots they always had (the number for
+ * envelopes, the aci for history), so nothing written before this change moves. */
+function recAppSlot(userId){ return 'u' + Number(userId); }
+
+/* the app account behind a Bearer session, or null. users and sessions are this worker's own tables,
+   so this answers on a deployment with no bridge database at all - which is the one the app runs on. */
+async function recAppSession(req, env){
+  const h = req.headers.get('Authorization') || '';
+  const m = /^Bearer\s+([A-Za-z0-9._~+/=-]{8,512})$/i.exec(h);
+  if(!m) return null;
+  let user = null;
+  try { user = await sessionUser(env, m[1]); } catch(e){ user = null; }
+  if(!user || !Number(user.id)) return null;
+  return {kind: 'app', userId: Number(user.id), envSlot: recAppSlot(user.id), histSlot: recAppSlot(user.id), e164: '', aci: ''};
+}
+
+/* the owner of a write: the app's own session first, then the bridge's Basic account. */
+async function recOwnerForWrite(req, env){
+  const app = await recAppSession(req, env);
+  if(app) return app;
+  const acc = await recBasicAccount(req, env);
+  if(!acc) return null;
+  return {kind: 'bridge', userId: 0, envSlot: String(acc.e164), histSlot: String(acc.aci), e164: String(acc.e164), aci: String(acc.aci)};
+}
+
 /* a password compare that does not stop at the first wrong byte */
 function recSameText(a, b){
   if(typeof a !== 'string' || typeof b !== 'string') return false;
@@ -3884,8 +3914,14 @@ async function recBasicAccount(req, env){
   const pass = decoded.slice(cut + 1);
   if(!user || !pass) return null;
   const base = user.split('.')[0];
-  const row = await bridgeDb(env).prepare('SELECT id, e164, aci, pni, password FROM bridge_accounts WHERE aci = ? OR pni = ? OR e164 = ? LIMIT 1')
-    .bind(base, base, base).first();
+  let row = null;
+  try {
+    row = await bridgeDb(env).prepare('SELECT id, e164, aci, pni, password FROM bridge_accounts WHERE aci = ? OR pni = ? OR e164 = ? LIMIT 1')
+      .bind(base, base, base).first();
+  } catch(e){
+    /* a worker with no bridge store cannot tell who this is: that is "no account", not a 500 */
+    return null;
+  }
   if(!row) return null;
   if(!recSameText(String(row.password), pass)) return null;
   return row;
@@ -3896,12 +3932,23 @@ async function recBasicAccount(req, env){
    creates it and sets verified once the code is accepted. The number is checked by the caller,
    because two routes take it from the body and one takes it from the session itself. */
 async function recSessionAny(req, env){
+  /* the app's own session first: it is the one this worker can resolve without the bridge's store */
+  const app = await recAppSession(req, env);
+  if(app) return app;
+
   const h = req.headers.get('Authorization') || '';
   const m = /^Bearer\s+([A-Za-z0-9._~+/=-]{8,512})$/i.exec(h);
   if(!m) return null;
-  const row = await bridgeDb(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
-    .bind(m[1]).first();
-  if(row && Number(row.verified)) return row;
+  /* the bridge's registration session. A worker that has no bridge tables answers "no session"
+     instead of throwing: a missing table is not a wrong session, and the door below has to stay
+     reachable on exactly those workers. */
+  try {
+    const row = await bridgeDb(env).prepare('SELECT id, e164, verified FROM bridge_registration_sessions WHERE id = ?')
+      .bind(m[1]).first();
+    if(row && Number(row.verified) && row.e164){
+      return {kind: 'bridge', userId: 0, envSlot: String(row.e164), histSlot: '', e164: String(row.e164), aci: ''};
+    }
+  } catch(e){ /* no bridge store here */ }
 
   /* the second door, and the one this app actually has: a phone that was reinstalled signs in with
      its username and password (the same account the dashboard uses), and that session is the only
@@ -3916,7 +3963,7 @@ async function recSessionAny(req, env){
   const hit = await bridgeActiveLinkForUser(env, user.id);
   const link = hit.ok ? hit.row : null;
   if(!link || !link.e164) return null;
-  return {id: 'app:' + user.id, e164: String(link.e164), verified: 1};
+  return {kind: 'bridge', userId: Number(user.id), envSlot: String(link.e164), histSlot: '', e164: String(link.e164), aci: ''};
 }
 
 /* the same session, and it has to be for this number */
@@ -3956,23 +4003,26 @@ async function recoveryApi(req, env, url){
   const m = req.method;
 
   if(p === '/v1/recovery/envelope' && m === 'PUT'){
-    const acc = await recBasicAccount(req, env);
-    if(!acc) return j({error: 'unauthorized'}, 401);
+    const owner = await recOwnerForWrite(req, env);
+    if(!owner) return j({error: 'unauthorized'}, 401);
 
     let b = null;
     try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
     if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
 
-    const e164 = String(b.e164 || '').trim();
-    const aci = String(b.aci || '').trim();
+    const saidE164 = String(b.e164 || '').trim();
+    const saidAci = String(b.aci || '').trim();
     const purpose = parseInt(b.purpose, 10);
     const suite = parseInt(b.suite, 10);
     const envelope = String(b.envelope || '');
 
-    /* the body names the account, so it has to be the account that signed in: a sealed blob may not
-       be written into someone else's slot */
-    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
-    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    /* OURS: the row belongs to the session that wrote it, not to the number the body names - the
+       number and the aci are inside the sealed material and cannot be checked here. A bridge account
+       still has to agree with its own, which is the check this route always made. */
+    if(owner.kind === 'bridge'){
+      if(saidE164 && saidE164 !== owner.e164) return j({error: 'e164 does not belong to this account'}, 403);
+      if(saidAci && saidAci !== owner.aci) return j({error: 'aci does not belong to this account'}, 403);
+    }
     if(REC_PURPOSES.indexOf(purpose) < 0) return j({error: 'bad purpose'}, 400);
     if(REC_SUITES.indexOf(suite) < 0) return j({error: 'bad suite'}, 400);
     if(!envelope || envelope.length > REC_MAX_ENVELOPE) return j({error: 'bad envelope', max: REC_MAX_ENVELOPE}, 400);
@@ -3981,11 +4031,11 @@ async function recoveryApi(req, env, url){
     const asked = parseInt(b.expiresAt || 0, 10);
     const expiresAt = asked > 0 ? asked : 0;
 
-    const doc = (await recReadDoc(env, e164, purpose)) || {e164: e164, purpose: purpose, items: {}};
-    doc.e164 = e164;
+    const doc = (await recReadDoc(env, owner.envSlot, purpose)) || {e164: owner.envSlot, purpose: purpose, items: {}};
+    doc.e164 = owner.envSlot;
     doc.purpose = purpose;
     doc.items[String(suite)] = {envelope: envelope, expiresAt: expiresAt, updatedAt: at};
-    await env.MEDIA.put(recEnvKey(e164, purpose), JSON.stringify(doc));
+    await env.MEDIA.put(recEnvKey(owner.envSlot, purpose), JSON.stringify(doc));
 
     return j({stored: true});
   }
@@ -3994,15 +4044,23 @@ async function recoveryApi(req, env, url){
     const asked = String(url.searchParams.get('e164') || '').trim();
     const purposeRaw = url.searchParams.get('purpose');
 
-    /* the number does not have to be in the URL: the session already names it, and a number in a
-       query string is a number in the request log. A caller that sends it anyway has to agree with
-       the session rather than choose the row. */
+    /* the row is the session's own. The number does not have to be in the URL, and a caller that
+       sends it cannot choose a row with it: a bridge account has to agree with the number its session
+       is for, and an app account has no number here at all. */
     const session = await recSessionAny(req, env);
     if(!session) return j({error: 'unauthorized'}, 401);
-    const e164 = String(session.e164 || '');
-    if(!e164) return j({error: 'this session carries no number'}, 400);
-    if(asked && asked !== e164) return j({error: 'e164 does not match the session'}, 403);
-    if(!(await recRateOk(env, e164))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
+    const slots = [session.envSlot];
+    if(session.kind === 'bridge'){
+      if(asked && asked !== session.e164) return j({error: 'e164 does not match the session'}, 403);
+    } else if(session.userId){
+      /* a row written while this account still had a bridge registration session sits under its
+         number. It is read only when the account's own slot has nothing, so nothing written before
+         this change is stranded. */
+      const hit = await bridgeActiveLinkForUser(env, session.userId);
+      const link = hit.ok ? hit.row : null;
+      if(link && link.e164) slots.push(String(link.e164));
+    }
+    if(!(await recRateOk(env, slots[0]))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
 
     let purposes = REC_PURPOSES;
     if(purposeRaw !== null && purposeRaw !== ''){
@@ -4014,32 +4072,38 @@ async function recoveryApi(req, env, url){
     const out = [];
     const at = Date.now();
     for(const purpose of purposes){
-      const doc = await recReadDoc(env, e164, purpose);
-      if(!doc) continue;
-      for(const suite of Object.keys(doc.items)){
-        const item = doc.items[suite];
-        if(!item || !item.envelope) continue;
-        /* an expired temporary envelope is not handed out; the written code and the passkey do not
-           expire at all */
-        if(item.expiresAt && item.expiresAt <= at) continue;
-        out.push({purpose: purpose, suite: Number(suite), envelope: item.envelope, expiresAt: item.expiresAt || 0});
+      for(const slot of slots){
+        const doc = await recReadDoc(env, slot, purpose);
+        if(!doc) continue;
+        for(const suite of Object.keys(doc.items)){
+          const item = doc.items[suite];
+          if(!item || !item.envelope) continue;
+          /* an expired temporary envelope is not handed out; the written code and the passkey do not
+             expire at all */
+          if(item.expiresAt && item.expiresAt <= at) continue;
+          out.push({purpose: purpose, suite: Number(suite), envelope: item.envelope, expiresAt: item.expiresAt || 0});
+        }
+        if(out.length) break;   /* the account's own slot wins over the legacy one */
       }
     }
     return j({envelopes: out});
   }
 
   if(p === '/v1/recovery/envelope' && m === 'DELETE'){
-    const acc = await recBasicAccount(req, env);
-    if(!acc) return j({error: 'unauthorized'}, 401);
+    const owner = await recOwnerForWrite(req, env);
+    if(!owner) return j({error: 'unauthorized'}, 401);
 
     /* the number is read from the body or the header first, so a delete does not have to put it in
-       the URL; the query parameter stays for the shape the design wrote down */
+       the URL; the query parameter stays for the shape the design wrote down. It selects nothing: the
+       rows deleted are the session's own. */
     let body = null;
     try { body = await req.json(); } catch(e){ body = null; }
     const e164 = String((body && body.e164) || req.headers.get('X-Recovery-E164') || url.searchParams.get('e164') || '').trim();
     const purposeRaw = url.searchParams.get('purpose') || (body && body.purpose != null ? String(body.purpose) : null);
-    if(!e164) return j({error: 'e164 required'}, 400);
-    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+    if(owner.kind === 'bridge'){
+      if(!e164) return j({error: 'e164 required'}, 400);
+      if(e164 !== owner.e164) return j({error: 'e164 does not belong to this account'}, 403);
+    }
 
     let purposes = REC_PURPOSES;
     if(purposeRaw !== null && purposeRaw !== ''){
@@ -4050,7 +4114,7 @@ async function recoveryApi(req, env, url){
 
     let deleted = 0;
     for(const purpose of purposes){
-      const key = recEnvKey(e164, purpose);
+      const key = recEnvKey(owner.envSlot, purpose);
       try {
         const raw = await env.MEDIA.get(key);
         if(raw){ await env.MEDIA.delete(key); deleted++; }
@@ -4064,22 +4128,23 @@ async function recoveryApi(req, env, url){
      account and the conversation. The blob is ciphertext and is never opened: it is sealed with the
      history key, which only the restored material holds. Two per account, newest first, no expiry. */
   if(p === '/v1/recovery/history' && m === 'PUT'){
-    const acc = await recBasicAccount(req, env);
-    if(!acc) return j({error: 'unauthorized'}, 401);
+    const owner = await recOwnerForWrite(req, env);
+    if(!owner) return j({error: 'unauthorized'}, 401);
 
     let b = null;
     try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
     const aci = String((b && b.aci) || '').trim();
     const seq = parseInt(b && b.seq, 10);
     const blob = String((b && b.blob) || '');
-    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    /* the aci is inside the sealed account, not a claim on a row: the snapshot is the session's own */
+    if(owner.kind === 'bridge' && aci !== owner.aci) return j({error: 'aci does not belong to this account'}, 403);
     if(!(seq > 0)) return j({error: 'bad seq'}, 400);
     if(!blob || blob.length > REC_MAX_HISTORY) return j({error: 'bad blob', max: REC_MAX_HISTORY}, 400);
 
-    const key = recHistKey(aci);
+    const key = recHistKey(owner.histSlot);
     let doc = null;
     try { const raw = await env.MEDIA.get(key); doc = raw ? JSON.parse(raw) : null; } catch(e){ doc = null; }
-    if(!doc || !Array.isArray(doc.items)) doc = {aci: aci, items: []};
+    if(!doc || !Array.isArray(doc.items)) doc = {aci: owner.histSlot, items: []};
     /* a re-sent sequence replaces its own row instead of adding a third one */
     doc.items = doc.items.filter(x => x && Number(x.seq) !== seq);
     doc.items.push({seq: seq, blob: blob, updatedAt: Date.now()});
@@ -4091,17 +4156,25 @@ async function recoveryApi(req, env, url){
 
   if(p === '/v1/recovery/history' && m === 'GET'){
     const aci = String(url.searchParams.get('aci') || '').trim();
-    if(!aci) return j({error: 'aci required'}, 400);
-
-    /* the session is for a number, and the number has to be the one this aci belongs to */
-    const acc = await bridgeDb(env).prepare('SELECT e164 FROM bridge_accounts WHERE aci = ? LIMIT 1').bind(aci).first();
-    if(!acc) return j({error: 'no such account'}, 404);
-    const session = await recVerifiedSession(req, env, acc.e164);
+    const session = await recSessionAny(req, env);
     if(!session) return j({error: 'unauthorized'}, 401);
-    if(!(await recRateOk(env, acc.e164))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
+
+    /* the snapshot is the session's own. A bridge account still names its aci, and the aci has to
+       belong to the number the session is for; an app account's rows are its own slot and the aci in
+       the query selects nothing. */
+    let slot = session.histSlot;
+    if(session.kind === 'bridge'){
+      if(!aci) return j({error: 'aci required'}, 400);
+      let acc = null;
+      try { acc = await bridgeDb(env).prepare('SELECT e164 FROM bridge_accounts WHERE aci = ? LIMIT 1').bind(aci).first(); } catch(e){ acc = null; }
+      if(!acc) return j({error: 'no such account'}, 404);
+      if(String(acc.e164) !== String(session.e164)) return j({error: 'unauthorized'}, 401);
+      slot = aci;
+    }
+    if(!(await recRateOk(env, slot))) return j({error: 'too many reads', retryAfterSeconds: 3600}, 429);
 
     let doc = null;
-    try { const raw = await env.MEDIA.get(recHistKey(aci)); doc = raw ? JSON.parse(raw) : null; } catch(e){ doc = null; }
+    try { const raw = await env.MEDIA.get(recHistKey(slot)); doc = raw ? JSON.parse(raw) : null; } catch(e){ doc = null; }
     const items = (doc && Array.isArray(doc.items)) ? doc.items : [];
     const snapshots = items
       .filter(x => x && x.blob)
@@ -4109,6 +4182,25 @@ async function recoveryApi(req, env, url){
       .slice(0, REC_HISTORY_KEEP)
       .map(x => ({seq: Number(x.seq), blob: x.blob}));
     return j({snapshots: snapshots});
+  }
+
+  /* OURS: the value that proves the 24 words, so a forgotten password can be replaced on a phone
+     with no session.
+     The client has called this route since the reset path was written (`RecoveryHttpServer.putVerifier`)
+     and no worker ever served it, so it answered 404 and that path could never open. It writes one
+     one-way value under the account's own slot, reads nothing back, and touches no envelope and no
+     key material, so sending it again is always safe. */
+  if(p === '/v1/recovery/verify' && m === 'PUT'){
+    const app = await recAppSession(req, env);
+    if(!app) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    const proof = String((b && b.proof) || '').trim();
+    /* 32 bytes of HKDF output, base64url without padding: 43 characters */
+    if(!/^[A-Za-z0-9_-]{16,200}$/.test(proof)) return j({error: 'bad proof'}, 400);
+    try { await env.MEDIA.put('rec/ver/' + app.envSlot, proof); } catch(e){ return j({error: 'store failed'}, 500); }
+    return j({stored: true});
   }
 
   /* OURS: the temporary-code routes (/v1/recovery/temp/fetch, /burn, /claim) are gone.
