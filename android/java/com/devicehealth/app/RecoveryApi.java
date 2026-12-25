@@ -21,7 +21,7 @@ import java.net.URL;
  * here writes anything on the phone. The session token and base come from PinServer, which is where
  * the rest of the native screens read them.
  */
-final class RecoveryApi {
+public final class RecoveryApi {
 
     private RecoveryApi() {}
 
@@ -39,7 +39,7 @@ final class RecoveryApi {
      * thing a phone that already has an identity of its own has to adopt before anything sealed on the
      * other side opens here. Sealed the same way (ECDH to the published key), so nothing is typed.
      */
-    static String idBox(Context c) {
+    public static String idBox(Context c) {
         String json = get(c, "api/rec");
         if (json.length() == 0) return "";
         return Recovery.field(json, "idBox");

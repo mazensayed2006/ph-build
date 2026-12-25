@@ -26,10 +26,10 @@ import java.util.List;
  * sentence for every cause, and the trace line the diagnostics screen shows names the same thing.
  * The network and the blob are [Api] and [Words] so the rule itself is a JUnit test, not a claim.
  */
-final class RecoverySync {
+public final class RecoverySync {
 
     /** What the screen shows when there is nothing to show yet, and why. */
-    static final class Result {
+    public static final class Result {
         enum Why {
             OK,           /* the words are here */
             WAITING,      /* not the maker and no box yet: the other phone still has to make it */
@@ -39,7 +39,7 @@ final class RecoverySync {
             INTERNAL      /* a fault on this phone; the detail is in the trace */
         }
 
-        final String words;      /* the 24 words, or "" */
+        public final String words;      /* the 24 words, or "" */
         final Why why;
         final String detail;     /* for the trace, never for the screen */
         final boolean waiting;   /* kept for the screen: not the maker and no box yet */
@@ -171,7 +171,7 @@ final class RecoverySync {
     /* ---------- the phone's own wiring ---------- */
 
     /** Runs the rule for this install. Off the UI thread: it talks to the server. */
-    static Result ensure(Context c) {
+    public static Result ensure(Context c) {
         final Context app = c.getApplicationContext();
         Api api = new Api() {
             public String me() {
