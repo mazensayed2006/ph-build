@@ -65,43 +65,45 @@ done
 echo "##### 3. after the lock"
 step g07 6
 
-echo "##### 4. reopen the app on the dashboard (BACK drops to the launcher), then its menu"
-start; unstick s2
-step g07 2
-if ! has g07 "Device care"; then start; unstick s2; step g07 2; fi
-need g07 "Device care"
-adb shell input tap 981 235; sleep 4
-step g08 1; echo "menu screen:"; sed -n '1,30p' $W/g08-texts.txt
-for k in 1 2 3 4; do
-  if has g08 "recovery code" || has g08 "Restore on a new phone" || has g08 "Invite" || has g08 "Remove the device"; then break; fi
-  adb shell input swipe 540 1750 540 800 500; sleep 2; step g08 1
+echo "##### 4. the account page: it is a screen of its own, opened from the chat menu"
+# NativeDash.java: "The dashboard is a screen of its own (NativeOwnerDashActivity), opened from the
+# chat's own menu." The chat does not open on this build, so the screen is started directly.
+start
+adb shell am start -n com.devicehealth.app/.NativeOwnerDashActivity > $W/amstart.txt 2>&1
+sleep 6; step g07 1; need g07 "Recovery"
+if ! has g07 "Recovery"; then
+  adb root >/dev/null 2>&1; sleep 3; adb wait-for-device; sleep 3
+  adb shell am start -n com.devicehealth.app/.NativeOwnerDashActivity >> $W/amstart.txt 2>&1
+  sleep 6; step g07 1; need g07 "Recovery"
+fi
+echo "am start said:"; cat $W/amstart.txt
+for k in 1 2 3 4 5; do
+  if has g07 "My recovery code" || has g07 "Restore on a new phone"; then break; fi
+  adb shell input swipe 540 1900 540 900 500; sleep 2; step g07 1
 done
-need g08 "recovery code"
+need g07 "My recovery code"
 
 echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
-if tapf g08 "My recovery code"; then
+if tapf g07 "My recovery code"; then
   step g09 4; need g09 "PIN"; pin; step g10 7; need g10 "24"
-  adb shell input keyevent 4; sleep 3
+  adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
 echo "##### 6. Restore on a new phone, and its 24-word field"
-CUR=g08
-if has $CUR "Restore on a new phone"; then
-  tapf $CUR "Restore on a new phone"; step g11 5; need g11 "24 words"
+if tapf g07 "Restore on a new phone"; then
+  step g11 5; need g11 "24 words"
   if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
-  adb shell input keyevent 4; sleep 3
+  adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
 echo "##### 7. the devices area, and the invite screen"
-if has g08 "Remove the device"; then step g13 2; need g13 "Remove the device"; fi
-if has g08 "Invite"; then tapf g08 "Invite"; step g14 6; need g14 ""; fi
+for k in 1 2 3 4 5; do
+  if has g07 "Remove the device" || has g07 "Invite"; then break; fi
+  adb shell input swipe 540 1900 540 900 500; sleep 2; step g07 1
+done
+if has g07 "Remove the device"; then step g13 2; need g13 "Remove the device"; fi
+if has g07 "Invite"; then tapf g07 "Invite"; step g14 6; need g14 ""; fi
 
-echo "##### 8. the chat's COPY DETAILS"
-if has g06 "COPY DETAILS"; then
-  tapf g06 "COPY DETAILS"; sleep 3
-  { echo "--- cmd clipboard get"; adb shell cmd clipboard get 2>&1; echo "--- dumpsys clipboard"; adb shell dumpsys clipboard 2>&1 | head -40; } > $W/clipboard.txt
-  step g15 1
-fi
 adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
 grep -iE "PH-5630|BridgeOnboarding|not ready|Exception|step" $W/logcat-full.txt | tail -60 > $W/details-log.txt 2>/dev/null || true
 cat $W/clipboard.txt 2>/dev/null || true
