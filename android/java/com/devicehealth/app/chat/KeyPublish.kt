@@ -3,11 +3,11 @@ package com.devicehealth.app.chat
 import android.content.Context
 import com.devicehealth.app.MediaCipher
 import com.devicehealth.app.Trace
+import com.devicehealth.app.WebSession
 import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /*
  * OURS. This phone's public key, published where the other phone looks for it.
@@ -36,7 +36,14 @@ object KeyPublish {
   private const val PREFS = "ph"
   private const val KEY = "key_published"
 
-  private val once = AtomicBoolean(false)
+  /* OURS: one publish per ACCOUNT, not one per process.
+     The identity key is already one per install - it lives in the wrapped blob (`Ek`), which is
+     keyed by the keystore and not by an account - so every account on this phone seals and opens
+     with the same key, which is what he asked for. What was per-process was the publish: a second
+     account signed in on the same phone never published, because the first one already had. The
+     token is the cheapest way to tell one account from another, and it changes exactly when the
+     account does. */
+  private val publishedFor = java.util.concurrent.atomic.AtomicReference<String?>(null)
   private val worker = Executors.newSingleThreadExecutor()
 
   /**
@@ -48,11 +55,12 @@ object KeyPublish {
    */
   fun ensure(context: Context) {
     val app = context.applicationContext
-    if (!once.compareAndSet(false, true)) return
-    worker.execute { publish(app) }
+    val account = try { WebSession.sessionToken(app) } catch (t: Throwable) { "" }
+    if (publishedFor.get() == account) return
+    worker.execute { publish(app, account) }
   }
 
-  private fun publish(context: Context) {
+  private fun publish(context: Context, account: String) {
     val pub = try {
       MediaCipher.identityPublicB64(context)
     } catch (t: Throwable) {
@@ -79,6 +87,7 @@ object KeyPublish {
       // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
       prefs.edit().putString(KEY, pub).apply()
+      publishedFor.set(account)
       Trace.mark(if (same) "key.republished" else "key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */
