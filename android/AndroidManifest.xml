@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    android:versionCode="130"
+    android:versionName="1.4.2">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.READ_CONTACTS"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- theirs: feature/camera/src/main/AndroidManifest.xml declares VIBRATE, and their
+         CameraScreenViewModel.vibrate() calls it on every capture -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- theirs: feature/camera declares the camera feature as not required -->
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- OURS: the voice note player is a media3 session service, and media3 asks for this type -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- the fetch, the send-progress notification and the background connection are dataSync -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- minSdk and targetSdk live in app/build.gradle: AGP 9 refuses them in the manifest -->
+    <application
+        android:name=".PhoneHealthApp"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:hardwareAccelerated="true">
+        <activity android:name=".MediaPickerActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- ours: the full-screen viewer the conversation opens when he taps a photo. It was
+             never declared, so tapping a photo threw ActivityNotFoundException, and its base class
+             would have routed it to the passphrase screen besides -->
+        <activity android:name="org.thoughtcrime.securesms.mediaviewer.MediaViewerActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- ours: the media overview behind the chat's "All media" - every picture, file, clip and
+             link of the conversation, and the whole account when it is opened with ALL_THREADS. It
+             is declared once, here: the branch that ported it adds it in this same place, and an
+             earlier merge had already put a second copy above, which the merger refuses. -->
+        <activity android:name="org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+
+        <!-- THEIRS: the chat colour and wallpaper screen. It is started from the appearance settings
+             and from a conversation's own settings, and it was never declared here: an undeclared
+             activity is ActivityNotFoundException, so both of those rows opened nothing. -->
+        <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
+        <activity android:name=".EditorActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
+        <!-- ours: hosts their Edit screen (MediaEditScreen, the one in his screenshot) -->
+        <activity android:name=".MediaEditActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".CameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: the conversation's attach button, between their launcher and our camera/picker -->
+        <activity android:name=".OurMediaSendActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: hosts the ported conversation. Not exported, no intent filter, not a launcher -
+             the hidden entry on the health page is the only way in, through
+             MainActivity.Bridge.openNativeChat(). Their no-action-bar theme is the one their own
+             conversation activity sets, so the ported layouts resolve the attributes they expect. -->
+        <activity android:name=".ConversationHostActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Signal.DayNight.NoActionBar"/>
+        <!-- OURS: reads one picture off the phone for the chat wallpaper. No screen of its own: it
+             opens the system picker, writes the setting and finishes. -->
+        <activity android:name=".NativeWallpaperPickActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: the screens that replace the page's own. The health screen is the app's launcher
+             and the only one exported; the rest are started from inside the app (NativeLogin,
+             NativeSettings, NativeOwnerDash, PinActivity), so they stay unexported. They are
+             declared here so that a tap opens them: an undeclared activity is a button that does
+             nothing, and the only way to find out whether these screens hold up is to open them. -->
+        <!-- THE LAUNCHER. The app opens on this screen: it is the front door, the home every
+             notification lands on, and the only thing on screen before the hidden entry. -->
+        <activity android:name=".NativeHealthActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name=".NativeLoginActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: the owner's dashboard, a screen of its own. The settings row that opens it is
+             drawn only after /api/me says user.isOwner, and the screen asks again on open. -->
+        <activity android:name=".NativeOwnerDashActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".NativePeerProfileActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <activity android:name=".NativeSettingsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
+        <!-- OURS: the PIN gate. It is started by the five taps (PinActivity.gateForChat) and by the
+             settings screen's setup row. -->
+        <activity android:name=".PinActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
+        <!-- their player and their trim bar, for a clip on its way out -->
+        <activity android:name=".VideoEditActivity"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false" />
+        <service android:name=".WatchService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="device health monitoring: keeps a live connection so the health monitor can report device status at any time"/>
+        </service>
+        <receiver android:name=".BootReceiver" android:exported="true" android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
+        <!-- Firebase delivers a data-only push here; the service hands it to FcmFetchManager,
+             which drains the queue. The bridge's own push names no sender and carries no text. -->
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.BridgeFcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
+        <!-- OURS: the services the push path starts, and the ones a fetch falls back to.
+             None of them was declared, and starting an undeclared service throws before any work
+             happens: a data-only push woke the app, FcmFetchManager.startForegroundService threw on
+             the first call, and the fetch was never enqueued - the message only appeared when the
+             app was opened. dataSync is the type for a message fetch; API 34 refuses a foreground
+             service that declares none. -->
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmFetchForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmFetchBackgroundService"
+            android:exported="false"/>
+        <!-- JobScheduler cannot schedule a job service the manifest does not name -->
+        <service
+            android:name="org.thoughtcrime.securesms.gcm.FcmJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <!-- the queue's own job service: JobSchedulerScheduler schedules every job against this
+             nested class, and without this line the first schedule throws "Tried to schedule job
+             for non-existent component" on the main thread and the app dies as it opens -->
+        <service
+            android:name="org.thoughtcrime.securesms.jobmanager.JobSchedulerScheduler$SystemService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <!-- the progress notification a backup or a fetch runs under -->
+        <service
+            android:name="org.thoughtcrime.securesms.service.GenericForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <!-- the job manager keeps the process alive through this one while a queue drains -->
+        <service
+            android:name="org.thoughtcrime.securesms.jobmanager.KeepAliveService"
+            android:exported="false"/>
+        <!-- the socket the observer keeps open when "stay connected" is on, and the plain process
+             holder it starts when the app goes to the background -->
+        <service
+            android:name="org.thoughtcrime.securesms.messages.IncomingMessageObserver$ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <service
+            android:name="org.thoughtcrime.securesms.messages.IncomingMessageObserver$BackgroundService"
+            android:exported="false"/>
+        <!-- the passphrase cache, which starts itself for the "expired" notification -->
+        <service
+            android:name="org.thoughtcrime.securesms.service.KeyCachingService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"/>
+        <receiver android:name=".WatchdogReceiver" android:exported="false"/>
+        <receiver android:name=".DrainReceiver" android:exported="false"/>
+        <!-- OURS: the notification's own buttons. Signal declares these four in its manifest and
+             none of them was declared here, so every action the shade offers was a broadcast with
+             no receiver behind it: Reply typed into nothing, "Mark as read" changed nothing, a
+             swipe-away never stopped the next notification for the same messages, and the
+             repeat-alert alarm woke no one. Each one is started by an explicit Intent naming the
+             class from inside this app, so exported="false" is enough - the shade's PendingIntent
+             carries our own identity, and the system may still deliver to it. -->
+        <receiver android:name="org.thoughtcrime.securesms.notifications.RemoteReplyReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.MarkReadReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.DeleteNotificationReceiver"
+            android:exported="false"/>
+        <receiver android:name="org.thoughtcrime.securesms.notifications.MessageNotifier$ReminderReceiver"
+            android:exported="false"/>
+        <!-- a language switch renames the three channels; without this entry they keep the old
+             language until the app is opened again -->
+        <receiver android:name="org.thoughtcrime.securesms.notifications.LocaleChangedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <!-- OURS: the voice note player is a media3 session. A MediaSessionService the manifest
+             does not name cannot be bound, so the note never plays: this is the entry that turns
+             the ported player into a working one. mediaPlayback is the foreground type media3
+             asks for; the media button receiver is what routes a headset press to the session. -->
+        <service
+            android:name="org.thoughtcrime.securesms.components.voice.VoiceNotePlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
+        <activity
+            android:name=".ErrorsActivity"
+            android:exported="false"
+            android:label="Device care" />
+
+        <activity
+            android:name=".CrashActivity"
+            android:exported="false"
+            android:label="Device care" />
+
+    </application>
+</manifest>

@@ -1,0 +1,16 @@
+plugins {
+    /* their toolchain, at their versions: AGP 9.4.0 and Gradle 9.6 (gradle/libs.versions.toml,
+       gradle-wrapper.properties), because their Compose and CameraX artifacts refuse to build on
+       anything older (compose ui 1.12.1 needs compileSdk 37 and AGP 9.1+, camera-core 1.6.1 needs
+       compileSdk 36 and AGP 8.9.1+) */
+    id 'com.android.application' version '9.4.0' apply false
+    /* AGP 9 carries Kotlin support itself (the org.jetbrains.kotlin.android plugin is refused by
+       it), so their Kotlin sources compile without a separate Kotlin plugin */
+    /* their camera hud is Compose: the compose compiler ships with Kotlin 2.x as its own plugin,
+       at their pinned Kotlin version */
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.20' apply false
+    id 'org.jetbrains.kotlin.plugin.serialization' version '2.2.20' apply false
+    /* Firebase: app/google-services.json is what this plugin turns into the google_app_id
+       resources FirebaseApp reads at startup. 4.6.0 is the line that supports AGP 9. */
+    id 'com.google.gms.google-services' version '4.6.0' apply false
+}

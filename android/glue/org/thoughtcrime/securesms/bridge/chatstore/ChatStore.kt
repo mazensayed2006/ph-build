@@ -1,0 +1,74 @@
+/*
+ * OURS, not theirs. The store contract the rest of the bridge talks to: read a thread, write one
+ * Worker message, ask where the sync left off, remove one.
+ *
+ * It is an interface for the same reason `BridgeChatTargets` is: the sync is testable with a map, and
+ * nothing above this layer has to know that the rows live in their `message` table. The binding is
+ * [SignalStoreChatStore].
+ *
+ * Nothing here decides what a message looks like on screen, and nothing here sends: a write is a row,
+ * a read is the rows already there.
+ */
+
+package org.thoughtcrime.securesms.bridge.chatstore
+
+/**
+ * One message already in the store.
+ *
+ * @param rowId the row id in their `message` table.
+ * @param workerId the Worker id the row was written for, or null for a row this layer did not write.
+ * @param sentAt the row's `date_sent`, in milliseconds.
+ * @param mine true for a row this account wrote.
+ */
+data class LocalMessage(
+  val rowId: Long,
+  val workerId: Long?,
+  val body: String?,
+  val sentAt: Long,
+  val receivedAt: Long,
+  val mine: Boolean,
+  val read: Boolean,
+  val type: Long
+)
+
+/** What became of one [ChatStore.write]. */
+sealed interface WriteResult {
+
+  /** A new row. [rowId] is what the attachments slice attaches a file to. */
+  data class Inserted(val workerId: Long, val rowId: Long) : WriteResult
+
+  /** The store already held it: a repeated page, or the echo of a message this phone sent. */
+  data class Duplicate(val workerId: Long, val guid: String) : WriteResult
+
+  /** The store did not want it, and nothing was written. [reason] is for the log and the report. */
+  data class Skipped(val workerId: Long, val reason: String) : WriteResult
+
+  /** The write threw. Nothing is retried here; the next sync finds the message again. */
+  data class Failed(val workerId: Long, val error: Throwable) : WriteResult
+}
+
+/**
+ * The conversation's rows, as storage sees them.
+ */
+interface ChatStore {
+
+  /** Every message in [threadId], oldest first - the order a conversation is read in. */
+  fun messages(threadId: Long): List<LocalMessage>
+
+  /**
+   * Writes one Worker message into [threadId].
+   *
+   * Idempotent by the Worker's id: a second call for the same id writes nothing and answers
+   * [WriteResult.Duplicate].
+   */
+  fun write(threadId: Long, message: WorkerMessage): WriteResult
+
+  /**
+   * The highest Worker id this store holds, or 0 when it holds none. It is the sync's cursor: the
+   * next call asks the Worker for what came after it.
+   */
+  fun lastWorkerId(): Long
+
+  /** Removes the row written for [workerId]. True when a row was removed. */
+  fun delete(workerId: Long): Boolean
+}

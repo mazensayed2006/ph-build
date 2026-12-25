@@ -1,0 +1,41 @@
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -84,6 +84,12 @@
+     }
+ 
+     lint { abortOnError false; checkReleaseBuilds false }
++
++    testOptions {
++        unitTests {
++            includeAndroidResources = true
++        }
++    }
+ }
+ 
+ /* AGP 9 has Kotlin built in: the compiler options live on the project's kotlin extension, not on
+@@ -97,6 +103,10 @@
+ }
+ 
+ dependencies {
++    /* visual screenshots on the JVM: see visual/README.md */
++    testImplementation 'junit:junit:4.13.2'
++    testImplementation 'org.robolectric:robolectric:4.14.1'
++    testImplementation 'androidx.test:core:1.6.1'
+     /* their navigation: findNavController and the nav graph helpers come from these */
+     implementation 'androidx.navigation:navigation-fragment-ktx:2.9.8'
+     implementation 'androidx.navigation:navigation-ui-ktx:2.9.8'
+@@ -225,3 +235,14 @@
+         srcDir('../protowire/core-util-jvm')
+     }
+ }
++
++
++/* visual/visual.sh drives this: it passes the screens, sizes and output directory */
++tasks.withType(Test).configureEach {
++    def out = project.findProperty('visualOut') ?: "${buildDir}/visual"
++    def screens = project.findProperty('visualScreens') ?: ''
++    def sizes = project.findProperty('visualSizes') ?: ''
++    systemProperty 'visual.out', out
++    if (screens) systemProperty 'visual.screens', screens
++    if (sizes) systemProperty 'visual.sizes', sizes
++}

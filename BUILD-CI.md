@@ -1,0 +1,90 @@
+# بناء الـAPK من غير Codespace
+
+## الوضع دلوقتي
+
+- **Codespaces** مش بيفتح (الرصيد/الفوترة). لينك الـAPK القديم 404 لأنه كان بيتقدّم من الـcodespace.
+- **GitHub Actions** الـworkflow موجود (`.github/workflows/apk.yml`) وGitHub بيعمل run لكل push، بس
+  **الوظيفة نفسها مش بتبدأ خالص**. نص GitHub بالحرف على الـrun:
+
+  > The job was not started because recent account payments have failed or your spending limit needs
+  > to be increased. Please check the 'Billing & plans' section in your settings
+
+  الدليل: run `51319153336` (من push) و`51323337174` (من تشغيل يدوي)، الاتنين على `b5189687`، الاتنين
+  خلصوا `failure` في ٨ ثواني **من غير أي step**، والـlogs فاضية. يعني مفيش build اتحاول أصلاً.
+  عشان كده شلت الـ`push` trigger: مش منطقي كل push يطلّع run فاشل. الـworkflow سايبه `workflow_dispatch`
+  وبيرجع يشتغل بزرار واحد يوم ما الفوترة تتظبط.
+
+## الـworkflows اللي اتشالت
+
+- `.github/workflows/bridge.yml` اتشال (٢٤ ديسمبر ٢٠٢٦). كان بيتبعت على كل push فيه `bridge/**`
+  أو `src/bridge.js`، وكل مرة كان بيطلع run فاشل في ٦ ثواني **من غير أي step** (نفس سبب الفوترة فوق)
+  وبعت إيميل فشل لمازن مع كل رفعة. الإثبات اللي كان بيشغّله (`node bridge/test/e2e.mjs`) بقى بيتشغّل
+  في `android/check-all.sh` مع باقي الاختبارات، فمفيش حاجة اتضاعت.
+- `.github/workflows/apk.yml` سايبه، وهو `workflow_dispatch` بس: مش بيتبعت على push فمش بيزعج حد،
+  ويرجع يشتغل بزرار يوم ما الفوترة تتظبط.
+
+## المسار الجديد: Codemagic (مجاني، لينكس، من غير كارت)
+
+الملف `codemagic.yaml` في الريبو وجاهز. اللي بيعمله: Gradle 9.6، SDK 37 + build-tools 37 + NDK
+27.0.12077973، `:app:assembleRelease -Pabi=arm64-v8a`، وبيطلع الـAPK كـartifact، وبيطبع بصمة التوقيع
+عشان تتأكد قبل ما تركّب.
+
+### اللي مازن بيعمله بنفسه — خمس خطوات
+
+1. يفتح **codemagic.io** ويدوس **Sign up** → **Sign up with GitHub** (نفس حساب GitHub بتاعه).
+2. **Add application** → يختار **GitHub** → يوافق على الوصول → يختار `mazensayed2006/phone-health`
+   → **Finish**. (لو الريبو مش ظاهر: **Check permissions** ويسمح للريبو ده.)
+3. في صفحة التطبيق: **Settings** → **Build configuration** → يختار **Use codemagic.yaml**
+   (الملف في الريبو، فمش محتاج يكتب أي حاجة).
+4. **مفتاح التوقيع** (خطوة واحدة بس، مرة واحدة في العمر):
+   **Settings** → **Code signing identities** → **Android keystore** → **Upload**:
+   - الاسم: `phone_health_keystore` (بالظبط كده، هو اللي `codemagic.yaml` بينادي عليه)
+   - الملف: `phonehealth.jks`
+   - الـalias: `phonehealth`
+   - كلمة السر: اللي في ملف `ks.pass2`
+5. يرجع لصفحة التطبيق → **Start new build** → **android-release** → يستنى (~١٥–٢٥ دقيقة) → ينزّل
+   الـAPK من **Artifacts**.
+
+### المفتاح — ليه الخطوة دي مهمة
+
+أندرويد بيرفض تركيب نسخة جديدة لو توقيعها مختلف عن المتركّبة. المفتاح اللي وقّع كل النسخ اللي ركّبها
+لحد دلوقتي هو `.secrets/phonehealth.jks` (alias `phonehealth`, CN=Phone Health, صالح لحد 2054)، وبصمته:
+
+```
+SHA256: 81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E
+```
+
+اتأكدت إنها نفس بصمة الـAPK المنشور (`dist/phone-health-45.apk`): نفس الـOwner ونفس الـSHA256.
+**ملحوظة:** الملف ده مش في الريبو (متجاهَل في `.gitignore` عن قصد). لازم يوصله الملف نفسه عشان يرفعه
+في Codemagic، والطريقة الآمنة إنه يتبعتله في مكان خاص هو بس.
+
+## بديل: تصليح GitHub Actions
+
+لو حب يمشي على GitHub: **Settings → Billing & plans → Spending limit** و/أو يضيف طريقة دفع. بعدها
+الـworkflow الحالي كفاية: **Actions → apk → Run workflow**، والـAPK بيطلع artifact. (الريبو private،
+فدقايق Actions مش مجانية.)
+
+## اللي البناء بيعمله بالظبط
+
+```
+gradle :app:assembleRelease -Pabi=arm64-v8a
+```
+
+- التوقيع بيقرا `PH_KEYSTORE` / `PH_KEYSTORE_PASSWORD` / `PH_KEY_ALIAS` من البيئة، ولو مش موجودين
+  بيرجع لمسار الـcodespace القديم (`android/app/build.gradle`) — يعني البناء اللي بيحصل في نفس المكان
+  القديم لسه بيعمل نفس الحاجة بالحرف.
+- المخرَج: `android/app/build/outputs/apk/release/app-release.apk` (arm64 بس، حوالي ٧٥ ميجا).
+- `google-services.json` متسجّل في الريبو، فـFirebase بيتبني من غير أي سر إضافي.
+
+## نفس الحاجة على أي جهاز تاني (Codespace جديد / لابتوب)
+
+التوقيع مبقالوش مسار ثابت: `android/app/build.gradle` بيقرا `PH_KEYSTORE` و`PH_KEYSTORE_PASSWORD`
+و`PH_KEY_ALIAS` من البيئة، فالسكربت اللي بيعمل كده موجود:
+
+```
+android/build-arm64.sh /path/to/phonehealth.jks /path/to/ks.pass2
+```
+
+بيتصدّر التلاتة من الملفين، ويشغّل `gradle :app:assembleRelease -Pabi=arm64-v8a`، ويطبع بصمة التوقيع
+في الآخر. على codespace جديد: نزّل `phonehealth.jks` من الـDrive بتاعك، وحط كلمة السر في ملف، ونادي
+السكربت. المفتاح يفضل **بره الريبو** في الحالتين.

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OURS. One row of the attachment keyboard: an icon and its name.
+
+  The ported layout named `org.thoughtcrime.securesms.components.ButtonStripItemView`, a class that
+  was never ported, so opening the keyboard threw `InflateException` on the first measure and the
+  "+" button looked dead. `AttachmentKeyboardButtonAdapter` only ever reads `R.id.icon` and
+  `R.id.label` off the inflated view, so the class was never the point - the two ids were.
+
+  Written as a plain vertical LinearLayout for that reason: no custom class to keep in step with
+  their attrs, and nothing here to inflate wrong.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:viewBindingIgnore="true"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:minWidth="76dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:background="?attr/selectableItemBackgroundBorderless">
+
+    <ImageView
+        android:id="@+id/icon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:contentDescription="@null" />
+
+    <TextView
+        android:id="@+id/label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="12sp"
+        android:textColor="?android:attr/textColorSecondary" />
+</LinearLayout>
