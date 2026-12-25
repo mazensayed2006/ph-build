@@ -964,6 +964,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try {
       WatchService.appVisible = true
       WatchService.chatOpen = true
+      /* the id, not just the fact: this is the half the notification layer reads, and it is set
+         before anything below can fail */
+      WatchService.chatThreadId = openThreadId
     } catch (t: Throwable) {
       Log.w(TAG, "the chat could not mark itself as open", t)
     }
@@ -1010,6 +1013,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     /* the snapshot the system keeps is taken after this, so the cover is already over the chat */
     cover?.visibility = View.VISIBLE
     try { WatchService.chatOpen = false } catch (t: Throwable) {}
+    try { WatchService.chatThreadId = 0L } catch (t: Throwable) {}
     try { WatchService.appVisible = false } catch (t: Throwable) {}
     /* the chat is no longer on screen, so a message that arrives from now on is notified again */
     try {
