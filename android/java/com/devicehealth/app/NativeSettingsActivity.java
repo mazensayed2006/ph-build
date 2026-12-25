@@ -42,6 +42,7 @@ public class NativeSettingsActivity extends Activity {
     private TextView themeValue;
     private TextView languageValue;
     private TextView serviceValue;
+    private TextView pinValue;
     private LinearLayout fixBox;
     private TextView fixTitle;
     private TextView fixWhy;
@@ -162,9 +163,23 @@ public class NativeSettingsActivity extends Activity {
         });
         card.addView(serviceRow, rowGap(0));
 
-        /* No lock row here (his decision, 25 December): the lock is set from inside the chat only.
-           The feature is untouched - PinStore and PinServer are the same - this screen just does
-           not mention it, so the page reads as the device app it presents itself as. */
+        /* the app's own lock: the same PIN the hidden entry asks for, set or changed from here.
+           One record, one writer: PinStore, on this phone. */
+        pinValue = new TextView(this);
+        LinearLayout pinRow = valueRow(getString(R.string.native_settings_pin),
+                getString(R.string.native_settings_pin_sub), pinValue);
+        pinRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                /* the PIN is the account's: without a session there is nothing to set it against,
+                   which is the sentence the alerts row uses for the same case */
+                if (!PinServer.hasSession(NativeSettingsActivity.this)) {
+                    toast(R.string.native_settings_session);
+                    return;
+                }
+                NativeSettings.startPin(NativeSettingsActivity.this);
+            }
+        });
+        card.addView(pinRow, rowGap(0));
 
         /* No account row here (his decision, 12:17): the account screen opens from the chat's own
            settings, and this screen has no row for it. */
@@ -257,6 +272,7 @@ public class NativeSettingsActivity extends Activity {
         themeValue.setText(night ? R.string.native_settings_dark : R.string.native_settings_light);
         languageValue.setText(deviceLanguage());
         paintService();
+        paintPin();
     }
 
     /* ---------- the pieces ---------- */
@@ -375,6 +391,31 @@ public class NativeSettingsActivity extends Activity {
         }
     }
 
+    /* ---------- the lock row ---------- */
+
+    /* The phone's own record first, then the account: a PIN set from the page before this phone
+       mirrored it is still a PIN, so the server's answer replaces the row's value when it comes.
+       No answer (NULL) leaves the phone's own record standing, which is the safe way round. */
+    private void paintPin() {
+        if (pinValue == null) return;
+        pinValue.setText(PinStore.has(this)
+                ? R.string.native_settings_pin_set : R.string.native_settings_pin_unset);
+        if (!PinServer.hasSession(this)) return;
+        new Thread(new Runnable() {
+            public void run() {
+                final Boolean has = PinServer.hasPinOnAccount(NativeSettingsActivity.this);
+                if (has == null) return;
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (pinValue == null) return;
+                        pinValue.setText(has.booleanValue()
+                                ? R.string.native_settings_pin_set : R.string.native_settings_pin_unset);
+                    }
+                });
+            }
+        }).start();
+    }
+
     /* ---------- the monitoring row ---------- */
 
     private void paintService() {
@@ -484,5 +525,7 @@ public class NativeSettingsActivity extends Activity {
         protected void onResume() {
             super.onResume();
             Recents.show(this);
+            /* back from the PIN screen: the row says what the phone now holds */
+            paintPin();
         }
 }
