@@ -56,7 +56,44 @@ object MediaPipeline {
     fun cipher(): AttachmentCipher {
         val held = cipherProvider()
         if (held !== NoCipher) return held
+        /* the key derived from the password comes first: it is the one a phone that signs in later
+           can reproduce without anything travelling between the two sides */
+        val context = app
+        if (context != null) {
+            val device = com.devicehealth.app.MediaCipher.forDevice(context)
+            if (device != null) {
+                installCipher { device }
+                keyFailure = ""
+                return device
+            }
+        }
         return derive() ?: NoCipher
+    }
+
+    /**
+     * Opens a file with whichever key it was sealed with: the password-derived one, then the agreed
+     * one the messages already on the worker were written with. Null only when neither opens it.
+     */
+    fun open(seal: AttachmentSeal): ByteArray? {
+        val context = app
+        val device = context?.let { com.devicehealth.app.MediaCipher.forDevice(it) }
+        val first = device?.open(seal)
+        if (first != null) return first
+        val agreed = if (context != null) peerCipher(context) else null
+        return agreed?.open(seal)
+    }
+
+    /** The old agreed key, for opening what was sealed before the password-derived one existed. */
+    private fun peerCipher(context: Context): AttachmentCipher? {
+        return try {
+            // main-thread-ok: the callers are the uploader and the downloader, both on their own thread
+            val pub = kotlinx.coroutines.runBlocking {
+                com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
+            }
+            if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeer(context, pub)
+        } catch (t: Throwable) {
+            null
+        }
     }
 
     private fun derive(): AttachmentCipher? {
