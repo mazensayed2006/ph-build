@@ -53,11 +53,19 @@ public class RetrieveProfileAvatarJob extends BaseJob {
   private final boolean   forceUpdate;
   private final boolean   forUnblurred;
 
+  /* OURS: nothing to fetch, so nothing is queued.
+
+     Both of these are called while a list or a header draws - once per recipient per bind - and each
+     job they create waits on a network constraint before it can run and then returns at the guard in
+     `onRun`. On his device the queue said it plainly: `profile.avatar.skipped` over and over, one of
+     them SLOW +118 s. A job that is only ever going to say "not for us" does not need to exist. */
   public static void enqueueForceUpdate(Recipient recipient) {
+    if (DISABLED_NO_SIGNAL_PROFILE) return;
     SignalExecutors.BOUNDED.execute(() -> AppDependencies.getJobManager().add(new RetrieveProfileAvatarJob(recipient, recipient.resolve().getProfileAvatar(), true)));
   }
 
   public static void enqueueUnblurredAvatar(Recipient recipient) {
+    if (DISABLED_NO_SIGNAL_PROFILE) return;
     SignalExecutors.BOUNDED.execute(() -> AppDependencies.getJobManager().add(new RetrieveProfileAvatarJob(recipient, recipient.resolve().getProfileAvatar(), true, true)));
   }
 
