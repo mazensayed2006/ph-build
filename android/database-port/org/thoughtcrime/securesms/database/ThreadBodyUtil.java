@@ -46,6 +46,15 @@ public final class ThreadBodyUtil {
   }
 
   private static @NonNull ThreadBody getFormattedBodyForMms(@NonNull Context context, @NonNull MmsMessageRecord record, @Nullable CharSequence bodyOverride) {
+    /* OURS: a place reads as its address, not as the JSON the Worker carries. The body of a location
+       message is `{lat, lng, acc, a}` (`/api/send`), and the thread list, the notification and a
+       reply quote all read this one method - without this case they would print the braces. */
+    com.devicehealth.app.chat.PlaceBody place = com.devicehealth.app.chat.PlaceBody.parse(record.getBody() == null ? null : record.getBody().toString());
+    if (place != null && place.getHasPoint()) {
+      String name = place.getAddress();
+      return new ThreadBody(name != null && name.length() > 0 ? name : context.getString(R.string.place_share_unknown_address));
+    }
+
     if (record.getSharedContacts().size() > 0) {
       Contact contact = record.getSharedContacts().get(0);
 

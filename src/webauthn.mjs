@@ -273,11 +273,12 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
     return row;
   }
 
-  /* the codes a client may branch on. Everything that is about the credential itself is the same
-     "unauthorized" on the wire: which check failed is not something an attacker should learn. */
-  const deny = (code) => json(code === 'expired'
-    ? { error: 'unauthorized', code: 'expired' }
-    : { error: 'unauthorized', code: 'unauthorized' }, 401);
+  /* The codes a client may branch on. Everything that is about the credential itself is the same
+     "unauthorized" on the wire: which check failed is not something an attacker should learn.
+     Two are named because the screen has a different sentence for them and no other way to know:
+     `expired` (start again) and `unknown credential` (nothing is registered here - set one up). */
+  const NAMED_CODES = new Set(['expired', 'unknown credential']);
+  const deny = (code) => json({ error: 'unauthorized', code: NAMED_CODES.has(code) ? code : 'unauthorized' }, 401);
 
   async function sweepChallenges() {
     try { await q('DELETE FROM passkey_challenges WHERE expires_at < ?', [Date.now()]); } catch (e) {}
@@ -376,6 +377,13 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
 
       await sweepChallenges();
       const existing = await q('SELECT credential_id FROM passkey_credentials WHERE user_id = ?', [userId]);
+      /* OURS: one credential per account.
+         This account ended up with two because the phone ignored excludeCredentials (and, until the
+         options carried it, there was nothing to ignore) - a second way in that the person never
+         chose to have. The refusal lives here as well as on the way in, because this is the answer a
+         screen can act on: it says the state instead of running a ceremony that will be turned down
+         at the end. Removing the old one is the way through, and it is a route of its own. */
+      if ((existing.rows || []).length > 0) return json({ error: 'already registered', code: 'already-registered' }, 409);
       const saved = await saveChallenge('register', userId);
       if (!saved) return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
       const { id, challenge } = saved;
@@ -422,6 +430,12 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
       const credentialId = bytesToB64u(auth.credentialId);
       const userId = String(taken.user_id);
       const now = Date.now();
+      /* the same rule on the way in: an options call minted before it existed still verifies here,
+         and it must not add a second row either */
+      try {
+        const have = await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', [userId]);
+        if (Number((have && have.n) || 0) > 0) return json({ error: 'already registered', code: 'already-registered' }, 409);
+      } catch (e) {}
       try {
         await q('INSERT INTO passkey_credentials (credential_id, user_id, public_key, alg, sign_count, transports, aaguid, created_at, last_used_at) VALUES (?,?,?,?,?,?,?,?,?)',
           [credentialId, userId, bytesToB64u(key.spki), key.alg, auth.signCount,
@@ -430,6 +444,50 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
         return json({ error: 'already registered', code: 'already-registered' }, 409);
       }
       return json({ ok: true, credentialId, userId });
+    }
+
+    /* ---- the credentials this account holds, and the way to take one away ----
+       The status route answers one word on purpose. This one answers what a person needs to choose
+       between two of their own passkeys: when it was added, when it was last used, and the handle
+       that removes it. The handle is the credential id, which is not a secret - the phone presents
+       it to this same server on every sign-in - and the session is the only authority that reaches
+       it, so no other account's rows are visible or removable. */
+    if (p === '/v1/passkey/list' && (m === 'GET' || m === 'HEAD')) {
+      const userId = await userIdFrom(req);
+      if (!userId) return deny();
+      let rows;
+      try {
+        rows = await q('SELECT credential_id, created_at, last_used_at, transports FROM passkey_credentials WHERE user_id = ? ORDER BY created_at ASC', [userId]);
+      } catch (e) {
+        return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+      }
+      return json({
+        credentials: (rows.rows || []).map(r => ({
+          id: String(r.credential_id),
+          createdAt: Number(r.created_at) || 0,
+          lastUsedAt: Number(r.last_used_at) || 0,
+          transports: String(r.transports || '')
+        }))
+      });
+    }
+
+    /* remove one of this account's own credentials. Counted before and after rather than read from
+       the driver's own metadata: a delete that took nothing (an id that is not this account's) has
+       to be told apart from one that took the row, and both answer the same shape. */
+    if (p === '/v1/passkey/remove' && m === 'POST') {
+      const userId = await userIdFrom(req);
+      if (!userId) return deny();
+      const id = String((body && body.credentialId) || '');
+      if (!id) return json({ error: 'bad request', code: 'bad-request' }, 400);
+      try {
+        const before = await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', [userId]);
+        await q('DELETE FROM passkey_credentials WHERE credential_id = ? AND user_id = ?', [id, userId]);
+        const after = await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', [userId]);
+        const removed = Number((before && before.n) || 0) - Number((after && after.n) || 0);
+        return json({ ok: removed > 0, removed: removed, remaining: Number((after && after.n) || 0) });
+      } catch (e) {
+        return json({ error: 'passkeys not ready', code: 'not-ready' }, 503);
+      }
     }
 
     /* ---- status: does this account have a passkey, and nothing else ----
@@ -480,7 +538,11 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
       const credentialId = String(body.credentialId || '');
       if (!credentialId) return deny();
       const cred = await one('SELECT credential_id, user_id, public_key, alg, sign_count FROM passkey_credentials WHERE credential_id = ?', [credentialId]);
-      if (!cred) return deny();
+      /* OURS: this one is named. A credential the server has no row for is not "the passkey did
+         not work" - it is "no passkey is registered for this account here", which is what the
+         person has to act on (set one up). Every other credential check stays the same
+         "unauthorized": which of them failed is not something a caller should learn. */
+      if (!cred) return deny('unknown credential');
 
       const authRaw = b64uToBytes(body.authenticatorData);
       const auth = parseAuthData(authRaw);

@@ -98,6 +98,17 @@ class RetrieveProfileJob private constructor(parameters: Parameters, private val
       return
     }
 
+    /* OURS: off, on purpose. This fetches the other party's Signal profile and applies it to the
+       recipient row - `applyProfileUpdate`, which also clears the row's shared name and username
+       (`clearSharedName`/`clearUsername` in process() below) whenever a persistent profile name
+       exists. There is no Signal profile here: the peer's row is seeded from the bridge with the
+       name the other phone was given, and the name the header shows is written by `PeerName`. A
+       fetch that answers with anything at all would overwrite it, so it does not run. */
+    if (DISABLED_NO_SIGNAL_PROFILE) {
+      com.devicehealth.app.Trace.mark("profile.fetch.skipped")
+      return
+    }
+
     val stopwatch = Stopwatch("RetrieveProfile")
 
     val now = System.currentTimeMillis().milliseconds
@@ -573,6 +584,9 @@ class RetrieveProfileJob private constructor(parameters: Parameters, private val
   }
 
   companion object {
+
+    /* see onRun: there is no Signal profile service behind this app */
+    private const val DISABLED_NO_SIGNAL_PROFILE = true
     const val KEY = "RetrieveProfileJob"
     private val TAG = Log.tag(RetrieveProfileJob::class.java)
     private const val KEY_RECIPIENTS = "recipients"

@@ -34,6 +34,15 @@ APK="$REPO/android/app/build/outputs/apk/release/app-release.apk"
 rm -f "$OK" "$FAIL"
 : > "$LOG"
 
+# --- a download that fails is not a test that fails -------------------------------------------
+# Maven Central drops a connection often enough that it has cost two runs tonight: the build dies
+# with "Could not download ...nativeruntime-dist-compat... / Received status code", which says
+# nothing about this tree. A run whose log shows a fetch failure is retried once, and only then is
+# it reported.
+network_flake() {
+  grep -qE 'Could not (download|GET|HEAD)|Received status code (4[0-9][0-9]|5[0-9][0-9])' "$LOG"
+}
+
 fail() {
   {
     echo "$*"
@@ -128,8 +137,31 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
 echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
 # debug, not release: this module has no :app:testReleaseUnitTest task at all, and the harness tests
 # are the same sources in every variant. The APK this script then builds is still the release one.
-if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
-  fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+harness_run() {
+  bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1
+}
+if ! harness_run; then
+  if network_flake; then
+    echo "== harness: a dependency download failed, not a test - retrying once" >> "$LOG"
+    if ! harness_run; then
+      fail "the JVM harness failed after a retry: $REPO/android/app/build/harness/report.txt"
+    fi
+  else
+    fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+  fi
+fi
+
+# What the harness excused, on a green run too. An excused case is a screen this APK ships that the
+# harness did not exercise, so it is printed here where a person reads it, not left in the report
+# file: "10 checked, 0 failed" and "10 checked, 0 failed, 64 excused" are different builds.
+REPORT="$REPO/android/app/build/harness/report.txt"
+if [ -f "$REPORT" ]; then
+  # everything the report says about coverage, minus the stack dumps: the per-section counts, the
+  # EXCUSED block with its reasons, and the STALE and SKIPPED lines, which were invisible before
+  SUMMARY="$(awk '/^STACKS$/{skip=1;next} /^harness /{skip=0} !skip' "$REPORT" || true)"
+  if [ -n "$SUMMARY" ]; then
+    printf '%s\n' "$SUMMARY" | tee -a "$LOG"
+  fi
 fi
 
 # --- the build ---------------------------------------------------------------
@@ -137,6 +169,12 @@ echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HE
 gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
+if [ "$status" -ne 0 ] && network_flake; then
+  echo "== assembleRelease: a dependency download failed, not the code - retrying once" >> "$LOG"
+  gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
+    -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
+  status=${PIPESTATUS[0]}
+fi
 
 if [ "$status" -ne 0 ]; then
   fail "gradle exited $status"

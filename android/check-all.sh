@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-jvm-name-clash.py check-main-thread.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-notification-words.py check-notification-icons.py check-accessibility-words.py check-jvm-name-clash.py check-main-thread.py; do
   need "$f"
 done
 
@@ -44,6 +44,12 @@ run python3 "$HERE/check-phantom-deletions.py"
 run python3 "$HERE/check-res-references.py"
 run python3 "$HERE/check-jvm-name-clash.py"
 run python3 "$HERE/check-notification-channels.py"
+# a notification is the one surface he cannot control: it must never name the messenger
+run python3 "$HERE/check-notification-words.py"
+# the mark beside it, not just the words: a lock screen shows both
+run python3 "$HERE/check-notification-icons.py"
+# and what the screen reader says about a control: heard out loud, never on a screen of its own
+run python3 "$HERE/check-accessibility-words.py"
 run python3 "$HERE/check-r-forwarders-resolve.py"
 run python3 "$HERE/check-databinding-namespace.py"
 # a runBlocking in our own code parks whatever thread runs it, and on the main thread that is
@@ -150,6 +156,12 @@ run python3 "$HERE/check-unimported-types.py"
 # given its dependencies, and the chat reported it as "The chat is not ready yet (registration:
 # UninitializedPropertyAccessException: lateinit property dependencies has not been initialized)"
 run python3 "$HERE/check-singleton-init.py"
+# a startup step their ApplicationContext made and this app has to make itself; forgetting one is
+# silent until a screen or a job that depends on it does nothing
+run python3 "$HERE/check-startup-wiring.py"
+# a static initializer that reads the key/value store: a cold start loads the class before the store
+# exists, the JVM never retries it, and every later load is a NoClassDefFoundError
+run python3 "$HERE/check-static-init-store.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
 # a layout that names a view class nobody ported is an InflateException on the first tap: the "+"
 # button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout

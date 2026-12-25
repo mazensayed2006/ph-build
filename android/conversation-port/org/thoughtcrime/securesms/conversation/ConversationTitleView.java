@@ -166,6 +166,21 @@ public class ConversationTitleView extends ConstraintLayout {
     updateVerifiedSubtitleVisibility();
   }
 
+  /**
+   * OURS: a name to draw before the recipient is resolved.
+   *
+   * The header is drawn from one recipient, and until that recipient arrives the bar is empty - no
+   * name, no letter in the picture, nothing to say whose chat this is. The name the app already
+   * knows for the other phone is written here first; the recipient's own title replaces it the
+   * moment it is presented, and this never overwrites a real one.
+   */
+  public void setFallbackTitle(@NonNull CharSequence name) {
+    if (TextUtils.isEmpty(this.title.getText())) {
+      this.title.setText(name);
+      updateSubtitleVisibility();
+    }
+  }
+
   public void setStoryRingFromState(@NonNull StoryViewState storyViewState) {
     avatar.setStoryRingFromState(storyViewState);
   }

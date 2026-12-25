@@ -1,0 +1,317 @@
+package com.devicehealth.app.chat
+
+import android.content.ContentValues
+import android.content.Context
+import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.AttachmentKind
+import com.devicehealth.app.attach.MediaPipeline
+import com.devicehealth.app.attach.MediaSendBridge
+import com.devicehealth.app.attach.OutgoingAttachment
+import com.devicehealth.app.attach.UploadState
+import com.devicehealth.app.net.HttpWorkerApi
+import com.devicehealth.app.net.MessageKind
+import com.devicehealth.app.net.SendRequest
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.contactshare.ContactUtil
+import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.mms.OutgoingMessage
+import org.thoughtcrime.securesms.recipients.Recipient
+
+/*
+ * OURS. Where the composer's other buttons land, instead of Signal's job queue.
+ *
+ * `TextSendBridge` takes the words and `MediaSendBridge` takes the picked pictures, clips and voice
+ * notes. Three things still built a Signal `OutgoingMessage` and handed it to `MessageSender`, which
+ * writes a job for a server this app does not have: a shared contact, a poll, and a file picked
+ * through the document picker. Each one appeared in the thread and then sat there, and the other
+ * phone never heard about any of them.
+ *
+ * The order is the same one the words take, because it is the same Worker call:
+ *
+ * 1. the row goes into the outbox first, so the bubble is there before the network is;
+ * 2. the content row the bubble reads is written against that row ([ContentRows]): the contact card
+ *    in `shared_contacts`, the poll in `poll` / `poll_option`;
+ * 3. `POST /api/send` with the Worker's own kind (`contact`, `poll`, `file`) and one client id;
+ * 4. on the answer the row gets `ph:<id>` and is marked sent, which is what keeps the sync's echo of
+ *    this same message from arriving as a second, incoming row.
+ *
+ * The body on the wire for a contact, a poll and a location is the JSON the Worker validates and
+ * stores (`src/api.js`, `/api/send`): it parses it to check it, and for a poll it counts the options
+ * to build the tally, so it cannot be a sealed envelope. The words of a message and every file are
+ * sealed; these three are not, and that is a decision the Worker's shape forces rather than a
+ * preference - it is recorded in the report that came with this change.
+ */
+object ComposerSend {
+
+  private val TAG = Log.tag(ComposerSend::class.java)
+
+  /** The guid the store reads back as a worker id; `TextSendBridge` writes the same one. */
+  private const val GUID_PREFIX = "ph:"
+
+  /** `/api/send` refuses a body past this rather than slicing it (a sliced envelope cannot open). */
+  private const val MAX_BODY = 4000
+
+  /**
+   * True when this message is one of ours to send: a contact card, or something the composer is
+   * carrying as an attachment (a document). Words alone stay with [TextSendBridge], and the picked
+   * media never reaches here at all ([MediaSendBridge] takes it before the send path runs).
+   */
+  fun handles(message: OutgoingMessage): Boolean =
+    message.sharedContacts.isNotEmpty() || message.attachments.isNotEmpty()
+
+  /**
+   * Sends [message]. Null when it went; otherwise the few words a screen can say out loud.
+   *
+   * Blocking on purpose, like the other two bridges: the caller runs it on the IO scheduler.
+   */
+  fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
+    val app = context.applicationContext
+    if (message.sharedContacts.isNotEmpty()) return sendContacts(app, threadId, message)
+    if (message.attachments.isNotEmpty()) return sendFiles(app, threadId, message)
+    return null
+  }
+
+  /**
+   * A poll the composer built ([org.thoughtcrime.securesms.polls.Poll]).
+   *
+   * The question is the row's body as well as the poll's, which is what their own send does and what
+   * the notification and the thread list read.
+   */
+  fun sendPoll(context: Context, threadId: Long, message: OutgoingMessage): String? {
+    val app = context.applicationContext
+    val poll = message.poll ?: return "empty"
+    if (poll.question.isBlank() || poll.pollOptions.size < 2) return "empty"
+
+    val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"
+
+    ContentRows.writePoll(
+      localId,
+      poll.question,
+      poll.allowMultipleVotes,
+      poll.pollOptions,
+      Recipient.self().id.toLong()
+    )
+
+    val payload = JSONObject().apply {
+      put("q", poll.question)
+      put("o", JSONArray(poll.pollOptions))
+      put("multi", poll.allowMultipleVotes)
+    }
+
+    return deliver(app, localId, threadId, message, MessageKind.POLL, payload.toString())
+  }
+
+  /**
+   * A place, from the location sheet: `{lat, lng, acc, a}` where `a` is the address as the phone
+   * read it, sealed like a poll or a contact - where somebody is, and the name of the street they
+   * are on, is not the worker's business. The address is carried so the other phone does not have to
+   * geocode to say where it is.
+   */
+  fun sendLocation(
+    context: Context,
+    threadId: Long,
+    recipient: Recipient,
+    latitude: Double,
+    longitude: Double,
+    accuracy: Float,
+    address: String?,
+    replyTo: Long? = null
+  ): String? {
+    val app = context.applicationContext
+
+    val payload = JSONObject().apply {
+      put("lat", latitude)
+      put("lng", longitude)
+      put("acc", accuracy.toDouble())
+      if (!address.isNullOrBlank()) put("a", address)
+    }
+
+    val message = OutgoingMessage(
+      threadRecipient = recipient,
+      sentTimeMillis = System.currentTimeMillis(),
+      body = payload.toString()
+    )
+
+    val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"
+    return deliver(app, localId, threadId, message, MessageKind.LOCATION, payload.toString(), replyTo)
+  }
+
+  private fun sendContacts(app: Context, threadId: Long, message: OutgoingMessage): String? {
+    val contact = message.sharedContacts.firstOrNull() ?: return "empty"
+
+    val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"
+
+    /* the card is what the bubble draws, so it goes on the row before anything leaves the phone */
+    ContentRows.writeContacts(localId, message.sharedContacts)
+
+    val payload = JSONObject().apply {
+      put("n", ContactUtil.getDisplayName(contact))
+      put("p", contact.phoneNumbers.firstOrNull()?.number ?: "")
+    }
+
+    return deliver(app, localId, threadId, message, MessageKind.CONTACT, payload.toString())
+  }
+
+  /**
+   * A document picked through the composer's file button.
+   *
+   * Nothing is inserted here: the attachments package owns the order a file needs (the row first
+   * with no key, the sealed bytes up, then `/api/attach`), and it already knows how to read a
+   * `content://` or a `file://` uri. This only turns the composer's attachments into the files that
+   * package takes, with the caption the person typed and the quote they answered.
+   */
+  private fun sendFiles(app: Context, threadId: Long, message: OutgoingMessage): String? {
+    val replyTo = TextSendBridge.replyIdFor(app, threadId, message.outgoingQuote)
+    val uploader = MediaPipeline.outgoing(app)
+    var taken = 0
+
+    for (attachment in message.attachments) {
+      val uri = attachment.uri ?: continue
+      val mime = attachment.contentType
+      val name = attachment.fileName ?: "file"
+      val kind = AttachmentKind.of(mime, name)
+
+      /* OURS: the caption goes sealed, exactly as a typed body does - a document picked here used
+         to carry the words he typed next to it into the worker's database in the clear. Only the
+         first file carries it, as before, and a phone that cannot seal refuses the send the way
+         `deliver` does rather than dropping his words or leaving them readable. */
+      val caption = when (val answer = CaptionSeal.of(app, message.body.takeIf { taken == 0 })) {
+        is CaptionSeal.Answer.Both -> answer
+        CaptionSeal.Answer.Unsealable -> {
+          Trace.mark("composer.caption.no-key")
+          return "no-key"
+        }
+        CaptionSeal.Answer.None -> null
+      }
+
+      val item = OutgoingAttachment(
+        kind = kind,
+        mime = mime ?: mimeOf(kind),
+        name = name,
+        size = attachment.size,
+        replyTo = replyTo,
+        body = caption?.wire,
+        read = { readAll(app, uri) }
+      )
+
+      uploader.send(item) { state ->
+        if (state.state == UploadState.State.FAILED) {
+          MediaSendBridge.fail(app, state.reason)
+        }
+      }
+      taken++
+    }
+
+    if (taken == 0) return "empty"
+    Trace.mark("composer.file")
+    return null
+  }
+
+  /** The row first, so the bubble exists before the network does. Null when the store refused it. */
+  private fun insertOutbox(app: Context, threadId: Long, message: OutgoingMessage): Long? {
+    return try {
+      SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
+    } catch (t: Throwable) {
+      Trace.mark("composer.insert-failed")
+      Log.w(TAG, "The outbox refused the row", t)
+      null
+    }
+  }
+
+  /** One Worker call, then the row's guid and state. The reason is what a screen can say. */
+  private fun deliver(
+    app: Context,
+    localId: Long,
+    threadId: Long,
+    message: OutgoingMessage,
+    kind: MessageKind,
+    body: String,
+    replyTo: Long? = null
+  ): String? {
+    val quote = replyTo ?: TextSendBridge.replyIdFor(app, threadId, message.outgoingQuote)
+
+    /* OURS: the payload is sealed before it leaves the phone, the same envelope a typed message
+       uses. A poll's question and options, and a contact's name and number, are nobody's business
+       but the two phones': the worker stores the envelope and hands it back, and cannot read it.
+       A phone that cannot seal does not send, exactly as `TextSendBridge` refuses - the alternative
+       is the words in the worker's database in the clear. */
+    val sealed = BodySeal.seal(app, body)
+    if (sealed != null && sealed.length > MAX_BODY) {
+      /* the worker refuses an over-cap body rather than slicing it, on purpose: half an envelope is
+         a message nobody can open. So the refusal is said here, where the row is. */
+      Trace.mark("composer.too-long")
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "too-long"
+    }
+    if (sealed == null) {
+      Trace.mark("composer.no-key")
+      Log.w(TAG, "No conversation key: the " + kind.wire + " was not sent")
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "no-key"
+    }
+
+    Trace.mark("composer.send." + kind.wire)
+
+    val sent = try {
+      // main-thread-ok: the caller (ConversationRepository.sendMessage / sendPoll) submits this to SignalExecutors.BOUNDED_IO
+      runBlocking {
+        HttpWorkerApi.forApp(app).send(
+          SendRequest(
+            kind = kind,
+            body = sealed,
+            clientId = clientIdFor(localId),
+            replyTo = quote
+          )
+        )
+      }
+    } catch (t: Throwable) {
+      Trace.mark("composer.send.failed")
+      Log.w(TAG, "The worker did not take the " + kind.wire, t)
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "refused"
+    }
+
+    markSent(localId, sent.message.id)
+    Trace.mark("composer.send.ok")
+    return null
+  }
+
+  /** Keyed on the row, so a retry the Worker already saw comes back as the same message. */
+  private fun clientIdFor(localId: Long): String = "row:$localId"
+
+  private fun markSent(localId: Long, workerId: Long) {
+    try {
+      val values = ContentValues().apply { put(MessageTable.SERVER_GUID, GUID_PREFIX + workerId) }
+      SignalDatabase.writableDatabase.update(
+        MessageTable.TABLE_NAME,
+        values,
+        "${MessageTable.ID} = ?",
+        arrayOf(localId.toString())
+      )
+      SignalDatabase.messages.markAsSent(localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The row was sent but could not be marked", t)
+    }
+  }
+
+  private fun readAll(context: Context, uri: android.net.Uri): ByteArray {
+    return if (uri.scheme == "file") {
+      val path = uri.path ?: throw java.io.IOException("the picked file has no path")
+      java.io.File(path).readBytes()
+    } else {
+      context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: throw java.io.IOException("the picked file could not be read")
+    }
+  }
+
+  private fun mimeOf(kind: AttachmentKind): String = when (kind) {
+    AttachmentKind.IMAGE -> "image/jpeg"
+    AttachmentKind.VIDEO -> "video/mp4"
+    AttachmentKind.VOICE -> "audio/aac"
+    AttachmentKind.FILE -> "application/octet-stream"
+  }
+}

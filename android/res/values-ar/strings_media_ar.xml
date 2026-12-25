@@ -53,7 +53,7 @@
     <string name="DrawModeColorBar__highlighter">قلم تظليل</string>
     <string name="ExpireTimerSettingsFragment__set">تعيين</string>
     <string name="ImageEditorClearAllButton__clear_all">مسح الكل</string>
-    <string name="ImageEditorHud__add_a_sticker">إضافة ملصق</string>
+    <string name="ImageEditorHud__add_a_sticker">إضافة تسمية</string>
     <string name="ImageEditorHud__blur">تمويه</string>
     <string name="ImageEditorHud__cancel">إلغاء</string>
     <string name="ImageEditorHud__clear_all">مسح الكل</string>

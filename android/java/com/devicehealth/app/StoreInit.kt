@@ -38,6 +38,10 @@ object StoreInit {
   @Volatile
   private var state: State = State.Pending
 
+  /** The thread that opens the store, so a call made from inside it never waits for itself. */
+  @Volatile
+  private var storeThread: Thread? = null
+
   private val lock = Object()
 
   @JvmStatic
@@ -61,6 +65,16 @@ object StoreInit {
           SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
           Log.i(TAG, "first launch: the store's defaults were seeded")
         }
+        /* OURS, and it is the read tick. Their reader throws the receipt away before the bubble ever
+           sees it: MessageTable.kt:7464 does `if (!SignalStore.settings.isReadReceiptsEnabled) {
+           hasReadReceipt = false }`, and their default for that setting is OFF
+           (SettingsValues.kt:447). So the row could carry has_read_receipt = 1 and the record handed
+           to ConversationItemFooter still answered hasReadReceipt() = false - on both phones, in both
+           directions, forever, with no error anywhere. This app has no Signal privacy model to
+           respect: it is two phones and the tick is the only sign the other side has read the words.
+           Set after the first-launch seeding, which is what writes the defaults. */
+        SignalStore.settings.isReadReceiptsEnabled = true
+        com.devicehealth.app.Trace.mark("receipts.on")
         /* the blob store, which only their ApplicationContext ever initialized. Every draft, every
            voice note and every picture picked off the phone is written through it, and every entry
            point waits on `initialized` with no timeout at all. With nothing calling this, that wait
@@ -97,6 +111,28 @@ object StoreInit {
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it
            runs every flag answers with its default. */
         RemoteConfig.init()
+        /* Their job loop, which only their ApplicationContext ever began
+           (`addNonBlocking(this::beginJobLoop)`). Without it the JobManager's runners never start:
+           every job the app enqueues - an attachment upload, a retry, a scheduled task - is written
+           to the table and nothing ever picks it up, so the only symptom is work that silently does
+           not happen. It runs after the store because a job runner reads the job table. */
+        try {
+          com.devicehealth.app.Trace.mark("jobs.begin")
+          org.thoughtcrime.securesms.dependencies.AppDependencies.jobManager.beginJobLoop()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("jobs.begin", t)
+          try { ErrorLog.record(app, "job loop", t) } catch (ignored: Throwable) {}
+        }
+        /* Their "registration-complete" step, also only in their ApplicationContext. A registration
+           that finished without its flag being set stays incomplete forever, and every path that
+           asks isRegistrationComplete() keeps treating a working account as a half-finished one.
+           It writes only when the account is registered, has a PIN, and the restore decision is
+           terminal; on anything else it is a no-op, which is why it is safe to run every launch. */
+        try {
+          org.thoughtcrime.securesms.registration.util.RegistrationUtil.maybeMarkRegistrationComplete()
+        } catch (t: Throwable) {
+          try { ErrorLog.record(app, "registration check", t) } catch (ignored: Throwable) {}
+        }
         Log.i(TAG, "the store opened")
         State.Ready
       } catch (t: Throwable) {
@@ -111,12 +147,15 @@ object StoreInit {
       }
     }, "store-init")
     worker.isDaemon = true
+    storeThread = worker
     worker.start()
   }
 
   /** Waits up to [millis] for the store, and answers what happened. Never blocks longer than that. */
   @JvmStatic
   fun await(millis: Long = 5000): State {
+    /* the store's own thread is the one opening it: waiting here would be waiting for itself */
+    if (Thread.currentThread() === storeThread) return state
     synchronized(lock) {
       val deadline = System.currentTimeMillis() + millis
       while (state is State.Pending) {
@@ -131,6 +170,21 @@ object StoreInit {
       }
       return state
     }
+  }
+
+  /** The thread that opens the store. */
+  @JvmStatic
+  fun onStoreThread(): Boolean = Thread.currentThread() === storeThread
+
+  /**
+   * What a caller can be told about the store right now, for an error that names the real cause
+   * instead of an NPE from a `lateinit` or a `!!`.
+   */
+  @JvmStatic
+  fun stateDescription(): String = when (val current = state) {
+    is State.Pending -> "the database is still opening"
+    is State.Ready -> "ready"
+    is State.Failed -> "it failed: " + current.reason
   }
 
   /** "Type: message <- Type: message ..." - the whole chain, because the first one rarely says it. */

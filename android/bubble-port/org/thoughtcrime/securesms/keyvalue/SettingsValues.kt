@@ -350,10 +350,19 @@ class SettingsValues internal constructor(store: KeyValueStore, private val cont
 
   var messageNotificationPriority: Int by integerValue(MESSAGE_NOTIFICATION_PRIORITY, NotificationCompat.PRIORITY_HIGH)
 
+  /* OURS. Pinned to "none", and the setter does nothing.
+
+     This is the one place the notification decides whether it may name the sender or show the
+     text, and this app sits in front of anyone who picks the phone up: a shade that says a name,
+     or a line of a conversation, gives it away in one look. The row that set it is gone from the
+     settings screen, and the value is pinned here too, so a phone that stored "all" under an
+     older build cannot bring the name or the text back. Everything downstream - the MessagingStyle,
+     the reply and mark-read actions, the person and the shortcut, the bubbles - reads this value,
+     so all of it behaves exactly as it does under "none". */
   var messageNotificationsPrivacy: NotificationPrivacyPreference
-    get() = NotificationPrivacyPreference(getString(MESSAGE_NOTIFICATION_PRIVACY, "none"))
+    get() = NotificationPrivacyPreference("none")
     set(value) {
-      putString(MESSAGE_NOTIFICATION_PRIVACY, value.toString())
+      /* pinned: nothing may raise it */
     }
 
   var reactionNotifications: Boolean by booleanValue(MESSAGE_NOTIFICATION_REACTION, true)

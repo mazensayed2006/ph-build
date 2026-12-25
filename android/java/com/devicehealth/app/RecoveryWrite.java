@@ -21,6 +21,13 @@ final class RecoveryWrite {
     interface Store {
         String get(String key);
         boolean put(String key, String value);
+
+        /**
+         * Writes the plain blob back the way the reader expects to find it - wrapped with the
+         * keystore key, under [BLOB]. Not the same thing as `put(BLOB, ...)`, which writes the raw
+         * stored value (that is what the undo copy is, and what [restore] puts back).
+         */
+        boolean putPlain(String plain);
     }
 
     /** How the caller reads the blob back out of storage, unwrapped, after a write. */
@@ -47,7 +54,11 @@ final class RecoveryWrite {
         if (!store.put(BACKUP, before)) return false;
         if (!before.equals(store.get(BACKUP))) return false;
 
-        if (!store.put(BLOB, next)) {
+        /* The new blob is plain JSON and the stored value is wrapped, so it goes back through the
+           keystore. Writing it with `put(BLOB, ...)` put plain JSON where the reader expects
+           `iv:ciphertext`, the read-back below could not open it, the copy was restored and every
+           save failed with "nothing was changed" while the code never landed. */
+        if (!store.putPlain(next)) {
             restore(store, before);
             return false;
         }

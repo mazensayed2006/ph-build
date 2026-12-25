@@ -3,7 +3,7 @@ name: build
 on:
   workflow_dispatch:
   push:
-    branches: ['build/**']
+    branches: [main, 'build/**']
 
 permissions:
   contents: write
@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: 231fa93995f98a50fa86bf4d67db35b0416ca35b
+      SOURCE_SHA: b7af47c622b3d65fddd512516f28906510e94088
     steps:
       - uses: actions/checkout@v4
 
@@ -21,6 +21,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # Maven Central drops the 165 MB Robolectric native-runtime artifact often enough to have cost
+      # two builds. The artifact is published and intact, so the download is the weak link: with the
+      # dependency store cached it is only fetched on a cold cache, and restore-keys let a key miss
+      # still restore the last good store.
+      - name: Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Gradle 9.6.1 (AGP 9.4 needs 9.6)
         run: |
@@ -95,9 +109,13 @@ jobs:
         run: |
           set -euo pipefail
           APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" /tmp/final.apk
-          SIZE=$(wc -c < /tmp/final.apk)
-          SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
-          gh release create "apk-$SOURCE_SHA" /tmp/final.apk \
+          # The asset carries the commit it was built from, because the file is what he ends up with
+          # in his downloads folder: three builds called final.apk are indistinguishable there. The
+          # release tag stays apk-<full sha>; only the file name changes.
+          NAME="phone-health-${SOURCE_SHA:0:8}.apk"
+          cp "$APK" "/tmp/$NAME"
+          SIZE=$(wc -c < "/tmp/$NAME")
+          SHA=$(sha256sum "/tmp/$NAME" | cut -d' ' -f1)
+          gh release create "apk-$SOURCE_SHA" "/tmp/$NAME" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "APK ${SOURCE_SHA:0:8}" \
-            --notes "source $SOURCE_SHA, $SIZE bytes, sha256 $SHA, throwaway CI key (re-sign before delivery)"
+            --notes "source $SOURCE_SHA, $NAME, $SIZE bytes, sha256 $SHA, signed with the app key (cert 81bb37e6...2cc6e)"

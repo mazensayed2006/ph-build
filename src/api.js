@@ -1,3 +1,4 @@
+import { passkeyRoutes } from './webauthn.mjs';
 const DIAG_KEY = 'q7f3c1d9a4b8e2f6051c9d7b3a8e4f21';   /* TEMPORARY: upload diagnostics read key */
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
@@ -390,12 +391,25 @@ function assetLinkFingerprints(raw){
    right statement rather than none. A value in the environment still wins. */
 const ANDROID_PACKAGE_DEFAULT = 'com.devicehealth.app';
 
+/* OURS: the certificate the app is signed with, for a deployment that names none.
+
+   The asset links file is public data - Google fetches it from this origin - and the preview worker
+   was publishing `[]`, which makes the phone's provider refuse every passkey ceremony here with
+   NotAllowed. The same value the bridge publishes, used only when the environment does not set
+   ANDROID_SHA256_RELEASE or ANDROID_SHA256_DEBUG; a deployment that sets either one wins. If the
+   build is signed with another key, that key's fingerprint belongs in the environment, not here. */
+const ANDROID_SHA256_DEFAULT = '81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E';
+
 function assetLinks(env){
   const pkg = String((env && env.ANDROID_PACKAGE) || ANDROID_PACKAGE_DEFAULT).trim();
   if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
   const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE);
   const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG);
   if(release === null || debug === null) return [];
+  /* a deployment that names neither certificate still publishes the one the app ships signed
+     with: an empty file is the same as no file for the phone, and the passkey routes on this
+     origin cannot work without it */
+  if(!release.length && !debug.length) release.push(ANDROID_SHA256_DEFAULT);
   const out = [];
   for(const prints of [release, debug]){
     if(!prints.length) continue;
@@ -409,9 +423,13 @@ function assetLinks(env){
 
 /* ---------- what the day has cost ----------
    is where that error stops being a 500 that looks like a broken server */
+/* Only a real allowance being gone. This used to match any `D1_ERROR`, `database is locked` or
+   `SQLITE_BUSY` as well, so a plain database fault reached the phone as "the server hit its daily
+   limit" - a comforting sentence that hid the actual error for hours. Anything that is not a
+   limit is a 500 with its own message now, and the message is logged either way. */
 function qIsLimit(msg){
   const m = String(msg || '');
-  return /D1_ERROR|exceeded|quota|too many (requests|reads|writes)|daily limit|database is locked|SQLITE_BUSY|rate limit/i.test(m);
+  return /exceeded (the )?(maximum )?allowed rows|exceeded .*daily|daily (limit|quota)|quota (exceeded|limit)|too many (requests|reads|writes)|rate limit/i.test(m);
 }
 function qQuotaResponse(retry){
   return new Response(JSON.stringify({error: 'السيرفر وصل حده النهاردة، الشات شغال من التليفون', code: 'quota', retryAfter: retry || 120}), {
@@ -482,7 +500,7 @@ async function currentUser(req, env){
 async function sessionUser(env, t){
   if(!t) return null;
   const row = await db(env).prepare(
-    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
+    'SELECT s.expires_at, s.created_at, u.id, u.username, u.username_enc, u.display_name, u.display_enc, u.app_seen, u.svc_seen, u.alarm_seen, u.frozen_at, u.sess_after FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?'
   ).bind(t).first();
   if(row){
     if(Number(row.expires_at) < Date.now()) return null;
@@ -520,9 +538,14 @@ async function sessionMacKey(env){
   const raw = await crypto.subtle.digest('SHA-256', enc.encode('ph-session:' + base));
   return crypto.subtle.importKey('raw', raw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify']);
 }
-async function sessionToken(env, userId){
+/* `after` is the moment this token has to be newer than. A session that replaces others (a reset,
+   a sign-out of every other device) raises users.sess_after to "now", and a token minted in that
+   same millisecond would compare as issued before it - so the one token that must survive is
+   stamped at least a millisecond past the line it has to clear. Nothing else reads `i`. */
+async function sessionToken(env, userId, after){
   const exp = Date.now() + SESS_DAYS * 86400000;
-  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp, i: Date.now()})));
+  const iat = Math.max(Date.now(), (Number(after) || 0) + 1);
+  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp, i: iat})));
   const k = await sessionMacKey(env);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(body)));
   return body + '.' + b64urlEncode(sig);
@@ -541,12 +564,15 @@ async function sessionClaim(env, token){
     return {uid: Number(p.u), exp: Number(p.e), iat: Number(p.i) || 0};
   } catch(e){ return null; }
 }
-async function makeSession(env, userId){
-  const token = await sessionToken(env, userId);
+async function makeSession(env, userId, after){
+  const token = await sessionToken(env, userId, after);
   const exp = Date.now() + SESS_DAYS * 86400000;
+  /* the row is dated the same way the token is: the session check compares created_at with the
+     same line, so the two cannot disagree about whether this session came before it */
+  const created = Math.max(Date.now(), (Number(after) || 0) + 1);
   try {
     await db(env).prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
-      .bind(token, userId, Date.now(), exp).run();
+      .bind(token, userId, created, exp).run();
   } catch(e){}
   return token;
 }
@@ -1013,6 +1039,34 @@ function dbFor(env){
   if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
   throw new Error('no database configured');
 }
+/* ---------- D1 behind the passkey routes ----------
+   webauthn.mjs speaks one small shape and nothing else: q() answering rows for a read and changes
+   for a write, one() for a single row, and app.all/app.run for the account's own tables. This is
+   that shape over D1, so the passkey routes need no second database, no second client and no
+   second copy of the accounts. */
+async function d1Q(env, text, args){
+  const st = db(env).prepare(text).bind(...(args || []));
+  if(/^\s*(select|with)\b/i.test(text)){
+    const r = await st.all();
+    return { rows: (r && r.results) || [], changes: 0, lastId: 0 };
+  }
+  const r = await st.run();
+  return { rows: [], changes: Number((r && r.meta && r.meta.changes) || 0), lastId: Number((r && r.meta && r.meta.last_row_id) || 0) };
+}
+async function d1One(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).all();
+  const rows = (r && r.results) || [];
+  return rows.length ? rows[0] : null;
+}
+async function d1All(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).all();
+  return (r && r.results) || [];
+}
+async function d1Run(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).run();
+  return { changes: Number((r && r.meta && r.meta.changes) || 0) };
+}
+
 function db(env){
   if(!env.__db) env.__db = dbFor(env);
   /* every statement is counted: it is the only honest measure of what one request costs the
@@ -1023,6 +1077,18 @@ function db(env){
 
 /* ---------- schema bootstrap ---------- */
 let schemaPromise = null;
+/* The marker is the shape of the list, not a number somebody has to remember to bump. Adding a
+   column changes it, so a migration can never be skipped because a constant was forgotten - which
+   is exactly what happened: `users.frozen_at` shipped behind a marker that still said '18', the
+   ALTER never ran, and every authenticated request then asked for a column that did not exist.
+   The failure was disguised as a quota wall by qIsLimit below, which is the other half of the
+   same lesson: never let a code path decide what an error means without keeping the error. */
+function schemaMark(list){
+  let h = 2166136261;
+  const s = list.join('\n');
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return 's' + list.length + '-' + h.toString(36);
+}
 function ensureSchema(env){
   if(schemaPromise) return schemaPromise;
   const stmts = [
@@ -1059,6 +1125,9 @@ function ensureSchema(env){
     /* reads cost quota: every hot query below is driven by one of these indexes */
     'ALTER TABLE messages ADD COLUMN upd_at INTEGER',
     'ALTER TABLE users ADD COLUMN typing_at INTEGER',
+    /* the freeze: the moment this account turned it on, 0 when it is off. One number, read by the
+       two places that tell the other phone what this one is doing - presence and the read mark. */
+    'ALTER TABLE users ADD COLUMN frozen_at INTEGER',
     'ALTER TABLE users ADD COLUMN peer_id INTEGER',
     'ALTER TABLE users ADD COLUMN avatar_key TEXT',
     'ALTER TABLE users ADD COLUMN pin_hash TEXT',
@@ -1119,8 +1188,9 @@ function ensureSchema(env){
     'CREATE TABLE IF NOT EXISTS peer_invites (code TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, used_by INTEGER)',
     'CREATE INDEX IF NOT EXISTS idx_invite_owner ON peer_invites (owner_id, used_at)'
   ];
+  const mark = schemaMark(stmts);
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '18') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === mark) return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -1131,7 +1201,7 @@ function ensureSchema(env){
     }
     /* the names already in the file: sealed, and the username column moved onto its HMAC */
     try { await backfillNames(env); } catch(e){}
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '18'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', mark); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -1169,6 +1239,9 @@ function linksIn(body){
 }
 async function indexMessage(env, r){
   try {
+    /* a poll, a contact card and a location are sealed boxes: scanning one for links would be
+       reading what this server is not allowed to open, and would find nothing anyway */
+    if(r.kind === 'poll' || r.kind === 'contact' || r.kind === 'location') return;
     if(r.media_key){
       const mime = guessMime(r.media_key, r.media_type, r.kind);
       const kind = indexKind(r.kind, mime);
@@ -1378,10 +1451,22 @@ async function bridgeIdentityBody(env, me, link){
 }
 
 async function peerPresence(env, meId){
-  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key');
+  const row = await peerRow(env, meId, 'id, display_name, app_seen, svc_seen, alarm_seen, typing_at, avatar_key, frozen_at');
   if(!row) return null;
   const now = Date.now();
   const seen = Number(row.app_seen) || 0;
+
+  /* THE FREEZE. While it is on, the other phone is handed the moment it was turned on and nothing
+     else: not the live heartbeat, not "online", not "seen recently", not a typing mark. The value is
+     written once, when the switch is flipped, so this is a still picture of a real moment rather
+     than a lie about what is happening now - and it stays the same value however often it is asked
+     for, which is the whole point. Off (0) is the plain answer below, unchanged. */
+  const frozen = Number(row.frozen_at) || 0;
+  if(frozen > 0){
+    return {avatar: row.avatar_key || null, online: false, lastSeen: frozen, seenRecently: false,
+            alarmSeen: frozen, typingAt: 0, frozen: true};
+  }
+
   return {avatar: row.avatar_key || null, online: (now - seen) < 70000, lastSeen: seen || null, seenRecently: (now - (Number(row.svc_seen) || 0)) < 90000, alarmSeen: Number(row.alarm_seen) || 0, typingAt: Number(row.typing_at) || 0};
 }
 
@@ -1427,7 +1512,9 @@ async function attachReactions(env, meId, msgs){
   return msgs;
 }
 
-/* a poll message carries its own tally: votes per option plus the viewer's own pick */
+/* a poll message carries its own tally: votes per option, keyed by the option's index, plus the
+   viewer's own picks. the poll itself is sealed, so the map is the only shape that works without
+   the server knowing how many options there are */
 async function attachPolls(env, meId, msgs){
   try {
     const polls = (msgs || []).filter(m => m.kind === 'poll' && m.id);
@@ -1437,13 +1524,16 @@ async function attachPolls(env, meId, msgs){
     const by = {};
     (rows.results || []).forEach(r => { (by[r.msg_id] = by[r.msg_id] || []).push(r); });
     polls.forEach(m => {
-      let n = 0;
-      try { n = (JSON.parse(m.body || '{}').o || []).length; } catch(e){}
-      const votes = new Array(n).fill(0);
+      /* the tally is a map keyed by the option's own index, not an array: the worker does not know
+         how many options a sealed poll has, and it must not need to. an option the poll does not
+         have is simply a key the phone never asks for. */
+      const votes = {};
       const mine = [];
       (by[m.id] || []).forEach(r => {
-        if(r.opt >= 0 && r.opt < n) votes[r.opt] += 1;
-        if(r.user_id === meId && r.opt >= 0 && r.opt < n) mine.push(r.opt);
+        const o = Number(r.opt);
+        if(!Number.isInteger(o) || o < 0) return;
+        votes[o] = (votes[o] || 0) + 1;
+        if(r.user_id === meId) mine.push(o);
       });
       mine.sort((a, b) => a - b);
       m.votes = votes;
@@ -1480,12 +1570,28 @@ async function hiddenSet(env, meId){
 }
 
 async function updatesSince(env, meId, t){
-  if(!(t > 0)) return [];
+  /* t < 0: the caller only wants messages this time (fetchSince asks for those), so no updates. */
+  if(t < 0) return [];
+  /* t = 0: the first pass of a session, and every background pass. It asks for everything the worker
+     still holds - the same rule removedSince() follows below - because the client's contract says so
+     and because returning [] here lost the second tick for good: a delivery mark written while the
+     phone was not looking is older than the cursor the next pass starts from, and the row that mark
+     belongs to already exists, so the since= page never hands it over again. Newest first, so the
+     marks that matter to a conversation are in the one page. */
+  if(!(t > 0)){
+    const recent = await allRows(env,
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at IS NOT NULL AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at DESC LIMIT 200',
+      [meId, meId]);
+    const rows = (recent.results || []).slice().reverse();
+    return await attachReactions(env, meId, rows.map(r => mapMsgRow(r, meId)));
+  }
   /* driven by idx_msg_upd: only the rows that actually changed are read */
   const up = await allRows(env,
     'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at > ? AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at ASC LIMIT 200',
     [t, meId, meId]);
-  return await attachReactions(env, meId, (up.results || []).map(r => mapMsgRow(r, meId)));
+  /* tallies travel with the updates too: a vote on one phone changes no column the phone can
+     read except upd_at, so without this the other bubble would keep the count it had at send */
+  return await attachPolls(env, meId, await attachReactions(env, meId, (up.results || []).map(r => mapMsgRow(r, meId))));
 }
 
 /* ids removed since the cursor: the client drops those bubbles, no placeholder */
@@ -1537,6 +1643,11 @@ const CLEANUP_ACCOUNT_IDS = [18, 19, 20, 21, 22, 23, 24, 26, 27, 30];
 const CLEANUP_E164_EXACT = ['+20100000001', '+20100000002', '+20100000003', '+20100000004', '+20100000005', '+20100000006',
                             '+20100000007', '+20100000008', '+20100000009', '+20100000010', '+20100000011', '+20100000012'];
 const CLEANUP_E164_LIKE = ['app:28:%', 'app:29:%'];
+
+/* the longest sealed envelope the server will carry: a poll, a contact card, a location. a poll of
+   a question and twelve options, sealed and base64'd, is far under this; anything over it is
+   refused, not cut, because half a box is a message nobody can ever open */
+const SEALED_MAX = 4000;
 
 const PROV_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';   /* no 0/O, no 1/I/L: read over the phone */
 const PROV_TTL = 60 * 60 * 1000;
@@ -1597,15 +1708,42 @@ async function devAllow(env, userId, deviceId){
   if(!d) return;
   await db(env).prepare('UPDATE devices SET revoked_at = NULL, provisioned_at = ? WHERE user_id = ? AND device_id = ?').bind(Date.now(), userId, d).run();
 }
+/* The other kind of eight characters the owner reads out: an invite code (/api/peer/invite). It is
+   made for a first pairing, and it is also the code the owner still has in front of him after a
+   phone was removed - because "remove the device" clears the pairing, and the row that issues a
+   device code needs a peer to name. Taking it here means one code, one field, one story: the code
+   the owner reads out works on the other phone whichever screen it is typed on. One use, an hour,
+   never the account's own code. */
+async function inviteTake(env, userId, code){
+  const given = provNorm(code);
+  if(given.length !== PROV_LEN) return null;
+  const inv = await db(env).prepare('SELECT code, owner_id, expires_at, used_at FROM peer_invites WHERE code = ?').bind(given).first();
+  if(!inv || inv.used_at) return null;
+  if(Number(inv.expires_at) < Date.now()) return null;
+  if(Number(inv.owner_id) === Number(userId)) return null;
+  const at = Date.now();
+  const claim = await db(env).prepare('UPDATE peer_invites SET used_at = ?, used_by = ? WHERE code = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(at, userId, given, at).run();
+  const took = Number(claim && claim.meta && claim.meta.changes) || 0;
+  if(took !== 1) return null;
+  return {by: Number(inv.owner_id)};
+}
+
 /* the door itself: an account held at the door, or a device that was revoked, needs a code from
-   the owner's phone before it gets a session. Returns null when the door opens. */
+   the owner's phone before it gets a session. Returns null when the door opens.
+
+   A code typed at the sign-in screen is used whether or not the door is shut: shut, it is the way
+   back in for a phone that was removed; open, it is the pairing itself for a phone that was
+   invited and has just signed in. A code that does not open is not a reason to refuse a sign-in
+   that the door would have allowed - the account is fine, and the pairing row says what is true. */
 async function devGate(env, userId, deviceId, code){
   const flags = await db(env).prepare('SELECT needs_provision FROM users WHERE id = ?').bind(userId).first();
   const held = !!(flags && Number(flags.needs_provision) === 1);
   const dev = await devTouch(env, userId, deviceId);
-  if(!held && !(dev && dev.revoked)) return null;
-  const rec = code ? await provTake(env, userId, code) : null;
-  if(!rec) return 'provision';
+  const shut = held || !!(dev && dev.revoked);
+  if(!code) return shut ? 'provision' : null;
+  const rec = (await provTake(env, userId, code)) || (await inviteTake(env, userId, code));
+  if(!rec) return shut ? 'provision' : null;
   /* the code is the pairing: the account that issued it and the account that used it point at each
      other before the device is let in, so a phone that comes back through provisioning is never
      left without a conversation, and no server key is needed to put the two together. */
@@ -1628,8 +1766,10 @@ async function devGate(env, userId, deviceId, code){
   } catch(e){}
   await db(env).prepare('UPDATE users SET needs_provision = 0 WHERE id = ?').bind(userId).run();
   if(dev && dev.device) await devAllow(env, userId, dev.device);
-  /* the phone that just came back starts clean: every older session of that account is gone */
-  await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  /* the phone that just came back through the door starts clean: every older session of that
+     account is gone. A code typed by a phone whose door was open is a pairing, not a return, so it
+     leaves the other sessions alone - a second phone joining must not sign the first one out. */
+  if(shut) await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
   return null;
 }
 
@@ -2186,6 +2326,20 @@ async function api(req, env, url, ctx){
     return j({ok: true, avatar: key || null});
   }
 
+  /* THE FREEZE SWITCH. On: this account's last-seen and its read marks stop being reported to the
+     other phone, from this moment (the moment is kept, and it is what the other side is shown). Off:
+     everything reports again, and the other side sees the live values from the next poll. It is
+     one-sided by construction - it changes what is written about this account, never what this
+     account is shown about the other one. */
+  if(p === '/api/freeze' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const b = await req.json().catch(() => ({}));
+    const on = !!b.on;
+    const at = on ? Date.now() : 0;
+    await db(env).prepare('UPDATE users SET frozen_at = ? WHERE id = ?').bind(at, me.id).run();
+    return j({ok: true, frozenAt: at});
+  }
+
   if(p === '/api/me' && m === 'GET'){
     if(!me) return j({error: 'unauthorized'}, 401);
     /* the owner's own screen shows the other account even before a pairing exists - the same rule
@@ -2203,6 +2357,8 @@ async function api(req, env, url, ctx){
       /* whether this account is paired. `peer` below is the owner dashboard's view and names the
          other account even when nothing is paired, so a client that needs the truth reads this. */
       paired: !!(mineRow && Number(mineRow.peer_id || 0)),
+      /* the freeze, as the switch that sets it reads it back */
+      frozenAt: Number(me.frozen_at || 0),
       peer: peer ? {id: peer.id, username: peer.username, displayName: peer.display_name, avatar: peer.avatar_key || null} : null});
   }
 
@@ -2262,6 +2418,27 @@ async function api(req, env, url, ctx){
   if(p === '/api/logout' && m === 'POST'){
     if(me) await db(env).prepare('DELETE FROM sessions WHERE token = ?').bind(me.token).run();
     return j({ok: true});
+  }
+
+  /* Sign out every other device.
+
+     Sessions live 180 days, so a phone that was signed in once stays signed in for half a year.
+     `users.sess_after` is the moment every token issued before it stops being accepted, and it is
+     the only thing that can stop a signed token whose row is gone (sessionUser's fallback path) -
+     which is why this raises it instead of only deleting rows.
+
+     The device asking keeps working: its session row and its token are both replaced by ones
+     created after the moment above, and the new token comes back in the answer so the phone can
+     put it where it keeps the old one. Everything else is refused on its next request. */
+  if(p === '/api/sessions/revoke-others' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const others = await db(env).prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND token <> ?')
+      .bind(me.id, me.token).first();
+    const now = Date.now();
+    await db(env).prepare('UPDATE users SET sess_after = ? WHERE id = ?').bind(now, me.id).run();
+    await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(me.id).run();
+    const token = await makeSession(env, me.id, now);
+    return j({ok: true, token: token, signedOut: Number(others && others.n) || 0});
   }
 
   if(p === '/api/account/display' && m === 'POST'){
@@ -2336,8 +2513,12 @@ async function api(req, env, url, ctx){
       if(pw.length < 8) return j({error: 'كلمة المرور قصيرة (٨ أحرف على الأقل)'}, 400);
       const salt = rndHex(16);
       const hash = await pbkdf2hex(pw, salt);
-      const sealed = await pwSeal(env, pw);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ?, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, Date.now(), peer.id).run();
+      /* OURS: the second password is no longer kept in a form this worker can open.
+         It used to be written to `users.pw_enc`, sealed with a key derived from ADMIN_KEY, and
+         nothing in the app ever read it back. With the key carried by the recovery code the password
+         opens nothing, so a readable copy of it is only a liability: it is cleared here and never
+         written again. */
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = NULL, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, Date.now(), peer.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
       out.password = pw;
       relogin = true;
@@ -2908,6 +3089,11 @@ async function api(req, env, url, ctx){
 
   /* the receiver opened the thread: mark everything up to id as read */
   if(p === '/api/read' && m === 'POST'){
+    /* FROZEN: nothing this phone reads becomes a read receipt on the other side. The messages are
+       read here, on this phone, exactly as before - the row that says so is the local one. Delivered
+       still happens (it is written by this phone's fetch, not by this call), which is the ceiling the
+       freeze promises: the other side sees "delivered" and never "read". */
+    if(Number(me && me.frozen_at) > 0) return j({ok: true, frozen: true});
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const id = parseInt(b.id || 0, 10) || 0;
@@ -2970,16 +3156,24 @@ async function api(req, env, url, ctx){
     if(m === 'POST'){
       const b = await req.json().catch(() => ({}));
       const box = String(b.box || '');
-      if(!box || box.length > 4000) return j({error: 'bad'}, 400);
-      try { await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      /* OURS: the identity box rides beside the code box. It is sealed to the same key and read by the
+         same phone; an older build reads `box` and never looks at this, which is why it is a second
+         field and not a new shape of the first one. */
+      const idBox = String(b.idBox || '');
+      if(!box && !idBox) return j({error: 'bad'}, 400);
+      if(box && box.length > 4000) return j({error: 'bad'}, 400);
+      if(idBox && idBox.length > 8000) return j({error: 'bad'}, 400);
+      try { if(box) await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { if(idBox) await mStorePut(env, 'rec/id/' + peer.id, idBox); } catch(e){ return j({error: 'store failed'}, 500); }
       try { await mStorePut(env, 'rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
       return j({ok: true});
     }
     if(m === 'GET'){
-      let box = null, at = 0;
+      let box = null, at = 0, idBox = null;
       try { box = await mStoreGet(env, 'rec/for/' + me.id); } catch(e){}
+      try { idBox = await mStoreGet(env, 'rec/id/' + me.id); } catch(e){}
       try { at = Number(await mStoreGet(env, 'rec/at/' + me.id)) || 0; } catch(e){}
-      return j({box: box || null, at: at || null});
+      return j({box: box || null, idBox: idBox || null, at: at || null});
     }
   }
 
@@ -3042,6 +3236,39 @@ async function api(req, env, url, ctx){
       const bundle = b.bundle ? JSON.stringify(b.bundle).slice(0, 4000) : '';
       if(bundle) { try { await mStorePut(env, 'pb/' + me.id, bundle); } catch(e){} }
       if(b.cap) { try { await mStorePut(env, 'cap/' + me.id, String(Number(b.cap) || 0)); } catch(e){} }
+      return j({ok: true});
+    }
+  }
+
+  /* ---------- the wrapped key a phone leaves for its other phones ----------
+     The identity pair, encrypted on the phone with a key derived from the password, and stored here
+     as bytes this worker cannot open: the password never comes with it, and it is not kept. A phone
+     that signs in with that password reads the blob back and uses the same key, which is how one key
+     follows a person between phones. See `chat/KeyEscrow.kt` and `docs/KEY-ESCROW.md`. */
+  if(p === '/api/key/escrow'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    if(m === 'GET'){
+      /* `?peer=1` asks for the other account's blob instead of this one's. That is the whole point
+         of the escrow being per account: a phone that holds the owner's password can take the
+         owner's wrapped key and use it, while its own account keeps its own password. The blob is
+         useless without that password - it is AES-GCM under a key derived from it. */
+      const wantPeer = url.searchParams.get('peer') === '1';
+      let id = me.id;
+      if(wantPeer){
+        const peer = await peerRow(env, me.id, 'id');
+        if(!peer) return j({error: 'no peer', code: 'unpaired'}, 409);
+        id = peer.id;
+      }
+      let blob = null;
+      try { blob = await mStoreGet(env, 'esc/' + id); } catch(e){}
+      return j({blob: blob || null, peer: wantPeer});
+    }
+    if(m === 'POST'){
+      const b = await req.json().catch(() => ({}));
+      const blob = String(b.blob || '');
+      /* a base64 AES-GCM blob of a 32-byte key pair: small, and never empty */
+      if(blob.length < 40 || blob.length > 4000) return j({error: 'bad blob'}, 400);
+      try { await mStorePut(env, 'esc/' + me.id, blob); } catch(e){ return j({error: 'store failed'}, 500); }
       return j({ok: true});
     }
   }
@@ -3129,25 +3356,26 @@ async function api(req, env, url, ctx){
       if(!b.mediaKey) return j({error: 'ملف مفقود'}, 400);
       body = String(b.body || '').slice(0, 200);
     } else if(kind === 'poll'){
-      let p = null;
-      try { p = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'تصويت غير صالح'}, 400); }
-      const q = String((p && p.q) || '').slice(0, 200);
-      const o = (Array.isArray(p && p.o) ? p.o : []).map(x => String(x).slice(0, 80)).filter(x => x).slice(0, 12);
-      if(!q || o.length < 2) return j({error: 'تصويت غير صالح'}, 400);
-      body = JSON.stringify({q: q, o: o, multi: !!(p && p.multi)});
+      /* sealed end to end: the question and its options are a box this server may carry and may
+         not open, so there is nothing here to parse and nothing to normalise. an envelope over
+         the cap is refused rather than cut - half a box is a poll nobody can ever open, and the
+         sender would have no way to know it happened. */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'تصويت غير صالح'}, 400);
+      body = s;
     } else if(kind === 'contact'){
-      let c = null;
-      try { c = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'جهة اتصال غير صالحة'}, 400); }
-      const n = String((c && c.n) || '').slice(0, 80);
-      const ph = String((c && c.p) || '').slice(0, 40);
-      if(!n && !ph) return j({error: 'جهة اتصال غير صالحة'}, 400);
-      body = JSON.stringify({n: n, p: ph});
+      /* the same box, the same rule: a name and a number travel sealed, and the server keeps
+         neither the name nor the number it cannot read */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'جهة اتصال غير صالحة'}, 400);
+      body = s;
     } else if(kind === 'location'){
-      let l = null;
-      try { l = JSON.parse(String(b.body || '')); } catch(e){ return j({error: 'موقع غير صالح'}, 400); }
-      const la = Number(l && l.lat), ln = Number(l && l.lng);
-      if(!isFinite(la) || !isFinite(ln)) return j({error: 'موقع غير صالح'}, 400);
-      body = JSON.stringify({lat: la, lng: ln, acc: Number(l.acc) || 0});
+      /* sealed like the poll: the coordinates are the phone's, the map and the address are drawn
+         from the box, and this server keeps bytes it cannot read. there is nothing here to
+         validate - a coordinate is either inside a box or it is not a location */
+      const s = String(b.body || '');
+      if(!s || s.length > SEALED_MAX) return j({error: 'موقع غير صالح'}, 400);
+      body = s;
     }
     const peer = await peerRow(env, me.id);
     if(!peer) return j({error: 'الحساب مش مربوط بجهاز تاني', code: 'unpaired'}, 409);
@@ -3175,6 +3403,19 @@ async function api(req, env, url, ctx){
        every single message, which is pure write quota) */
     if(ctx && ctx.waitUntil) ctx.waitUntil(pushToUser(env, peer.id).catch(() => {}));
     else await pushToUser(env, peer.id);
+    /* TEMPORARY: only a non-text send, because a row per typed message is write quota spent for
+       nothing (an earlier version did exactly that). This is what says whether a voice note's row
+       exists at all: it has no attach step, so without this line a voice note leaves only its
+       upload behind. */
+    if(kind !== 'text') { try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      const now = Date.now();
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(rndHex(8), Number(b.mediaSize || 0) || 0, now, now, now, now, 'send_ok',
+        'msg:' + id + ' ' + kind + (b.mediaKey ? ' key:' + String(b.mediaKey).slice(0, 40) : ' no-key'),
+        'u:' + String(me.id)).run();
+    } catch(e){} }
     return j({message: msg, push: 'queued'});
   }
 
@@ -3218,21 +3459,22 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
     const id = parseInt(b.id, 10) || 0;
-    const row = await db(env).prepare('SELECT id, kind, body FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
+    const row = await db(env).prepare('SELECT id, kind FROM messages WHERE id = ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL').bind(id, me.id, me.id).first();
     if(!row || row.kind !== 'poll') return j({error: 'not found'}, 404);
-    let p = {};
-    try { p = JSON.parse(row.body || '{}'); } catch(e){}
-    const n = (p.o || []).length;
-    const multi = !!p.multi;
+    /* the poll is sealed, so the number of options is the phone's to know. the range here is a
+       sanity bound on what may be written at all, not a check of the poll's own shape, and how
+       many picks one voter may make (one, or several) is the poll's own rule, read on the phone. */
     let wanted = Array.isArray(b.opts) ? b.opts.map(x => parseInt(x, 10)) : [parseInt(b.opt, 10)];
-    wanted = wanted.filter(x => x >= 0 && x < n);
-    if(!multi) wanted = wanted.slice(0, 1);
+    wanted = wanted.filter(x => Number.isInteger(x) && x >= 0 && x < 64);
     wanted = Array.from(new Set(wanted)).sort((a, c) => a - c);
     await db(env).prepare('DELETE FROM poll_picks WHERE msg_id = ? AND user_id = ?').bind(id, me.id).run();
     for(const o of wanted){
       await db(env).prepare('INSERT INTO poll_picks (msg_id, user_id, opt, created_at) VALUES (?,?,?,?)').bind(id, me.id, o, Date.now()).run();
     }
-    const one = await attachPolls(env, me.id, [{id: id, kind: 'poll', body: row.body}]);
+    /* the vote is a change to the message, and upd_at is what tells the other phone to read it:
+       without this bump a vote lands in the table and reaches nobody */
+    await db(env).prepare('UPDATE messages SET upd_at = ? WHERE id = ?').bind(Date.now(), id).run();
+    const one = await attachPolls(env, me.id, [{id: id, kind: 'poll'}]);
     return j({ok: true, id: id, votes: one[0].votes, myVotes: one[0].myVotes});
   }
 
@@ -3516,6 +3758,20 @@ async function api(req, env, url, ctx){
     const key = decodeURIComponent(p.slice('/api/media/'.length));
     const t = url.searchParams.get('t') || '';
     const who = me || await sessionUser(env, t);
+    /* TEMPORARY: a media GET is the first thing the reading side does with an attachment, and
+       nothing recorded it. One row per fetch - the key, the account, and whether it asked for a
+       range - so a bubble that stays empty can be told apart from a file the phone never asked
+       for. Recorded once, here, rather than on each of the route's four return paths. */
+    try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      const now = Date.now();
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(rndHex(8), 0, now, now, now, now,
+        who ? 'media_get' : 'media_401',
+        'range:' + (req.headers.get('Range') ? 'y' : 'n'),
+        'key:' + String(key).slice(0, 80) + ' u:' + String(who ? who.id : 'none')).run();
+    } catch(e){}
     if(!who) return new Response('Unauthorized', {status: 401});
     if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
     const meta = await mStoreMeta(env, key);
@@ -3631,20 +3887,23 @@ async function api(req, env, url, ctx){
  * here writes to a bridge table.
  */
 
-const REC_PURPOSES = [1, 2, 3];        /* SELF, OWNER_ESCROW, TEMP_PROVISION */
-const REC_SUITES = [1, 2, 3, 4];       /* PAPER_CODE, PASSKEY_PRF, TEMP_CODE, OWNER_ESCROW */
-const REC_TEMP_SUITE = 3;
-const REC_TEMP_PURPOSE = 3;
+/* OURS: purpose 3 (TEMP_PROVISION) and suite 3 (TEMP_CODE) are gone with the temporary-code design:
+   nothing writes or reads them any more, and the key a new phone takes now comes from the account's
+   own wrapped blob. A client that still asks for them is refused as a bad purpose or a bad suite,
+   which is the truth - the server has no such envelope. */
+const REC_PURPOSES = [1, 2];           /* SELF, OWNER_ESCROW */
+const REC_SUITES = [1, 2, 4];          /* PAPER_CODE, PASSKEY_PRF, OWNER_ESCROW */
 const REC_MAX_ENVELOPE = 8192;         /* the design's blob is ~400 bytes; this is a ceiling */
-const REC_TEMP_TTL = 60 * 60 * 1000;   /* a temporary code lives an hour */
 const REC_GET_PER_HOUR = 5;
 const REC_MAX_HISTORY = 4 * 1024 * 1024;   /* a compressed snapshot of 2000 messages with attachments measured 499 KB; 4 MB leaves room */
 const REC_HISTORY_KEEP = 2;            /* two snapshots per account, so a torn upload costs nothing */
+const REC_RESET_PER_HOUR = 5;          /* reset attempts per account per hour */
+const REC_RESET_IP_PER_HOUR = 20;      /* and per address, so one number cannot be hammered from many */
 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
-function recTempKey(e164){ return 'rec/temp/' + e164; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
+function recVerifyKey(e164){ return 'rec/verify/' + e164; }
 
 /* a password compare that does not stop at the first wrong byte */
 function recSameText(a, b){
@@ -3735,7 +3994,34 @@ async function recReadDoc(env, e164, purpose){
   } catch(e){ return null; }
 }
 
-/* the four recovery routes. Anything else under /v1/recovery/ is a 404, not the web app's HTML. */
+/* ---------- the reset proof ----------
+ * A forgotten password is replaced on a phone that has no session and no old password, so the only
+ * thing it can prove is the 24 words. The words themselves never come here: the phone derives a
+ * 32-byte value from them (RecoveryVerifier on the device, HKDF over the same PBKDF2 the envelope
+ * uses) and this keeps a SHA-256 of that value under its own label.
+ *
+ * What that gives, and what it does not:
+ *   - a copy of KV is not a set of reset keys: the stored value is one-way, so nobody can forge a
+ *     proof from it, and it is derived from the code with its own label, so it opens no envelope;
+ *   - the reset proof is not the key and cannot open a single message; it only says "this person
+ *     holds the code", which is exactly what replacing a sign-in password needs;
+ *   - the label is what stops the same bytes being useful anywhere else.
+ */
+async function recVerifierHash(proof){ return sha256hex('ph-reset/v1|' + String(proof)); }
+
+/* a counter in KV, per hour. Unlike qTry it holds across isolates, which is the point on a route
+   that changes a password. KV has no atomic increment, so two simultaneous attempts can both slip
+   through; this is a speed bump on a 256-bit guess, not a lock. */
+async function recBump(env, key, max){
+  const k = key + '/' + Math.floor(Date.now() / 3600000);
+  let seen = 0;
+  try { seen = Number(await env.MEDIA.get(k)) || 0; } catch(e){}
+  if(seen >= max) return false;
+  try { await env.MEDIA.put(k, String(seen + 1), {expirationTtl: 3600}); } catch(e){}
+  return true;
+}
+
+/* the recovery routes. Anything else under /v1/recovery/ is a 404, not the web app's HTML. */
 async function recoveryApi(req, env, url){
   const p = url.pathname;
   const m = req.method;
@@ -3763,15 +4049,8 @@ async function recoveryApi(req, env, url){
     if(!envelope || envelope.length > REC_MAX_ENVELOPE) return j({error: 'bad envelope', max: REC_MAX_ENVELOPE}, 400);
 
     const at = Date.now();
-    let expiresAt = 0;
-    if(suite === REC_TEMP_SUITE){
-      /* the server owns a temporary code's hour: the envelope is opaque, so its own expiry is not
-         readable here and must not be taken on trust from the client either */
-      expiresAt = at + REC_TEMP_TTL;
-    } else {
-      const asked = parseInt(b.expiresAt || 0, 10);
-      expiresAt = asked > 0 ? asked : 0;
-    }
+    const asked = parseInt(b.expiresAt || 0, 10);
+    const expiresAt = asked > 0 ? asked : 0;
 
     const doc = (await recReadDoc(env, e164, purpose)) || {e164: e164, purpose: purpose, items: {}};
     doc.e164 = e164;
@@ -3779,11 +4058,103 @@ async function recoveryApi(req, env, url){
     doc.items[String(suite)] = {envelope: envelope, expiresAt: expiresAt, updatedAt: at};
     await env.MEDIA.put(recEnvKey(e164, purpose), JSON.stringify(doc));
 
-    /* a fresh temporary envelope is a fresh code: whatever was claimed before no longer counts */
-    if(suite === REC_TEMP_SUITE){
-      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
-    }
     return j({stored: true});
+  }
+
+  /* PUT /v1/recovery/verify - the phone leaves the one-way value that proves the 24 words later.
+
+     Same auth and the same ownership checks as the envelope PUT: the account acting on its own
+     row. It writes no envelope and touches no key material, so re-sending it (every sign-in does)
+     can never invalidate anything a restore reads. */
+  if(p === '/v1/recovery/verify' && m === 'PUT'){
+    const acc = await recBasicAccount(req, env);
+    if(!acc) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const e164 = String(b.e164 || '').trim();
+    const aci = String(b.aci || '').trim();
+    const proof = String(b.proof || '').trim();
+
+    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    /* 32 bytes, base64url without padding: the shape the phone derives and nothing else */
+    if(!/^[A-Za-z0-9_-]{43}$/.test(proof)) return j({error: 'bad proof'}, 400);
+
+    await env.MEDIA.put(recVerifyKey(e164), JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
+    return j({stored: true});
+  }
+
+  /* POST /v1/recovery/password - the signed-out "forgot password" path.
+
+     No session and no old password, so the proof is the 24 words, through the value the same
+     phone left at /v1/recovery/verify. Nothing here opens an envelope, and nothing here can:
+     the bytes on this worker stay sealed under the code.
+
+     What it deliberately does not touch: the envelope, the history, and every field the key is
+     sealed with. A password is a sign-in credential now; the key travels in the code.
+
+     Answers a session token, because the phone that just reset is signed in. Every token issued
+     before this moment stops working, so a reset also ends whoever else was in the account. */
+  if(p === '/v1/recovery/password' && m === 'POST'){
+    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const username = String(b.username || '').trim().toLowerCase();
+    const proof = String(b.proof || '').trim();
+    const next = String(b.next || '');
+
+    /* one answer for an unknown name and for wrong words: a caller learns whether it can reset,
+       never whether an account exists */
+    const refuse = () => j({error: 'That code does not match this account.', code: 'code_mismatch'}, 403);
+    if(!username || !proof) return refuse();
+    if(next.length < 8) return j({error: 'That password is too short.', code: 'password_short'}, 400);
+
+    const tooMany = () => j({error: 'Too many attempts. Try again later.', code: 'too_many', retryAfterSeconds: 3600}, 429);
+    if(!(await recBump(env, 'rec/reset-ip/' + ip, REC_RESET_IP_PER_HOUR))) return tooMany();
+
+    const unameH = await nameHmac(env, username);
+    if(!(await recBump(env, 'rec/reset/' + unameH, REC_RESET_PER_HOUR))) return tooMany();
+
+    try { await ensureSchema(env); } catch(e){}
+    let row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE username = ? OR username_hmac = ?')
+      .bind(unameH, unameH).first();
+    if(!row){
+      const alt = await aliasOwner(env, username);
+      if(alt) row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE id = ?').bind(alt).first();
+    }
+
+    /* the verifier is per number, and the number comes from the account's link, never from the
+       body: a caller cannot name a row it is not linked to */
+    let stored = null;
+    if(row){
+      const hit = await bridgeActiveLinkForUser(env, row.id);
+      const e164 = (hit && hit.ok && hit.row) ? String(hit.row.e164 || '') : '';
+      if(e164){
+        try { const raw = await env.MEDIA.get(recVerifyKey(e164)); if(raw) stored = JSON.parse(raw); } catch(e){ stored = null; }
+      }
+    }
+
+    /* the hash is computed whatever happened above, so an unknown name costs the same as a wrong
+       proof, and the compare is the same constant-time call either way */
+    const candidate = await recVerifierHash(proof);
+    const ok = !!(stored && stored.h) && eq(candidate, String(stored.h));
+    if(!ok) return refuse();
+
+    const salt = rndHex(16);
+    const hash = await pbkdf2hex(next, salt);
+    const now = Date.now();
+    await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, sess_after = ? WHERE id = ?')
+      .bind(salt, hash, KDF_VER, now, row.id).run();
+    await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.id).run();
+    const token = await makeSession(env, row.id, now);
+    const nm = await openedNames(env, row);
+    return j({ok: true, token: token, user: {id: row.id, username: nm.username, displayName: nm.displayName, isOwner: await isOwner(env, {username: nm.username})}});
   }
 
   if(p === '/v1/recovery/envelope' && m === 'GET'){
@@ -3824,41 +4195,6 @@ async function recoveryApi(req, env, url){
     return j({envelopes: out});
   }
 
-  if(p === '/v1/recovery/temp/claim' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const e164 = String((b && b.e164) || '').trim();
-    const codeId = String((b && b.codeId) || '').trim();
-    if(!e164) return j({error: 'e164 required'}, 400);
-    if(!codeId) return j({error: 'codeId required'}, 400);
-
-    const session = await recVerifiedSession(req, env, e164);
-    if(!session) return j({error: 'unauthorized'}, 401);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
-
-    const burnKey = recTempKey(e164);
-    let burned = null;
-    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
-    if(burned && burned.codeId) return j({error: 'used'}, 410);
-
-    /* KV has no compare-and-swap: write the burn, then read it back. Two claims racing means the
-       last writer wins and the other one sees a different codeId and is refused, which is the
-       behaviour a one-shot code needs. */
-    try {
-      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
-    } catch(e){ return j({error: 'store failed'}, 500); }
-
-    let after = null;
-    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
-    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
-
-    return j({envelope: item.envelope, expiresAt: item.expiresAt});
-  }
-
   if(p === '/v1/recovery/envelope' && m === 'DELETE'){
     const acc = await recBasicAccount(req, env);
     if(!acc) return j({error: 'unauthorized'}, 401);
@@ -3886,10 +4222,6 @@ async function recoveryApi(req, env, url){
         const raw = await env.MEDIA.get(key);
         if(raw){ await env.MEDIA.delete(key); deleted++; }
       } catch(e){}
-    }
-    /* the claim marker goes with the temporary envelope it belonged to */
-    if(purposes.indexOf(REC_TEMP_PURPOSE) >= 0){
-      try { await env.MEDIA.delete(recTempKey(e164)); } catch(e){}
     }
     return j({deleted: deleted});
   }
@@ -3946,70 +4278,13 @@ async function recoveryApi(req, env, url){
     return j({snapshots: snapshots});
   }
 
-  /* ---------- the temporary code, in two steps ----------
-     A claim used to fetch and burn in one call, which is the wrong shape for the person holding the
-     code: the codeId is inside the sealed header, so the client cannot know it before it has the
-     envelope, and a typo at that point would burn a code the owner has to re-issue. Fetch hands the
-     envelope over and burns nothing; burn is called once the envelope has actually opened. */
-  if(p === '/v1/recovery/temp/fetch' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const e164 = String((b && b.e164) || '').trim();
-    if(!e164) return j({error: 'e164 required'}, 400);
+  /* OURS: the temporary-code routes (/v1/recovery/temp/fetch, /burn, /claim) are gone.
 
-    const session = await recVerifiedSession(req, env, e164);
-    if(!session) return j({error: 'unauthorized'}, 401);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    /* nothing to hand over: no temporary envelope, or one that has run its hour. 204 either way,
-       because which of the two it is is not something a caller can act on */
-    if(!item || !item.envelope) return new Response(null, {status: 204});
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return new Response(null, {status: 204});
-
-    const acc = await bridgeDb(env).prepare('SELECT aci FROM bridge_accounts WHERE e164 = ? LIMIT 1').bind(e164).first();
-    if(!acc) return j({error: 'no such account'}, 404);
-
-    return j({aci: String(acc.aci), envelope: item.envelope, expiresAt: item.expiresAt});
-  }
-
-  if(p === '/v1/recovery/temp/burn' && m === 'POST'){
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const codeId = String((b && b.codeId) || '').trim();
-    if(!codeId) return j({error: 'codeId required'}, 400);
-
-    /* the session names the number: the body does not have to, and an e164 sent with it has to
-       agree with the session rather than choose the row */
-    const session = await recSessionAny(req, env);
-    if(!session) return j({error: 'unauthorized'}, 401);
-    const e164 = String(session.e164 || '');
-    const claimed = String((b && b.e164) || '').trim();
-    if(claimed && claimed !== e164) return j({error: 'e164 does not match the session'}, 403);
-
-    const doc = await recReadDoc(env, e164, REC_TEMP_PURPOSE);
-    const item = doc && doc.items ? doc.items[String(REC_TEMP_SUITE)] : null;
-    if(!item || !item.envelope) return j({error: 'no temporary envelope'}, 404);
-    if(!item.expiresAt || item.expiresAt <= Date.now()) return j({error: 'expired'}, 410);
-
-    const burnKey = recTempKey(e164);
-    let burned = null;
-    try { const raw = await env.MEDIA.get(burnKey); burned = raw ? JSON.parse(raw) : null; } catch(e){ burned = null; }
-    if(burned && burned.codeId) return j({error: 'used'}, 410);
-
-    try {
-      await env.MEDIA.put(burnKey, JSON.stringify({codeId: codeId, usedAt: Date.now()}), {expirationTtl: 86400});
-    } catch(e){ return j({error: 'store failed'}, 500); }
-
-    /* KV has no compare-and-swap: read the marker back and let the last writer win, which is the
-       behaviour a one-shot code needs */
-    let after = null;
-    try { const raw = await env.MEDIA.get(burnKey); after = raw ? JSON.parse(raw) : null; } catch(e){ after = null; }
-    if(!after || after.codeId !== codeId) return j({error: 'used'}, 410);
-
-    return j({burned: true});
-  }
-
+     They were the old way a code from the owner became a key on a new phone, and they were dead:
+     the design that replaced them hands the identity over through the wrapped key the account
+     already escrows (chat/KeyEscrow.kt), so there is no temporary envelope to fetch, nothing to
+     burn, and no second path that could disagree with the first. A phone that still asks for them
+     gets the same 404 as any other route this worker does not serve. */
   return j({error: 'not found'}, 404);
 }
 
@@ -4046,6 +4321,43 @@ export default {
         'cache-control': 'public, max-age=300'
       }});
     }
+    /* ---------- passkeys, served HERE ----------
+       The four /v1/passkey routes used to live on the bridge worker, whose database is Turso: the
+       credential rows were looked up there while the session that issued the request was minted
+       here, in D1. A real session never resolved there, so every ceremony ended in a 401 the app
+       showed as "that passkey didn't work" - on sign-in and on set-up alike (his report, 251149872).
+
+       They are mounted here now, over env.DB: one database, one sessions table, one origin. The RP
+       ID is this host, which is the origin this worker already publishes asset links for
+       (assetLinks above) - so the phone's provider will hand it a credential.
+
+       Nothing in this path reads Turso or the bridge. */
+    if(url.pathname.startsWith('/v1/passkey/') && (req.method === 'GET' || req.method === 'POST' || req.method === 'HEAD')){
+      try {
+        const rpId = String(env.RP_ID || url.host);
+        const origin = String(env.RP_ORIGIN || ('https://' + url.host));
+        const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE) || [];
+        const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG) || [];
+        /* the same fallback the asset links file uses, so the two cannot disagree */
+        if(!release.length && !debug.length) release.push(ANDROID_SHA256_DEFAULT);
+        const passkeys = passkeyRoutes({
+          q: (sql, args) => d1Q(env, sql, args),
+          one: (sql, args) => d1One(env, sql, args),
+          json: j,
+          app: { all: (sql, args) => d1All(env, sql, args), run: (sql, args) => d1Run(env, sql, args) },
+          rpId,
+          origin,
+          android: {
+            packageName: String(env.ANDROID_PACKAGE || ANDROID_PACKAGE_DEFAULT),
+            fingerprints: release.concat(debug)
+          }
+        });
+        return await passkeys(req, env, url);
+      } catch(e) {
+        return j({ error: 'passkeys not configured' }, 503);
+      }
+    }
+
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       /* the limit was reached within the last minute: answer without touching the database
          at all, so a phone that keeps knocking costs nothing */
@@ -4060,6 +4372,9 @@ export default {
         return qStamp(await api(req, env, url, ctx), qGovernor());
       } catch(e){
         const msg = String(e && e.message || e);
+        /* the phone sees one sentence for a limit and one for a fault; the log keeps the truth
+           either way, because an error nobody can read is an error nobody can fix */
+        try { console.error('ph.api.failed', url.pathname, msg); } catch(_){}
         if(qIsLimit(msg)){
           Q.hit = Date.now();
           const g = qGovernor();

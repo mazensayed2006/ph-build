@@ -126,32 +126,12 @@ class UnreadReminderJob(private val threadId: Long, private val lastReminderTime
 
     val notificationId = NotificationIds.getNotificationIdForUnreadReminder(threadId)
 
-    if (summary.isEmpty()) {
-      ServiceUtil.getNotificationManager(context).cancel(notificationId)
-    } else if (NotificationChannels.getInstance().areNotificationsEnabled()) {
-      val contentIntent = ConversationIntents.createBuilderSync(context, recipient.id, threadId).build().makeUniqueToPreventMerging()
-      val avatar = if (!hideAuthors) recipient.getContactDrawable(context) else FallbackAvatarDrawable(context, FallbackAvatar.forTextOrDefault("Unknown", AvatarColor.UNKNOWN)).circleCrop()
-
-      val person = Person.Builder()
-        .setName(recipient.getDisplayName(context))
-        .setIcon(AvatarUtil.getIconCompat(context, recipient))
-        .build()
-      val messagingStyle: NotificationCompat.MessagingStyle = NotificationCompat.MessagingStyle(Person.Builder().setName(context.getString(R.string.SingleRecipientNotificationBuilder_you)).build())
-      messagingStyle.addMessage(NotificationCompat.MessagingStyle.Message(summary, System.currentTimeMillis(), person))
-
-      val builder = NotificationCompat.Builder(context, NotificationChannels.getInstance().UNREAD_REMINDERS)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setLargeIcon(avatar.toLargeBitmap(context))
-        .setContentText(summary)
-        .setStyle(messagingStyle.takeIf { !hideAuthors })
-        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-        .setShortcutId(ConversationUtil.getShortcutId(recipient))
-        .setLocusId(LocusIdCompat(ConversationUtil.getShortcutId(recipient)))
-        .setContentIntent(PendingIntent.getActivity(context, 0, contentIntent, PendingIntentFlags.updateCurrent()))
-        .setAutoCancel(true)
-
-      ContextCompat.getSystemService(context, NotificationManager::class.java)!!.notify(notificationId, builder.build())
-    }
+    /* A REMINDER ABOUT UNREAD MESSAGES IS THE MESSENGER SAYING ITS OWN NAME: how many messages,
+       mentions and replies are waiting, on a lock screen, from an app that presents as a
+       device-health app. Nothing is posted. A reminder an older build left is cancelled, and the
+       row is still stamped below so the job does not retry. */
+    ServiceUtil.getNotificationManager(context).cancel(notificationId)
+    Log.i(TAG, "Unread reminder skipped: it would have named messages.")
 
     SignalDatabase.threads.setUnreadReminderTime(threadId, System.currentTimeMillis())
     stopwatch.stop(TAG)
