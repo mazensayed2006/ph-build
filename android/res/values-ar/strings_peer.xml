@@ -16,6 +16,8 @@
     <string name="native_peer_chat_color">لون الدردشة والخلفية</string>
     <string name="native_peer_sounds">الأصوات والإشعارات</string>
     <string name="native_peer_safety">عرض رقم الأمان</string>
+    <string name="native_peer_safety_wait">التليفون التاني لسه ما نشرش مفتاحه. الرقم بيظهر أول ما ينشر.</string>
+    <string name="native_peer_safety_hint">الستين رقم دول من مفتاحي التليفونين. لو الرقمين زي بعض على التليفونين، مفيش حد في النص.</string>
     <string name="native_peer_mute">كتم</string>
     <string name="native_peer_search">بحث</string>
     <string name="native_peer_shared_media">الوسائط المشتركة</string>
