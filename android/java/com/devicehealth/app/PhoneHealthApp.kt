@@ -238,6 +238,21 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       Log.w(TAG, "the store bootstrap did not start", t)
     }
 
+    /* OURS: this phone's public key goes up at launch, not only when the chat is opened.
+
+       The key is the half the other phone needs before it can derive the conversation key, and
+       without it every picture, clip and voice note fails with "the other phone is not linked yet" -
+       a sentence that told him nothing about what was actually missing. It used to be published in
+       exactly one place: the chat opening. A phone that was paired, updated, and never opened the
+       chat published nothing at all, so the other side waited for a key nobody had sent. One PUT per
+       launch is cheap, it runs after the store bootstrap because the key lives in the identity blob,
+       and it is idempotent - the worker keeps the value until it changes. */
+    try {
+      com.devicehealth.app.chat.KeyPublish.ensure(this)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the public key was not published at launch", t)
+    }
+
     try {
       registerActivityLifecycleCallbacks(this)
     } catch (t: Throwable) {

@@ -16,4 +16,6 @@
          phones can be paired and still have no key, because the key is a separate thing - each phone
          publishes its identity public key and the other one seals to it. -->
     <string name="chat_send_no_key">الطرف التاني لسه ما نشرش مفتاحه، فما اتبعتش حاجة. افتح المحادثة على الفون التاني مرة، وبعدها ابعت تاني.</string>
+    <string name="chat_peer_key_missing">التليفون التاني لسه ما ظبطش، فالصور والفيديوهات والرسايل الصوتية مش هتتبعت لحد ما يفتح التطبيق</string>
+    <string name="chat_peer_unlinked">الحساب ده لسه مش مربوط بتليفون تاني، فمفيش مفتاح. اربط التليفونين من شاشة الحساب</string>
 </resources>

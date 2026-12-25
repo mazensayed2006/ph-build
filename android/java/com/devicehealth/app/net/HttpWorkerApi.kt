@@ -86,6 +86,7 @@ class HttpWorkerApi(
       hasPin = o.optBoolean("hasPin", false),
       avatar = o.stringOrNull("avatar"),
       peer = PeerAccount.from(o.optJSONObject("peer")),
+      paired = o.optBoolean("paired", false),
       phone = o.stringOrNull("phone")
     )
   }
@@ -206,6 +207,35 @@ class HttpWorkerApi(
     val o = callJson("GET", "/api/keys")
     val pub = o.optString("pub", "")
     if (pub.isEmpty()) null else pub
+  }
+
+  /**
+   * `POST /api/diag/client {rid, size, outcome, ...}`: one row in the worker's `diag_upload` table,
+   * the same table `/api/diag/upload` reads back with the read key.
+   *
+   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
+   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
+   * was a sentence on his screen. This puts the state in the table instead, so the answer is read
+   * from the server rather than from a screenshot. Best effort by contract - a phone that cannot
+   * report a diagnostic is still a phone that works.
+   */
+  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject()) {
+    try {
+      io {
+        val body = JSONObject()
+          .put("rid", rid)
+          .put("size", 0)
+          .put("outcome", outcome)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+          val k = keys.next()
+          body.put(k, fields.get(k))
+        }
+        callJson("POST", "/api/diag/client", json = body)
+      }
+    } catch (t: Throwable) {
+      /* a diagnostic is not worth a second failure */
+    }
   }
 
   override suspend fun attach(

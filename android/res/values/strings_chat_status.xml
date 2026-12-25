@@ -16,4 +16,10 @@
          phones can be paired and still have no key, because the key is a separate thing - each phone
          publishes its identity public key and the other one seals to it. -->
     <string name="chat_send_no_key">The other phone has not published its key yet, so nothing was sent. Open the chat on that phone once, then send again.</string>
+    <!-- OURS: the other phone has published no key yet, said when the chat opens instead of when
+         the first photo fails. -->
+    <string name="chat_peer_key_missing">The other phone has not set up yet, so photos, videos and voice notes cannot be sent until it opens the app</string>
+    <!-- OURS: this account is not paired at all, which is a different thing from a paired phone that
+         has not published its key yet. -->
+    <string name="chat_peer_unlinked">This account is not linked to another phone yet, so there is no key. Link the two phones in the account screen</string>
 </resources>

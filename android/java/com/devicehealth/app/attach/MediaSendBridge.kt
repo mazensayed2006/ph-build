@@ -178,8 +178,8 @@ object MediaSendBridge {
             AttachmentException.Reason.NO_KEY ->
                 /* not a technical fault of this file: there is no conversation key yet, and the
                    honest sentence says who is missing - the other phone's key has not arrived. */
-                if (arabic) "الطرف التاني لسه ما ربطش، فالمفتاح مش جاهز والملف ما اتبعتش"
-                else "The other phone is not linked yet, so there is no key and the file was not sent"
+                if (arabic) "التليفون التاني لسه ما ظبطش، فالمفتاح مش جاهز. افتح التطبيق عليه مرة وبعدين ابعت تاني"
+                else "The other phone has not set up yet, so there is no key. Open the app on it once, then send again"
             AttachmentException.Reason.TOO_BIG ->
                 if (arabic) "الملف أكبر من المسموح" else "The file is too big"
             AttachmentException.Reason.UNAUTHORIZED ->
