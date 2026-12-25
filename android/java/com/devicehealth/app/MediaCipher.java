@@ -111,6 +111,49 @@ public final class MediaCipher implements AttachmentCipher {
         return IdentityKey.publicB64(c);
     }
 
+    /**
+     * OURS: the conversation key derived from the password, as this install holds it, or null.
+     *
+     * It lives in the same wrapped blob the identity does (`Ek`), one per install, so two accounts on
+     * this phone read the same key and a phone that signs in later derives it again from the same
+     * password. Null means this install has never seen a password: everything then falls back to the
+     * agreed key, which is how the messages already on the worker stay readable.
+     */
+    public static byte[] convKey(android.content.Context c) {
+        if (c == null) return null;
+        try {
+            String blob = Ek.load(c.getApplicationContext());
+            if (blob == null || blob.length() == 0) return null;
+            String encoded = new JSONObject(blob).optString("conv", "");
+            if (encoded.length() == 0) return null;
+            return android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** Keeps the derived key in the blob, leaving the identity pair and the recovery words alone. */
+    public static boolean storeConvKey(android.content.Context c, byte[] key) {
+        if (c == null || key == null || key.length == 0) return false;
+        try {
+            android.content.Context app = c.getApplicationContext();
+            String blob = Ek.load(app);
+            JSONObject root = blob == null || blob.length() == 0 ? new JSONObject() : new JSONObject(blob);
+            root.put("conv", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP));
+            return Ek.save(app, root.toString());
+        } catch (Throwable t) {
+            Trace.mark("conv.key.save-failed");
+            return false;
+        }
+    }
+
+    /** The cipher for the derived key, or null when this install holds none. */
+    public static MediaCipher forDevice(android.content.Context c) {
+        byte[] key = convKey(c);
+        if (key == null || key.length == 0) return null;
+        return new MediaCipher(key);
+    }
+
     /** The 32-byte conversation key, for a caller that wants to keep it rather than hold a cipher. */
     public static byte[] conversationKey(String privateJwk, String peerPublicRawB64) throws Exception {
         return Recovery.hkdfSha256(shared(privateJwk, peerPublicRawB64), new byte[32], INFO.getBytes("UTF-8"), 32);

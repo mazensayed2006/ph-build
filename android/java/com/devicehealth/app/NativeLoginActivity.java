@@ -365,9 +365,9 @@ public class NativeLoginActivity extends Activity {
                    key. A failure is not a failed sign-in: the agreed key still opens what is there. */
                 if (r.kind == NativeLogin.OK) {
                     try {
-                        com.devicehealth.app.chat.KeyEscrow.settle(NativeLoginActivity.this, password);
+                        com.devicehealth.app.chat.ConvKey.deriveAndStore(NativeLoginActivity.this, password);
                     } catch (Throwable t) {
-                        com.devicehealth.app.Trace.mark("escrow.login-failed");
+                        com.devicehealth.app.Trace.mark("conv.key.login-failed");
                     }
                 }
                 runOnUiThread(new Runnable() {
