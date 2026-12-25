@@ -25,8 +25,14 @@ signin(){ # $1 serial  $2 user  $3 pass  $4 prefix
   adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10
   dump "$s" "$pre-start"
   if ! has "$pre-start" "Device care"; then adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 6; dump "$s" "$pre-start"; fi
-  for i in 1 2 3 4 5; do adb -s "$s" shell input tap 500 400; sleep 1; done
-  sleep 7; dump "$s" "$pre-form"
+  for attempt in 1 2 3; do
+    for i in 1 2 3 4 5; do adb -s "$s" shell input tap 500 400; sleep 1; done
+    sleep 8; dump "$s" "$pre-form"
+    has "$pre-form" "Sign in" && break
+    echo "no sign-in form yet on $s (attempt $attempt), relaunching"
+    adb -s "$s" shell am force-stop com.devicehealth.app; sleep 2
+    adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10
+  done
   if ! has "$pre-form" "Sign in"; then echo "NO SIGN-IN FORM on $s"; return 1; fi
   local U P
   U=$(python3 $W/where.py "$W/$pre-form.xml" class 'android.widget.EditText#0')
@@ -35,6 +41,16 @@ signin(){ # $1 serial  $2 user  $3 pass  $4 prefix
   adb -s "$s" shell input tap $U; sleep 1; adb -s "$s" shell input text "$u"; sleep 1
   adb -s "$s" shell input tap $P; sleep 1; adb -s "$s" shell input text "$p"; sleep 1
   adb -s "$s" shell input keyevent 66; sleep 10
+  # the account may ask for its PIN right after the password, and the pad is what answers it
+  for k in 1 2 3; do
+    dump "$s" "$pre-after"
+    if has "$pre-after" "Enter your current PIN" || has "$pre-after" "Choose a PIN" || has "$pre-after" "PIN again" || has "$pre-after" "Enter your PIN"; then
+      echo "PIN screen on $s (round $k)"
+      for c in "251 750" "539 750" "828 750" "251 982"; do adb -s "$s" shell input tap $c; sleep 2; done
+      adb -s "$s" shell input keyevent 66; sleep 6
+      if has "$pre-after" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 6; fi
+    else break; fi
+  done
   step "$s" "$pre-after" 2
 }
 
