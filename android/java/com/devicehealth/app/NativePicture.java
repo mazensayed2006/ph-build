@@ -14,32 +14,30 @@ import android.util.Log;
 import android.widget.ImageView;
 import android.widget.Toast;
 
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 
-/* OURS: the profile picture, in one place.
+/* OURS: the profile picture, on THEIR path.
 
-   The flow is the one he asked for, and the one the attach path already had: pick from the gallery,
-   EDIT IT IN THEIR OWN EDITOR (MediaEditActivity - the ported image editor, pan, zoom, crop, rotate
-   and draw, all of it theirs), then show him the disc the avatar will be, and only then upload it.
-   What he confirms in the preview is what is saved: the bytes that go up are the middle square of
-   the picture he left the editor with, at 512px, which is exactly what the disc shows.
+   Their edit-photo button does not open a media editor, and this path used to open nothing at all:
+   it cut the picked file to a square here and showed it in an ImageView. What their button runs is
+   the avatar picker - their gallery (AvatarSelectionActivity), then the picked media into their
+   avatar storage, then PhotoEditorActivity, their circular crop editor. That whole chain is ported
+   in this tree and nothing called it. OurAvatarEdit is the same chain with one entry per step; this
+   file is the screen that hands it the activity and takes the answer.
 
-   Before this, the profile path had no editor at all: the picked file was cut to a square here and
-   shown in an ImageView, so the step answered no touch and showed a frame he had not chosen. Their
-   editor was in the tree and wired into the attach flow, and nothing on the profile path ever opened
-   it - the same "exists, nothing calls it" gap this build keeps finding.
-
-   The picture also goes into the phone's own avatar store (NativeAvatars), so the chat header and
-   every other avatar in the app draw the same picture instead of a placeholder.
+   So the steps are theirs:
+     1. pick        -> AvatarSelectionActivity.getIntentForGallery
+     2. selection   -> AvatarPickerRepository (storage + row), then PhotoEditorActivity
+     3. editor      -> the cropped Avatar.Photo, read back as bytes
+   and ours are only the two that are this app's own:
+     4. the disc preview, so he sees the avatar it becomes before it goes up
+     5. the upload (sealed with AvatarSeal), the account, and the phone's avatar store.
 
    The caller keeps its own request code and hands every result back here:
      NativePicture.pick(this, REQ_PICK);
      ... onActivityResult: NativePicture.onResult(this, req, REQ_PICK, res, data, token, after);
-   Two results come back through that one call: the gallery's, and the editor's (the same code plus
-   EDIT_REQUEST_OFFSET). */
+   Two results come back through that one call: their gallery's, and their editor's (the same code
+   plus EDIT_REQUEST_OFFSET). */
 final class NativePicture {
 
     private static final String TAG = "NativePicture";
@@ -47,28 +45,29 @@ final class NativePicture {
     /* the editor's result rides on the caller's own request code, so the caller needs no second one */
     private static final int EDIT_REQUEST_OFFSET = 2000;
 
-    /* the saved avatar's side, in pixels: 512 is more than the disc shows on a 3x screen */
-    private static final int AVATAR_SIDE = 512;
-
     private NativePicture() {}
 
-    /* The gallery's own picker, and the document picker when there is no gallery. The collection
-       and the type go on together: setType() after a data URI clears the URI, and an ACTION_PICK
-       with no collection is not the gallery's own picker. */
+    /* Step 1: their gallery. The system picker stays as the fallback for a phone where their gallery
+       will not start - a picture he can still choose beats a button that answers nothing. */
     static void pick(Activity host, int req) {
         if (host == null) return;
         try {
-            Intent pick = new Intent(Intent.ACTION_PICK);
-            pick.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
-            host.startActivityForResult(Intent.createChooser(pick, ""), req);
-        } catch (Exception e) {
+            OurAvatarEdit.pick(host, req);
+        } catch (Throwable t) {
+            Log.w(TAG, "their avatar gallery did not open; the system picker takes its place", t);
             try {
-                Intent any = new Intent(Intent.ACTION_GET_CONTENT);
-                any.addCategory(Intent.CATEGORY_OPENABLE);
-                any.setType("image/*");
-                host.startActivityForResult(Intent.createChooser(any, ""), req);
-            } catch (Exception e2) {
-                toast(host, R.string.native_profile_picture_failed);
+                Intent pick = new Intent(Intent.ACTION_PICK);
+                pick.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+                host.startActivityForResult(Intent.createChooser(pick, ""), req);
+            } catch (Exception e) {
+                try {
+                    Intent any = new Intent(Intent.ACTION_GET_CONTENT);
+                    any.addCategory(Intent.CATEGORY_OPENABLE);
+                    any.setType("image/*");
+                    host.startActivityForResult(Intent.createChooser(any, ""), req);
+                } catch (Exception e2) {
+                    toast(host, R.string.native_profile_picture_failed);
+                }
             }
         }
     }
@@ -78,62 +77,30 @@ final class NativePicture {
                             final String token, final Runnable after) {
         if (host == null) return false;
 
-        /* 2. their editor came back */
+        /* their editor came back */
         if (req == expected + EDIT_REQUEST_OFFSET) {
             if (res != Activity.RESULT_OK || data == null) return true;
-            final String edited = data.getStringExtra("path");
-            if (edited == null || !new File(edited).exists()) return true;
-            new Thread(new Runnable() {
-                public void run() {
-                    final Bitmap bm = decodeFile(edited);
-                    host.runOnUiThread(new Runnable() {
-                        public void run() { ask(host, bm, token, after); }
-                    });
-                }
-            }).start();
+            final byte[] edited = OurAvatarEdit.editedBytes(host, data);
+            host.runOnUiThread(new Runnable() {
+                public void run() { ask(host, edited, token, after); }
+            });
             return true;
         }
 
         if (req != expected) return false;
 
-        /* 1. the gallery came back: their editor edits the file, so the pick becomes one */
+        /* their gallery came back: their storage and their editor take it from here */
         if (res != Activity.RESULT_OK || data == null) return true;
-        final Uri u = data.getData();
-        if (u == null) return true;
-        new Thread(new Runnable() {
-            public void run() {
-                final String path = copyToCache(host, u);
-                host.runOnUiThread(new Runnable() {
-                    public void run() { openEditor(host, path, req + EDIT_REQUEST_OFFSET, token, after); }
-                });
-            }
-        }).start();
+        OurAvatarEdit.openEditorForSelection(host, data, req + EDIT_REQUEST_OFFSET);
         return true;
     }
 
-    /* Their editor, with the picked file. When it cannot open, the picture is not lost: it goes to
-       the preview as it was picked, which is what the attach flow does too. */
-    private static void openEditor(Activity host, String path, int req, String token, Runnable after) {
+    /* Step 4: the picture as the avatar it is about to become - the same disc the dashboard and the
+       chat header draw, at its own size and with no bounds adjustment, so it cannot be stretched -
+       and accept or cancel. */
+    private static void ask(final Activity host, final byte[] jpeg, final String token, final Runnable after) {
         if (host.isFinishing()) return;
-        if (path == null) { toast(host, R.string.native_profile_picture_failed); return; }
-        try {
-            host.startActivityForResult(
-                    new Intent(host, MediaEditActivity.class).putExtra(MediaEditActivity.EXTRA_PATH, path), req);
-        } catch (Throwable t) {
-            Log.w(TAG, "their editor did not open; the picture goes to the preview as it was picked", t);
-            final Bitmap bm = decodeFile(path);
-            ask(host, bm, token, after);
-        }
-    }
-
-    /* The picture as the avatar it is about to become: the same disc the dashboard and the chat
-       header draw, at its own size and with no bounds adjustment, so it cannot be stretched - and
-       accept or cancel. This is the last step before it goes up, so it shows the crop that is saved,
-       not the file that came out of the editor. */
-    private static void ask(final Activity host, final Bitmap edited, final String token, final Runnable after) {
-        if (host.isFinishing()) return;
-        final byte[] jpeg = avatarJpeg(edited);
-        if (jpeg == null) { toast(host, R.string.native_profile_picture_failed); return; }
+        if (jpeg == null || jpeg.length == 0) { toast(host, R.string.native_profile_picture_failed); return; }
         final Bitmap shown = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
         if (shown == null) { toast(host, R.string.native_profile_picture_failed); return; }
         int density = Math.max(1, Math.round(host.getResources().getDisplayMetrics().density));
@@ -153,9 +120,9 @@ final class NativePicture {
                 .show();
     }
 
-    /* The page's own two steps (src/app.js lines 2444-2446), with the picture sealed in between:
-       the bytes go up as ciphertext under a key this install makes and keeps (AvatarSeal), the
-       worker answers a media key, and that key goes onto the account. */
+    /* Step 5: the page's own two steps (src/app.js lines 2444-2446), with the picture sealed in
+       between: the bytes go up as ciphertext under a key this install makes and keeps (AvatarSeal),
+       the worker answers a media key, and that key goes onto the account. */
     private static void send(final Activity host, final String token, final byte[] jpeg, final Runnable after) {
         final AvatarSeal.Sealed sealed = AvatarSeal.seal(jpeg);
         if (sealed == null) { toast(host, R.string.native_profile_picture_failed); return; }
@@ -189,66 +156,6 @@ final class NativePicture {
                 });
             }
         }).start();
-    }
-
-    /* What the disc shows, as bytes: the middle square of what he left the editor with, at 512px and
-       the same JPEG quality the page wrote. The avatar fills the disc from this square, so the circle
-       he approved and the circle the header draws are the same picture. */
-    private static byte[] avatarJpeg(Bitmap edited) {
-        if (edited == null) return null;
-        try {
-            int w = edited.getWidth(), h = edited.getHeight();
-            int side = Math.min(w, h);
-            if (side <= 0) return null;
-            Bitmap square = Bitmap.createBitmap(edited, (w - side) / 2, (h - side) / 2, side, side);
-            Bitmap out = Bitmap.createScaledBitmap(square, AVATAR_SIDE, AVATAR_SIDE, true);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            out.compress(Bitmap.CompressFormat.JPEG, 88, bos);
-            return bos.toByteArray();
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    /* their editor reads a file, the gallery answers a content URI */
-    private static String copyToCache(Activity host, Uri u) {
-        FileOutputStream out = null;
-        InputStream in = null;
-        try {
-            File target = new File(host.getCacheDir(), "picked-" + System.currentTimeMillis() + ".jpg");
-            in = host.getContentResolver().openInputStream(u);
-            if (in == null) return null;
-            out = new FileOutputStream(target);
-            byte[] buf = new byte[8192];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            out.flush();
-            return target.getAbsolutePath();
-        } catch (Throwable t) {
-            Log.w(TAG, "the picked picture could not be copied for the editor", t);
-            return null;
-        } finally {
-            try { if (in != null) in.close(); } catch (Exception e) {}
-            try { if (out != null) out.close(); } catch (Exception e) {}
-        }
-    }
-
-    /* the edited file, sampled down only so a big picture does not have to be held at full size */
-    private static Bitmap decodeFile(String path) {
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(path, bounds);
-            int w = bounds.outWidth, h = bounds.outHeight;
-            if (w <= 0 || h <= 0) return null;
-            int sample = 1;
-            while (Math.max(w, h) / sample > 2048) sample *= 2;
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sample;
-            return BitmapFactory.decodeFile(path, opts);
-        } catch (Throwable t) {
-            return null;
-        }
     }
 
     /* the round avatar both screens draw: the picture is cut to a disc, not left as a square */
