@@ -67,7 +67,9 @@ object PasskeyText {
       PasskeyFailure.ALREADY_REGISTERED -> R.string.passkey_err_already_registered
       PasskeyFailure.BAD_REQUEST -> R.string.passkey_err_bad_request
       PasskeyFailure.COUNTER_REGRESSION -> R.string.passkey_err_counter_regression
-      PasskeyFailure.UNKNOWN_CREDENTIAL -> R.string.passkey_err_unknown_credential
+      /* OURS: an unknown credential is not "the passkey did not work": the server has no row for
+         it, so there is nothing registered here to try again with. The screen says that instead. */
+      PasskeyFailure.UNKNOWN_CREDENTIAL -> R.string.passkey_err_no_credential
       PasskeyFailure.NETWORK -> R.string.passkey_err_network
       PasskeyFailure.MALFORMED -> R.string.passkey_err_malformed
       PasskeyFailure.NO_SESSION -> R.string.passkey_err_session

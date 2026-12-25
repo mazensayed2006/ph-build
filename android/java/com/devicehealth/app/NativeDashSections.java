@@ -175,6 +175,7 @@ final class NativeDashSections {
                reads anything of the owner's: `/api/me`, `/api/keys` and the peer's own escrow blob
                are the session's own answers. */
             addLinkStateRow();
+            addOwnKeyRow();
             column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
                     false, new View.OnClickListener() {
                         public void onClick(View v) { peerKeyForm(); }
@@ -205,6 +206,21 @@ final class NativeDashSections {
                         public void onClick(View v) { lockOptions(); }
                     }, 0), gap(10));
             paintLock(hasPin);
+
+            /* RECOVERY, ON THIS SIDE TOO. The 24 words are one code for the pair, and the phone
+               whose account id is lower is the one that makes it (RecoverySync.ensure). When that
+               is this account, the words were made here and the owner's screen waited for them
+               for ever - this screen had no row to show them on, and no row to put them back with.
+               Both halves belong to the account, not to the role, so both accounts get them. */
+            column.addView(section(R.string.native_dash_recovery), gap(24));
+            column.addView(actionRow(R.drawable.symbol_qrcode_24, R.string.native_dash_recovery_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { showWords(); }
+                    }, R.string.native_dash_info_recovery), gap(10));
+            column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_restore_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { askRestore(); }
+                    }, R.string.native_dash_info_restore), gap(10));
 
             /* the way out is not the owner's: the retired profile screen served both accounts and
                had it, so the other phone keeps it here - one row on its own, below the pairing
@@ -304,6 +320,12 @@ final class NativeDashSections {
            data in it - so both accounts get it: the other side is the one that needs to see why
            nothing opens, and the row sits above the password row that fixes it. */
         addLinkStateRow();
+
+        /* THIS PHONE'S KEY, the other half of the row below it: the other phone can only take a key
+           that this one has left on the worker. A phone that signed in before the escrow existed
+           never left one, and the row below then answered "no key was left" with nothing here to
+           fix it from. */
+        addOwnKeyRow();
 
         /* OURS: the other side's key, taken with their password once.
            The escrow belongs to the account that owns the key, so this phone opens it with that
@@ -986,6 +1008,45 @@ final class NativeDashSections {
         });
     }
 
+    /* THIS PHONE'S KEY: whether the account has left one on the worker, and the one step that puts
+       it there when it has not. The value is the worker's answer, never a guess: a call that did
+       not answer keeps the dash. */
+    private void addOwnKeyRow() {
+        final TextView value = value();
+        value.setText("\u2014");
+        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_own_key_row,
+                value, new View.OnClickListener() {
+                    public void onClick(View v) { ownKeyForm(); }
+                }, R.string.native_dash_own_key_info), gap(10));
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final String state = com.devicehealth.app.chat.KeyEscrow.status(activity);
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        if ("present".equals(state)) { value.setText(R.string.native_dash_own_key_present); return; }
+                        if ("none".equals(state)) { value.setText(R.string.native_dash_own_key_none); return; }
+                        value.setText("\u2014");
+                    }
+                });
+            }
+        }, "own-key").start();
+    }
+
+    /* the same one-field dialog the chat opens by itself: this account's password, once, used to
+       wrap this phone's key and put it up - then forgotten */
+    private void ownKeyForm() {
+        keyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
+                R.string.native_dash_own_key_use, R.string.native_dash_own_key_password, new KeySubmit() {
+                    public String run(String typed) {
+                        return com.devicehealth.app.chat.KeyEscrow.publish(host, typed) ? "ok" : "failed";
+                    }
+                }, null, new Runnable() {
+                    public void run() { if (reload != null) reload.run(); }
+                });
+    }
+
     /* the other side's key: one field, once. Nothing here is kept but the key it opens. */
     private void peerKeyForm() {
         keyDialog(R.string.native_dash_peer_key_title, 0, R.string.native_dash_peer_key_use,
@@ -1501,8 +1562,12 @@ final class NativeDashSections {
                         if (code.length() == 0) { toastText(message(r)); return; }
                         long until = r.json.optLong("expiresAt", System.currentTimeMillis() + 3600000L);
                         SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
+                        /* the code is read out on this phone and typed on the other one, so the
+                           sheet names the field it goes in: a code with no receiver is a code that
+                           looks broken (his report, 252009222) */
                         showCode(R.string.native_dash_reprovision_title, code,
-                                host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until))));
+                                host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until)))
+                                        + "\n\n" + host.getString(R.string.native_dash_reprovision_where));
                     }
                 });
             }

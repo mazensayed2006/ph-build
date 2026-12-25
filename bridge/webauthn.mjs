@@ -273,11 +273,12 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
     return row;
   }
 
-  /* the codes a client may branch on. Everything that is about the credential itself is the same
-     "unauthorized" on the wire: which check failed is not something an attacker should learn. */
-  const deny = (code) => json(code === 'expired'
-    ? { error: 'unauthorized', code: 'expired' }
-    : { error: 'unauthorized', code: 'unauthorized' }, 401);
+  /* The codes a client may branch on. Everything that is about the credential itself is the same
+     "unauthorized" on the wire: which check failed is not something an attacker should learn.
+     Two are named because the screen has a different sentence for them and no other way to know:
+     `expired` (start again) and `unknown credential` (nothing is registered here - set one up). */
+  const NAMED_CODES = new Set(['expired', 'unknown credential']);
+  const deny = (code) => json({ error: 'unauthorized', code: NAMED_CODES.has(code) ? code : 'unauthorized' }, 401);
 
   async function sweepChallenges() {
     try { await q('DELETE FROM passkey_challenges WHERE expires_at < ?', [Date.now()]); } catch (e) {}
@@ -537,7 +538,11 @@ export function passkeyRoutes({ q, one, json, rpId, origin, android, app }) {
       const credentialId = String(body.credentialId || '');
       if (!credentialId) return deny();
       const cred = await one('SELECT credential_id, user_id, public_key, alg, sign_count FROM passkey_credentials WHERE credential_id = ?', [credentialId]);
-      if (!cred) return deny();
+      /* OURS: this one is named. A credential the server has no row for is not "the passkey did
+         not work" - it is "no passkey is registered for this account here", which is what the
+         person has to act on (set one up). Every other credential check stays the same
+         "unauthorized": which of them failed is not something a caller should learn. */
+      if (!cred) return deny('unknown credential');
 
       const authRaw = b64uToBytes(body.authenticatorData);
       const auth = parseAuthData(authRaw);

@@ -78,10 +78,18 @@ final class NativeLogin {
         final int kind;
         final String token;
         final String message;
+        /* the machine code the worker answers with, when it sends one. "provision" is the one that
+           matters here: the phone was removed from the account, and no password will get it back in
+           until a code from the owner's phone is typed. "" for every answer that carries none. */
+        final String code;
         Result(int kind, String token, String message) {
+            this(kind, token, message, "");
+        }
+        Result(int kind, String token, String message, String code) {
             this.kind = kind;
             this.token = token;
             this.message = message;
+            this.code = code == null ? "" : code;
         }
     }
 
@@ -89,11 +97,23 @@ final class NativeLogin {
        POST api/register {username, password, displayName}
        both answer {token, user:{id, username, displayName}} or {error} with 400/401/403/409 */
     static Result signIn(String username, String password, boolean register, String displayName) {
+        return signIn(username, password, register, displayName, "");
+    }
+
+    /* OURS: the code the owner reads out - eight characters, an hour, once.
+       Two things it does, and both belong to the same field on this screen:
+         - it is the way back in for a phone that was removed from the account (the worker answers
+           403 with code "provision" until the code is given), and
+         - it is the pairing itself for a phone that was invited and has just signed in.
+       Sent only when something was typed, so an ordinary sign-in is the same call it always was. */
+    static Result signIn(String username, String password, boolean register, String displayName,
+                         String code) {
         JSONObject b = new JSONObject();
         try {
             b.put("username", username);
             b.put("password", password);
             if (register) b.put("displayName", displayName.length() == 0 ? username : displayName);
+            if (code != null && code.trim().length() > 0) b.put("code", code.trim());
         } catch (Exception e) {
             return new Result(OFFLINE, null, "");
         }
@@ -136,7 +156,7 @@ final class NativeLogin {
             if (msg.length() == 0) msg = j.optString("message", "");
             if (!signInCall && code == 401) return new Result(AUTH, null, "");
             if (msg.length() == 0) msg = "HTTP " + code;
-            return new Result(FAILED, null, msg);
+            return new Result(FAILED, null, msg, j.optString("code", ""));
         } catch (Exception e) {
             return new Result(OFFLINE, null, "");
         } finally {

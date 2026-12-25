@@ -190,6 +190,9 @@ const opts5 = (await call('/v1/passkey/login/options', { body: {} })).body;
 const unknown = await login(auth, opts5.publicKey.challenge, 2);
 r = await call('/v1/passkey/login/verify', { body: { challengeId: opts5.challengeId, credentialId: bytesToB64u(new Uint8Array(16)), ...unknown } });
 check('an unknown credential is refused', r.status === 401, r.body);
+/* OURS: and it says which refusal it is, because the screen's sentence depends on it: "no passkey
+   is registered here, set one up" is not "that passkey did not work". */
+check('an unknown credential says so', r.body && r.body.code === 'unknown credential', r.body);
 
 /* 10. an expired challenge is refused */
 const opts6 = (await call('/v1/passkey/login/options', { body: {} })).body;

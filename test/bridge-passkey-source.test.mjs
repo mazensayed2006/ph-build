@@ -34,7 +34,7 @@ check('the two copies are the same file', fs.existsSync(designWa) && sha(srcWa) 
    the pin is the drift alarm between the source and the running bundle - but a deploy is a separate
    step, and until it happens the routes this version adds (list, remove) answer 404 while the
    refusal they carry is not live either. Refresh this pin in the same commit as the deploy. */
-check('the module is the one this commit ships', sha(srcWa) === '5411895988fe645aac42c6003d7151a8106aa79a612f75a49fa0669c73b45e14', sha(srcWa));
+check('the module is the one this commit ships', sha(srcWa) === '56068cac61067e4b219670ce460215a16ae3019921d294ac7737ecc374a739d5', sha(srcWa));
 
 const worker = (await import(pathToFileURL(path.join(ROOT, 'src/bridge.js')).href)).default;
 

@@ -1,3 +1,4 @@
+import { passkeyRoutes } from './webauthn.mjs';
 const DIAG_KEY = 'q7f3c1d9a4b8e2f6051c9d7b3a8e4f21';   /* TEMPORARY: upload diagnostics read key */
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
@@ -390,12 +391,25 @@ function assetLinkFingerprints(raw){
    right statement rather than none. A value in the environment still wins. */
 const ANDROID_PACKAGE_DEFAULT = 'com.devicehealth.app';
 
+/* OURS: the certificate the app is signed with, for a deployment that names none.
+
+   The asset links file is public data - Google fetches it from this origin - and the preview worker
+   was publishing `[]`, which makes the phone's provider refuse every passkey ceremony here with
+   NotAllowed. The same value the bridge publishes, used only when the environment does not set
+   ANDROID_SHA256_RELEASE or ANDROID_SHA256_DEBUG; a deployment that sets either one wins. If the
+   build is signed with another key, that key's fingerprint belongs in the environment, not here. */
+const ANDROID_SHA256_DEFAULT = '81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E';
+
 function assetLinks(env){
   const pkg = String((env && env.ANDROID_PACKAGE) || ANDROID_PACKAGE_DEFAULT).trim();
   if(!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(pkg)) return [];
   const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE);
   const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG);
   if(release === null || debug === null) return [];
+  /* a deployment that names neither certificate still publishes the one the app ships signed
+     with: an empty file is the same as no file for the phone, and the passkey routes on this
+     origin cannot work without it */
+  if(!release.length && !debug.length) release.push(ANDROID_SHA256_DEFAULT);
   const out = [];
   for(const prints of [release, debug]){
     if(!prints.length) continue;
@@ -1017,6 +1031,34 @@ function dbFor(env){
   if(env && env.TURSO_URL && env.TURSO_TOKEN) return {prepare: function(sql){ return tursoStmt(env, sql, []); }};
   throw new Error('no database configured');
 }
+/* ---------- D1 behind the passkey routes ----------
+   webauthn.mjs speaks one small shape and nothing else: q() answering rows for a read and changes
+   for a write, one() for a single row, and app.all/app.run for the account's own tables. This is
+   that shape over D1, so the passkey routes need no second database, no second client and no
+   second copy of the accounts. */
+async function d1Q(env, text, args){
+  const st = db(env).prepare(text).bind(...(args || []));
+  if(/^\s*(select|with)\b/i.test(text)){
+    const r = await st.all();
+    return { rows: (r && r.results) || [], changes: 0, lastId: 0 };
+  }
+  const r = await st.run();
+  return { rows: [], changes: Number((r && r.meta && r.meta.changes) || 0), lastId: Number((r && r.meta && r.meta.last_row_id) || 0) };
+}
+async function d1One(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).all();
+  const rows = (r && r.results) || [];
+  return rows.length ? rows[0] : null;
+}
+async function d1All(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).all();
+  return (r && r.results) || [];
+}
+async function d1Run(env, text, args){
+  const r = await db(env).prepare(text).bind(...(args || [])).run();
+  return { changes: Number((r && r.meta && r.meta.changes) || 0) };
+}
+
 function db(env){
   if(!env.__db) env.__db = dbFor(env);
   /* every statement is counted: it is the only honest measure of what one request costs the
@@ -1658,15 +1700,42 @@ async function devAllow(env, userId, deviceId){
   if(!d) return;
   await db(env).prepare('UPDATE devices SET revoked_at = NULL, provisioned_at = ? WHERE user_id = ? AND device_id = ?').bind(Date.now(), userId, d).run();
 }
+/* The other kind of eight characters the owner reads out: an invite code (/api/peer/invite). It is
+   made for a first pairing, and it is also the code the owner still has in front of him after a
+   phone was removed - because "remove the device" clears the pairing, and the row that issues a
+   device code needs a peer to name. Taking it here means one code, one field, one story: the code
+   the owner reads out works on the other phone whichever screen it is typed on. One use, an hour,
+   never the account's own code. */
+async function inviteTake(env, userId, code){
+  const given = provNorm(code);
+  if(given.length !== PROV_LEN) return null;
+  const inv = await db(env).prepare('SELECT code, owner_id, expires_at, used_at FROM peer_invites WHERE code = ?').bind(given).first();
+  if(!inv || inv.used_at) return null;
+  if(Number(inv.expires_at) < Date.now()) return null;
+  if(Number(inv.owner_id) === Number(userId)) return null;
+  const at = Date.now();
+  const claim = await db(env).prepare('UPDATE peer_invites SET used_at = ?, used_by = ? WHERE code = ? AND used_at IS NULL AND expires_at > ?')
+    .bind(at, userId, given, at).run();
+  const took = Number(claim && claim.meta && claim.meta.changes) || 0;
+  if(took !== 1) return null;
+  return {by: Number(inv.owner_id)};
+}
+
 /* the door itself: an account held at the door, or a device that was revoked, needs a code from
-   the owner's phone before it gets a session. Returns null when the door opens. */
+   the owner's phone before it gets a session. Returns null when the door opens.
+
+   A code typed at the sign-in screen is used whether or not the door is shut: shut, it is the way
+   back in for a phone that was removed; open, it is the pairing itself for a phone that was
+   invited and has just signed in. A code that does not open is not a reason to refuse a sign-in
+   that the door would have allowed - the account is fine, and the pairing row says what is true. */
 async function devGate(env, userId, deviceId, code){
   const flags = await db(env).prepare('SELECT needs_provision FROM users WHERE id = ?').bind(userId).first();
   const held = !!(flags && Number(flags.needs_provision) === 1);
   const dev = await devTouch(env, userId, deviceId);
-  if(!held && !(dev && dev.revoked)) return null;
-  const rec = code ? await provTake(env, userId, code) : null;
-  if(!rec) return 'provision';
+  const shut = held || !!(dev && dev.revoked);
+  if(!code) return shut ? 'provision' : null;
+  const rec = (await provTake(env, userId, code)) || (await inviteTake(env, userId, code));
+  if(!rec) return shut ? 'provision' : null;
   /* the code is the pairing: the account that issued it and the account that used it point at each
      other before the device is let in, so a phone that comes back through provisioning is never
      left without a conversation, and no server key is needed to put the two together. */
@@ -1689,8 +1758,10 @@ async function devGate(env, userId, deviceId, code){
   } catch(e){}
   await db(env).prepare('UPDATE users SET needs_provision = 0 WHERE id = ?').bind(userId).run();
   if(dev && dev.device) await devAllow(env, userId, dev.device);
-  /* the phone that just came back starts clean: every older session of that account is gone */
-  await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  /* the phone that just came back through the door starts clean: every older session of that
+     account is gone. A code typed by a phone whose door was open is a pairing, not a return, so it
+     leaves the other sessions alone - a second phone joining must not sign the first one out. */
+  if(shut) await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
   return null;
 }
 
@@ -4190,6 +4261,43 @@ export default {
         'cache-control': 'public, max-age=300'
       }});
     }
+    /* ---------- passkeys, served HERE ----------
+       The four /v1/passkey routes used to live on the bridge worker, whose database is Turso: the
+       credential rows were looked up there while the session that issued the request was minted
+       here, in D1. A real session never resolved there, so every ceremony ended in a 401 the app
+       showed as "that passkey didn't work" - on sign-in and on set-up alike (his report, 251149872).
+
+       They are mounted here now, over env.DB: one database, one sessions table, one origin. The RP
+       ID is this host, which is the origin this worker already publishes asset links for
+       (assetLinks above) - so the phone's provider will hand it a credential.
+
+       Nothing in this path reads Turso or the bridge. */
+    if(url.pathname.startsWith('/v1/passkey/') && (req.method === 'GET' || req.method === 'POST' || req.method === 'HEAD')){
+      try {
+        const rpId = String(env.RP_ID || url.host);
+        const origin = String(env.RP_ORIGIN || ('https://' + url.host));
+        const release = assetLinkFingerprints(env.ANDROID_SHA256_RELEASE) || [];
+        const debug = assetLinkFingerprints(env.ANDROID_SHA256_DEBUG) || [];
+        /* the same fallback the asset links file uses, so the two cannot disagree */
+        if(!release.length && !debug.length) release.push(ANDROID_SHA256_DEFAULT);
+        const passkeys = passkeyRoutes({
+          q: (sql, args) => d1Q(env, sql, args),
+          one: (sql, args) => d1One(env, sql, args),
+          json: j,
+          app: { all: (sql, args) => d1All(env, sql, args), run: (sql, args) => d1Run(env, sql, args) },
+          rpId,
+          origin,
+          android: {
+            packageName: String(env.ANDROID_PACKAGE || ANDROID_PACKAGE_DEFAULT),
+            fingerprints: release.concat(debug)
+          }
+        });
+        return await passkeys(req, env, url);
+      } catch(e) {
+        return j({ error: 'passkeys not configured' }, 503);
+      }
+    }
+
     if(url.pathname.startsWith('/api/') || url.pathname.startsWith('/dl/')){
       /* the limit was reached within the last minute: answer without touching the database
          at all, so a phone that keeps knocking costs nothing */
