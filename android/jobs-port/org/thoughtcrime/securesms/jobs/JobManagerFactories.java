@@ -147,63 +147,63 @@ public final class JobManagerFactories {
    * is worse than one that fails where the thread can show it.
    */
   private static final String[] BRIDGE_ONLY_JOB_KEYS = {
-      ArchiveAttachmentReconciliationJob,
-      ArchiveBackupIdReservationJob,
-      ArchiveCommitAttachmentDeletesJob,
-      ArchiveCredentialRefreshJob,
-      ArchiveThumbnailUploadJob,
-      BackupDeleteJob,
-      BackupMessagesJob,
-      BackupRefreshJob,
-      BuildExpirationConfirmationJob,
-      CallLinkUpdateSendJob,
-      CallLogEventSendJob,
-      CheckKeyTransparencyJob,
-      DeviceNameChangeJob,
-      IdentityCheckJob,
-      MultiDeviceAttachmentBackfillMissingJob,
-      MultiDeviceAttachmentBackfillRequestJob,
-      MultiDeviceAttachmentBackfillUpdateJob,
-      MultiDeviceBlockedUpdateJob,
-      MultiDeviceCallLinkSyncJob,
-      MultiDeviceConfigurationUpdateJob,
-      MultiDeviceContactUpdateJob,
-      MultiDeviceDeleteContactSyncJob,
-      MultiDeviceDeleteSyncJob,
-      MultiDeviceKeysUpdateJob,
-      MultiDeviceMessageRequestResponseJob,
-      MultiDeviceProfileContentUpdateJob,
-      MultiDeviceProfileKeyUpdateJob,
-      MultiDeviceReadUpdateJob,
-      MultiDeviceStickerPackOperationJob,
-      MultiDeviceStickerPackSyncJob,
-      MultiDeviceStorageSyncRequestJob,
-      MultiDeviceStorySendSyncJob,
-      MultiDeviceSubscriptionSyncRequestJob,
-      MultiDeviceSyncRequestJob,
-      MultiDeviceUsernameChangeSyncJob,
-      MultiDeviceVerifiedUpdateJob,
-      MultiDeviceViewOnceOpenJob,
-      MultiDeviceViewedUpdateJob,
-      PreKeysSyncJob,
-      RefreshDonationSubscriptionStatusJob,
-      RefreshOwnProfileJob,
-      RemoteConfigRefreshJob,
-      RestoreAttachmentJob,
-      RestoreAttachmentThumbnailJob,
-      RetrieveCapabilitiesJob,
-      RetrieveProfileJob,
-      RetrieveProfileJobV2,
-      SendDeliveryReceiptJob,
-      SendReadReceiptJob,
-      SendRetryReceiptJob,
-      SendViewedReceiptJob,
-      StorageAccountRestoreJob,
-      StorageForcePushJob,
-      StorageRotateManifestJob,
-      StorageSyncJob,
-      TypingSendJob,
-      UploadAttachmentToArchiveJob
+      "ArchiveAttachmentReconciliationJob",
+      "ArchiveBackupIdReservationJob",
+      "ArchiveCommitAttachmentDeletesJob",
+      "ArchiveCredentialRefreshJob",
+      "ArchiveThumbnailUploadJob",
+      "BackupDeleteJob",
+      "BackupMessagesJob",
+      "BackupRefreshJob",
+      "BuildExpirationConfirmationJob",
+      "CallLinkUpdateSendJob",
+      "CallLogEventSendJob",
+      "CheckKeyTransparencyJob",
+      "DeviceNameChangeJob",
+      "IdentityCheckJob",
+      "MultiDeviceAttachmentBackfillMissingJob",
+      "MultiDeviceAttachmentBackfillRequestJob",
+      "MultiDeviceAttachmentBackfillUpdateJob",
+      "MultiDeviceBlockedUpdateJob",
+      "MultiDeviceCallLinkSyncJob",
+      "MultiDeviceConfigurationUpdateJob",
+      "MultiDeviceContactUpdateJob",
+      "MultiDeviceDeleteContactSyncJob",
+      "MultiDeviceDeleteSendSyncJob",
+      "MultiDeviceKeysUpdateJob",
+      "MultiDeviceMessageRequestResponseJob",
+      "MultiDeviceProfileContentUpdateJob",
+      "MultiDeviceProfileKeyUpdateJob",
+      "MultiDeviceReadUpdateJob",
+      "MultiDeviceStickerPackOperationJob",
+      "MultiDeviceStickerPackSyncJob",
+      "MultiDeviceStorageSyncRequestJob",
+      "MultiDeviceStorySendSyncJob",
+      "MultiDeviceSubscriptionSyncRequestJob",
+      "MultiDeviceSyncRequestJob",
+      "MultiDeviceUsernameChangeSyncJob",
+      "MultiDeviceVerifiedUpdateJob",
+      "MultiDeviceRevealUpdateJob",
+      "MultiDeviceViewedUpdateJob",
+      "PreKeysSyncJob",
+      "RefreshDonationSubscriptionStatusJob",
+      "RefreshOwnProfileJob",
+      "RemoteConfigRefreshJob",
+      "RestoreAttachmentJob",
+      "RestoreAttachmentThumbnailJob",
+      "RetrieveCapabilitiesJob",
+      "RetrieveProfileJob",
+      "RetrieveProfileJobV2",
+      "SendDeliveryReceiptJob",
+      "SendReadReceiptJob",
+      "SendRetryReceiptJob",
+      "SendViewedReceiptJob",
+      "StorageAccountRestoreJob",
+      "StorageForcePushJob",
+      "StorageRotateManifestJob",
+      "StorageSyncJobV2",
+      "TypingSendJob",
+      "UploadAttachmentToArchiveJob"
   };
 
   public static Map<String, Job.Factory> getJobFactories(@NonNull Application application) {
@@ -516,6 +516,14 @@ public final class JobManagerFactories {
       put("ResumableUploadSpecJob",                      new FailingJob.Factory());
       put("PaymentNotificationSendJob",                  new FailingJob.Factory());
     }};
+
+    /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
+       key listed in BRIDGE_ONLY_JOB_KEYS never reaches its own class. */
+    for (String key : BRIDGE_ONLY_JOB_KEYS) {
+      factories.put(key, new BridgeOnlyJob.Factory(key));
+    }
+
+    return factories;
   }
 
   public static Map<String, Constraint.Factory> getConstraintFactories(@NonNull Application application) {
@@ -541,14 +549,6 @@ public final class JobManagerFactories {
       put(WifiConstraint.KEY,                                    new WifiConstraint.Factory(application));
 
     }};
-
-    /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
-       key listed in BRIDGE_ONLY_JOB_KEYS never reaches its own class. */
-    for (String key : BRIDGE_ONLY_JOB_KEYS) {
-      factories.put(key, new BridgeOnlyJob.Factory(key));
-    }
-
-    return factories;
   }
 
   public static List<ConstraintObserver> getConstraintObservers(@NonNull Application application) {
