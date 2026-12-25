@@ -140,6 +140,14 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/AppTheme"/>
+        <!-- OURS: the signed-out reset screen, opened from the sign-in and from nowhere else. -->
+        <activity android:name=".NativeForgotActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme"/>
         <!-- OURS: the ported registration module still builds its intents here (RegistrationIntents,
              PassphraseRequiredActivity's transfer/restore/resume paths). Registration by number is
              cancelled, so the screen is a door with one hinge: it opens the app's own sign-in. -->
