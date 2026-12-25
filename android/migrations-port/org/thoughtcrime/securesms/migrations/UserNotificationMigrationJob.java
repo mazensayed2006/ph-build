@@ -100,23 +100,9 @@ public class UserNotificationMigrationJob extends MigrationJob {
       return;
     }
 
-    String message = context.getResources().getQuantityString(R.plurals.UserNotificationMigrationJob_d_contacts_are_on_signal,
-                                                              registeredSystemContacts.size(),
-                                                              registeredSystemContacts.size());
-
-    Intent        mainActivityIntent = new Intent(context, com.devicehealth.app.NativeHealthActivity.class);
-    PendingIntent pendingIntent      = TaskStackBuilder.create(context)
-                                                       .addNextIntent(mainActivityIntent)
-                                                       .getPendingIntent(0, 0);
-
-    Notification notification = new NotificationCompat.Builder(context, NotificationChannels.getInstance().getMessagesChannel())
-                                                      .setSmallIcon(R.drawable.ic_notification)
-                                                      .setContentText(message)
-                                                      .setContentIntent(pendingIntent)
-                                                      .build();
-
-    /* NOT POSTED. This line counts how many of his contacts are on a messenger; on an app that
-       presents as device health, one sentence like that is the whole disguise gone. */
+    /* NOT POSTED, and nothing is built: the line this used to show counted how many of his
+       contacts are on a messenger, and on an app that presents as device health one sentence like
+       that is the whole disguise gone. The migration's own bookkeeping is all that is left. */
     Log.i(TAG, "Contact-notification migration ran; nothing is posted for it.");
   }
 
