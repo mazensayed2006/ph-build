@@ -1,0 +1,430 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'org.jetbrains.kotlin.plugin.serialization'
+    /* their Media/MediaFolder/TransformProperties are @Parcelize, as they are in core/util */
+    id 'org.jetbrains.kotlin.plugin.parcelize'
+    /* their schema, their generator: their .proto files under ../protowire, wired as their app module
+       wires them, so their generated protobuf classes come from their own definitions */
+    id 'com.squareup.wire' version '6.4.5'
+    /* their screens navigate with the actions their navigation graphs generate */
+    id 'androidx.navigation.safeargs' version '2.9.8'
+    /* reads app/google-services.json and generates the resources FirebaseApp.initializeApp needs;
+       without it FirebaseMessaging.getInstance() throws on a null default app */
+    id 'com.google.gms.google-services'
+    /* a crash reaches us without anybody copying anything: the SDK below reports it, this plugin
+       files it under the build it came from */
+    id 'com.google.firebase.crashlytics'
+}
+
+/* The bridge's origin is a compile-time constant in ../glue/.../BuildConfig.kt (see the comment
+   there). Nothing injects it here; this only refuses to build an APK that would have no server,
+   which is what shipped before: SIGNAL_URL was "" and the first native request failed on its own
+   assert. */
+def bridgeConfigKt = file('../glue/org/thoughtcrime/securesms/BuildConfig.kt')
+def bridgeUrlMatch = (bridgeConfigKt.text =~ /const val BRIDGE_URL = "([^"]*)"[\s\S]*?const val SIGNAL_URL = BRIDGE_URL/)
+if (!bridgeUrlMatch.find()) {
+    throw new GradleException("BuildConfig.kt: BRIDGE_URL is missing, or SIGNAL_URL does not point at it")
+}
+def bridgeOrigin = bridgeUrlMatch.group(1)
+if (!(bridgeOrigin ==~ /https:\/\/[^\/\s]+/)) {
+    throw new GradleException("BuildConfig.kt: BRIDGE_URL must be a bare https origin, got '" + bridgeOrigin + "'")
+}
+
+def vp = new Properties()
+file('../version.properties').withInputStream { vp.load(it) }
+
+/* the short commit, read once at configuration time; "unknown" outside a git checkout rather than
+   failing the build over a label */
+def gitSha = {
+    try {
+        def process = ['git', 'rev-parse', '--short=7', 'HEAD'].execute(null, rootDir)
+        def out = process.text.trim()
+        process.waitFor()
+        return out ? out : 'unknown'
+    } catch (Exception ignored) {
+        return 'unknown'
+    }
+}()
+
+android {
+    /* the libsignal jars ship desktop natives and a testing library: 698.8 MB of .dylib/.dll/.so
+       in the client jar (they land in the APK as resources, the jar has no jni/ layout) and 628 MB
+       of libsignal_jni_testing.so across four ABIs in the android AAR, which together built a
+       1.3 GB APK. Excluded here, the release APK is about 220 MB. No path collides between the two
+       artifacts, so a build without this still succeeds - it just ships 1.3 GB of natives no
+       Android device can load. */
+    packagingOptions {
+        resources {
+            excludes += ["**/*.dylib", "**/*.dll"]
+        }
+        jniLibs {
+            excludes += ["**/*.dylib", "**/*.dll", "**/libsignal_jni_testing.so"]
+        }
+    }
+    namespace 'com.devicehealth.app'
+    /* 37 because their compose ui 1.12.1 states minCompileSdk=37 and camera-core 1.6.1 states 36 */
+    compileSdk 37
+    /* the strip task finds llvm-strip through the NDK: without ndkVersion AGP cannot locate it, so
+       stripReleaseDebugSymbols copies libsignal_jni.so as it is and the APK carries its symbols
+       (132 MB for arm64 alone). This is the version already installed on the build runner. */
+    ndkVersion "27.0.12077973"
+
+    defaultConfig {
+        /* The app's own identity, decided: it installs as this app, not beside it. The namespace below is the
+           same string, so the R class every ported file imports is untouched either way. */
+        applicationId 'com.devicehealth.app'
+        minSdk 26
+        targetSdk 34
+        versionCode vp.VERSION_CODE as int
+        versionName vp.VERSION_NAME
+        /* their RemoteMegaphoneTable reads it */
+        buildConfigField 'int', 'CANONICAL_VERSION_CODE', "${vp.VERSION_CODE}"
+        /* the host their outage job resolves to decide whether their service is down */
+        buildConfigField 'String', 'SIGNAL_SERVICE_STATUS_URL', '"status.signal.org"'
+        /* the commit this APK was built from. Two builds of the same versionName look identical on a
+           phone, and a failure report that names no build cannot be matched to the source it came
+           from - which is how four build cycles went by on a fix that was already in the tree. */
+        buildConfigField 'String', 'GIT_SHA', "\"${gitSha}\""
+
+    }
+
+    /* ONE ABI, ON REQUEST: -Pabi=arm64-v8a
+       Nothing in this file has ever limited the ABIs, so `:app:assembleRelease` packs every ABI the
+       dependencies carry - and libsignal-android alone is 507.8 MB across four of them (arm64 132.3,
+       armeabi-v7a 120.5, x86 122.9, x86_64 132.1). That is the universal APK: 721 MB. A phone needs
+       one of the four, so the build takes the ABI from the command line and leaves the default
+       exactly as it was: with no -Pabi this is the same universal APK as before. */
+    def onlyAbi = (project.findProperty('abi') ?: '').toString().trim()
+    if (onlyAbi) {
+        defaultConfig {
+            ndk {
+                abiFilters.addAll(onlyAbi.split(',').collect { it.trim() })
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile '../AndroidManifest.xml'
+            /* their Kotlin and their Java sit in the same tree, and the Kotlin compiler has to
+               see both: under AGP 9's built-in Kotlin the kotlin source dir is no longer folded
+               into the java one, so both are listed in both */
+            java.srcDirs = ['../java', '../store-port-next', '../glide-port', '../glue', '../net-port', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../stories-port', '../mediakeyboard-port', '../uicomponents-port', '../passwordmanager-port', '../conversation-port', '../contacts-port', '../paging-port', '../fills-port', '../stickers-media-port', '../singles-port', '../recipients-ui-port', '../signal-service-port', '../storage-port', '../store-port', '../tail-port', '../ui-port', '../util-port', '../video-port', '../video-transcode-port', '../viewer-port']
+            kotlin.srcDirs = ['../java', '../store-port-next', '../glide-port', '../glue', '../net-port', '../appsettings-port', '../archive-port', '../attachments-port', '../audio-port', '../avatar-port', '../backup-port', '../badges-port', '../bubble-port', '../camera-port', '../core-network-port', '../core-util-jvm-port', '../core-util-port', '../database-model-port', '../database-port', '../dependencies-port', '../donations-port', '../editor-port', '../emoji-port', '../groups-port', '../jobmanager-port', '../jobs-port', '../keyvalue-port', '../migrations-port', '../mms-port', '../network-port', '../notifications-port', '../providers-port', '../recipients-port', '../registration-port', '../remote-config-port', '../settings-port', '../share-port', '../stories-port', '../mediakeyboard-port', '../uicomponents-port', '../passwordmanager-port', '../conversation-port', '../contacts-port', '../paging-port', '../fills-port', '../stickers-media-port', '../singles-port', '../recipients-ui-port', '../signal-service-port', '../storage-port', '../store-port', '../tail-port', '../ui-port', '../util-port', '../video-port', '../video-transcode-port', '../viewer-port']
+            res.srcDirs = ['../res', '../avatar-res', '../bubble-res', '../donations-res', '../emoji-res', '../ported-res', '../share-res', '../stories-res', '../mediakeyboard-res', '../passwordmanager-res']
+            assets.srcDirs = ['../assets', '../emoji-assets']
+        }
+    }
+
+    signingConfigs {
+        release {
+            /* THE KEY THAT SIGNED EVERY BUILD HE HAS INSTALLED. Android refuses an update signed
+               with a different key, so this is not interchangeable.
+
+               On a build machine the key and its password arrive as PH_KEYSTORE /
+               PH_KEYSTORE_PASSWORD (Codemagic: codemagic.yaml), and the alias as PH_KEY_ALIAS. With
+               none of them set the Codespace path is used, which is where this tree was built -
+               so a build that runs there behaves exactly as before. */
+            def ksPath = System.getenv('PH_KEYSTORE')
+            def ksPass = System.getenv('PH_KEYSTORE_PASSWORD')
+            def localKey = new File('/downloads/phone-health/.secrets/phonehealth.jks')
+            def localPass = new File('/downloads/phone-health/.secrets/ks.pass2')
+            if (ksPath == null && localKey.exists()) ksPath = localKey.absolutePath
+            if (ksPass == null && localPass.exists()) ksPass = localPass.readLines()[0]
+
+            if (ksPath != null) storeFile file(ksPath)
+            storePassword ksPass
+            keyAlias System.getenv('PH_KEY_ALIAS') ?: 'phonehealth'
+            keyPassword ksPass
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            /* the keep rules are named here, not when shrinking is switched on: a rule file the release
+               build type does not name changes nothing, and that is how a class that only appears in a
+               layout gets deleted the day minifyEnabled becomes true. See proguard-rules.pro. */
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        /* their layer needs 21: libsignal-client 0.109.2 refuses a JVM under 21, and their Kotlin
+           interfaces are compiled with -Xjvm-default=all, which changes their ABI */
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+        /* A library in this tree (org.signal:ringrtc-android, among others) is built against newer
+           java.time and java.util APIs than Android has, and AGP refuses the build without this:
+           checkReleaseAarMetadata fails with "requires core library desugaring". The dependency
+           that backs it is at the bottom of this file, and check-desugaring.py refuses a tree
+           where one is set and the other is not. */
+        coreLibraryDesugaringEnabled true
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', 'META-INF/AL2.0', 'META-INF/LGPL2.1']
+        }
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+        /* their screens bind their layouts through androidx.viewbinding.ViewBinding; without this
+           flag the class does not exist and every binding.<id> in their code is an error */
+        viewBinding true
+    }
+
+    lint { abortOnError false; checkReleaseBuilds false }
+
+    /* THE JVM HARNESS (android/HARNESS.md). Robolectric only sees the merged resources and the
+       manifest with this flag, and it is what lets a unit test inflate the app's own layouts instead
+       of stubs. returnDefaultValues keeps the plain-JUnit tests in this module working when they
+       touch an Android class no shadow covers. */
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+}
+
+/* AGP 9 has Kotlin built in: the compiler options live on the project's kotlin extension, not on
+   android{}. their interfaces are compiled with default methods and no compatibility bridges
+   (-Xjvm-default=all in their build, -jvm-default=no-compatibility in this Kotlin). */
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        freeCompilerArgs.add('-jvm-default=no-compatibility')
+    }
+}
+
+dependencies {
+    /* backs coreLibraryDesugaringEnabled above; the pair is required, not optional */
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    /* their navigation: findNavController and the nav graph helpers come from these */
+    implementation 'androidx.navigation:navigation-fragment-ktx:2.9.8'
+    implementation 'androidx.navigation:navigation-ui-ktx:2.9.8'
+    implementation 'androidx.navigation:navigation-compose:2.9.8'
+
+
+    /* ---- their runtime libraries, at their pins (libs.versions.toml) ---- */
+    /* libsignal is published only on Signal's own maven, and 0.109.2 is the version their code
+       is written against; libsignal-android carries the JNI half */
+    implementation 'org.signal:libsignal-client:0.109.2'
+    implementation 'org.signal:libsignal-android:0.109.2'
+    /* their media keyboard module (feature/media-keyboard) is Compose UI over ringrtc; the
+       ringrtc artifact carries org.signal.ringrtc.CallLinkRootKey and the call-link types */
+    implementation 'org.signal:ringrtc-android:2.78.2'
+    /* their AttachmentSaver and friends bridge coroutines to Rx with kotlinx-coroutines-rx3 */
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-rx3:1.10.2'
+    implementation 'com.squareup.okhttp3:okhttp:5.3.2'
+    implementation 'com.squareup.okhttp3:okhttp-coroutines:5.3.2'
+    implementation 'com.fasterxml.jackson.module:jackson-module-kotlin:2.12.0'
+    implementation 'io.reactivex.rxjava3:rxjava:3.1.12'
+    implementation 'io.reactivex.rxjava3:rxkotlin:3.0.1'
+    implementation 'com.googlecode.libphonenumber:libphonenumber:9.0.43'
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+
+    /* mp4 parsing: the trimmer reads and writes the box structure of a video directly. Their code
+       imports org.mp4parser.*, and that package comes from the 1.9.x fork - the 1.1.x artifact
+       with a com.googlecode group ships com.googlecode.mp4parser, which is a different package. */
+    implementation 'org.mp4parser:isoparser:1.9.56'
+    implementation 'org.mp4parser:streaming:1.9.56'
+    /* the h265 and stream helpers the muxer imports (org.mp4parser.muxer.tracks.*) are a third
+       artifact of the same fork; without it those imports have nothing to resolve against */
+    implementation 'org.mp4parser:muxer:1.9.56'
+    /* their layout inflater, off the main thread, and the TLS provider their socket code builds on.
+       AsyncAppCompatFactory sits in the -appcompat artifact, not the base one. */
+    implementation 'androidx.asynclayoutinflater:asynclayoutinflater:1.1.0'
+    implementation 'androidx.asynclayoutinflater:asynclayoutinflater-appcompat:1.1.0'
+    implementation 'org.conscrypt:conscrypt-android:2.5.2'
+    implementation 'androidx.lifecycle:lifecycle-reactivestreams:2.10.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-collections-immutable:0.4.0'
+    implementation 'androidx.sqlite:sqlite:2.6.0'
+    implementation 'androidx.work:work-runtime-ktx:2.10.5'
+    implementation 'androidx.emoji2:emoji2:1.6.0'
+    implementation 'com.google.protobuf:protobuf-kotlin-lite:4.33.2'
+    /* their loader, at their pinned version now that the toolchain reaches compileSdk 37: theirs
+       is 5.0.9 through lib:glide, and 5.0.9 refuses to build below API 37 */
+    implementation 'com.github.bumptech.glide:glide:5.0.9'
+    /* their pin (libs.versions.toml:203): their editor HUD uses a Lottie animation view */
+    implementation 'com.airbnb.android:lottie:6.7.1'
+    /* their version: their bottom bar's skip buttons are lottie-compose animations
+       (lottie_15s_skip_back/forward in feature/media-viewer's res/raw) */
+    implementation 'com.airbnb.android:lottie-compose:6.7.1'
+    /* their version (libs.versions.toml:185): their TransformProperties is annotated with
+       jackson's @JsonProperty */
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.12.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    /* the settings screens store booleans and strings through PreferenceDataStore, and the version
+       this build was resolving from transitives had no boolean setter */
+    implementation 'androidx.preference:preference:1.2.1'
+
+    implementation 'androidx.core:core:1.13.1'
+    /* the fingerprint package is gone from SDK 37; androidx.biometric answers the same question
+       on the versions the old code asked it of */
+    implementation 'androidx.biometric:biometric:1.1.0'
+    /* their pin: gradle/libs.versions.toml has androidx-media3 = 1.11.1, and their voice note
+       player is a media3 session (MediaController, MediaSessionService, SessionCommand), which
+       only exists from media3-session. One version for the whole group, never two. */
+    implementation 'androidx.media3:media3-transformer:1.11.1'
+    implementation 'androidx.media3:media3-common:1.11.1'
+    implementation 'androidx.media3:media3-effect:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-session:1.11.1'
+    implementation 'androidx.media3:media3-ui:1.11.1'
+    implementation 'androidx.media3:media3-ui-compose:1.11.1'
+
+    /* the voice note player's notification is a media-style notification: NotificationCompat
+       .MediaStyle lives in androidx.media, and media3-session only pulls that in at runtime, so
+       it has to be named here or VoiceNoteMediaNotificationProvider does not compile. Their pin. */
+    implementation 'androidx.media:media:1.7.0'
+
+    /* their camera is Compose over CameraX, and their picker is Compose over Paging: their
+       versions, from gradle/libs.versions.toml (compose-bom 2026.09.00, camera 1.6.1, paging 3.4.0) */
+    implementation platform('androidx.compose:compose-bom:2026.09.00')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.10.0'
+    implementation 'androidx.camera:camera-core:1.6.1'
+    implementation 'androidx.camera:camera-camera2:1.6.1'
+    implementation 'androidx.camera:camera-lifecycle:1.6.1'
+    implementation 'androidx.camera:camera-view:1.6.1'
+    /* their camera draws the viewfinder through CameraX's compose surface, asks the window for
+       its size, and scans QR codes: all three are in their camera module's own dependencies */
+    implementation 'androidx.camera:camera-compose:1.6.1'
+    implementation 'androidx.camera:camera-video:1.6.1'
+    implementation 'androidx.window:window:1.3.0'
+    implementation 'androidx.window:window-core:1.3.0'
+    implementation 'androidx.compose.material3.adaptive:adaptive:1.0.0'
+    implementation 'androidx.navigation3:navigation3-runtime:1.1.4'
+    implementation 'androidx.navigation3:navigation3-ui:1.1.4'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-navigation3:2.10.0'
+    implementation 'androidx.fragment:fragment-compose:1.8.9'
+    implementation 'com.google.accompanist:accompanist-drawablepainter:0.37.3'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-cbor:1.9.0'
+    implementation 'io.arrow-kt:arrow-core:2.2.2.1'
+    implementation 'com.squareup.okio:okio:3.17.0'
+    implementation 'io.reactivex.rxjava3:rxjava:3.1.10'
+    implementation 'io.reactivex.rxjava3:rxandroid:3.0.2'
+    implementation 'com.davemorrissey.labs:subsampling-scale-image-view-androidx:3.10.0'
+    implementation 'com.googlecode.libphonenumber:libphonenumber:8.13.55'
+    implementation 'androidx.lifecycle:lifecycle-process:2.10.0'
+    implementation 'androidx.coordinatorlayout:coordinatorlayout:1.2.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'com.google.accompanist:accompanist-permissions:0.28.0'
+    implementation 'androidx.fragment:fragment-ktx:1.8.9'
+    implementation 'com.google.zxing:core:3.5.4'
+    implementation 'androidx.paging:paging-runtime:3.4.0'
+    /* OURS: their database layer stands on androidx.sqlite (SupportSQLiteDatabase and friends);
+       without it their core:database base does not compile. */
+    implementation 'androidx.sqlite:sqlite:2.5.0'
+    implementation 'androidx.sqlite:sqlite-framework:2.5.0'
+    implementation 'androidx.paging:paging-compose:3.4.0'
+    /* their pins: sqlcipher is the database underneath their tables, credentials backs the passkey
+       screens, play-services-base is what the backup upgrade check asks about Google Play */
+    implementation 'net.zetetic:sqlcipher-android:4.22.0'
+    implementation 'androidx.credentials:credentials:1.6.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.6.0'
+    /* their ContactSelectionListFragment pulls to refresh with this */
+    implementation 'androidx.swiperefreshlayout:swiperefreshlayout:1.2.0'
+    implementation 'com.google.android.gms:play-services-base:18.10.0'
+    /* the SMS retriever their registration layer asks for its verification code: RegistrationRepository
+       calls SmsRetriever.getClient and SmsRetrieverReceiver listens for the broadcast it sends. The
+       artifact is what carries com.google.android.gms.auth.api.phone; without it both files fail to
+       resolve the class, and javac fails on the receiver after Kotlin is done. */
+    implementation 'com.google.android.gms:play-services-auth-api-phone:18.3.1'
+    /* FCM. bubble-port's FcmUtil.java imports FirebaseApp and FirebaseMessaging, and
+       RegistrationRepository.getFcmToken() is what puts a token in the registration body; the
+       artifact was missing, so javac would have failed on it the moment Kotlin reached zero.
+       The BOM picks the messaging version, so the two can never drift apart. */
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-messaging'
+    /* the reporter itself; the BOM fixes its version (21.1.1) so it cannot drift from messaging.
+       CrashReporting.install() is what configures it, in PhoneHealthApp.onCreate. */
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    /* NO play-services-maps HERE, and this is deliberate.
+       The place picker needs com.google.android.gms.maps.MapView and SupportMapFragment, and this
+       tree already carries its own stand-ins for them under android/java/com/google/android/gms/maps
+       (ten small files, written for exactly that screen). Adding the real SDK as well put the same
+       class in two dex files and release dexing refused to finish:
+
+         Type com.google.android.gms.maps.CameraUpdate is defined multiple times
+
+       One of the two has to go, and the stand-ins are the ones the whole tree already compiles and
+       runs against. They are also the honest build today: there is no Maps API key in the manifest,
+       so the real SDK would draw the same blank map and pull Play Services in to do it.
+       When a key exists, delete android/java/com/google/android/gms/maps and put this line back:
+         implementation 'com.google.android.gms:play-services-maps:19.0.0'
+    */
+    /* OURS. enable_call_notification_settings_dialog_fragment is their two-column GridLayout,
+       verbatim; androidx.gridlayout is the artifact that carries the class. */
+    implementation 'androidx.gridlayout:gridlayout:1.0.0'
+
+    /* the passkey client's own tests: base64url, the two JSON documents, and the CBOR wrapper.
+       Pure JVM, no device and no provider - which is the only way they can run before the ceremony
+       is ever opened on a phone. */
+    testImplementation 'junit:junit:4.13.2'
+    /* the harness: real layouts inflated, real activities launched, navigation graphs walked, all on
+       the JVM with no device. 4.18 is the line that knows AGP 9 and SDK 37 (robolectric.org,
+       compatibility table: 4.18 covers API 24-37 on Gradle 9.8 / AGP 9.5). */
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    /* The app links conscrypt-android, whose native library exists only on a device: on the JVM the
+       provider dies at class-init with UnsatisfiedLinkError "no conscrypt_jni", which is what took
+       every harness test down before it could look at the tree. The uber jar is the same provider,
+       built for the JVM, and it is what upstream uses for its own unit tests. */
+    testImplementation 'org.conscrypt:conscrypt-openjdk-uber:2.5.2'
+}
+
+wire {
+    kotlin {
+        javaInterop = true
+    }
+    /* every proto in one source set: in their build each module generates its own and the app
+       depends on it; here the app is the only module, so all of their schemas generate together */
+    sourcePath {
+        srcDir('../protowire/app')
+        srcDir('../protowire/libsignal-service')
+        srcDir('../protowire/archive')
+        srcDir('../protowire/storage')
+        srcDir('../protowire/emoji')
+        srcDir('../protowire/registration')
+        srcDir('../protowire/network')
+        srcDir('../protowire/core-util-jvm')
+    }
+}
+
+/* The harness runs on the JDK 21 this project compiles with, and Robolectric needs the JDK internals
+   these flags open (robolectric.org/getting-started, "Running with Java 17 and higher"). The heap is
+   raised because a unit test here holds the whole app's merged resources in memory; 2 GB is what the
+   4-core/16 GB codespace can spare for it. */
+tasks.withType(Test).configureEach {
+    maxHeapSize = '2g'
+    jvmArgs += [
+        '--add-opens=java.base/java.lang=ALL-UNNAMED',
+        '--add-opens=java.base/java.util=ALL-UNNAMED',
+        '--add-opens=java.base/java.io=ALL-UNNAMED',
+        '--add-opens=java.base/java.net=ALL-UNNAMED',
+        '--add-opens=java.base/java.security=ALL-UNNAMED',
+        '--add-opens=java.base/java.text=ALL-UNNAMED',
+        '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
+        '--add-opens=java.desktop/java.awt.font=ALL-UNNAMED',
+        '--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
+    ]
+}
