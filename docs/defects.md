@@ -4,7 +4,7 @@ One list for the whole app. The rule from the user (25 Dec, 20:51): **an item is
 is verified on the emulator against a built APK.** A patch that exists is not closed. A fix that is in
 a build he has not installed is not closed either - it is "in code, unverified".
 
-Last updated: 25 Dec 2026, 21:05 EET, by the build/gate agent.
+Last updated: 25 Dec 2026, 21:07 EET, by the build/gate agent.
 Evidence for every line is either a run id, a commit, a patch file, or a dump in a run artifact.
 
 ## Counts
@@ -18,7 +18,7 @@ Evidence for every line is either a run id, a commit, a patch file, or a dump in
 | blocked behind another item | 3 |
 | not started (screen/button pass) | 1 |
 | **app defects total** | **21** |
-| infrastructure defects (not the app) | 5 |
+| infrastructure defects (not the app) | 6 |
 
 ## App defects
 
@@ -51,9 +51,10 @@ Evidence for every line is either a run id, a commit, a patch file, or a dump in
 | # | defect | state | evidence / blocker |
 |---|---|---|---|
 | I1 | `ph-build` main's app tree does not compile | open, not mine | `WaveFormSeekBarView.java:71` and `AudioView.java:247`, `cannot find symbol`, on the mirror commit `3500b600`. Every branch cut from main inherits it |
-| I2 | The emulator gate could not get past the PIN | closed | the account PIN is server-side; the gate now clears it with `POST /api/pin/clear` and presses the pad's confirm cell (`77aeb111`). It passes the PIN screen as of run 51830372463 |
+| I2 | The emulator gate could not get past the PIN | PARTLY, corrected 21:06 | what is true: `POST /api/pin/clear` works (`{"ok":true,"hasPin":false}` both accounts) and on run 51830372463 both devices DID get past the local lock - A ended on "The chat is closed", B on "Waiting for the other phone". What is NOT true is any implication that the gate reached the chat: it did not, and on the later runs 51831563724 / 51833305048 the lock did not let go at all. The verifier was right to send this back. The real fix is app-side and is #0 |
 | I3 | The merge gate is not wired into `gate.yml` | staged | `fix/gate-merge-step` `80b3b759`, blocked by I1 |
 | I4 | No way to compile a branch without a full gate or release | closed | `compile-any.yml` (`8142b8be`): dispatch with `-f ref=<branch or sha>`, it prints `COMPILE_EXIT=<code>` and the exact error lines, nothing else. Built after the codespace route died |
+| I6 | The JVM harness dies at `StoreInit.start`: `UnsatisfiedLinkError: no sqlcipher in java.library.path` | open, needs an owner | 50 rows on `/api/errors`, all `device=robolectric`, `app_version 1.4.2`, `SqlCipherLibraryLoader.load` -> `StoreInit.kt:52`. This is why `harness.sh` cannot prove "every layout, every activity, every nav graph" - the native library is not on the JVM path for `testDebug`. Not a missing-SDK problem and not the same as I1 |
 | I5 | Three server-owned items on the worker's own list | 2 of 3 CLOSED, 1 open | CLOSED: codes burnt before the pairing is decided, and a stale code being a silent no-op - both `f3c6495`, live at stamp 1798225301200, `test/code-burn-order.test.mjs` (10 assertions). `POST /api/login` and `POST /api/passkey/login` now return `pairing`: none / paired / already_paired / code_unusable / pair_failed, which is what the app should display instead of nothing. OPEN: per-isolate rate limits |
 
 ## Credentials the verifier can use
