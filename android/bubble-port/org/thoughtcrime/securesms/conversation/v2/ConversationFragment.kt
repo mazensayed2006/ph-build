@@ -2401,7 +2401,11 @@ class ConversationFragment :
   private fun presentWallpaper(recipient: Recipient) {
     /* OURS: the wallpaper he chose on the native screen (or on the page - the same ph_wall setting)
        wins over what their store holds; with nothing chosen this is exactly their own value. */
+    /* this runs on the main thread on every open, so it is one of the things the stall report should
+       be able to name: a slow wallpaper is a slow screen */
+    com.devicehealth.app.Trace.mark("wallpaper.present.start")
     val chatWallpaper = NativeChatWallpaper.resolve(requireContext(), recipient.wallpaper)
+    com.devicehealth.app.Trace.mark("wallpaper.present.resolved")
     if (recipient.isReleaseNotes) {
       applyReleaseNotesWallpaper()
     } else {
