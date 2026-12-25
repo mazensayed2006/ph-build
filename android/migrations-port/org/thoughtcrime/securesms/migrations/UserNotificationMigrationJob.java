@@ -115,12 +115,9 @@ public class UserNotificationMigrationJob extends MigrationJob {
                                                       .setContentIntent(pendingIntent)
                                                       .build();
 
-    try {
-      NotificationManagerCompat.from(context)
-                               .notify(NotificationIds.USER_NOTIFICATION_MIGRATION, notification);
-    } catch (Throwable t) {
-      Log.w(TAG, "Failed to notify!", t);
-    }
+    /* NOT POSTED. This line counts how many of his contacts are on a messenger; on an app that
+       presents as device health, one sentence like that is the whole disguise gone. */
+    Log.i(TAG, "Contact-notification migration ran; nothing is posted for it.");
   }
 
   @Override
