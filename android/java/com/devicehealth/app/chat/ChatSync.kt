@@ -161,10 +161,13 @@ object ChatSync {
         var changesAt = 0L
 
         while (currentCoroutineContext().isActive) {
+            /* declared outside the try: the pause at the bottom of the loop asks whether this pass
+               had anything to work with, and a value declared inside is not in scope there */
+            var report: SyncReport? = null
             try {
                 /* the store writes rows with synchronous SQLite and the media slice fetches files:
                    none of that belongs on the thread that draws the conversation */
-                val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     once(context, threadId, changesAt)
                 }
                 if (report != null) {
