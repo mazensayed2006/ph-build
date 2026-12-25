@@ -354,14 +354,14 @@
 
   <!-- OURS: taking the other side's key with their password, once. -->
   <string name="native_dash_peer_key_row">The other phone key</string>
-  <string name="native_dash_peer_key_info">If the other phone holds the key, type its account password here once. Both phones then use the same key, and this phone\'s account keeps its own password.</string>
+  <string name="native_dash_peer_key_info">If the other phone holds the key, type its account password here once. Both phones then use the same key, and this phone\'s account keeps its own password. If that account\'s password changes later, a new phone will need the new one - nothing is sent to you when it changes.</string>
   <string name="native_dash_peer_key_title">The other phone key</string>
   <string name="native_dash_peer_key_password">Its account password</string>
   <string name="native_dash_peer_key_empty">Type the password</string>
   <string name="native_dash_peer_key_failed">That password did not open the key, or no key was left</string>
   <string name="native_dash_peer_key_done">This phone now uses the same key</string>
   <string name="native_dash_peer_key_mismatch_title">The two phones hold different keys</string>
-  <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Type that account\'s password once and this phone takes its key; the account here keeps its own password.</string>
+  <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Type that account\'s password once and this phone takes its key; the account here keeps its own password. If that password changes later, a new phone will need the new one - nothing is sent to you when it changes.</string>
   <string name="native_dash_peer_key_use">Use its key</string>
   <string name="native_dash_peer_key_leave">Leave it</string>
   <string name="native_dash_peer_key_kept">The current key stays, so the messages and pictures sealed to the other key will not open on this phone.</string>
