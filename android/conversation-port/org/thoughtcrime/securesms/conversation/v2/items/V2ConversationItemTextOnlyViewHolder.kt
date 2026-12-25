@@ -420,6 +420,22 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.body.setLinkTextColor(themeDelegate.getBodyTextColor(conversationMessage))
 
     val record = conversationMessage.messageRecord
+
+    /* OURS: a place is drawn as a place, not as the JSON that carried it.
+
+       The Worker sends a location as `{lat, lng, acc, a}` in the body (`/api/send`), and a message
+       with a point is text-only by their own rules (`MessageRecordUtil.isTextOnly`: no attachment,
+       no quote), so it lands in this bubble. The card is a block beside the body text: the address
+       the sender's phone read, the point under it, and a tap that hands the point to a map app.
+       Nothing else in this bubble changes. */
+    val place = com.devicehealth.app.chat.PlaceBody.parse(record.body?.toString())
+    val placeBlock = binding.root.findViewById<View>(R.id.conversation_item_place)
+    if (place != null && place.hasPoint) {
+      presentPlace(placeBlock, place)
+      binding.body.visible = false
+      return
+    }
+    placeBlock?.visible = false
     var styledText: Spannable = conversationMessage.getDisplayBody(context)
     if (conversationContext.isMessageRequestAccepted) {
       linkifyMessageBody(styledText)
@@ -445,6 +461,20 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
 
     binding.body.visible = bodyText.isNotEmpty()
     binding.body.text = bodyText
+  }
+
+  /** The place block: the address, the point, and the map app that opens when it is tapped. */
+  private fun presentPlace(block: View?, place: com.devicehealth.app.chat.PlaceBody) {
+    if (block == null) return
+
+    block.visible = true
+    block.findViewById<android.widget.TextView>(R.id.conversation_item_place_address)?.text =
+      com.devicehealth.app.place.PlaceCard.title(getContext(), place)
+    block.findViewById<android.widget.TextView>(R.id.conversation_item_place_coords)?.text =
+      com.devicehealth.app.place.PlaceCard.subtitle(place)
+
+    block.contentDescription = getContext().getString(R.string.place_card_open_hint)
+    block.setOnClickListener { com.devicehealth.app.place.PlaceCard.open(it.context, place) }
   }
 
   private fun linkifyMessageBody(messageBody: Spannable) {

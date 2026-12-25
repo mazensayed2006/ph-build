@@ -67,7 +67,9 @@ object ChatSync {
         }
         val api = HttpWorkerApi.forApp(app)
         val media = MediaPipeline.incoming(app, ApiAttachmentTransport(api))
-        return SignalStoreChatStore(self, HistorySink.None, media)
+        /* the poll rows and the contact card: the store writes the message row, this writes the rows
+           their own bubble reads, or a poll arrives as a wall of JSON */
+        return SignalStoreChatStore(self, HistorySink.None, media, WorkerContent(app))
     }
 
     /**

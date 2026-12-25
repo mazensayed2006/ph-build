@@ -87,6 +87,13 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
+        <!-- OURS: the composer's location button. Their place picker needed the Maps SDK and a key
+             this build has neither of, so it drew a blank square and never produced a place; this
+             sheet asks the phone where it is and sends the point. Not exported, no filter. -->
+        <activity android:name="com.devicehealth.app.place.ShareLocationActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/AppTheme"/>
         <!-- OURS: the conversation's attach button, between their launcher and our camera/picker -->
         <activity android:name=".OurMediaSendActivity"
             android:exported="false"

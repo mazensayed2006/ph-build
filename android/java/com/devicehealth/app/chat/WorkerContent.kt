@@ -1,0 +1,114 @@
+package com.devicehealth.app.chat
+
+import android.content.Context
+import android.content.ContentValues
+import com.devicehealth.app.Trace
+import com.devicehealth.app.net.PollBody
+import com.devicehealth.app.net.WorkerMessage as NetMessage
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.bridge.chatstore.MessageContent
+import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
+import org.thoughtcrime.securesms.contactshare.Contact
+import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.recipients.Recipient
+
+/*
+ * OURS. What the other phone's poll and contact card need beyond the message row.
+ *
+ * The store writes the row; this writes the rows their own renderer reads (see `MessageContent`).
+ * Two things are worth saying about the order:
+ *
+ * - the poll is created against the row id first, and only then are the votes applied: a vote needs
+ *   the option ids, and those exist only once the poll is there;
+ * - the body of a poll is replaced with its question, and the body of a contact with nothing at all.
+ *   The JSON the Worker carries is a transport, not a message: the bubble draws the poll and the
+ *   card, and what is left in the body is what the thread list, the notification and a reply quote
+ *   read.
+ *
+ * A message whose body will not parse is left exactly as it arrived. It is not deleted and not
+ * hidden: a row that says something odd is better than a message that disappears because this file
+ * did not understand it.
+ */
+class WorkerContent(private val context: Context) : MessageContent {
+
+  private val TAG = Log.tag(WorkerContent::class.java)
+
+  override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
+    when (message.kind) {
+      NetMessage.KIND_POLL -> writePoll(threadId, rowId, message)
+      NetMessage.KIND_CONTACT -> writeContact(rowId, message)
+      else -> Unit
+    }
+  }
+
+  private fun writePoll(threadId: Long, rowId: Long, message: WorkerMessage) {
+    val body = PollBody.parse(message.body) ?: run {
+      Trace.mark("content.poll.unparsed")
+      return
+    }
+
+    val self = Recipient.self().id.toLong()
+    val peer = peerId(threadId)
+    val author = if (message.mine) self else peer
+
+    val pollId = ContentRows.writePoll(rowId, body.question, body.multi, body.options, author)
+    if (pollId == null) {
+      Trace.mark("content.poll.refused")
+      return
+    }
+
+    setBody(rowId, body.question)
+
+    val tally = message.poll
+    if (tally != null) {
+      ContentRows.applyTally(rowId, tally, peer)
+    }
+  }
+
+  private fun writeContact(rowId: Long, message: WorkerMessage) {
+    val body = ContactBody.parse(message.body) ?: run {
+      Trace.mark("content.contact.unparsed")
+      return
+    }
+    if (body.empty) {
+      Trace.mark("content.contact.empty")
+      return
+    }
+
+    val contact = Contact(
+      Contact.Name(body.name.takeIf { it.isNotBlank() }, null, null, null, null, null),
+      null,
+      if (body.phone.isBlank()) emptyList() else listOf(Contact.Phone(body.phone, Contact.Phone.Type.MOBILE, null)),
+      emptyList(),
+      emptyList(),
+      null
+    )
+
+    ContentRows.writeContacts(rowId, listOf(contact))
+  }
+
+  /** The question, so the thread list and the notification say something a person can read. */
+  private fun setBody(rowId: Long, body: String) {
+    try {
+      val values = ContentValues().apply { put(MessageTable.BODY, body) }
+      SignalDatabase.writableDatabase.update(
+        MessageTable.TABLE_NAME,
+        values,
+        "${MessageTable.ID} = ?",
+        arrayOf(rowId.toString())
+      )
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not set the question on row $rowId", t)
+    }
+  }
+
+  /** The other phone's recipient row: with one peer, it is whoever this message is not from. */
+  private fun peerId(threadId: Long): Long {
+    return try {
+      SignalDatabase.threads.getRecipientForThreadId(threadId)?.id?.toLong() ?: Recipient.self().id.toLong()
+    } catch (t: Throwable) {
+      Recipient.self().id.toLong()
+    }
+  }
+}

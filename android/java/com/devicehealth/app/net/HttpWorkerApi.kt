@@ -184,6 +184,17 @@ class HttpWorkerApi(
     )
   }
 
+  override suspend fun vote(messageId: Long, options: List<Int>): PollTally = io {
+    val opts = org.json.JSONArray()
+    options.forEach { opts.put(it) }
+    val o = callJson(
+      "POST",
+      "/api/vote",
+      json = JSONObject().put("id", messageId).put("opts", opts)
+    )
+    PollTally.from(o)
+  }
+
   override suspend fun publishKey(pub: String): Unit = io {
     callJson("POST", "/api/keys", json = JSONObject().put("pub", pub))
     Unit

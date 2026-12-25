@@ -38,11 +38,15 @@ import java.util.concurrent.TimeUnit
  * @param media told about every row this store writes, so a message that carries a picture, a clip,
  *   a voice note or a file gets its attachment row. [MessageMedia.None] is a build with no media
  *   slice, and is the default for the same reason.
+ * @param content told about every row this store writes, so a poll gets its poll rows and a contact
+ *   card goes on the row. [MessageContent.None] is a build with neither, and is the default for the
+ *   same reason again.
  */
 class SignalStoreChatStore(
   private val selfRecipientId: RecipientId,
   private val history: HistorySink = HistorySink.None,
-  private val media: MessageMedia = MessageMedia.None
+  private val media: MessageMedia = MessageMedia.None,
+  private val content: MessageContent = MessageContent.None
 ) : ChatStore {
 
   private val TAG = Log.tag(SignalStoreChatStore::class)
@@ -185,6 +189,14 @@ class SignalStoreChatStore(
       /* a picture that could not be attached must not lose the message: the row is written, the
          reason is in the log, and the next pass finds the message already stored */
       Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
+    }
+
+    /* and the poll or the contact card, which are drawn from rows of their own rather than from the
+       body. Same rule: a card that could not be written must not lose the message. */
+    try {
+      content.write(threadId, rowId, message)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not write the content of Worker message ${message.id} to row $rowId", t)
     }
 
     return WriteResult.Inserted(message.id, rowId)

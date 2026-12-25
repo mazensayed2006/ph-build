@@ -172,6 +172,16 @@ interface WorkerApi {
   suspend fun react(messageId: Long, emoji: String): ReactionResult
 
   /**
+   * `POST /api/vote {id, opts}` -> `{ok, id, votes, myVotes}` (`src/api.js`, `/api/vote`).
+   *
+   * [options] is the complete set of options this account is voting for, not a toggle: the worker
+   * deletes this account's picks and writes the list, which is what makes a repeated or reordered
+   * vote harmless. It refuses anything that is not a poll message with 404, and drops indexes that
+   * are outside the poll. A single-choice poll keeps only the first.
+   */
+  suspend fun vote(messageId: Long, options: List<Int>): PollTally
+
+  /**
    * `POST /api/attach {id, mediaKey, mediaType, mediaSize}`: fills the stored key into the row that
    * was already inserted with `pending = true`. Only the sender of that row may call it.
    */

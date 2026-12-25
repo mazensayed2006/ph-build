@@ -117,6 +117,20 @@ object MediaSendBridge {
         AttachmentKind.FILE -> "file"
     }
 
+    /**
+     * Says, once and in the phone's language, that a file did not go.
+     *
+     * Public because the composer's own file button ([com.devicehealth.app.chat.ComposerSend]) sends
+     * through the same uploader and must fail the same way: a picked file that vanishes without a
+     * word is the worst answer there is.
+     */
+    fun fail(context: Context, reason: AttachmentException.Reason?) {
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(app, reasonText(app, reason), Toast.LENGTH_LONG).show()
+        }
+    }
+
     /** the phone's language, and never a stack trace. Public so the voice note's failure says the same. */
     fun reasonText(context: Context, reason: AttachmentException.Reason?): String {
         val arabic = Locale.getDefault().language.startsWith("ar")
