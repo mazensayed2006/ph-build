@@ -57,6 +57,11 @@ jobs:
 
       - name: build the worker and run every suite in that tree
         run: |
+          # NOT `set -e`. GitHub runs a step as `bash -e`, and with that a failing suite kills the
+          # script before the per-suite line and SUITES_EXIT are printed - so the one line every
+          # caller greps for goes missing on exactly the runs that matter. Found by dispatching this
+          # at cdbb30d: the job went red with three suite lines and no SUITES_EXIT at all.
+          set +e
           set -uo pipefail
           mkdir -p dist
           if ! node build.mjs > /tmp/build.log 2>&1; then
