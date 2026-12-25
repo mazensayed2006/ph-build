@@ -48,7 +48,7 @@ import java.util.concurrent.Executors
  *
  * [Conversation] and [Waiting] are both the native screen: the first with the peer's rows in the
  * store, the second with nothing to talk to yet. [Revoked] is the closed chat with its reason.
- * [ToPage] is the page's own chat, and only the answers that cannot paint anything at all land there.
+ * Every answer now paints a native screen; there is no route left that hands the tap to the page.
  */
 sealed interface Route {
 
@@ -331,8 +331,21 @@ object ChatEntry {
         step
       }
     } catch (t: Throwable) {
+      /* OURS: this is the catch that stops the chat from opening at all, and it was the one catch on
+         this path that wrote nothing down. The inner steps call ErrorLog.record, so a refusal inside
+         the registration was recorded and this - the outer failure, the one that turns into "The
+         account is still being set up" and a PH- code on the screen - was not. A code derived from
+         the step is not an error: the screen shows a hash of the word "setup" and the device holds
+         nothing that says what threw. It is recorded before the log line, so the report screen has
+         it even on a build where the log itself is not readable. */
+      try { com.devicehealth.app.ErrorLog.record(app, "chat.setup", t) } catch (ignored: Throwable) {}
       Log.w(TAG, "The account setup did not finish", t)
-      "setup"
+      /* OURS: the step carries the kind of failure, not just "setup". A bare "setup" hashed to one
+         code for every way the setup can throw, so the screen said PH-5630 whether the worker was
+         unreachable, the store refused a write, or the registration was refused - the code could not
+         tell them apart and neither could he. Diag strips the changing parts, so the same failure
+         still gives the same code, and two different ones no longer share it. */
+      "setup: " + t.javaClass.simpleName
     }
   }
 

@@ -156,7 +156,9 @@ final class Crash {
             byte[] buf = new byte[4096];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toString("UTF-8");
+            /* the screen and the copy button both read this, and a frame that names the ported
+               messenger names the whole app: the crash is shown in this app's own package */
+            return DiagReport.hide(out.toString("UTF-8"));
         } catch (Throwable t) {
             return "";
         } finally {

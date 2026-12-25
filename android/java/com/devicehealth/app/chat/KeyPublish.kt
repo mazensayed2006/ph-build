@@ -73,8 +73,24 @@ object KeyPublish {
       return
     }
 
+    /* OURS: publish the one shape every build reads.
+
+       A blob written by the old page can hold its public half in another encoding (URL-safe base64,
+       a point without its 0x04, a DER key). `POST /api/keys` takes standard base64 of 40-200
+       characters and answers 400 to anything else - which nothing on the phone used to notice, and
+       the other phone then had no key at all. So the value is read and rewritten in the canonical
+       shape here, and a value that is not a P-256 key at all fails loudly instead of posting. */
+    val wire = try {
+      com.devicehealth.app.PeerPublic.canonical(pub)
+    } catch (t: Throwable) {
+      Trace.mark("key.publish.not-a-key")
+      Log.w(TAG, "This phone's identity public half is not a P-256 key: " +
+        com.devicehealth.app.PeerPublic.describe(pub), t)
+      return
+    }
+
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val same = prefs.getString(KEY, "") == pub
+    val same = prefs.getString(KEY, "") == wire
 
     /* OURS: published on every launch, not only when the value changes.
 
@@ -85,13 +101,16 @@ object KeyPublish {
        cost of not being able to be wrong about it. */
     try {
       // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
-      runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
-      prefs.edit().putString(KEY, pub).apply()
+      runBlocking { HttpWorkerApi.forApp(context).publishKey(wire) }
+      prefs.edit().putString(KEY, wire).apply()
       publishedFor.set(account)
       Trace.mark(if (same) "key.republished" else "key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */
       BodySeal.forget()
+
+      /* and every body that was waiting for a key gets one more try now that this phone has one */
+      SealedBodyRetry.request(context, force = true)
     } catch (t: Throwable) {
       /* a phone that cannot publish still reads its own messages; the next launch tries again */
       Trace.mark("key.publish.failed")

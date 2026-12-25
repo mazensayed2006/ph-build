@@ -16,7 +16,7 @@ public final class RecoveryStore {
     private RecoveryStore() {}
 
     /** The 24 words, or "" when this install has none. */
-    static String words(Context c) {
+    public static String words(Context c) {
         String inBlob = RecoveryBlob.wordsIn(Ek.load(c));
         if (inBlob.length() > 0) return inBlob;
         /* the page's own mirror, for a build whose blob has not been written yet */
@@ -37,7 +37,7 @@ public final class RecoveryStore {
     }
 
     /** The identity's private half as the JWK the page keeps (a nested object), or "". */
-    static String identityPrivateJwk(Context c) {
+    public static String identityPrivateJwk(Context c) {
         String id = RecoveryBlob.objectIn(Ek.load(c), "id");
         return RecoveryBlob.objectIn(id, "priv");
     }

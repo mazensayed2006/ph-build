@@ -441,7 +441,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         /* the bytes, not the text: the same point is standard base64 here and can be URL-safe,
            unpadded or DER there, and comparing the strings told a phone that held the same key that
            the two phones hold different ones */
-        differ = !mine.isNullOrEmpty() && !com.devicehealth.app.chat.KeyEscrow.sameKey(mine, pub)
+        differ = !mine.isNullOrEmpty() && !com.devicehealth.app.chat.KeyCarrier.sameKey(mine, pub)
       }
       val state = when {
         differ -> "mismatch"
@@ -472,7 +472,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          typed a correct password into an empty space and was told it was wrong (his report,
          251120431). The blob this phone made earlier is put up here without the password; when it
          never made one, the password is the only thing that can, and it is asked for once. */
-      val upload = com.devicehealth.app.chat.KeyEscrow.ensureUploaded(applicationContext)
+      val upload = com.devicehealth.app.chat.KeyCarrier.ensureUploaded(applicationContext)
       if (upload == "no-blob") {
         runOnUiThread { askOwnKeyOnce() }
         return@Thread
@@ -967,6 +967,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try {
       WatchService.appVisible = true
       WatchService.chatOpen = true
+      /* the id, not just the fact: this is the half the notification layer reads, and it is set
+         before anything below can fail */
+      WatchService.chatThreadId = openThreadId
     } catch (t: Throwable) {
       Log.w(TAG, "the chat could not mark itself as open", t)
     }
@@ -1013,6 +1016,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     /* the snapshot the system keeps is taken after this, so the cover is already over the chat */
     cover?.visibility = View.VISIBLE
     try { WatchService.chatOpen = false } catch (t: Throwable) {}
+    try { WatchService.chatThreadId = 0L } catch (t: Throwable) {}
     try { WatchService.appVisible = false } catch (t: Throwable) {}
     /* the chat is no longer on screen, so a message that arrives from now on is notified again */
     try {
@@ -1211,7 +1215,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     })
 
     page.addView(TextView(this).apply {
-      setText(getString(R.string.native_chat_not_ready_body, step))
+      /* OURS: the setup failure is the one a new install sees first, and "(setup)" read like a
+         crash. It says what is happening in plain words instead; the other steps keep the sentence
+         that names them, because there the step is the useful part. */
+      setText(
+        if (step.startsWith("setup")) getString(R.string.native_chat_not_ready_setup)
+        else getString(R.string.native_chat_not_ready_body, step)
+      )
       textSize = 16f
       setTextColor(textColor)
       gravity = Gravity.CENTER

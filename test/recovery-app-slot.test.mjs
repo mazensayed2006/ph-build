@@ -70,7 +70,8 @@ check("another account's history is empty", r.status === 200 && r.data.snapshots
 /* ---------- 7. the verifier route the client has always called ---------- */
 r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', token: ta, body: { proof: 'A'.repeat(43) } });
 check('the verifier route answers now', r.status === 200 && r.data.stored === true, r.data);
-check('and the proof is kept under the account', (await h.env.MEDIA.get('rec/ver/u' + ida)) === 'A'.repeat(43));
+const proofRow = await h.env.MEDIA.get('rec/ver/u' + ida);
+check('and the proof is kept under the account', !!proofRow && typeof JSON.parse(proofRow).h === 'string');
 r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', token: ta, body: { proof: 'short' } });
 check('a proof of the wrong shape is refused', r.status === 400, r.data);
 r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', body: { proof: 'A'.repeat(43) } });

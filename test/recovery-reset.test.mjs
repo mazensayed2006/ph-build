@@ -50,7 +50,10 @@ check('a proof of the wrong shape is refused', r.status === 400, r.data);
 
 r = await call(worker, h, '/v1/recovery/verify', { method: 'PUT', token: firstToken, body: { proof: PROOF } });
 check('the proof is stored under the account the session names', r.status === 200 && r.data.stored === true, r.data);
-check('and it is that account\'s own slot', (await h.env.MEDIA.get('rec/ver/' + slot)) === PROOF, null);
+/* the slot holds a one-way hash of the proof, not the proof: `{"h":"<sha256>","at":<ms>}` */
+const storedDoc = JSON.parse(await h.env.MEDIA.get('rec/ver/' + slot) || '{}');
+check('and it is that account\'s own slot, holding a hash rather than the proof',
+  storedDoc.h && storedDoc.h.length === 64 && storedDoc.h !== PROOF, storedDoc);
 
 /* key material and a history snapshot, so the reset can be shown not to touch them */
 await h.env.MEDIA.put('rec/env/' + slot + '/1', JSON.stringify({ e164: slot, purpose: 1, items: { 1: { envelope: 'c2VhbGVk', expiresAt: 0, updatedAt: 1 } } }));
@@ -90,7 +93,7 @@ check('the envelope is byte for byte what it was',
   (await h.env.MEDIA.get('rec/env/' + slot + '/1')) === envelopeBefore, null);
 check('the history is untouched', (await h.env.MEDIA.get('rec/hist/' + slot)) === historyBefore, null);
 check('and the proof is still there for the next reset',
-  (await h.env.MEDIA.get('rec/ver/' + slot)) === PROOF, null);
+  JSON.parse(await h.env.MEDIA.get('rec/ver/' + slot) || '{}').h === storedDoc.h, null);
 
 /* ---------- 4. who can sign in afterwards ---------- */
 r = await call(worker, h, '/api/login', { body: { username: 'mazen', password: 'old-password-1' } });
@@ -150,6 +153,18 @@ r = await call(worker, h, '/api/password', { token: freshA, body: { current: 'th
 check('and takes the right one', r.status === 200, r.data);
 r = await call(worker, h, '/api/me', { token: freshA });
 check('a password change does not end the session that made it', r.status === 200, r.data);
+
+/* OURS: a slot written by the live worker before this merge holds the proof ITSELF, not the hash.
+   A phone that uploaded then must still be able to reset, so that shape is exercised here: the same
+   proof, the plain string, and the reset has to accept it. */
+await h.env.MEDIA.put('rec/ver/' + slot, PROOF);
+r = await call(worker, h, '/v1/recovery/password', {
+  body: { username: 'mazen', proof: PROOF, next: 'fourth-password-1' }
+});
+check('a slot holding the proof itself (the live worker\'s shape) also resets',
+  r.status === 200 && !!r.data.token, r.data);
+r = await call(worker, h, '/api/login', { body: { username: 'mazen', password: 'fourth-password-1' } });
+check('and that password signs in', r.status === 200 && !!r.data.token, r.data);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');

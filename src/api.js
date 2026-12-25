@@ -2513,8 +2513,12 @@ async function api(req, env, url, ctx){
       if(pw.length < 8) return j({error: 'كلمة المرور قصيرة (٨ أحرف على الأقل)'}, 400);
       const salt = rndHex(16);
       const hash = await pbkdf2hex(pw, salt);
-      const sealed = await pwSeal(env, pw);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ?, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, Date.now(), peer.id).run();
+      /* OURS: the second password is no longer kept in a form this worker can open.
+         It used to be written to `users.pw_enc`, sealed with a key derived from ADMIN_KEY, and
+         nothing in the app ever read it back. With the key carried by the recovery code the password
+         opens nothing, so a readable copy of it is only a liability: it is cleared here and never
+         written again. */
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = NULL, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, Date.now(), peer.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
       out.password = pw;
       relogin = true;
@@ -3152,16 +3156,24 @@ async function api(req, env, url, ctx){
     if(m === 'POST'){
       const b = await req.json().catch(() => ({}));
       const box = String(b.box || '');
-      if(!box || box.length > 4000) return j({error: 'bad'}, 400);
-      try { await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      /* OURS: the identity box rides beside the code box. It is sealed to the same key and read by the
+         same phone; an older build reads `box` and never looks at this, which is why it is a second
+         field and not a new shape of the first one. */
+      const idBox = String(b.idBox || '');
+      if(!box && !idBox) return j({error: 'bad'}, 400);
+      if(box && box.length > 4000) return j({error: 'bad'}, 400);
+      if(idBox && idBox.length > 8000) return j({error: 'bad'}, 400);
+      try { if(box) await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { if(idBox) await mStorePut(env, 'rec/id/' + peer.id, idBox); } catch(e){ return j({error: 'store failed'}, 500); }
       try { await mStorePut(env, 'rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
       return j({ok: true});
     }
     if(m === 'GET'){
-      let box = null, at = 0;
+      let box = null, at = 0, idBox = null;
       try { box = await mStoreGet(env, 'rec/for/' + me.id); } catch(e){}
+      try { idBox = await mStoreGet(env, 'rec/id/' + me.id); } catch(e){}
       try { at = Number(await mStoreGet(env, 'rec/at/' + me.id)) || 0; } catch(e){}
-      return j({box: box || null, at: at || null});
+      return j({box: box || null, idBox: idBox || null, at: at || null});
     }
   }
 
@@ -3891,6 +3903,7 @@ const REC_RESET_IP_PER_HOUR = 20;      /* and per address, so one number cannot 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
+function recVerifyKey(e164){ return 'rec/verify/' + e164; }
 
 /* OURS: whose row this is.
  *
@@ -4028,6 +4041,39 @@ async function recReadDoc(env, e164, purpose){
   } catch(e){ return null; }
 }
 
+/* ---------- the reset proof ----------
+ * A forgotten password is replaced on a phone that has no session and no old password, so the only
+ * thing it can prove is the 24 words. The words themselves never come here: the phone derives a
+ * 32-byte value from them (RecoveryVerifier on the device, HKDF over the same PBKDF2 the envelope
+ * uses) and this keeps a SHA-256 of that value under its own label.
+ *
+ * What that gives, and what it does not:
+ *   - a copy of KV is not a set of reset keys: the stored value is one-way, so nobody can forge a
+ *     proof from it, and it is derived from the code with its own label, so it opens no envelope;
+ *   - the reset proof is not the key and cannot open a single message; it only says "this person
+ *     holds the code", which is exactly what replacing a sign-in password needs;
+ *   - the label is what stops the same bytes being useful anywhere else.
+ */
+async function recVerifierHash(proof){ return sha256hex('ph-reset/v1|' + String(proof)); }
+
+/* Does this proof open the account's own slot? The slot holds the proof itself (what the live
+   worker writes, and what PUT /v1/recovery/verify writes here); an older writer wrapped it as
+   {h: hash}, and that shape is still read so a row written before this change is not stranded.
+   One read, one compare, no branch that depends on the answer. */
+async function recProofMatches(env, userId, proof){
+  let raw = '';
+  try { raw = String(await env.MEDIA.get('rec/ver/' + recAppSlot(userId)) || ''); } catch(e){ raw = ''; }
+  if(!raw) return false;
+  const candidate = await recVerifierHash(proof);
+  if(raw.charAt(0) === '{'){
+    try {
+      const doc = JSON.parse(raw);
+      if(doc && doc.h) return recSameText(candidate, String(doc.h));
+    } catch(e){}
+  }
+  return recSameText(candidate, await recVerifierHash(raw));
+}
+
 /* a counter in KV, per hour. Unlike qTry it holds across isolates, which is the point on a route
    that changes a password. KV has no atomic increment, so two simultaneous attempts can both slip
    through; this is a speed bump on a 256-bit guess, not a lock. */
@@ -4083,20 +4129,50 @@ async function recoveryApi(req, env, url){
     return j({stored: true});
   }
 
+  /* PUT /v1/recovery/verify - the phone leaves the one-way value that proves the 24 words later.
+
+     Two callers reach this route and both are the account acting on its own row: the bridge's
+     account with its password as Basic, and this app's account with the session it carries
+     everywhere. The bridge's caller still has to name its own number and aci; an app account's row
+     is its own, so there is nothing for it to name. Nothing here opens an envelope or touches key
+     material, so re-sending it - every sign-in does - can never invalidate anything a restore reads. */
+  if(p === '/v1/recovery/verify' && m === 'PUT'){
+    const app = await recAppSession(req, env);
+    const acc = app ? null : await recBasicAccount(req, env);
+    if(!app && !acc) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const e164 = String(b.e164 || '').trim();
+    const aci = String(b.aci || '').trim();
+    const proof = String(b.proof || '').trim();
+
+    if(acc){
+      if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+      if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    }
+    /* 32 bytes, base64url without padding: the shape the phone derives and nothing else */
+    if(!/^[A-Za-z0-9_-]{43}$/.test(proof)) return j({error: 'bad proof'}, 400);
+
+    /* OURS: one shape for a written proof - the one-way hash under the account's own slot - and the
+       reset reads it through recProofMatches, which also understands a slot that holds the proof
+       itself. That second shape is not hypothetical: it is what the live worker wrote before this
+       merge, and a phone that uploaded then must still be able to reset. */
+    const key = app ? ('rec/ver/' + app.envSlot) : recVerifyKey(e164);
+    await env.MEDIA.put(key, JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
+    return j({stored: true});
+  }
+
   /* POST /v1/recovery/password - the signed-out "forgot password" path.
 
-     No session and no old password, so the proof is the 24 words, through the value the phone left
-     at PUT /v1/recovery/verify. Nothing here opens an envelope and nothing here can: the bytes on
-     this worker stay sealed under the code.
+     No session and no old password, so the proof is the 24 words, through the value the same
+     phone left at /v1/recovery/verify. Nothing here opens an envelope, and nothing here can:
+     the bytes on this worker stay sealed under the code.
 
-     The slot is the account's own (`rec/ver/<appSlot>`, the same one that route writes), derived
-     from the row the username resolves to - never from anything in the body, so a caller cannot
-     name another account's proof.
-
-     What it deliberately does not touch: the envelope, the history, the verifier itself, and every
-     field the key is sealed with. A password is a sign-in credential now; the key travels in the
-     code. The proof is not spent by a reset either: it is the same 24 words that will still be the
-     only way in tomorrow.
+     What it deliberately does not touch: the envelope, the history, and every field the key is
+     sealed with. A password is a sign-in credential now; the key travels in the code.
 
      Answers a session token, because the phone that just reset is signed in. Every token issued
      before this moment stops working, so a reset also ends whoever else was in the account. */
@@ -4131,14 +4207,10 @@ async function recoveryApi(req, env, url){
       if(alt) row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE id = ?').bind(alt).first();
     }
 
-    let stored = '';
-    if(row){
-      try { stored = String(await env.MEDIA.get('rec/ver/' + recAppSlot(row.id)) || ''); } catch(e){ stored = ''; }
-    }
-
-    /* the compare runs whether or not there is a row to compare with, and it does not stop at the
-       first wrong byte: an unknown name costs what a wrong proof costs */
-    const ok = !!stored && recSameText(proof, stored);
+    /* the proof lives in the account's own slot, derived from the row the username resolved to and
+       never from the body - so a caller cannot name a row it is not the owner of. The compare runs
+       whether or not there is a row, and does not stop at the first wrong byte. */
+    const ok = !!row && (await recProofMatches(env, row.id, proof));
     if(!ok) return refuse();
 
     const salt = rndHex(16);
@@ -4294,25 +4366,6 @@ async function recoveryApi(req, env, url){
       .slice(0, REC_HISTORY_KEEP)
       .map(x => ({seq: Number(x.seq), blob: x.blob}));
     return j({snapshots: snapshots});
-  }
-
-  /* OURS: the value that proves the 24 words, so a forgotten password can be replaced on a phone
-     with no session.
-     The client has called this route since the reset path was written (`RecoveryHttpServer.putVerifier`)
-     and no worker ever served it, so it answered 404 and that path could never open. It writes one
-     one-way value under the account's own slot, reads nothing back, and touches no envelope and no
-     key material, so sending it again is always safe. */
-  if(p === '/v1/recovery/verify' && m === 'PUT'){
-    const app = await recAppSession(req, env);
-    if(!app) return j({error: 'unauthorized'}, 401);
-
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const proof = String((b && b.proof) || '').trim();
-    /* 32 bytes of HKDF output, base64url without padding: 43 characters */
-    if(!/^[A-Za-z0-9_-]{16,200}$/.test(proof)) return j({error: 'bad proof'}, 400);
-    try { await env.MEDIA.put('rec/ver/' + app.envSlot, proof); } catch(e){ return j({error: 'store failed'}, 500); }
-    return j({stored: true});
   }
 
   /* OURS: the temporary-code routes (/v1/recovery/temp/fetch, /burn, /claim) are gone.

@@ -44,7 +44,12 @@ if "private void showWords()" not in sections:
     problems.append("NativeDashSections: showWords is gone - the recovery row has no screen")
 else:
     gate = method(sections, "private void showWords()")
-    if "PinStore.has(" not in gate:
+    # OURS: one question, asked in one place. `PinStore.asksForPin(...)` is the door's own test - the
+    # account's PIN state first, the phone's record second - and the sheet asks it instead of keeping
+    # a second copy of the rule (`PinStore.has(...) || hasPin` was the copy that put a PIN field in
+    # front of the words on an install whose account had no PIN). Either spelling passes; a sheet
+    # that asks neither does not.
+    if "PinStore.asksForPin(" not in gate and "PinStore.has(" not in gate:
         problems.append("NativeDashSections.showWords no longer asks for the PIN - the code is on screen for whoever holds the phone")
     if "fillWords(" not in gate:
         problems.append("NativeDashSections.showWords no longer fills the sheet - the row would do nothing")

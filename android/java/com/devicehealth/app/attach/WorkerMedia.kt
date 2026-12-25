@@ -12,6 +12,7 @@ import org.thoughtcrime.securesms.bridge.chatstore.MessageMedia
 import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.database.model.databaseprotos.AudioWaveFormData
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 import okio.ByteString
@@ -124,6 +125,22 @@ class WorkerMedia(
 
                 try {
                     AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
+
+                    /* OURS: the conversation, and the row, and this is the line that was missing.
+
+                       The message row was written and announced by the store before this method ran -
+                       the download, the open and the file all happen afterwards, on this thread - so
+                       the bubble was built for a message with no media. The attachment landing told
+                       only the attachment observers, and nothing in the conversation registers one
+                       (the backup screen and the media viewer are the only two in the tree). So the
+                       row was in the database with its picture and the screen kept the empty bubble
+                       it had drawn (her device, message 877: `receive.row ok msg=10` and nothing on
+                       the screen).
+
+                       These two are what their own download path calls when an attachment arrives. */
+                    AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(rowId))
+                    AppDependencies.databaseObserver.notifyConversationListeners(threadId)
+                    MediaDiag.step("receive.notify", "ok", "row+thread", plain.size.toLong(), mime, rowId)
                 } catch (t: Throwable) {
                     Log.w(TAG, "Could not tell the conversation that row $rowId has its media", t)
                     MediaDiag.step("receive.notify", "failed", t.javaClass.simpleName,

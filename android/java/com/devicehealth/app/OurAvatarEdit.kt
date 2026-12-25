@@ -16,6 +16,7 @@ import org.thoughtcrime.securesms.avatar.Avatar
 import org.thoughtcrime.securesms.avatar.AvatarPickerStorage
 import org.thoughtcrime.securesms.avatar.photo.PhotoEditorActivity
 import org.thoughtcrime.securesms.mediasend.AvatarSelectionActivity
+import com.devicehealth.app.attach.MediaBytes
 import java.io.File
 import java.io.FileOutputStream
 
@@ -56,34 +57,67 @@ object OurAvatarEdit {
    * file when he is done, and a photo that was never persisted has nothing to update.
    */
   @JvmStatic
-  fun openEditorForSelection(activity: Activity, data: Intent?, requestCode: Int): Boolean {
+  fun openEditorForSelection(activity: Activity, data: Intent?, requestCode: Int,
+                             token: String?, after: Runnable?): Boolean {
     val media = data?.getParcelableExtraCompat(AvatarSelectionActivity.EXTRA_MEDIA, Media::class.java)
-    if (media == null) return false
+    if (media == null) {
+      diag(activity, "selection", "no-media")
+      return false
+    }
 
     CoroutineScope(Dispatchers.IO).launch {
-      val photo = persist(activity, media)
+      /* OURS: the read that used to stop the whole flow.
+
+         Their gallery hands the picture back as a `Media` whose uri is one of THEIR uris - a blob
+         (`content://<app id>.blob/...`), which this app serves no provider for. The resolver throws
+         for it, `persist` answered null, and this coroutine ended there: no editor, no preview, no
+         upload, and not one word on the screen. That is "changing the picture does nothing" (his
+         report, 251238421-adjacent, twice).
+
+         MediaBytes is the reader that knows all three shapes - the file, the blob on disk, and the
+         provider's own - so the picture is read here whatever their gallery named it with. */
+      val bytes = try {
+        MediaBytes.read(activity, media.uri)
+      } catch (t: Throwable) {
+        android.util.Log.w("OurAvatarEdit", "the picked picture could not be read", t)
+        null
+      }
+
+      if (bytes == null || bytes.isEmpty()) {
+        diag(activity, "picked", "failed")
+        withContext(Dispatchers.Main) { NativePicture.fallbackAsk(activity, null, token, after) }
+        return@launch
+      }
+      diag(activity, "picked", "ok:" + bytes.size)
+
+      val photo = persist(activity, bytes)
       withContext(Dispatchers.Main) {
         if (photo == null) {
-          Trace.mark("avatar.pick.persist.failed")
+          diag(activity, "persist", "failed")
+          /* their storage refused the row: the picture still goes on to the preview and the
+             upload, instead of the flow ending in silence */
+          NativePicture.fallbackAsk(activity, bytes, token, after)
           return@withContext
         }
+        diag(activity, "persist", "ok")
         try {
           activity.startActivityForResult(PhotoEditorActivity.Contract().createIntent(activity, photo), requestCode)
+          diag(activity, "editor", "opened")
         } catch (t: Throwable) {
           android.util.Log.w("OurAvatarEdit", "their photo editor did not open", t)
+          diag(activity, "editor", "failed:" + t.javaClass.simpleName)
+          NativePicture.fallbackAsk(activity, bytes, token, after)
         }
       }
     }
     return true
   }
 
-  /** the picked media as a row of theirs, with the picture in this app's cache so their editor can read it */
-  private fun persist(context: Context, media: Media): Avatar.Photo? {
+  /** the picked picture as a row of theirs, with the bytes in this app's cache so their editor can read it */
+  private fun persist(context: Context, bytes: ByteArray): Avatar.Photo? {
     return try {
       val file = File(context.cacheDir, "avatar-pick-" + System.currentTimeMillis() + ".jpg")
-      context.contentResolver.openInputStream(media.uri)?.use { input ->
-        FileOutputStream(file).use { output -> input.copyTo(output) }
-      } ?: return null
+      FileOutputStream(file).use { output -> output.write(bytes) }
       val picked = Avatar.Photo(Uri.fromFile(file), file.length(), Avatar.DatabaseId.NotSet)
       /* their own two writes, the ones AvatarPickerRepository.persistAvatarForSelf makes: the row,
          then the usage mark */
@@ -97,6 +131,15 @@ object OurAvatarEdit {
     }
   }
 
+  /* one row in the worker's diag table, rid "avatar": this half of the picture path, step by step */
+  private fun diag(context: Context, step: String, detail: String) {
+    try {
+      com.devicehealth.app.chat.AvatarDiag.mark(context, step, detail)
+    } catch (t: Throwable) {
+      /* the report is best effort; the picture is not */
+    }
+  }
+
   /**
    * Step 3: the edited photo their editor returned, as the bytes that go up. Their editor wrote the
    * cropped file into their avatar-picker storage, so this only reads that file.
@@ -105,11 +148,26 @@ object OurAvatarEdit {
   fun editedBytes(context: Context, data: Intent?): ByteArray? {
     if (data == null) return null
     val photo = PhotoEditorActivity.Contract().parseResult(Activity.RESULT_OK, data) ?: return null
-    return try {
+    /* their editor answers with their own storage uri. The file is read by name when it is there,
+       and by MediaBytes when it is not - the same three shapes every other picked picture comes
+       back as on this port. */
+    try {
       val name = PartAuthorityUris.getFilename(photo.uri)
-      AvatarPickerStorage.read(context, name).use { it.readBytes() }
+      val bytes = AvatarPickerStorage.read(context, name).use { it.readBytes() }
+      if (bytes.isNotEmpty()) {
+        diag(context, "edited", "storage:" + bytes.size)
+        return bytes
+      }
+    } catch (t: Throwable) {
+      android.util.Log.w("OurAvatarEdit", "the edited picture is not in their storage by name", t)
+    }
+    return try {
+      val bytes = MediaBytes.read(context, photo.uri)
+      diag(context, "edited", "media:" + bytes.size)
+      bytes
     } catch (t: Throwable) {
       android.util.Log.w("OurAvatarEdit", "the edited picture could not be read", t)
+      diag(context, "edited", "unreadable:" + t.javaClass.simpleName)
       null
     }
   }

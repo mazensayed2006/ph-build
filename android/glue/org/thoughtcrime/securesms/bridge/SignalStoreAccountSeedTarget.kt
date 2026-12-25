@@ -25,7 +25,9 @@ class SignalStoreAccountSeedTarget : AccountSeedTarget {
 
   override fun pni(): String? = SignalStore.account.pni?.rawUuid?.toString()
 
-  override fun e164(): String? = SignalStore.account.e164
+  /* a blank value is "no number": it is what the writer above refuses to store, and what an older
+     build may have left behind - both read as null so the comparison has one spelling for it */
+  override fun e164(): String? = SignalStore.account.e164?.takeIf { it.isNotBlank() }
 
   override fun setAci(aci: String) {
     SignalStore.account.setAci(ServiceId.ACI.parseOrThrow(aci))

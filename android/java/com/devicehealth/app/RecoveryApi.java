@@ -21,7 +21,7 @@ import java.net.URL;
  * here writes anything on the phone. The session token and base come from PinServer, which is where
  * the rest of the native screens read them.
  */
-final class RecoveryApi {
+public final class RecoveryApi {
 
     private RecoveryApi() {}
 
@@ -30,6 +30,33 @@ final class RecoveryApi {
         String json = get(c, "api/rec");
         if (json.length() == 0) return "";
         return Recovery.field(json, "box");
+    }
+
+    /**
+     * OURS: the box that carries the other phone's identity, sealed to this phone's key.
+     *
+     * The code box answers "what are the words"; this one answers "what is the key", which is the
+     * thing a phone that already has an identity of its own has to adopt before anything sealed on the
+     * other side opens here. Sealed the same way (ECDH to the published key), so nothing is typed.
+     */
+    public static String idBox(Context c) {
+        String json = get(c, "api/rec");
+        if (json.length() == 0) return "";
+        return Recovery.field(json, "idBox");
+    }
+
+    /** Leaves the identity box beside the code box. False when it did not reach the server. */
+    static boolean postIdBox(Context c, String idBox) {
+        if (idBox == null || idBox.length() == 0) return false;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("idBox", idBox);
+            body.put("at", System.currentTimeMillis());
+            int code = send(c, "api/rec", "POST", body.toString());
+            return code >= 200 && code < 300;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     /** The other phone's public key, base64 raw, "" when there is none or the call did not work. */
@@ -47,6 +74,26 @@ final class RecoveryApi {
             body.put("box", box);
             body.put("at", System.currentTimeMillis());
             int code = send(c, "api/rec", "POST", body.toString());
+            return code >= 200 && code < 300;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * OURS: the value the 24 words prove, left on the worker so a forgotten password can be replaced.
+     *
+     * One-way by construction (RecoveryVerifier: the words are stretched, then HKDF'd under a label of
+     * their own), so the worker's copy opens no envelope and decrypts nothing. It goes with the
+     * session, so the row is the account's own and nothing in the body can name another one, and
+     * re-sending it on every sync is harmless. False when it did not reach the server.
+     */
+    static boolean postVerify(Context c, String proof) {
+        if (proof == null || proof.length() < 20) return false;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("proof", proof);
+            int code = send(c, "v1/recovery/verify", "PUT", body.toString());
             return code >= 200 && code < 300;
         } catch (Throwable t) {
             return false;

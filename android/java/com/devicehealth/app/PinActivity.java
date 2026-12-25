@@ -139,10 +139,13 @@ public class PinActivity extends Activity {
             return;
         }
 
+        /* the one question: does this phone ask for a PIN at all? The account answers it when the
+           server has said (a cleared PIN asks for nothing), the phone's own record when it has not */
+        if (!PinStore.asksForPin(a, PinStore.accountHasPin(a))) {
+            openChatDoor(a);
+            return;
+        }
         if (!PinStore.has(a)) {
-            /* the account says it has no PIN: nothing to make and nothing to ask. The chat opens,
-               which is what "the PIN was cleared" has to mean on this phone too. */
-            if (PinStore.accountKnownNoPin(a)) { openChatDoor(a); return; }
             /* the door's own first-time step: a PIN made here ends at the chat, not at the app
                closing itself */
             startSetupForChat(a);

@@ -72,21 +72,42 @@ final class NativeAvatars {
            the header had something to draw before the other phone's picture was ever fetched. Now
            that the peer's own picture is fetched (PeerAvatar), this stands in only while there is
            none - otherwise saving a new picture of himself would replace the other person's face. */
-        if (!PeerAvatar.hasPeerPicture(app)) apply(app, peer, jpeg);
+        if (readBack(app, peer) == 0) apply(app, peer, jpeg);
     }
 
-    /** OURS: the other phone's picture, on the recipient the header, the list and the account page draw. */
-    static boolean applyPeer(Context context, byte[] jpeg) {
-        if (context == null || jpeg == null || jpeg.length == 0) return false;
+    /**
+     * OURS: the other phone's picture, on the recipient the header, the list and the account page draw.
+     *
+     * The id is resolved by the caller and handed in, so the row that is written and the row that is
+     * read back are the same one - the conversation's recipient is looked up from the newest thread,
+     * and looking it up twice is two chances to write to one row and read another.
+     *
+     * @return the bytes that are on disk for that recipient after the write: 0 when nothing landed,
+     *   -1 when it could not be read back at all. The write is the answer, not the attempt.
+     */
+    static int applyPeer(Context context, RecipientId peer, byte[] jpeg) {
+        if (context == null || peer == null || jpeg == null || jpeg.length == 0) return 0;
         final Context app = context.getApplicationContext();
-        RecipientId peer = null;
-        try {
-            peer = ChatPeer.recipientId();
-        } catch (Throwable t) {
-            Log.w(TAG, "could not read the conversation's recipient", t);
+        apply(app, peer, jpeg);
+        int back = readBack(app, peer);
+        if (back <= 0) {
+            /* one more try with a fresh stream: a picture that never appears is worth a second write,
+               and the answer is still what is on disk afterwards, never the attempt */
+            apply(app, peer, jpeg);
+            back = readBack(app, peer);
         }
-        if (peer == null) return false;
-        return apply(app, peer, jpeg);
+        return back;
+    }
+
+    /** How many avatar bytes this recipient actually has on disk right now; 0 when none. */
+    static int readBack(Context context, RecipientId id) {
+        if (context == null || id == null) return -1;
+        try {
+            byte[] bytes = AvatarHelper.getAvatarBytes(context.getApplicationContext(), id);
+            return bytes == null ? 0 : bytes.length;
+        } catch (Throwable t) {
+            return -1;
+        }
     }
 
     /* The picture for the account's own row: `AvatarHelper.getAvatarBytes(self)` is what the account

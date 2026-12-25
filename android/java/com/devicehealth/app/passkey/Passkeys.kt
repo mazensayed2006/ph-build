@@ -480,11 +480,6 @@ object Passkeys {
   }
 
   /**
-   * A DOM exception is the provider refusing on the browser's rules. The one worth telling apart is
-   * the origin check: until the bridge serves its asset links for this app's signing certificate, the
-   * provider declines every ceremony with NotAllowed, and "try again" would be a lie.
-   */
-  /**
    * OURS: a DOM refusal, named by its own code.
    *
    * `DomError.toString()` is `Class@hash` and nothing else - the screen showed
@@ -508,7 +503,8 @@ object Passkeys {
     Trace.fail("passkey.dom." + step, IllegalStateException(words))
     val origin = words.contains("NotAllowed", ignoreCase = true) ||
       words.contains("Security", ignoreCase = true) ||
-      words.contains("origin", ignoreCase = true)
+      words.contains("origin", ignoreCase = true) ||
+      words.contains("ORIGIN", ignoreCase = true)
     return if (origin) {
       PasskeyRefusal(PasskeyFailure.ORIGIN_NOT_ALLOWED, null, words)
     } else {

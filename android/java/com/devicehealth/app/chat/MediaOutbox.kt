@@ -108,6 +108,28 @@ object MediaOutbox {
       val localId = SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
       Trace.mark("media.outbox+" + localId)
       MediaDiag.step("outbox", "ok", "inserted", size, mime, localId)
+
+      /* OURS: the frame the bubble draws. Their app gets one from the send pipeline, which this
+         path does not go through, so the clip drew as a placeholder square. The extraction runs on
+         its own thread: the message leaves at the speed it did before, and the picture lands a
+         moment later. A frame that cannot be taken leaves the row exactly as it is. */
+      if (kind == AttachmentKind.VIDEO) {
+        /* OURS: the frame is taken from the copy this row already points at.
+
+           `copyToCache` writes the picked bytes into `cache/media-outbox/<uuid>.<ext>` and hands the
+           row a `file://` uri for that file, so the file is exactly the one the bubble draws - not a
+           guess and not a second copy. The extractor wants a File (it opens it as a file uri itself),
+           so it gets that file. A picker uri that could not be copied is left as it came, and no
+           frame is taken from it: the row stays as it is, and the report says which shape it was. */
+        val frameFile = if (local.scheme == "file") local.path?.let { File(it) } else null
+        if (frameFile != null && frameFile.isFile && frameFile.length() > 0L) {
+          thumbnailLater(app, frameFile, localId)
+        } else {
+          MediaDiag.step("outbox.thumbnail", "skipped", "not-a-file:" + (local.scheme ?: "?"),
+            -1L, "video", localId)
+        }
+      }
+
       localId
     } catch (t: Throwable) {
       Trace.mark("media.outbox.failed")
@@ -207,4 +229,58 @@ object MediaOutbox {
       0L
     }
   }
+
+  /**
+   * OURS: one frame of the clip, written onto the row that is already on the screen.
+   *
+   * `VideoThumbnailsExtractor` is the app's own copy of their extractor and `OurMediaInputFactory`
+   * is the app's own `MediaInput`; together they take a frame from the local file this outbox keeps.
+   * Nothing here throws into the send: a clip whose frame cannot be decoded is still a clip that
+   * went out, and the bubble keeps the placeholder it had.
+   */
+  private fun thumbnailLater(context: Context, file: File, messageId: Long) {
+    try {
+      Thread({
+        try {
+          val frame = firstFrame(context, file)
+          if (frame == null) {
+            MediaDiag.step("outbox.thumbnail", "failed", "no-frame", file.length(), "video", messageId)
+            return@Thread
+          }
+          SignalDatabase.attachments.setLocalThumbnailForMessage(messageId, frame)
+          MediaDiag.step("outbox.thumbnail", "ok", "", file.length(), "video", messageId)
+        } catch (t: Throwable) {
+          MediaDiag.step("outbox.thumbnail", "failed", t.javaClass.simpleName, file.length(), "video", messageId)
+        }
+      }, "media-thumb").start()
+    } catch (t: Throwable) {
+      /* a thread that cannot start costs a picture, never the message */
+    }
+  }
+
+  private fun firstFrame(context: Context, file: File): ByteArray? {
+    val input = org.signal.mediasend.OurMediaInputFactory.createForUri(context, Uri.fromFile(file))
+    var bytes: ByteArray? = null
+
+    org.thoughtcrime.securesms.video.videoconverter.VideoThumbnailsExtractor.extractThumbnails(
+      input,
+      1,
+      512,
+      object : org.thoughtcrime.securesms.video.videoconverter.VideoThumbnailsExtractor.Callback {
+        override fun durationKnown(duration: Long) {}
+
+        override fun publishProgress(index: Int, thumbnail: android.graphics.Bitmap): Boolean {
+          val out = java.io.ByteArrayOutputStream()
+          thumbnail.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, out)
+          bytes = out.toByteArray()
+          return false
+        }
+
+        override fun failed() {}
+      }
+    )
+
+    return bytes
+  }
+
 }

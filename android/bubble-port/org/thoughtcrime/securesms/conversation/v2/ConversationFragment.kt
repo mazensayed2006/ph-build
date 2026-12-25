@@ -1133,6 +1133,15 @@ class ConversationFragment :
     )
     conversationToolbarOnScrollHelper.attach(binding.conversationItemRecycler)
     presentConversationTitle(viewModel.recipientSnapshot)
+    /* OURS: the header is never a blank bar. The recipient may not be resolved yet, and the name
+       this app already knows for the other phone is enough to say whose chat this is; the
+       recipient's own title replaces it as soon as it is presented. */
+    if (viewModel.recipientSnapshot == null) {
+      val knownName = com.devicehealth.app.chat.PeerName.remembered(requireContext())
+      if (knownName.isNotEmpty()) {
+        binding.conversationTitleView.root.setFallbackTitle(knownName)
+      }
+    }
     if (viewModel.recipientSnapshot?.isGroup == true) {
       presentGroupConversationSubtitle(createGroupSubtitleString(viewModel.titleViewParticipantsSnapshot))
     }

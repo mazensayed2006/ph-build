@@ -46,6 +46,9 @@ import com.devicehealth.app.passkey.Passkeys;
    screen. */
 public class NativeLoginActivity extends Activity {
 
+    /* set when this phone has no identity of its own after a sign-in: the screen offers the way to
+       get the real one instead of letting the first key use make a new pair */
+    private volatile boolean needsLink;
     private EditText userField;
     private EditText passField;
     private EditText displayField;
@@ -421,7 +424,12 @@ public class NativeLoginActivity extends Activity {
                    key. A failure is not a failed sign-in: the agreed key still opens what is there. */
                 if (r.kind == NativeLogin.OK) {
                     try {
-                        com.devicehealth.app.chat.KeyEscrow.settle(NativeLoginActivity.this, password);
+                        /* OURS: the key is carried by the recovery code, so signing in only makes sure
+                           the envelope is up to date. No password is derived into any key here, and
+                           nothing is made: a phone with no identity of its own hears how to get the
+                           real one instead of being handed a new one. */
+                        String carried = com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                        needsLink = "no-identity".equals(carried);
                     } catch (Throwable t) {
                         com.devicehealth.app.Trace.mark("escrow.login-failed");
                     }
@@ -448,6 +456,17 @@ public class NativeLoginActivity extends Activity {
                        not a sign-in that failed */
                     if (!ok && !NativeLogin.stored(NativeLoginActivity.this, r.token)) {
                         showFormError(getString(R.string.native_login_err_store));
+                        return;
+                    }
+                    if (needsLink) {
+                        /* OURS: the sentence points at the field, so the field is what opens. It used
+                           to say "type the code from the other phone on this screen" and then finish
+                           the screen, which left the person on the health page holding a code with
+                           nowhere to put it - the same dead end the worker's `provision` answer had,
+                           and that branch already does the right thing. The session is stored, so the
+                           screen stays where it is and the code is typed into it. */
+                        showCodeField();
+                        showFormError(getString(R.string.native_login_needs_link));
                         return;
                     }
                     setResult(RESULT_OK);

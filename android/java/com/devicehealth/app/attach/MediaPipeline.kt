@@ -138,6 +138,21 @@ object MediaPipeline {
                    phone that has only ever run the native app published nothing at all. */
                 val mine = com.devicehealth.app.MediaCipher.identityPublicB64(app)
                 if (mine.isNotEmpty()) {
+                    /* OURS: the shape of the value this phone is about to publish, and whether the
+                       worker will take it.
+                       `POST /api/keys` accepts ^[A-Za-z0-9+/=]{40,200}$ and answers 400 to anything
+                       else, and a 400 has two causes that look identical in the row below: a value
+                       that never went through IdentityKey.publicB64's canonical step, or a blob
+                       whose half canonical could not read and returned unchanged. `describe` names
+                       the shape and never the key: 88c/65B/point is a publishable point, not-base64
+                       is a value the canonical step could not read. */
+                    val shape = com.devicehealth.app.PeerPublic.describe(mine)
+                    val accepted = mine.matches(Regex("^[A-Za-z0-9+/=]{40,200}$"))
+                    MediaDiag.step(
+                        "key.publish.shape",
+                        if (accepted) "accepted" else "refused",
+                        shape
+                    )
                     try {
                         // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                         kotlinx.coroutines.runBlocking { api.publishKey(mine) }
@@ -145,15 +160,15 @@ object MediaPipeline {
                         MediaDiag.step("key.publish", "ok")
                     } catch (t: Throwable) {
                         /* best effort: the other phone needs this half, but this phone's own cipher only
-                           needs theirs - a refused publish must not cost this session its key */
+                           needs theirs - a refused publish must not cost this session its key.
+                           The reason carries the HTTP status when there is one: "failed Http" is what
+                           this row said while the worker was answering 400 "bad key", and a status is
+                           the difference between a refused value and a network that is down. */
                         com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
-                        /* the status when there is one: "failed Http" was this row while the worker
-                           was answering 400 "bad key", and a status is the difference between a
-                           refused value and a network that is down */
                         val why = if (t is com.devicehealth.app.net.WorkerException.Http)
                             "Http " + t.status + " " + (t.serverMessage ?: "")
                         else t.javaClass.simpleName
-                        MediaDiag.step("key.publish", "failed", why.trim())
+                        MediaDiag.step("key.publish", "failed", (why.trim() + " " + shape).trim())
                     }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
@@ -162,6 +177,20 @@ object MediaPipeline {
 
                 // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+                /* OURS: the shape of what the worker published, and never the key itself. The
+                   derivation failed on this phone with IllegalArgumentException, which is what both
+                   the base64 decode and the 65-byte raw-point check throw, and the length and the
+                   first two characters are enough to say which one it was: a DER SPKI, an unpadded
+                   or URL-safe base64, or a 64-byte x||y with no 0x04 in front. */
+                if (pub == null) {
+                    MediaDiag.step("key.peer.shape", "none", "")
+                } else {
+                    MediaDiag.step(
+                        "key.peer.shape",
+                        "len=" + pub.length,
+                        if (pub.length >= 2) pub.substring(0, 2) else "-"
+                    )
+                }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")
                     MediaDiag.step("key.peer", "failed", "no-peer")

@@ -45,6 +45,11 @@ public class WatchService extends Service {
     static volatile boolean chatOpen = false;
     static volatile boolean appVisible = false;
     static volatile boolean running = false;
+    /* OURS: which conversation is on the glass, or 0 when none is. `chatOpen` says only that some
+       chat is open; the notification layer needs the id to know that the message it is about to
+       post is the one already being read. Written and cleared by ConversationHostActivity's
+       resume/pause, and read by DefaultMessageNotifier before it builds a notification. */
+    public static volatile long chatThreadId = 0L;
 
     Thread worker;
     volatile boolean alive = false;

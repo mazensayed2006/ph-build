@@ -88,6 +88,21 @@ final class PinStore {
         } catch (Throwable t) {}
     }
 
+    /**
+     * OURS: the one question every surface asks - "does this phone ask for a PIN?" - so the door, the
+     * recovery sheet and the sign-in cannot drift apart again.
+     *
+     * The account is the truth. The server saying the account has no PIN answers it outright,
+     * whatever this phone still holds: a record left behind by a cleared PIN is exactly the state
+     * that trapped people behind a lock nothing could verify. Otherwise the phone's own record
+     * decides, and an account that HAS a PIN is asked for it even before this phone has a record of
+     * it, because the server can verify what the phone cannot.
+     */
+    static boolean asksForPin(Context c, boolean serverSaysHasPin) {
+        if (accountKnownNoPin(c)) return false;
+        return has(c) || serverSaysHasPin;
+    }
+
     static boolean has(Context c) {
         try {
             String raw = prefs(c).getString(KEY, null);

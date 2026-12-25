@@ -25,6 +25,7 @@ import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.database.RecipientTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 
 import java.util.concurrent.TimeUnit
@@ -63,11 +64,11 @@ class SignalStoreChatStore(
       arrayOf(threadId.toString())
     )
 
-    return cursor.use {
-      val rows = ArrayList<LocalMessage>(it.count)
+    val rows = cursor.use {
+      val out = ArrayList<LocalMessage>(it.count)
       while (it.moveToNext()) {
         val type = it.getLong(it.getColumnIndexOrThrow(TYPE))
-        rows += LocalMessage(
+        out += LocalMessage(
           rowId = it.getLong(it.getColumnIndexOrThrow(ID)),
           workerId = workerIdOf(it.getString(it.getColumnIndexOrThrow(SERVER_GUID))),
           body = if (it.isNull(it.getColumnIndexOrThrow(BODY))) null else it.getString(it.getColumnIndexOrThrow(BODY)),
@@ -78,8 +79,15 @@ class SignalStoreChatStore(
           type = type
         )
       }
-      rows
+      out
     }
+
+    /* OURS: a body that is still waiting for its key is tried again on every read.
+
+       The cursor above is closed first: opening a body can write the words back into the row it came
+       from, and a write under an open cursor is how a conversation ends up half drawn. A row that
+       opens here is readable on the next draw even if nothing else ever calls the retry pass. */
+    return rows.map { resolve(it) }
   }
 
   override fun write(threadId: Long, message: WorkerMessage): WriteResult {
@@ -115,11 +123,24 @@ class SignalStoreChatStore(
           Log.w(TAG, "Could not hand the media of Worker message ${message.id} to its row again", t)
         }
       }
+      /* OURS: and a duplicate is where a body this phone could not open gets its second chance.
+
+         The page carries the same envelope it carried the first time. If the keys moved in between -
+         a sign-in that installed the pair, the other phone publishing a new key - this is the moment
+         the words become readable, and it costs one open on a body already in hand. */
+      retryLocked(threadId, message)
+
       return WriteResult.Duplicate(message.id, guid)
     }
 
     val peer = recipientForThread(threadId)
       ?: return WriteResult.Skipped(message.id, "thread $threadId has no recipient row")
+
+    /* OURS: the envelope is kept before the body is opened. Whatever the open answers, the bytes are
+       on the phone and can be tried again; the sentence in their column is only what the conversation
+       draws until they open. */
+    val sealedBody = message.body?.takeIf { com.devicehealth.app.chat.BodySeal.isSealed(it) }
+    val display = if (sealedBody == null) message.body else prepareBody(message, sealedBody)
 
     val values = ContentValues().apply {
       put(MessageTable.DATE_SENT, message.createdAt)
@@ -129,7 +150,7 @@ class SignalStoreChatStore(
       put(MessageTable.FROM_RECIPIENT_ID, (if (message.mine) selfRecipientId else peer).toLong())
       put(MessageTable.TO_RECIPIENT_ID, (if (message.mine) peer else selfRecipientId).toLong())
       put(MessageTable.TYPE, if (message.mine) MessageTypes.BASE_SENT_TYPE else MessageTypes.BASE_INBOX_TYPE)
-      put(MessageTable.BODY, bodyForDisplay(message.body))
+      put(MessageTable.BODY, display)
       put(MessageTable.READ, if (message.mine || message.readAt != null) 1 else 0)
       put(MessageTable.HAS_DELIVERY_RECEIPT, if (message.deliveredAt != null) 1 else 0)
       put(MessageTable.HAS_READ_RECEIPT, if (message.readAt != null) 1 else 0)
@@ -187,7 +208,31 @@ class SignalStoreChatStore(
       return WriteResult.Duplicate(message.id, guid)
     }
 
+    if (sealedBody != null) {
+      /* the envelope was written before the row existed; now it knows which row it belongs to */
+      try {
+        com.devicehealth.app.chat.SealedBodyStore.of(AppDependencies.application).attachRow(message.id, rowId)
+      } catch (t: Throwable) {
+        Log.w(TAG, "Could not attach Worker message ${message.id} to its sealed body", t)
+      }
+    }
+
     notifyChanged(threadId)
+
+    /* OURS: and the row itself, by id.
+
+       `notifyChanged` only says "thread $threadId changed", which invalidates the conversation's
+       paging source; their own insert path also tells the screen that THIS row is new
+       (`notifyMessageInsertObservers`), which is what makes the list insert the item instead of
+       re-reading and diffing into the same list. Without it a message written here - a picture
+       especially, because it also has an attachment row - could be on the phone, with its
+       attachment, and never drawn (her device, message 877: `receive.row ok msg=10` and nothing on
+       the screen). */
+    try {
+      AppDependencies.databaseObserver.notifyMessageInsertObservers(threadId, MessageId(rowId))
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not announce the new row $rowId in thread $threadId", t)
+    }
 
     /* OURS: the notification, and this is the line that was missing.
 
@@ -258,6 +303,13 @@ class SignalStoreChatStore(
     /* the snapshot drops it too, and remembers the id: a restore must not bring back what was deleted */
     history.forget(workerId)
 
+    /* and the envelope goes with the row: there is nothing left to open and nothing to try again */
+    try {
+      com.devicehealth.app.chat.SealedBodyStore.of(AppDependencies.application).forget(workerId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not drop the sealed body of Worker message $workerId", t)
+    }
+
     return true
   }
 
@@ -302,6 +354,21 @@ class SignalStoreChatStore(
     }
 
     notifyChanged(threadId)
+
+    /* OURS: the tick is drawn from the row, and the row is what changed.
+
+       This used to invalidate the conversation and stop there, so the list re-read the same rows and
+       the same bubble was drawn from the same stale snapshot: `delivered_at` and `read_at` were on
+       the server and in the database, and the ticks never flipped. Their own receipt path tells the
+       message observers by id; this one does the same now. */
+    try {
+      val changed = rowIdFor(guid)
+      if (changed > 0L) {
+        AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(changed))
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not announce the receipt change of $guid", t)
+    }
 
     return true
   }
@@ -367,41 +434,149 @@ class SignalStoreChatStore(
 
   /** The thread's peer row. Their thread row names it, so this asks the row, not the address book. */
   /**
-   * OURS. The body as this phone shows it.
+   * OURS. The body as the conversation draws it, with the envelope kept for a second try.
    *
-   * The worker holds the sealed envelope and nothing else, so every body written into the thread is
-   * opened here first. A body this phone holds no key for - the page's old ratchet, or one that will
-   * not open - becomes a sentence saying so, never base64 on the screen. A body that was never
-   * sealed goes through untouched, which is what keeps an older row readable.
+   * The worker holds the sealed envelope and nothing else, so a body written into the thread has to be
+   * opened here first. What changed is what happens when it does not open: the envelope goes into
+   * [com.devicehealth.app.chat.SealedBodyStore] before the open is even attempted, the column gets a
+   * sentence that says it is waiting, and `SealedBodyRetry` tries again whenever the keys move. Before
+   * this, a body that did not open was written down as a fixed sentence and its envelope was thrown
+   * away, so nothing could ever open it again.
    */
-  private fun bodyForDisplay(body: String?): String? {
-    if (body == null || !com.devicehealth.app.chat.BodySeal.isSealed(body)) return body
-    val opened = com.devicehealth.app.chat.BodySeal.open(AppDependencies.application, body)
-    if (opened == null) {
-      /* OURS: a body this phone could not open is the one failure nobody can see - the bubble shows
-         a sentence, which is right, and the reason stays on the phone. This puts the reason in the
-         worker's diag table (readable with the read key), so "her message did not open" is answered
-         from the server instead of from a screenshot. Best effort: a diagnostic must never cost the
-         message. */
-      com.devicehealth.app.Trace.mark("body.locked")
-      try {
-        val app = AppDependencies.application
-        Thread({
-          try {
-            val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
-            kotlinx.coroutines.runBlocking {
-              api.diagClient("body", "locked", org.json.JSONObject().put("len", body.length))
-            }
-          } catch (t: Throwable) {
-            /* nothing to add */
-          }
-        }, "body-locked").start()
-      } catch (t: Throwable) {
-        /* nothing to add */
+  private fun prepareBody(message: WorkerMessage, body: String): String {
+    val app = AppDependencies.application
+    val store = com.devicehealth.app.chat.SealedBodyStore.of(app)
+
+    /* written before the open: whatever the open answers, the bytes are on the phone */
+    store.put(message.id, null, body, com.devicehealth.app.chat.SealedBodyStore.State.PENDING, null)
+
+    return when (val answer = com.devicehealth.app.chat.BodySeal.inspect(app, body)) {
+      is com.devicehealth.app.chat.BodySeal.Open.Opened -> {
+        store.markOpened(message.id)
+        answer.text
       }
-      return AppDependencies.application.getString(com.devicehealth.app.R.string.chat_body_locked)
+
+      com.devicehealth.app.chat.BodySeal.Open.Plain -> body
+
+      is com.devicehealth.app.chat.BodySeal.Open.Locked -> {
+        store.markState(
+          message.id,
+          com.devicehealth.app.chat.SealedBodyRetry.stateOf(answer.reason),
+          answer.reason.name.lowercase()
+        )
+        diagLocked(answer.reason, body.length)
+        com.devicehealth.app.chat.SealedBodyRetry.sentenceFor(app, answer.reason)
+      }
     }
-    return opened
+  }
+
+  /**
+   * OURS. A row read back, with one more attempt at a body that is still waiting for its key.
+   *
+   * A row whose body is one of the locked sentences and which has no envelope is what the old build
+   * left behind: the envelope is gone from the phone and still in the worker, so the repair pass is
+   * what brings it back, and it is asked for here rather than on a timer.
+   */
+  private fun resolve(row: LocalMessage): LocalMessage {
+    val body = row.body ?: return row
+    val app = AppDependencies.application
+    val store = com.devicehealth.app.chat.SealedBodyStore.of(app)
+
+    val held = if (row.workerId != null) store.get(row.workerId) else store.byRowId(row.rowId)
+    if (held == null) {
+      if (com.devicehealth.app.chat.SealedBodyRetry.isLockedSentence(app, body)) {
+        com.devicehealth.app.chat.SealedBodyRetry.requestRepair(app)
+      }
+      return row
+    }
+
+    if (held.state != com.devicehealth.app.chat.SealedBodyStore.State.PENDING) return row
+
+    return when (val answer = com.devicehealth.app.chat.BodySeal.inspect(app, held.envelope)) {
+      is com.devicehealth.app.chat.BodySeal.Open.Opened -> {
+        writeOpenedBody(held.workerId, row.rowId, answer.text)
+        store.markOpened(held.workerId)
+        row.copy(body = answer.text)
+      }
+
+      com.devicehealth.app.chat.BodySeal.Open.Plain -> row
+
+      is com.devicehealth.app.chat.BodySeal.Open.Locked -> row
+    }
+  }
+
+  /**
+   * OURS. A duplicate page is a second chance for a body that did not open the first time.
+   *
+   * The worker hands back the same envelope; if the keys moved in between, this is where the words
+   * become readable. Cheap when nothing is waiting: one lookup and nothing else.
+   */
+  private fun retryLocked(threadId: Long, message: WorkerMessage) {
+    val body = message.body ?: return
+    if (!com.devicehealth.app.chat.BodySeal.isSealed(body)) return
+
+    val app = AppDependencies.application
+    val store = com.devicehealth.app.chat.SealedBodyStore.of(app)
+    val held = store.get(message.id) ?: return
+    if (held.state != com.devicehealth.app.chat.SealedBodyStore.State.PENDING) return
+
+    val rowId = rowIdFor(guidFor(message.id))
+    if (rowId <= 0L) return
+
+    when (val answer = com.devicehealth.app.chat.BodySeal.inspect(app, held.envelope)) {
+      is com.devicehealth.app.chat.BodySeal.Open.Opened -> {
+        writeOpenedBody(message.id, rowId, answer.text)
+        store.markOpened(message.id)
+        com.devicehealth.app.Trace.mark("sync.body.retry-opened")
+        notifyChanged(threadId)
+      }
+
+      com.devicehealth.app.chat.BodySeal.Open.Plain -> Unit
+
+      is com.devicehealth.app.chat.BodySeal.Open.Locked -> store.noteAttempt(message.id, answer.reason.name.lowercase())
+    }
+  }
+
+  /** The words into their column, for a row that is already there. */
+  private fun writeOpenedBody(workerId: Long, rowId: Long, text: String) {
+    try {
+      SignalDatabase.writableDatabase.update(
+        MessageTable.TABLE_NAME,
+        ContentValues().apply { put(MessageTable.BODY, text) },
+        "$ID = ?",
+        arrayOf(rowId.toString())
+      )
+      /* OURS: the words replaced a sentence on a row that is already drawn, so that row is what
+         changed - the same rule as the receipts above */
+      AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(rowId))
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not write the opened body of Worker message $workerId", t)
+    }
+  }
+
+  /**
+   * OURS. One line to the worker's diag table per locked body, on a thread of its own.
+   *
+   * The reason used to live only in the bubble's sentence, which says nothing about which of the two
+   * failures it was. Best effort: a diagnostic must never cost the message.
+   */
+  private fun diagLocked(reason: com.devicehealth.app.chat.BodySeal.Reason, length: Int) {
+    com.devicehealth.app.Trace.mark("body.locked")
+    val app = AppDependencies.application
+    try {
+      Thread({
+        try {
+          val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+          kotlinx.coroutines.runBlocking {
+            api.diagClient("body", "locked", org.json.JSONObject().put("why", reason.name.lowercase()).put("len", length))
+          }
+        } catch (t: Throwable) {
+          /* nothing to add */
+        }
+      }, "body-locked").start()
+    } catch (t: Throwable) {
+      /* nothing to add */
+    }
   }
 
   /**

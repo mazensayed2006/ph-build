@@ -89,6 +89,29 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   }
 
   override fun onCreate() {
+    /* OURS: their logger, switched on.
+
+       `Log` starts on NoopLogger and only `Log.initialize` replaces it - and the one call that does
+       that in this tree is in their ApplicationContext (line 395), a class this app does not use at
+       all. So every `Log.w` the bridge writes went nowhere: no logcat line, nothing to read back on
+       a phone with no adb attached. That is why a failure inside `ChatEntry` was a screen saying
+       "The account is still being set up" and no record of what threw.
+
+       AndroidLogger is the logcat half, and logcat is the half a build can read back: the report
+       screen reads it with `logcat -d --pid` and puts it in the file that gets shared. Their
+       PersistentLogger is deliberately NOT in this list yet - its constructor opens the log
+       database with the store's key, and at this point in the launch the store has not been opened
+       (it is opened off this thread in StoreInit). A database open on the main thread before the
+       store is the exact freeze this app has spent a week chasing; when the store is up it can be
+       added, in one line, from there.
+
+       `Log` here is `android.util.Log` (this file imports it), so their logger is named in full. */
+    try {
+      org.signal.core.util.logging.Log.initialize(org.signal.core.util.logging.AndroidLogger)
+    } catch (t: Throwable) {
+      Log.w(TAG, "their logger did not start", t)
+    }
+
     /* OURS: crashes reach us without anybody copying anything.
 
        First thing in onCreate, before a screen, a theme or their dependency graph can die: the
@@ -281,19 +304,38 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       }
     }
 
-    /* the whole app went away with the conversation in front: it closes, and the health page is
+    /* the whole app went away with something of his in front: it closes, and the health page is
        what is there when he comes back. The PIN sits in front of the chat again because the page
-       gates every entry into it. */
-    if (started == 0 && activity is ConversationHostActivity && !activity.isFinishing) {
+       gates every entry into it.
+       This used to name the conversation only. Everything reachable from the chat is the same
+       thing to whoever picks the phone up - the colour and wallpaper screen, the profile, the
+       media screens - and those stayed on the stack, so reopening the app landed straight back on
+       them. The rule is one rule now: what is in front when the app goes away is not there when it
+       comes back, unless it is the front door itself. */
+    if (started == 0 && !activity.isFinishing && !isFrontDoor(activity)) {
       try {
         activity.finish()
       } catch (t: Throwable) {
-        Log.w(TAG, "the conversation did not close with the app", t)
+        Log.w(TAG, "the screen did not close with the app", t)
       }
     }
   }
 
-  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+  /** The screens a return is allowed to land on, and the one that never closes with the app. */
+  private fun isFrontDoor(activity: Activity): Boolean {
+    return activity is NativeHealthActivity ||
+      activity is PinActivity ||
+      activity is NativeLoginActivity ||
+      activity is CrashActivity
+  }
+
+  override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+    /* the task switcher must never keep a picture of anything in this app: the conversation, the
+       colour and wallpaper screen, the profile, the media screens. On API 33+ this is the platform
+       switch for it; below that the pause below puts FLAG_SECURE on, which also refuses the
+       screenshot he takes on purpose - so it is only ever on while the screen is not in front. */
+    Recents.on(activity)
+  }
 
   /* THE ONE PLACE THE APP DECIDES WHAT IS ON THE GLASS WHEN HE COMES BACK.
    *
@@ -316,6 +358,9 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
    * This is only the resume path. The PIN still guards every entry into the chat (PinActivity's
    * five-tap door); none of that is touched here. */
   override fun onActivityResumed(activity: Activity) {
+    /* back in front of him: a screenshot he takes inside the app works again */
+    Recents.show(activity)
+
     if (!returnedFromBackground) return
 
     /* Already where a return is supposed to land, or on a screen that is not the app's own: nothing
@@ -341,7 +386,10 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     }
   }
 
-  override fun onActivityPaused(activity: Activity) {}
+  override fun onActivityPaused(activity: Activity) {
+    /* the snapshot is taken after this, so from here on the window is not what the switcher keeps */
+    Recents.hide(activity)
+  }
 
   override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 

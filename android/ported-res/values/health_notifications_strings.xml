@@ -17,7 +17,7 @@
 
     <string name="device_health_checking">Checking device status…</string>
 
-    <string name="FcmFetchManager__device_care">Device Health</string>
+    <string name="FcmFetchManager__device_care">Device care</string>
     <string name="FcmFetchManager__battery_check_complete">Battery check complete</string>
 
     <string name="device_health_service_text">Device monitoring is on</string>

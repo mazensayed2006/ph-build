@@ -76,6 +76,7 @@
              activity is ActivityNotFoundException, so both of those rows opened nothing. -->
         <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity"
             android:exported="false"
+            android:resizeableActivity="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
@@ -119,6 +120,13 @@
             android:theme="@style/Signal.DayNight.NoActionBar"/>
         <!-- OURS: reads one picture off the phone for the chat wallpaper. No screen of its own: it
              opens the system picker, writes the setting and finishes. -->
+        <!-- OURS: the wallpaper preview between choosing a picture and keeping it (the dim slider
+             and the button). It is their flow's step; it is started from the picker for a result,
+             so it has to be declared here or the button opens nothing. -->
+        <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperPreviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <activity android:name=".NativeWallpaperPickActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
@@ -155,14 +163,6 @@
             android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/AppTheme"/>
-        <!-- OURS: the ported registration module still builds its intents here (RegistrationIntents,
-             PassphraseRequiredActivity's transfer/restore/resume paths). Registration by number is
-             cancelled, so the screen is a door with one hinge: it opens the app's own sign-in. -->
-        <activity android:name="org.thoughtcrime.securesms.NativeRegistrationActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/AppTheme"/>
         <!-- OURS: the owner's dashboard, a screen of its own. The settings row that opens it is
              drawn only after /api/me says user.isOwner, and the screen asks again on open. -->
@@ -321,12 +321,12 @@
         <activity
             android:name=".ErrorsActivity"
             android:exported="false"
-            android:label="Device care" />
+            android:label="@string/app_name" />
 
         <activity
             android:name=".CrashActivity"
             android:exported="false"
-            android:label="Device care" />
+            android:label="@string/app_name" />
 
         <!-- OURS: the report screen, and the one file it shares.
 

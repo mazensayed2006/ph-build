@@ -9,8 +9,20 @@
     <string name="chat_quote_poll">Poll</string>
     <string name="chat_quote_deleted">Message deleted</string>
     <string name="chat_quote_missing">Original message not found</string>
-    <!-- A body this phone holds no key for: the page's old ratchet, or a body that will not open. -->
+    <!-- The sentence the old build wrote into the row itself, and still the one for a body that is
+         not an envelope this build can read at all. Its wording does not change: rows on the phone
+         carry it verbatim, and the repair pass finds them by it. -->
     <string name="chat_body_locked">This message can\'t be opened on this phone</string>
+    <!-- OURS: waiting, not lost. The key is derived from this phone's identity and the other phone's
+         published key, and either half can arrive later, so this sentence is temporary. -->
+    <string name="chat_body_locked_key">Locked for now - its key has not arrived yet</string>
+    <!-- OURS: a key exists and does not open this body. Also temporary: a key that moves can open it. -->
+    <string name="chat_body_locked_wrong">Locked for now - the key on this phone does not open it</string>
+    <!-- OURS: the page's own envelopes. Their key lived in the page, so this build never opens them,
+         and saying so is better than a sentence that promises a retry that cannot come. -->
+    <string name="chat_body_locked_legacy">This message was sealed with the old version\'s key, which this app does not have</string>
+    <!-- OURS: the worker no longer holds the envelope (deleted or purged), so nothing can open it. -->
+    <string name="chat_body_locked_gone">This message can\'t be opened - the original is no longer on the server</string>
     <string name="chat_send_failed">The message did not go. It is still in the chat, try again</string>
     <!-- The send had no conversation key. It used to say "not linked yet", which was wrong: the two
          phones can be paired and still have no key, because the key is a separate thing - each phone

@@ -99,31 +99,29 @@ the password is a sign-in credential, and the key travels in the code (`69e470d3
 
 The 24 words never reach this worker. The phone derives 32 bytes from them (`RecoveryVerifier.kt`:
 the same PBKDF2 stretch the envelope uses, then HKDF under `ph/reset/verifier/v1`), and sends that
-as `proof`.
+as `proof`. The worker keeps `sha256("ph-reset/v1|" + proof)` in KV under `rec/verify/<e164>` and
+nothing else.
 
-- **Auth:** the account's app session, sent as `Bearer`. The row is the session's own: the worker
-  resolves the account from the session and writes `rec/ver/<slot>`, where the slot is
-  `recAppSlot(userId)` - the same slot the envelope uses. Nothing in the body names an account, so
-  nothing in the body can name someone else's row.
-- **Shape:** 16 to 200 base64url characters; the phone sends 43. Anything else is `400`.
+- **Auth:** the same Basic the envelope `PUT` takes, and the same two ownership checks: the `e164`
+  and the `aci` in the body have to be the authenticated account's own (`403` otherwise).
+- **Shape:** 43 base64url characters, which is 32 bytes without padding. Anything else is `400`.
 - **Idempotent, and separate from the envelope on purpose.** It is sent on every enrolment and every
   sign-in, so it must never be able to disturb what a restore reads - and it cannot, because it
   writes one KV key that no restore path opens.
-- **What a copy of KV gives an attacker:** the proof is one-way from the words and derived under its
-  own label, so it opens no envelope and decrypts nothing. It is a verifier, not a key.
+- **What a copy of KV gives an attacker:** nothing. The stored value is one-way and derived under
+  its own label, so it opens no envelope and cannot be turned back into the words.
 
 ### `POST /v1/recovery/password` - the signed-out reset
 
 No session and no old password, because the whole point is that the password is gone. The proof is
 the words, through the value above.
 
-- **Body:** `{username, proof, next}`. `username` is looked up the way `/api/login` finds it (its
-  HMAC, and the alias table); `next` has to be 8 characters or more.
-- **Where it reads:** `rec/ver/<recAppSlot(userId)>`, derived from the row the username resolves to.
-  Never from anything in the body.
+- **Body:** `{username, proof, next}`. `username` is looked up the same way `/api/login` finds it
+  (its HMAC, and the alias table); `next` has to be 8 characters or more.
 - **Refusals, one shape for all of them:** an unknown name, a wrong proof, and an account with no
-  proof on file all answer `403 {error, code: "code_mismatch"}`. The compare is the constant-time one
-  (`recSameText`), so a caller learns whether it can reset and never whether a name exists.
+  verifier on file all answer `403 {error, code: "code_mismatch"}`. The hash is computed whether or
+  not there is a row to compare it with, and the compare is the constant-time one (`eq`), so a
+  caller learns whether it can reset and never whether a name exists.
 - **Rate limit:** five attempts per account per hour and twenty per address per hour, counted in KV
   (`rec/reset/<hmac>/<hour>`, `rec/reset-ip/<ip>/<hour>`), answering `429` with `retryAfterSeconds`.
   Unlike `qTry` these survive an isolate, which is what a route that changes a password needs. KV has
@@ -132,11 +130,8 @@ the words, through the value above.
 - **What it writes:** the salt and hash of the new password, `users.sess_after = now`, and a fresh
   session row. Every session of the account is deleted, so a reset also ends whoever else was in the
   account, and the phone that reset is handed a token minted after that moment, so it stays signed
-  in. It writes nothing else: not the envelope, not the history, not the proof, and no key is
+  in. It writes nothing else: not the envelope, not the history, not the verifier, and no key is
   re-wrapped or re-uploaded.
-- **The proof is not spent.** The same 24 words are still the way in tomorrow, so a person who
-  mistypes the new password can reset again with the same code. The reset only happens after the
-  proof is verified; a refused attempt writes nothing.
 - **No fallback, by design.** A user who has lost both the password and the code cannot recover.
   The screen says so in one line rather than offering a door that does not exist.
 

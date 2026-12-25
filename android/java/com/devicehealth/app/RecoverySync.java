@@ -26,23 +26,25 @@ import java.util.List;
  * sentence for every cause, and the trace line the diagnostics screen shows names the same thing.
  * The network and the blob are [Api] and [Words] so the rule itself is a JUnit test, not a claim.
  */
-final class RecoverySync {
+public final class RecoverySync {
 
     /** What the screen shows when there is nothing to show yet, and why. */
-    static final class Result {
+    public static final class Result {
         enum Why {
             OK,           /* the words are here */
             WAITING,      /* not the maker and no box yet: the other phone still has to make it */
+            ON_SERVER,    /* the account already has a code on the server: this phone makes none */
             NO_IDENTITY,  /* no identity blob on this phone: nothing could be sealed or restored */
             STORE_FAILED, /* the code was made but did not land here: nothing was sent */
             NETWORK,      /* the server could not be reached */
             INTERNAL      /* a fault on this phone; the detail is in the trace */
         }
 
-        final String words;      /* the 24 words, or "" */
+        public final String words;      /* the 24 words, or "" */
         final Why why;
         final String detail;     /* for the trace, never for the screen */
         final boolean waiting;   /* kept for the screen: not the maker and no box yet */
+        final boolean onServer;  /* kept for the screen: the code is on the server, not on this phone */
         final boolean failed;    /* kept for the screen: nothing to show, and not a wait */
         /** Whether the sealed copy of these words reached the server. Set by [ensure(Context)]. */
         boolean backedUp;
@@ -52,11 +54,13 @@ final class RecoverySync {
             this.why = why;
             this.detail = detail;
             this.waiting = why == Why.WAITING;
-            this.failed = why != Why.OK && why != Why.WAITING;
+            this.onServer = why == Why.ON_SERVER;
+            this.failed = why != Why.OK && why != Why.WAITING && why != Why.ON_SERVER;
         }
 
         static Result of(String words) { return new Result(words, Why.OK, ""); }
         static Result waiting() { return new Result("", Why.WAITING, "the other phone owns the code"); }
+        static Result onServer() { return new Result("", Why.ON_SERVER, "the account already has an envelope on the server"); }
         static Result noIdentity() { return new Result("", Why.NO_IDENTITY, "no id.priv in ph_ek_wrapped"); }
         static Result storeFailed() { return new Result("", Why.STORE_FAILED, "the write did not read back"); }
         static Result network() { return new Result("", Why.NETWORK, "the server gave no answer"); }
@@ -87,11 +91,13 @@ final class RecoverySync {
         String box();          /* GET /api/rec: the box the other phone left, "" when none */
         String peerPublic();   /* GET /api/keys: the other phone's public key, base64 raw */
         boolean postBox(String box);   /* POST /api/rec {box, at} */
+        boolean envelopeWaiting();     /* the account already has an envelope on the server */
     }
 
     interface Words {
         String have();                              /* the code already stored here, "" when none */
         boolean hasIdentity();                      /* this phone has an identity blob to seal to */
+        int madeHere();                             /* 1 this phone made the pair, 0 it received it, -1 the blob does not say */
         String privateJwk();                        /* id.priv, the key the box is sealed to */
         boolean keep(String words, long at);        /* store it; false when it did not land */
     }
@@ -129,11 +135,35 @@ final class RecoverySync {
             }
         }
 
-        /* the lower id makes it; with no answer from the server this phone is the maker, which is
-           what the page does too - and a code stored here that never got sent is still the code
-           this phone will show */
-        boolean maker = mine == 0 || peer == 0 || mine < peer;
+        /* OURS: the code belongs to the phone that MADE the identity, not to the account with the
+           lower id.
+
+           Why it changed: the code has to open the envelope that carries the key which actually seals
+           the messages. A phone that made a code and then adopted the other phone's identity would be
+           holding a code that opens an envelope full of a key nothing uses. So the maker is the owner
+           of the pair; a phone that received its pair waits for the owner's code and adopts it.
+
+           A blob written before this flag existed does not say which it is (-1), and the old rule -
+           the lower account id - is what made the code that is already out there. Falling back to it
+           keeps those phones on the same code they already have. */
+        int madeHere = words.madeHere();
+        boolean maker;
+        if (madeHere == 1) {
+            maker = true;
+        } else if (madeHere == 0) {
+            maker = false;
+        } else {
+            maker = mine == 0 || peer == 0 || mine < peer;
+        }
         if (!maker) return Result.waiting();
+
+        /* OURS: never mint a second code while the account already has one on the server.
+           A phone whose blob was cleared has no code, but the account's envelope is still there and
+           still opens with the code the person wrote down. Making a new one here would overwrite that
+           envelope and turn the written code into a key to nothing - so this makes none. A server
+           that cannot be asked throws, and ensure() answers "network": making nothing is always the
+           right answer when the alternative is destroying the only copy that still opens. */
+        if (api.envelopeWaiting()) return Result.onServer();
 
         String made = Recovery.newCode(list, rnd);
         if (made == null || made.length() == 0) return Result.internal(new IllegalStateException("no word list"));
@@ -154,7 +184,7 @@ final class RecoverySync {
     /* ---------- the phone's own wiring ---------- */
 
     /** Runs the rule for this install. Off the UI thread: it talks to the server. */
-    static Result ensure(Context c) {
+    public static Result ensure(Context c) {
         final Context app = c.getApplicationContext();
         Api api = new Api() {
             public String me() {
@@ -164,10 +194,14 @@ final class RecoverySync {
             public String box() { return RecoveryApi.box(app); }
             public String peerPublic() { return RecoveryApi.peerPublic(app); }
             public boolean postBox(String box) { return RecoveryApi.postBox(app, box); }
+            public boolean envelopeWaiting() {
+                return org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE.paperEnvelope(app) != null;
+            }
         };
         Words words = new Words() {
             public String have() { return RecoveryStore.words(app); }
             public boolean hasIdentity() { return RecoveryStore.hasIdentity(app); }
+            public int madeHere() { return IdentityKey.madeHere(app); }
             public String privateJwk() { return RecoveryStore.identityPrivateJwk(app); }
             public boolean keep(String w, long at) { return RecoveryStore.storeWords(app, w, at); }
         };
@@ -180,7 +214,35 @@ final class RecoverySync {
             r = network(t) ? Result.network() : Result.internal(t);
         }
         Trace.mark(r.line());
-        if (r.words != null && r.words.length() > 0) r.backedUp = uploadPaper(app, r.words);
+
+        /* OURS: the code changed under the person's feet, and the screen has to say so.
+
+           When the two phones link, the one that did not make the identity adopts the owner's code -
+           the code has to open the envelope that carries the key. A code written down before that
+           moment stops opening anything, so the phone remembers that it changed and the sheet shows
+           the new one with the sentence that it is new. Two codes on screen at once is the thing this
+           must never do. */
+        String before = RecoveryStore.words(app);
+        if (r.words != null && r.words.length() > 0 && before != null && before.length() > 0
+                && !before.equals(r.words)) {
+            app.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+                    .putBoolean("rec_code_changed", true).apply();
+            Trace.mark("rec.code-replaced");
+        }
+
+        if (r.words != null && r.words.length() > 0) {
+            r.backedUp = uploadPaper(app, r.words);
+            /* OURS: the same words leave one more thing behind - the proof a signed-out screen can
+               show later instead of the words (RecoveryVerifier). Nothing on this phone reads it back,
+               and it opens nothing: the worker keeps a hash of it and that is all. */
+            uploadVerifier(app, r.words);
+            /* OURS: and the identity, sealed to the other phone's key, so the other side can adopt it
+               without ever being handed a password. The code box says what the words are; this one
+               says what the key is. */
+            postIdentityBox(app);
+        }
+        /* the other way round: this phone did not make the pair, so it takes the one the owner left */
+        if (r.waiting) adoptIdentityBox(app);
         return r;
     }
 
@@ -192,6 +254,28 @@ final class RecoverySync {
      * Its answer is the screen's: words on this phone that never reached the server are a phone that
      * cannot be recovered, and a silent catch here is the one place the app must never be quiet.
      */
+    /**
+     * OURS: the proof the "forgot password" screen needs, derived and sent here, on the sync's own
+     * background thread - 600,000 rounds of PBKDF2 are the whole point of it and the UI thread is not
+     * the place for them.
+     *
+     * The words never leave the phone: what goes up is the value RecoveryVerifier derives from them,
+     * which is the same bytes the reset screen will derive from the same words. A failure changes
+     * nothing on the phone - the code still works, and the next sync sends it again - so it is traced
+     * and not raised.
+     */
+    private static boolean uploadVerifier(Context app, String words) {
+        try {
+            String proof = org.thoughtcrime.securesms.recovery.RecoveryVerifier.INSTANCE.of(words);
+            boolean ok = RecoveryApi.postVerify(app, proof);
+            Trace.mark("rec.verify " + (ok ? "ok" : "failed"));
+            return ok;
+        } catch (Throwable t) {
+            Trace.fail("rec.verify", t);
+            return false;
+        }
+    }
+
     private static boolean uploadPaper(Context app, String words) {
         try {
             org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE.enrollPaper(app, words);
@@ -202,6 +286,71 @@ final class RecoverySync {
                screen says so and the trace carries the exception */
             Trace.fail("rec.paper", t);
             return false;
+        }
+    }
+
+    /**
+     * OURS: leaves this phone's identity for the other phone, sealed to its published key.
+     *
+     * Only the owner posts it: a phone that received its pair has nothing of its own to give, and two
+     * phones posting two different pairs is the disagreement this is meant to end. The payload is
+     * JSON, not words, and it is sealed the same way the code is (ECDH + HKDF + AES-GCM), so the
+     * worker carries it and cannot read it.
+     */
+    private static void postIdentityBox(Context app) {
+        if (IdentityKey.madeHere(app) != 1) return;
+        try {
+            String peerPub = RecoveryApi.peerPublic(app);
+            if (peerPub == null || peerPub.length() == 0) return;
+
+            String priv = RecoveryStore.identityPrivateJwk(app);
+            String pub = IdentityKey.publicB64(app);
+            if (priv == null || priv.length() == 0 || pub == null || pub.length() == 0) return;
+
+            JSONObject payload = new JSONObject()
+                    .put("v", 2)
+                    .put("priv", new JSONObject(priv))
+                    .put("pub", pub);
+
+            String box = Recovery.seal(peerPub, payload.toString(), new SecureRandom());
+            if (RecoveryApi.postIdBox(app, box)) Trace.mark("rec.idbox ok");
+            else Trace.mark("rec.idbox failed");
+        } catch (Throwable t) {
+            /* the code box is the one that must land; this is the second carrier */
+            Trace.fail("rec.idbox", t);
+        }
+    }
+
+    /**
+     * OURS: takes the identity the owner left, once.
+     *
+     * The box is sealed to this phone's published key, so opening it needs no password and no code.
+     * Installing the pair is what makes everything the other side sealed open here - the case that
+     * was reported as frozen media and a profile picture that never arrived.
+     */
+    private static void adoptIdentityBox(Context app) {
+        try {
+            String box = RecoveryApi.idBox(app);
+            if (box == null || box.length() == 0) return;
+
+            String priv = RecoveryStore.identityPrivateJwk(app);
+            if (priv == null || priv.length() == 0) return;
+
+            String opened = Recovery.open(box, priv);
+            if (opened == null || opened.length() == 0) {
+                Trace.mark("rec.idbox no-open");
+                return;
+            }
+
+            JSONObject payload = new JSONObject(opened);
+            String privJwk = payload.optJSONObject("priv") == null ? "" : payload.optJSONObject("priv").toString();
+            String pub = payload.optString("pub", "");
+            if (privJwk.length() == 0 || pub.length() == 0) return;
+            if (pub.equals(IdentityKey.publicB64(app))) return;
+
+            if (IdentityKey.install(app, privJwk, pub)) Trace.mark("rec.idbox adopted");
+        } catch (Throwable t) {
+            Trace.fail("rec.idbox-adopt", t);
         }
     }
 
