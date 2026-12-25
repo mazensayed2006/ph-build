@@ -29,6 +29,7 @@ data class SyncReport(
   val failed: Int,
   val removed: Int,
   val applied: Int,
+  val seen: Int,
   val changesAt: Long,
   val pages: Int,
   val stopped: StopReason
@@ -164,6 +165,7 @@ class MessageSync(
       failed = failed,
       removed = removed,
       applied = marks.applied,
+      seen = marks.seen,
       changesAt = marks.changesAt,
       pages = pages,
       stopped = stopped
@@ -188,7 +190,7 @@ class MessageSync(
    * not a count of what was written.
    */
   private suspend fun applyMarks(changesSince: Long): Marks {
-    val updates = source as? WorkerUpdates ?: return Marks(0, changesSince)
+    val updates = source as? WorkerUpdates ?: return Marks(0, 0, changesSince)
 
     val batch = updates.updatesSince(changesSince)
     var applied = 0
@@ -203,11 +205,11 @@ class MessageSync(
       }
     }
 
-    return Marks(applied, batch.changesAt)
+    return Marks(applied, batch.rows.size, batch.changesAt)
   }
 
   /** What one pass of the marks did: how many rows changed, and where the next pass asks from. */
-  private data class Marks(val applied: Int, val changesAt: Long)
+  private data class Marks(val applied: Int, val seen: Int, val changesAt: Long)
 
   /** Deletions, for a source that can answer them. A source that cannot is simply not asked. */
   private suspend fun sweepRemovals(): Int {
