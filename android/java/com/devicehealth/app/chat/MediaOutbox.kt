@@ -1,0 +1,203 @@
+package com.devicehealth.app.chat
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.AttachmentKind
+import com.devicehealth.app.attach.MediaBytes
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.attachments.UriAttachment
+import org.thoughtcrime.securesms.database.AttachmentTable
+import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.mms.OutgoingMessage
+import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.util.MediaUtil
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+
+/*
+ * OURS. The row a picture, a clip or a voice note gets before anything leaves the phone.
+ *
+ * A typed message has had one since `TextSendBridge`: `insertMessageOutbox` writes it first, so the
+ * bubble is on the screen while the network thinks, and a send that is refused leaves a row that says
+ * so. The media path had none of that - `MediaSendBridge` went straight to the uploader - and the
+ * consequence was the worst possible one: a photo that failed to send left **nothing at all** on the
+ * screen. Not a pending row, not a failed row. The person could not tell whether it had been sent,
+ * lost, or never picked.
+ *
+ * The row is Signal's own shape, built the way their media send builds it: an `OutgoingMessage` with
+ * one `UriAttachment`, inserted through `insertMessageOutbox`, which writes the attachment row too.
+ * The attachment points at a copy of the picked file in this app's cache, because the bubble draws
+ * that file through the platform loader and the picker's own uri is a blob this app serves no
+ * provider for.
+ *
+ * Then the worker's row arrives: [markSent] puts `ph:<id>` in `server_guid` (the guid the sync
+ * dedupes on, so the echo of this same message cannot become a second row) and flips the state to
+ * sent. A refusal is [markFailed], which is the state their own retry button reads.
+ *
+ * Nothing here touches a typed message: it is the same three calls `TextSendBridge` already makes,
+ * on rows this file created.
+ */
+object MediaOutbox {
+
+  private val TAG = Log.tag(MediaOutbox::class.java)
+
+  /** The guid the store reads back as a worker id (`SignalStoreChatStore.guidFor`). */
+  private const val GUID_PREFIX = "ph:"
+
+  private const val CACHE_DIR = "media-outbox"
+
+  /**
+   * The row for [uri], before the upload starts. Null when the store refused it, which must not stop
+   * the send: the message would then appear from the sync instead, one pass later.
+   */
+  fun insert(
+    context: Context,
+    threadId: Long,
+    uri: Uri,
+    kind: AttachmentKind,
+    mime: String,
+    name: String,
+    size: Long,
+    body: String?
+  ): Long? {
+    val app = context.applicationContext
+    return try {
+      val recipientId = SignalDatabase.threads.getRecipientIdForThreadId(threadId) ?: run {
+        Trace.mark("media.outbox.no-thread")
+        return null
+      }
+      val local = copyToCache(app, uri, name)
+      val dimensions: Pair<Int, Int> = try {
+        MediaUtil.getDimensions(app, mime, local) ?: Pair(0, 0)
+      } catch (t: Throwable) {
+        Pair(0, 0)
+      }
+      val attachment = UriAttachment(
+        dataUri = local,
+        contentType = mime,
+        /* the file is already here: there is nothing to download, and the bubble draws it at once */
+        transferState = AttachmentTable.TRANSFER_PROGRESS_DONE,
+        size = if (size > 0L) size else fileLength(app, local),
+        width = dimensions.first,
+        height = dimensions.second,
+        fileName = name,
+        fastPreflightId = null,
+        voiceNote = kind == AttachmentKind.VOICE,
+        borderless = false,
+        videoGif = false,
+        quote = false,
+        quoteTargetContentType = null,
+        caption = body,
+        stickerLocator = null,
+        blurHash = null,
+        audioHash = null,
+        transformProperties = null
+      )
+      val message = OutgoingMessage(
+        threadRecipient = Recipient.resolved(recipientId),
+        sentTimeMillis = System.currentTimeMillis(),
+        body = body ?: "",
+        attachments = listOf(attachment)
+      )
+      val localId = SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
+      Trace.mark("media.outbox+" + localId)
+      localId
+    } catch (t: Throwable) {
+      Trace.mark("media.outbox.failed")
+      Log.w(TAG, "The outbox refused the media row", t)
+      null
+    }
+  }
+
+  /**
+   * The idempotency key for a row: the row's own id.
+   *
+   * A retry goes back over the same row, so the worker can tell it from a second message - the same
+   * key `TextSendBridge` uses, for the same reason.
+   */
+  fun clientIdFor(localId: Long): String = "row:" + localId
+
+  /**
+   * The worker took the row: put its id on the local one, and nothing else.
+   *
+   * As early as it exists, because the guid is what stops the sync's echo of this same message from
+   * arriving as a second row - but **not** the sent state: a row that says "sent" before its file is
+   * up would be the same lie this whole file exists to remove.
+   */
+  fun rememberWorkerId(localId: Long, workerId: Long) {
+    if (localId <= 0L || workerId <= 0L) return
+    try {
+      val values = ContentValues().apply { put(MessageTable.SERVER_GUID, GUID_PREFIX + workerId) }
+      SignalDatabase.writableDatabase.update(
+        MessageTable.TABLE_NAME,
+        values,
+        "${MessageTable.ID} = ?",
+        arrayOf(localId.toString())
+      )
+      Trace.mark("media.outbox.worker+" + localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The media row could not be given its worker id", t)
+    }
+  }
+
+  /** The file is up and attached: the row is sent. */
+  fun markSent(localId: Long) {
+    if (localId <= 0L) return
+    try {
+      SignalDatabase.messages.markAsSent(localId)
+      Trace.mark("media.outbox.sent+" + localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The media row could not be marked sent", t)
+    }
+  }
+
+  /** The upload or the attach did not go: the row stays, and it says so. */
+  fun markFailed(localId: Long) {
+    if (localId <= 0L) return
+    try {
+      SignalDatabase.messages.markAsSentFailed(localId)
+      Trace.mark("media.outbox.failed+" + localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The media row could not be marked failed", t)
+    }
+  }
+
+  /**
+   * A copy of the picked file in this app's cache, as a `file://` uri.
+   *
+   * The picker hands over a uri that this app may serve no provider for (a blob), and the bubble
+   * draws its picture through the platform loader, which asks the resolver. One copy, read the same
+   * three ways `MediaBytes` reads, keeps the bubble honest for every kind of uri the composer can
+   * produce.
+   */
+  private fun copyToCache(context: Context, uri: Uri, name: String): Uri {
+    if (uri.scheme == "file" && uri.path != null && File(uri.path!!).exists()) return uri
+
+    val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
+    val extension = name.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= 8 } ?: "bin"
+    val target = File(dir, UUID.randomUUID().toString() + "." + extension)
+
+    try {
+      val bytes = MediaBytes.read(context, uri)
+      FileOutputStream(target).use { it.write(bytes) }
+    } catch (t: Throwable) {
+      /* no copy: the row still goes in, and the bubble draws what it can from the picker's uri */
+      Log.w(TAG, "The picked file could not be copied for the outbox row", t)
+      return uri
+    }
+    return Uri.fromFile(target)
+  }
+
+  private fun fileLength(context: Context, uri: Uri): Long {
+    return try {
+      val path = uri.path ?: return 0L
+      File(path).length()
+    } catch (t: Throwable) {
+      0L
+    }
+  }
+}

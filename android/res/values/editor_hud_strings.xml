@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ImageEditorHud__add_a_sticker">Add a label</string>
+    <string name="ImageEditorHud__blur">Blur</string>
+    <string name="ImageEditorHud__cancel">Cancel</string>
+    <string name="ImageEditorHud__clear_all">Clear all</string>
+    <string name="ImageEditorHud__done_editing">Done editing</string>
+    <string name="ImageEditorHud__draw">Draw</string>
+    <string name="ImageEditorHud__toggle_between_marker_and_highlighter">Toggle between marker and highlighter</string>
+    <string name="ImageEditorHud__toggle_between_text_styles">Toggle between text styles</string>
+    <string name="ImageEditorHud__undo">Undo</string>
+    <string name="ImageEditorHud__write_text">Write text</string>
+    <string name="ImageEditorHud_blur_faces">Blur faces</string>
+    <string name="ImageEditorHud_draw_anywhere_to_blur">Draw anywhere to blur</string>
+    <string name="ImageEditorHud_draw_to_blur_additional_faces_or_areas">Draw to blur additional faces or areas</string>
+</resources>
