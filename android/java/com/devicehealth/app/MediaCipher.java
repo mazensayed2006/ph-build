@@ -80,23 +80,74 @@ public final class MediaCipher implements AttachmentCipher {
                 return null;
             }
             byte[] shared = shared(priv, peerPublicRawB64);
-            byte[] k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
+            byte[] k;
+            try {
+                k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
+            } catch (Throwable t) {
+                throw new Derive("hkdf", t);
+            }
             Trace.mark("media.key.ready");
             MediaDiag.step("key", "ok", "conversation");
             return new MediaCipher(k);
         } catch (Throwable t) {
-            /* the reason is in the report, the key is not */
+            /* OURS: the reason is in the report, the key is not.
+
+               `key failed IllegalArgumentException` was all this said, and it named nothing: a phone
+               that could not seal a single file reported the same row for a peer key in the wrong
+               alphabet as for its own blob losing its `d`. So the row now carries which step threw
+               (`priv`, `peer`, `agree`, `hkdf`), the exception, and the SHAPE of what the worker
+               answered - length, decoded size, uncompressed/der/compressed - which is public data,
+               not key material. */
             Trace.mark("media.key.failed");
-            MediaDiag.step("key", "failed", t.getClass().getSimpleName());
+            MediaDiag.step("key", "failed", reasonOf(t, peerPublicRawB64));
             return null;
+        }
+    }
+
+    /** `step:exception:shape` for the diagnostics row, and never a byte of either key. */
+    private static String reasonOf(Throwable t, String peerPublicRawB64) {
+        try {
+            String where = t instanceof Derive ? ((Derive) t).step : "unknown";
+            String what = t instanceof Derive && t.getCause() != null
+                    ? t.getCause().getClass().getSimpleName() : t.getClass().getSimpleName();
+            return where + ":" + what + ":" + PeerPublic.describe(peerPublicRawB64);
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
+    }
+
+    /** Which step of the derivation failed, so the row says it instead of "IllegalArgumentException". */
+    static final class Derive extends Exception {
+        final String step;
+
+        Derive(String step, Throwable cause) {
+            super(step + ":" + (cause == null ? "unknown" : cause.getClass().getSimpleName()), cause);
+            this.step = step;
         }
     }
 
     /** ECDH between this phone's identity key and the other phone's, as the page derives it. */
     static byte[] shared(String privateJwk, String peerPublicRawB64) throws Exception {
-        PrivateKey mine = Recovery.privateFromJwk(privateJwk);
-        PublicKey theirs = Recovery.publicFromRaw(Base64.getDecoder().decode(peerPublicRawB64));
-        return agree(mine, theirs);
+        PrivateKey mine;
+        try {
+            mine = Recovery.privateFromJwk(privateJwk);
+        } catch (Throwable t) {
+            throw new Derive("priv", t);
+        }
+        /* OURS: every shape the route can answer with, not just the 65-byte one this build writes -
+           see PeerPublic. The old parse here threw on a base64url value, on a 64-byte point, on a
+           DER key and on a value with a newline in it, and all four looked the same in the row. */
+        PublicKey theirs;
+        try {
+            theirs = PeerPublic.parse(peerPublicRawB64);
+        } catch (Throwable t) {
+            throw new Derive("peer", t);
+        }
+        try {
+            return agree(mine, theirs);
+        } catch (Throwable t) {
+            throw new Derive("agree", t);
+        }
     }
 
     /**
