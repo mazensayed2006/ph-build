@@ -105,6 +105,41 @@ object ComposerSend {
     return deliver(app, localId, threadId, message, MessageKind.POLL, payload.toString())
   }
 
+  /**
+   * A place, from the location sheet: `{lat, lng, acc, a}` where `a` is the address as the phone
+   * read it, sealed like a poll or a contact - where somebody is, and the name of the street they
+   * are on, is not the worker's business. The address is carried so the other phone does not have to
+   * geocode to say where it is.
+   */
+  fun sendLocation(
+    context: Context,
+    threadId: Long,
+    recipient: Recipient,
+    latitude: Double,
+    longitude: Double,
+    accuracy: Float,
+    address: String?,
+    replyTo: Long? = null
+  ): String? {
+    val app = context.applicationContext
+
+    val payload = JSONObject().apply {
+      put("lat", latitude)
+      put("lng", longitude)
+      put("acc", accuracy.toDouble())
+      if (!address.isNullOrBlank()) put("a", address)
+    }
+
+    val message = OutgoingMessage(
+      threadRecipient = recipient,
+      sentTimeMillis = System.currentTimeMillis(),
+      body = payload.toString()
+    )
+
+    val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"
+    return deliver(app, localId, threadId, message, MessageKind.LOCATION, payload.toString(), replyTo)
+  }
+
   private fun sendContacts(app: Context, threadId: Long, message: OutgoingMessage): String? {
     val contact = message.sharedContacts.firstOrNull() ?: return "empty"
 
