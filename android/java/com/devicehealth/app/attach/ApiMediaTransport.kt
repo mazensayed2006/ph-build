@@ -109,6 +109,38 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
 /** The row, and the key that fills it in, over `POST /api/send` and `POST /api/attach`. */
 class ApiMessageSink(private val api: WorkerApi) : MessageSink {
 
+    /**
+     * OURS: why a send was refused, in the one place that can see the answer.
+     *
+     * A refused `/api/send` shows the person "the file was not sent, try again" and leaves nothing
+     * behind: the upload already succeeded, so the diag table shows an upload with no row, and the
+     * reason is in a response nobody kept. One row per refusal, with the worker's own status and
+     * code, so the next one is answered from the server instead of guessed at.
+     */
+    private fun noteRefused(kind: String, t: Throwable) {
+        val status = (t as? WorkerException.Http)?.status ?: 0
+        val code = (t as? WorkerException.Http)?.code ?: ""
+        val unauthorized = t is WorkerException.Unauthorized
+        try {
+            Thread({
+                try {
+                    val note = org.json.JSONObject()
+                        .put("kind", kind)
+                        .put("status", status)
+                        .put("code", code)
+                        .put("unauthorized", unauthorized)
+                        .put("why", t.message ?: "")
+                    // main-thread-ok: inside the thread started just above, never the UI
+                    kotlinx.coroutines.runBlocking { api.diagClient("media-send", "refused", note) }
+                } catch (e: Throwable) {
+                    /* a diagnostic never costs the report */
+                }
+            }, "media-send").start()
+        } catch (e: Throwable) {
+            /* nothing to add */
+        }
+    }
+
     override fun sendPending(
         kind: String,
         body: String?,
@@ -120,19 +152,24 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
     ): Long {
         // main-thread-ok: AttachmentUploader.run() calls sendPending on its single-thread io executor
         Trace.mark("media.sink.pending")
-        return runBlocking {
-            api.send(
-                SendRequest(
-                    kind = MessageKind.of(kind),
-                    body = body,
-                    clientId = clientId,
-                    replyTo = replyTo,
-                    mediaType = mediaType,
-                    mediaSize = mediaSize,
-                    durationMs = durationMs,
-                    pending = true
-                )
-            ).message.id
+        return try {
+            runBlocking {
+                api.send(
+                    SendRequest(
+                        kind = MessageKind.of(kind),
+                        body = body,
+                        clientId = clientId,
+                        replyTo = replyTo,
+                        mediaType = mediaType,
+                        mediaSize = mediaSize,
+                        durationMs = durationMs,
+                        pending = true
+                    )
+                ).message.id
+            }
+        } catch (t: Throwable) {
+            noteRefused(kind, t)
+            throw t
         }
     }
 
