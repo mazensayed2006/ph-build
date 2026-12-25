@@ -1,0 +1,112 @@
+name: stage 0 identity gate
+
+# The real app on two emulators, before an APK is handed over. The assertion is on the RECEIVING
+# screen: "sent" is not evidence, the bubble on the other phone is. Stage 1 covers a text in each
+# direction; media items are added one at a time, and any item not driven is reported as not covered
+# rather than green.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'full source sha whose release apk-<sha> is opened'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  two-devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulators
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK and the emulator image
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+          unzip -q /tmp/tools.zip -d /tmp/cmdline
+          mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+
+      - name: two devices, booted one after the other
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph1 -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph2 -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          boot() {
+            local name=$1 port=$2
+            nohup "$SDK/emulator/emulator" -avd "$name" -port "$port" -no-window -no-audio -no-boot-anim \
+              -gpu swiftshader_indirect -no-snapshot -wipe-data > "/tmp/$name.log" 2>&1 &
+            adb -s "emulator-$port" wait-for-device
+            for i in $(seq 1 90); do
+              b=$(adb -s "emulator-$port" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              [ "$b" = "1" ] && { echo "$name up on $port after $((i*4))s"; break; }
+              sleep 4
+            done
+            adb -s "emulator-$port" shell settings put global window_animation_scale 0.0 || true
+            adb -s "emulator-$port" shell input keyevent 82 || true
+          }
+          boot ph1 5554
+          boot ph2 5556
+          adb devices
+
+      - name: fetch the apk from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          SHORT=${SHA:0:8}
+          mkdir -p /tmp/stage0
+          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/stage0
+          ls -l /tmp/stage0
+          sha256sum /tmp/stage0/*.apk
+
+      - name: install on both
+        run: |
+          set -euo pipefail
+          APK=$(ls /tmp/stage0/*.apk | head -1)
+          adb -s emulator-5554 install -r -g "$APK"
+          adb -s emulator-5556 install -r -g "$APK"
+
+      - name: drive the exchange and assert on the receiving screen
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/stage0.sh
+
+      - name: keep the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage0
+          path: |
+            /tmp/stage0/*.png
+            /tmp/stage0/*.txt
+            /tmp/stage0/*.xml
+            /tmp/stage0/*.log
+          if-no-files-found: warn
