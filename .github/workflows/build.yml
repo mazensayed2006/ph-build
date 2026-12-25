@@ -109,9 +109,13 @@ jobs:
         run: |
           set -euo pipefail
           APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
-          cp "$APK" /tmp/final.apk
-          SIZE=$(wc -c < /tmp/final.apk)
-          SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
-          gh release create "apk-$SOURCE_SHA" /tmp/final.apk \
+          # The asset carries the commit it was built from, because the file is what he ends up with
+          # in his downloads folder: three builds called final.apk are indistinguishable there. The
+          # release tag stays apk-<full sha>; only the file name changes.
+          NAME="phone-health-${SOURCE_SHA:0:8}.apk"
+          cp "$APK" "/tmp/$NAME"
+          SIZE=$(wc -c < "/tmp/$NAME")
+          SHA=$(sha256sum "/tmp/$NAME" | cut -d' ' -f1)
+          gh release create "apk-$SOURCE_SHA" "/tmp/$NAME" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "APK ${SOURCE_SHA:0:8}" \
-            --notes "source $SOURCE_SHA, $SIZE bytes, sha256 $SHA, signed with the app key (cert 81bb37e6...2cc6e)"
+            --notes "source $SOURCE_SHA, $NAME, $SIZE bytes, sha256 $SHA, signed with the app key (cert 81bb37e6...2cc6e)"
