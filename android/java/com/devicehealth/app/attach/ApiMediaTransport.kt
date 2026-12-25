@@ -247,7 +247,7 @@ private fun why(t: Throwable): String {
     val e = t as? AttachmentException
     if (e != null) return e.reason.name.lowercase()
     val http = t as? WorkerException.Http
-    if (http != null) return "http-" + http.status + (if (http.code.isEmpty()) "" else ":" + http.code)
+    if (http != null) return "http-" + http.status + (if (http.code.isNullOrEmpty()) "" else ":" + http.code)
     if (t is WorkerException.Unauthorized) return "unauthorized"
     return "throwable:" + t.javaClass.simpleName
 }

@@ -174,14 +174,14 @@ class AttachmentUploader(
 
     /** the reason as one word the report can group on, never a sentence and never a message */
     private fun word(reason: AttachmentException.Reason?): String =
-        reason == null ? "unknown" : reason.name.lowercase()
+        if (reason == null) "unknown" else reason.name.lowercase()
 
     /** a throwable as one word: the worker's status when it has one, the class otherwise */
     private fun why(t: Throwable): String {
         val e = t as? AttachmentException
         if (e != null) return word(e.reason)
         val http = t as? com.devicehealth.app.net.WorkerException.Http
-        if (http != null) return "http-" + http.status + (if (http.code.isEmpty()) "" else ":" + http.code)
+        if (http != null) return "http-" + http.status + (if (http.code.isNullOrEmpty()) "" else ":" + http.code)
         return "throwable:" + t.javaClass.simpleName
     }
 
