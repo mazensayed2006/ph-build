@@ -262,7 +262,28 @@ object KeyCarrier {
       return false
     }
     if (peer.isNullOrEmpty()) return false
-    return peer != mine
+    return !sameKey(mine, peer)
+  }
+
+  /**
+   * OURS: are these two the same key, whatever shape each side published it in?
+   *
+   * The comparison here used to be the strings, and the strings are not the key: the same 65-byte
+   * point is standard base64 on this phone and can be URL-safe, unpadded, DER or a JWK on the other.
+   * A phone that held the *same* key was told the two phones hold different keys, and offered a
+   * password to fix a difference that was not there.
+   */
+  fun sameKey(a: String, b: String): Boolean {
+    if (a == b) return true
+    if (a.isEmpty() || b.isEmpty()) return false
+    return try {
+      java.util.Arrays.equals(
+        com.devicehealth.app.PeerPublic.raw(com.devicehealth.app.PeerPublic.parse(a)),
+        com.devicehealth.app.PeerPublic.raw(com.devicehealth.app.PeerPublic.parse(b))
+      )
+    } catch (t: Throwable) {
+      false
+    }
   }
 
   /** True when this install already holds an identity pair of its own. */

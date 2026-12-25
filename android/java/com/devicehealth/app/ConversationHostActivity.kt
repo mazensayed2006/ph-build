@@ -438,7 +438,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         } catch (t: Throwable) {
           ""
         }
-        differ = !mine.isNullOrEmpty() && mine != pub
+        /* the bytes, not the text: the same point is standard base64 here and can be URL-safe,
+           unpadded or DER there, and comparing the strings told a phone that held the same key that
+           the two phones hold different ones */
+        differ = !mine.isNullOrEmpty() && !com.devicehealth.app.chat.KeyCarrier.sameKey(mine, pub)
       }
       val state = when {
         differ -> "mismatch"
