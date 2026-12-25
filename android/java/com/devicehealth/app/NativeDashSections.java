@@ -1439,10 +1439,20 @@ final class NativeDashSections {
        side's draw the same line, open the same dialog and write the same report row. */
     private void addLinkStateRow() {
         linkValue = value();
-        column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
+        View row = valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
                 linkValue, new View.OnClickListener() {
                     public void onClick(View v) { linkStateDialog(host, linkValue); }
-                }, 0), gap(10));
+                }, 0);
+        column.addView(row, gap(10));
+        /* OURS: the screen owns the beat, the row only carries the answer.
+           This is the one row on the account screen whose answer can change while the screen is
+           open (the other phone links), and a sentence that never moves is a screen that never
+           moves: a person who waits on it waits for good. The screen re-reads it while it is in
+           front and decides what the row does, so the beat and the tap are not two copies of the
+           same question. */
+        if (host instanceof NativeOwnerDashActivity) {
+            ((NativeOwnerDashActivity) host).attachLinkRow(row, linkValue);
+        }
         linkState(host, linkValue);
     }
 
@@ -1459,6 +1469,11 @@ final class NativeDashSections {
                     public void run() {
                         if (activity.isFinishing()) return;
                         value.setText(linkStateShort(report.getState()));
+                        /* the screen asked this once already: tell it the answer, so its beat does
+                           not ask a second time for a state it has */
+                        if (activity instanceof NativeOwnerDashActivity) {
+                            ((NativeOwnerDashActivity) activity).applyLinkState(report.getState());
+                        }
                     }
                 });
             }
@@ -1495,7 +1510,7 @@ final class NativeDashSections {
 
     /* the row's value is two or three words - the row is one line, and the sentence belongs in the
        dialog it opens */
-    private static int linkStateShort(String state) {
+    static int linkStateShort(String state) {
         if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_short_present;
         if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_short_waiting;
         if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_short_unpaired;
