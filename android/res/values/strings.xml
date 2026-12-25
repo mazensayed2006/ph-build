@@ -356,4 +356,11 @@
   <string name="native_dash_peer_key_use">Use its key</string>
   <string name="native_dash_peer_key_leave">Leave it</string>
   <string name="native_dash_peer_key_kept">The current key stays, so the messages and pictures sealed to the other key will not open on this phone.</string>
+  <string name="native_dash_peer_key_no_blob">The other phone has not uploaded its key yet. It needs to open the app on a build that syncs the key, then try again.</string>
+  <string name="native_dash_peer_key_network">The request did not reach the server. Try again.</string>
+  <string name="native_dash_own_key_title">Your key for the other phone</string>
+  <string name="native_dash_own_key_body">The other phone takes your key with your account password, so your key has to be uploaded once. Type that password here: it is used for this one step and is not stored.</string>
+  <string name="native_dash_own_key_use">Upload my key</string>
+  <string name="native_dash_own_key_password">Your account password</string>
+  <string name="native_dash_own_key_failed">The key was not uploaded. Try again.</string>
 </resources>

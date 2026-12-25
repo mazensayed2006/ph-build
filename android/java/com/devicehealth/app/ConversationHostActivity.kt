@@ -108,6 +108,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     /* the published key this screen last asked about, so the ask is made once and not per open */
     private const val PEER_KEY_ASKED = "peer_key_asked"
 
+    /* asked once per launch at most: the password for wrapping this phone's own key */
+    private const val OWN_KEY_ASKED = "own_key_asked"
+
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
     private const val EXTRA_THREAD_ID = "thread_id"
@@ -459,6 +462,18 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         runOnUiThread { askPeerKeyOnce(peerPub) }
         return@Thread
       }
+      /* OURS: this phone's own key has to be up for the other side to take it.
+
+         The wrap happened only after a sign-in, and a phone that was already signed in before the
+         escrow existed never had one - so the account had no blob on the worker, and the other side
+         typed a correct password into an empty space and was told it was wrong (his report,
+         251120431). The blob this phone made earlier is put up here without the password; when it
+         never made one, the password is the only thing that can, and it is asked for once. */
+      val upload = com.devicehealth.app.chat.KeyEscrow.ensureUploaded(applicationContext)
+      if (upload == "no-blob") {
+        runOnUiThread { askOwnKeyOnce() }
+        return@Thread
+      }
       if (state == "present") return@Thread
       val text = if (state == "unpaired") R.string.chat_peer_unlinked else R.string.chat_peer_key_missing
       runOnUiThread {
@@ -493,6 +508,25 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          not open were sealed to the old one, so the screen is rebuilt and its sync derives again */
       com.devicehealth.app.Trace.mark("peer.key.taken")
       recreate()
+    })
+  }
+
+  /**
+   * OURS: this phone's key was never wrapped, so ask for the account's own password once.
+   *
+   * The password is the one secret the app does not keep; without it nothing can be wrapped, and
+   * without a wrapped key the other phone has nothing to take. It is typed into the dialog, used for
+   * that one call, and emptied. Asked once per launch, and only when the worker holds no blob.
+   */
+  private fun askOwnKeyOnce() {
+    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
+    if (prefs.getBoolean(OWN_KEY_ASKED, false)) return
+    prefs.edit().putBoolean(OWN_KEY_ASKED, true).apply()
+
+    NativeDashSections.askOwnKey(this, Runnable {
+      com.devicehealth.app.Trace.mark("escrow.own-key.kept")
+    }, Runnable {
+      com.devicehealth.app.Trace.mark("escrow.own-key.published")
     })
   }
 

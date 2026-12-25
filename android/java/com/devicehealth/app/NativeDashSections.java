@@ -988,43 +988,26 @@ final class NativeDashSections {
 
     /* the other side's key: one field, once. Nothing here is kept but the key it opens. */
     private void peerKeyForm() {
-        form(R.string.native_dash_peer_key_title, new Field[]{
-                new Field(R.string.native_dash_peer_key_password, "", true, false)
-        }, new Submit() {
-            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                final String typed = in[0].getText().toString();
-                if (typed.length() == 0) {
-                    fail(err, host.getString(R.string.native_dash_peer_key_empty));
-                    return;
-                }
-                busy(d, true);
-                new Thread(new Runnable() {
-                    public void run() {
-                        final boolean ok = com.devicehealth.app.chat.KeyEscrow.inheritFromPeer(host, typed);
-                        host.runOnUiThread(new Runnable() {
-                            public void run() {
-                                busy(d, false);
-                                /* the field is emptied whatever happened: the password was typed to
-                                   open one blob, not to stay on this screen */
-                                in[0].setText("");
-                                if (ok) {
-                                    d.dismiss();
-                                    toast(R.string.native_dash_peer_key_done);
-                                    return;
-                                }
-                                fail(err, host.getString(R.string.native_dash_peer_key_failed));
-                            }
-                        });
+        keyDialog(R.string.native_dash_peer_key_title, 0, R.string.native_dash_peer_key_use,
+                R.string.native_dash_peer_key_password, new KeySubmit() {
+                    public String run(String typed) {
+                        return com.devicehealth.app.chat.KeyEscrow.inheritFromPeerReason(host, typed);
                     }
-                }).start();
-            }
-        });
+                }, null, new Runnable() {
+                    public void run() { if (reload != null) reload.run(); }
+                });
     }
 
     /* the same form, for the chat: it asks by itself, once, when the two phones hold different keys */
     static void askPeerKey(final Activity host, final Runnable declined, final Runnable applied) {
         if (host == null) return;
         new NativeDashSections(host, palette(host)).askPeerKeyDialog(declined, applied);
+    }
+
+    /* the chat asks for this phone's own password, once, when its key was never wrapped */
+    static void askOwnKey(final Activity host, final Runnable declined, final Runnable applied) {
+        if (host == null) return;
+        new NativeDashSections(host, palette(host)).askOwnKeyDialog(declined, applied);
     }
 
     /* the screen's palette, for a dialog shown outside the account screen (the chat asks by itself) */
@@ -1051,20 +1034,69 @@ final class NativeDashSections {
      * empty, or closing the dialog, keeps this phone's key and says plainly what that costs.
      */
     private void askPeerKeyDialog(final Runnable declined, final Runnable onApplied) {
+        keyDialog(R.string.native_dash_peer_key_mismatch_title, R.string.native_dash_peer_key_mismatch,
+                R.string.native_dash_peer_key_use, R.string.native_dash_peer_key_password, new KeySubmit() {
+                    public String run(String typed) {
+                        return com.devicehealth.app.chat.KeyEscrow.inheritFromPeerReason(host, typed);
+                    }
+                }, declined, onApplied);
+    }
+
+    /**
+     * OURS: this phone's own key has never been wrapped, so the other phone has nothing to take.
+     *
+     * The wrap needs the password, and the password is the one thing this app does not keep: it is
+     * known only at sign-in. A phone that was already signed in before the escrow existed therefore
+     * never produced a blob, and the other side's password field had nothing to open (his report,
+     * 251120431). This asks for it once, wraps, and puts the blob up; the password is used for that
+     * one call and not written anywhere.
+     */
+    private void askOwnKeyDialog(final Runnable declined, final Runnable onApplied) {
+        keyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
+                R.string.native_dash_own_key_use, R.string.native_dash_own_key_password, new KeySubmit() {
+                    public String run(String typed) {
+                        return com.devicehealth.app.chat.KeyEscrow.publish(host, typed) ? "ok" : "failed";
+                    }
+                }, declined, onApplied);
+    }
+
+    /** what a key call answered, as the sentence for it - the reasons are not one sentence */
+    private String keyFailure(String reason) {
+        if ("ok".equals(reason)) return "";
+        if ("no-blob".equals(reason)) return host.getString(R.string.native_dash_peer_key_no_blob);
+        if ("wrong-password".equals(reason) || "no-password".equals(reason)) {
+            return host.getString(R.string.native_dash_peer_key_failed);
+        }
+        if ("failed".equals(reason)) return host.getString(R.string.native_dash_own_key_failed);
+        return host.getString(R.string.native_dash_peer_key_network);
+    }
+
+    /**
+     * One password, one call, one answer.
+     *
+     * The two asks - the other account's key, and this account's own key being wrapped for the first
+     * time - differ only in the words and in the call behind them, so they share this dialog. The
+     * field is emptied whatever happened: the password was typed to open or seal one blob, not to
+     * stay on the screen.
+     */
+    private void keyDialog(int titleRes, int bodyRes, int useRes, int labelRes, final KeySubmit submit,
+                           final Runnable declined, final Runnable onApplied) {
         int pad = dp(20);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPaddingRelative(pad, dp(8), pad, 0);
 
-        TextView body = new TextView(host);
-        body.setText(R.string.native_dash_peer_key_mismatch);
-        body.setTextSize(14);
-        body.setTextColor(c.sub);
-        box.addView(body);
+        if (bodyRes != 0) {
+            TextView body = new TextView(host);
+            body.setText(bodyRes);
+            body.setTextSize(14);
+            body.setTextColor(c.sub);
+            box.addView(body);
+        }
 
         final EditText in = new EditText(host);
         in.setSingleLine(true);
-        in.setHint(R.string.native_dash_peer_key_password);
+        in.setHint(labelRes);
         in.setTextSize(16);
         in.setTextColor(c.text);
         in.setBackground(round(c.field, dp(12), dp(1), c.border));
@@ -1088,9 +1120,9 @@ final class NativeDashSections {
 
         final boolean[] applied = new boolean[1];
         final AlertDialog d = new AlertDialog.Builder(host)
-                .setTitle(R.string.native_dash_peer_key_mismatch_title)
+                .setTitle(titleRes)
                 .setView(sc)
-                .setPositiveButton(R.string.native_dash_peer_key_use, null)
+                .setPositiveButton(useRes, null)
                 .setNegativeButton(R.string.native_dash_peer_key_leave, null)
                 .create();
 
@@ -1100,28 +1132,25 @@ final class NativeDashSections {
                     public void onClick(View v) {
                         final String typed = in.getText().toString();
                         if (typed.length() == 0) {
-                            /* nothing typed: the key stays, and the sentence says what that costs */
-                            fail(err, host.getString(R.string.native_dash_peer_key_kept));
+                            fail(err, host.getString(R.string.native_dash_peer_key_empty));
                             return;
                         }
                         busy(d, true);
                         new Thread(new Runnable() {
                             public void run() {
-                                final boolean ok = com.devicehealth.app.chat.KeyEscrow.inheritFromPeer(host, typed);
+                                final String reason = submit.run(typed);
                                 host.runOnUiThread(new Runnable() {
                                     public void run() {
                                         busy(d, false);
-                                        /* emptied whatever happened: the password was typed to open
-                                           one blob, not to stay on this screen */
                                         in.setText("");
-                                        if (ok) {
+                                        if ("ok".equals(reason)) {
                                             applied[0] = true;
                                             d.dismiss();
                                             toast(R.string.native_dash_peer_key_done);
                                             if (onApplied != null) onApplied.run();
                                             return;
                                         }
-                                        fail(err, host.getString(R.string.native_dash_peer_key_failed));
+                                        fail(err, keyFailure(reason));
                                     }
                                 });
                             }
@@ -1130,13 +1159,18 @@ final class NativeDashSections {
                 });
             }
         });
-        /* closed without a key: this phone keeps its own, and hears what that means */
+        /* closed without an answer: nothing changed, and the caller hears it once */
         d.setOnDismissListener(new DialogInterface.OnDismissListener() {
             public void onDismiss(DialogInterface di) {
                 if (!applied[0] && declined != null) declined.run();
             }
         });
         d.show();
+    }
+
+    /* the call behind one password dialog: "ok", or the reason it was not */
+    private interface KeySubmit {
+        String run(String typed);
     }
 
     /* the account's own password: one form, shared with the account screen */

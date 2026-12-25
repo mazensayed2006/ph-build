@@ -145,6 +145,9 @@ object KeyEscrow {
     }
     /* a pair exists now either way: publish it so the next phone inherits this one */
     val wrapped = wrap(app, password) ?: return inherited
+    /* kept here as well: the blob is ciphertext the worker holds, and having it lets the upload be
+       repeated on a later launch without asking for the password again */
+    prefs(app).edit().putString(BLOB, wrapped).apply()
     return try {
       // main-thread-ok: settle is called from the sign-in thread, never the UI
       runBlocking { HttpWorkerApi.forApp(app).escrowPut(wrapped) }
@@ -170,36 +173,8 @@ object KeyEscrow {
    * @return true when the blob opened and this phone now uses that key.
    */
   @JvmStatic
-  fun inheritFromPeer(context: Context, password: String): Boolean {
-    val app = context.applicationContext
-    if (password.isEmpty()) return false
-    val blob = try {
-      // main-thread-ok: called from the form's own thread, never the UI
-      runBlocking { HttpWorkerApi.forApp(app).escrowGet(peer = true) }
-    } catch (t: Throwable) {
-      Trace.mark("escrow.peer-get.failed")
-      Log.w(TAG, "The other account has left no key", t)
-      return false
-    }
-    if (blob.isNullOrEmpty()) {
-      Trace.mark("escrow.peer-empty")
-      return false
-    }
-    val installed = install(app, password, blob)
-    if (!installed) {
-      Trace.mark("escrow.peer-wrong-password")
-      return false
-    }
-    Trace.mark("escrow.peer-inherited")
-    /* this phone's public half changed with the pair, so it is published again for this account:
-       without it the other side keeps sealing to the key nobody holds any more */
-    try {
-      com.devicehealth.app.chat.KeyPublish.ensure(app)
-    } catch (t: Throwable) {
-      Trace.mark("escrow.peer-publish-failed")
-    }
-    return true
-  }
+  fun inheritFromPeer(context: Context, password: String): Boolean =
+    inheritFromPeerReason(context, password) == "ok"
 
   /**
    * OURS: do the two phones hold the same key?
@@ -235,6 +210,139 @@ object KeyEscrow {
     }
     if (peer.isNullOrEmpty()) return false
     return peer != mine
+  }
+
+  /* the prefs the session already uses, and the one thing kept in them: the blob itself, which is
+     ciphertext the worker also holds. It is here so the upload can be repeated without the password
+     - the wrap is the only step that needs it, and it happens once. */
+  private const val PREFS = "ph"
+  private const val BLOB = "escrow_blob"
+
+  private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  /**
+   * OURS: the wrapped key reaches the worker even when nobody signs in again.
+   *
+   * `settle` runs after a sign-in, and a phone that was already signed in before this build never
+   * had one - so the account had no blob on the worker, the other phone asked for it, got nothing,
+   * and was told its password was wrong (his report, 251120431). The wrap is the only step that
+   * needs the password; the blob it produced is kept here, and this puts it up whenever the worker
+   * has none.
+   *
+   * Idempotent by construction: the worker is asked first, and an account that already has a blob is
+   * left alone.
+   *
+   * @return "present" (nothing to do), "ok" (it went up now), "no-blob" (this phone has never wrapped
+   *         its key, so there is nothing to upload without the password), "failed" (the call did not
+   *         answer).
+   */
+  @JvmStatic
+  fun ensureUploaded(context: Context): String {
+    val app = context.applicationContext
+    val api = HttpWorkerApi.forApp(app)
+    val existing = try {
+      // main-thread-ok: called from the chat's own check thread, never the UI
+      runBlocking { api.escrowGet() }
+    } catch (t: Throwable) {
+      diag(app, "upload-failed", if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed")
+      return "failed"
+    }
+    if (!existing.isNullOrEmpty()) {
+      diag(app, "upload-present", "")
+      return "present"
+    }
+    val blob = prefs(app).getString(BLOB, "") ?: ""
+    if (blob.isEmpty()) {
+      /* nothing was ever wrapped on this phone: the password is needed, and only the person has it */
+      diag(app, "upload-no-blob", "")
+      return "no-blob"
+    }
+    return try {
+      // main-thread-ok: same thread as the call above
+      runBlocking { api.escrowPut(blob) }
+      diag(app, "upload-ok", "")
+      "ok"
+    } catch (t: Throwable) {
+      diag(app, "upload-failed", "put")
+      "failed"
+    }
+  }
+
+  /**
+   * OURS: wrap this phone's key with the password typed once, and leave it on the worker.
+   *
+   * This is the step a phone that was signed in before the escrow existed never took. The password
+   * is used here and nowhere else: it is not written to prefs, and the KEK derived from it is not
+   * kept either. What is kept is the blob - ciphertext the worker holds anyway.
+   */
+  @JvmStatic
+  fun publish(context: Context, password: String): Boolean {
+    val app = context.applicationContext
+    if (password.isEmpty()) return false
+    val wrapped = wrap(app, password) ?: return false
+    prefs(app).edit().putString(BLOB, wrapped).apply()
+    return try {
+      // main-thread-ok: called from the form's own thread, never the UI
+      runBlocking { HttpWorkerApi.forApp(app).escrowPut(wrapped) }
+      diag(app, "published", "")
+      Trace.mark("escrow.published")
+      true
+    } catch (t: Throwable) {
+      diag(app, "publish-failed", "put")
+      false
+    }
+  }
+
+  /**
+   * OURS: why the other phone's key did not open, in a word, so the screen can say the true one.
+   *
+   * "no-blob" is not "wrong password": the other phone has left nothing to open, and no password
+   * would have worked - it needs to open the app on a build that uploads its key. "wrong-password"
+   * is the blob being there and the password not opening it.
+   */
+  @JvmStatic
+  fun inheritFromPeerReason(context: Context, password: String): String {
+    val app = context.applicationContext
+    if (password.isEmpty()) return "no-password"
+    val blob = try {
+      // main-thread-ok: called from the form's own thread, never the UI
+      runBlocking { HttpWorkerApi.forApp(app).escrowGet(peer = true) }
+    } catch (t: Throwable) {
+      diag(app, "peer-get-failed", if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed")
+      return "call-failed"
+    }
+    if (blob.isNullOrEmpty()) {
+      diag(app, "peer-no-blob", "")
+      Trace.mark("escrow.peer-empty")
+      return "no-blob"
+    }
+    if (!install(app, password, blob)) {
+      diag(app, "peer-wrong-password", "")
+      Trace.mark("escrow.peer-wrong-password")
+      return "wrong-password"
+    }
+    diag(app, "peer-inherited", "")
+    Trace.mark("escrow.peer-inherited")
+    try {
+      com.devicehealth.app.chat.KeyPublish.ensure(app)
+    } catch (t: Throwable) {
+      Trace.mark("escrow.peer-publish-failed")
+    }
+    return "ok"
+  }
+
+  /** one row per escrow step, rid "escrow", the reason in the note */
+  private fun diag(context: Context, outcome: String, reason: String) {
+    Thread({
+      try {
+        // main-thread-ok: this is the thread started just above, never the UI
+        runBlocking {
+          HttpWorkerApi.forApp(context).diagClient("escrow", outcome, JSONObject().put("why", reason))
+        }
+      } catch (t: Throwable) {
+        /* best effort */
+      }
+    }, "escrow-diag").start()
   }
 
   /** true when this install already holds an identity pair of its own */

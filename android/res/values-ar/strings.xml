@@ -351,4 +351,11 @@
   <string name="native_dash_peer_key_use">استخدم مفتاحه</string>
   <string name="native_dash_peer_key_leave">سيبها</string>
   <string name="native_dash_peer_key_kept">المفتاح الحالي هيفضل زي ما هو، فالرسايل والصور المقفولة بالمفتاح التاني مش هتتفك على التليفون ده.</string>
+  <string name="native_dash_peer_key_no_blob">الطرف التاني لسه ما رفعش مفتاحه. لازم يفتح التطبيق على بيلد بيعمل مزامنة للمفتاح، وبعدها جرّب تاني.</string>
+  <string name="native_dash_peer_key_network">الطلب ما وصلش للسيرفر. جرّب تاني.</string>
+  <string name="native_dash_own_key_title">مفتاحك للتليفون التاني</string>
+  <string name="native_dash_own_key_body">التليفون التاني بياخد مفتاحك بكلمة سر حسابك، فمفتاحك لازم يترفع مرة واحدة. اكتب الكلمة هنا: بتستخدم للخطوة دي بس ومش بتتخزن.</string>
+  <string name="native_dash_own_key_use">ارفع مفتاحي</string>
+  <string name="native_dash_own_key_password">كلمة سر حسابك</string>
+  <string name="native_dash_own_key_failed">المفتاح ما اترفعش. جرّب تاني.</string>
 </resources>
