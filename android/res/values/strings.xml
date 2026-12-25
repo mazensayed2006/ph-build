@@ -320,4 +320,25 @@
   <string name="native_dash_restore_empty">Enter the code first</string>
   <string name="native_dash_restore_ok">Keys restored. Close the app and open it again.</string>
   <string name="native_dash_restore_failed">The code is wrong, or there is no copy on the server.</string>
+
+  <!-- OURS: the link-state row on the account screen. Plain sentences only: the state a file's
+       send depends on, one line of why, and when it was read. No codes, no stack traces. -->
+  <string name="native_dash_link_state_row">Link state</string>
+  <string name="native_dash_link_present">The key is here and everything works</string>
+  <string name="native_dash_link_present_why">Photos, videos and voice notes go through, and so do typed messages.</string>
+  <string name="native_dash_link_paired_no_key">Linked, but the other phone key has not arrived yet</string>
+  <string name="native_dash_link_paired_no_key_why">The two accounts are linked. The other phone has to open the app once so it publishes its key; after that files go by themselves, without you doing anything.</string>
+  <string name="native_dash_link_unpaired">Not linked to another phone yet</string>
+  <string name="native_dash_link_unpaired_why">This account has no other phone to send to. The invite row above makes the link.</string>
+  <string name="native_dash_link_unauthorized">Signed out: the session ended</string>
+  <string name="native_dash_link_unauthorized_why">Sign in again on this phone, then check this row once more.</string>
+  <string name="native_dash_link_unknown">Could not check right now</string>
+  <string name="native_dash_link_unknown_why">The server did not answer. Check the connection and open this row again.</string>
+  <string name="native_dash_link_checked">Last checked: %1$s</string>
+  <string name="native_dash_link_close">Close</string>
+  <string name="native_dash_link_short_present">Working</string>
+  <string name="native_dash_link_short_waiting">Waiting</string>
+  <string name="native_dash_link_short_unpaired">Not linked</string>
+  <string name="native_dash_link_short_signed_out">Signed out</string>
+  <string name="native_dash_link_short_unknown">Unknown</string>
 </resources>
