@@ -206,8 +206,12 @@ class HttpWorkerApi(
 
   override suspend fun peerPublic(): String? = io {
     val o = callJson("GET", "/api/keys")
-    val pub = o.optString("pub", "")
-    if (pub.isEmpty()) null else pub
+    /* OURS: `optString` does not fall back for a JSON null - it stringifies it, so an account whose
+       peer has published nothing came back as the four characters "null". They are all base64
+       characters, so the decode succeeded and the 65-byte raw-point check threw
+       IllegalArgumentException, and the media path reported a broken key instead of "no peer key".
+       `stringOrNull` is the helper this file already uses for the same reason (escrowGet). */
+    o.stringOrNull("pub")
   }
 
   override suspend fun escrowGet(peer: Boolean): String? = io {
