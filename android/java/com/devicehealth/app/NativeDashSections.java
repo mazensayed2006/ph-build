@@ -1015,6 +1015,9 @@ final class NativeDashSections {
         Passkeys.status(host, token, new PasskeyStateCallback() {
             @Override public void onState(PasskeyState state) {
                 if (state == null) return;
+                /* an answer that never came keeps the dash: "Set up" is a claim about the account,
+                   and a row that could not ask has nothing to claim */
+                if (!state.getKnown()) return;
                 value.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
                         : state.getRegistered() ? R.string.native_dash_passkey_registered
                         : R.string.native_dash_passkey_none);

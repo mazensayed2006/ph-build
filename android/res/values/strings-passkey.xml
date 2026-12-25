@@ -21,4 +21,7 @@
   <string name="passkey_err_session">Session expired</string>
   <string name="passkey_err_origin">This device can\'t set up a passkey for this server yet.</string>
   <string name="passkey_err_ceremony">Something went wrong. Try again.</string>
+  <!-- OURS: the sentence that names the failure instead of apologising for it. %1$s is the
+       provider's own error name or the field an answer was missing, in its own words. -->
+  <string name="passkey_err_provider">The passkey service on this phone said: %1$s</string>
 </resources>

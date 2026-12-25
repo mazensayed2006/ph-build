@@ -11,7 +11,8 @@ class PasskeyOutcome private constructor(
   private val ok: Boolean,
   private val failure: PasskeyFailure?,
   private val session: String?,
-  private val code: String?
+  private val code: String?,
+  private val detail: String?
 ) {
 
   fun getOk(): Boolean = ok
@@ -25,31 +26,51 @@ class PasskeyOutcome private constructor(
   /** The server's own code, when the refusal carried one. */
   fun getCode(): String? = code
 
+  /**
+   * The one sentence that says what actually happened, when there is one: the provider's own error
+   * name, the field a malformed answer was missing, the exception that escaped. It is what turns
+   * "Something went wrong" into something a person can act on, and it is what the trace keeps.
+   */
+  fun getDetail(): String? = detail
+
   companion object {
 
     @JvmStatic
-    fun success(session: String?): PasskeyOutcome = PasskeyOutcome(true, null, session, null)
+    fun success(session: String?): PasskeyOutcome = PasskeyOutcome(true, null, session, null, null)
 
     @JvmStatic
     @JvmOverloads
-    fun failed(failure: PasskeyFailure, code: String? = null): PasskeyOutcome =
-      PasskeyOutcome(false, failure, null, code)
+    fun failed(failure: PasskeyFailure, code: String? = null, detail: String? = null): PasskeyOutcome =
+      PasskeyOutcome(false, failure, null, code, detail)
   }
 }
 
 /** What the account screen's row says: whether the account has a passkey, and whether it could. */
 class PasskeyState private constructor(
   private val registered: Boolean,
-  private val supported: Boolean
+  private val supported: Boolean,
+  private val known: Boolean
 ) {
 
   fun getRegistered(): Boolean = registered
 
   fun getSupported(): Boolean = supported
 
+  /**
+   * Whether the answer came from the server at all.
+   *
+   * A status call that failed used to arrive here as `registered = false`, and the row drew that as
+   * "Set up" - the same word a fresh account gets. A passkey that was just added therefore came
+   * back looking as if it had never been added whenever the one call behind the row did not answer.
+   * Unknown is its own answer now: the row keeps its dash instead of claiming either.
+   */
+  fun getKnown(): Boolean = known
+
   companion object {
     @JvmStatic
-    fun of(registered: Boolean, supported: Boolean): PasskeyState = PasskeyState(registered, supported)
+    @JvmOverloads
+    fun of(registered: Boolean, supported: Boolean, known: Boolean = true): PasskeyState =
+      PasskeyState(registered, supported, known)
   }
 }
 

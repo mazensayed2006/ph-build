@@ -19,4 +19,5 @@
   <string name="passkey_err_session">انتهت الجلسة</string>
   <string name="passkey_err_origin">الجهاز ده مش قادر يسجّل مفتاح مرور على السيرفر ده لسه.</string>
   <string name="passkey_err_ceremony">حصلت مشكلة. جرّب تاني.</string>
+  <string name="passkey_err_provider">خدمة مفاتيح المرور على التليفون قالت: %1$s</string>
 </resources>
