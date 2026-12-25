@@ -300,6 +300,13 @@ seed_photo() { # serial
   adb -s "$s" push /tmp/gate-photo.jpg /sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
   adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
   echo "seeded a photo on $s: $(adb -s "$s" shell ls -l /sdcard/Pictures/gate-photo.jpg 2>/dev/null | tr -d '\r')"
+  # THE SEED IS VERIFIED WHERE THE PICKER READS IT. A file on the filesystem is not a row in the
+  # MediaStore, and the picker reads the MediaStore. Ask it, print the answer, and let the attach check
+  # say "the MediaStore does not list the seeded file" instead of blaming the app for an empty grid.
+  local rows
+  rows=$(adb -s "$s" shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep -c 'gate-photo' || true)
+  echo "MediaStore rows for the seeded photo on $s: ${rows:-0}"
+  [ "${rows:-0}" -gt 0 ] || echo "WARNING: the MediaStore does not list gate-photo on $s - a picker with no tile after this is the device, not the app"
 }
 
 attach_photo() { # serial, prefix -> 0 when a photo was sent
