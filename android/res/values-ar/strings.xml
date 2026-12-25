@@ -20,6 +20,11 @@
   <string name="native_login_err_session">انتهت الجلسة</string>
   <string name="native_login_err_network">تعذّر الاتصال</string>
   <string name="native_login_err_store">تعذّر الحفظ</string>
+  <!-- الكود اللي بيتقري من الفون التاني: شاشة الدخول هي المكان اللي الفون المشال بيوصل له -->
+  <string name="native_login_code">كود من التليفون التاني</string>
+  <string name="native_login_code_hint">٨ حروف</string>
+  <string name="native_login_have_code">معايا كود من التليفون التاني</string>
+  <string name="native_login_code_needed">التليفون ده اتشال من الحساب. اكتب الكود اللي هو ٨ حروف من التليفون التاني.</string>
   <string name="native_health_dash">—</string>
   <string name="native_health_number">%1$d</string>
   <string name="native_health_percent">%1$d٪</string>
@@ -244,12 +249,14 @@
   <string name="native_dash_reprovision_sub">كود ٨ حروف · صالح ساعة · مرة واحدة</string>
   <string name="native_dash_reprovision_title">ربط جهاز جديد</string>
   <string name="native_dash_reprovision_note">صالح لحد %1$s · مرة واحدة · اقروه بصوت</string>
+  <!-- الكود ليه مكان واحد بيتكتب فيه، والجملة لازم تقول هو فين -->
+  <string name="native_dash_reprovision_where">اكتبه على التليفون التاني: في شاشة الدخول، في خانة «كود من التليفون التاني». ولو التليفون ده داخل بالفعل، نفس الخانة في صفحة الحساب بتاعته في «عندي كود دعوة».</string>
   <string name="native_dash_revoke">إزالة الجهاز</string>
   <string name="native_dash_revoke_sub">الجهاز القديم مش هيقرا أي جديد</string>
   <string name="native_dash_revoke_title">إزالة الجهاز</string>
   <string name="native_dash_revoke_ask">الجهاز التاني هيقف عن القراءة على السيرفر حالًا، ومش هيرجع غير بكود منك. الرسايل اللي عنده بتفضل عنده.</string>
   <string name="native_dash_revoke_yes">أزيل الجهاز</string>
-  <string name="native_dash_revoke_done">اتشال. اعمله كود من «ربط جهازه من جديد» لما يرجع</string>
+  <string name="native_dash_revoke_done">اتشال. لما يرجع، اعمله كود من «دعوة طرف تاني» وادّيهوله</string>
   <string name="native_dash_recovery">الاسترداد</string>
   <string name="native_dash_recovery_row">كود الاسترداد بتاعي</string>
   <string name="native_dash_recovery_sub">٢٤ كلمة · اطبعها وحطها برة الفون</string>
@@ -353,6 +360,11 @@
   <string name="native_dash_peer_key_kept">المفتاح الحالي هيفضل زي ما هو، فالرسايل والصور المقفولة بالمفتاح التاني مش هتتفك على التليفون ده.</string>
   <string name="native_dash_peer_key_no_blob">الطرف التاني لسه ما رفعش مفتاحه. لازم يفتح التطبيق على بيلد بيعمل مزامنة للمفتاح، وبعدها جرّب تاني.</string>
   <string name="native_dash_peer_key_network">الطلب ما وصلش للسيرفر. جرّب تاني.</string>
+  <!-- النص التاني لـ«مفتاح التليفون التاني»: المفتاح لازم يترفع الأول، والصف ده مكان الرفع -->
+  <string name="native_dash_own_key_row">مفتاح التليفون ده</string>
+  <string name="native_dash_own_key_info">المفتاح اللي الفون ده بيقفل بيه الرسايل والصور والفويسات. التليفون التاني بياخده بكلمة سر الحساب ده.</string>
+  <string name="native_dash_own_key_present">مرفوع</string>
+  <string name="native_dash_own_key_none">مش مرفوع لسه</string>
   <string name="native_dash_own_key_title">مفتاحك للتليفون التاني</string>
   <string name="native_dash_own_key_body">التليفون التاني بياخد مفتاحك بكلمة سر حسابك، فمفتاحك لازم يترفع مرة واحدة. اكتب الكلمة هنا: بتستخدم للخطوة دي بس ومش بتتخزن.</string>
   <string name="native_dash_own_key_use">ارفع مفتاحي</string>

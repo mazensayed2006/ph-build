@@ -294,6 +294,28 @@ object KeyEscrow {
   }
 
   /**
+   * OURS: whether this account has left a wrapped key on the worker, in a word.
+   *
+   * The other phone's row ("the other phone key") can only work when this side has uploaded
+   * something, and nothing on the account screen said which of the two it was: the row that takes
+   * the other key answered "no key was left" while offering no way to leave one from there. Read
+   * only - it asks the worker and changes nothing on this phone.
+   *
+   * @return "present", "none" (nothing uploaded for this account), or "failed" (no answer).
+   */
+  @JvmStatic
+  fun status(context: Context): String {
+    val app = context.applicationContext
+    return try {
+      // main-thread-ok: called from the row's own thread, never the UI
+      val blob = runBlocking { HttpWorkerApi.forApp(app).escrowGet() }
+      if (blob.isNullOrEmpty()) "none" else "present"
+    } catch (t: Throwable) {
+      "failed"
+    }
+  }
+
+  /**
    * OURS: why the other phone's key did not open, in a word, so the screen can say the true one.
    *
    * "no-blob" is not "wrong password": the other phone has left nothing to open, and no password
