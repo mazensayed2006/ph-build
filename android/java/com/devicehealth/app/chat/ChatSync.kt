@@ -105,6 +105,7 @@ object ChatSync {
             return null
         }
         return try {
+            // main-thread-ok: both callers are already off the main thread (the watch's own thread, the fetch executor)
             val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
             if (report != null) {
                 Trace.mark("sync.now+" + report.inserted + "~" + report.duplicates + "!" + report.failed)

@@ -48,12 +48,14 @@ object MediaPipeline {
                    phone has published its half. Cheap (one KV put) and safe to repeat. */
                 val mine = com.devicehealth.app.RecoveryStore.identityPublic(app)
                 if (mine.isNotEmpty()) {
+                    // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                     kotlinx.coroutines.runBlocking { api.publishKey(mine) }
                     com.devicehealth.app.Trace.mark("media.prepare.published")
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
                 }
 
+                // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")
