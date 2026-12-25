@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the native settings screen (SettingsActivity). English here, Arabic in values-ar/. -->
+<resources>
+    <string name="set_title">Settings</string>
+    <string name="set_notif">Device alerts</string>
+    <string name="set_notif_sub">Alerts when the device\'s state changes</string>
+    <string name="set_theme">Appearance</string>
+    <string name="set_theme_sub">Follows the system setting</string>
+    <string name="set_theme_dark">Dark</string>
+    <string name="set_theme_light">Light</string>
+    <string name="set_service">Background service</string>
+    <string name="set_service_sub">Keeps running while the app is closed</string>
+    <string name="set_service_running">Running</string>
+    <string name="set_service_needs">Needs setup</string>
+    <string name="set_service_started">The service is running</string>
+    <string name="set_fix">Needs setup</string>
+    <string name="set_fix_action">Open settings</string>
+    <string name="set_issue_notif">Notifications are off</string>
+    <string name="set_issue_battery">Needs a battery exemption</string>
+    <string name="set_issue_service">The service is stopped</string>
+    <string name="set_version">Version</string>
+    <string name="set_version_sub">build</string>
+    <string name="set_about">About the app</string>
+    <string name="set_about_toast">Device Health %1$s — device health monitoring</string>
+    <string name="set_profile">Profile</string>
+    <string name="set_profile_sub">Your name and photo</string>
+    <string name="set_profile_missing">The profile screen is not in this build yet</string>
+    <string name="set_auto">Automatic optimization</string>
+    <string name="set_auto_sub">Cleans temp files daily</string>
+    <string name="set_db">Database</string>
+    <string name="set_db_sub">In sync with the device</string>
+    <string name="set_db_value">Up to date</string>
+</resources>

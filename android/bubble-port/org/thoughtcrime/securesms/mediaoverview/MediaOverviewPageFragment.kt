@@ -1,0 +1,325 @@
+/*
+ * OURS. One tab of the media overview: a grid of pictures, or a detail list of files, audio and
+ * links.
+ *
+ * The ported activity builds five of these behind a pager and hands each one its thread, its type
+ * and whether it follows the toolbar's grid switch. The stand-in that was here drew nothing, so the
+ * screen had a pager with empty pages; this is the page.
+ *
+ * The rows are [MediaTable]'s own queries (through [MediaLoader]), the tiles are their attachment
+ * keyboard tile, the pictures are loaded with Glide, and tapping one opens the full-screen viewer
+ * through the same factory the conversation uses, so a picture opens the same way from both screens.
+ *
+ * The toolbar's two choices are read from the activity's [MediaOverviewViewModel]: the sort order,
+ * which re-queries, and the grid/detail switch, which re-lays the list. A page pinned to the detail
+ * layout (every tab except the first) ignores the switch, which is what the activity asks for by
+ * passing [GridMode.FIXED_DETAIL].
+ */
+
+package org.thoughtcrime.securesms.mediaoverview
+
+import android.database.Cursor
+import android.os.Bundle
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import com.devicehealth.app.R
+import com.devicehealth.app.Trace
+import org.signal.core.util.concurrent.SimpleTask
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.MediaTable
+import org.thoughtcrime.securesms.database.MediaTable.MediaRecord
+import org.thoughtcrime.securesms.database.loaders.MediaLoader
+import org.thoughtcrime.securesms.mediapreview.MediaIntentFactory
+import java.text.DateFormat
+import java.util.Date
+
+class MediaOverviewPageFragment : Fragment() {
+
+  companion object {
+    private val TAG = Log.tag(MediaOverviewPageFragment::class.java)
+
+    private const val ARG_THREAD = "thread_id"
+    private const val ARG_TYPE = "media_type"
+    private const val ARG_MODE = "grid_mode"
+
+    private const val GRID_COLUMNS = 3
+
+    @JvmStatic
+    fun newInstance(threadId: Long, mediaType: MediaLoader.MediaType, gridMode: MediaOverviewPageFragment.GridMode): Fragment {
+      val fragment = MediaOverviewPageFragment()
+      fragment.arguments = Bundle().apply {
+        putLong(ARG_THREAD, threadId)
+        putString(ARG_TYPE, mediaType.name)
+        putString(ARG_MODE, gridMode.name)
+      }
+      return fragment
+    }
+  }
+
+  /**
+   * Whether a page follows the toolbar's grid switch or is pinned to one layout.
+   *
+   * It sits in the class, not in the companion: `MediaOverviewActivity` (Java) names it as
+   * `MediaOverviewPageFragment.GridMode`, and a type nested in a companion is only reachable from
+   * Java through `Companion`, which is three "cannot find symbol" lines on the build.
+   */
+  enum class GridMode { FOLLOW_MODEL, FIXED_DETAIL }
+
+  private var threadId: Long = 0L
+  private var mediaType: MediaLoader.MediaType = MediaLoader.MediaType.GALLERY
+  private var gridMode: GridMode = GridMode.FOLLOW_MODEL
+
+  private var sorting: MediaTable.Sorting = MediaTable.Sorting.Newest
+  private var detail: Boolean = false
+
+  private lateinit var list: RecyclerView
+  private lateinit var empty: TextView
+  private val adapter = RecordAdapter()
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    val args = requireArguments()
+    threadId = args.getLong(ARG_THREAD, 0L)
+    mediaType = runCatching { MediaLoader.MediaType.valueOf(args.getString(ARG_TYPE) ?: "ALL") }
+      .getOrDefault(MediaLoader.MediaType.ALL)
+    gridMode = runCatching { GridMode.valueOf(args.getString(ARG_MODE) ?: "FOLLOW_MODEL") }
+      .getOrDefault(GridMode.FOLLOW_MODEL)
+  }
+
+  override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
+    val context = requireContext()
+    val root = FrameLayout(context)
+
+    list = RecyclerView(context).apply {
+      layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      setHasFixedSize(true)
+      adapter = this@MediaOverviewPageFragment.adapter
+    }
+    root.addView(list)
+
+    empty = TextView(context).apply {
+      text = if (java.util.Locale.getDefault().language.startsWith("ar")) "مفيش حاجة هنا" else "Nothing here yet"
+      gravity = Gravity.CENTER
+      layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      visibility = View.GONE
+    }
+    root.addView(empty)
+
+    return root
+  }
+
+  override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    super.onViewCreated(view, savedInstanceState)
+
+    val model = MediaOverviewViewModel.getMediaOverviewViewModel(requireActivity())
+
+    model.getSortOrder().observe(viewLifecycleOwner) { order ->
+      sorting = order
+      reload()
+    }
+
+    model.getDetailLayout().observe(viewLifecycleOwner) { wantDetail ->
+      if (gridMode == GridMode.FOLLOW_MODEL) {
+        detail = wantDetail
+        applyLayout()
+        reload()
+      }
+    }
+  }
+
+  private fun applyLayout() {
+    list.layoutManager = if (detail) {
+      LinearLayoutManager(requireContext())
+    } else {
+      GridLayoutManager(requireContext(), GRID_COLUMNS)
+    }
+  }
+
+  /** Re-queries one page's rows off the main thread, then hands them to the adapter. */
+  private fun reload() {
+    val thread = threadId
+    val type = mediaType
+    val order = sorting
+
+    Thread({
+      try {
+        read(MediaLoader.cursor(thread, type, order, 0, 0))
+      } catch (t: Throwable) {
+        Log.w(TAG, "the media page could not be read", t)
+        Trace.mark("media.overview.error")
+      }
+    }, "media-overview").start()
+  }
+
+  private fun read(cursor: Cursor): List<MediaRecord> {
+    val records = ArrayList<MediaRecord>()
+    try {
+      while (cursor.moveToNext()) {
+        try {
+          records.add(MediaRecord.from(cursor))
+        } catch (t: Throwable) {
+          /* one unreadable row must not empty the page */
+          Log.w(TAG, "a media row could not be read", t)
+        }
+      }
+    } finally {
+      cursor.close()
+    }
+
+    Trace.mark("media.overview.load+" + records.size + ":" + mediaType.name)
+
+    if (isAdded) {
+      requireActivity().runOnUiThread {
+        if (isAdded) {
+          adapter.set(records)
+          applyLayout()
+          empty.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
+        }
+      }
+    }
+
+    return records
+  }
+
+  private fun open(record: MediaRecord) {
+    try {
+      Trace.mark("media.overview.open")
+      startActivity(MediaIntentFactory.intentFromMediaRecord(requireContext(), record, false, false))
+    } catch (t: Throwable) {
+      Log.w(TAG, "the viewer could not be opened for this row", t)
+      Trace.mark("media.overview.open.failed")
+    }
+  }
+
+  private inner class RecordAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    private val records = ArrayList<MediaRecord>()
+
+    fun set(items: List<MediaRecord>) {
+      records.clear()
+      records.addAll(items)
+      notifyDataSetChanged()
+    }
+
+    override fun getItemCount(): Int = records.size
+
+    override fun getItemViewType(position: Int): Int = if (detail) 1 else 0
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+      val inflater = LayoutInflater.from(parent.context)
+      return if (viewType == 0) {
+        Tile(inflater.inflate(R.layout.attachment_keyboad_media_item, parent, false))
+      } else {
+        Row(detailRow(parent.context))
+      }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+      val record = records[position]
+      when (holder) {
+        is Tile -> holder.bind(record)
+        is Row -> holder.bind(record)
+      }
+    }
+
+    inner class Tile(view: View) : RecyclerView.ViewHolder(view) {
+      private val image: ImageView = view.findViewById(R.id.attachment_keyboard_item_image)
+
+      fun bind(record: MediaRecord) {
+        val uri = record.attachment?.thumbnailUri ?: record.attachment?.uri
+        Glide.with(image).load(uri).centerCrop().into(image)
+        image.setOnClickListener { open(record) }
+      }
+    }
+
+    inner class Row(val cells: Cells) : RecyclerView.ViewHolder(cells.root) {
+      private val icon: ImageView = cells.icon
+      private val title: TextView = cells.title
+      private val subtitle: TextView = cells.subtitle
+
+      fun bind(record: MediaRecord) {
+        val attachment = record.attachment
+        icon.setImageResource(iconFor(record))
+        title.text = attachment?.fileName
+          ?: attachment?.contentType
+          ?: record.linkPreview?.title
+          ?: getString(R.string.MediaOverviewActivity_Media)
+        subtitle.text = buildString {
+          append(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(record.date)))
+          if (attachment != null && attachment.size > 0) {
+            append(" · ")
+            append(android.text.format.Formatter.formatShortFileSize(requireContext(), attachment.size))
+          }
+        }
+        itemView.setOnClickListener { open(record) }
+      }
+    }
+  }
+
+  private fun iconFor(record: MediaRecord): Int {
+    val type = record.contentType ?: ""
+    return when {
+      type.startsWith("video/") -> R.drawable.symbol_video_24
+      type.startsWith("audio/") -> R.drawable.symbol_mic_24
+      type.startsWith("image/") -> R.drawable.symbol_photo_24
+      else -> R.drawable.symbol_file_24
+    }
+  }
+
+  /** The three views of one detail row, kept so the holder never looks up an id it did not make. */
+  class Cells(val root: View, val icon: ImageView, val title: TextView, val subtitle: TextView)
+
+  /** A detail row: icon, name, then the date and the size. Built here, so it needs no new layout. */
+  private fun detailRow(context: android.content.Context): Cells {
+    val row = LinearLayout(context).apply {
+      orientation = LinearLayout.HORIZONTAL
+      gravity = Gravity.CENTER_VERTICAL
+      setPadding(dp(context, 16), dp(context, 12), dp(context, 16), dp(context, 12))
+      layoutParams = RecyclerView.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    }
+
+    val icon = ImageView(context).apply {
+      layoutParams = LinearLayout.LayoutParams(dp(context, 24), dp(context, 24)).apply {
+        marginEnd = dp(context, 16)
+      }
+    }
+    row.addView(icon)
+
+    val column = LinearLayout(context).apply {
+      orientation = LinearLayout.VERTICAL
+      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    }
+
+    val title = TextView(context).apply {
+      textSize = 16f
+      maxLines = 1
+    }
+    column.addView(title)
+
+    val subtitle = TextView(context).apply {
+      textSize = 13f
+      maxLines = 1
+    }
+    column.addView(subtitle)
+
+    row.addView(column)
+    return Cells(row, icon, title, subtitle)
+  }
+
+  private fun dp(context: android.content.Context, value: Int): Int =
+    (value * context.resources.displayMetrics.density).toInt()
+}
