@@ -269,6 +269,10 @@ object Passkeys {
   /** Step two of a registration: the provider's own sheet, then its answer. */
   private suspend fun create(activity: Activity, options: PasskeyOptions): RegistrationAnswer {
     val requestJson = PasskeyProtocol.createRequestJson(options.publicKey)
+    /* the whole object, in the report, before it is handed to the platform: every field in it is
+       public (a challenge, the rp id, an opaque user handle, the algorithms), and when the provider
+       answers "the data is not valid" this string is the only way to see which field it means */
+    Trace.mark("passkey.create.request " + requestJson.take(600))
     Trace.mark("passkey.sheet")
     val response = try {
       CredentialManager.create(activity).createCredential(
@@ -399,7 +403,7 @@ object Passkeys {
       is CreateCredentialCancellationException -> PasskeyRefusal(PasskeyFailure.CANCELED, null, "the passkey sheet was dismissed")
       is CreateCredentialNoCreateOptionException -> PasskeyRefusal(PasskeyFailure.UNSUPPORTED, null, "no provider can create a passkey here")
       is CreateCredentialProviderConfigurationException -> PasskeyRefusal(PasskeyFailure.UNSUPPORTED, null, "the provider is not configured")
-      is CreatePublicKeyCredentialDomException -> domFailure(e.domError.toString())
+      is CreatePublicKeyCredentialDomException -> domFailure(e)
       /* the provider's own words, not ours: `type` is the exception class it chose and
          `errorMessage` is what it wrote about it */
       else -> PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, providerWords("create", e))
@@ -410,7 +414,7 @@ object Passkeys {
     return when (e) {
       is GetCredentialCancellationException -> PasskeyRefusal(PasskeyFailure.CANCELED, null, "the passkey sheet was dismissed")
       is NoCredentialException -> PasskeyRefusal(PasskeyFailure.NO_CREDENTIAL, null, "this device holds no passkey for the account")
-      is GetPublicKeyCredentialDomException -> domFailure(e.domError.toString())
+      is GetPublicKeyCredentialDomException -> domFailure(e)
       else -> PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, providerWords("get", e))
     }
   }
@@ -448,19 +452,35 @@ object Passkeys {
   }
 
   /**
-   * A DOM exception is the provider refusing on the browser's rules. The one worth telling apart is
-   * the origin check: until the bridge serves its asset links for this app's signing certificate, the
-   * provider declines every ceremony with NotAllowed, and "try again" would be a lie.
+   * OURS: a DOM refusal, named by its own code.
+   *
+   * `DomError.toString()` is `Class@hash` and nothing else - the screen showed
+   * "androidx.credentials.exceptions.domerrors.DataError@4b1a0f0" and the trace carried the same
+   * empty string, which is why this failure survived three rounds of guessing. The code is on the
+   * exception: `type` is `.../androidx.credentials.TYPE_DATA_ERROR` and `errorMessage` is the
+   * platform's own sentence. Both are read here, the class name is kept beside them, and the whole
+   * thing goes to the trace before it becomes a sentence on the screen.
    */
-  private fun domFailure(domError: String): PasskeyRefusal {
-    Log.w(TAG, "The provider turned the ceremony down: " + domError)
-    val origin = domError.contains("NotAllowed", ignoreCase = true) ||
-      domError.contains("Security", ignoreCase = true) ||
-      domError.contains("origin", ignoreCase = true)
+  private fun domFailure(e: CreatePublicKeyCredentialDomException): PasskeyRefusal =
+    domRefusal("create", e.type, e.errorMessage?.toString(), e.domError?.javaClass?.simpleName)
+
+  private fun domFailure(e: GetPublicKeyCredentialDomException): PasskeyRefusal =
+    domRefusal("get", e.type, e.errorMessage?.toString(), e.domError?.javaClass?.simpleName)
+
+  private fun domRefusal(step: String, type: String?, message: String?, dom: String?): PasskeyRefusal {
+    val words = listOf(step, dom ?: "DomError", type, message)
+      .filter { !it.isNullOrBlank() }.joinToString(": ")
+    Log.w(TAG, "The provider turned the ceremony down: " + words)
+    Trace.mark("passkey.dom " + words.take(300))
+    Trace.fail("passkey.dom." + step, IllegalStateException(words))
+    val origin = words.contains("NotAllowed", ignoreCase = true) ||
+      words.contains("Security", ignoreCase = true) ||
+      words.contains("origin", ignoreCase = true) ||
+      words.contains("ORIGIN", ignoreCase = true)
     return if (origin) {
-      PasskeyRefusal(PasskeyFailure.ORIGIN_NOT_ALLOWED, null, "the provider refused this origin: " + domError)
+      PasskeyRefusal(PasskeyFailure.ORIGIN_NOT_ALLOWED, null, words)
     } else {
-      PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, domError)
+      PasskeyRefusal(PasskeyFailure.CEREMONY_FAILED, null, words)
     }
   }
 
