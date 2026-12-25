@@ -38,14 +38,18 @@ P=$(where /tmp/shots/03-signin.xml class 'android.widget.EditText#1')
 echo "user at $U pass at $P"
 tapw "$U"; sleep 1; adb shell input text "${PH_CI_USER}"; sleep 1
 tapw "$P"; sleep 1; adb shell input text "${PH_CI_PASS}"; sleep 1
-adb shell input keyevent 111 || true
+adb shell input keyevent 4 || true    # BACK closes the keyboard, which otherwise eats the tap
 sleep 2; shot 04-form-filled; dump 04-form-filled
 
 echo "=== 5 sign in"
 B=$(where /tmp/shots/04-form-filled.xml text 'Sign in')
 echo "button at $B"
-tapw "$B"
+tapw "$B"; sleep 3; tapw "$B"
 sleep 15; shot 05-after-signin; dump 05-after-signin; focus 05
+if grep -q 'NativeLoginActivity' /tmp/shots/05-focus.txt; then
+  echo "still on the form: one more tap"
+  sleep 5; tapw "$B"; sleep 15; shot 05b-after-signin; dump 05b-after-signin; focus 05b
+fi
 texts /tmp/shots/05-after-signin.xml | head -25
 
 echo "=== 6 give it a moment, then look again"
