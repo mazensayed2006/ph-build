@@ -95,6 +95,9 @@ object ComposerSend {
       poll.pollOptions,
       Recipient.self().id.toLong()
     )
+    /* the row was announced before its poll rows existed, so a bubble drawn in between would show
+       the question as plain text. One more word once the poll is there. */
+    announce(threadId, localId)
 
     val payload = JSONObject().apply {
       put("q", poll.question)
@@ -226,6 +229,7 @@ object ComposerSend {
 
     /* the card is what the bubble draws, so it goes on the row before anything leaves the phone */
     ContentRows.writeContacts(localId, message.sharedContacts)
+    announce(threadId, localId)
 
     val payload = JSONObject().apply {
       put("n", ContactUtil.getDisplayName(contact))
@@ -344,6 +348,18 @@ object ComposerSend {
     markSent(localId, sent.message.id)
     Trace.mark("composer.send.ok")
     return null
+  }
+
+  /** Tells the open conversation that a row it already drew has its content now. */
+  private fun announce(threadId: Long, localId: Long) {
+    try {
+      org.thoughtcrime.securesms.dependencies.AppDependencies.databaseObserver
+        .notifyMessageUpdateObservers(org.thoughtcrime.securesms.database.model.MessageId(localId))
+      org.thoughtcrime.securesms.dependencies.AppDependencies.databaseObserver
+        .notifyConversationListeners(threadId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not tell the conversation that row $localId has its content", t)
+    }
   }
 
   /** Keyed on the row, so a retry the Worker already saw comes back as the same message. */
