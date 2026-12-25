@@ -124,7 +124,7 @@ object ContentRows {
       )
 
       for (i in optionIds.indices) {
-        val count = tally.votes.getOrNull(i) ?: 0
+        val count = tally.votesFor(i)
         if (count <= 0) continue
         val voters = ArrayList<Voter>(2)
         val selfVoted = mine.contains(i)
@@ -147,9 +147,8 @@ object ContentRows {
   private fun matches(pollId: Long, tally: PollTally, self: Long): Boolean {
     return try {
       val record = SignalDatabase.polls.getPollFromId(pollId) ?: return false
-      if (record.pollOptions.size != tally.votes.size) return false
       record.pollOptions.forEachIndexed { i, option ->
-        if (option.voters.size != tally.votes[i]) return false
+        if (option.voters.size != tally.votesFor(i)) return false
         val selfVoted = option.voters.any { it.id == self }
         if (selfVoted != tally.myVotes.contains(i)) return false
       }

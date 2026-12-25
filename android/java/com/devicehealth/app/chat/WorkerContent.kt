@@ -57,7 +57,7 @@ class WorkerContent(private val context: Context) : MessageContent {
   }
 
   private fun writePoll(threadId: Long, rowId: Long, message: WorkerMessage): Boolean {
-    val body = PollBody.parse(message.body) ?: run {
+    val body = PollBody.parse(opened(message.body)) ?: run {
       Trace.mark("content.poll.unparsed")
       return false
     }
@@ -82,7 +82,7 @@ class WorkerContent(private val context: Context) : MessageContent {
   }
 
   private fun writeContact(rowId: Long, message: WorkerMessage): Boolean {
-    val body = ContactBody.parse(message.body) ?: run {
+    val body = ContactBody.parse(opened(message.body)) ?: run {
       Trace.mark("content.contact.unparsed")
       return false
     }
@@ -101,6 +101,21 @@ class WorkerContent(private val context: Context) : MessageContent {
     )
 
     return ContentRows.writeContacts(rowId, listOf(contact))
+  }
+
+  /**
+   * The payload behind a sealed body.
+   *
+   * A poll's question and options, and a contact's name and number, travel as the same envelope a
+   * typed message does (`BodySeal`, `E3:`): the worker never reads them, so this is the one place
+   * that opens them on the way in. A body that will not open is left alone - the message is still
+   * stored, and the bubble shows the envelope as the unopenable message it is.
+   */
+  private fun opened(body: String?): String? {
+    if (!BodySeal.isOurs(body)) return body
+    val plain = BodySeal.open(context, body)
+    if (plain == null) Trace.mark("content.unopened")
+    return plain
   }
 
   /** The question, so the thread list and the notification say something a person can read. */
