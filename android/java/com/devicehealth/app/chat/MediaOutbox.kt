@@ -114,7 +114,20 @@ object MediaOutbox {
          its own thread: the message leaves at the speed it did before, and the picture lands a
          moment later. A frame that cannot be taken leaves the row exactly as it is. */
       if (kind == AttachmentKind.VIDEO) {
-        thumbnailLater(app, local, localId)
+        /* OURS: the frame is taken from the copy this row already points at.
+
+           `copyToCache` writes the picked bytes into `cache/media-outbox/<uuid>.<ext>` and hands the
+           row a `file://` uri for that file, so the file is exactly the one the bubble draws - not a
+           guess and not a second copy. The extractor wants a File (it opens it as a file uri itself),
+           so it gets that file. A picker uri that could not be copied is left as it came, and no
+           frame is taken from it: the row stays as it is, and the report says which shape it was. */
+        val frameFile = if (local.scheme == "file") local.path?.let { File(it) } else null
+        if (frameFile != null && frameFile.isFile && frameFile.length() > 0L) {
+          thumbnailLater(app, frameFile, localId)
+        } else {
+          MediaDiag.step("outbox.thumbnail", "skipped", "not-a-file:" + (local.scheme ?: "?"),
+            -1L, "video", localId)
+        }
       }
 
       localId
