@@ -14,6 +14,7 @@ for i in $(seq 1 40); do
   echo "boot_completed=$b ($i)"; [ "$b" = "1" ] && break; sleep 5
 done
 sleep 12
+echo "--- root"; adb root > $W/root.txt 2>&1; sleep 5; adb wait-for-device; sleep 5; adb shell id >> $W/root.txt 2>&1; cat $W/root.txt
 adb shell settings put global window_animation_scale 0.0 || true
 adb shell settings put global transition_animation_scale 0.0 || true
 adb install -r -g "$APK"
