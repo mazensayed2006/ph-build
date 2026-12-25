@@ -16,6 +16,8 @@
     <string name="native_peer_chat_color">Chat color &amp; wallpaper</string>
     <string name="native_peer_sounds">Sounds &amp; notifications</string>
     <string name="native_peer_safety">View safety number</string>
+    <string name="native_peer_safety_wait">The other phone has not published its key yet. The number appears once it has.</string>
+    <string name="native_peer_safety_hint">These sixty digits come from both phones\' keys. If the two phones show the same number, nobody is in the middle.</string>
     <string name="native_peer_mute">Mute</string>
     <string name="native_peer_search">Search</string>
     <string name="native_peer_shared_media">Shared media</string>
