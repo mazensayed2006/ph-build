@@ -93,12 +93,33 @@ door() { # serial, prefix
     sh "$s" am force-stop com.devicehealth.app
     sleep 2
     sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-    if ! wait_for "$s" "$p-home" "Device care" 60; then echo "the health screen did not come up on $s (attempt $attempt)"; continue; fi
+    # THE DOOR IS ON THE HEALTH SCREEN, AND THE APP CAN RESUME PAST IT. A device left inside sits on
+    # an internal screen whose only text may be the account name ("CI Test One"), where the five taps
+    # land on nothing - so `no door` is a true observation of a wrong precondition. Walk back to the
+    # health screen first, then require it: the battery card has to be there before anything is tapped.
+    if ! wait_for "$s" "$p-home" "Device care" 15; then
+      for i in 1 2 3; do
+        adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+        dump "$s" "$p-home"
+        has "$p-home" "Device care" && break
+      done
+    fi
+    if ! wait_for "$s" "$p-home" "Device care" 60; then
+      echo "the health screen did not come up on $s (attempt $attempt); the screen reads: $(head -1 "$W/$p-home-texts.txt" 2>/dev/null | tr -s ' ')"
+      shot "$s" "$p-nothealth"
+      continue
+    fi
     clear_dialog "$s" "$p-home"
     dump "$s" "$p-home"
     pct=$(fx "$p-home" "Charging")
     if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct=$(fx "$p-home" "Overall status"); fi
-    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct="500 420"; fi
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then
+      # NO BLIND TAP. This fallback used to tap 500,420 into whatever was on screen, which is how a
+      # gate reports on a gesture it never really made. Say which screen this is instead.
+      echo "no battery card on $s, so this is not the health screen; the screen reads:"
+      head -14 "$W/$p-home-texts.txt" 2>/dev/null; shot "$s" "$p-nothealth"
+      continue
+    fi
     echo "battery card at $pct on $s"
     for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
     for i in $(seq 1 12); do
@@ -216,6 +237,49 @@ inventory() { # serial, prefix, label
 echo "##### prepare both phones"
 prep $A; prep $B
 
+# THE VEHICLE, BEFORE ANYTHING IS DRIVEN. An emulator running the app's arm64 libraries under
+# translation produces verdicts about translated code - that is what every verdict tonight was, and
+# the logcat that proves it was in the artifacts the whole time:
+#   nativeloader: ... library_path=.../lib/arm64:...base.apk!/lib/arm64-v8a
+# on an x86_64 emulator, 25 ms before `ECPublicKey.<init>` threw. So the artifact must carry x86_64
+# and the app must have loaded x86_64, checked here, before the link, the door or the exchange.
+vehicle() { # serial, prefix
+  local s=$1 p=$2 abis libs
+  abis=$(unzip -l "$APK" 2>/dev/null | awk '/lib\//{print $4}' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+  echo "apk abis: ${abis:-<none>}"
+  case " $abis " in
+    *" x86_64 "*) : ;;
+    *) fail "vehicle ($s): the gate artifact carries [${abis:-none}], not x86_64 - every verdict from this run would be about translated code, so the run is void"; return 1 ;;
+  esac
+  sh "$s" am force-stop com.devicehealth.app
+  sleep 2
+  sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  sleep 8
+  libs=$(adb -s "$s" logcat -d 2>/dev/null | grep -m1 -o 'library_path=[^ ]*' | tr -d '\r')
+  echo "library_path on $s: ${libs:-<not in logcat>}"
+  case "$libs" in
+    *lib/x86_64*) pass "vehicle ($s): the app loaded x86_64 libraries, so this run is about native code" ;;
+    *lib/arm64*) fail "vehicle ($s): the app loaded ARM libraries on an x86_64 emulator ($libs) - the run is void, and no UI is driven"; return 1 ;;
+    *) block "vehicle ($s): the app's library_path was not in logcat, so what ran is unproven" ;;
+  esac
+  return 0
+}
+
+if ! vehicle $A a-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $A a-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+if ! vehicle $B b-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $B b-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+
 # THE LINK, BEFORE ANY CHAT IS OPENED. A revoked row makes the app say "The chat is closed - the link
 # between your account and this device was revoked", and no amount of tapping LINK IT AGAIN clears it:
 # the row lives on the server. POST /api/bridge/link-reset clears it for the account's own session, and
@@ -225,34 +289,48 @@ prep $A; prep $B
 # worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
 # decides who fixes it.
 link_reset() { # username, password, label
-  local tok code icode body ident
+  local tok code icode body ident detail state peer
   export U="$1" P="$2"
+  # THE ROW IS IN THE BRIDGE WORKER'S DATABASE, NOT THE PREVIEW WORKER'S. The preview worker's
+  # identity read joins a bridge_accounts table it has never had, so it answers 503 for every
+  # account; the app's 409 came from the bridge server, a different deployment. That is why the gate
+  # and the app disagreed for an hour. Both calls below go to the bridge worker.
+  local bridge="${PH_BRIDGE_BASE:-https://phone-health-bridge.studentmailmail28.workers.dev}"
   tok=$(jq -n '{username: env.U, password: env.P}' \
         | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
         | jq -r '.token // empty')
   if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
-  # POST, WITH THE SESSION THE PIN CLEAR USES. The route is live on the worker (6e9e9aa) even though
-  # the repo copy of src/api.js on this branch predates that deploy; a missing route answers 404
-  # "not found", and this one answers 401 app_session_invalid without a session, which is a handler.
-  # DELETE /api/bridge/identity is NOT this: it is the revoke path, and it writes exactly the
-  # non-active row this reset exists to clear.
-  #
-  # The bug was the read, not the route: `curl -f` DISCARDS the body of every 4xx, and the identity
-  # read answers 409 for both "not linked" and "revoked" - so the gate threw away the answer it was
-  # asking for and printed an empty string. Status and body are both kept and both printed now.
-  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X POST "$BASE/api/bridge/link-reset" \
-        -H "Authorization: Bearer $tok" -H 'content-type: application/json' \
-        --data '{"confirm":"RESET"}' 2>"$W/link-reset-$3.err") || code="000"
+  # `curl -f` DISCARDS the body of every 4xx, and both routes answer 4xx as their normal answer, so
+  # status and body are kept and printed rather than thrown away.
+  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X POST "$bridge/api/bridge/link-reset" \
+        -H "Authorization: Bearer $tok" 2>"$W/link-reset-$3.err") || code="000"
   body=$(cat "$W/link-reset-$3.json" 2>/dev/null)
-  echo "link-reset ($3): POST /api/bridge/link-reset -> HTTP $code ${body:-<empty body>}"
-  icode=$(curl -sS -o "$W/identity-$3.json" -w '%{http_code}' "$BASE/api/bridge/identity" \
+  echo "link-reset ($3): POST $bridge/api/bridge/link-reset -> HTTP $code ${body:-<empty body>}"
+  icode=$(curl -sS -o "$W/identity-$3.json" -w '%{http_code}' "$bridge/v1/identity/session" \
         -H "Authorization: Bearer $tok" 2>>"$W/link-reset-$3.err") || icode="000"
   ident=$(cat "$W/identity-$3.json" 2>/dev/null)
-  echo "identity ($3): GET /api/bridge/identity -> HTTP $icode ${ident:-<empty body>}"
+  echo "identity ($3): GET $bridge/v1/identity/session -> HTTP $icode ${ident:-<empty body>}"
+  # the session the app is handed by the preview worker has to be accepted by the bridge worker. If
+  # it is not, that changes the shape of the fix and must be said in those words, not filed as a
+  # missing link.
+  if [ "$code" = "401" ] || [ "$icode" = "401" ]; then
+    fail "link-reset ($3): the bridge worker REFUSED the session /api/login just issued (reset HTTP $code ${body:-<empty body>}; identity HTTP $icode ${ident:-<empty body>}) - the two workers do not share the session, which is a different fix"
+    return 1
+  fi
+  # THE READ ANSWERS TWO SHAPES AND BOTH CAN BE GOOD. After a reset it is `409 identity_not_linked`;
+  # for an account that already holds a link it is `200 {"state":"active","revokedAt":null,...}`,
+  # which the gate used to report as an unknown answer. Print the shape on every classification so
+  # the next surprise is legible without another run.
+  state=$(printf '%s' "$ident" | jq -r '.state // .code // .error // empty' 2>/dev/null)
+  peer=$(printf '%s' "$ident" | jq -r '.peerState // empty' 2>/dev/null)
+  echo "identity ($3): state=${state:-<none>} peerState=${peer:-<none>}"
   case "$ident" in
-    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
-    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER the reset - it lives in the bridge's store, not this worker's D1" ;;
-    *) block "link-reset ($3): /api/bridge/identity answered HTTP $icode and the gate does not know it: ${ident:-<empty body>} (reset answered HTTP $code ${body:-<empty body>}; stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
+    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs (state=${state:-<none>})" ;;
+    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER the reset - the bridge worker did not clear it (reset answered HTTP $code ${body:-<empty body>})" ;;
+    *'"state":"active"'*) pass "link-reset ($3): the link is ACTIVE and ready (state=active, peerState=${peer:-<none>}) - an active link is what the gate needs to open a chat, not only a cleared one" ;;
+    *)
+      detail=$(printf '%s' "$ident" | jq -r '.detail // empty' 2>/dev/null)
+      block "link-reset ($3): /v1/identity/session answered HTTP $icode and the gate does not know it: ${ident:-<empty body>}${detail:+ (detail: $detail)} (reset HTTP $code ${body:-<empty body>}; stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
   esac
 }
 

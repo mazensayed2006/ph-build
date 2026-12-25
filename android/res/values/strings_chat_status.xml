@@ -34,4 +34,8 @@
     <!-- OURS: this account is not paired at all, which is a different thing from a paired phone that
          has not published its key yet. -->
     <string name="chat_peer_unlinked">This account is not linked to another phone yet, so there is no key. Link the two phones in the account screen</string>
+  <string name="chat_peer_key_changed_title">The other phone has a new key</string>
+  <string name="chat_peer_key_changed_body">Its key is not the one this phone saw before. That happens when that phone was reinstalled or set up again - and it is also what an interception would look like. Compare the number below with the one on that phone: if the two are the same, accept. If they differ, do not.</string>
+  <string name="chat_peer_key_accept">Accept this key</string>
+  <string name="chat_peer_key_later">Not now</string>
 </resources>

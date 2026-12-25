@@ -20,9 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
+      # THE APP REPO, NOT THIS ONE. `ref` names a branch or sha in mazensayed2006/phone-health; this
+      # repo holds the CI and has never had that sha, so checking out `ref` here failed at the first
+      # step with a 422 - the same bug compile-any.yml documents fixing. The app repo's own Actions
+      # are dead on billing, so this is the only place a unit test can run.
       - uses: actions/checkout@v4
         with:
+          repository: mazensayed2006/phone-health
           ref: ${{ inputs.ref }}
+          token: ${{ secrets.PH_APP_TOKEN }}
+          fetch-depth: 0
+
+      - name: what was checked out
+        run: |
+          set -euo pipefail
+          echo "ref input : ${{ inputs.ref }}"
+          echo "head      : $(git rev-parse HEAD)"
+          echo "branch    : $(git rev-parse --abbrev-ref HEAD)"
 
       - uses: actions/setup-java@v4
         with:
