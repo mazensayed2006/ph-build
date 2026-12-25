@@ -46,6 +46,9 @@ import com.devicehealth.app.passkey.Passkeys;
    screen. */
 public class NativeLoginActivity extends Activity {
 
+    /* set when this phone has no identity of its own after a sign-in: the screen offers the way to
+       get the real one instead of letting the first key use make a new pair */
+    private volatile boolean needsLink;
     private EditText userField;
     private EditText passField;
     private EditText displayField;
@@ -422,8 +425,11 @@ public class NativeLoginActivity extends Activity {
                 if (r.kind == NativeLogin.OK) {
                     try {
                         /* OURS: the key is carried by the recovery code, so signing in only makes sure
-                           the envelope is up to date. No password is derived into any key here. */
-                        com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                           the envelope is up to date. No password is derived into any key here, and
+                           nothing is made: a phone with no identity of its own hears how to get the
+                           real one instead of being handed a new one. */
+                        String carried = com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                        needsLink = "no-identity".equals(carried);
                     } catch (Throwable t) {
                         com.devicehealth.app.Trace.mark("escrow.login-failed");
                     }
@@ -449,6 +455,12 @@ public class NativeLoginActivity extends Activity {
                     if (!ok && !NativeLogin.stored(NativeLoginActivity.this, r.token)) {
                         showFormError(getString(R.string.native_login_err_store));
                         return;
+                    }
+                    if (needsLink) {
+                        /* the honest sentence, and the only way to get a key that opens the old
+                           messages: the code from the other phone, typed on this screen */
+                        android.widget.Toast.makeText(NativeLoginActivity.this,
+                                R.string.native_login_needs_link, android.widget.Toast.LENGTH_LONG).show();
                     }
                     setResult(RESULT_OK);
                     finish();

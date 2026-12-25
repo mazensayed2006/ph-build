@@ -100,7 +100,16 @@ class RecoveryHttpServer(
       "aci" to Json.str(aci),
       "proof" to Json.str(proof)
     )
-    call("PUT", "/v1/recovery/verify", body, bearer = true)
+    /* OURS: two workers serve this route in two shapes - the account's session, and the bridge's
+       Basic - and a phone cannot tell which one it is talking to. The session is asked first; a
+       route that does not take it answers 401 or 404, and the same value goes again as Basic.
+       Both shapes store the same one-way value, so the second attempt is never a second secret. */
+    try {
+      call("PUT", "/v1/recovery/verify", body, bearer = true)
+    } catch (e: RecoveryHttpException) {
+      if (e.status != 401 && e.status != 404) throw e
+      call("PUT", "/v1/recovery/verify", body, bearer = false)
+    }
   }
 
   override fun putHistory(aci: String, seq: Long, blob: ByteArray) {

@@ -184,14 +184,23 @@ object KeyCarrier {
     }
   }
 
-  /** The sign-in path: the key is carried by the code, so signing in only has to make sure of it. */
-  fun settle(context: Context): Boolean {
-    val result = ensureUploaded(context)
-    return result == "ok" || result == "present"
-  }
+  /**
+   * OURS: the sign-in path. It makes nothing.
+   *
+   * Signing in used to be where a phone without an identity quietly got one: the first key use after
+   * it minted a fresh pair, that pair was published, and every message sealed to the old one stopped
+   * opening. A phone with no identity now answers `no-identity`, and the screen offers the way to get
+   * the real one - the code from the other phone - instead of a key that opens nothing.
+   *
+   * The answer is [ensureUploaded]'s own word, so the caller can say which case it was.
+   */
+  fun settle(context: Context): String = ensureUploaded(context)
 
   /** The account screen's row: put this phone's key where a restore can find it. */
-  fun publish(context: Context): Boolean = settle(context)
+  fun publish(context: Context): Boolean {
+    val result = settle(context)
+    return result == "ok" || result == "present"
+  }
 
   /**
    * OURS: the other phone's key, taken from the box it left for this account.

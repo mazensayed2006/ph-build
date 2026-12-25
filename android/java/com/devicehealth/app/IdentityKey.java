@@ -79,6 +79,23 @@ public final class IdentityKey {
         }
     }
 
+    /**
+     * OURS: keep this phone's identity across a sign-out.
+     *
+     * A sign-out clears the whole 'ph' preferences file, and the blob that holds the pair - and the 24
+     * words in the same blob - used to be in it. Before anything is cleared, this moves the blob to
+     * its own file and answers whether it got there. It never makes a key: a phone with no identity
+     * stays without one, and the screen says so instead of minting a new one on the way out.
+     */
+    public static boolean keep(Context c) {
+        if (c == null) return false;
+        try {
+            return Ek.keep(c);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** True when this phone already has an identity: the caller can ask without making one. */
     static boolean has(Context c) {
         if (c == null) return false;

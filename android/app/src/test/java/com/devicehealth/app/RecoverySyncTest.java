@@ -52,6 +52,9 @@ public class RecoverySyncTest {
         public String box() { return box; }
         public String peerPublic() { return pub; }
         public boolean postBox(String b) { posts++; posted = b; return true; }
+        /** true = the account already has an envelope on the server, so this phone makes no code. */
+        boolean envelopeWaiting = false;
+        public boolean envelopeWaiting() { return envelopeWaiting; }
 
         public String have() { return have; }
         public boolean hasIdentity() { return hasIdentity; }
@@ -133,6 +136,23 @@ public class RecoverySyncTest {
         assertTrue("the screen is told it failed", r.failed);
         assertEquals("nothing kept", "", p.stored);
         assertEquals("nothing posted, so the two phones cannot disagree", 0, p.posts);
+    }
+
+    @Test
+    public void aCodeOnTheServerIsNeverReplacedByASecondOne() throws Exception {
+        Phone p = new Phone();
+        p.me = "{\"user\":{\"id\":7},\"peer\":{\"id\":9}}";
+        p.pub = PUB_RAW;
+        p.envelopeWaiting = true;
+
+        RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
+
+        assertEquals("named for what it is", RecoverySync.Result.Why.ON_SERVER, r.why);
+        assertEquals("no second code was made", "", r.words);
+        assertEquals("nothing written", 0, p.keeps);
+        assertEquals("nothing sent", 0, p.posts);
+        assertFalse("not a failure the screen blames anyone for", r.failed);
+        assertFalse("not a wait", r.waiting);
     }
 
     @Test

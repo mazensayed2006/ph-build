@@ -33,6 +33,7 @@ public final class RecoverySync {
         enum Why {
             OK,           /* the words are here */
             WAITING,      /* not the maker and no box yet: the other phone still has to make it */
+            ON_SERVER,    /* the account already has a code on the server: this phone makes none */
             NO_IDENTITY,  /* no identity blob on this phone: nothing could be sealed or restored */
             STORE_FAILED, /* the code was made but did not land here: nothing was sent */
             NETWORK,      /* the server could not be reached */
@@ -43,6 +44,7 @@ public final class RecoverySync {
         final Why why;
         final String detail;     /* for the trace, never for the screen */
         final boolean waiting;   /* kept for the screen: not the maker and no box yet */
+        final boolean onServer;  /* kept for the screen: the code is on the server, not on this phone */
         final boolean failed;    /* kept for the screen: nothing to show, and not a wait */
         /** Whether the sealed copy of these words reached the server. Set by [ensure(Context)]. */
         boolean backedUp;
@@ -52,11 +54,13 @@ public final class RecoverySync {
             this.why = why;
             this.detail = detail;
             this.waiting = why == Why.WAITING;
-            this.failed = why != Why.OK && why != Why.WAITING;
+            this.onServer = why == Why.ON_SERVER;
+            this.failed = why != Why.OK && why != Why.WAITING && why != Why.ON_SERVER;
         }
 
         static Result of(String words) { return new Result(words, Why.OK, ""); }
         static Result waiting() { return new Result("", Why.WAITING, "the other phone owns the code"); }
+        static Result onServer() { return new Result("", Why.ON_SERVER, "the account already has an envelope on the server"); }
         static Result noIdentity() { return new Result("", Why.NO_IDENTITY, "no id.priv in ph_ek_wrapped"); }
         static Result storeFailed() { return new Result("", Why.STORE_FAILED, "the write did not read back"); }
         static Result network() { return new Result("", Why.NETWORK, "the server gave no answer"); }
@@ -87,6 +91,7 @@ public final class RecoverySync {
         String box();          /* GET /api/rec: the box the other phone left, "" when none */
         String peerPublic();   /* GET /api/keys: the other phone's public key, base64 raw */
         boolean postBox(String box);   /* POST /api/rec {box, at} */
+        boolean envelopeWaiting();     /* the account already has an envelope on the server */
     }
 
     interface Words {
@@ -152,6 +157,14 @@ public final class RecoverySync {
         }
         if (!maker) return Result.waiting();
 
+        /* OURS: never mint a second code while the account already has one on the server.
+           A phone whose blob was cleared has no code, but the account's envelope is still there and
+           still opens with the code the person wrote down. Making a new one here would overwrite that
+           envelope and turn the written code into a key to nothing - so this makes none. A server
+           that cannot be asked throws, and ensure() answers "network": making nothing is always the
+           right answer when the alternative is destroying the only copy that still opens. */
+        if (api.envelopeWaiting()) return Result.onServer();
+
         String made = Recovery.newCode(list, rnd);
         if (made == null || made.length() == 0) return Result.internal(new IllegalStateException("no word list"));
         if (!words.keep(made, System.currentTimeMillis())) return Result.storeFailed();
@@ -181,6 +194,9 @@ public final class RecoverySync {
             public String box() { return RecoveryApi.box(app); }
             public String peerPublic() { return RecoveryApi.peerPublic(app); }
             public boolean postBox(String box) { return RecoveryApi.postBox(app, box); }
+            public boolean envelopeWaiting() {
+                return org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE.paperEnvelope(app) != null;
+            }
         };
         Words words = new Words() {
             public String have() { return RecoveryStore.words(app); }
