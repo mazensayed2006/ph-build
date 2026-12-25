@@ -179,6 +179,79 @@ say "chat open: A=$A_OPEN B=$B_OPEN"
 
 STAMP="gate$(date +%H%M%S)"
 
+# ---------------------------------------------------------------------------------------------------
+# 0 THE KEY PUBLISH. Everything below depends on it: if this phone never published its key, or
+# published something the server will not store, the peer has nothing to seal to and every message
+# check after this one fails for a reason that has nothing to do with messages.
+#
+# This is the check that would have caught tonight's `Http 400 bad key` before he found it on his own
+# phone. Three assertions, reported separately:
+#   (a) the DEVICE says it published - its own trace ring, /data/data/.../files/trace.txt, which
+#       KeyPublish marks `key.published` / `key.republished` / `key.publish.failed`
+#   (b) the SERVER holds it - read back over HTTP exactly as the app's own code does: POST
+#       /api/login, then GET /api/keys as the PEER, which is what that route answers (`peerRow`,
+#       src/api.js:3022). The value must be an 88-character standard-base64 string that decodes to a
+#       65-byte uncompressed point, first byte 0x04.
+#   (c) the PEER's copy can see it - the on-device row `key.peer.shape`. That row is written by the
+#       media pipeline (MediaPipeline.kt:145-174) on the SENDING phone and posted to the worker's diag
+#       table, whose read-back route needs DIAG_KEY, which this gate does not hold. So (c) is BLOCKED
+#       until media is driven, and the HTTP read in (b) is the equivalent the gate can assert today -
+#       said here so a BLOCKED (c) is never read as a pass.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
+
+echo "##### 0 KEY PUBLISH"
+if [ "$A_OPEN" = "1" ]; then
+  traceof $A a-trace
+  LAST=$(grep -E 'key\.publish|key\.published|key\.republished' "$W/a-trace.txt" 2>/dev/null | tail -1)
+  if [ -z "$LAST" ]; then
+    block "0a key publish, device side: no key.publish row in A's trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
+  elif echo "$LAST" | grep -q 'key.publish.failed'; then
+    fail "0a key publish, device side: the last key row is a failure - $LAST"
+  else
+    pass "0a key publish, device side: $LAST"
+  fi
+else
+  block "0a key publish, device side: A's chat was not open, so there was no session to publish from"
+fi
+
+if [ -n "${PH_CI_USER_2:-}" ]; then
+  export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"
+  TOKEN=$(jq -n '{username: env.U, password: env.P}' | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
+  if [ -z "$TOKEN" ]; then
+    block "0b key publish, server side: could not sign in over HTTP as the peer account, so the server was not asked"
+  else
+    PUB=$(curl -fsS "$BASE/api/keys" -H "Authorization: Bearer $TOKEN" 2>/dev/null | jq -r '.pub // empty')
+    if [ -z "$PUB" ]; then
+      fail "0b key publish, server side: /api/keys answered no pub for this account - the server holds no key"
+    else
+      LEN=${#PUB}
+      BYTES=$(printf '%s' "$PUB" | base64 -d 2>/dev/null | wc -c | tr -d ' ')
+      FIRST=$(printf '%s' "$PUB" | base64 -d 2>/dev/null | xxd -p 2>/dev/null | head -c 2)
+      if [ "$LEN" = "88" ] && [ "$BYTES" = "65" ] && [ "$FIRST" = "04" ]; then
+        pass "0b key publish, server side: 88 chars, $BYTES bytes, leading 0x$FIRST - an uncompressed point, read back as the peer"
+      else
+        fail "0b key publish, server side: pub is $LEN chars / $BYTES bytes / leading 0x$FIRST - not a 65-byte uncompressed point (88 chars, 0x04)"
+      fi
+    fi
+  fi
+else
+  block "0b key publish, server side: no second CI account in the environment"
+fi
+
+traceof $B b-trace
+if grep -q 'media.key.peer.shape' "$W/b-trace.txt" 2>/dev/null; then
+  ROW=$(grep 'media.key.peer.shape' "$W/b-trace.txt" | tail -1)
+  if echo "$ROW" | grep -q 'media.key.peer.shape.none'; then
+    fail "0c key publish, peer side: B's row says no key on the account - $ROW"
+  else
+    pass "0c key publish, peer side: $ROW"
+  fi
+else
+  block "0c key publish, peer side: the row key.peer.shape is written by the media pipeline, which this gate does not drive yet; its read-back route needs DIAG_KEY, which the gate does not hold. 0b is the equivalent assertion for today"
+fi
+
 echo "##### 1a TEXT A -> B"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   if sendtext $A a "$STAMP-a2b"; then
@@ -253,9 +326,20 @@ shot $A a-final; dump $A a-final
 shot $B b-final; dump $B b-final
 applog $A a; applog $B b
 
+echo "##### 10 RECOVERY CODE SAVED ON THE SERVER"
+block "10 recovery code envelope: BLOCKED - the app does not upload its verifier in any build yet, so a reset can never match; the wire-up exists on a branch and is not in this build. It becomes PASS or FAIL the moment a build carries it"
+
+echo "##### 11 RESTORE ON A SECOND DEVICE"
+block "11 restore on a fresh install: BLOCKED - it needs the envelope from 10 AND the verifier, and neither is in this build; with both, it is a fresh install, the password and the 24 words, then a message sealed before the restore has to open"
+
 echo
 echo "================ feature gate ================"
 printf '%s\n' "${REPORT[@]}"
+D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
+F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
+B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+echo
+echo "SUMMARY: $D passed, $F failed, $B blocked - a partial gate is not a full one; the blocked lines above say what was not driven and why"
 echo "RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL)"
 ls "$W"
 exit "$FAIL"
