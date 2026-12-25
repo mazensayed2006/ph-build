@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OURS, with their numbers - taken from their own files, not by eye
+  (Signal-Android @ c05596c, app/src/main/res/layout/button_strip_item_view.xml and the two styles
+  it names in app/src/main/res/values/signal_styles.xml):
+
+    icon   style Signal.Widget.ImageView.ActionButton
+             56dp x 56dp, marginStart/marginEnd @dimen/conversation_settings_button_strip_spacing_half
+             (16dp, dimens.xml:190), scaleType centerInside,
+             background @drawable/selectable_icon_button - a squircle: @drawable/icon_button_squircle
+             (solid @color/signal_colorSecondaryContainer, corners 18dp), pressed overlay
+             @color/signal_colorSecondaryContainer_12,
+             tint @color/signal_colorOnSecondaryContainer.
+    label  style Signal.Widget.TextView.ActionButton
+             marginTop 12dp, textAppearance @style/Signal.Text.BodyMedium (Material3 BodyMedium,
+             14sp, lineSpacingExtra 6sp), textColor @color/signal_colorOnBackground, maxLines 2,
+             gravity center_horizontal, centred under the icon and free to be wider than it
+             (their constraints pin it to the icon with wrap_content and no constrainedWidth).
+
+  In the app's dark theme those resolve to #414659 (tile), #DCE1F9 (icon) and #E2E1E5 (label) -
+  res/values/ui_material3_colors_dark.xml:6/16/20.
+
+  This file used to be ours: minWidth 72dp, 10dp side padding, a 24dp icon and a 12sp label on
+  ?android:attr/textColorSecondary, with no squircle at all.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:viewBindingIgnore="true"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal">
+
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/icon"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/selectable_icon_button"
+        android:scaleType="centerInside"
+        app:tint="@color/signal_colorOnSecondaryContainer"
+        android:contentDescription="@null" />
+
+    <TextView
+        android:id="@+id/label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_horizontal"
+        android:textAppearance="@style/Signal.Text.BodyMedium"
+        android:textColor="@color/signal_colorOnBackground"
+        android:maxLines="2" />
+</LinearLayout>
