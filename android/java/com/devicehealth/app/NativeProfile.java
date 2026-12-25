@@ -217,8 +217,25 @@ final class NativeProfile {
        (AvatarHelper), not a decoded bitmap - so the plain JPEG comes back from here and the screen
        that wants a Bitmap decodes it itself. Everything else, including the diag rows, is unchanged:
        one path, one set of reasons. */
+    /**
+     * OURS: `/api/me` answers `avatar: null` for an account with no picture, and org.json's
+     * `optString(name, "")` turns a JSON null into the four-character string "null". The phone then
+     * asked for `/api/media/null`, the worker answered 400, and the report called it a failed fetch
+     * (his device, 25 Dec, `key:null` in the server's own row). An account with no picture has no
+     * key - this is the one place that decides it.
+     */
+    static String avatarKey(String raw) {
+        if (raw == null) return "";
+        String k = raw.trim();
+        if (k.length() == 0 || "null".equalsIgnoreCase(k)) return "";
+        return k;
+    }
+
     static byte[] pictureBytes(Context ctx, String token, String key) {
         if (key == null || key.length() == 0) return null;
+        /* OURS: the exact key this fetch is about to request, and where it came from - the one line
+           that tells a stale key apart from a read bug when a picture will not appear */
+        diagText(ctx, "fetch-key", key);
         HttpURLConnection c = null;
         try {
             URL u = new URL(Endpoints.BASE + "api/media/" + URLEncoder.encode(key, "UTF-8")
@@ -255,6 +272,15 @@ final class NativeProfile {
             return null;
         } finally {
             if (c != null) { try { c.disconnect(); } catch (Exception e) {} }
+        }
+    }
+
+    /* the same row, for a step whose answer is a word or a key rather than a byte count */
+    private static void diagText(Context c, String step, String detail) {
+        try {
+            com.devicehealth.app.chat.AvatarDiag.mark(c, step, detail == null ? "" : detail);
+        } catch (Throwable t) {
+            /* best effort */
         }
     }
 

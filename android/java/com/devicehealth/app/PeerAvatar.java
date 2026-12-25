@@ -91,7 +91,9 @@ final class PeerAvatar {
         }
 
         JSONObject peer = me.json.optJSONObject("peer");
-        final String key = peer == null ? "" : peer.optString("avatar", "");
+        /* `avatar: null` comes back through optString as the string "null": that is not a key */
+        final String key = NativeProfile.avatarKey(peer == null ? "" : peer.optString("avatar", ""));
+        diag(app, "peer-key", key.length() == 0 ? "none" : key);
         if (key.length() == 0) {
             /* no picture on their account: the letter is the true answer, and there is nothing to fetch */
             diag(app, "peer-fetch", "skipped:no-key-on-account");
