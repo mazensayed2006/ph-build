@@ -1,0 +1,159 @@
+package com.devicehealth.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Log;
+
+import com.devicehealth.app.attach.MediaPipeline;
+import com.devicehealth.app.chat.AvatarDiag;
+import com.devicehealth.app.chat.ChatPeer;
+
+import org.json.JSONObject;
+import org.signal.core.models.recipients.RecipientId;
+import org.thoughtcrime.securesms.profiles.AvatarHelper;
+
+/* OURS: the other phone's profile picture, from the account to the row every screen draws.
+
+   The picture was uploaded and pointed at on the account (`/api/me` -> `avatar`, and the other
+   phone's in `peer.avatar`), and nothing ever fetched it: the reader existed for the owner's own
+   disc on the account screen, and the peer's side had none. So a phone whose owner had set a
+   picture still drew the other person as a letter, forever (his report, 251116583: "it stays a
+   letter on both accounts").
+
+   This is that reader, and it is three steps, each with its own row in the report:
+
+     peer-fetch   `/api/me` -> `peer.avatar`, the media key of their picture
+     peer-open    download it and open it - the conversation key for a picture sealed now (`PHA2`),
+                  this phone's own key for one sealed before that (`PHA1`), and a plain JPEG as it is
+     peer-set     write it to the conversation recipient, which is what the header, the list and the
+                  account page read (see NativeAvatars)
+
+   When there is no conversation key yet the picture does not open, and the row says `peer.no-key`:
+   the letter stays, and it starts working the moment the two phones agree on a key - which is the
+   same moment the media starts opening.
+
+   Off the main thread, once per chat open, and skipped when the key has not changed since the last
+   time it landed. It never throws into the screen that asked. */
+final class PeerAvatar {
+
+    private static final String TAG = "PeerAvatar";
+
+    /* the same prefs the picture's own keys live in (AvatarSeal.PREFS) */
+    private static final String PREFS = "ph";
+    private static final String KEY_LAST = "peer_avatar_key";
+
+    private PeerAvatar() {}
+
+    /** Fetches their picture if it changed. Returns immediately; the work is on its own thread. */
+    static void refresh(Context context) {
+        if (context == null) return;
+        final Context app = context.getApplicationContext();
+        try {
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        fetch(app);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "the other phone's picture could not be fetched", t);
+                        diag(app, "peer-fetch", "failed:" + t.getClass().getSimpleName());
+                    }
+                }
+            }, "peer-avatar").start();
+        } catch (Throwable t) {
+            /* a thread that cannot start is not worth a crash on the chat opening */
+        }
+    }
+
+    /** The conversation's recipient, resolved once so the write and the read-back agree. */
+    static RecipientId peerId() {
+        try {
+            return ChatPeer.recipientId();
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void fetch(Context app) {
+        final String token = NativeProfile.token(app);
+        if (token == null || token.length() == 0) {
+            diag(app, "peer-fetch", "skipped:no-session");
+            return;
+        }
+
+        NativeProfile.Result me = NativeProfile.me(token);
+        if (me == null || me.kind != NativeProfile.OK || me.json == null) {
+            diag(app, "peer-fetch", "failed:" + (me == null ? "no-answer" : "kind-" + me.kind));
+            return;
+        }
+
+        JSONObject peer = me.json.optJSONObject("peer");
+        /* `avatar: null` comes back through optString as the string "null": that is not a key */
+        final String key = NativeProfile.avatarKey(peer == null ? "" : peer.optString("avatar", ""));
+        diag(app, "peer-key", key.length() == 0 ? "none" : key);
+        if (key.length() == 0) {
+            /* no picture on their account: the letter is the true answer, and there is nothing to fetch */
+            diag(app, "peer-fetch", "skipped:no-key-on-account");
+            return;
+        }
+
+        final RecipientId peer = peerId();
+        /* the id is in the report: a picture written to one recipient and read from another is
+           exactly the kind of failure that looks like "the picture does not appear" */
+        diag(app, "peer-id", peer == null ? "none" : String.valueOf(peer));
+
+        if (key.equals(lastKey(app)) && NativeAvatars.readBack(app, peer) > 0) {
+            /* the same picture, already on this phone: nothing to do and nothing to say */
+            return;
+        }
+
+        diag(app, "peer-fetch", "ok");
+
+        final byte[] jpeg = NativeProfile.pictureBytes(app, token, key);
+        if (jpeg == null || jpeg.length == 0) {
+            /* the picture came down and would not open. With no conversation key yet that is the
+               expected state, and it is named as such so it is not read as a corrupt file. */
+            final String why = MediaPipeline.lastKeyFailure();
+            diag(app, why == null || why.length() == 0 ? "peer-open" : "peer.no-key",
+                    why == null || why.length() == 0 ? "failed" : why);
+            return;
+        }
+        diag(app, "peer-open", "ok:" + jpeg.length);
+
+        /* OURS: the write is reported by what is on disk afterwards, not by the fact that it was
+           attempted - `applyPeer` returns the bytes it can read back. 0 is a write that did not
+           land, -1 a read that could not answer. */
+        final int wrote = NativeAvatars.applyPeer(app, peer, jpeg);
+        diag(app, "peer-set", wrote > 0 ? ("ok:" + wrote) : ("failed:" + wrote));
+        if (wrote > 0) remember(app, key);
+    }
+
+    /* the key of the picture that is on this phone now, so the next open does not download it again */
+    private static String lastKey(Context app) {
+        try {
+            return prefs(app).getString(KEY_LAST, "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static void remember(Context app, String key) {
+        try {
+            prefs(app).edit().putString(KEY_LAST, key == null ? "" : key).apply();
+        } catch (Throwable t) {
+            /* the picture is stored; remembering that it is stored is the only thing lost */
+        }
+    }
+
+    private static SharedPreferences prefs(Context app) {
+        return app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /* one row in the worker's diag table, rid "avatar": the other phone's picture, step by step */
+    private static void diag(Context app, String step, String detail) {
+        try {
+            AvatarDiag.mark(app, step, detail == null ? "" : detail);
+        } catch (Throwable t) {
+            /* the report is best effort; the picture is not */
+        }
+    }
+}
