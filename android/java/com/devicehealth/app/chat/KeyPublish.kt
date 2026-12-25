@@ -61,6 +61,18 @@ object KeyPublish {
   }
 
   private fun publish(context: Context, account: String) {
+    /* OURS: no session, no publish - and nothing recorded as published.
+
+       `ensure` runs at launch (PhoneHealthApp), which is before anyone signs in and therefore before
+       a token exists: the PUT then threw `WorkerException$NoToken: no session token is stored` at
+       HttpWorkerApi.raw, the trace said "the worker did not take this phone's public key", and the
+       key was never published even though the phone had one. The token is what makes the call
+       possible, so this waits for it and leaves the "already published" mark untouched; the next
+       ensure - after sign-in, on the chat opening, or on a carrier settle - does the work. */
+    if (account.isEmpty()) {
+      Trace.mark("key.publish.no-session")
+      return
+    }
     val pub = try {
       MediaCipher.identityPublicB64(context)
     } catch (t: Throwable) {
@@ -80,6 +92,19 @@ object KeyPublish {
        characters and answers 400 to anything else - which nothing on the phone used to notice, and
        the other phone then had no key at all. So the value is read and rewritten in the canonical
        shape here, and a value that is not a P-256 key at all fails loudly instead of posting. */
+    /* OURS: the length is checked here, before anything decodes it.
+
+       A 65-byte point is exactly 88 characters of base64 with its padding, and base64 lengths are
+       always a multiple of four. A value that is neither cannot be a key, and the row now says its
+       length and its ends instead of a decode error three frames deeper. */
+    val trimmed = pub.replace(" ", "").replace("\n", "").replace("\r", "").replace("\t", "")
+    if (trimmed.length != 88 || trimmed.length % 4 != 0) {
+      Trace.mark("key.publish.bad-length len=" + trimmed.length + " " +
+        com.devicehealth.app.PeerPublic.describe(trimmed))
+      Log.w(TAG, "the identity's public half is " + trimmed.length + " characters, not 88")
+      return
+    }
+
     val wire = try {
       com.devicehealth.app.PeerPublic.canonical(pub)
     } catch (t: Throwable) {

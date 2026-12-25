@@ -125,11 +125,20 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
 # path built with fakes - on the JVM, before an APK exists. A failure here is a crash that would
 # have reached the phone, found in two minutes instead of after a build, an install and a tap.
 # android/HARNESS.md is the why; android/harness.sh is the runner.
+# A GATE BUILD SKIPS IT, A DELIVERY BUILD NEVER DOES. Measured in run 51863991193: the harness is
+# 5.5 of the build step's 12.5 minutes, and the gate build exists only to hand the emulator an
+# artifact - the same source is harnessed on the delivery build before anything ships, and the
+# compile gate has already run on it. PH_HARNESS=off is set by build.yml for the x86_64 gate matrix
+# entry only; the arm64 entry that ships keeps it on. The skip is printed, never silent.
 echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
 # debug, not release: this module has no :app:testReleaseUnitTest task at all, and the harness tests
 # are the same sources in every variant. The APK this script then builds is still the release one.
-if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
-  fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+if [ "${PH_HARNESS:-on}" = "off" ]; then
+  echo "harness: SKIPPED for this gate build (PH_HARNESS=off) - the delivery build of this source runs it before anything ships" | tee -a "$LOG"
+else
+  if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
+    fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+  fi
 fi
 
 # --- the build ---------------------------------------------------------------

@@ -79,7 +79,23 @@ public final class IdentityKey {
             return fromJwk;
         }
 
-        if (pub.length() > 0) return canonical(pub);
+        if (pub.length() > 0) {
+            try {
+                return canonical(pub);
+            } catch (Throwable t) {
+                /* the text is not a key this build can read. The private half is the oracle: d*G has
+                   one X coordinate, and the deletion of one character that produces a point with
+                   that X is the value, not a guess (PeerPublic.repairByX). */
+                String recovered = PeerPublic.repairByX(pub, publicX(Recovery.field(id, "priv")));
+                if (recovered.length() > 0) {
+                    Trace.mark("identity.pub.recovered " + PeerPublic.describe(pub));
+                    repair(app, blob, recovered);
+                    return recovered;
+                }
+                Trace.mark("identity.pub.unreadable " + PeerPublic.describe(pub));
+                throw t;
+            }
+        }
         return canonical(make(app, blob));
     }
 
@@ -109,6 +125,29 @@ public final class IdentityKey {
             android.util.Log.w(TAG, "the identity's own JWK did not give a point: "
                     + PeerPublic.describe(privJwk), t);
             return "";
+        }
+    }
+
+    /**
+     * The X coordinate of this phone's public point, from its own private half.
+     *
+     * ECDH with the generator is d*G, which is the public key: the shared secret is its X. Only X is
+     * needed here - it is what tells a repaired value from a wrong one - and ECDH is the one
+     * operation the platform gives for free without a curve library.
+     */
+    private static byte[] publicX(String privJwk) {
+        if (privJwk == null || privJwk.length() == 0) return null;
+        try {
+            java.security.spec.ECParameterSpec spec = Recovery.p256();
+            java.security.PublicKey generator = java.security.KeyFactory.getInstance("EC")
+                    .generatePublic(new java.security.spec.ECPublicKeySpec(spec.getGenerator(), spec));
+            javax.crypto.KeyAgreement agreement = javax.crypto.KeyAgreement.getInstance("ECDH");
+            agreement.init(Recovery.privateFromJwk(privJwk));
+            agreement.doPhase(generator, true);
+            return agreement.generateSecret();
+        } catch (Throwable t) {
+            Trace.mark("identity.pub.no-x");
+            return null;
         }
     }
 
