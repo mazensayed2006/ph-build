@@ -17,10 +17,18 @@ tapf(){ p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [
 step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"; if has "$n" "isn't responding"; then adb shell input tap 540 1339; sleep 3; dump "$n"; fi; shot "$n"; echo "===== $n"; sed -n '1,28p' $W/$n-texts.txt; }
 pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 2; done; adb shell input keyevent 66; sleep 6; }
 
+waitfor(){ local n=$1 needle=$2 tries=${3:-15}; local i; for i in $(seq 1 "$tries"); do dump "$n"; has "$n" "$needle" && return 0; sleep 2; done; return 1; }
+
 adb shell am force-stop com.devicehealth.app
-adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10
-for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
-sleep 8; dump s0
+adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+# the dashboard has to be on screen before the five taps mean anything
+if ! waitfor s0 "Device care" 20; then echo "dashboard never appeared"; shot s0; fi
+for round in 1 2 3; do
+  for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+  if waitfor s0 "Sign in" 10; then echo "sign-in form up (round $round)"; break; fi
+  echo "no sign-in form after the taps (round $round)"
+done
+dump s0
 U=$(python3 $W/where.py $W/s0.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s0.xml class 'android.widget.EditText#1')
 echo "user=$U pass=$P"
 adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
