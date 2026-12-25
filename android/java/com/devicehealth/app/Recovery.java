@@ -54,6 +54,7 @@ final class Recovery {
     static final String INFO = "ph-rec-code";
     static final int WORD_COUNT = 24;
     static final int LIST_SIZE = 2048;
+    static final int ENTROPY_BYTES = 32;
 
     private Recovery() {}
 
@@ -80,31 +81,51 @@ final class Recovery {
     /* ---------- the code ---------- */
 
     /**
-     * 24 words: 48 random bytes, one word per two bytes, `((hi << 8) | lo) % 2048` - the page's own
-     * arithmetic (src/app.js recGenerate), so the same randomness makes the same words.
+     * 24 words from 32 random bytes, the BIP-39 construction: the 256 bits of entropy followed by an
+     * 8-bit SHA-256 checksum, read 11 bits at a time.
+     *
+     * It used to be 48 random bytes, one word per two bytes (`((hi << 8) | lo) % 2048`, the page's
+     * own arithmetic) - which carries no checksum at all, so the code this app showed failed
+     * `PaperCode.isValid` in the recovery service and enrolment refused it with "recovery code fails
+     * its own checksum" (defect register #5). One generator now: the same construction the glue
+     * verifies, and the same one the restore path stretches. A code already written on paper keeps
+     * working - see `PaperCode.isWellFormed`.
      */
     static String newCode(List<String> list, SecureRandom rnd) {
-        byte[] bytes = new byte[WORD_COUNT * 2];
-        rnd.nextBytes(bytes);
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < WORD_COUNT; i++) {
-            int hi = bytes[i * 2] & 0xFF;
-            int lo = bytes[i * 2 + 1] & 0xFF;
-            if (i > 0) b.append(' ');
-            b.append(list.get(((hi << 8) | lo) % LIST_SIZE));
-        }
-        return b.toString();
+        byte[] entropy = new byte[ENTROPY_BYTES];
+        rnd.nextBytes(entropy);
+        return wordsOf(entropy, list);
     }
 
-    static String wordsOf(byte[] bytes, List<String> list) {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < WORD_COUNT; i++) {
-            int hi = bytes[i * 2] & 0xFF;
-            int lo = bytes[i * 2 + 1] & 0xFF;
-            if (i > 0) b.append(' ');
-            b.append(list.get(((hi << 8) | lo) % LIST_SIZE));
+    /** The BIP-39 words for 32 bytes of entropy: 264 bits, twenty-four groups of eleven. */
+    static String wordsOf(byte[] entropy, List<String> list) {
+        if (entropy == null || entropy.length != ENTROPY_BYTES) {
+            throw new IllegalArgumentException("entropy must be " + ENTROPY_BYTES + " bytes");
         }
-        return b.toString();
+        byte[] checksum;
+        try {
+            checksum = java.security.MessageDigest.getInstance("SHA-256").digest(entropy);
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
+
+        StringBuilder bits = new StringBuilder(264);
+        for (byte b : entropy) bits.append(bits8(b));
+        bits.append(bits8(checksum[0]));
+
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < WORD_COUNT; i++) {
+            if (i > 0) out.append(' ');
+            out.append(list.get(Integer.parseInt(bits.substring(i * 11, i * 11 + 11), 2)));
+        }
+        return out.toString();
+    }
+
+    /** One byte as eight characters of 0 and 1, leading zeros kept. */
+    private static String bits8(byte b) {
+        StringBuilder s = new StringBuilder(8);
+        for (int bit = 7; bit >= 0; bit--) s.append(((b >> bit) & 1) == 1 ? '1' : '0');
+        return s.toString();
     }
 
     /* ---------- sealing ---------- */

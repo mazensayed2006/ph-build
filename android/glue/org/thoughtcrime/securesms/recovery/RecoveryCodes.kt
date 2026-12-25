@@ -46,6 +46,20 @@ object PaperCode {
   fun normalize(input: String): String =
     input.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
 
+  /**
+   * Twenty-four words, all of them in the list - the checksum not included.
+   *
+   * This is what the restore path accepts, and the difference matters: a code generated before the
+   * BIP-39 generator landed (register #5) has no checksum, and a person who wrote that code on paper
+   * must still be able to get in. The checksum cannot tell such a code from a mistyped one, so the
+   * real check is whether the envelope opens - and a mistyped word fails there, with a sentence that
+   * says so.
+   */
+  fun isWellFormed(code: String): Boolean {
+    val words = normalize(code).split(" ")
+    return words.size == WORDS && words.none { it !in RecoveryWords.WORDS }
+  }
+
   fun isValid(code: String): Boolean {
     val words = normalize(code).split(" ")
     if (words.size != WORDS) return false
