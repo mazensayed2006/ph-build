@@ -64,6 +64,17 @@ object MediaSendBridge {
                                 Toast.makeText(app, reasonText(app, state.reason), Toast.LENGTH_LONG).show()
                             }
                         }
+                        if (state.state == UploadState.State.DONE) {
+                            /* OURS: a picture, a clip and a voice note have no local row of their
+                               own - unlike a typed message, which `TextSendBridge` puts in the outbox
+                               before it sends - so the bubble can only appear once the sync has read
+                               the row back, and the row is only complete after the attach. Waiting
+                               for the next poll leaves the person looking at nothing for up to five
+                               seconds after a file that already went; this asks once, now, on the
+                               thread that just finished the upload. */
+                            Trace.mark("media.send.sync")
+                            com.devicehealth.app.chat.ChatSync.syncNow(app)
+                        }
                     }
                 }
             } catch (t: Throwable) {
