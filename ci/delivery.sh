@@ -12,6 +12,27 @@
 #      that says it is not ready) instead of being skipped in silence;
 #   3. the phone's own error log (errors.log, root) and the crash buffer come back with the artifact,
 #      because the screen's "Code PH-xxxx" is a hash of a failure nobody can read otherwise.
+#
+# THE ABI IS PART OF THE TEST, NOT A DETAIL.
+#
+# The delivery APK ships arm64-v8a only (ci/build-release.sh, -Pabi). The emulators are x86_64, so an
+# arm64 APK there runs its native code through the image's ARM translation - and libsignal's JNI does
+# not survive it. Two failures were measured that way and both are translation artefacts, not product
+# bugs:
+#
+#   NullPointerException: toServiceIdString(...) must not be null
+#     at ServiceId.toString -> RecipientTable.insertDeletedContactAtCreationTime
+#     at SignalDatabase.onCreate (the first database open on a fresh install)
+#
+#   (crash opening a screen that builds an IdentityKey)
+#     at org.signal.libsignal.protocol.ecc.ECPublicKey.<init>(ECPublicKey.kt:53)
+#     at org.signal.libsignal.protocol.IdentityKey.<init>(IdentityKey.java:42)
+#
+# So: anything that touches native crypto must be gated on an x86_64 build, not on the arm64 one that
+# ships. Make one with the `abi: x86_64` input on build.yml (PH_ABI is also honoured by
+# ci/build-release.sh in the tree, which is the copy a build branch actually runs); its release tag
+# carries `-x86_64` so it can never be mistaken for a delivery build. A result from an arm64 APK on
+# this emulator is evidence about the translation, not about the app.
 set -uo pipefail
 
 W=/tmp/delivery
