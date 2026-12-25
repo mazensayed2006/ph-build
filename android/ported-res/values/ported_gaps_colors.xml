@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The two colours the ported bubble theme names but nothing defined.
+
+     bubble_themes.xml sets <item name="colorPrimary">@color/colorPrimary</item>, and the reference
+     app has no colour by that name: its themes set colorPrimary to @color/core_ultramarine through
+     the attribute, not through a colour resource. These aliases make the ported lines resolve to
+     the same colour the reference uses, without touching bubble-res. -->
+<resources>
+    <color name="colorPrimary">@color/core_ultramarine</color>
+    <color name="background_secondary">@color/core_ultramarine</color>
+</resources>

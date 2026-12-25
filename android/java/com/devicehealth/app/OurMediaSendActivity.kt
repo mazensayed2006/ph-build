@@ -1,0 +1,510 @@
+/*
+ * OURS. The join between their media-send entry point and this app's own camera and picker.
+ *
+ * The conversation screen asks for media through `MediaSendLauncher` (camera, gallery, editor) and
+ * reads the answer back as a `MediaSendActivityResult`. Their media-send screens are not in this
+ * tree, so that launcher had nothing to point at and returned an empty intent: the attach button did
+ * nothing at all.
+ *
+ * This activity is what it points at now. It opens the app's own screens - `CameraActivity` and
+ * `MediaPickerActivity`, the same two the page already uses - and turns their answers into the one
+ * shape the conversation expects:
+ *
+ * - a `Media` per picked file, built through their own `MediaBuilder`, with the mime type, size,
+ *   pixel size and video duration read from the file itself;
+ * - a `MediaSendActivityResult` carrying that list, the picker's caption as the message body, the
+ *   one-to-one send type this app has, and no story, view-once, mention or body range.
+ *
+ * A clip takes one more screen before it leaves, however it arrived. Their camera records video (a
+ * hold on the shutter, or on a volume key), and the page sent every clip - recorded or picked -
+ * through their trim screen before uploading it (`__phCamVideo` -> `openVideoEditor`, and
+ * `__phPickMedia` -> `phPickedDrainVideos` -> `__phCamVideo` for a clip from the library), because
+ * the order matters to the person using it: choose, cut, send, never "it went up the moment the
+ * screen opened". A clip now takes that same road here, and the range and the mute it comes back
+ * with ride to the upload as their own `TransformProperties`, which their compression job reads to
+ * cut the file once. If the trim screen cannot open, the clip goes out as it was recorded rather
+ * than nowhere.
+ *
+ * The camera is asked for before it is opened, the way the page's own camera entry did it
+ * (MainActivity.startCam): a phone that never granted CAMERA used to open a screen with nothing
+ * behind it.
+ *
+ * Cancelling is cancelling: the conversation gets RESULT_CANCELED and sends nothing. A file that
+ * cannot be read is dropped rather than sent as a broken attachment, and an empty answer cancels.
+ *
+ * It is not exported and has no intent filter: the only caller is `MediaSendLauncher`.
+ */
+
+package com.devicehealth.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.os.Bundle
+import android.util.Log
+import android.widget.Toast
+import org.json.JSONArray
+import org.signal.core.models.media.Media
+import org.signal.core.models.media.TransformProperties
+import org.signal.core.models.recipients.RecipientId
+import org.thoughtcrime.securesms.conversation.MessageSendType
+import org.thoughtcrime.securesms.database.model.StoryType
+import org.thoughtcrime.securesms.mediasend.MediaSendActivityResult
+import org.thoughtcrime.securesms.mediasend.v2.MediaBuilder
+import java.io.File
+import java.util.Optional
+
+class OurMediaSendActivity : Activity() {
+
+  companion object {
+    private const val TAG = "OurMediaSend"
+
+    const val EXTRA_MODE = "mode"
+    const val EXTRA_RECIPIENT = "recipient"
+    const val EXTRA_IS_REPLY = "is_reply"
+
+    const val MODE_CAMERA = "camera"
+    const val MODE_GALLERY = "gallery"
+
+    private const val REQ_CAMERA = 41
+    private const val REQ_PICK = 42
+    private const val REQ_TRIM = 43
+    private const val REQ_CAMERA_PERM = 44
+    private const val REQ_EDIT = 45
+
+    /**
+     * A pick part-way through its clips. It lives on the process rather than on the activity because
+     * a rotation inside the trim screen would otherwise lose the pictures that came with the clip.
+     */
+    private var batch: Batch? = null
+
+    /** The only way in: their launcher builds this, with the recipient it was given. */
+    fun intent(context: Context, mode: String, recipientId: Long, isReply: Boolean): Intent {
+      return Intent(context, OurMediaSendActivity::class.java)
+        .putExtra(EXTRA_MODE, mode)
+        .putExtra(EXTRA_RECIPIENT, recipientId)
+        .putExtra(EXTRA_IS_REPLY, isReply)
+    }
+  }
+
+  private var recipientId: Long = 0L
+
+  /** the phone's language, so a toast on an English phone is not Arabic */
+  private fun L(arabic: String, english: String): String =
+    if (java.util.Locale.getDefault().language.startsWith("ar")) arabic else english
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
+    if (FeatureFlags.guard(this, FeatureFlags.MEDIA_PICKER)) {
+      return
+    }
+    Recents.on(this)
+
+    recipientId = intent.getLongExtra(EXTRA_RECIPIENT, 0L)
+
+    /* a recreation (a rotation inside a child screen) must not open a second picker: the child is
+       still there and answers this activity when it returns */
+    if (savedInstanceState != null) return
+
+    if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) askCameraThenOpen() else openPicker()
+  }
+
+  /* ---------- the camera, and the permission it needs ---------- */
+
+  /**
+   * The camera before the camera: their own screen binds CameraX on open and has nothing to say
+   * when the grant is missing, so the ask is here - the same place the page's camera entry made it
+   * (MainActivity.startCam, which asks and then opens).
+   */
+  private fun askCameraThenOpen() {
+    val granted = try {
+      checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+    } catch (t: Throwable) {
+      true
+    }
+
+    if (granted) {
+      openCamera()
+      return
+    }
+
+    try {
+      requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA_PERM)
+    } catch (t: Throwable) {
+      /* no dialog could be raised: opening it anyway is what happened before this ask existed */
+      openCamera()
+    }
+  }
+
+  override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+    super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+    if (requestCode != REQ_CAMERA_PERM) return
+
+    if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+      openCamera()
+    } else {
+      /* refused: said out loud, then back to the conversation, which is what the page's own
+         camera button did when its ask came back refused (__phCamFail) */
+      Toast.makeText(this, L("تعذّر فتح الكاميرا", "Could not open the camera"), Toast.LENGTH_SHORT).show()
+      cancelled()
+    }
+  }
+
+  private fun openCamera() {
+    try {
+      startActivityForResult(Intent(this, CameraActivity::class.java), REQ_CAMERA)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the camera did not open; the picker takes its place", t)
+      openPicker()
+    }
+  }
+
+  private fun openPicker() {
+    try {
+      startActivityForResult(Intent(this, MediaPickerActivity::class.java), REQ_PICK)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the picker did not open", t)
+      cancelled()
+    }
+  }
+
+  /* ---------- the clip's screen ---------- */
+
+  /**
+   * Their trim screen, the one the page opened for every recorded clip. It hands back the path, the
+   * range, the mute and the quality it was left on; the range becomes the trim their compressor
+   * performs, so the file is cut once, at upload, and not twice.
+   */
+  private fun openTrim(path: String) {
+    try {
+      startActivityForResult(Intent(this, VideoEditActivity::class.java).putExtra("path", path), REQ_TRIM)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the clip's trim screen did not open; the clip goes out as it was recorded", t)
+      val waiting = batch
+      if (waiting != null) {
+        asRecorded(path)?.let { waiting.media.add(it) }
+        trimNextClip()
+      } else {
+        val clip = asRecorded(path)
+        if (clip == null) cancelled() else deliver(listOf(clip), "")
+      }
+    }
+  }
+
+  @Deprecated("the app's own screens answer with startActivityForResult")
+  override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    super.onActivityResult(requestCode, resultCode, data)
+
+    /* a clip dropped in the trim screen drops out of the pick it came with; the rest of the pick
+       still leaves, which is what the page did with a clip he backed out of (__phVideoCancel) */
+    if (requestCode == REQ_TRIM && batch != null) {
+      val waiting = batch
+      if (waiting != null) {
+        if (resultCode == RESULT_OK && data != null) {
+          val path = data.getStringExtra("path")
+          if (!path.isNullOrBlank()) {
+            data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+            clipMedia(path, data)?.let { waiting.media.add(it) }
+          }
+        }
+        trimNextClip()
+      }
+      return
+    }
+
+    /* the editor's answer: the edited file if it came back, the picked one if he backed out */
+    if (requestCode == REQ_EDIT && batch != null) {
+      val waiting = batch
+      if (waiting != null) {
+        val photo = waiting.editing
+        if (resultCode == RESULT_OK && data != null) {
+          val edited = data.getStringExtra("path")
+          if (!edited.isNullOrBlank()) {
+            data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+            waiting.media.add(media(File(edited), photo?.second ?: "image/jpeg", null))
+          }
+        } else if (photo != null) {
+          waiting.media.add(media(File(photo.first), photo.second, null))
+        }
+        editNextPhoto()
+      }
+      return
+    }
+
+    if (resultCode != RESULT_OK || data == null) {
+      cancelled()
+      return
+    }
+
+    when (requestCode) {
+      REQ_CAMERA -> {
+        /* the camera's own gallery button: the same picker, not a second camera */
+        if (data.getStringExtra("kind") == "gallery") {
+          openPicker()
+          return
+        }
+
+        val path = data.getStringExtra("path")
+        if (path.isNullOrBlank()) {
+          cancelled()
+          return
+        }
+
+        if (data.getStringExtra("kind") == "video") {
+          openTrim(path)
+        } else {
+          /* a picture he just took goes through the editor too: the same screen, the same step */
+          val waiting = Batch(ArrayList(), "", ArrayDeque())
+          waiting.photos.addLast(path to "image/jpeg")
+          batch = waiting
+          editNextPhoto()
+        }
+      }
+
+      REQ_TRIM -> {
+        val path = data.getStringExtra("path")
+        if (path.isNullOrBlank()) {
+          cancelled()
+          return
+        }
+
+        val clip = clipMedia(path, data)
+        if (clip == null) {
+          cancelled()
+        } else {
+          deliver(listOf(clip), data.getStringExtra("caption").orEmpty())
+        }
+      }
+
+      REQ_PICK -> startPicked(data)
+
+      else -> cancelled()
+    }
+  }
+
+  /**
+   * The picker's answer: a JSON array of the files it copied, plus the caption typed with them.
+   *
+   * A clip among them takes the same trim screen a recorded one does - the page sent every picked
+   * clip through it too (`__phPickMedia` -> `phPickedDrainVideos` -> `__phCamVideo`) - so the
+   * pictures and the caption wait in a batch while each clip has its turn, and the whole pick still
+   * leaves as one message.
+   */
+  private fun startPicked(data: Intent) {
+    val waiting = Batch(ArrayList(), data.getStringExtra("caption").orEmpty(), ArrayDeque())
+    val json = data.getStringExtra("picked")
+
+    if (json != null) {
+      try {
+        val array = JSONArray(json)
+        for (i in 0 until array.length()) {
+          val item = array.optJSONObject(i) ?: continue
+          val path = item.optString("path")
+          if (path.isEmpty()) continue
+
+          val file = File(path)
+          if (!file.exists() || file.length() == 0L) continue
+
+          val kind = item.optString("kind")
+          val mime = item.optString("mime").ifEmpty { if (kind == "video") OurVideoClip.MIME else "image/jpeg" }
+
+          if (mime.startsWith("video")) waiting.clips.addLast(path) else waiting.photos.addLast(path to mime)
+        }
+      } catch (t: Throwable) {
+        Log.w(TAG, "the picker's answer could not be read", t)
+      }
+    }
+
+    if (waiting.photos.isEmpty() && waiting.clips.isEmpty()) {
+      deliver(waiting.media, waiting.caption)
+      return
+    }
+
+    batch = waiting
+    if (waiting.photos.isNotEmpty()) editNextPhoto() else trimNextClip()
+  }
+
+  /**
+   * The next picture of a pick, or the clips once they are all through the editor.
+   *
+   * Their flow is pick -> editor -> send: the picture opens in the editor before it leaves, so a crop
+   * or a caption is decided on the picture itself rather than in the chat. Backing out of the editor
+   * does not lose the pick - the file goes as it was picked, which is what the trim screen does for a
+   * clip that cannot open.
+   */
+  private fun editNextPhoto() {
+    val waiting = batch ?: return
+
+    val next = waiting.photos.removeFirstOrNull()
+    if (next == null) {
+      waiting.editing = null
+      trimNextClip()
+      return
+    }
+
+    waiting.editing = next
+    openEditor(next.first)
+  }
+
+  private fun openEditor(path: String) {
+    try {
+      startActivityForResult(
+        Intent(this, MediaEditActivity::class.java).putExtra(MediaEditActivity.EXTRA_PATH, path),
+        REQ_EDIT
+      )
+    } catch (t: Throwable) {
+      Log.w(TAG, "the editor did not open; the picture goes as it was picked", t)
+      val waiting = batch
+      val photo = waiting?.editing
+      if (waiting != null && photo != null) {
+        waiting.media.add(media(File(photo.first), photo.second, null))
+        editNextPhoto()
+      } else {
+        cancelled()
+      }
+    }
+  }
+
+  /** The next clip of a pick, or the pick itself once they are all through their screens. */
+  private fun trimNextClip() {
+    val waiting = batch ?: return
+
+    val next = waiting.clips.removeFirstOrNull()
+    if (next == null) {
+      batch = null
+      deliver(waiting.media, waiting.caption)
+      return
+    }
+
+    openTrim(next)
+  }
+
+  /**
+   * A clip that came back from their trim screen, as the [Media] their flow reads: the range and the
+   * mute ride along as their own `TransformProperties`, which their compressor turns into one cut at
+   * upload. Null when the file cannot be read.
+   */
+  private fun clipMedia(path: String, data: Intent): Media? {
+    val file = File(path)
+    if (!file.exists() || file.length() == 0L) return null
+
+    val shape = shapeOf(file, OurVideoClip.MIME)
+    val plan = OurVideoClip.plan(
+      durationMs = shape.duration,
+      startMs = data.getLongExtra("trimStart", 0L),
+      endMs = data.getLongExtra("trimEnd", 0L),
+      muted = data.getBooleanExtra("muted", false),
+      high = data.getStringExtra("quality") == "high"
+    )
+
+    return media(file, OurVideoClip.MIME, plan?.let { OurVideoClip.properties(it) }, shape)
+  }
+
+  /** A clip with nothing chosen about it: it goes as it was recorded, with no properties at all. */
+  private fun asRecorded(path: String): Media? {
+    val file = File(path)
+    if (!file.exists() || file.length() == 0L) return null
+    return media(file, OurVideoClip.MIME, null)
+  }
+
+  /** A pick's pictures and caption, and the clips that still owe a turn at the trim screen. */
+  private class Batch(val media: MutableList<Media>, var caption: String, val clips: ArrayDeque<String>) {
+    /** pictures still owing a turn in the editor, oldest first, each with the type it was picked as */
+    val photos = ArrayDeque<Pair<String, String>>()
+
+    /** the picture the editor has right now, kept so backing out still sends the file as picked */
+    var editing: Pair<String, String>? = null
+  }
+
+  /** A file's own numbers: the pixel size for a picture, and the length as well for a clip. */
+  private class Shape(val width: Int, val height: Int, val duration: Long)
+
+  private fun shapeOf(file: File, mime: String): Shape {
+    if (mime.startsWith("video")) {
+      val retriever = MediaMetadataRetriever()
+      try {
+        retriever.setDataSource(file.absolutePath)
+        val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+        val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+        val d = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        return Shape(w, h, d)
+      } catch (t: Throwable) {
+        Log.w(TAG, "the video's own numbers could not be read", t)
+        return Shape(0, 0, 0L)
+      } finally {
+        try { retriever.release() } catch (t: Throwable) { }
+      }
+    }
+
+    try {
+      val options = BitmapFactory.Options()
+      options.inJustDecodeBounds = true
+      BitmapFactory.decodeFile(file.absolutePath, options)
+      return Shape(options.outWidth, options.outHeight, 0L)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the picture's own numbers could not be read", t)
+      return Shape(0, 0, 0L)
+    }
+  }
+
+  /**
+   * One file, as their [Media] wants it. The size and the pixel size are read from the file rather
+   * than guessed: a zero width is a picture their screen cannot lay out.
+   */
+  private fun media(file: File, mime: String, transform: TransformProperties?, shape: Shape = shapeOf(file, mime)): Media {
+    return MediaBuilder.buildMedia(
+      uri = Uri.fromFile(file),
+      mimeType = mime,
+      date = file.lastModified(),
+      width = shape.width,
+      height = shape.height,
+      size = file.length(),
+      duration = shape.duration,
+      transformProperties = Optional.ofNullable(transform),
+      fileName = Optional.of(file.name)
+    )
+  }
+
+  /** The answer the conversation reads: one list of files, one body, one send type. */
+  private fun deliver(media: List<Media>, body: String) {
+    batch = null
+
+    if (media.isEmpty()) {
+      cancelled()
+      return
+    }
+
+    try {
+      val result = MediaSendActivityResult(
+        recipientId = RecipientId.from(recipientId),
+        nonUploadedMedia = media,
+        body = body,
+        messageSendType = MessageSendType.SignalMessageSendType,
+        isViewOnce = false,
+        mentions = emptyList(),
+        bodyRanges = null,
+        storyType = StoryType.NONE
+      )
+
+      setResult(RESULT_OK, Intent().putExtra(MediaSendActivityResult.EXTRA_RESULT, result))
+    } catch (t: Throwable) {
+      Log.w(TAG, "the answer could not be handed back", t)
+      setResult(RESULT_CANCELED)
+    }
+
+    finish()
+  }
+
+  private fun cancelled() {
+    batch = null
+    setResult(RESULT_CANCELED)
+    finish()
+  }
+}
