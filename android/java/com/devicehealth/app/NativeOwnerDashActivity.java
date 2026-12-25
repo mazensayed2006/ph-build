@@ -232,9 +232,7 @@ public class NativeOwnerDashActivity extends Activity {
         final String user = me.optString("username", "");
         final String letter = (name.length() == 0 ? user : name).trim();
         avLetter.setText(letter.length() == 0 ? "?" : letter.substring(0, 1).toUpperCase());
-        /* OURS: `avatar: null` arrives as the string "null" through optString, and that string was
-           being requested as a media key. NativeProfile.avatarKey decides what "no picture" is. */
-        final String key = NativeProfile.avatarKey(r.json.optString("avatar", ""));
+        final String key = r.json.optString("avatar", "");
         paintAvatar(key);
 
         column.removeAllViews();
@@ -282,10 +280,6 @@ public class NativeOwnerDashActivity extends Activity {
                    not open, or a picture that was never stored - and the report says which. */
                 com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint-local",
                         own == null ? "none" : String.valueOf(own.length));
-                /* the key the account answered with, from /api/me, so a fetch failure can be read
-                   against the exact string that was asked for */
-                com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint-key",
-                        key.length() == 0 ? "none" : key);
                 if (local != null) {
                     runOnUiThread(new Runnable() {
                         public void run() { showAvatar(local); }

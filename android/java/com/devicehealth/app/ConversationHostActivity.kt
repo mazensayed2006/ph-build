@@ -1208,7 +1208,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     })
 
     page.addView(TextView(this).apply {
-      setText(getString(R.string.native_chat_not_ready_body, step))
+      /* OURS: the setup failure is the one a new install sees first, and "(setup)" read like a
+         crash. It says what is happening in plain words instead; the other steps keep the sentence
+         that names them, because there the step is the useful part. */
+      setText(
+        if (step.startsWith("setup")) getString(R.string.native_chat_not_ready_setup)
+        else getString(R.string.native_chat_not_ready_body, step)
+      )
       textSize = 16f
       setTextColor(textColor)
       gravity = Gravity.CENTER

@@ -116,8 +116,6 @@ final class NativeDashSections {
     private boolean hasPin;
     /* one sign-out at a time: the call goes out once, whatever the button does */
     private boolean signingOut;
-    /* one call at a time for the other-devices row, the same as the sign-out row */
-    private boolean signingOutOthers;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
                                LinearLayout column, Runnable reload) {
@@ -298,16 +296,6 @@ final class NativeDashSections {
                         setFreeze(button, on);
                     }
                 }), gap(10));
-
-        /* OURS: every other device out of the account, this one left in.
-           Sessions live 180 days, so a phone that was signed in once stays signed in for half a
-           year and nothing on this screen could end it. The worker raises the account's revoke line
-           and answers a new token for this phone; the other devices are refused on their next
-           request instead of sitting there looking signed in. */
-        column.addView(actionRow(R.drawable.symbol_lock_24, R.string.native_dash_sign_out_others, false,
-                new View.OnClickListener() {
-                    public void onClick(View v) { askSignOutOthers(); }
-                }, 0), gap(10));
 
         /* The profile screen's last row, moved here with everything else it had: the way out of the
            account on this phone. Red like the row it was, in the same section, and it asks first -
@@ -1510,7 +1498,9 @@ final class NativeDashSections {
         Passkeys.list(host, token, new PasskeyListCallback() {
             @Override public void onList(List<PasskeyCredential> credentials, PasskeyFailure failure, String detail) {
                 if (credentials == null) {
-                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                    /* the whole sentence, not the two lines a toast fits: a provider's refusal is
+                       the only account of itself there is, and it was being cut off */
+                    PasskeyText.show(host, failure, detail);
                     return;
                 }
                 if (credentials.isEmpty()) {
@@ -1554,7 +1544,7 @@ final class NativeDashSections {
                         Passkeys.remove(host, token, credential.getId(), new PasskeyRemoveCallback() {
                             @Override public void onRemoved(boolean ok, int remaining, PasskeyFailure failure, String detail) {
                                 if (!ok) {
-                                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                                    PasskeyText.show(host, failure, detail);
                                     return;
                                 }
                                 Toast.makeText(host, host.getString(R.string.passkey_manage_removed), Toast.LENGTH_LONG).show();
@@ -1582,7 +1572,7 @@ final class NativeDashSections {
                     return;
                 }
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                Toast.makeText(host, PasskeyText.message(host, outcome), Toast.LENGTH_LONG).show();
+                PasskeyText.show(host, outcome.getFailure(), outcome.getDetail());
             }
         });
     }
@@ -1672,60 +1662,6 @@ final class NativeDashSections {
 
     /* the profile screen's logoutBtn, in one dialog: the call first, then the phone's own sign-out,
        and a call that failed is not a reason to stay signed in on this phone */
-    /* ---------- the other devices ---------- */
-
-    /* Asks first: the other phones have to sign in again, and this one does not. */
-    private void askSignOutOthers() {
-        new AlertDialog.Builder(host)
-                .setTitle(R.string.native_dash_sign_out_others)
-                .setMessage(R.string.native_dash_sign_out_others_ask)
-                .setPositiveButton(R.string.native_dash_sign_out_others_yes, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface d, int w) { signOutOthers(); }
-                })
-                .setNegativeButton(R.string.native_dash_cancel, null)
-                .show();
-    }
-
-    /* One call, one new token. The worker answers a token that was minted after the moment it ended
-       everything else, so this phone stays signed in - and the phone has to keep it, or the next
-       request from here would be the one refused. It goes where every other reader already looks
-       for the session: 'ph_t' (WebSession) and the watch service's 'ph' / token copy. */
-    private void signOutOthers() {
-        if (signingOutOthers) return;
-        signingOutOthers = true;
-        final String tok = NativeProfile.token(host);
-        if (tok == null || tok.length() == 0) {
-            signingOutOthers = false;
-            toast(R.string.native_dash_sign_out_others_failed);
-            return;
-        }
-        new Thread(new Runnable() {
-            public void run() {
-                final NativeProfile.Result r = NativeProfile.revokeOthers(tok);
-                host.runOnUiThread(new Runnable() {
-                    public void run() {
-                        signingOutOthers = false;
-                        if (r.kind != NativeProfile.OK) {
-                            toast(R.string.native_dash_sign_out_others_failed);
-                            return;
-                        }
-                        String fresh = r.json == null ? "" : r.json.optString("token", "");
-                        if (fresh.length() > 0) {
-                            WebSession.write(host, "ph_t", fresh);
-                            try {
-                                host.getSharedPreferences("ph", Context.MODE_PRIVATE)
-                                        .edit().putString("token", fresh).apply();
-                            } catch (Throwable t) {}
-                        }
-                        int ended = r.json == null ? 0 : r.json.optInt("signedOut", 0);
-                        toast(ended > 0 ? R.string.native_dash_sign_out_others_done
-                                        : R.string.native_dash_sign_out_others_none);
-                    }
-                });
-            }
-        }).start();
-    }
-
     private void askSignOut() {
         new AlertDialog.Builder(host)
                 .setTitle(R.string.native_dash_signout_title)
@@ -1963,12 +1899,168 @@ final class NativeDashSections {
        answers, not this phone. A phone with no PIN set has nothing to ask for and goes straight in.
        The page remembers a good answer for the life of the page; this asks every time the sheet
        opens, which is the stricter half of the same rule. */
+    /* THE WORDS AND THE PIN IN ONE PLACE.
+     *
+     * The PIN used to be a dialog of its own in front of the sheet, and on a device it came up with
+     * nothing to type into: CONFIRM closed it and the words never appeared. The 24 words are the
+     * only way back into the account, and the row that shows them sat behind a dialog nobody could
+     * fill (his report, on the emulator).
+     *
+     * So the PIN is a field inside the sheet it unlocks, built here with a height of its own rather
+     * than left to the dialog to measure, focused with the keyboard up when the sheet opens, and the
+     * words behind it are hidden rather than absent. One view tree, one dialog, no second window
+     * that can come up empty.
+     */
     private void showWords() {
-        if (PinStore.has(host) || hasPin) {
-            askForPin();
-            return;
+        final boolean needPin = PinStore.has(host) || hasPin;
+
+        final LinearLayout holder = new LinearLayout(host);
+        holder.setOrientation(LinearLayout.VERTICAL);
+
+        /* Share and print, in the sheet's own body: the same words, the same lock. The body is
+           rebuilt when the code arrives, so the two buttons live in a wrapper beside it rather than
+           in it, and they start disabled exactly like Copy. */
+        final Button shareBtn = new Button(host);
+        shareBtn.setText(R.string.native_dash_recovery_share);
+        final Button printBtn = new Button(host);
+        printBtn.setText(R.string.native_dash_recovery_print);
+        final LinearLayout extras = new LinearLayout(host);
+        extras.setOrientation(LinearLayout.HORIZONTAL);
+        extras.addView(shareBtn);
+        extras.addView(printBtn);
+        /* whether the words are backed up is part of the answer, not a footnote: the sheet says
+           which of the two it is every time it opens, and retries the backup while it says so */
+        final TextView status = note(R.string.native_dash_recovery_not_backed_up);
+        status.setVisibility(View.GONE);
+
+        final LinearLayout wrap = new LinearLayout(host);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+
+        /* the words on paper: the sheet copies what it is showing and nothing else, so the button
+           is dead until there are words on it - the page's own recCopy does the same, and it is
+           how the printed copy he asked for gets made */
+        final String[] shown = new String[]{null};
+        final AlertDialog[] dlg = new AlertDialog[1];
+        /* the field the sheet focuses when it opens; null when the account has no PIN */
+        final EditText[] pinRef = new EditText[1];
+
+        if (needPin) {
+            LinearLayout pinCard = new LinearLayout(host);
+            pinCard.setOrientation(LinearLayout.VERTICAL);
+            TextView label = new TextView(host);
+            label.setText(R.string.native_dash_recovery_pin_label);
+            label.setTextSize(13);
+            label.setTextColor(c.sub);
+            pinCard.addView(label);
+
+            final EditText pinField = new EditText(host);
+            pinRef[0] = pinField;
+            pinField.setSingleLine(true);
+            pinField.setTextSize(18);
+            pinField.setTextColor(c.text);
+            pinField.setBackground(round(c.field, dp(12), dp(1), c.border));
+            pinField.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
+            pinField.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            /* a height of its own, not the dialog's idea of one */
+            LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            fieldLp.topMargin = dp(6);
+            pinCard.addView(pinField, fieldLp);
+
+            final TextView pinError = new TextView(host);
+            pinError.setTextSize(13);
+            pinError.setTextColor(c.error);
+            pinError.setPaddingRelative(0, dp(6), 0, 0);
+            pinError.setVisibility(View.GONE);
+            pinCard.addView(pinError);
+
+            final Button confirm = new Button(host);
+            confirm.setAllCaps(false);
+            confirm.setText(R.string.native_dash_recovery_pin_confirm);
+            LinearLayout.LayoutParams confirmLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            confirmLp.topMargin = dp(8);
+            pinCard.addView(confirm, confirmLp);
+            confirm.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    final String pin = PinStore.normPin(pinField.getText().toString());
+                    if (!pin.matches("[0-9]{4,6}")) {
+                        pinError.setText(R.string.native_dash_pin_short);
+                        pinError.setVisibility(View.VISIBLE);
+                        return;
+                    }
+                    confirm.setEnabled(false);
+                    new Thread(new Runnable() {
+                        public void run() {
+                            final NativeProfile.Result r = NativeDash.pinVerify(token, pin);
+                            host.runOnUiThread(new Runnable() {
+                                public void run() {
+                                    confirm.setEnabled(true);
+                                    if (r != null && r.kind == NativeProfile.OK) {
+                                        /* the same sheet, one step on: the PIN card goes, the
+                                           words come out, and the backup check runs */
+                                        pinCard.setVisibility(View.GONE);
+                                        holder.setVisibility(View.VISIBLE);
+                                        extras.setVisibility(View.VISIBLE);
+                                        fillWords(holder, status, shareBtn, printBtn, shown, dlg[0]);
+                                        return;
+                                    }
+                                    pinError.setText(message(r));
+                                    pinError.setVisibility(View.VISIBLE);
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+
+            wrap.addView(pinCard);
+            /* the words are here and hidden, not absent: they appear when the PIN answers */
+            holder.setVisibility(View.GONE);
+            extras.setVisibility(View.GONE);
         }
-        showWordsNow();
+
+        wrap.addView(holder);
+        wrap.addView(status);
+        wrap.addView(extras);
+
+        final AlertDialog d = sheet(R.string.native_dash_recovery_title, wrap,
+                R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
+                });
+        dlg[0] = d;
+        shareBtn.setEnabled(false);
+        printBtn.setEnabled(false);
+        shareBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shareWords(shown[0]); }
+        });
+        printBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { printWords(shown[0]); }
+        });
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                copyEnabled(d, false);
+                if (needPin) {
+                    /* the caret in the field and the keyboard up: the sheet opens ready to be
+                       answered, not with a field nobody notices */
+                    try {
+                        EditText field = pinRef[0];
+                        if (field != null) {
+                            field.requestFocus();
+                            android.view.inputmethod.InputMethodManager im =
+                                    (android.view.inputmethod.InputMethodManager)
+                                            host.getSystemService(Context.INPUT_METHOD_SERVICE);
+                            if (im != null) im.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        }
+                    } catch (Throwable t) {
+                        /* a keyboard that will not come up is not a sheet that cannot be answered */
+                    }
+                    return;
+                }
+                fillWords(holder, status, shareBtn, printBtn, shown, d);
+            }
+        });
+        d.show();
     }
 
     /* ---------- restoring the keys on a new phone ---------- */
@@ -2015,84 +2107,24 @@ final class NativeDashSections {
         });
     }
 
-    private void askForPin() {
-        form(R.string.native_dash_recovery_pin_title, R.string.native_dash_recovery_pin_confirm,
-                new Field[]{new Field(R.string.native_dash_recovery_pin_label, "", true, true)},
-                new Submit() {
-                    public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                        final String pin = PinStore.normPin(in[0].getText().toString());
-                        if (!pin.matches("[0-9]{4,6}")) {
-                            fail(err, host.getString(R.string.native_dash_pin_short));
-                            return;
-                        }
-                        busy(d, true);
-                        new Thread(new Runnable() {
-                            public void run() {
-                                final NativeProfile.Result r = NativeDash.pinVerify(token, pin);
-                                host.runOnUiThread(new Runnable() {
-                                    public void run() {
-                                        busy(d, false);
-                                        if (r != null && r.kind == NativeProfile.OK) {
-                                            d.dismiss();
-                                            showWordsNow();
-                                            return;
-                                        }
-                                        fail(err, message(r));
-                                    }
-                                });
-                            }
-                        }).start();
-                    }
-                });
-    }
-
-    private void showWordsNow() {
+    /**
+     * The words themselves, in the sheet that is already open.
+     *
+     * Called once the sheet is up - straight away when the account has no PIN, and after a good PIN
+     * otherwise - so every view it touches exists. The sheet's Copy, Share and Print are switched on
+     * here and nowhere else: they act on what is on screen, and there is nothing on screen until
+     * this runs.
+     */
+    private void fillWords(final LinearLayout holder, final TextView status, final Button shareBtn,
+                           final Button printBtn, final String[] shown, final AlertDialog d) {
         java.util.List<String> have = Recovery.split(NativeDash.words(host));
-        boolean ready = have.size() == 24 || have.size() == 12;
-        final LinearLayout holder = new LinearLayout(host);
-        holder.setOrientation(LinearLayout.VERTICAL);
+        final boolean ready = have.size() == 24 || have.size() == 12;
+        holder.removeAllViews();
         holder.addView(ready ? gridOf(have) : note(R.string.native_dash_recovery_note));
-
-        /* Share and print, in the sheet's own body: the same words, the same lock. The body is
-           rebuilt when the code arrives, so the two buttons live in a wrapper beside it rather than
-           in it, and they start disabled exactly like Copy. */
-        final Button shareBtn = new Button(host);
-        shareBtn.setText(R.string.native_dash_recovery_share);
-        final Button printBtn = new Button(host);
-        printBtn.setText(R.string.native_dash_recovery_print);
-        LinearLayout extras = new LinearLayout(host);
-        extras.setOrientation(LinearLayout.HORIZONTAL);
-        extras.addView(shareBtn);
-        extras.addView(printBtn);
-        /* whether the words are backed up is part of the answer, not a footnote: the sheet says
-           which of the two it is every time it opens, and retries the backup while it says so */
-        final TextView status = note(R.string.native_dash_recovery_not_backed_up);
-        status.setVisibility(View.GONE);
-        final LinearLayout wrap = new LinearLayout(host);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.addView(holder);
-        wrap.addView(status);
-        wrap.addView(extras);
-        /* the words on paper: the sheet copies what it is showing and nothing else, so the button
-           is dead until there are words on it - the page's own recCopy does the same, and it is
-           how the printed copy he asked for gets made */
-        final String[] shown = new String[]{ready ? joined(have) : null};
-        final AlertDialog d = sheet(R.string.native_dash_recovery_title, wrap,
-                R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
-                });
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface di) { copyEnabled(d, shown[0] != null); }
-        });
-        shareBtn.setEnabled(shown[0] != null);
-        printBtn.setEnabled(shown[0] != null);
-        shareBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { shareWords(shown[0]); }
-        });
-        printBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { printWords(shown[0]); }
-        });
-        d.show();
+        shown[0] = ready ? joined(have) : null;
+        shareBtn.setEnabled(ready);
+        printBtn.setEnabled(ready);
+        copyEnabled(d, ready);
         new Thread(new Runnable() {
             public void run() {
                 RecoverySync.Result r;

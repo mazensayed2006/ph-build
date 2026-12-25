@@ -13,7 +13,6 @@ package org.thoughtcrime.securesms.recovery
 
 import android.content.Context
 import java.security.SecureRandom
-import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
 import org.thoughtcrime.securesms.bridge.chatstore.RecoveryHistoryWiring
 import org.thoughtcrime.securesms.keyvalue.SignalStore
@@ -61,31 +60,9 @@ object RecoveryInstaller {
     val material = RecoveryStoreBridge(context).read()
     val server = server(context, material.e164)
     val envelope = RecoveryInstallFlow.enrollPaper(material, server, paperCode, SecureRandom())
-    // the words also leave the value that proves them on a phone with no session, for a reset
-    enrollVerifier(material, server, paperCode)
     // the chat store keeps appending to the snapshot from here on
     RecoveryHistoryWiring.installFor(context, server, material)
     return envelope
-  }
-
-  /**
-   * OURS: leaves the value that proves the 24 words, so a forgotten password can be replaced from
-   * the signed-out screen.
-   *
-   * A failure here is not a failed enrolment: the envelope is what a restore needs, and this only
-   * opens the reset path. It is sent again on every sign-in (`KeyCarrier.settle`), so a phone that
-   * was offline for the first attempt catches up on the next one.
-   */
-  private fun enrollVerifier(material: RecoveryMaterial, server: RecoveryServer, paperCode: String): Boolean {
-    return try {
-      server.putVerifier(material.e164, material.aci, RecoveryVerifier.of(paperCode))
-      true
-    } catch (t: Throwable) {
-      /* a wrong-length code, or a worker that would not take it: the reset path is what is missing,
-         and the screen says so if it is ever reached */
-      Trace.mark("recovery.verifier-failed")
-      false
-    }
   }
 
   /** Called once, at the end of registration, with the PRF output and the 24 words on screen. */
@@ -93,7 +70,6 @@ object RecoveryInstaller {
     val material = RecoveryStoreBridge(context).read()
     val server = server(context, material.e164)
     RecoveryInstallFlow.enroll(material, server, passkeyPrf, paperCode, SecureRandom())
-    enrollVerifier(material, server, paperCode)
     // the chat store keeps appending to the snapshot from here on
     RecoveryHistoryWiring.installFor(context, server, material)
     return material

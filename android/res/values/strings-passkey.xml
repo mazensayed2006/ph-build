@@ -30,5 +30,10 @@
   <string name="passkey_manage_remove">Remove</string>
   <string name="passkey_manage_remove_confirm">Remove this passkey? You will sign in another way until you set up a new one.</string>
   <string name="passkey_manage_removed">Passkey removed</string>
+  <!-- OURS: the whole failure, in a dialog that can be read and copied. A toast cut it at
+       "create: android.cr..." and there was nowhere else to read the rest. -->
+  <string name="passkey_detail_title">Passkey problem</string>
+  <string name="passkey_detail_copy">Copy the detail</string>
+  <string name="passkey_detail_copied">Copied</string>
   <string name="passkey_manage_close">Close</string>
 </resources>

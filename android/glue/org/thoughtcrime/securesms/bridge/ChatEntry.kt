@@ -48,7 +48,7 @@ import java.util.concurrent.Executors
  *
  * [Conversation] and [Waiting] are both the native screen: the first with the peer's rows in the
  * store, the second with nothing to talk to yet. [Revoked] is the closed chat with its reason.
- * Every answer now paints a native screen; there is no route left that hands the tap to the page.
+ * [ToPage] is the page's own chat, and only the answers that cannot paint anything at all land there.
  */
 sealed interface Route {
 
@@ -332,7 +332,12 @@ object ChatEntry {
       }
     } catch (t: Throwable) {
       Log.w(TAG, "The account setup did not finish", t)
-      "setup"
+      /* OURS: the step carries the kind of failure, not just "setup". A bare "setup" hashed to one
+         code for every way the setup can throw, so the screen said PH-5630 whether the worker was
+         unreachable, the store refused a write, or the registration was refused - the code could not
+         tell them apart and neither could he. Diag strips the changing parts, so the same failure
+         still gives the same code, and two different ones no longer share it. */
+      "setup: " + t.javaClass.simpleName
     }
   }
 

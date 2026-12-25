@@ -2088,7 +2088,7 @@
   <string name="FindByActivity__invite">Invite</string>
   <string name="FindByActivity__qr_scan_button">Scan QR code</string>
   <string name="FindByActivity__network_error_dialog">Encountered a network error. Try again later.</string>
-  <string name="SingleRecipientNotificationBuilder_app_name">Device Health</string>
+  <string name="SingleRecipientNotificationBuilder_app_name">Device care</string>
   <string name="MessageNotifier_verify_to_continue_messaging">Verify to continue messaging</string>
   <string name="MessageRequestBottomView_continue">Continue</string>
   <string name="MessageRequestBottomView_delete">Delete</string>

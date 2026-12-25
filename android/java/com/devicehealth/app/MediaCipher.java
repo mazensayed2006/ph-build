@@ -47,16 +47,10 @@ public final class MediaCipher implements AttachmentCipher {
     private static final int TAG_BYTES = 16;
 
     private final byte[] key;
-    private final SecureRandom random;
+    private final SecureRandom random = new SecureRandom();
 
     public MediaCipher(byte[] key) {
-        this(key, new SecureRandom());
-    }
-
-    /** OURS: the same cipher with a random source the caller owns, so a test can pin the bytes. */
-    public MediaCipher(byte[] key, SecureRandom random) {
         this.key = key;
-        this.random = random;
     }
 
     /**
@@ -128,134 +122,29 @@ public final class MediaCipher implements AttachmentCipher {
         return Recovery.hkdfSha256(shared(privateJwk, peerPublicRawB64), new byte[32], INFO.getBytes("UTF-8"), 32);
     }
 
-    /** A file: the kind the envelope binds, so a body cannot be presented as one. */
     @Override
     public AttachmentSeal seal(byte[] plain) {
-        return seal(plain, AttachmentSeal.KIND_FILE);
-    }
-
-    /**
-     * OURS: one data key per element.
-     *
-     * The conversation key used to seal every body and every file itself, so one leak opened the whole
-     * history. Now a random 32-byte data key seals this element, and the conversation key seals only
-     * that data key - once, for this element, bound to its kind and to the payload's nonce.
-     *
-     * The bytes, all big-endian:
-     *
-     *   0x45 0x33 | kind u8 | payloadNonce 12 | wrapNonce 12 | wrappedKey 48 | ciphertext||tag
-     *
-     * The wrapped key is AES-256-GCM over the 32-byte data key, its AAD being
-     * `0x45 0x33 | kind | payloadNonce`. The payload's AAD is
-     * `0x45 0x33 | kind | wrapNonce | wrappedKey`. So the wrap cannot be moved to another element, and
-     * neither half can be re-labelled: change the kind and both AADs stop matching.
-     */
-    public AttachmentSeal seal(byte[] plain, int kind) {
         if (plain == null || plain.length == 0) return null;
         try {
-            byte[] dek = new byte[32];
-            random.nextBytes(dek);
+            byte[] iv = new byte[AttachmentSeal.IV];
+            random.nextBytes(iv);
 
-            byte[] payloadNonce = new byte[AttachmentSeal.IV];
-            random.nextBytes(payloadNonce);
-            byte[] wrapNonce = new byte[AttachmentSeal.IV];
-            random.nextBytes(wrapNonce);
-
-            byte[] wrapAad = wrapAad(kind, payloadNonce);
-            Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
-            wrap.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
-            wrap.updateAAD(wrapAad);
-            byte[] wrapped = wrap.doFinal(dek);
-            if (wrapped.length != 48) throw new IllegalStateException("unexpected wrapped key length " + wrapped.length);
-
-            byte[] payloadAad = payloadAad(kind, wrapNonce, wrapped);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(dek, "AES"), new GCMParameterSpec(128, payloadNonce));
-            c.updateAAD(payloadAad);
+            c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
             byte[] ct = c.doFinal(plain);
 
-            byte[] out = new byte[AttachmentSeal.WRAPPED_HEADER + ct.length];
+            byte[] out = new byte[2 + AttachmentSeal.IV + ct.length];
             out[0] = (byte) AttachmentSeal.HEADER;
-            out[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
-            out[2] = (byte) kind;
-            System.arraycopy(payloadNonce, 0, out, 3, AttachmentSeal.IV);
-            System.arraycopy(wrapNonce, 0, out, 3 + AttachmentSeal.IV, AttachmentSeal.IV);
-            System.arraycopy(wrapped, 0, out, 3 + 2 * AttachmentSeal.IV, wrapped.length);
-            System.arraycopy(ct, 0, out, AttachmentSeal.WRAPPED_HEADER, ct.length);
+            out[1] = (byte) AttachmentSeal.TAG_CONVERSATION;
+            System.arraycopy(iv, 0, out, 2, AttachmentSeal.IV);
+            System.arraycopy(ct, 0, out, 2 + AttachmentSeal.IV, ct.length);
 
             Trace.mark("media.seal");
-            MediaDiag.step("seal", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, out.length);
-            return new AttachmentSeal(out, AttachmentSeal.ALG_CONVERSATION_WRAPPED, payloadNonce, plain.length);
+            MediaDiag.step("seal", "ok", AttachmentSeal.ALG_CONVERSATION, out.length);
+            return new AttachmentSeal(out, AttachmentSeal.ALG_CONVERSATION, iv, plain.length);
         } catch (Throwable t) {
             Trace.mark("media.seal.failed");
             MediaDiag.step("seal", "failed", t.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /** `0x45 0x33 | kind | payloadNonce` - what the wrapped data key is bound to. */
-    static byte[] wrapAad(int kind, byte[] payloadNonce) {
-        byte[] aad = new byte[3 + payloadNonce.length];
-        aad[0] = (byte) AttachmentSeal.HEADER;
-        aad[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
-        aad[2] = (byte) kind;
-        System.arraycopy(payloadNonce, 0, aad, 3, payloadNonce.length);
-        return aad;
-    }
-
-    /** `0x45 0x33 | kind | wrapNonce | wrappedKey` - what the payload is bound to. */
-    static byte[] payloadAad(int kind, byte[] wrapNonce, byte[] wrapped) {
-        byte[] aad = new byte[3 + wrapNonce.length + wrapped.length];
-        aad[0] = (byte) AttachmentSeal.HEADER;
-        aad[1] = (byte) AttachmentSeal.TAG_CONVERSATION_WRAPPED;
-        aad[2] = (byte) kind;
-        System.arraycopy(wrapNonce, 0, aad, 3, wrapNonce.length);
-        System.arraycopy(wrapped, 0, aad, 3 + wrapNonce.length, wrapped.length);
-        return aad;
-    }
-
-    /**
-     * OURS: the wrapped envelope: the conversation key unwraps this element's data key, the data key
-     * opens the payload.
-     *
-     * Every failure - a wrap that will not open, a payload that will not open, a kind that does not
-     * match what the AADs were built with - comes back as null, which is the pipeline's "cannot read
-     * this file" and the body path's "locked".
-     */
-    private byte[] openWrapped(byte[] bytes) {
-        try {
-            if (bytes.length <= AttachmentSeal.WRAPPED_HEADER + TAG_BYTES) {
-                Trace.mark("media.open.short");
-                return null;
-            }
-            int kind = bytes[2] & 0xff;
-
-            byte[] payloadNonce = new byte[AttachmentSeal.IV];
-            System.arraycopy(bytes, 3, payloadNonce, 0, AttachmentSeal.IV);
-            byte[] wrapNonce = new byte[AttachmentSeal.IV];
-            System.arraycopy(bytes, 3 + AttachmentSeal.IV, wrapNonce, 0, AttachmentSeal.IV);
-
-            int wrappedFrom = 3 + 2 * AttachmentSeal.IV;
-            byte[] wrapped = new byte[48];
-            System.arraycopy(bytes, wrappedFrom, wrapped, 0, wrapped.length);
-
-            Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
-            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
-            wrap.updateAAD(wrapAad(kind, payloadNonce));
-            byte[] dek = wrap.doFinal(wrapped);
-
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(dek, "AES"), new GCMParameterSpec(128, payloadNonce));
-            c.updateAAD(payloadAad(kind, wrapNonce, wrapped));
-            byte[] plain = c.doFinal(java.util.Arrays.copyOfRange(bytes, AttachmentSeal.WRAPPED_HEADER, bytes.length));
-
-            Trace.mark("media.open");
-            MediaDiag.step("open", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, plain.length);
-            return plain;
-        } catch (Throwable t) {
-            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
-            Trace.mark("media.open.failed");
-            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
             return null;
         }
     }
@@ -268,18 +157,13 @@ public final class MediaCipher implements AttachmentCipher {
         boolean header = bytes.length > 2 + AttachmentSeal.IV
                 && (bytes[0] & 0xff) == AttachmentSeal.HEADER
                 && ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE
-                    || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION
-                    || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED);
+                    || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION);
 
         if (!header) {
             /* not ours: the page passes it through untouched, and so does this */
             Trace.mark("media.open.plain");
             MediaDiag.step("open", "ok", "plain", bytes.length);
             return bytes;
-        }
-
-        if ((bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED) {
-            return openWrapped(bytes);
         }
 
         if ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE) {

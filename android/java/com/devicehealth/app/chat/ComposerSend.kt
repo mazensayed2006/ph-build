@@ -175,26 +175,13 @@ object ComposerSend {
       val name = attachment.fileName ?: "file"
       val kind = AttachmentKind.of(mime, name)
 
-      /* OURS: the caption goes sealed, exactly as a typed body does - a document picked here used
-         to carry the words he typed next to it into the worker's database in the clear. Only the
-         first file carries it, as before, and a phone that cannot seal refuses the send the way
-         `deliver` does rather than dropping his words or leaving them readable. */
-      val caption = when (val answer = CaptionSeal.of(app, message.body.takeIf { taken == 0 })) {
-        is CaptionSeal.Answer.Both -> answer
-        CaptionSeal.Answer.Unsealable -> {
-          Trace.mark("composer.caption.no-key")
-          return "no-key"
-        }
-        CaptionSeal.Answer.None -> null
-      }
-
       val item = OutgoingAttachment(
         kind = kind,
         mime = mime ?: mimeOf(kind),
         name = name,
         size = attachment.size,
         replyTo = replyTo,
-        body = caption?.wire,
+        body = message.body.takeIf { it.isNotBlank() && taken == 0 },
         read = { readAll(app, uri) }
       )
 

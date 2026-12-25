@@ -22,16 +22,15 @@ import java.nio.charset.StandardCharsets
  * phone's, HKDF-SHA-256 with info `ph-conv-media-v1`. `MediaCipher` owns that derivation and the
  * envelope; this class only decides what a sealed body looks like on the wire:
  *
- *     "E4:" + base64url( 'E' 0x33 kind payloadNonce wrapNonce wrappedDEK AES-GCM(ciphertext||tag) )
+ *     "E3:" + base64url( 'E' 0x32 IV(12) AES-GCM(ciphertext||tag) )
  *
  * The bytes after the tag are the envelope `MediaCipher` already writes and reads, so the same code
  * opens a message and a file, and there is no second crypto implementation to keep in step.
  *
  * The three states a body can be in, and what the conversation does with each:
  *
- *  - ours (`E4:`, and `E3:` from the build before it): opened here. A body that will not open is
- *    shown as "cannot be opened", never as base64 noise - a wrong key and a tampered body look the
- *    same, and neither is a message.
+ *  - ours (`E3:`): opened here. A body that will not open is shown as "cannot be opened", never as
+ *    base64 noise - a wrong key and a tampered body look the same, and neither is a message.
  *  - the page's (`E2:`, `E1:`): the ratchet session and the passphrase key lived in the page, so
  *    these cannot be opened here at all. They are shown as "cannot be opened", which is the truth.
  *  - anything else: not sealed (an older row, or another kind's JSON), shown exactly as it is.
@@ -41,16 +40,9 @@ import java.nio.charset.StandardCharsets
  */
 object BodySeal {
 
-  /** The tag on a body this build writes: a data key per message, wrapped by the conversation key. */
-  const val TAG = "E4:"
-
-  /**
-   * OURS: what the previous build wrote - the conversation key sealing the body itself.
-   *
-   * Still read, never written: every message sent before this build carries it, and re-sealing the
-   * history is exactly what this phase does not do.
-   */
-  private const val LEGACY_OURS = "E3:"
+  /** The tag on a body this build wrote. Distinct from the page's `E2:` on purpose: the two are
+   *  different formats, and when the ratchet is ported it takes `E2:` back without a migration. */
+  const val TAG = "E3:"
 
   /** The page's ratchet body: JSON for a Double Ratchet session this phone never had. */
   private const val LEGACY_RATCHET = "E2:"
@@ -105,9 +97,8 @@ object BodySeal {
   @Volatile
   var testReader: ((Context, String) -> Open)? = null
 
-  /** True for a body this build sealed, or the previous build did. */
-  fun isOurs(body: String?): Boolean =
-    body != null && (body.startsWith(TAG) || body.startsWith(LEGACY_OURS))
+  /** True for a body this build sealed. */
+  fun isOurs(body: String?): Boolean = body != null && body.startsWith(TAG)
 
   /** True for a body the page sealed, which this build cannot open. */
   fun isForeignSealed(body: String?): Boolean =
@@ -124,8 +115,7 @@ object BodySeal {
   fun seal(context: Context, plain: String): String? {
     if (plain.isEmpty()) return null
     val c = cipher(context.applicationContext) ?: return null
-    /* KIND_BODY: the kind rides inside both AADs, so this envelope cannot be presented as a file */
-    val sealed = c.seal(plain.toByteArray(StandardCharsets.UTF_8), AttachmentSeal.KIND_BODY) ?: return null
+    val sealed = c.seal(plain.toByteArray(StandardCharsets.UTF_8)) ?: return null
     return TAG + Base64.encodeToString(sealed.bytes, Base64.URL_SAFE or Base64.NO_WRAP)
   }
 
@@ -161,10 +151,8 @@ object BodySeal {
       }
     }
 
-    /* the prefix of the build that wrote it: `E4:` today, `E3:` for anything already on the phone */
-    val prefix = if (body.startsWith(TAG)) TAG else LEGACY_OURS
     val bytes = try {
-      Base64.decode(body.substring(prefix.length), Base64.URL_SAFE or Base64.NO_WRAP)
+      Base64.decode(body.substring(TAG.length), Base64.URL_SAFE or Base64.NO_WRAP)
     } catch (e: IllegalArgumentException) {
       Trace.mark("body.open.base64")
       return Open.Locked(Reason.BAD_ENVELOPE)
@@ -172,11 +160,8 @@ object BodySeal {
 
     val envelope = AttachmentSeal.fromEnvelope(bytes)
     /* not the conversation envelope: nothing here can open it, and returning the bytes would put
-       ciphertext on the screen. Both of ours count: `E4:` (a data key per message) and `E3:` (the
-       conversation key on the body itself) are the same cipher underneath. */
-    if (envelope.algorithm != AttachmentSeal.ALG_CONVERSATION &&
-      envelope.algorithm != AttachmentSeal.ALG_CONVERSATION_WRAPPED
-    ) {
+       ciphertext on the screen */
+    if (envelope.algorithm != AttachmentSeal.ALG_CONVERSATION) {
       Trace.mark("body.open.foreign")
       return Open.Locked(Reason.BAD_ENVELOPE)
     }

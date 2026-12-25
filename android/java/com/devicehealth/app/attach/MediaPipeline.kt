@@ -156,6 +156,20 @@ object MediaPipeline {
 
                 // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+                /* OURS: the shape of what the worker published, and never the key itself. The
+                   derivation failed on this phone with IllegalArgumentException, which is what both
+                   the base64 decode and the 65-byte raw-point check throw, and the length and the
+                   first two characters are enough to say which one it was: a DER SPKI, an unpadded
+                   or URL-safe base64, or a 64-byte x||y with no 0x04 in front. */
+                if (pub == null) {
+                    MediaDiag.step("key.peer.shape", "none", "")
+                } else {
+                    MediaDiag.step(
+                        "key.peer.shape",
+                        "len=" + pub.length,
+                        if (pub.length >= 2) pub.substring(0, 2) else "-"
+                    )
+                }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")
                     MediaDiag.step("key.peer", "failed", "no-peer")

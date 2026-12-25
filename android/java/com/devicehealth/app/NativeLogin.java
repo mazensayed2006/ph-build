@@ -120,25 +120,6 @@ final class NativeLogin {
         return call(register ? "api/register" : "api/login", b, true);
     }
 
-    /* OURS: the signed-out password reset - the 24 words are the proof, and no old password is
-       asked for because the whole point is that it is gone.
-
-       POST v1/recovery/password {username, proof, next}
-       answers {token, user:{...}} like a sign-in, because the phone that resets stays signed in, or
-       {error, code} with 400/403/429. `proof` is derived on the phone (RecoveryVerifier) and is not
-       the code itself. */
-    static Result reset(String username, String proof, String next) {
-        JSONObject b = new JSONObject();
-        try {
-            b.put("username", username);
-            b.put("proof", proof);
-            b.put("next", next);
-        } catch (Exception e) {
-            return new Result(OFFLINE, null, "");
-        }
-        return call("v1/recovery/password", b, true);
-    }
-
     /* every call to the worker goes through here.
 
        signInCall says which kind of call this is, because a 401 does not mean the same thing in

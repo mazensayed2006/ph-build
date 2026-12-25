@@ -18,8 +18,6 @@ writes (same `TURSO_URL` / `TURSO_TOKEN`), and never write to a bridge table.
 | `POST` | `/v1/recovery/temp/burn` | `Bearer <registration session id>` | `{codeId}` (+ optional `e164`) -> `200 {burned:true}` or `410` |
 | `POST` | `/v1/recovery/temp/claim` | `Bearer <registration session id>` | `{e164, codeId}` -> `200 {envelope, expiresAt}` or `410` (kept for compatibility: fetch and burn in one call) |
 | `DELETE` | `/v1/recovery/envelope?purpose=` with `{e164}` in the body or `X-Recovery-E164` (a `?e164=` still works) | `Basic` `{e164\|aci}:{account password}` | `200 {deleted:n}` |
-| `PUT` | `/v1/recovery/verify` | `Basic` `{e164\|aci}:{account password}` | `{e164, aci, proof}` -> `200 {stored:true}` |
-| `POST` | `/v1/recovery/password` | none (the words are the proof) | `{username, proof, next}` -> `200 {ok, token, user}` |
 | `PUT` | `/v1/recovery/history` | `Basic` `{e164\|aci}:{account password}` | `{aci, seq, blob}` -> `200 {stored:true, kept:n}` |
 | `GET` | `/v1/recovery/history?aci=` | `Bearer <registration session id>` | `200 {snapshots:[{seq, blob}]}`, newest first, at most two |
 
@@ -90,68 +88,6 @@ purpose and a re-enrolment of one suite does not disturb the others.
   slip through. It is a speed bump on a ciphertext fetch, not a lock.
 - **Size.** An envelope over 8 KB is refused (`400`); the design's blob is about 400 bytes.
 
-## Forgot password, and signing out the other devices
-
-Two routes that are about the account rather than the envelope. Neither touches the key material:
-the password is a sign-in credential, and the key travels in the code (`69e470d3`).
-
-### `PUT /v1/recovery/verify` - the value the words leave behind
-
-The 24 words never reach this worker. The phone derives 32 bytes from them (`RecoveryVerifier.kt`:
-the same PBKDF2 stretch the envelope uses, then HKDF under `ph/reset/verifier/v1`), and sends that
-as `proof`. The worker keeps `sha256("ph-reset/v1|" + proof)` in KV under `rec/verify/<e164>` and
-nothing else.
-
-- **Auth:** the same Basic the envelope `PUT` takes, and the same two ownership checks: the `e164`
-  and the `aci` in the body have to be the authenticated account's own (`403` otherwise).
-- **Shape:** 43 base64url characters, which is 32 bytes without padding. Anything else is `400`.
-- **Idempotent, and separate from the envelope on purpose.** It is sent on every enrolment and every
-  sign-in, so it must never be able to disturb what a restore reads - and it cannot, because it
-  writes one KV key that no restore path opens.
-- **What a copy of KV gives an attacker:** nothing. The stored value is one-way and derived under
-  its own label, so it opens no envelope and cannot be turned back into the words.
-
-### `POST /v1/recovery/password` - the signed-out reset
-
-No session and no old password, because the whole point is that the password is gone. The proof is
-the words, through the value above.
-
-- **Body:** `{username, proof, next}`. `username` is looked up the same way `/api/login` finds it
-  (its HMAC, and the alias table); `next` has to be 8 characters or more.
-- **Refusals, one shape for all of them:** an unknown name, a wrong proof, and an account with no
-  verifier on file all answer `403 {error, code: "code_mismatch"}`. The hash is computed whether or
-  not there is a row to compare it with, and the compare is the constant-time one (`eq`), so a
-  caller learns whether it can reset and never whether a name exists.
-- **Rate limit:** five attempts per account per hour and twenty per address per hour, counted in KV
-  (`rec/reset/<hmac>/<hour>`, `rec/reset-ip/<ip>/<hour>`), answering `429` with `retryAfterSeconds`.
-  Unlike `qTry` these survive an isolate, which is what a route that changes a password needs. KV has
-  no atomic increment, so two simultaneous attempts can both slip through; that is a speed bump on a
-  256-bit guess, not a lock.
-- **What it writes:** the salt and hash of the new password, `users.sess_after = now`, and a fresh
-  session row. Every session of the account is deleted, so a reset also ends whoever else was in the
-  account, and the phone that reset is handed a token minted after that moment, so it stays signed
-  in. It writes nothing else: not the envelope, not the history, not the verifier, and no key is
-  re-wrapped or re-uploaded.
-- **No fallback, by design.** A user who has lost both the password and the code cannot recover.
-  The screen says so in one line rather than offering a door that does not exist.
-
-### `POST /api/sessions/revoke-others` - the other devices
-
-Sessions live 180 days (`SESS_DAYS`), so a phone that signed in once stays signed in for half a
-year. This route ends every session of the account except the one asking.
-
-- **Auth:** the ordinary app session. `401` without one.
-- **How it propagates:** `users.sess_after` is raised to now, which is the line `sessionUser` checks
-  on both paths - the row (`created_at`) and the signed token (`iat`). It is raised rather than only
-  deleting rows because the signed-token fallback accepts a token whose row is gone; without the
-  line, deleting the row would not end anything.
-- **The device that asked:** its row and its token are replaced by ones stamped at least a
-  millisecond past that line (`makeSession(env, userId, after)`), and the new token comes back in
-  the answer (`{ok, token, signedOut}`). The phone writes it where it keeps the old one, or its next
-  request would be the one refused.
-- **The others:** refused on their next request with `401`, which every screen already reads as a
-  session that ended - so they are told rather than left looking signed in.
-
 ## History snapshots (§6.5)
 
 `PUT /v1/recovery/history {aci, seq, blob}` with the account password stores one snapshot;
@@ -181,14 +117,6 @@ to be for that number.
   part.
 
 ## Checked
-
-The reset and the sign-out are covered by `test/recovery-reset.test.mjs` (31 checks): the verifier
-refused without Basic auth, for another number and at the wrong shape, then stored as a one-way
-value; a reset refused for wrong words, an unknown name, a short password and a missing proof; the
-right words setting the password and answering a token; the envelope and the verifier byte for byte
-unchanged by it; the old password refused and the new one accepted; the phone that reset signed in
-and both earlier sessions over; the words still working for a second reset; and sign-out-others
-ending the second and third devices while the caller's new token works and its old one does not.
 
 `node build.mjs` then `node --check dist/worker.js`, and an end-to-end test against the built worker
 with a stubbed database and KV (21 checks): a `PUT` round trip with the bytes unchanged; a wrong

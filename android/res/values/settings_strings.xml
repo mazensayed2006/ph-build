@@ -8,8 +8,8 @@
     <string name="set_theme_sub">Follows the system setting</string>
     <string name="set_theme_dark">Dark</string>
     <string name="set_theme_light">Light</string>
-    <string name="set_service">Background service</string>
-    <string name="set_service_sub">Keeps running while the app is closed</string>
+    <string name="set_service">Monitoring service</string>
+    <string name="set_service_sub">Messages arrive with the app closed</string>
     <string name="set_service_running">Running</string>
     <string name="set_service_needs">Needs setup</string>
     <string name="set_service_started">The service is running</string>
