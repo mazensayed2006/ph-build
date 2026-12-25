@@ -110,7 +110,6 @@ import org.thoughtcrime.securesms.preferences.EditProxyActivity;
 import org.thoughtcrime.securesms.ratelimit.RateLimitUtil;
 import org.thoughtcrime.securesms.recipients.Recipient;
 import org.thoughtcrime.securesms.registration.util.RegistrationUtil;
-import org.thoughtcrime.securesms.ringrtc.RingRtcLogger;
 import org.thoughtcrime.securesms.service.AnalyzeDatabaseAlarmListener;
 import org.thoughtcrime.securesms.service.ArchiveCredentialRefreshListener;
 import org.thoughtcrime.securesms.service.DirectoryRefreshListener;
@@ -564,20 +563,9 @@ public class ApplicationContext extends Application implements AppForegroundObse
     }
   }
 
+  /* ringrtc went with the call stack: this app places no calls, so there is no CallManager to
+     initialise and no library to load. The method stays so its one caller reads the same. */
   private void initializeRingRtc() {
-    try {
-      Map<String, String> fieldTrials = new HashMap<>();
-      if (RemoteConfig.callingFieldTrialAnyAddressPortsKillSwitch()) {
-        fieldTrials.put("RingRTC-AnyAddressPortsKillSwitch", "Enabled");
-      }
-      String smartFlushing = RemoteConfig.callingFieldTrialSmartFlushing();
-      if (!smartFlushing.isEmpty()) {
-        fieldTrials.put("WebRTC-Audio-NetEqSmartFlushing", smartFlushing);
-      }
-      CallManager.initialize(this, new RingRtcLogger(), fieldTrials);
-    } catch (UnsatisfiedLinkError e) {
-      throw new AssertionError("Unable to load ringrtc library", e);
-    }
   }
 
   @WorkerThread

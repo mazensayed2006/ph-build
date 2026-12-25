@@ -229,15 +229,9 @@ final class RecipientDialogViewModel extends ViewModel {
   }
 
   void onAvatarClicked(@NonNull FragmentActivity activity) {
-    if (storyViewState.getValue() == null || storyViewState.getValue() == StoryViewState.NONE) {
-      recipientDialogRepository.getRecipient(recipient -> ConversationSettingsNavigator.navigate(activity, recipient));
-    } else {
-      activity.startActivity(StoryViewerActivity.createIntent(
-          activity,
-          new StoryViewerArgs.Builder(recipientDialogRepository.getRecipientId(), recipient.getValue().getShouldHideStory())
-              .isFromQuote(true)
-              .build()));
-    }
+    /* The story branch is gone with the story screens (StoryViewerActivity was never declared in the
+       manifest). An avatar tap opens the conversation's settings, whatever the peer's story state. */
+    recipientDialogRepository.getRecipient(recipient -> ConversationSettingsNavigator.navigate(activity, recipient));
   }
 
   void onMakeGroupAdminClicked(@NonNull Activity activity) {
