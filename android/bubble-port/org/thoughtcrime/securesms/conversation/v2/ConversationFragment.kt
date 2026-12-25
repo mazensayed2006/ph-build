@@ -5192,6 +5192,10 @@ class ConversationFragment :
     }
 
     override fun onMediaSend(result: MediaSendActivityResult?) {
+      /* OURS: the three ways a picked picture used to disappear without a word, marked so the trace
+         names the hop instead of the chat going quiet (android/Trace.java) */
+      com.devicehealth.app.Trace.mark(if (result == null) "media.send.no-result" else "media.send.result")
+
       if (result == null) {
         return
       }
@@ -5199,6 +5203,7 @@ class ConversationFragment :
       val recipientSnapshot = viewModel.recipientSnapshot
       if (result.recipientId != recipientSnapshot?.id) {
         Log.w(TAG, "Result's recipientId did not match ours! Result: " + result.recipientId + ", Ours: " + recipientSnapshot?.id)
+        com.devicehealth.app.Trace.mark("media.send.recipient-mismatch")
         toast(R.string.ConversationActivity_error_sending_media)
         return
       }

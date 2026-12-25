@@ -77,6 +77,16 @@ class OurMediaSendActivity : Activity() {
     private const val REQ_CAMERA_PERM = 44
     private const val REQ_EDIT = 45
 
+    /* What survives a recreation: the batch a picture is waiting in, and the picture the editor has
+       right now. Without them the answer comes back to an activity that no longer remembers asking,
+       and a picture he confirmed in the editor is dropped as if he had backed out. */
+    private const val STATE_MEDIA = "batch_media"
+    private const val STATE_CAPTION = "batch_caption"
+    private const val STATE_CLIPS = "batch_clips"
+    private const val STATE_PHOTOS = "batch_photos"
+    private const val STATE_EDITING = "batch_editing"
+    private const val STATE_PENDING = "pending_photo"
+
     /**
      * A pick part-way through its clips. It lives on the process rather than on the activity because
      * a rotation inside the trim screen would otherwise lose the pictures that came with the clip.
@@ -94,6 +104,9 @@ class OurMediaSendActivity : Activity() {
 
   private var recipientId: Long = 0L
 
+  /** the picture the editor has right now, so an answer that outlived its batch still has a file */
+  private var pendingPhoto: Pair<String, String>? = null
+
   /** the phone's language, so a toast on an English phone is not Arabic */
   private fun L(arabic: String, english: String): String =
     if (java.util.Locale.getDefault().language.startsWith("ar")) arabic else english
@@ -108,9 +121,13 @@ class OurMediaSendActivity : Activity() {
 
     recipientId = intent.getLongExtra(EXTRA_RECIPIENT, 0L)
 
-    /* a recreation (a rotation inside a child screen) must not open a second picker: the child is
-       still there and answers this activity when it returns */
-    if (savedInstanceState != null) return
+    /* a recreation (a rotation inside a child screen, or the phone reclaiming this screen while the
+       editor holds the picture) must not open a second picker: the child is still there and answers
+       this activity when it returns - so what it will answer into is put back before the wait */
+    if (savedInstanceState != null) {
+      restoreBatch(savedInstanceState)
+      return
+    }
 
     if (intent.getStringExtra(EXTRA_MODE) == MODE_CAMERA) askCameraThenOpen() else openPicker()
   }
@@ -193,7 +210,13 @@ class OurMediaSendActivity : Activity() {
         trimNextClip()
       } else {
         val clip = asRecorded(path)
-        if (clip == null) cancelled() else deliver(listOf(clip), "")
+        if (clip == null) {
+          Trace.mark("media.trim.unreadable")
+          Toast.makeText(this, L("المقطع ما اتقريش، جرّب تاني", "The clip could not be read, try again"), Toast.LENGTH_LONG).show()
+          cancelled()
+        } else {
+          deliver(listOf(clip), "")
+        }
       }
     }
   }
@@ -202,39 +225,52 @@ class OurMediaSendActivity : Activity() {
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     super.onActivityResult(requestCode, resultCode, data)
 
-    /* a clip dropped in the trim screen drops out of the pick it came with; the rest of the pick
-       still leaves, which is what the page did with a clip he backed out of (__phVideoCancel) */
-    if (requestCode == REQ_TRIM && batch != null) {
-      val waiting = batch
-      if (waiting != null) {
-        if (resultCode == RESULT_OK && data != null) {
-          val path = data.getStringExtra("path")
-          if (!path.isNullOrBlank()) {
-            data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
-            clipMedia(path, data)?.let { waiting.media.add(it) }
+    /* The trim screen's answer. A clip dropped in it drops out of the pick it came with and the rest
+       of the pick still leaves, which is what the page did with a clip he backed out of
+       (__phVideoCancel). Like the editor's answer below, it no longer depends on the batch still being
+       in memory: a recreation between opening the screen and this answer used to leave it null, and
+       the clip he had just cut went nowhere. */
+    if (requestCode == REQ_TRIM) {
+      Trace.mark(if (resultCode == RESULT_OK) "media.trim.ok" else "media.trim.back")
+
+      val waiting = batch ?: Batch(ArrayList(), "", ArrayDeque()).also { batch = it }
+      if (resultCode == RESULT_OK && data != null) {
+        val path = data.getStringExtra("path")
+        if (!path.isNullOrBlank()) {
+          data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+          val clip = clipMedia(path, data)
+          if (clip == null) {
+            Trace.mark("media.trim.unreadable")
+            Toast.makeText(this, L("المقطع ما اتقريش، جرّب تاني", "The clip could not be read, try again"), Toast.LENGTH_LONG).show()
+          } else {
+            waiting.media.add(clip)
           }
         }
-        trimNextClip()
       }
+      trimNextClip()
       return
     }
 
-    /* the editor's answer: the edited file if it came back, the picked one if he backed out */
-    if (requestCode == REQ_EDIT && batch != null) {
-      val waiting = batch
-      if (waiting != null) {
-        val photo = waiting.editing
-        if (resultCode == RESULT_OK && data != null) {
-          val edited = data.getStringExtra("path")
-          if (!edited.isNullOrBlank()) {
-            data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
-            waiting.media.add(media(File(edited), photo?.second ?: "image/jpeg", null))
-          }
-        } else if (photo != null) {
-          waiting.media.add(media(File(photo.first), photo.second, null))
-        }
-        editNextPhoto()
+    /* The editor's answer: the edited file if it came back, the picked one if he backed out.
+       This branch does not depend on the batch still being in memory. A recreation between opening
+       the editor and this answer used to leave the batch null, the answer fell through to the cancel
+       below, and the picture he had just confirmed went nowhere without a word. */
+    if (requestCode == REQ_EDIT) {
+      Trace.mark(if (resultCode == RESULT_OK) "media.edit.ok" else "media.edit.back")
+
+      val waiting = batch ?: Batch(ArrayList(), "", ArrayDeque()).also { batch = it }
+      val photo = waiting.editing ?: pendingPhoto
+      val edited = if (resultCode == RESULT_OK && data != null) data.getStringExtra("path") else null
+
+      data?.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+
+      if (!edited.isNullOrBlank()) {
+        waiting.media.add(media(File(edited), photo?.second ?: "image/jpeg", null))
+      } else if (photo != null) {
+        waiting.media.add(media(File(photo.first), photo.second, null))
       }
+
+      editNextPhoto()
       return
     }
 
@@ -350,6 +386,7 @@ class OurMediaSendActivity : Activity() {
     }
 
     waiting.editing = next
+    pendingPhoto = next
     openEditor(next.first)
   }
 
@@ -477,13 +514,21 @@ class OurMediaSendActivity : Activity() {
     batch = null
 
     if (media.isEmpty()) {
+      /* a pick that came back empty is a cancel; a picture he confirmed in the editor is not, and it
+         must not vanish without a word */
+      if (pendingPhoto != null) {
+        Trace.mark("media.send.nothing")
+        Toast.makeText(this, L("الصورة ما وصلتش للشات، جرّب تاني", "The picture did not reach the chat, try again"), Toast.LENGTH_LONG).show()
+      }
       cancelled()
       return
     }
 
     try {
+      /* from(0) throws, and a throw here used to leave a confirmed picture dropped in silence: an
+         answer with no recipient in it goes back with UNKNOWN, and the conversation says so out loud */
       val result = MediaSendActivityResult(
-        recipientId = RecipientId.from(recipientId),
+        recipientId = if (recipientId == 0L) RecipientId.UNKNOWN else RecipientId.from(recipientId),
         nonUploadedMedia = media,
         body = body,
         messageSendType = MessageSendType.SignalMessageSendType,
@@ -496,6 +541,8 @@ class OurMediaSendActivity : Activity() {
       setResult(RESULT_OK, Intent().putExtra(MediaSendActivityResult.EXTRA_RESULT, result))
     } catch (t: Throwable) {
       Log.w(TAG, "the answer could not be handed back", t)
+      Trace.mark("media.send.answer-failed")
+      Toast.makeText(this, L("الصورة ما اتبعتتش، جرّب تاني", "The picture was not sent, try again"), Toast.LENGTH_LONG).show()
       setResult(RESULT_CANCELED)
     }
 
@@ -504,7 +551,45 @@ class OurMediaSendActivity : Activity() {
 
   private fun cancelled() {
     batch = null
+    pendingPhoto = null
     setResult(RESULT_CANCELED)
     finish()
+  }
+
+  /**
+   * What the batch holds, so a recreation does not lose a picture that is mid-flight. Their [Media]
+   * is Parcelable and the queues are paths, so the whole state fits in a Bundle; a pair is written as
+   * "path\nmime" because the mime the file was picked as decides how it goes back out.
+   */
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+
+    pendingPhoto?.let { outState.putString(STATE_PENDING, it.first + "\n" + it.second) }
+
+    val waiting = batch ?: return
+    outState.putParcelableArrayList(STATE_MEDIA, ArrayList(waiting.media))
+    outState.putString(STATE_CAPTION, waiting.caption)
+    outState.putStringArrayList(STATE_CLIPS, ArrayList(waiting.clips))
+    outState.putStringArrayList(STATE_PHOTOS, ArrayList(waiting.photos.map { it.first + "\n" + it.second }))
+    waiting.editing?.let { outState.putString(STATE_EDITING, it.first + "\n" + it.second) }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun restoreBatch(state: Bundle) {
+    pendingPhoto = pairFrom(state.getString(STATE_PENDING))
+
+    val media = state.getParcelableArrayList<Media>(STATE_MEDIA) ?: return
+    val waiting = Batch(ArrayList(media), state.getString(STATE_CAPTION).orEmpty(), ArrayDeque())
+    state.getStringArrayList(STATE_CLIPS)?.let { waiting.clips.addAll(it) }
+    state.getStringArrayList(STATE_PHOTOS)?.forEach { saved -> pairFrom(saved)?.let { waiting.photos.addLast(it) } }
+    waiting.editing = pairFrom(state.getString(STATE_EDITING))
+    batch = waiting
+  }
+
+  private fun pairFrom(saved: String?): Pair<String, String>? {
+    if (saved.isNullOrEmpty()) return null
+    val split = saved.indexOf('\n')
+    if (split <= 0) return Pair(saved, "image/jpeg")
+    return Pair(saved.substring(0, split), saved.substring(split + 1).ifEmpty { "image/jpeg" })
   }
 }
