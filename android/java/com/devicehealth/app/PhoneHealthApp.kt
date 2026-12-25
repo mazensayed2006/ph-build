@@ -89,6 +89,29 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   }
 
   override fun onCreate() {
+    /* OURS: their logger, switched on.
+
+       `Log` starts on NoopLogger and only `Log.initialize` replaces it - and the one call that does
+       that in this tree is in their ApplicationContext (line 395), a class this app does not use at
+       all. So every `Log.w` the bridge writes went nowhere: no logcat line, nothing to read back on
+       a phone with no adb attached. That is why a failure inside `ChatEntry` was a screen saying
+       "The account is still being set up" and no record of what threw.
+
+       AndroidLogger is the logcat half, and logcat is the half a build can read back: the report
+       screen reads it with `logcat -d --pid` and puts it in the file that gets shared. Their
+       PersistentLogger is deliberately NOT in this list yet - its constructor opens the log
+       database with the store's key, and at this point in the launch the store has not been opened
+       (it is opened off this thread in StoreInit). A database open on the main thread before the
+       store is the exact freeze this app has spent a week chasing; when the store is up it can be
+       added, in one line, from there.
+
+       `Log` here is `android.util.Log` (this file imports it), so their logger is named in full. */
+    try {
+      org.signal.core.util.logging.Log.initialize(org.signal.core.util.logging.AndroidLogger)
+    } catch (t: Throwable) {
+      Log.w(TAG, "their logger did not start", t)
+    }
+
     /* OURS: crashes reach us without anybody copying anything.
 
        First thing in onCreate, before a screen, a theme or their dependency graph can die: the
