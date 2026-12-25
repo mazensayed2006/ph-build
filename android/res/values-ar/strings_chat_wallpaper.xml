@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ChatWallpaperFragment__chat_color">لون الدردشة</string>
+    <string name="ChatWallpaperFragment__reset_chat_color">إرجاع لون الدردشة</string>
+    <string name="ChatWallpaperFragment__reset_chat_color_question">ترجّع لون الدردشة؟</string>
+    <string name="ChatWallpaperFragment__set_wallpaper">اختار خلفية</string>
+    <string name="ChatWallpaperFragment__dark_mode_dims_wallpaper">الوضع الليلي بيغمّق الخلفية</string>
+    <string name="ChatWallpaperFragment__reset_wallpaper">إرجاع الخلفية</string>
+    <string name="ChatWallpaperFragment__reset_wallpaper_question">ترجّع الخلفية؟</string>
+    <string name="ChatWallpaperFragment__reset">إرجاع</string>
+
+    <string name="ChatWallpaperSelectionFragment__choose_from_photos">اختار من الصور</string>
+    <string name="ChatWallpaperSelectionFragment__picture_unusable">الصورة دي مش صالحة</string>
+    <string name="ChatWallpaperSelectionFragment__wallpaper_preview_description">معاينة الخلفية</string>
+
+    <string name="ChatWallpaperPreviewActivity__set_wallpaper">خلّيها الخلفية</string>
+</resources>

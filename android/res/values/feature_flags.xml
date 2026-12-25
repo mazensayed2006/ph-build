@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: what a switched-off area says (FeatureFlags). Default language is English; values-ar
+     carries the Arabic, and check-i18n.py refuses a build where the two drift apart. -->
+<resources>
+  <string name="feature_flags_unavailable">Not available right now</string>
+</resources>

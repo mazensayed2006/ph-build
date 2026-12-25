@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="native_perf_title">القياسات</string>
+    <string name="native_perf_close">إغلاق</string>
+    <string name="native_perf_slowest">أبطأ ١٠ إجراءات</string>
+    <string name="native_perf_all">كل الإجراءات، من الأحدث للأقدم</string>
+    <string name="native_perf_empty">لسه مفيش قياس</string>
+    <string name="native_perf_ms">%1$s مللي ثانية</string>
+    <string name="native_perf_request">طلب: %1$s</string>
+    <string name="native_perf_open">فتح: %1$s</string>
+    <string name="native_perf_chat">فتح الشات</string>
+    <string name="native_perf_colour">تغيير اللون</string>
+    <string name="native_perf_home">صحة الجهاز</string>
+    <string name="native_perf_scan">فحص الجهاز</string>
+    <string name="native_perf_settings">الإعدادات</string>
+    <string name="native_perf_auth">تسجيل الدخول</string>
+    <string name="native_perf_chat_screen">الشات</string>
+    <string name="native_perf_pin">الرمز السري</string>
+    <string name="native_perf_manage">إدارة الحساب</string>
+    <string name="native_perf_profile">الملف الشخصي</string>
+    <string name="native_perf_dash">لوحة التحكم</string>
+    <string name="native_perf_chat_colour">لون الشات</string>
+    <string name="native_perf_custom_colour">لون مخصص</string>
+</resources>

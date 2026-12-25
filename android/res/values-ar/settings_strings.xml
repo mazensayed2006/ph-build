@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: Arabic wording for the native settings screen, in the words the web settings use. -->
+<resources>
+    <string name="set_title">الإعدادات</string>
+    <string name="set_notif">تنبيهات الجهاز</string>
+    <string name="set_notif_sub">إشعارات عند تغيّر حالة الجهاز</string>
+    <string name="set_theme">المظهر</string>
+    <string name="set_theme_sub">يتبع إعداد النظام</string>
+    <string name="set_theme_dark">داكن</string>
+    <string name="set_theme_light">فاتح</string>
+    <string name="set_service">خدمة الخلفية</string>
+    <string name="set_service_sub">شغالة والتطبيق مقفول</string>
+    <string name="set_service_running">شغالة</string>
+    <string name="set_service_needs">محتاجة ضبط</string>
+    <string name="set_service_started">الخدمة شغالة</string>
+    <string name="set_fix">محتاجة ضبط</string>
+    <string name="set_fix_action">افتح الإعدادات</string>
+    <string name="set_issue_notif">الإشعارات مقفولة</string>
+    <string name="set_issue_battery">محتاج استثناء البطارية</string>
+    <string name="set_issue_service">الخدمة واقفة</string>
+    <string name="set_version">الإصدار</string>
+    <string name="set_version_sub">نسخة البناء</string>
+    <string name="set_about">عن التطبيق</string>
+    <string name="set_about_toast">Device Health %1$s — مراقبة صحة الجهاز</string>
+    <string name="set_profile">البروفايل</string>
+    <string name="set_profile_sub">اسمك وصورتك</string>
+    <string name="set_profile_missing">شاشة البروفايل لسه مش في النسخة دي</string>
+    <string name="set_auto">التحسين التلقائي</string>
+    <string name="set_auto_sub">تنظيف الملفات المؤقتة يوميًا</string>
+    <string name="set_db">قاعدة البيانات</string>
+    <string name="set_db_sub">متزامنة مع الجهاز</string>
+    <string name="set_db_value">محدّثة</string>
+</resources>

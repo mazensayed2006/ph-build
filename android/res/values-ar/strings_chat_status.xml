@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_quote_photo">صورة</string>
+    <string name="chat_quote_video">فيديو</string>
+    <string name="chat_quote_voice">رسالة صوتية</string>
+    <string name="chat_quote_file">ملف</string>
+    <string name="chat_quote_location">موقع</string>
+    <string name="chat_quote_contact">جهة اتصال</string>
+    <string name="chat_quote_poll">استطلاع</string>
+    <string name="chat_quote_deleted">الرسالة اتمسحت</string>
+    <string name="chat_quote_missing">الرسالة الأصلية مش موجودة</string>
+    <!-- الجملة اللي البيلد القديم كتبها في الصف نفسه، ولسه بتتقال لجسم مش غلاف التطبيق ده يقدر يقراه.
+         صياغتها مابتتغيرش: صفوف على التليفون شايلاها بالحرف، ومرحلة الإصلاح بتلاقيها بيها. -->
+    <string name="chat_body_locked">الرسالة دي مش قادر تفتحها على التليفون ده</string>
+    <!-- مستنية، مش ضايعة: المفتاح بيتحسب من هوية التليفون ده ومن مفتاح التليفون التاني المنشور،
+         وأي نص فيه ممكن يوصل بعدين، فالجملة دي مؤقتة. -->
+    <string name="chat_body_locked_key">مقفولة مؤقتًا — المفتاح لسه ما وصلش</string>
+    <!-- فيه مفتاح بس مش بيفتح الجسم ده. دي كمان مؤقتة: مفتاح بيتغيّر ممكن يفتحها. -->
+    <string name="chat_body_locked_wrong">مقفولة مؤقتًا — المفتاح اللي على التليفون ده مش بيفتحها</string>
+    <!-- أغلفة الصفحة القديمة: مفتاحها كان في الصفحة، فالبيلد ده عمره ما هيفتحها. -->
+    <string name="chat_body_locked_legacy">الرسالة دي متقفلة بمفتاح النسخة القديمة، والتطبيق ده مش معاه المفتاح ده</string>
+    <!-- الوركر مابقاش شايل الغلاف (اتمسح)، فمفيش حاجة تفتحها. -->
+    <string name="chat_body_locked_gone">الرسالة دي مش هتتفتح — النسخة الأصلية مابقيتش على السيرفر</string>
+    <string name="chat_send_failed">الرسالة مابعتتش. لسه في الشات، جرّب تاني</string>
+    <!-- The send had no conversation key. It used to say "not linked yet", which was wrong: the two
+         phones can be paired and still have no key, because the key is a separate thing - each phone
+         publishes its identity public key and the other one seals to it. -->
+    <string name="chat_send_no_key">الطرف التاني لسه ما نشرش مفتاحه، فما اتبعتش حاجة. افتح المحادثة على الفون التاني مرة، وبعدها ابعت تاني.</string>
+    <string name="chat_peer_key_missing">التليفون التاني لسه ما ظبطش، فالصور والفيديوهات والرسايل الصوتية مش هتتبعت لحد ما يفتح التطبيق</string>
+    <string name="chat_peer_unlinked">الحساب ده لسه مش مربوط بتليفون تاني، فمفيش مفتاح. اربط التليفونين من شاشة الحساب</string>
+</resources>
