@@ -111,6 +111,13 @@
             android:theme="@style/Signal.DayNight.NoActionBar"/>
         <!-- OURS: reads one picture off the phone for the chat wallpaper. No screen of its own: it
              opens the system picker, writes the setting and finishes. -->
+        <!-- OURS: the wallpaper preview between choosing a picture and keeping it (the dim slider
+             and the button). It is their flow's step; it is started from the picker for a result,
+             so it has to be declared here or the button opens nothing. -->
+        <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperPreviewActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <activity android:name=".NativeWallpaperPickActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
