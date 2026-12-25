@@ -25,6 +25,7 @@
   <string name="native_login_code">كود من التليفون التاني</string>
   <string name="native_login_code_hint">٨ حروف</string>
   <string name="native_login_have_code">معايا كود من التليفون التاني</string>
+  <string name="native_door_opening">بيفتح الشات…</string>
   <string name="native_login_code_needed">التليفون ده اتشال من الحساب. اكتب الكود اللي هو ٨ حروف من التليفون التاني.</string>
   <string name="native_health_dash">—</string>
   <string name="native_health_number">%1$d</string>

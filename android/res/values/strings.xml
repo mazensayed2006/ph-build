@@ -29,6 +29,7 @@
   <string name="native_login_code">Code from the other phone</string>
   <string name="native_login_code_hint">8 characters</string>
   <string name="native_login_have_code">I have a code from the other phone</string>
+  <string name="native_door_opening">Opening the chat…</string>
   <string name="native_login_code_needed">This phone was removed from the account. Type the 8-character code from the other phone.</string>
   <string name="native_health_dash">—</string>
   <string name="native_health_number">%1$d</string>
