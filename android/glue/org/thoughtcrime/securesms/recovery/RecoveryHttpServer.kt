@@ -13,7 +13,7 @@
  * OURS: this file was deleted with the temporary-code path, and that was wrong - it is the live
  * worker client, not the dead half. `RecoveryInstaller` builds it on every call. What is gone is only
  * what the temporary code used: `pendingTemp` and `claimTemp` are not on the interface any more and
- * their routes are not on the worker any more (`/v1/recovery/temp/*`, removed in 390bc9ac), so this
+ * their routes are not on the worker any more (`/v1/recovery/temp/…`, removed in 390bc9ac), so this
  * client makes four calls and no more:
  *
  *   store        PUT    /v1/recovery/envelope     Basic    the sealed material, one row per suite
