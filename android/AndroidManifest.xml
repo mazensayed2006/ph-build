@@ -321,12 +321,12 @@
         <activity
             android:name=".ErrorsActivity"
             android:exported="false"
-            android:label="Device care" />
+            android:label="@string/app_name" />
 
         <activity
             android:name=".CrashActivity"
             android:exported="false"
-            android:label="Device care" />
+            android:label="@string/app_name" />
 
         <!-- OURS: the report screen, and the one file it shares.
 

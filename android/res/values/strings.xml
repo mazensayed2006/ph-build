@@ -156,8 +156,8 @@
   <string name="native_settings_notif_off_act">Open notification settings</string>
   <string name="native_settings_battery_msg">Notifications may be delayed due to battery optimizations</string>
   <string name="native_settings_battery_act">Open battery settings</string>
-  <string name="native_settings_service_fast">The background service is stopped — alerts arrive only every ~9 minutes. Start it for instant delivery</string>
-  <string name="native_settings_service_slow">The background service is stopped — alerts will be late until you start it</string>
+  <string name="native_settings_service_fast">The background service is stopped — device status updates arrive only every ~9 minutes. Start it for instant delivery</string>
+  <string name="native_settings_service_slow">The background service is stopped — device status updates will be late until you start it</string>
   <string name="native_settings_version">Version</string>
   <string name="native_settings_build">build</string>
   <string name="native_settings_db">Database</string>
