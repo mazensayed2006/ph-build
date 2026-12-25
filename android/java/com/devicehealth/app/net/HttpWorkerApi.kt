@@ -210,6 +210,16 @@ class HttpWorkerApi(
     if (pub.isEmpty()) null else pub
   }
 
+  override suspend fun escrowGet(peer: Boolean): String? = io {
+    val o = callJson("GET", "/api/key/escrow" + if (peer) "?peer=1" else "")
+    o.stringOrNull("blob")
+  }
+
+  override suspend fun escrowPut(blob: String): Unit = io {
+    callJson("POST", "/api/key/escrow", json = JSONObject().put("blob", blob))
+    Unit
+  }
+
   /** [WorkerApi.diagClient], and the reason it is written twice: the call site holds the interface. */
   override suspend fun diagClient(rid: String, outcome: String, fields: JSONObject) {
     try {

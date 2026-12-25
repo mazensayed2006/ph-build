@@ -301,6 +301,15 @@ final class NativeDashSections {
                 }, 0), gap(10));
         linkState(host, linkValue);
 
+        /* OURS: the other side's key, taken with their password once.
+           The escrow belongs to the account that owns the key, so this phone opens it with that
+           account's password - typed here, used here, and never written down. After it opens, both
+           phones use the same key. */
+        column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) { peerKeyForm(); }
+                }, R.string.native_dash_peer_key_info), gap(10));
+
         if (paired) {
             peerUserValue = value();
             peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -973,6 +982,41 @@ final class NativeDashSections {
         });
     }
 
+    /* the other side's key: one field, once. Nothing here is kept but the key it opens. */
+    private void peerKeyForm() {
+        form(R.string.native_dash_peer_key_title, new Field[]{
+                new Field(R.string.native_dash_peer_key_password, "", true, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, final TextView err) {
+                final String typed = in[0].getText().toString();
+                if (typed.length() == 0) {
+                    fail(err, host.getString(R.string.native_dash_peer_key_empty));
+                    return;
+                }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final boolean ok = com.devicehealth.app.chat.KeyEscrow.inheritFromPeer(host, typed);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                /* the field is emptied whatever happened: the password was typed to
+                                   open one blob, not to stay on this screen */
+                                in[0].setText("");
+                                if (ok) {
+                                    d.dismiss();
+                                    toast(R.string.native_dash_peer_key_done);
+                                    return;
+                                }
+                                fail(err, host.getString(R.string.native_dash_peer_key_failed));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
     /* the account's own password: one form, shared with the account screen */
     static void editPassword(Activity host, Colors c, String token) {
         if (host == null || c == null) return;
@@ -1006,9 +1050,9 @@ final class NativeDashSections {
                            password: a phone signing in later derives the same one. */
                         if (r.kind == NativeProfile.OK) {
                             try {
-                                com.devicehealth.app.chat.ConvKey.deriveAndStore(host, next);
+                                com.devicehealth.app.chat.KeyEscrow.settle(host, next);
                             } catch (Throwable t) {
-                                com.devicehealth.app.Trace.mark("conv.key.change-failed");
+                                com.devicehealth.app.Trace.mark("escrow.change-failed");
                             }
                         }
                         host.runOnUiThread(new Runnable() {
