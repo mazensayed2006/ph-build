@@ -409,9 +409,13 @@ function assetLinks(env){
 
 /* ---------- what the day has cost ----------
    is where that error stops being a 500 that looks like a broken server */
+/* Only a real allowance being gone. This used to match any `D1_ERROR`, `database is locked` or
+   `SQLITE_BUSY` as well, so a plain database fault reached the phone as "the server hit its daily
+   limit" - a comforting sentence that hid the actual error for hours. Anything that is not a
+   limit is a 500 with its own message now, and the message is logged either way. */
 function qIsLimit(msg){
   const m = String(msg || '');
-  return /D1_ERROR|exceeded|quota|too many (requests|reads|writes)|daily limit|database is locked|SQLITE_BUSY|rate limit/i.test(m);
+  return /exceeded (the )?(maximum )?allowed rows|exceeded .*daily|daily (limit|quota)|quota (exceeded|limit)|too many (requests|reads|writes)|rate limit/i.test(m);
 }
 function qQuotaResponse(retry){
   return new Response(JSON.stringify({error: 'السيرفر وصل حده النهاردة، الشات شغال من التليفون', code: 'quota', retryAfter: retry || 120}), {
@@ -1023,6 +1027,18 @@ function db(env){
 
 /* ---------- schema bootstrap ---------- */
 let schemaPromise = null;
+/* The marker is the shape of the list, not a number somebody has to remember to bump. Adding a
+   column changes it, so a migration can never be skipped because a constant was forgotten - which
+   is exactly what happened: `users.frozen_at` shipped behind a marker that still said '18', the
+   ALTER never ran, and every authenticated request then asked for a column that did not exist.
+   The failure was disguised as a quota wall by qIsLimit below, which is the other half of the
+   same lesson: never let a code path decide what an error means without keeping the error. */
+function schemaMark(list){
+  let h = 2166136261;
+  const s = list.join('\n');
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return 's' + list.length + '-' + h.toString(36);
+}
 function ensureSchema(env){
   if(schemaPromise) return schemaPromise;
   const stmts = [
@@ -1122,8 +1138,9 @@ function ensureSchema(env){
     'CREATE TABLE IF NOT EXISTS peer_invites (code TEXT PRIMARY KEY, owner_id INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER, used_by INTEGER)',
     'CREATE INDEX IF NOT EXISTS idx_invite_owner ON peer_invites (owner_id, used_at)'
   ];
+  const mark = schemaMark(stmts);
   schemaPromise = (async () => {
-    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === '18') return true; } catch(e){}
+    try { const done = await mStoreGet(env, 'cfg/schema_v'); if(done === mark) return true; } catch(e){}
     let allOk = true;
     for(const q of stmts){
       try { await db(env).prepare(q).run(); }
@@ -1134,7 +1151,7 @@ function ensureSchema(env){
     }
     /* the names already in the file: sealed, and the username column moved onto its HMAC */
     try { await backfillNames(env); } catch(e){}
-    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', '18'); } catch(e){} }
+    if(allOk){ try { await mStorePut(env, 'cfg/schema_v', mark); } catch(e){} }
     return true;
   })();
   return schemaPromise;
@@ -4154,6 +4171,9 @@ export default {
         return qStamp(await api(req, env, url, ctx), qGovernor());
       } catch(e){
         const msg = String(e && e.message || e);
+        /* the phone sees one sentence for a limit and one for a fault; the log keeps the truth
+           either way, because an error nobody can read is an error nobody can fix */
+        try { console.error('ph.api.failed', url.pathname, msg); } catch(_){}
         if(qIsLimit(msg)){
           Q.hit = Date.now();
           const g = qGovernor();
