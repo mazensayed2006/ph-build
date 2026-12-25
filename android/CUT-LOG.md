@@ -534,3 +534,25 @@ one would change the screen he actually uses.
 `com.devicehealth.app.IdentityKey` from `org.thoughtcrime.*`. Those ported files mean Signal's own
 `IdentityKey` and the guard matches on the bare name, but the guard is right about the cost of being
 wrong, and `public` costs nothing. One word, no behaviour.
+
+## Second pass: the donation leaves nothing names (10 files)
+
+After the screens went, the engine behind them came apart from the inside out. This commit is the
+files that no other file in the tree names, in code or in a layout: every one was checked by
+extracting its declared types and functions and searching the whole tree for the name.
+
+- `donations-port/org/signal/donations/DonateWithGooglePayButton.kt` - the Google Pay button
+- `settings-port/.../subscription/InAppPaymentsExtensions.kt` - `PaymentSource.toProto` and the
+  two payment-source conversions; no call site anywhere
+- `settings-port/.../subscription/DonationEvent.kt`
+- `settings-port/.../subscription/DonationPendingBottomSheetViewModel.kt` - its sheet went in the first pass
+- `settings-port/.../subscription/ui/CurrencySelection.kt`, `ui/IdealWeroButton.kt`, `ui/PayPalButton.kt`
+- `settings-port/.../subscription/errors/DonationErrorDialogs.kt`
+- `settings-port/.../subscription/currency/SetCurrencyViewModel.kt` - its fragment went in the first pass
+- `settings-port/.../subscription/completed/TerminalDonationViewModel.kt` - its sheet went in the first pass
+
+Kept because something still names them: `InAppPaymentsRepository` (17 files), `DonationError` and
+`DonationErrorNotifications` (the error type is built in the repository), `DonationErrorParams`,
+`DonationsConfigurationExtensions` (the gift repository and the donor config read it),
+`NetworkFailure`, `BadgeImage`, the permit stack and `GooglePayRepository`/`GooglePayComponent`
+(both named from `AppDependencies` and the conversation).
