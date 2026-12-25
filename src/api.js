@@ -1488,7 +1488,21 @@ async function hiddenSet(env, meId){
 }
 
 async function updatesSince(env, meId, t){
-  if(!(t > 0)) return [];
+  /* t < 0: the caller only wants messages this time (fetchSince asks for those), so no updates. */
+  if(t < 0) return [];
+  /* t = 0: the first pass of a session, and every background pass. It asks for everything the worker
+     still holds - the same rule removedSince() follows below - because the client's contract says so
+     and because returning [] here lost the second tick for good: a delivery mark written while the
+     phone was not looking is older than the cursor the next pass starts from, and the row that mark
+     belongs to already exists, so the since= page never hands it over again. Newest first, so the
+     marks that matter to a conversation are in the one page. */
+  if(!(t > 0)){
+    const recent = await allRows(env,
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at IS NOT NULL AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at DESC LIMIT 200',
+      [meId, meId]);
+    const rows = (recent.results || []).slice().reverse();
+    return await attachReactions(env, meId, rows.map(r => mapMsgRow(r, meId)));
+  }
   /* driven by idx_msg_upd: only the rows that actually changed are read */
   const up = await allRows(env,
     'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_upd WHERE upd_at > ? AND deleted_at IS NULL AND (from_user = ? OR to_user = ?) ORDER BY upd_at ASC LIMIT 200',
