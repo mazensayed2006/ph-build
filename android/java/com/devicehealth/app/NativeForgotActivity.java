@@ -146,7 +146,9 @@ public class NativeForgotActivity extends Activity {
         cardBox.addView(codeBox, gap(16));
 
         passField = input(true);
-        passField.setAutofillHints(View.AUTOFILL_HINT_NEW_PASSWORD);
+        /* no autofill hint on purpose: View has no "new password" constant (it has PASSWORD, which
+           would offer the old one), and a field the platform fills with a saved credential is not
+           what a new password is typed into */
         passToggle = new TextView(this);
         passToggle.setText(R.string.native_login_show);
         passToggle.setTextSize(13);
@@ -422,11 +424,11 @@ public class NativeForgotActivity extends Activity {
         cardLp.topMargin = dp(22);
         page.addView(cardBox, cardLp);
 
-        TextView done = new TextView(this);
-        done.setText(R.string.native_profile_password_changed);
-        done.setTextSize(18);
-        done.setTextColor(textColor);
-        cardBox.addView(done);
+        TextView doneTitle = new TextView(this);
+        doneTitle.setText(R.string.native_profile_password_changed);
+        doneTitle.setTextSize(18);
+        doneTitle.setTextColor(textColor);
+        cardBox.addView(doneTitle);
 
         TextView restore = new TextView(this);
         restore.setText(R.string.native_forgot_done_restore);
