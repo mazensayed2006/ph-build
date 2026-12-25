@@ -140,7 +140,7 @@ object PlaceMap {
 
     val canvasBitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(canvasBitmap)
-    canvas.drawColor(Color.parseColor("#E8E4DE"))
+    canvas.drawColor(ContextCompat.getColor(context, R.color.place_map_paper))
 
     var drawn = 0
     for (tx in firstX..lastX) {
@@ -159,7 +159,7 @@ object PlaceMap {
     if (drawn == 0) return null
 
     drawPin(context, canvas)
-    drawAttribution(canvas)
+    drawAttribution(context, canvas)
 
     val file = fileFor(context, latitude, longitude)
     try {
@@ -205,7 +205,7 @@ object PlaceMap {
   }
 
   /** Their licence asks for it on the picture, so it survives a screenshot and a forwarded file. */
-  private fun drawAttribution(canvas: Canvas) {
+  private fun drawAttribution(context: Context, canvas: Canvas) {
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.WHITE
       textSize = 22f
@@ -217,7 +217,7 @@ object PlaceMap {
     val x = WIDTH - width - 12f
     val y = HEIGHT - 12f
 
-    val backing = Paint().apply { color = Color.argb(140, 0, 0, 0) }
+    val backing = Paint().apply { color = ContextCompat.getColor(context, R.color.place_map_credit_scrim) }
     canvas.drawRect(x - 6f, y - paint.textSize - 2f, x + width + 6f, y + 6f, backing)
     canvas.drawText(text, x, y, paint)
   }
