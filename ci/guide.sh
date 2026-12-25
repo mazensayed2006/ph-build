@@ -89,6 +89,7 @@ done
 need g07 "My recovery code"
 
 echo "##### 6. Restore on a new phone, and its 24-word field"
+if ! has g07 "Restore on a new phone"; then adb shell input swipe 540 1700 540 1200 400; sleep 2; step g07 1; fi
 if tapf g07 "Restore on a new phone"; then
   step g11 5; need g11 "24 words"
   if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
@@ -102,8 +103,8 @@ if tapf g07 "My recovery code"; then
   E=$(python3 $W/where.py $W/g09.xml class 'android.widget.EditText#0')
   if [ "$E" != "0 0" ]; then adb shell input tap $E; sleep 1; adb shell input text "1234"; sleep 1; fi
   tapf g09 "CONFIRM"; sleep 3; step g09b 1
-  if ! has g09b "24"; then pin; tapf g09b "CONFIRM"; sleep 3; step g09c 1; fi
-  step g10 7; need g10 "24"
+  if ! has g09b "words"; then pin; tapf g09b "CONFIRM"; sleep 3; step g09c 1; fi
+  step g10 7; need g10 "words"
   adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
