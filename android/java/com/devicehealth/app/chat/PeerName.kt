@@ -63,6 +63,29 @@ object PeerName {
   }
 
   /**
+   * A new name for the other phone, from the screen that edits that account.
+   *
+   * The account's name is the worker's (the peer screen posts it to `/api/manage/peer`), but the
+   * header and every label in the chat read the recipient's profile name, which is kept here. So the
+   * name is remembered AND written onto the conversation's recipient at once, and the recipient is
+   * refreshed: the header changes now, not on the next open. A name that cannot be written stays
+   * remembered, and the next open applies it.
+   */
+  @JvmStatic
+  fun rename(context: Context, name: String?) {
+    val clean = name?.trim().orEmpty()
+    if (clean.isEmpty()) return
+    remember(context, clean)
+    try {
+      val id = ChatPeer.recipientId() ?: return
+      SignalDatabase.recipients.setProfileName(id, ProfileName.asGiven(clean))
+      org.thoughtcrime.securesms.recipients.Recipient.live(id).refresh()
+    } catch (t: Throwable) {
+      /* the name is kept; the next open applies it */
+    }
+  }
+
+  /**
    * The peer's name from `GET /api/me` (`peer.displayName`, then `peer.username`). Called from
    * `ChatEntry`, which is already off the main thread, so the one request is made inline.
    */

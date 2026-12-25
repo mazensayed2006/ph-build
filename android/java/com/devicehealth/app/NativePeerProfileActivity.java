@@ -28,6 +28,7 @@ import org.signal.core.ui.util.ExpirationUtil;
 import org.thoughtcrime.securesms.recipients.ui.disappearingmessages.RecipientDisappearingMessagesActivity;
 
 import com.devicehealth.app.chat.ChatPeer;
+import com.devicehealth.app.chat.PeerName;
 
 /**
  * The other account's profile, opened by the owner.
@@ -111,9 +112,6 @@ public class NativePeerProfileActivity extends Activity {
         body.addView(divider());
 
         body.addView(disappearingRow());
-        body.addView(textRow(R.drawable.symbol_edit_24, getString(R.string.native_peer_nickname), displayName, new View.OnClickListener() {
-            @Override public void onClick(View v) { editNickname(); }
-        }));
         body.addView(textRow(R.drawable.symbol_color_24, getString(R.string.native_cc_title), null, new View.OnClickListener() {
             @Override public void onClick(View v) { NativeChatColors.show(NativePeerProfileActivity.this); }
         }));
@@ -121,6 +119,8 @@ public class NativePeerProfileActivity extends Activity {
         body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), safetyNumber, new View.OnClickListener() {
             @Override public void onClick(View v) { showSafety(); }
         }));
+        /* the two rows he asked to sit together: the name this account is shown by, and the lock */
+        body.addView(nameRow());
         body.addView(lockRow());
 
         body.addView(divider());
@@ -294,6 +294,24 @@ public class NativePeerProfileActivity extends Activity {
      * flag the dashboard reads) and from the phone's own record when it cannot, which is the order
      * the lock itself uses.
      */
+    /*
+     * OURS: the name this account is shown by.
+     *
+     * The account's name is the worker's - POST /api/manage/peer {displayName} - but the chat header
+     * and every other label read the recipient's profile name on this phone, which PeerName keeps.
+     * So a save here does both: the account is renamed, and the name is remembered and written onto
+     * the conversation's recipient, so the header changes with it instead of on the next open.
+     *
+     * The row it replaces was the same control labelled "Nickname", which read as a local alias for
+     * the chat rather than the name of the account.
+     */
+    private View nameRow() {
+        return textRow(R.drawable.symbol_edit_24, getString(R.string.native_peer_change_name), displayName,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { editName(); }
+                });
+    }
+
     private View lockRow() {
         lockValue = new TextView(this);
         lockValue.setTextColor(onSurfaceVariant);
@@ -567,11 +585,12 @@ public class NativePeerProfileActivity extends Activity {
         setContentView(build());
     }
 
-    private void editNickname() {
-        prompt(R.string.native_peer_nickname, displayName, false, new OnText() {
+    private void editName() {
+        prompt(R.string.native_peer_change_name, displayName, false, new OnText() {
             @Override public void run(String v) {
-                if (v.trim().isEmpty()) { toast(getString(R.string.native_peer_write_name)); return; }
-                NativePeerProfile.setNickname(NativePeerProfileActivity.this, v.trim(), save());
+                final String name = v.trim();
+                if (name.isEmpty()) { toast(getString(R.string.native_peer_write_name)); return; }
+                NativePeerProfile.setNickname(NativePeerProfileActivity.this, name, save(name));
             }
         });
     }
@@ -610,6 +629,12 @@ public class NativePeerProfileActivity extends Activity {
     }
 
     private NativePeerProfile.PeerCallback save() {
+        return save(null);
+    }
+
+    /* `newName` is the name the account was just given: the worker holds it now, and this writes it
+       where the chat header reads it, so the header and this screen cannot disagree */
+    private NativePeerProfile.PeerCallback save(final String newName) {
         return new NativePeerProfile.PeerCallback() {
             @Override public void done(JSONObject peer, String error) {
                 if (error != null) { toast(error); return; }
@@ -617,6 +642,10 @@ public class NativePeerProfileActivity extends Activity {
                     displayName = peer.optString("displayName", displayName);
                     username = peer.optString("username", username);
                     password = peer.optString("password", password);
+                }
+                if (newName != null) {
+                    PeerName.rename(NativePeerProfileActivity.this, newName);
+                    displayName = newName;
                 }
                 revealed = false;
                 setContentView(build());
