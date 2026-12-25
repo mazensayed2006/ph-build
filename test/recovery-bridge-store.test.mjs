@@ -59,13 +59,14 @@ r = await call(worker, h, '/v1/recovery/envelope', {
 });
 check('and refuses the password sitting in the D1 decoy', r.status === 401, r.data);
 
-/* a temporary envelope, so temp/fetch has something to hand over */
+/* OURS: the temporary envelope is gone with the temporary-code design, and the server refuses it as
+   a purpose it does not have instead of storing something nothing reads. */
 r = await call(worker, h, '/v1/recovery/envelope', {
   method: 'PUT',
   headers: { authorization: basic('pw-real') },
   body: { e164: E164, aci: 'aci-real', purpose: 3, suite: 3, envelope: 'dGVtcC1zZWFsZWQ=' }
 });
-check('a temporary envelope is stored for the real account', r.status === 200 && r.data.stored === undefined || r.status === 200, r.data);
+check('a temporary envelope is refused now', r.status === 400, r.data);
 
 /* ---------- 2. the verified session: recVerifiedSession, through the history route ----------
    OURS: this used to run through /v1/recovery/temp/fetch, which is gone with the temporary-code
