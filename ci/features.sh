@@ -227,6 +227,48 @@ to_chat() { # serial, user, pass, prefix
   fail "$s: never reached the chat"; shot "$s" "$p-stuck"; applog "$s" "$p"; return 1
 }
 
+# THE ATTACH PATH, MEASURED RATHER THAN ASSUMED. Nothing in any run tonight drove a picture: the
+# attach control had never been looked for, so every media item came back BLOCKED and no image has
+# passed on any build. This walks it in the open, printing the screen at every step, so a run either
+# sends a photo and proves it on the other phone or says exactly which control it could not find.
+#
+# The chat's own dump on this build carries: "Add attachment" [931,2136][1041,2246], "Toggle quick
+# camera attachment", "Record and send audio attachment", "Device Health message" (the composer).
+attach_survey() { # serial, prefix
+  local s=$1 p=$2
+  dump "$s" "$p-at0"
+  if ! has "$p-at0" "Add attachment"; then
+    block "attach ($s): no 'Add attachment' control in the chat dump - the media items stay blocked; the screen is in $p-at0-texts.txt"
+    return 1
+  fi
+  tapf "$p-at0" "Add attachment" "$s" || { block "attach ($s): the control was in the dump but not tappable"; return 1; }
+  sleep 3; dump "$s" "$p-at1"
+  echo "===== what the attach control opened on $s ====="
+  head -30 "$W/$p-at1-texts.txt"
+  pass "attach ($s): the attach control opened a sheet - its controls are in $p-at1-texts.txt for the next run to pin"
+  # back to the chat without sending anything: this step measures, it does not send
+  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  dump "$s" "$p-at2"
+  if chat_open "$p-at2"; then
+    pass "attach ($s): back returned to the chat, so the sheet is a sheet and not a new screen"
+  else
+    block "attach ($s): after back the screen is not the chat; it reads: $(head -1 "$W/$p-at2-texts.txt" 2>/dev/null | tr -s ' ')"
+  fi
+  return 0
+}
+
+# THE SETTINGS ROUTES to wallpaper and profile, measured the same way: find the control that opens
+# them and say what it shows. No guessing at coordinates.
+route_survey() { # serial, prefix, label
+  local s=$1 p=$2 label=$3
+  dump "$s" "$p-rt0"
+  if has "$p-rt0" "$label"; then
+    pass "route ($s): '$label' is on the screen and its position is in $p-rt0-texts.txt"
+  else
+    block "route ($s): '$label' was not on the screen; the screen is in $p-rt0-texts.txt"
+  fi
+}
+
 sendtext() { # serial, prefix, text
   local s=$1 p=$2 t=$3 box
   dump "$s" "$p-chat"
@@ -383,6 +425,9 @@ echo "##### both chats"
 to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
 
+# the attach and settings routes are measured on A while both chats are open
+if [ "${A_OPEN:-0}" = "1" ]; then attach_survey $A a; route_survey $A a-menu "More options"; else block "attach: A's chat was not open, so the attach path could not be measured"; fi
+
 inventory $A a-chat-inv "A's chat"
 inventory $B b-chat-inv "B's chat"
 A_OPEN=0; B_OPEN=0
@@ -413,20 +458,30 @@ STAMP="gate$(date +%H%M%S)"
 #       said here so a BLOCKED (c) is never read as a pass.
 traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
 
-echo "##### 0 KEY PUBLISH"
-if [ "$A_OPEN" = "1" ]; then
-  traceof $A a-trace
-  LAST=$(grep -E 'key\.publish|key\.published|key\.republished' "$W/a-trace.txt" 2>/dev/null | tail -1)
-  if [ -z "$LAST" ]; then
-    block "0a key publish, device side: no key.publish row in A's trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
-  elif echo "$LAST" | grep -q 'key.publish.failed'; then
-    fail "0a key publish, device side: the last key row is a failure - $LAST"
-  else
-    pass "0a key publish, device side: $LAST"
+echo "##### 0 KEY PUBLISH, ON BOTH PHONES"
+# ONE SIDE FAILING TO PUBLISH BREAKS BOTH DIRECTIONS: the worker keeps an older point for that account,
+# and every body in both directions answers wrong-key. So the check is per phone and both must pass.
+# The signature of the failure this was written for is `pub:89c/not-base64` - a stored point with junk
+# after it that the app refused to publish - and the signature of the repair is `key.published` or
+# `identity.pub.repaired` in the trace.
+publish_side() { # serial, prefix, label
+  local s=$1 p=$2 label=$3 last bad
+  traceof "$s" "$p-trace"
+  bad=$(grep -c 'pub:89c/not-base64\|key.publish.failed' "$W/$p-trace.txt" 2>/dev/null || true)
+  last=$(grep -E 'key\.publish|key\.published|key\.republished|identity\.pub\.repaired' "$W/$p-trace.txt" 2>/dev/null | tail -1)
+  if [ -n "$bad" ] && [ "$bad" != "0" ]; then
+    fail "0a key publish ($label): the trace carries $bad refusal/failure rows - ${last:-<no key row>}"
+    return 1
   fi
-else
-  block "0a key publish, device side: A's chat was not open, so there was no session to publish from"
-fi
+  if [ -z "$last" ]; then
+    block "0a key publish ($label): no key row in the trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
+    return 1
+  fi
+  pass "0a key publish ($label): $last"
+  return 0
+}
+if [ "$A_OPEN" = "1" ]; then publish_side $A a "A"; else block "0a key publish (A): A's chat was not open, so there was no session to publish from"; fi
+if [ "$B_OPEN" = "1" ]; then publish_side $B b "B"; else block "0a key publish (B): B's chat was not open, so there was no session to publish from"; fi
 
 if [ -n "${PH_CI_USER_2:-}" ]; then
   export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"

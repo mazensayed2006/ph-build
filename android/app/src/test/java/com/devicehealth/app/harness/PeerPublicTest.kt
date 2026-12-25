@@ -201,6 +201,27 @@ class PeerPublicTest {
   }
 
   /**
+   * The shape the device actually had: an UNPADDED point with two characters after it.
+   *
+   * 65 bytes is 88 characters in base64 with its padding and 87 without, so 87 + 2 = 89 - and the
+   * scan used to stop at 88, which is the one length that decodes to 66 bytes. The phone logged
+   * `pub:89c/not-base64`, refused to publish, and the worker kept a key from another identity: every
+   * body and file failed with "wrong key" in both directions (25 Dec 22:29).
+   */
+  @Test
+  fun anUnpaddedPointWithJunkAfterItIsRead() {
+    val clean = b64(uncompressed())
+    val unpadded = clean.trimEnd('=')
+    assertEquals("the point is 87 characters without padding", 87, unpadded.length)
+
+    for (junk in listOf("*", "**", "****")) {
+      val wire = unpadded + junk
+      val back = java.util.Base64.getEncoder().encodeToString(PeerPublic.raw(PeerPublic.parse(wire)))
+      assertEquals("trailing junk after an unpadded point: $wire", clean, back)
+    }
+  }
+
+  /**
    * Junk in the MIDDLE is not repaired, on purpose.
    *
    * The tolerance is for a point with something appended - the `pub:89c` and `pub:91c` rows. A decoder
