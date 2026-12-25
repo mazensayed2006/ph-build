@@ -1,0 +1,561 @@
+/*
+ * The one implementation of [WorkerApi], on OkHttp.
+ *
+ * OkHttp is already in the app at 5.3.2 (`app/build.gradle` line 141) and is what the ported
+ * network layer uses, so this adds no dependency and no second HTTP idiom.
+ *
+ * Three rules this class keeps, all of them the page's own, because the two clients talk to the same
+ * worker and a difference here is a bug that only shows on one of them:
+ *
+ * 1. One retry, on the network only. `src/app.js` re-issues a request once after a 401 (line 124);
+ *    here an `IOException` gets one more attempt, because a phone on a bad link loses connections
+ *    constantly. A second failure is [WorkerException.Network] and the caller decides. OkHttp's own
+ *    `retryOnConnectionFailure` is off, so the number of attempts is this file's, not a guess.
+ *
+ * 2. A 401 is not a sign-out until `/api/me` says so too. The worker answers 401 to an expired
+ *    token, but also to a call that raced a token roll. Only when the cheap probe is refused as
+ *    well is the token dropped and [WorkerException.Unauthorized] raised with `sessionEnded = true`.
+ *
+ * 3. The worker's own words reach the caller. Every refusal is `{error: "..."}` (`j()`,
+ *    `src/api.js` line 5); that string becomes the exception's message, so a screen shows
+ *    "لا يوجد جهاز آخر مرتبط" instead of "HTTP 409".
+ *
+ * Every call is a blocking OkHttp call run on [Dispatchers.IO]; nothing here touches the main thread.
+ */
+package com.devicehealth.app.net
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+class HttpWorkerApi(
+  rawBaseUrl: String,
+  private val tokens: TokenStore,
+  private val client: OkHttpClient = defaultClient()
+) : WorkerApi {
+
+  override val baseUrl: String = rawBaseUrl.trimEnd('/')
+
+  override fun adoptToken(token: String) {
+    tokens.save(token, baseUrl)
+  }
+
+  override fun hasToken(): Boolean = tokens.token() != null
+
+  /* ---------- the calls ---------- */
+
+  override suspend fun ping(): ServerInfo = io {
+    val o = callJson("GET", "/api/ping", auth = false)
+    ServerInfo(
+      ok = o.optBoolean("ok", false),
+      time = o.optLong("t", 0L),
+      version = o.optInt("v", 0),
+      build = o.optString("b", "")
+    )
+  }
+
+  override suspend fun login(username: String, password: String): Session = io {
+    val payload = JSONObject()
+      .put("username", username)
+      .put("password", password)
+    val o = callJson("POST", "/api/login", json = payload, auth = false)
+    val token = o.optString("token", "")
+    if (token.isBlank()) throw WorkerException.Malformed("login answered without a token")
+    val user = User.from(o.optJSONObject("user"))
+    /* stored before this returns: every later call reads it from here, not from a field, so a
+       caller that re-creates the client still finds the session */
+    tokens.save(token, baseUrl)
+    Session(token = token, user = user)
+  }
+
+  override suspend fun me(): Account = io {
+    val o = callJson("GET", "/api/me")
+    Account(
+      user = User.from(o.optJSONObject("user")),
+      isOwner = o.optJSONObject("user")?.optBoolean("isOwner", false) ?: false,
+      hasPin = o.optBoolean("hasPin", false),
+      avatar = o.stringOrNull("avatar"),
+      peer = PeerAccount.from(o.optJSONObject("peer")),
+      paired = o.optBoolean("paired", false),
+      phone = o.stringOrNull("phone")
+    )
+  }
+
+  override suspend fun setPhone(e164: String): String = io {
+    val payload = JSONObject().put("e164", e164)
+    val o = callJson("POST", "/api/account/phone", json = payload)
+    o.optString("phone", e164)
+  }
+
+  override suspend fun logout(): Unit = io {
+    try {
+      if (tokens.token() != null) callJson("POST", "/api/logout", json = JSONObject())
+    } finally {
+      tokens.clear()
+    }
+    Unit
+  }
+
+  override suspend fun send(request: SendRequest): SendResult = io {
+    val o = callJson("POST", "/api/send", json = request.toJson())
+    val message = o.optJSONObject("message")
+      ?: throw WorkerException.Malformed("send answered without a message")
+    SendResult(message = WorkerMessage.from(message), duplicate = o.optBoolean("duplicate", false))
+  }
+
+  override suspend fun thread(
+    since: Long,
+    changesSince: Long,
+    limit: Int,
+    tail: Boolean
+  ): ThreadPage = io {
+    /* the worker caps a page at 400 and defaults to 200 (`src/api.js` line 1029) */
+    val page = limit.coerceIn(1, 400)
+    val query = StringBuilder("/api/thread?since=")
+      .append(since)
+      .append("&t=")
+      .append(changesSince)
+      .append("&limit=")
+      .append(page)
+    if (tail) query.append("&tail=1")
+    ThreadPage.from(callJson("GET", query.toString()))
+  }
+
+  override suspend fun wait(since: Long, changesSince: Long, timeoutSeconds: Int): ThreadPage = io {
+    /* the worker clamps the timeout to 3..25 seconds (`src/api.js` line 1077) */
+    val seconds = timeoutSeconds.coerceIn(3, 25)
+    val query = "/api/wait?since=$since&t=$changesSince&timeout=$seconds"
+    ThreadPage.from(callJson("GET", query))
+  }
+
+  override suspend fun fetchSince(id: Long): List<WorkerMessage> = io {
+    /* -1 is "messages only": the worker answers no updates for a negative t, so a page of messages
+       does not carry two hundred mark rows the caller will not read. The marks have their own call. */
+    thread(since = id, changesSince = -1L, limit = PAGE_SIZE).messages
+  }
+
+  override suspend fun updatesSince(changesSince: Long): ThreadPage =
+    thread(since = 0L, changesSince = changesSince, limit = 1)
+
+  override suspend fun removedSince(): List<Long> = io {
+    val o = callJson("GET", "/api/removed")
+    val a = o.optJSONArray("ids")
+    val out = ArrayList<Long>()
+    if (a != null) for (i in 0 until a.length()) out.add(a.optLong(i, 0L))
+    out
+  }
+
+  override suspend fun markRead(upToId: Long): Unit = io {
+    callJson("POST", "/api/read", json = JSONObject().put("id", upToId))
+    Unit
+  }
+
+  override suspend fun deleteMessage(id: Long): Boolean = io {
+    val o = callJson("POST", "/api/delete", json = JSONObject().put("id", id))
+    o.optBoolean("ok", false)
+  }
+
+  override suspend fun typing(): Unit = io {
+    callJson("POST", "/api/typing", json = JSONObject())
+    Unit
+  }
+
+  override suspend fun presence(): PeerPresence? = io {
+    PeerPresence.from(callJson("GET", "/api/presence").optJSONObject("peer"))
+  }
+
+  override suspend fun react(messageId: Long, emoji: String): ReactionResult = io {
+    val o = callJson(
+      "POST",
+      "/api/msg/react",
+      json = JSONObject().put("id", messageId).put("emoji", emoji)
+    )
+    ReactionResult(
+      messageId = o.optLong("id", messageId),
+      reactions = Reaction.list(o.optJSONArray("reactions")),
+      reactedAt = o.optLong("reactedAt", 0L)
+    )
+  }
+
+  override suspend fun vote(messageId: Long, options: List<Int>): PollTally = io {
+    val opts = org.json.JSONArray()
+    options.forEach { opts.put(it) }
+    val o = callJson(
+      "POST",
+      "/api/vote",
+      json = JSONObject().put("id", messageId).put("opts", opts)
+    )
+    PollTally.from(o)
+  }
+
+  override suspend fun publishKey(pub: String): Unit = io {
+    callJson("POST", "/api/keys", json = JSONObject().put("pub", pub))
+    Unit
+  }
+
+  override suspend fun peerPublic(): String? = io {
+    val o = callJson("GET", "/api/keys")
+    val pub = o.optString("pub", "")
+    if (pub.isEmpty()) null else pub
+  }
+
+  /**
+   * `POST /api/diag/client {rid, size, outcome, ...}`: one row in the worker's `diag_upload` table,
+   * the same table `/api/diag/upload` reads back with the read key.
+   *
+   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
+   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
+   * was a sentence on his screen. This puts the state in the table instead, so the answer is read
+   * from the server rather than from a screenshot. Best effort by contract - a phone that cannot
+   * report a diagnostic is still a phone that works.
+   */
+  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject()) {
+    try {
+      io {
+        val body = JSONObject()
+          .put("rid", rid)
+          .put("size", 0)
+          .put("outcome", outcome)
+        val keys = fields.keys()
+        while (keys.hasNext()) {
+          val k = keys.next()
+          body.put(k, fields.get(k))
+        }
+        callJson("POST", "/api/diag/client", json = body)
+      }
+    } catch (t: Throwable) {
+      /* a diagnostic is not worth a second failure */
+    }
+  }
+
+  override suspend fun attach(
+    messageId: Long,
+    mediaKey: String,
+    mediaType: String,
+    mediaSize: Long
+  ): AttachResult = io {
+    val payload = JSONObject()
+      .put("id", messageId)
+      .put("mediaKey", mediaKey)
+      .put("mediaType", mediaType)
+      .put("mediaSize", mediaSize)
+    val o = callJson("POST", "/api/attach", json = payload)
+    AttachResult(
+      messageId = o.optLong("id", messageId),
+      mediaKey = o.optString("mediaKey", mediaKey)
+    )
+  }
+
+  override suspend fun upload(bytes: ByteArray, mimeType: String): UploadRef = io {
+    val answer = raw("POST", url("/api/upload"), bytes = bytes, contentType = mimeType)
+    if (answer.code !in 200..299) throw httpError(answer)
+    val o = parseObject(answer)
+    UploadRef(
+      key = o.optString("key", ""),
+      type = o.optString("type", mimeType),
+      size = o.optLong("size", bytes.size.toLong())
+    )
+  }
+
+  override suspend fun upload(
+    file: File,
+    mimeType: String,
+    onProgress: ((sent: Long, total: Long) -> Unit)?
+  ): UploadRef = io {
+    val total = file.length()
+    if (total <= 0L) throw WorkerException.Http(400, "ملف فارغ", "empty")
+
+    val init = callJson(
+      "POST",
+      "/api/up/init",
+      json = JSONObject().put("size", total).put("type", mimeType)
+    )
+    val uploadId = init.optString("id", "")
+    val chunk = init.optLong("chunk", DEFAULT_CHUNK)
+    if (uploadId.isBlank() || chunk <= 0L) {
+      throw WorkerException.Malformed("up/init answered without an id or a chunk size")
+    }
+
+    val parts = ((total + chunk - 1) / chunk).toInt()
+    val already = landedParts(uploadId, parts)
+    val piece = ByteArray(chunk.toInt())
+
+    var sent = 0L
+    file.inputStream().use { input ->
+      for (n in 0 until parts) {
+        val read = readFully(input, piece)
+        if (read <= 0) break
+        if (!already.contains(n)) {
+          val body = if (read == piece.size) piece else piece.copyOf(read)
+          val answer = raw(
+            "PUT",
+            url("/api/up/part?id=$uploadId&n=$n"),
+            bytes = body,
+            contentType = OCTET_STREAM
+          )
+          if (answer.code !in 200..299) throw httpError(answer)
+        }
+        sent += read
+        onProgress?.invoke(sent, total)
+      }
+    }
+
+    val done = callJson(
+      "POST",
+      "/api/up/done",
+      json = JSONObject().put("id", uploadId).put("parts", parts).put("type", mimeType)
+    )
+    UploadRef(
+      key = done.optString("key", ""),
+      type = done.optString("type", mimeType),
+      size = done.optLong("size", total)
+    )
+  }
+
+  override suspend fun download(mediaKey: String, range: MediaRange?): MediaBytes = io {
+    val headers = if (range != null) mapOf("Range" to range.header()) else emptyMap()
+    val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers)
+    if (answer.code != 200 && answer.code != 206) throw httpError(answer)
+    val span = parseContentRange(answer.contentRange)
+    MediaBytes(
+      data = answer.bytes,
+      contentType = answer.contentType ?: OCTET_STREAM,
+      partial = answer.code == 206,
+      totalSize = span?.third ?: if (answer.code == 200) answer.bytes.size.toLong() else null,
+      rangeStart = span?.first,
+      rangeEnd = span?.second
+    )
+  }
+
+  /* ---------- the wire ---------- */
+
+  /** One answer, before any of it is read as JSON: the status decides how to read the body. */
+  private class Answer(
+    val code: Int,
+    val bytes: ByteArray,
+    val contentType: String?,
+    val contentRange: String?
+  ) {
+    val text: String get() = String(bytes, Charsets.UTF_8)
+  }
+
+  /**
+   * One request, with the single retry this layer allows. A request is built fresh for each attempt,
+   * so a retried body is the same bytes rather than a stream that has already been consumed.
+   */
+  private fun raw(
+    method: String,
+    absoluteUrl: String,
+    json: JSONObject? = null,
+    bytes: ByteArray? = null,
+    contentType: String? = null,
+    auth: Boolean = true,
+    headers: Map<String, String> = emptyMap(),
+    retry: Boolean = true
+  ): Answer {
+    var attempt = 0
+    while (true) {
+      val builder = Request.Builder().url(absoluteUrl)
+      for ((name, value) in headers) builder.header(name, value)
+      if (auth) builder.header("Authorization", "Bearer " + (tokens.token() ?: throw WorkerException.NoToken()))
+
+      val body: RequestBody? = when {
+        json != null -> json.toString().toRequestBody(JSON)
+        bytes != null -> bytes.toRequestBody(contentType?.toMediaType())
+        else -> null
+      }
+      builder.method(method, body)
+
+      try {
+        client.newCall(builder.build()).execute().use { response ->
+          return Answer(
+            code = response.code,
+            bytes = response.body.bytes(),
+            contentType = response.header("content-type"),
+            contentRange = response.header("content-range")
+          )
+        }
+      } catch (e: IOException) {
+        if (!retry || attempt >= 1) throw WorkerException.Network(e)
+        attempt++
+      }
+    }
+  }
+
+  /** A JSON call: the 401 probe, then the body, then the refusal. */
+  private fun callJson(
+    method: String,
+    pathAndQuery: String,
+    json: JSONObject? = null,
+    auth: Boolean = true
+  ): JSONObject {
+    val absoluteUrl = url(pathAndQuery)
+    var answer = raw(method, absoluteUrl, json = json, auth = auth)
+
+    if (answer.code == 401 && auth) {
+      /* a live token means the call raced a token roll: the page retries once for the same reason */
+      if (sessionAlive()) {
+        answer = raw(method, absoluteUrl, json = json, auth = auth)
+      }
+      if (answer.code == 401) {
+        val text = errorText(answer)
+        tokens.clear()
+        throw WorkerException.Unauthorized(text, sessionEnded = true)
+      }
+    }
+
+    if (answer.code !in 200..299) throw httpError(answer)
+    return parseObject(answer)
+  }
+
+  /**
+   * The page's probe (`src/app.js` line 108): ask `/api/me` who we are. A refusal there means the
+   * session is over; no network is not a sign-out, so a failed call counts as alive.
+   */
+  private fun sessionAlive(): Boolean {
+    return try {
+      raw("GET", url("/api/me"), retry = false).code != 401
+    } catch (e: WorkerException.Network) {
+      true
+    } catch (e: WorkerException.NoToken) {
+      false
+    }
+  }
+
+  /** A non-2xx answer, with the worker's own error text when it sent one. */
+  private fun httpError(answer: Answer): WorkerException {
+    var message: String? = null
+    var code: String? = null
+    try {
+      val o = JSONObject(answer.text)
+      val text = o.optString("error", "")
+      if (text.isNotBlank()) message = text
+      val tag = o.optString("code", "")
+      if (tag.isNotBlank()) code = tag
+    } catch (e: Exception) {
+      /* not JSON: a proxy error page, or the plain-text 401 of /api/media */
+    }
+    if (answer.code == 401) return WorkerException.Unauthorized(message, sessionEnded = true)
+    val fallback = answer.text.take(200).trim()
+    return WorkerException.Http(
+      status = answer.code,
+      serverMessage = message ?: if (fallback.isEmpty()) null else fallback,
+      code = code
+    )
+  }
+
+  private fun errorText(answer: Answer): String? {
+    return try {
+      val text = JSONObject(answer.text).optString("error", "")
+      if (text.isBlank()) null else text
+    } catch (e: Exception) {
+      null
+    }
+  }
+
+  private fun parseObject(answer: Answer): JSONObject {
+    val text = answer.text
+    if (text.isBlank()) return JSONObject()
+    return try {
+      JSONObject(text)
+    } catch (e: Exception) {
+      throw WorkerException.Malformed("the answer is not JSON: " + text.take(200), e)
+    }
+  }
+
+  /** `bytes 0-99/1234` -> (0, 99, 1234). Null for a full answer with no range. */
+  private fun parseContentRange(header: String?): Triple<Long, Long, Long>? {
+    if (header == null) return null
+    val match = CONTENT_RANGE.find(header) ?: return null
+    val start = match.groupValues[1].toLongOrNull() ?: return null
+    val end = match.groupValues[2].toLongOrNull() ?: return null
+    val total = match.groupValues[3].toLongOrNull() ?: return null
+    return Triple(start, end, total)
+  }
+
+  /** Which pieces the worker already holds, so a resumed upload does not send them again. */
+  private fun landedParts(uploadId: String, parts: Int): Set<Int> {
+    val out = HashSet<Int>()
+    try {
+      val o = callJson("GET", "/api/up/state?id=$uploadId&n=$parts")
+      val have = o.optJSONArray("have") ?: return out
+      for (i in 0 until have.length()) out.add(have.optInt(i, -1))
+    } catch (e: Exception) {
+      /* the state call is an optimisation: if it fails, every piece is simply sent again */
+    }
+    return out
+  }
+
+  /** Fills [buffer] from [input] until it is full or the file ends. Returns how many bytes landed. */
+  private fun readFully(input: java.io.InputStream, buffer: ByteArray): Int {
+    var filled = 0
+    while (filled < buffer.size) {
+      val read = input.read(buffer, filled, buffer.size - filled)
+      if (read < 0) break
+      filled += read
+    }
+    return filled
+  }
+
+  private fun url(pathAndQuery: String): String = baseUrl + pathAndQuery
+
+  /* the block is a suspend lambda: every call inside it is a suspend call too, and the whole chain
+     stays on the coroutine instead of blocking a thread (fetchSince -> thread is one of them) */
+  private suspend fun <T> io(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+
+  companion object {
+
+    /**
+     * The worker this app talks to. `MainActivity.BASE` holds the same string and `WatchService`
+     * carries it as its own fallback (line 100); it is repeated here because `MainActivity.BASE` is
+     * package-private and this package cannot read it. The value the page writes into `ph`/`base`
+     * wins over this one.
+     */
+    const val FALLBACK_BASE_URL = "https://phone-health-preview.studentmailmail28.workers.dev"
+
+    /** `/api/thread` defaults to 200 and caps at 400 (`src/api.js` line 1029). */
+    const val PAGE_SIZE = 400
+
+    /** `CHUNK` in `src/api.js` line 24: the piece size the worker's own uploader uses. */
+    const val DEFAULT_CHUNK = 2L * 1024L * 1024L
+
+    private val JSON: MediaType = "application/json; charset=utf-8".toMediaType()
+    private const val OCTET_STREAM = "application/octet-stream"
+    private val CONTENT_RANGE = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+)")
+
+    /**
+     * The client every call uses. The read timeout is longer than the worker's 25-second long-poll
+     * (`/api/wait`), and the call timeout is longer than a 24 MB upload on a slow link.
+     */
+    fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(90, TimeUnit.SECONDS)
+      .writeTimeout(90, TimeUnit.SECONDS)
+      .callTimeout(180, TimeUnit.SECONDS)
+      .retryOnConnectionFailure(false)
+      .build()
+
+    /**
+     * The origin every `/api/...` call uses: what the page wrote into `ph`/`base`, else the preview
+     * origin above. Anything else that talks to this worker rather than the bridge takes its base
+     * from here, so a move of the worker only has to be recorded in one place.
+     */
+    fun appBaseUrl(context: Context): String = PrefsTokenStore(context).baseUrl() ?: FALLBACK_BASE_URL
+
+    /** The app's client: the token from `ph`, the base from `ph` or the fallback above. */
+    fun forApp(context: Context): WorkerApi {
+      val store = PrefsTokenStore(context)
+      return HttpWorkerApi(store.baseUrl() ?: FALLBACK_BASE_URL, store)
+    }
+  }
+}

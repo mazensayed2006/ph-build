@@ -1,0 +1,65 @@
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+<attr name="search_view_style" format="reference" />
+<attr name="settingsToolbarStyle" format="reference" />
+    <declare-styleable name="ChatColorPreviewView">
+        <attr name="ccpv_chat_bubble_count" format="integer" />
+    </declare-styleable>
+    <declare-styleable name="BadgeImageView">
+        <attr name="badge_size" format="enum">
+            <enum name="small" value="0" />
+            <enum name="medium" value="1" />
+            <enum name="large" value="2" />
+            <enum name="xlarge" value="3" />
+            <enum name="badge_64" value="4" />
+            <enum name="badge_112" value="5" />
+        </attr>
+    </declare-styleable>
+    <declare-styleable name="CircularProgressMaterialButton">
+        <attr name="circularProgressMaterialButton__label" format="string" />
+    </declare-styleable>
+    <declare-styleable name="ContactFilterView">
+        <attr name="searchTextStyle" format="reference" />
+        <attr name="showDialpad" format="boolean" />
+        <attr name="cfv_autoFocus" format="boolean" />
+        <attr name="cfv_background" format="reference" />
+    </declare-styleable>
+    <declare-styleable name="ConversationScrollToView">
+        <attr name="cstv_scroll_button_src" format="reference" />
+    </declare-styleable>
+    <declare-styleable name="DeliveryStatusView">
+        <attr name="iconColor" format="color" />
+    </declare-styleable>
+    <declare-styleable name="LinkPreviewView">
+        <attr name="linkpreview_type" format="enum">
+            <enum name="conversation" value="0" />
+            <enum name="compose" value="1" />
+        </attr>
+    </declare-styleable>
+    <declare-styleable name="QrView">
+        <attr name="qr_foreground_color" format="color" />
+        <attr name="qr_background_color" format="color" />
+    </declare-styleable>
+    <declare-styleable name="ReactionsConversationView">
+      <attr name="rcv_outgoing" format="boolean" />
+    </declare-styleable>
+    <declare-styleable name="ThumbnailView">
+        <attr name="minWidth" />
+        <attr name="maxWidth" />
+        <attr name="minHeight" />
+        <attr name="maxHeight" />
+        <attr name="thumbnail_radius" format="dimension" />
+        <attr name="thumbnail_fit" format="enum">
+            <enum name="center_crop" value="0" />
+            <enum name="fit_center" value="1" />
+        </attr>
+        <!-- Color to overlay on top of image. This should be a transparent color so that the user can still see the original thumbnail underneath. -->
+        <attr name="transparent_overlay_color" format="color" />
+    </declare-styleable>
+    <declare-styleable name="ViewOnceMessageView">
+        <attr name="revealable_textColor" format="color" />
+        <attr name="revealable_openedIconColor" format="color" />
+        <attr name="revealable_unopenedIconColor" format="color" />
+        <attr name="revealable_circleColor" format="color" />
+        <attr name="revealable_circleColorWithWallpaper" format="color" />
+    </declare-styleable>
+</resources>
