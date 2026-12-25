@@ -301,6 +301,7 @@
   <string name="native_dash_recovery_no_identity">This phone has not set up its identity yet, so it cannot make a recovery code. Nothing was changed.</string>
   <string name="native_dash_recovery_store_failed">The code could not be saved on this phone. Nothing was changed. Try again.</string>
   <string name="native_dash_recovery_internal">Something went wrong on this phone. Nothing was changed; the diagnostics screen has the detail.</string>
+  <string name="native_dash_recovery_code_changed">This code changed when the two phones were linked. This is the new one - the one written down before it no longer restores anything.</string>
   <string name="native_dash_recovery_not_backed_up">These words are on this phone only. They are not backed up to the server yet.</string>
   <string name="native_dash_recovery_backed_up">These words are on this phone and backed up to the server.</string>
   <string name="native_dash_recovery_offline">Could not reach the server just now. Open this screen again to retry.</string>
@@ -354,28 +355,35 @@
 
   <!-- OURS: taking the other side's key with their password, once. -->
   <string name="native_dash_peer_key_row">The other phone key</string>
-  <string name="native_dash_peer_key_info">If the other phone holds the key, type its account password here once. Both phones then use the same key, and this phone\'s account keeps its own password. If that account\'s password changes later, a new phone will need the new one - nothing is sent to you when it changes.</string>
+  <string name="native_dash_peer_key_info">The key the other phone seals with. It comes to this phone sealed to this phone\'s key, and both phones end up on the same one.</string>
   <string name="native_dash_peer_key_title">The other phone key</string>
-  <string name="native_dash_peer_key_password">Its account password</string>
+  <string name="native_dash_peer_key_password">No password needed</string>
   <string name="native_dash_peer_key_empty">Type the password</string>
-  <string name="native_dash_peer_key_failed">That password did not open the key, or no key was left</string>
+  <string name="native_dash_peer_key_failed">That key did not open, or the other phone has left none</string>
   <string name="native_dash_peer_key_done">This phone now uses the same key</string>
   <string name="native_dash_peer_key_mismatch_title">The two phones hold different keys</string>
-  <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Type that account\'s password once and this phone takes its key; the account here keeps its own password. If that password changes later, a new phone will need the new one - nothing is sent to you when it changes.</string>
+  <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Tap once and the other phone\'s key comes over sealed to this phone; nothing is typed and no password crosses either phone.</string>
   <string name="native_dash_peer_key_use">Use its key</string>
   <string name="native_dash_peer_key_leave">Leave it</string>
   <string name="native_dash_peer_key_kept">The current key stays, so the messages and pictures sealed to the other key will not open on this phone.</string>
   <string name="native_dash_peer_key_no_blob">The other phone has not uploaded its key yet. It needs to open the app on a build that syncs the key, then try again.</string>
   <string name="native_dash_peer_key_network">The request did not reach the server. Try again.</string>
+  <string name="native_dash_peer_key_body">The other phone\'s key comes over sealed to this phone\'s key. One tap, and everything that side sealed opens here.</string>
+  <string name="native_dash_key_no_identity">This phone has no key of its own yet, so there is nothing to upload or to compare</string>
+  <string name="native_dash_key_no_code">The 24-word code is not on this phone yet</string>
+  <string name="native_dash_key_no_account">The account is not set up on this phone yet</string>
+  <string name="native_dash_key_verify_failed">The key was uploaded but did not read back with this code. Nothing was changed</string>
+  <string name="native_dash_key_no_box">The other phone has not left its key yet. Open the app on that phone once, then try again</string>
+  <string name="native_dash_key_wrong_key">The key left for this phone does not open with this phone\'s key</string>
   <!-- the other half of «The other phone key»: the key has to be left on the worker before any
        other phone can take it, and this row is where that happens from -->
   <string name="native_dash_own_key_row">This phone\'s key</string>
-  <string name="native_dash_own_key_info">The key this phone seals messages, pictures and voice notes with. The other phone takes it with this account\'s password.</string>
+  <string name="native_dash_own_key_info">The key this phone seals messages, pictures and voice notes with. It is carried by the 24-word recovery code, so a new phone gets it back from the code.</string>
   <string name="native_dash_own_key_present">Uploaded</string>
   <string name="native_dash_own_key_none">Not uploaded yet</string>
   <string name="native_dash_own_key_title">Your key for the other phone</string>
-  <string name="native_dash_own_key_body">The other phone takes your key with your account password, so your key has to be uploaded once. Type that password here: it is used for this one step and is not stored.</string>
+  <string name="native_dash_own_key_body">Your key is sealed under your 24-word recovery code and left on the server. One tap: it is sealed, uploaded, and read back to prove it opens.</string>
   <string name="native_dash_own_key_use">Upload my key</string>
-  <string name="native_dash_own_key_password">Your account password</string>
+  <string name="native_dash_own_key_password">No password needed</string>
   <string name="native_dash_own_key_failed">The key was not uploaded. Try again.</string>
 </resources>

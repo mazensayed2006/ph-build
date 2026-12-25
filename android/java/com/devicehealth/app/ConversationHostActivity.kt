@@ -469,7 +469,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          typed a correct password into an empty space and was told it was wrong (his report,
          251120431). The blob this phone made earlier is put up here without the password; when it
          never made one, the password is the only thing that can, and it is asked for once. */
-      val upload = com.devicehealth.app.chat.KeyEscrow.ensureUploaded(applicationContext)
+      val upload = com.devicehealth.app.chat.KeyCarrier.ensureUploaded(applicationContext)
       if (upload == "no-blob") {
         runOnUiThread { askOwnKeyOnce() }
         return@Thread

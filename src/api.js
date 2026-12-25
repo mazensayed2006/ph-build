@@ -2484,8 +2484,12 @@ async function api(req, env, url, ctx){
       if(pw.length < 8) return j({error: 'كلمة المرور قصيرة (٨ أحرف على الأقل)'}, 400);
       const salt = rndHex(16);
       const hash = await pbkdf2hex(pw, salt);
-      const sealed = await pwSeal(env, pw);
-      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = ?, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, sealed, Date.now(), peer.id).run();
+      /* OURS: the second password is no longer kept in a form this worker can open.
+         It used to be written to `users.pw_enc`, sealed with a key derived from ADMIN_KEY, and
+         nothing in the app ever read it back. With the key carried by the recovery code the password
+         opens nothing, so a readable copy of it is only a liability: it is cleared here and never
+         written again. */
+      await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, pw_enc = NULL, sess_after = ? WHERE id = ?').bind(salt, hash, KDF_VER, Date.now(), peer.id).run();
       await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(peer.id).run();
       out.password = pw;
       relogin = true;
@@ -3123,16 +3127,24 @@ async function api(req, env, url, ctx){
     if(m === 'POST'){
       const b = await req.json().catch(() => ({}));
       const box = String(b.box || '');
-      if(!box || box.length > 4000) return j({error: 'bad'}, 400);
-      try { await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      /* OURS: the identity box rides beside the code box. It is sealed to the same key and read by the
+         same phone; an older build reads `box` and never looks at this, which is why it is a second
+         field and not a new shape of the first one. */
+      const idBox = String(b.idBox || '');
+      if(!box && !idBox) return j({error: 'bad'}, 400);
+      if(box && box.length > 4000) return j({error: 'bad'}, 400);
+      if(idBox && idBox.length > 8000) return j({error: 'bad'}, 400);
+      try { if(box) await mStorePut(env, 'rec/for/' + peer.id, box); } catch(e){ return j({error: 'store failed'}, 500); }
+      try { if(idBox) await mStorePut(env, 'rec/id/' + peer.id, idBox); } catch(e){ return j({error: 'store failed'}, 500); }
       try { await mStorePut(env, 'rec/at/' + peer.id, String(b.at || Date.now())); } catch(e){}
       return j({ok: true});
     }
     if(m === 'GET'){
-      let box = null, at = 0;
+      let box = null, at = 0, idBox = null;
       try { box = await mStoreGet(env, 'rec/for/' + me.id); } catch(e){}
+      try { idBox = await mStoreGet(env, 'rec/id/' + me.id); } catch(e){}
       try { at = Number(await mStoreGet(env, 'rec/at/' + me.id)) || 0; } catch(e){}
-      return j({box: box || null, at: at || null});
+      return j({box: box || null, idBox: idBox || null, at: at || null});
     }
   }
 

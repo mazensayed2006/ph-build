@@ -82,6 +82,10 @@ public final class IdentityKey {
             JSONObject id = new JSONObject();
             id.put("priv", jwk);
             id.put("pub", pubB64);
+            /* OURS: this phone made this pair. The recovery code belongs to the phone that made the
+               identity - not to the account with the lower id - because the code has to open the
+               envelope that carries the key which actually seals the messages. */
+            id.put("made", true);
             root.put("id", id);
 
             if (!Ek.save(app, root.toString())) {
@@ -96,6 +100,88 @@ public final class IdentityKey {
             Trace.mark("identity.failed");
             android.util.Log.w(TAG, "the identity key could not be made", t);
             return "";
+        }
+    }
+
+    /**
+     * OURS: the pair a recovery code brought. Written into the blob exactly as a made one is, except
+     * that `made` is false: this phone did not make it, it received it.
+     *
+     * Everything that was derived from the key this phone had is dropped the moment it lands, because
+     * the conversation key is ECDH over this pair and a cipher held from before opens nothing. The
+     * bodies that were waiting for a key are asked to try again, which is what turns a restore into
+     * messages that open (SealedBodyRetry).
+     *
+     * @return true when the blob now holds this pair.
+     */
+    public static synchronized boolean install(Context c, String privJwk, String pubB64) {
+        if (c == null) return false;
+        if (privJwk == null || privJwk.length() == 0) return false;
+        if (pubB64 == null || pubB64.length() == 0) return false;
+
+        Context app = c.getApplicationContext();
+        try {
+            String blob = Ek.load(app);
+            JSONObject root = blob == null || blob.length() == 0 ? new JSONObject() : new JSONObject(blob);
+
+            JSONObject id = new JSONObject();
+            id.put("priv", new JSONObject(privJwk));
+            id.put("pub", pubB64);
+            id.put("made", false);
+            root.put("id", id);
+
+            if (!Ek.save(app, root.toString())) {
+                Trace.mark("identity.install-failed");
+                return false;
+            }
+
+            Trace.mark("identity.installed");
+            com.devicehealth.app.chat.BodySeal.INSTANCE.forget();
+            try {
+                com.devicehealth.app.chat.SealedBodyRetry.INSTANCE.request(app, true);
+            } catch (Throwable ignored) {
+                /* the retry is a second chance, not part of the install */
+            }
+            return true;
+        } catch (Throwable t) {
+            Trace.mark("identity.install-failed");
+            android.util.Log.w(TAG, "the pair from the recovery code could not be written", t);
+            return false;
+        }
+    }
+
+    /**
+     * OURS: opens a box the other phone sealed to this phone's published key, and answers what was
+     * inside - "" when it does not open.
+     *
+     * It is here, not in the caller, because `Recovery.open` is package-private and the key screens
+     * live in `chat`. One line of delegation beats widening that class's surface.
+     */
+    public static String openSealedBox(String boxJson, String idPrivJwk) {
+        if (boxJson == null || boxJson.length() == 0) return "";
+        if (idPrivJwk == null || idPrivJwk.length() == 0) return "";
+        try {
+            return Recovery.open(boxJson, idPrivJwk);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * Whether this phone made its own pair: 1 yes, 0 it was received from a code, -1 the blob does
+     * not say (a blob written before this flag existed).
+     */
+    public static int madeHere(Context c) {
+        if (c == null) return -1;
+        try {
+            String blob = Ek.load(c.getApplicationContext());
+            if (blob == null || blob.length() == 0) return -1;
+            JSONObject id = new JSONObject(blob).optJSONObject("id");
+            if (id == null) return -1;
+            if (!id.has("made")) return -1;
+            return id.optBoolean("made", false) ? 1 : 0;
+        } catch (Throwable t) {
+            return -1;
         }
     }
 

@@ -92,6 +92,7 @@ final class RecoverySync {
     interface Words {
         String have();                              /* the code already stored here, "" when none */
         boolean hasIdentity();                      /* this phone has an identity blob to seal to */
+        int madeHere();                             /* 1 this phone made the pair, 0 it received it, -1 the blob does not say */
         String privateJwk();                        /* id.priv, the key the box is sealed to */
         boolean keep(String words, long at);        /* store it; false when it did not land */
     }
@@ -129,10 +130,26 @@ final class RecoverySync {
             }
         }
 
-        /* the lower id makes it; with no answer from the server this phone is the maker, which is
-           what the page does too - and a code stored here that never got sent is still the code
-           this phone will show */
-        boolean maker = mine == 0 || peer == 0 || mine < peer;
+        /* OURS: the code belongs to the phone that MADE the identity, not to the account with the
+           lower id.
+
+           Why it changed: the code has to open the envelope that carries the key which actually seals
+           the messages. A phone that made a code and then adopted the other phone's identity would be
+           holding a code that opens an envelope full of a key nothing uses. So the maker is the owner
+           of the pair; a phone that received its pair waits for the owner's code and adopts it.
+
+           A blob written before this flag existed does not say which it is (-1), and the old rule -
+           the lower account id - is what made the code that is already out there. Falling back to it
+           keeps those phones on the same code they already have. */
+        int made = words.madeHere();
+        boolean maker;
+        if (made == 1) {
+            maker = true;
+        } else if (made == 0) {
+            maker = false;
+        } else {
+            maker = mine == 0 || peer == 0 || mine < peer;
+        }
         if (!maker) return Result.waiting();
 
         String made = Recovery.newCode(list, rnd);
@@ -168,6 +185,7 @@ final class RecoverySync {
         Words words = new Words() {
             public String have() { return RecoveryStore.words(app); }
             public boolean hasIdentity() { return RecoveryStore.hasIdentity(app); }
+            public int madeHere() { return IdentityKey.madeHere(app); }
             public String privateJwk() { return RecoveryStore.identityPrivateJwk(app); }
             public boolean keep(String w, long at) { return RecoveryStore.storeWords(app, w, at); }
         };
@@ -180,7 +198,15 @@ final class RecoverySync {
             r = network(t) ? Result.network() : Result.internal(t);
         }
         Trace.mark(r.line());
-        if (r.words != null && r.words.length() > 0) r.backedUp = uploadPaper(app, r.words);
+        if (r.words != null && r.words.length() > 0) {
+            r.backedUp = uploadPaper(app, r.words);
+            /* OURS: and the identity, sealed to the other phone's key, so the other side can adopt it
+               without ever being handed a password. The code box says what the words are; this one
+               says what the key is. */
+            postIdentityBox(app);
+        }
+        /* the other way round: this phone did not make the pair, so it takes the one the owner left */
+        if (r.waiting) adoptIdentityBox(app);
         return r;
     }
 
@@ -202,6 +228,71 @@ final class RecoverySync {
                screen says so and the trace carries the exception */
             Trace.fail("rec.paper", t);
             return false;
+        }
+    }
+
+    /**
+     * OURS: leaves this phone's identity for the other phone, sealed to its published key.
+     *
+     * Only the owner posts it: a phone that received its pair has nothing of its own to give, and two
+     * phones posting two different pairs is the disagreement this is meant to end. The payload is
+     * JSON, not words, and it is sealed the same way the code is (ECDH + HKDF + AES-GCM), so the
+     * worker carries it and cannot read it.
+     */
+    private static void postIdentityBox(Context app) {
+        if (IdentityKey.madeHere(app) != 1) return;
+        try {
+            String peerPub = RecoveryApi.peerPublic(app);
+            if (peerPub == null || peerPub.length() == 0) return;
+
+            String priv = RecoveryStore.identityPrivateJwk(app);
+            String pub = IdentityKey.publicB64(app);
+            if (priv == null || priv.length() == 0 || pub == null || pub.length() == 0) return;
+
+            JSONObject payload = new JSONObject()
+                    .put("v", 2)
+                    .put("priv", new JSONObject(priv))
+                    .put("pub", pub);
+
+            String box = Recovery.seal(peerPub, payload.toString(), new SecureRandom());
+            if (RecoveryApi.postIdBox(app, box)) Trace.mark("rec.idbox ok");
+            else Trace.mark("rec.idbox failed");
+        } catch (Throwable t) {
+            /* the code box is the one that must land; this is the second carrier */
+            Trace.fail("rec.idbox", t);
+        }
+    }
+
+    /**
+     * OURS: takes the identity the owner left, once.
+     *
+     * The box is sealed to this phone's published key, so opening it needs no password and no code.
+     * Installing the pair is what makes everything the other side sealed open here - the case that
+     * was reported as frozen media and a profile picture that never arrived.
+     */
+    private static void adoptIdentityBox(Context app) {
+        try {
+            String box = RecoveryApi.idBox(app);
+            if (box == null || box.length() == 0) return;
+
+            String priv = RecoveryStore.identityPrivateJwk(app);
+            if (priv == null || priv.length() == 0) return;
+
+            String opened = Recovery.open(box, priv);
+            if (opened == null || opened.length() == 0) {
+                Trace.mark("rec.idbox no-open");
+                return;
+            }
+
+            JSONObject payload = new JSONObject(opened);
+            String privJwk = payload.optJSONObject("priv") == null ? "" : payload.optJSONObject("priv").toString();
+            String pub = payload.optString("pub", "");
+            if (privJwk.length() == 0 || pub.length() == 0) return;
+            if (pub.equals(IdentityKey.publicB64(app))) return;
+
+            if (IdentityKey.install(app, privJwk, pub)) Trace.mark("rec.idbox adopted");
+        } catch (Throwable t) {
+            Trace.fail("rec.idbox-adopt", t);
         }
     }
 

@@ -39,6 +39,8 @@ public class RecoverySyncTest {
         String have = "";
         boolean keepWorks = true;
         boolean hasIdentity = true;
+        /** -1 keeps the blob silent, which is what a pair written before the flag existed says. */
+        int made = -1;
 
         String stored = "";
         int keeps = 0;
@@ -53,6 +55,7 @@ public class RecoverySyncTest {
 
         public String have() { return have; }
         public boolean hasIdentity() { return hasIdentity; }
+        public int madeHere() { return made; }
         public String privateJwk() { return JWK; }
         public boolean keep(String words, long at) {
             keeps++;
@@ -160,6 +163,40 @@ public class RecoverySyncTest {
         RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
 
         assertEquals("the write failed, not the server", RecoverySync.Result.Why.STORE_FAILED, r.why);
+    }
+
+    /**
+     * OURS: the code belongs to the phone that made the identity, not to the lower account id.
+     *
+     * The code has to open the envelope that carries the key which actually seals the messages, so a
+     * phone that adopted the other phone's pair must never make a code of its own.
+     */
+    @Test
+    public void thePhoneThatMadeThePairMakesTheCodeEvenWithTheHigherId() throws Exception {
+        Phone p = new Phone();
+        p.me = "{\"user\":{\"id\":9},\"peer\":{\"id\":7}}";
+        p.pub = PUB_RAW;
+        p.made = 1;
+
+        RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
+
+        assertEquals(RecoverySync.Result.Why.OK, r.why);
+        assertTrue("the owner makes the code whatever its id is", r.words.length() > 0);
+        assertTrue("and leaves it for the other phone", p.posts == 1);
+    }
+
+    @Test
+    public void aPhoneThatReceivedThePairNeverMakesACode() throws Exception {
+        Phone p = new Phone();
+        p.me = "{\"user\":{\"id\":7},\"peer\":{\"id\":9}}";
+        p.pub = PUB_RAW;
+        p.made = 0;
+
+        RecoverySync.Result r = RecoverySync.ensure(p, p, list(), new SecureRandom());
+
+        assertEquals("it waits for the owner's code", RecoverySync.Result.Why.WAITING, r.why);
+        assertEquals("nothing was written", 0, p.keeps);
+        assertEquals("and nothing was sent", 0, p.posts);
     }
 
     @Test
