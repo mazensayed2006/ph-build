@@ -194,9 +194,9 @@ object ChatSync {
                 }
                 if (report != null) {
                     changesAt = report.changesAt
-                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied)
+                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied + "/" + report.seen + "?" + report.skipped)
                     MediaDiag.step("sync", "ok",
-                        "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " marks=" + report.applied)
+                        "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen)
                 }
             } catch (c: CancellationException) {
                 throw c
