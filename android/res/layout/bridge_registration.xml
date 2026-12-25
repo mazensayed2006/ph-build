@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bridge registration screen: number, code, done. See NativeRegistrationActivity. -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:gravity="center_vertical">
+
+        <EditText
+            android:id="@+id/bridge_number"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="+201000000001"
+            android:inputType="phone"
+            android:maxLines="1"
+            android:autofillHints="phone" />
+
+        <Button
+            android:id="@+id/bridge_send_code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Send code" />
+
+        <EditText
+            android:id="@+id/bridge_code"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:hint="Code"
+            android:inputType="number"
+            android:maxLength="8"
+            android:maxLines="1" />
+
+        <Button
+            android:id="@+id/bridge_confirm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Confirm" />
+
+        <ProgressBar
+            android:id="@+id/bridge_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:layout_gravity="center_horizontal" />
+
+        <TextView
+            android:id="@+id/bridge_error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:textColor="#B00020" />
+    </LinearLayout>
+</ScrollView>
