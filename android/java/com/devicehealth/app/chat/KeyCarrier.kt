@@ -110,7 +110,13 @@ object KeyCarrier {
       Trace.mark("carrier.uploaded")
       "ok"
     } catch (t: Throwable) {
-      Trace.mark("carrier.upload-failed")
+      /* the class, the message and the status when there is one: this path answered "failed" on a
+         phone and nothing anywhere said which of the three calls it was */
+      val why = if (t is com.devicehealth.app.net.WorkerException.Http)
+        "Http " + t.status + " " + (t.serverMessage ?: "")
+      else t.javaClass.simpleName + ": " + (t.message ?: "")
+      Trace.mark("carrier.upload-failed " + why.trim().take(200))
+      Trace.fail("carrier.upload", t)
       Log.w(TAG, "The envelope was not left on the worker", t)
       "failed"
     }

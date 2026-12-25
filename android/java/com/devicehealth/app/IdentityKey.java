@@ -42,14 +42,41 @@ public final class IdentityKey {
     /**
      * The public half, base64 raw - the value `/api/keys` publishes. Empty only when this phone
      * cannot make a key at all (no keystore), which is a failure the screen says out loud.
+     *
+     * OURS: the value is returned in the one shape the worker takes.
+     *
+     * `POST /api/keys` accepts `^[A-Za-z0-9+/=]{40,200}$` and answers 400 to anything else, and the
+     * media path posts what this method returns. A blob written by the old page can hold the half in
+     * another shape (URL-safe base64, a point without its 0x04, a DER key, a JWK), so a phone whose
+     * identity came from the page published nothing at all: the worker refused the value with 400,
+     * the other phone read `pub: null`, and every photo and video was sealed to a key nobody had
+     * (his report, 18:06 EET: `key.publish failed Http`, peer `pub` empty).
+     *
+     * `PeerPublic.canonical` is the reader that knows every one of those shapes, and `KeyPublish`
+     * already went through it - this is the same step at the source, so every caller posts the same
+     * value. A value that is not a P-256 key at all is returned as it is: the publish then fails the
+     * way it failed before, with the row saying `bad key`, instead of this method inventing one.
      */
     public static synchronized String publicB64(Context c) {
         if (c == null) return "";
         Context app = c.getApplicationContext();
         String blob = Ek.load(app);
         String pub = Recovery.field(RecoveryBlob.objectIn(blob, "id"), "pub");
-        if (pub.length() > 0) return pub;
-        return make(app, blob);
+        if (pub.length() > 0) return canonical(pub);
+        return canonical(make(app, blob));
+    }
+
+    /** The same value in standard base64 of the raw point, or the value unchanged when it is not a
+     *  key this build can read (the publish is then the place that says so). */
+    private static String canonical(String pub) {
+        if (pub == null || pub.length() == 0) return "";
+        try {
+            return PeerPublic.canonical(pub);
+        } catch (Throwable t) {
+            android.util.Log.w("IdentityKey", "this phone's public half is not a P-256 key: "
+                    + PeerPublic.describe(pub), t);
+            return pub;
+        }
     }
 
     /** True when this phone already has an identity: the caller can ask without making one. */
