@@ -3726,8 +3726,6 @@ object R {
         @JvmField
         val save = com.devicehealth.app.R.id.save
         @JvmField
-        val scene = com.devicehealth.app.R.id.scene
-        @JvmField
         val schedule_send = com.devicehealth.app.R.id.schedule_send
         @JvmField
         val scheduled_indicator = com.devicehealth.app.R.id.scheduled_indicator
@@ -3774,13 +3772,9 @@ object R {
         @JvmField
         val selected_list = com.devicehealth.app.R.id.selected_list
         @JvmField
-        val send = com.devicehealth.app.R.id.send
-        @JvmField
         val send_button = com.devicehealth.app.R.id.send_button
         @JvmField
         val send_edit_button = com.devicehealth.app.R.id.send_edit_button
-        @JvmField
-        val send_in_progress_indicator = com.devicehealth.app.R.id.send_in_progress_indicator
         @JvmField
         val separator_title = com.devicehealth.app.R.id.separator_title
         @JvmField
@@ -3869,8 +3863,6 @@ object R {
         val story_reacted_label = com.devicehealth.app.R.id.story_reacted_label
         @JvmField
         val story_reacted_label_holder = com.devicehealth.app.R.id.story_reacted_label_holder
-        @JvmField
-        val story_text_post = com.devicehealth.app.R.id.story_text_post
         @JvmField
         val story_text_post_card = com.devicehealth.app.R.id.story_text_post_card
         @JvmField
@@ -4651,8 +4643,6 @@ object R {
         val stories_signal_connection_bottom_sheet = com.devicehealth.app.R.layout.stories_signal_connection_bottom_sheet
         @JvmField
         val stories_story_view_item = com.devicehealth.app.R.layout.stories_story_view_item
-        @JvmField
-        val stories_text_post_creation_fragment = com.devicehealth.app.R.layout.stories_text_post_creation_fragment
         @JvmField
         val story_exoplayer_layout = com.devicehealth.app.R.layout.story_exoplayer_layout
         @JvmField
