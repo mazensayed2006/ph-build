@@ -106,6 +106,7 @@ final class NativeDashSections {
     private TextView myNameValue;
     private TextView myUserValue;
     private TextView passkeyValue;
+    private TextView linkValue;
     private TextView peerNameView;
     private TextView peerStateView;
     private TextView peerUserValue;
@@ -287,6 +288,18 @@ final class NativeDashSections {
         }
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
+
+        /* OURS: what a file's send depends on, in one row he can open.
+           Every picture and voice note is sealed with the conversation key, and that key needs the
+           other phone's public half; the app has been answering "no key" for two different reasons
+           with one sentence. This row asks the same two calls the send path asks before it refuses
+           (`LinkState.fetch`) and says which one is true, in words - no codes, no stack traces. */
+        linkValue = value();
+        column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
+                linkValue, new View.OnClickListener() {
+                    public void onClick(View v) { linkStateDialog(host, linkValue); }
+                }, 0), gap(10));
+        linkState(host, linkValue);
 
         if (paired) {
             peerUserValue = value();
@@ -1003,6 +1016,83 @@ final class NativeDashSections {
                 }).start();
             }
         });
+    }
+
+    /* ---------- the link state ---------- */
+
+    /* The row's own value: the state as one short sentence. Asked on a thread of its own, because
+       both calls are HTTP and the account screen draws on the main thread. */
+    static void linkState(final Activity host, final TextView value) {
+        if (host == null || value == null) return;
+        value.setText("\u2014");
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final com.devicehealth.app.chat.LinkState.Report report =
+                        com.devicehealth.app.chat.LinkState.fetch(activity);
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        value.setText(linkStateShort(report.getState()));
+                    }
+                });
+            }
+        }, "link-state").start();
+    }
+
+    /* What he tapped for: the state, one line of why, and when it was read. The same sentence the
+       row shows, so the two can never disagree. */
+    static void linkStateDialog(final Activity host, final TextView value) {
+        if (host == null) return;
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final com.devicehealth.app.chat.LinkState.Report report =
+                        com.devicehealth.app.chat.LinkState.fetch(activity);
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        if (value != null) value.setText(linkStateShort(report.getState()));
+                        String checked = activity.getString(R.string.native_dash_link_checked,
+                                android.text.format.DateFormat.getTimeFormat(activity)
+                                        .format(new java.util.Date(report.getCheckedAt())));
+                        new AlertDialog.Builder(activity)
+                                .setTitle(linkStateTitle(report.getState()))
+                                .setMessage(activity.getString(linkStateReason(report.getState())) + "\n" + checked)
+                                .setPositiveButton(R.string.native_dash_link_close, null)
+                                .show();
+                    }
+                });
+            }
+        }, "link-state-dialog").start();
+    }
+
+    /* the row's value is two or three words - the row is one line, and the sentence belongs in the
+       dialog it opens */
+    private static int linkStateShort(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_short_present;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_short_waiting;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_short_unpaired;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_short_signed_out;
+        return R.string.native_dash_link_short_unknown;
+    }
+
+    /* the four states, and the one that is not a state at all: a call that did not answer claims
+       nothing, so it says so instead of picking one of them */
+    private static int linkStateTitle(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_present;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_paired_no_key;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_unpaired;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_unauthorized;
+        return R.string.native_dash_link_unknown;
+    }
+
+    private static int linkStateReason(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_present_why;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_paired_no_key_why;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_unpaired_why;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_unauthorized_why;
+        return R.string.native_dash_link_unknown_why;
     }
 
     /* ---------- the passkey ---------- */

@@ -318,4 +318,23 @@
   <string name="native_dash_restore_empty">اكتب الكود الأول</string>
   <string name="native_dash_restore_ok">اترجعت المفاتيح. اقفل التطبيق وافتحه تاني.</string>
   <string name="native_dash_restore_failed">الكود مش صح، أو مفيش نسخة على السيرفر.</string>
+
+  <string name="native_dash_link_state_row">حالة الربط</string>
+  <string name="native_dash_link_present">المفتاح موجود وكل حاجة شغالة</string>
+  <string name="native_dash_link_present_why">الصور والفيديوهات والرسايل الصوتية بتتبعت، والرسايل المكتوبة كمان.</string>
+  <string name="native_dash_link_paired_no_key">مربوط، بس مفتاح التليفون التاني لسه مجاش</string>
+  <string name="native_dash_link_paired_no_key_why">الحسابين مربوطين. التليفون التاني محتاج يفتح التطبيق مرة واحدة عشان يطلّع مفتاحه، وبعدها الملفات هتتبعت لوحدها من غير ما تعمل حاجة.</string>
+  <string name="native_dash_link_unpaired">لسه مش مربوط بتليفون تاني</string>
+  <string name="native_dash_link_unpaired_why">الحساب ده مفيهوش تليفون تاني يتبعت له. زرار الدعوة اللي فوق هو اللي بيعمل الربط.</string>
+  <string name="native_dash_link_unauthorized">مش مصرّح: الجلسة خلصت</string>
+  <string name="native_dash_link_unauthorized_why">سجّل الدخول تاني على التليفون ده، وبعدين افتح الصف ده مرة كمان.</string>
+  <string name="native_dash_link_unknown">ما قدرتش أتحقق دلوقتي</string>
+  <string name="native_dash_link_unknown_why">السيرفر مردّش. اتأكد من الاتصال وافتح الصف ده تاني.</string>
+  <string name="native_dash_link_checked">آخر فحص: %1$s</string>
+  <string name="native_dash_link_close">تمام</string>
+  <string name="native_dash_link_short_present">شغالة</string>
+  <string name="native_dash_link_short_waiting">مستني مفتاحها</string>
+  <string name="native_dash_link_short_unpaired">مش مربوط</string>
+  <string name="native_dash_link_short_signed_out">الجلسة خلصت</string>
+  <string name="native_dash_link_short_unknown">ما عرفتش</string>
 </resources>
