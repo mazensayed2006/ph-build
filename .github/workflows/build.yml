@@ -70,7 +70,12 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.gradle/build-cache
-          key: build-gradle-${{ matrix.abi }}-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile', 'android/**/*.kt', 'android/**/*.java') }}
+          # KEYED ON THE BUILD FILES, NOT THE SOURCE. The first version also hashed android/**/*.kt and
+          # *.java, which meant every new tree missed the cache and re-downloaded every dependency - the
+          # "warm" 2m57s measurement was the same commit twice, which is not the case that matters.
+          # Gradle's own build cache is content-addressed, so it decides for itself what a source change
+          # invalidates; this key only decides whether the dependencies have to be fetched again.
+          key: build-gradle-${{ matrix.abi }}-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
           restore-keys: |
             build-gradle-${{ matrix.abi }}-${{ runner.os }}-
             build-gradle-
@@ -156,7 +161,7 @@ jobs:
       - name: release
         if: success()
         env:
-          GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)

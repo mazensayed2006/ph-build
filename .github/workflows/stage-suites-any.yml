@@ -1,0 +1,94 @@
+name: stage suites, any tree
+
+# DO THE NODE STAGE SUITES PASS ON THIS TREE? Nothing else. No compile, no APK, no harness, no release.
+#
+# The private app repo's own Actions are dead on billing - every job there fails before its first
+# step - so this is the only surface where a suite can run on a runner. Same shape as compile-any.yml,
+# same reason.
+#
+#   gh workflow run stage-suites-any.yml --ref main -f ref=<app-repo branch or full sha>
+#
+# The step prints one line per suite (ok/fail/skip) and SUITES_EXIT=<code> on its own line, so the
+# answer is one grep away. Exit 0 means every suite that exists in that tree passed. A skip is a skip
+# and not a failure: the flags that turn a skip into a failure belong to the branch that lands that
+# stage, and they live in the merge gate.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch name or FULL sha in mazensayed2006/phone-health (short shas fail at checkout)'
+        required: true
+        type: string
+
+# one run per ref, newest wins
+concurrency:
+  group: stage-suites-${{ inputs.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  suites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # THE APP REPO, NOT THIS ONE: the suites live beside the worker they test.
+      - uses: actions/checkout@v4
+        with:
+          repository: mazensayed2006/phone-health
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PH_APP_TOKEN }}
+          fetch-depth: 0
+
+      - name: what was checked out
+        run: |
+          set -euo pipefail
+          echo "ref input : ${{ inputs.ref }}"
+          echo "head      : $(git rev-parse HEAD)"
+          echo "branch    : $(git rev-parse --abbrev-ref HEAD)"
+          echo "suites    : $(ls test/stage*.test.mjs 2>/dev/null | wc -l)"
+
+      # node:sqlite is 22.5+; pinned rather than taken from the image, so a green run does not depend
+      # on which node the runner happens to ship
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: build the worker and run every suite in that tree
+        run: |
+          # NOT `set -e`. GitHub runs a step as `bash -e`, and with that a failing suite kills the
+          # script before the per-suite line and SUITES_EXIT are printed - so the one line every
+          # caller greps for goes missing on exactly the runs that matter. Found by dispatching this
+          # at cdbb30d: the job went red with three suite lines and no SUITES_EXIT at all.
+          set +e
+          set -uo pipefail
+          mkdir -p dist
+          if ! node build.mjs > /tmp/build.log 2>&1; then
+            tail -n 20 /tmp/build.log
+            echo "SUITES_EXIT=1"
+            exit 1
+          fi
+          echo "worker.js: $(wc -c < dist/worker.js) bytes"
+          shopt -s nullglob
+          files=(test/stage*.test.mjs)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no test/stage*.test.mjs in this tree - nothing to run"
+            echo "SUITES_EXIT=0"
+            exit 0
+          fi
+          status=0
+          for f in "${files[@]}"; do
+            node "$f" > /tmp/suite.log 2>&1
+            code=$?
+            ok=$(grep -cE '^ok' /tmp/suite.log || true)
+            bad=$(grep -cE '^FAIL' /tmp/suite.log || true)
+            skip=$(grep -cE '^SKIP|^BLOCK' /tmp/suite.log || true)
+            echo "$(basename "$f"): $ok ok, $bad fail, $skip skip (exit $code)"
+            if [ "$code" -ne 0 ]; then
+              grep -E '^FAIL|^BLOCK' /tmp/suite.log | head -20 || true
+              status=1
+            fi
+          done
+          echo "SUITES_EXIT=$status"
+          exit "$status"
