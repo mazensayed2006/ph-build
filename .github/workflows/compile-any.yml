@@ -14,9 +14,20 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'branch or full sha on this repo to compile'
+        description: 'branch or full sha in mazensayed2006/phone-health to compile'
         required: true
         type: string
+  push:
+    branches-ignore:
+      - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+# one run per branch, newest wins: ten pushes must not queue ten compiles
+concurrency:
+  group: compile-any-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -26,14 +37,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # THE APP REPO, NOT THIS ONE. The code lives in mazensayed2006/phone-health; this repo holds the
+      # CI. Checking out `ref` here was the bug that made every track's attempt fail with a 422 for a
+      # sha this repo has never had.
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          repository: mazensayed2006/phone-health
+          ref: ${{ inputs.ref || github.ref_name }}
+          token: ${{ secrets.PH_APP_TOKEN }}
+          fetch-depth: 0
 
       - name: what was checked out
         run: |
           set -euo pipefail
-          echo "ref input : ${{ inputs.ref }}"
+          echo "ref input : ${{ inputs.ref || github.ref_name }}"
           echo "head      : $(git rev-parse HEAD)"
           echo "branch    : $(git rev-parse --abbrev-ref HEAD)"
           echo "tree files: $(git ls-files | wc -l)"
