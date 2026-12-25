@@ -35,6 +35,29 @@ object LinkState {
   class Report(val state: String, val checkedAt: Long)
 
   /**
+   * OURS: one row per read, in the report, for whichever account asked.
+   *
+   * The state is read on both accounts' screens now, so the row has to say which account read what
+   * and when - otherwise a screen that says "waiting for the key" cannot be told apart from one
+   * that said it yesterday. Rid `link`, the state as the outcome, the moment in the note.
+   */
+  @JvmStatic
+  fun report(context: Context, state: String) {
+    val app = context.applicationContext
+    Thread({
+      try {
+        // main-thread-ok: this is the thread started just above, never the UI
+        kotlinx.coroutines.runBlocking {
+          com.devicehealth.app.net.HttpWorkerApi.forApp(app).diagClient(
+              "link", state, org.json.JSONObject().put("at", System.currentTimeMillis()))
+        }
+      } catch (t: Throwable) {
+        /* best effort: a report that cannot be written is not a state that cannot be read */
+      }
+    }, "link-state-report").start()
+  }
+
+  /**
    * Reads the state. Blocking: two requests, and the caller is already off the main thread (the
    * account screen's own row thread).
    */
