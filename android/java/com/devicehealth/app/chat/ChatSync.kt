@@ -57,17 +57,17 @@ object ChatSync {
     /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
     fun store(context: Context): ChatStore? {
         val app = context.applicationContext
-        val e164 = SignalStore.account.e164
-        if (e164.isNullOrBlank()) {
+        /* OURS: the account's own row, by number when it has one and by ACI when it does not.
+
+           This used to require an e164, so an account created without a number - the normal case in
+           this app - had no self row, this function answered null, and the conversation never synced:
+           nothing arrived at all, while sending worked. His device: `sync skipped no-account` on every
+           pass, in the same minute a picture went up to message 873. */
+        val self = ChatSelf.recipientId()
+        if (self == null) {
             /* once per process: a screen with no account asked this on every pass, and the ring
                filled with the same line instead of the failures worth reading */
             if (noAccountNoted.compareAndSet(false, true)) Trace.mark("sync.no-account")
-            MediaDiag.step("sync", "skipped", "no-account")
-            return null
-        }
-        val self = SignalDatabase.recipients.getByE164(e164).orElse(null)
-        if (self == null) {
-            Trace.mark("sync.no-self-row")
             MediaDiag.step("sync", "skipped", "no-self-row")
             return null
         }
