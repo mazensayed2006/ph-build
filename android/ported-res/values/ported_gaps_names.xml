@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The last names the ported layouts and themes use that nothing here defined.
+
+     Three of these are the reference's own strings, copied with their wording because they are
+     plain words on a message-details header. The rest are ours: the reference has no such
+     resource at all (its layouts do not ask for them), so they are written here in the theme's own
+     family and listed in KNOWN-GAPS.md as made locally. -->
+<resources>
+    <string name="message_details_header_disappears">Disappears</string>
+    <string name="message_details_header_received">Received</string>
+    <string name="message_details_header_via">Via</string>
+    <string name="StorySettingsFragment__new_private_story">New private story</string>
+
+    <string name="BaseKbsPinFragment__next">Next</string>
+    <string name="KbsSplashFragment__create_your_pin">Create your PIN</string>
+    <string name="KbsSplashFragment__learn_more">Learn More</string>
+
+    <!-- the video bubble's small camera mark: the reference has ic_video_light in no density, and
+         this app already ships the same icon as ic_video -->
+    <item type="drawable" name="ic_video_light">@drawable/ic_video</item>
+
+    <color name="blue">#FF3B82F6</color>
+    <color name="conversation_list_selected_color">@color/core_ultramarine</color>
+    <color name="conversation_scroll_to_bottom_foreground_color">@color/core_ultramarine</color>
+    <color name="media_overview_toolbar_foreground">#FFFFFFFF</color>
+    <color name="signal_colorOnWarning">#FF1B1B1F</color>
+    <color name="signal_transparent_60">#99000000</color>
+
+    <style name="Signal.Widget.Button.Small.Primary" parent="Widget.Material3.Button">
+        <item name="android:minHeight">32dp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+</resources>
