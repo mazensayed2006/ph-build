@@ -695,7 +695,7 @@ public class MediaPickerActivity extends Activity {
             if (found != null) chosen.add(found);
         }
 
-        MediaDiag.step("pick", "ok", "n=" + chosen.size);
+        MediaDiag.step("pick", "ok", "n=" + chosen.size());
         pool.execute(new Runnable() {
             @Override
             public void run() {
