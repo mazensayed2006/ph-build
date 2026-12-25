@@ -270,40 +270,78 @@ composer_kind() { # prefix
 # conversation_input_panel.xml, and `Send` to send - never a coordinate. Each step that cannot find
 # its control is a FAIL with the screen, because a BLOCKED with no reason is what kept every media
 # item untested for a whole night.
+# A FAILED ATTACH MUST NOT STRAND THE RUN. The picker is a screen away from the chat, and leaving the
+# app there made every later check in run 51865599694 report against the picker instead of the
+# conversation: "no composer", "1b did not arrive", "'More options' not on the screen" and "the old
+# message did not open" were all that one stranded screen. Every failure path now walks back.
+unstrand() { # serial, prefix
+  local s=$1 p=$2 i
+  for i in 1 2 3 4; do
+    dump "$s" "$p-un"
+    chat_open "$p-un" && { echo "back in the chat on $s"; return 0; }
+    adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  done
+  to_chat "$s" "${PH_CI_USER}" "${PH_CI_PASS}" "$p-un2" || true
+  dump "$s" "$p-un2"
+  chat_open "$p-un2" && { echo "back in the chat on $s after the door"; return 0; }
+  echo "could not get back to the chat on $s; the screen reads: $(refusal "$p-un2")"
+  return 1
+}
+
+# A FRESH AVD HAS AN EMPTY MEDIA STORE, so a picker with no tile in it is not an app defect - it is the
+# gate asking the app to send a photo that does not exist on the device. One 1x1 JPEG, pushed and
+# scanned, makes the picker's own grid have something in it.
+seed_photo() { # serial
+  local s=$1
+  printf '%s' '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' | base64 -d > /tmp/gate-photo.jpg 2>/dev/null
+  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell mkdir -p /sdcard/DCIM/Camera >/dev/null 2>&1
+  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
+  echo "seeded a photo on $s: $(adb -s "$s" shell ls -l /sdcard/Pictures/gate-photo.jpg 2>/dev/null | tr -d '\r')"
+}
+
 attach_photo() { # serial, prefix -> 0 when a photo was sent
   local s=$1 p=$2 kind
+  seed_photo "$s"
   dump "$s" "$p-at0"
   kind=$(composer_kind "$p-at0")
   echo "composer on $s: $kind"
   case "$kind" in
     rich) pass "composer ($s): the rich composer is on screen - it carries an attach control" ;;
-    native) fail "composer ($s): the NATIVE composer is on screen and has no attach control, so a photo cannot be sent at all - the screen is in $p-at0-texts.txt"; shot "$s" "$p-native"; return 1 ;;
-    *) fail "composer ($s): neither composer's controls were found - the screen is in $p-at0-texts.txt"; shot "$s" "$p-nocomposer"; return 1 ;;
+    native) fail "composer ($s): the NATIVE composer is on screen and has no attach control, so a photo cannot be sent at all - the screen is in $p-at0-texts.txt"; shot "$s" "$p-native"; unstrand "$s" "$p" || true; return 1 ;;
+    *) fail "composer ($s): neither composer's controls were found - the screen is in $p-at0-texts.txt"; shot "$s" "$p-nocomposer"; unstrand "$s" "$p" || true; return 1 ;;
   esac
   if ! tapf "$p-at0" "Add attachment" "$s"; then
-    fail "attach ($s): 'Add attachment' is in the dump but not tappable; the screen is in $p-at0-texts.txt"; shot "$s" "$p-attachmiss"; return 1
+    fail "attach ($s): 'Add attachment' is in the dump but not tappable; the screen is in $p-at0-texts.txt"; shot "$s" "$p-attachmiss"; unstrand "$s" "$p" || true; return 1
   fi
   sleep 3; dump "$s" "$p-at1"
   echo "===== what the attach control opened on $s ====="
   head -30 "$W/$p-at1-texts.txt"
   if ! tapf "$p-at1" "Gallery" "$s" && ! tapf "$p-at1" "Photos" "$s"; then
-    fail "attach ($s): no Gallery/Photos entry in the sheet; its controls are in $p-at1-texts.txt"; shot "$s" "$p-attachsheet"; return 1
+    fail "attach ($s): no Gallery/Photos entry in the sheet; its controls are in $p-at1-texts.txt"; shot "$s" "$p-attachsheet"; unstrand "$s" "$p" || true; return 1
   fi
   sleep 5; dump "$s" "$p-at2"
   echo "===== the picker on $s ====="
   head -30 "$W/$p-at2-texts.txt"
-  # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate
-  local tile
-  tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class 'android.widget.ImageView#2' 2>/dev/null)
+  # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate.
+  # Try several indices: which ImageView is the first tile is a property of the picker, not of the app.
+  local tile i
+  tile=""
+  for i in 2 0 1 3 4 5; do
+    tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class "android.widget.ImageView#$i" 2>/dev/null)
+    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+  done
   if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
-    fail "attach ($s): no image tile in the picker; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; return 1
+    fail "attach ($s): no image tile in the picker even after a photo was seeded into the device's media store; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; unstrand "$s" "$p" || true; return 1
   fi
   adb -s "$s" shell input tap $tile; sleep 4
   dump "$s" "$p-at3"
   echo "===== after picking a photo on $s ====="
   head -30 "$W/$p-at3-texts.txt"
   if ! tapf "$p-at3" "Send" "$s"; then
-    fail "attach ($s): the photo was picked but no 'Send' control followed; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; return 1
+    fail "attach ($s): the photo was picked but no 'Send' control followed; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; unstrand "$s" "$p" || true; return 1
   fi
   sleep 4; dump "$s" "$p-at4"
   if chat_open "$p-at4"; then
@@ -311,6 +349,7 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   else
     fail "attach ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-at4-texts.txt" 2>/dev/null | tr -s ' ')"; shot "$s" "$p-afterphoto"
   fi
+  unstrand "$s" "$p" || true
   return 0
 }
 
@@ -850,7 +889,9 @@ else block "9 the old message: the chat was not open to begin with"; fi
 # is the difference between "the next message will work" and "the message he already lost is back".
 if [ "$B_OPEN" = "1" ]; then
   to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b9 || true
-  if expect $B b9 "gate" 60; then pass "9b a message B already held opened after the key was repaired"
+  # THE MARKER IS THE MESSAGE THIS GATE SENT, NOT THE WORD "gate": the literal "gate" matched a UI
+  # string in run 51865599694 and reported a pass while the key was still refusing.
+  if expect $B b9 "$STAMP-a2b" 60; then pass "9b the message A sent in this run is in B's chat, so B holds a row it can open"
   else block "9b the stored-row check: no earlier gate message is in B's chat to open (a fresh install has none) - this check needs a run that follows a failed one on the same AVD"; fi
 else block "9b the stored row: B's chat was not open"; fi
 
