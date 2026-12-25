@@ -92,6 +92,10 @@ check('a code typed by an account that is not held still pairs it', r.status ===
 meOwner = await call(worker, h, '/api/me', { token: tOwner });
 check('the owner is paired with the account that typed the code', meOwner.data.peer && meOwner.data.peer.id === other.data.user.id, meOwner.data.peer);
 
+/* joining with a code does not sign the phone that is already in out */
+r = await call(worker, h, '/api/me', { token: tOther });
+check('the other session of the account that typed the code still works', r.status === 200, r.status);
+
 /* a wrong code never blocks a sign-in the door would have allowed */
 r = await call(worker, h, '/api/login', { body: { username: 'other1', password: 'other-password-1', code: 'QQQQQQQQ' } });
 check('a wrong code does not stop an open sign-in', r.status === 200 && typeof r.data.token === 'string', r.data);

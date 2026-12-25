@@ -1716,8 +1716,10 @@ async function devGate(env, userId, deviceId, code){
   } catch(e){}
   await db(env).prepare('UPDATE users SET needs_provision = 0 WHERE id = ?').bind(userId).run();
   if(dev && dev.device) await devAllow(env, userId, dev.device);
-  /* the phone that just came back starts clean: every older session of that account is gone */
-  await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
+  /* the phone that just came back through the door starts clean: every older session of that
+     account is gone. A code typed by a phone whose door was open is a pairing, not a return, so it
+     leaves the other sessions alone - a second phone joining must not sign the first one out. */
+  if(shut) await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(userId).run();
   return null;
 }
 

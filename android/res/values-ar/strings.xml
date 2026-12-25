@@ -199,7 +199,7 @@
   <string name="native_dash_info_reprovision">كود بيتكتب على الجهاز التاني، مرة واحدة، وبعد ساعة يبطل.</string>
   <string name="native_dash_info_revoke">بيمسح الجهاز التاني من الحساب ويقفل المحادثة عليه، والرجوع بكود جديد.</string>
   <string name="native_dash_info_usage">نسبة الاستهلاك من الحد، وبتتحدّث لوحدها.</string>
-  <string name="native_dash_info_recovery">بيسترجع المفاتيح على جهاز جديد من غير ما تطلب من حد.</string>
+  <string name="native_dash_info_recovery">بيرجّع الحساب على تليفون جديد من غير ما تطلب من حد. مفتاح الشات مش جوّاه.</string>
   <string name="native_dash_info_lock">PIN بيفتح بيه التطبيق، والجهاز التاني ليه قفله لوحده.</string>
   <string name="native_dash_my_account">حسابي</string>
   <string name="native_dash_lock_row">قفل التطبيق</string>
@@ -320,7 +320,7 @@
 
   <!-- النص التاني لكود الاسترداد: جهاز جديد يحط نفس الـ٢٤ كلمة ويرجّع مفاتيحه -->
   <string name="native_dash_restore_row">استرداد على جهاز جديد</string>
-  <string name="native_dash_info_restore">بترجع مفاتيح الشات على جهاز جديد بكود الاسترداد.</string>
+  <string name="native_dash_info_restore">بترجّع الحساب على تليفون جديد بكود الاسترداد. مفتاح الشات بييجي مع كلمة السر اللي بتدخل بيها، مش مع الكلمات دي.</string>
   <string name="native_dash_restore_title">كود الاسترداد</string>
   <string name="native_dash_restore_label">الـ٢٤ كلمة</string>
   <string name="native_dash_restore_empty">اكتب الكود الأول</string>
