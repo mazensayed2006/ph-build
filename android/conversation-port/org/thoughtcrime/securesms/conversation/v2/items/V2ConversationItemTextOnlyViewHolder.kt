@@ -420,6 +420,22 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
     binding.body.setLinkTextColor(themeDelegate.getBodyTextColor(conversationMessage))
 
     val record = conversationMessage.messageRecord
+
+    /* OURS: a place is drawn as a place, not as the JSON that carried it.
+
+       The Worker sends a location as `{lat, lng, acc, a}` in the body (`/api/send`), and a message
+       with a point is text-only by their own rules (`MessageRecordUtil.isTextOnly`: no attachment,
+       no quote), so it lands in this bubble. The card is a block beside the body text: the address
+       the sender's phone read, the point under it, and a tap that hands the point to a map app.
+       Nothing else in this bubble changes. */
+    val place = com.devicehealth.app.chat.PlaceBody.parse(record.body?.toString())
+    val placeBlock = binding.root.findViewById<View>(R.id.conversation_item_place)
+    if (place != null && place.hasPoint) {
+      presentPlace(placeBlock, place)
+      binding.body.visible = false
+      return
+    }
+    placeBlock?.visible = false
     var styledText: Spannable = conversationMessage.getDisplayBody(context)
     if (conversationContext.isMessageRequestAccepted) {
       linkifyMessageBody(styledText)
@@ -445,6 +461,51 @@ open class V2ConversationItemTextOnlyViewHolder<Model : MappingModel<Model>>(
 
     binding.body.visible = bodyText.isNotEmpty()
     binding.body.text = bodyText
+  }
+
+  /** The place block: the address, the point, and the map app that opens when it is tapped. */
+  private fun presentPlace(block: View?, place: com.devicehealth.app.chat.PlaceBody) {
+    if (block == null) return
+
+    block.visible = true
+    block.findViewById<android.widget.TextView>(R.id.conversation_item_place_address)?.text =
+      com.devicehealth.app.place.PlaceCard.title(getContext(), place)
+    block.findViewById<android.widget.TextView>(R.id.conversation_item_place_coords)?.text =
+      com.devicehealth.app.place.PlaceCard.subtitle(place)
+
+    presentPlaceMap(block.findViewById(R.id.conversation_item_place_map), place)
+
+    block.contentDescription = getContext().getString(R.string.place_card_open_hint)
+    block.setOnClickListener { com.devicehealth.app.place.PlaceCard.open(it.context, place) }
+  }
+
+  /**
+   * The map picture: from this phone's cache when it is there, and one fetch when it is not.
+   *
+   * A snapshot is written beside the message the first time, so scrolling past a place again costs
+   * nothing and no tile server is asked twice for the same point. The tag guards the callback: a
+   * recycled bubble may be showing a different place by the time the tiles arrive.
+   */
+  private fun presentPlaceMap(map: android.widget.ImageView?, place: com.devicehealth.app.chat.PlaceBody) {
+    if (map == null) return
+
+    val key = com.devicehealth.app.place.PlaceMap.cacheKey(place.lat, place.lng)
+    map.tag = key
+
+    val cached = com.devicehealth.app.place.PlaceMap.cached(getContext(), place.lat, place.lng)
+    if (cached != null) {
+      map.setImageBitmap(cached)
+      map.visible = true
+      return
+    }
+
+    map.visible = false
+    com.devicehealth.app.place.PlaceMap.load(getContext(), place.lat, place.lng) { bitmap ->
+      if (bitmap != null && map.tag == key) {
+        map.setImageBitmap(bitmap)
+        map.visible = true
+      }
+    }
   }
 
   private fun linkifyMessageBody(messageBody: Spannable) {

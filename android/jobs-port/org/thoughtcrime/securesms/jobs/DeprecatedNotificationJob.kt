@@ -52,7 +52,7 @@ class DeprecatedNotificationJob private constructor(parameters: Parameters) : Jo
 
       val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
       val builder = NotificationCompat.Builder(context, NotificationChannels.getInstance().APP_ALERTS)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(R.drawable.ic_notification_device)
         .setContentTitle(context.getString(R.string.DeprecatedNotificationJob_update_app))
         .setContentText(context.getString(R.string.DeprecatedNotificationJob_this_version_has_expired))
         .setContentIntent(pendingIntent)

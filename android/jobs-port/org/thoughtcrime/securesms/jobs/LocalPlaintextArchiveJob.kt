@@ -76,7 +76,7 @@ class LocalPlaintextArchiveJob internal constructor(
         context,
         context.getString(R.string.LocalBackupJob_creating_backup),
         NotificationChannels.getInstance().BACKUPS,
-        CoreUiR.drawable.ic_signal_backup,
+        com.devicehealth.app.R.drawable.ic_notification_device,
         contentIntent
       )
     } catch (e: UnableToStartException) {

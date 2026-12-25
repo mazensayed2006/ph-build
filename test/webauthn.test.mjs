@@ -34,8 +34,22 @@ addSession('app-token-2', 2, Date.now() + 90 * DAY);
 addSession('expired-token', 1, Date.now() - DAY);
 addSession('orphan-token', 99, Date.now() + 90 * DAY);   /* a session whose account is gone */
 
-const q = async (text, args) => { const r = sql.prepare(text).run(...(args || [])); return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) }; };
+/* OURS: rows for a SELECT, changes for a write - the shape the bridge's own q() answers with
+   (src/bridge.js: {rows, changes, lastId}). It used to answer only {changes, lastId}, so a route
+   that read rows off q() looked correct here and was never exercised: excludeCredentials came back
+   empty on every call, which is how an account ended up with two credentials. */
+const q = async (text, args) => {
+  const st = sql.prepare(text);
+  if (/^\s*(select|with)\b/i.test(text)) return { rows: st.all(...(args || [])), changes: 0, lastId: 0 };
+  const r = st.run(...(args || []));
+  return { rows: [], changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
+};
 const one = async (text, args) => { const rows = sql.prepare(text).all(...(args || [])); return rows.length ? rows[0] : null; };
+
+/* OURS: one credential per account is the rule now (register/options and register/verify both
+   refuse a second), and each of the sections below registers one. Clear the account's rows between
+   them so a section tests the origin it is about, not the rule. */
+const clearCredentials = (userId) => sql.prepare('DELETE FROM passkey_credentials WHERE user_id = ?').run(String(userId));
 const json = (body, status) => ({ status: status || 200, body });
 /* the app database: the bridge reaches it through its D1 binding */
 const app = {
@@ -132,7 +146,9 @@ r = await call('/v1/passkey/register/verify', { body: { challengeId: options.cha
 check('the same registration challenge cannot be used twice', r.status === 401, r.body);
 
 /* 4. a wrong origin is refused */
-const options2 = (await call('/v1/passkey/register/options', { token: 'app-token-1' })).body;
+/* one credential per account now, and this section is about the origin: the second account is the
+   one that has none */
+const options2 = (await call('/v1/passkey/register/options', { token: 'app-token-2' })).body;
 const wrongOriginData = bytesToB64u(new TextEncoder().encode(JSON.stringify({ type: 'webauthn.create', challenge: options2.publicKey.challenge, origin: ORIGIN + '.evil.test' })));
 const att2 = await register(auth, options2.publicKey.challenge, credentialId, 0);
 r = await call('/v1/passkey/register/verify', { body: { challengeId: options2.challengeId, clientDataJSON: wrongOriginData, attestationObject: att2.attestationObject } });
@@ -174,6 +190,9 @@ const opts5 = (await call('/v1/passkey/login/options', { body: {} })).body;
 const unknown = await login(auth, opts5.publicKey.challenge, 2);
 r = await call('/v1/passkey/login/verify', { body: { challengeId: opts5.challengeId, credentialId: bytesToB64u(new Uint8Array(16)), ...unknown } });
 check('an unknown credential is refused', r.status === 401, r.body);
+/* OURS: and it says which refusal it is, because the screen's sentence depends on it: "no passkey
+   is registered here, set one up" is not "that passkey did not work". */
+check('an unknown credential says so', r.body && r.body.code === 'unknown credential', r.body);
 
 /* 10. an expired challenge is refused */
 const opts6 = (await call('/v1/passkey/login/options', { body: {} })).body;
@@ -222,6 +241,7 @@ check('an unenrolled deployment serves an empty list', Array.isArray(al.body) &&
 /* an android origin, with the right hash, is accepted */
 const androidOrigin = 'android:apk-key-hash:' + b64Print;
 const androidCdj = (type, ch, origin) => bytesToB64u(new TextEncoder().encode(JSON.stringify({ type, challenge: ch, origin, crossOrigin: false })));
+clearCredentials(1);
 const optsA = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 const credA = new Uint8Array(crypto.randomBytes(16));
 const authA = newAuthenticator();
@@ -232,11 +252,13 @@ r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsA.chal
 check('an apk-key-hash origin with our certificate is accepted', r.status === 200, r.body);
 
 /* the same shape with another certificate is not */
+clearCredentials(1);
 const optsB = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 r = await callA('/v1/passkey/register/verify', { body: { challengeId: optsB.challengeId, clientDataJSON: androidCdj('webauthn.create', optsB.publicKey.challenge, 'android:apk-key-hash:' + otherB64), attestationObject: bytesToB64u(attA) } });
 check('an apk-key-hash origin with another certificate is refused', r.status === 401, r.body);
 
 /* and the https origin still works on the same module */
+clearCredentials(1);
 const optsC = (await callA('/v1/passkey/register/options', { token: 'app-token-1' })).body;
 const credC = new Uint8Array(crypto.randomBytes(16));
 const authC = newAuthenticator();
@@ -325,6 +347,69 @@ const androidWa = passkeyRoutes({ q: brokenQ, one: bareOne, json, rpId: RP_ID, o
 const links = await androidWa({ method: 'GET', headers: { get: () => null }, json: async () => ({}) }, {}, new URL('https://x/.well-known/assetlinks.json'));
 check('asset links are served without touching the database', links.status === 200 && Array.isArray(links.body) && links.body[0].target.package_name === 'com.devicehealth.app', links.body);
 
+
+/* ---------- one credential per account, and the way to take one away ----------
+   The account this app ran on ended up with two credentials: the phone ignored excludeCredentials,
+   and a second row is a second way in that nobody chose. These are the rules that keep it at one,
+   and the two routes that let a person see the list and remove an entry. */
+const getOwn = async (path, token) => {
+  const headers = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  return wa({ method: 'GET', headers: { get: k => headers[k.toLowerCase()] || null }, json: async () => ({}) }, {}, new URL('https://x' + path));
+};
+
+clearCredentials(1);
+clearCredentials(2);
+
+/* the account has one credential, so options refuses before a challenge is even minted */
+const authD = newAuthenticator();
+const credD = new Uint8Array(crypto.randomBytes(16));
+const optsD = (await call('/v1/passkey/register/options', { token: 'app-token-1' })).body;
+const attD = await register(authD, optsD.publicKey.challenge, credD, 0);
+r = await call('/v1/passkey/register/verify', { body: { challengeId: optsD.challengeId, ...attD } });
+check('the first credential still registers', r.status === 200, r.body);
+
+const challengesBefore = (await one('SELECT count(*) AS n FROM passkey_challenges', [])).n;
+r = await call('/v1/passkey/register/options', { token: 'app-token-1' });
+const challengesAfter = (await one('SELECT count(*) AS n FROM passkey_challenges', [])).n;
+check('a second registration is refused with already-registered', r.status === 409 && r.body.code === 'already-registered', r.body);
+check('and it mints no challenge to burn', Number(challengesAfter) === Number(challengesBefore), { challengesBefore, challengesAfter });
+
+/* the same rule on the way in: a challenge minted before the first credential landed still
+   verifies into nothing */
+clearCredentials(1);
+const optsE = (await call('/v1/passkey/register/options', { token: 'app-token-1' })).body;
+await sql.prepare('INSERT INTO passkey_credentials (credential_id, user_id, public_key, alg, sign_count, transports, aaguid, created_at, last_used_at) VALUES (?,?,?,?,?,?,?,?,?)')
+  .run('race-credential', '1', 'spki', -7, 0, '', 'aaguid', Date.now(), Date.now());
+const authE = newAuthenticator();
+const credE = new Uint8Array(crypto.randomBytes(16));
+const attE = await register(authE, optsE.publicKey.challenge, credE, 0);
+r = await call('/v1/passkey/register/verify', { body: { challengeId: optsE.challengeId, ...attE } });
+check('a verify for an account that already has one is refused', r.status === 409 && r.body.code === 'already-registered', r.body);
+check('and no second row was written', Number((await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', ['1'])).n) === 1, null);
+
+/* the list is the session's own account, and nothing else */
+const listA = await getOwn('/v1/passkey/list', 'app-token-1');
+check('the list answers this account\'s credentials', listA.status === 200 && Array.isArray(listA.body.credentials) && listA.body.credentials.length === 1 &&
+  listA.body.credentials[0].id === 'race-credential', listA.body);
+check('the list carries no public key and no fingerprint', listA.body.credentials.every(c => Object.keys(c).sort().join(',') === 'createdAt,id,lastUsedAt,transports'), listA.body.credentials);
+const listB = await getOwn('/v1/passkey/list', 'app-token-2');
+check('another account sees none of them', listB.status === 200 && listB.body.credentials.length === 0, listB.body);
+check('the list needs a session', (await getOwn('/v1/passkey/list', null)).status === 401, null);
+
+/* removal only ever touches the session's own rows */
+r = await call('/v1/passkey/remove', { token: 'app-token-2', body: { credentialId: 'race-credential' } });
+check('another account cannot remove it', r.status === 200 && r.body.ok === false && r.body.removed === 0 && r.body.remaining === 0, r.body);
+check('and the row is still there', Number((await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', ['1'])).n) === 1, null);
+r = await call('/v1/passkey/remove', { token: 'app-token-1', body: { credentialId: 'race-credential' } });
+check('its own account can', r.status === 200 && r.body.ok === true && r.body.remaining === 0, r.body);
+check('the row is gone', Number((await one('SELECT count(*) AS n FROM passkey_credentials WHERE user_id = ?', ['1'])).n) === 0, null);
+check('removal needs a session', (await call('/v1/passkey/remove', { body: { credentialId: 'race-credential' } })).status === 401, null);
+check('and an empty id is a bad request', (await call('/v1/passkey/remove', { token: 'app-token-1', body: {} })).status === 400, null);
+
+/* with the row gone, the account can set a passkey up again */
+r = await call('/v1/passkey/register/options', { token: 'app-token-1' });
+check('after removal a new registration is offered again', r.status === 200 && !!r.body.challengeId, r.body);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

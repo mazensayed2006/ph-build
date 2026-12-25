@@ -68,17 +68,20 @@ sealed class ChatColorSelectionRepository(context: Context) {
   }
 
   private class Single(context: Context, private val recipientId: RecipientId) : ChatColorSelectionRepository(context) {
+    /* OURS: the consumers below write LiveData, so the answer comes back on the main thread. Their
+       versions handed it over on the executor, which is an IllegalStateException the moment a view
+       model touches it - the same shape as the wallpaper save that crashed the screen. */
     override fun getWallpaper(consumer: (ChatWallpaper?) -> Unit) {
       SignalExecutors.BOUNDED.execute {
         val recipient = Recipient.resolved(recipientId)
-        consumer(recipient.wallpaper)
+        onMain { consumer(recipient.wallpaper) }
       }
     }
 
     override fun getChatColors(consumer: (ChatColors) -> Unit) {
       SignalExecutors.BOUNDED.execute {
         val recipient = Recipient.resolved(recipientId)
-        consumer(recipient.chatColors)
+        onMain { consumer(recipient.chatColors) }
       }
     }
 
@@ -86,7 +89,7 @@ sealed class ChatColorSelectionRepository(context: Context) {
       SignalExecutors.BOUNDED.execute {
         val recipientDatabase = SignalDatabase.recipients
         recipientDatabase.setColor(recipientId, chatColors)
-        onSaved()
+        onMain { onSaved() }
       }
     }
   }
@@ -100,4 +103,17 @@ sealed class ChatColorSelectionRepository(context: Context) {
       }
     }
   }
+}
+
+/**
+ * OURS: a callback that writes LiveData runs on the main thread.
+ *
+ * The per-chat repository does its database work on their executor, and their version handed the
+ * result straight back on that thread; the view model then wrote LiveData from it, which throws
+ * IllegalStateException. Kept next to the file that needs it rather than widening another surface.
+ */
+private val MAIN_HANDLER = android.os.Handler(android.os.Looper.getMainLooper())
+
+private fun onMain(block: () -> Unit) {
+  if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) block() else MAIN_HANDLER.post(block)
 }

@@ -546,14 +546,7 @@ class RestoreAttachmentJob private constructor(
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Failed to restore attachment from Archive CDN!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "An attachment could not be restored; nothing is posted for it.")
   }
 
   private fun maybePostFailedToDownloadFromArchiveAndTransitNotification() {
@@ -566,14 +559,7 @@ class RestoreAttachmentJob private constructor(
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Completely failed to restore attachment!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "An attachment could not be restored; nothing is posted for it.")
   }
 
   class Factory : Job.Factory<RestoreAttachmentJob?> {

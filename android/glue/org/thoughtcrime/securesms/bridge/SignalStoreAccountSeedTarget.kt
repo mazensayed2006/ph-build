@@ -25,7 +25,9 @@ class SignalStoreAccountSeedTarget : AccountSeedTarget {
 
   override fun pni(): String? = SignalStore.account.pni?.rawUuid?.toString()
 
-  override fun e164(): String? = SignalStore.account.e164
+  /* a blank value is "no number": it is what the writer above refuses to store, and what an older
+     build may have left behind - both read as null so the comparison has one spelling for it */
+  override fun e164(): String? = SignalStore.account.e164?.takeIf { it.isNotBlank() }
 
   override fun setAci(aci: String) {
     SignalStore.account.setAci(ServiceId.ACI.parseOrThrow(aci))
@@ -36,6 +38,10 @@ class SignalStoreAccountSeedTarget : AccountSeedTarget {
   }
 
   override fun setE164(e164: String) {
+    /* A blank number is "no number", not a number that is empty. Writing "" made every downstream
+       `e164 == null` test believe this account has one, and the first E164 parser threw. An account
+       created without a number leaves the key unset. */
+    if (e164.isBlank()) return
     SignalStore.account.setE164(e164)
   }
 

@@ -2720,10 +2720,6 @@ object R {
         @JvmField
         val edit_reactions_reset_emoji = com.devicehealth.app.R.id.edit_reactions_reset_emoji
         @JvmField
-        val edit_text = com.devicehealth.app.R.id.edit_text
-        @JvmField
-        val edit_text_wrapper = com.devicehealth.app.R.id.edit_text_wrapper
-        @JvmField
         val edittext_bold = com.devicehealth.app.R.id.edittext_bold
         @JvmField
         val edittext_clear_formatting = com.devicehealth.app.R.id.edittext_clear_formatting
@@ -3868,12 +3864,6 @@ object R {
         @JvmField
         val story_info_view_sent_label = com.devicehealth.app.R.id.story_info_view_sent_label
         @JvmField
-        val story_name = com.devicehealth.app.R.id.story_name
-        @JvmField
-        val story_name_wrapper = com.devicehealth.app.R.id.story_name_wrapper
-        @JvmField
-        val story_no_audio_indicator = com.devicehealth.app.R.id.story_no_audio_indicator
-        @JvmField
         val story_privacy_settings = com.devicehealth.app.R.id.story_privacy_settings
         @JvmField
         val story_reacted_label = com.devicehealth.app.R.id.story_reacted_label
@@ -3883,8 +3873,6 @@ object R {
         val story_text_post = com.devicehealth.app.R.id.story_text_post
         @JvmField
         val story_text_post_card = com.devicehealth.app.R.id.story_text_post_card
-        @JvmField
-        val story_volume_bar = com.devicehealth.app.R.id.story_volume_bar
         @JvmField
         val submit = com.devicehealth.app.R.id.submit
         @JvmField
@@ -4554,8 +4542,6 @@ object R {
         @JvmField
         val null_recyclerview_header = com.devicehealth.app.R.layout.null_recyclerview_header
         @JvmField
-        val old_device_transfer_activity = com.devicehealth.app.R.layout.old_device_transfer_activity
-        @JvmField
         val original_message_separator_decoration = com.devicehealth.app.R.layout.original_message_separator_decoration
         @JvmField
         val outlined_switch = com.devicehealth.app.R.layout.outlined_switch
@@ -4652,10 +4638,6 @@ object R {
         @JvmField
         val sticker_view = com.devicehealth.app.R.layout.sticker_view
         @JvmField
-        val stories_create_story_name_field_item = com.devicehealth.app.R.layout.stories_create_story_name_field_item
-        @JvmField
-        val stories_edit_story_name_fragment = com.devicehealth.app.R.layout.stories_edit_story_name_fragment
-        @JvmField
         val stories_private_story_add_viewer_item = com.devicehealth.app.R.layout.stories_private_story_add_viewer_item
         @JvmField
         val stories_private_story_item = com.devicehealth.app.R.layout.stories_private_story_item
@@ -4665,8 +4647,6 @@ object R {
         val stories_reply_to_story_composer = com.devicehealth.app.R.layout.stories_reply_to_story_composer
         @JvmField
         val stories_reply_to_story_composer_content = com.devicehealth.app.R.layout.stories_reply_to_story_composer_content
-        @JvmField
-        val stories_reply_to_story_fragment = com.devicehealth.app.R.layout.stories_reply_to_story_fragment
         @JvmField
         val stories_signal_connection_bottom_sheet = com.devicehealth.app.R.layout.stories_signal_connection_bottom_sheet
         @JvmField
@@ -4683,10 +4663,6 @@ object R {
         val story_info_recipient_row = com.devicehealth.app.R.layout.story_info_recipient_row
         @JvmField
         val story_video_player = com.devicehealth.app.R.layout.story_video_player
-        @JvmField
-        val story_viewer_first_time_navigation_stub = com.devicehealth.app.R.layout.story_viewer_first_time_navigation_stub
-        @JvmField
-        val story_volume_overlay_view = com.devicehealth.app.R.layout.story_volume_overlay_view
         @JvmField
         val submit_debug_log_activity = com.devicehealth.app.R.layout.submit_debug_log_activity
         @JvmField
@@ -6672,7 +6648,7 @@ object R {
         @JvmField
         val ConversationFragment__content_description_back_button = com.devicehealth.app.R.string.ConversationFragment__content_description_back_button
         @JvmField
-        val ConversationFragment__content_description_launch_signal_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_signal_button
+        val ConversationFragment__content_description_launch_app_button = com.devicehealth.app.R.string.ConversationFragment__content_description_launch_app_button
         @JvmField
         val ConversationFragment__deleted_for_me = com.devicehealth.app.R.string.ConversationFragment__deleted_for_me
         @JvmField
