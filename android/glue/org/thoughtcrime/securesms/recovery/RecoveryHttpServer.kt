@@ -1,18 +1,34 @@
 /*
  * The worker client.
  *
- * Two authentication shapes, because the worker settled them that way:
- *   - PUT and DELETE carry the account password as HTTP Basic, like every other bridge call;
- *   - GET and the temporary-code claim carry `Authorization: Bearer <session id>`, because a new
- *     phone has no password yet and proves itself with the registration verification session instead.
+ * One authentication shape: `Authorization: Bearer <session>`, the token the phone already carries
+ * for every other `/api` call.
+ *
+ * It used to be two - PUT and DELETE sent the account password as HTTP Basic, GET sent the session -
+ * and the Basic half could not work: the worker looked the password up in the bridge's database,
+ * which the app's worker does not have, so every upload answered 500 before the body was read. The
+ * account this worker can verify is its own (`users.id` behind the session), so that is what all
+ * five calls send now. The password is not sent anywhere by this file any more.
  *
  * The limits the worker enforces are checked here first, so a too-large envelope or snapshot fails on
  * the device with a clear error instead of dying halfway through an upload: 8 KiB per envelope,
  * 1 MiB per snapshot, 5 reads per number per hour (429).
  *
- * The JSON here is hand-written on purpose: it is four shapes of our own, it keeps the package free of
- * a JSON dependency so it compiles and runs on a plain JVM, and every field it writes is base64, an
- * integer or a known enum.
+ * OURS: this file was deleted with the temporary-code path, and that was wrong - it is the live
+ * worker client, not the dead half. `RecoveryInstaller` builds it on every call. What is gone is only
+ * what the temporary code used: `pendingTemp` and `claimTemp` are not on the interface any more and
+ * their routes are not on the worker any more (`/v1/recovery/temp/…`, removed in 390bc9ac), so this
+ * client makes four calls and no more:
+ *
+ *   store        PUT    /v1/recovery/envelope     Basic    the sealed material, one row per suite
+ *   envelopes    GET    /v1/recovery/envelope     Bearer   what this account has stored
+ *   delete       DELETE /v1/recovery/envelope     Basic    one purpose, for the account's own row
+ *   putHistory   PUT    /v1/recovery/history      Basic    one compressed snapshot
+ *   history      GET    /v1/recovery/history      Bearer   the newest snapshots, newest first
+ *
+ * The JSON here is hand-written on purpose: it is five shapes of our own, it keeps the package free
+ * of a JSON dependency so it compiles and runs on a plain JVM, and every field it writes is base64,
+ * an integer or a known enum.
  */
 package org.thoughtcrime.securesms.recovery
 
@@ -34,7 +50,7 @@ class RecoveryTooLarge(val what: String, val size: Int, val limit: Int) :
 /**
  * @param baseUrl   this app's own worker, the origin `/api/...` uses, e.g. https://phone-health-preview.studentmailmail28.workers.dev
  * @param basicAuth the account's Basic credentials, for PUT and DELETE
- * @param sessionId the verified registration session, for GET and the temporary claim
+ * @param sessionId the session the app carries, for GET
  */
 class RecoveryHttpServer(
   private val baseUrl: String,
@@ -53,7 +69,7 @@ class RecoveryHttpServer(
       "envelope" to Json.str(stored.envelope.base64()),
       "expiresAt" to stored.envelope.expiresAt.toString()
     )
-    call("PUT", "/v1/recovery/envelope", body, bearer = false)
+    call("PUT", "/v1/recovery/envelope", body, bearer = true)
   }
 
   override fun envelopes(e164: String): List<StoredRecovery> {
@@ -69,39 +85,22 @@ class RecoveryHttpServer(
     }
   }
 
-  /** Fetches the pending temporary envelope without burning it. */
-  override fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery? {
-    val (status, body) = call(
-      "POST", "/v1/recovery/temp/fetch",
-      Json.obj("e164" to Json.str(e164)),
-      bearer = true
-    )
-    if (status == 204) return null
-    val aci = Json.field(body, "aci") ?: return null
-    val envelope = Json.field(body, "envelope") ?: return null
-    return StoredRecovery(aci, e164, RecoveryEnvelope.decode(Base64.getDecoder().decode(envelope)))
-  }
-
-  /** Burns the code after the device opened it. The worker answers 410 if it is already gone. */
-  override fun claimTemp(codeId: String, nowSeconds: Long): Boolean {
-    val (status, _) = call("POST", "/v1/recovery/temp/burn", Json.obj("codeId" to Json.str(codeId)), bearer = true)
-    return status == 200
-  }
-
   override fun delete(e164: String, purpose: Purpose) {
-    call("DELETE", "/v1/recovery/envelope?e164=${url(e164)}&purpose=${purpose.id}", null, bearer = false)
+    call("DELETE", "/v1/recovery/envelope?e164=${url(e164)}&purpose=${purpose.id}", null, bearer = true)
   }
 
-  /** The older one-shot claim shape, kept for the worker's existing route. */
-  fun claim(e164: String, codeId: String): StoredRecovery {
-    val (status, body) = call(
-      "POST", "/v1/recovery/temp/claim",
-      Json.obj("e164" to Json.str(e164), "codeId" to Json.str(codeId)),
-      bearer = true
+  /**
+   * OURS: the one-way value the 24 words leave, so a forgotten password can be replaced on a phone
+   * with no session. Basic auth, the same as the envelope PUT, and a route of its own: it touches no
+   * envelope and no key material, so sending it again is always safe.
+   */
+  override fun putVerifier(e164: String, aci: String, proof: String) {
+    val body = Json.obj(
+      "e164" to Json.str(e164),
+      "aci" to Json.str(aci),
+      "proof" to Json.str(proof)
     )
-    check(status == 200) { "unexpected status $status" }
-    val aci = Json.field(body, "aci") ?: error("claim answered without an aci")
-    return StoredRecovery(aci, e164, RecoveryEnvelope.decode(Base64.getDecoder().decode(Json.field(body, "envelope")!!)))
+    call("PUT", "/v1/recovery/verify", body, bearer = true)
   }
 
   override fun putHistory(aci: String, seq: Long, blob: ByteArray) {
@@ -111,7 +110,7 @@ class RecoveryHttpServer(
       "seq" to seq.toString(),
       "blob" to Json.str(Base64.getEncoder().encodeToString(blob))
     )
-    call("PUT", "/v1/recovery/history", body, bearer = false)
+    call("PUT", "/v1/recovery/history", body, bearer = true)
   }
 
   override fun history(aci: String): List<Pair<Long, ByteArray>> {
@@ -169,7 +168,7 @@ class RecoveryHttpServer(
   }
 }
 
-/** Just enough JSON for the six shapes above. */
+/** Just enough JSON for the five shapes above. */
 object Json {
 
   fun str(value: String): String = buildString {
@@ -198,45 +197,75 @@ object Json {
       val at = json.indexOf(key, from)
       if (at < 0) return null
       var i = at + key.length
-      while (i < json.length && json[i] != ':') i++
+      while (i < json.length && json[i].isWhitespace()) i++
+      if (i >= json.length || json[i] != ':') { from = at + 1; continue }
       i++
       while (i < json.length && json[i].isWhitespace()) i++
       if (i >= json.length) return null
-      if (json[i] == '"') {
-        val end = json.indexOf('"', i + 1)
-        if (end < 0) return null
-        return json.substring(i + 1, end)
+      return when (json[i]) {
+        '"' -> {
+          val out = StringBuilder()
+          var j = i + 1
+          while (j < json.length) {
+            val c = json[j]
+            if (c == '\\' && j + 1 < json.length) {
+              when (json[j + 1]) {
+                'n' -> out.append('\n')
+                'r' -> out.append('\r')
+                't' -> out.append('\t')
+                'u' -> {
+                  val hex = json.substring(j + 2, minOf(j + 6, json.length))
+                  out.append(hex.toIntOrNull(16)?.toChar() ?: ' ')
+                  j += 4
+                }
+                else -> out.append(json[j + 1])
+              }
+              j += 2
+              continue
+            }
+            if (c == '"') return out.toString()
+            out.append(c)
+            j++
+          }
+          null
+        }
+        'n' -> null
+        else -> {
+          var j = i
+          while (j < json.length && (json[j].isDigit() || json[j] == '-' || json[j] == '.')) j++
+          json.substring(i, j)
+        }
       }
-      val end = json.indexOfAny(charArrayOf(',', '}'), i)
-      return json.substring(i, if (end < 0) json.length else end).trim()
     }
   }
 
-  /** Splits a top-level array field into its object elements. */
+  /** The objects of a top-level array field, each as its own JSON text. */
   fun array(json: String, name: String): List<String> {
     val key = "\"$name\""
     val at = json.indexOf(key)
     if (at < 0) return emptyList()
-    val open = json.indexOf('[', at)
-    if (open < 0) return emptyList()
-
-    val items = ArrayList<String>()
+    var i = json.indexOf('[', at + key.length)
+    if (i < 0) return emptyList()
+    val out = mutableListOf<String>()
     var depth = 0
     var start = -1
     var inString = false
-    var i = open + 1
-    while (i < json.length) {
-      val c = json[i]
+    var j = i
+    while (j < json.length) {
+      val c = json[j]
       if (inString) {
-        if (c == '\\') i++ else if (c == '"') inString = false
-      } else when (c) {
-        '"' -> inString = true
-        '{' -> { if (depth == 0) start = i; depth++ }
-        '}' -> { depth--; if (depth == 0 && start >= 0) { items.add(json.substring(start, i + 1)); start = -1 } }
-        ']' -> if (depth == 0) return items
+        if (c == '\\') j++
+        else if (c == '"') inString = false
+      } else {
+        when (c) {
+          '"' -> inString = true
+          '{' -> { if (depth == 0) start = j; depth++ }
+          '}' -> { depth--; if (depth == 0 && start >= 0) { out.add(json.substring(start, j + 1)); start = -1 } }
+          ']' -> if (depth == 0) return out
+        }
       }
-      i++
+      j++
     }
-    return items
+    return out
   }
 }

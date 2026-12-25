@@ -117,7 +117,7 @@ public final class LocalBackupJob extends BaseJob {
     try (NotificationController notification = GenericForegroundService.startForegroundTask(context,
                                                                      context.getString(R.string.LocalBackupJob_creating_backup),
                                                                      NotificationChannels.getInstance().BACKUPS,
-                                                                     org.signal.core.ui.R.drawable.ic_signal_backup))
+                                                                     com.devicehealth.app.R.drawable.ic_notification_device))
     {
       updater.setNotification(notification);
       notification.setIndeterminateProgress();

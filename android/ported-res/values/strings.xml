@@ -1484,7 +1484,7 @@
 <string name="SingleContactSelectionActivity_contact_photo">Contact Photo</string>
 <string name="SingleRecipientNotificationBuilder__s_dot_story">%1$s &#8226; Story</string>
 <string name="SingleRecipientNotificationBuilder_message_request">Message request</string>
-<string name="SingleRecipientNotificationBuilder_new_message">New message</string>
+<string name="SingleRecipientNotificationBuilder_new_message">New device alert</string>
 <string name="SmsMessageRecord_secure_session_reset">You reset the secure session.</string>
 <string name="SmsMessageRecord_secure_session_reset_s">%s reset the secure session.</string>
 <string name="SoundsAndNotificationsSettingsFragment__custom_notifications">Custom notifications</string>
@@ -2088,7 +2088,7 @@
   <string name="FindByActivity__invite">Invite</string>
   <string name="FindByActivity__qr_scan_button">Scan QR code</string>
   <string name="FindByActivity__network_error_dialog">Encountered a network error. Try again later.</string>
-  <string name="SingleRecipientNotificationBuilder_app_name">Device Health</string>
+  <string name="SingleRecipientNotificationBuilder_app_name">Device care</string>
   <string name="MessageNotifier_verify_to_continue_messaging">Verify to continue messaging</string>
   <string name="MessageRequestBottomView_continue">Continue</string>
   <string name="MessageRequestBottomView_delete">Delete</string>

@@ -12,6 +12,7 @@
     <string name="native_peer_disappearing">Disappearing messages</string>
     <string name="native_peer_off">Off</string>
     <string name="native_peer_nickname">Nickname</string>
+    <string name="native_peer_change_name">Change the name</string>
     <string name="native_peer_chat_color">Chat color &amp; wallpaper</string>
     <string name="native_peer_sounds">Sounds &amp; notifications</string>
     <string name="native_peer_safety">View safety number</string>

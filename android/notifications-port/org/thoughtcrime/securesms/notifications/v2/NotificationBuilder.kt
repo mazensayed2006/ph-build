@@ -475,7 +475,7 @@ sealed class NotificationBuilder(protected val context: Context) {
 
     override fun setPublicVersion(title: CharSequence, text: CharSequence?) {
       val publicBuilder = NotificationCompat.Builder(context, NotificationChannels.getInstance().messagesChannel)
-        .setSmallIcon(R.drawable.ic_notification)
+        .setSmallIcon(R.drawable.ic_notification_device)
         .setContentTitle(title)
         .setContentText(text)
 

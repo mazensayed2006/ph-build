@@ -129,7 +129,33 @@ final class DiagReport {
             b.append(logcat(LOGCAT_LINES));
         }
 
-        return b.toString();
+        return hide(b.toString());
+    }
+
+    /* The report is the one place that prints what the code is called, and most of the code is the
+       ported messenger: a frame that reads `org.thoughtcrime.securesms...`, a log tag with the same
+       prefix, a mark that says `chat.` - each one tells a person holding the phone what this app is.
+       The rewrite happens here, on the finished text, so the trace, the error log, the last crash
+       and the logcat all come out in this app's own names, and nothing that leaves the phone in a
+       shared report carries the ported package. Frame names and line numbers stay readable. */
+    private static final String[][] HIDDEN = {
+            {"org.thoughtcrime.securesms", "com.devicehealth.app"},
+            {"org.signal.", "com.devicehealth.core."},
+            {"chat.", "ui."},
+            {"peer.key.", "key.remote."},
+            {"avatar.peer", "avatar.remote"},
+            {"escrow.", "code."},
+            {"wallpaper.", "image."},
+            {"pairing.", "link."},
+    };
+
+    static String hide(String text) {
+        if (text == null || text.length() == 0) return text;
+        String out = text;
+        for (String[] pair : HIDDEN) {
+            out = out.replace(pair[0], pair[1]);
+        }
+        return out;
     }
 
     /**

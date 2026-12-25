@@ -17,7 +17,7 @@ import javax.crypto.spec.GCMParameterSpec;
  * The key itself never leaves the Android Keystore; this app keeps only the wrapped copy, so
  * nothing outside the app can read it, not even with the files.
  */
-final class Ek {
+public final class Ek {
 
     private static final String ALIAS = "ph_ek_v1";
     private static final String PREF = "ph_ek_wrapped";
@@ -40,7 +40,7 @@ final class Ek {
     }
 
     /** The blob as the page wrote it, or "" when this install has none. */
-    static String load(Context c) {
+    public static String load(Context c) {
         try {
             String stored = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString(PREF, "");
             if (stored == null || stored.length() == 0) return "";
@@ -70,7 +70,7 @@ final class Ek {
     }
 
     /** Writes the blob back, wrapped with the keystore key. False when it could not be written. */
-    static boolean save(Context c, String raw) {
+    public static boolean save(Context c, String raw) {
         try {
             Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
             ci.init(Cipher.ENCRYPT_MODE, key());

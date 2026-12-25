@@ -16,15 +16,28 @@ public final class RecoveryStore {
     private RecoveryStore() {}
 
     /** The 24 words, or "" when this install has none. */
-    static String words(Context c) {
+    public static String words(Context c) {
         String inBlob = RecoveryBlob.wordsIn(Ek.load(c));
         if (inBlob.length() > 0) return inBlob;
         /* the page's own mirror, for a build whose blob has not been written yet */
         return WebSession.read(c, NativeDash.KEY_REC_WORDS).trim();
     }
 
+    /**
+     * Whether this phone has an identity at all: `ph_ek_wrapped` exists, and the `id` inside it has
+     * the private half the code is sealed to. A code made without one is sealed to nothing, and a
+     * screen that offers to make one anyway can only ever fail - so it is asked before anything is
+     * made, and the screen says "not set up yet" instead of blaming the network.
+     */
+    static boolean hasIdentity(Context c) {
+        String blob = Ek.load(c);
+        if (blob.length() == 0) return false;
+        if (RecoveryBlob.objectIn(blob, "id").length() == 0) return false;
+        return identityPrivateJwk(c).length() > 0;
+    }
+
     /** The identity's private half as the JWK the page keeps (a nested object), or "". */
-    static String identityPrivateJwk(Context c) {
+    public static String identityPrivateJwk(Context c) {
         String id = RecoveryBlob.objectIn(Ek.load(c), "id");
         return RecoveryBlob.objectIn(id, "priv");
     }
@@ -48,6 +61,10 @@ public final class RecoveryStore {
             }
             public boolean put(String key, String value) {
                 return pref.edit().putString(key, value).commit();
+            }
+            public boolean putPlain(String plain) {
+                /* the wrapped copy is the keystore's, not the preferences' */
+                return Ek.save(app, plain);
             }
         };
         RecoveryWrite.ReadBack back = new RecoveryWrite.ReadBack() {
