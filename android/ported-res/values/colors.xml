@@ -1,0 +1,46 @@
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+<color name="attachment_keyboard_button_foreground">@color/core_grey_65</color>
+<color name="conversation_compose_divider">#32000000</color>
+<color name="conversation_send_button_tint">@color/signal_colorNeutral</color>
+<color name="grey_400_transparent">#44BDBDBD</color>
+<color name="grey_600">#757575</color>
+<color name="media_overview_toolbar_secondary_background">@color/core_grey_02</color>
+<color name="reactions_pill_text_color">@color/signal_colorOnSurfaceVariant</color>
+<color name="red_600">#E53935</color>
+<color name="release_notes_header_background">#FFF6F7FF</color>
+<color name="settings_ripple_color">@color/transparent_black_10</color>
+<color name="signal_accent_green">#4CAF50</color>
+<color name="signal_alert_primary">@color/core_red_highlight</color>
+<color name="signal_background_dialog_secondary">@color/signal_background_secondary</color>
+<color name="signal_background_tertiary">@color/core_grey_02</color>
+<color name="signal_button_secondary_ripple">@color/core_grey_02</color>
+<color name="signal_button_secondary_stroke">@color/core_grey_15</color>
+<color name="signal_divider_major">@color/core_grey_25</color>
+<color name="signal_divider_minor">@color/core_grey_15</color>
+<color name="signal_icon_tint_action">@color/core_black</color>
+<color name="signal_icon_tint_tab_unselected">@color/signal_colorOnSurfaceVariant</color>
+<color name="signal_inverse_transparent_40">@color/transparent_black_40</color>
+<color name="signal_text_primary_dialog">@color/core_grey_65</color>
+<color name="storage_color_audio">@color/core_ultramarine</color>
+<color name="storage_color_empty">@color/core_grey_50</color>
+<color name="storage_color_files">#ffA23474</color>
+<color name="storage_color_messages">#ffE8734A</color>
+<color name="storage_color_other">#ff8C8F97</color>
+<color name="storage_color_photos">#ff5951C8</color>
+<color name="storage_color_stickers">#ff3DAE6F</color>
+<color name="storage_color_videos">#ff9BCFBD</color>
+<color name="top_toast_background_color">@color/core_white</color>
+<color name="transparent_white_30">#4Dffffff</color>
+<color name="transparent_white_36">#5cffffff</color>
+    <!-- their text secondary, aliased to the surface variant colour we already carry -->
+    <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
+  <color name="message_request_bar_background_normal">@color/signal_colorSurface2</color>
+  <color name="message_request_bar_background_wallpaper">@color/signal_colorNeutralVariant</color>
+  <color name="message_request_bar_container_background_normal">@color/signal_colorBackground</color>
+  <color name="message_request_bar_container_background_wallpaper">@color/wallpaper_bubble_color</color>
+  <color name="message_request_bar_denyForeground_normal">@color/signal_colorError</color>
+  <color name="message_request_bar_acceptForeground_normal">@color/signal_colorOnSecondaryContainer</color>
+  <color name="message_request_bar_denyForeground_wallpaper">@color/signal_colorError</color>
+  <color name="message_request_bar_acceptForeground_wallpaper">@color/signal_colorNeutralInverse</color>
+  <color name="camera_icon_background_tint">@color/core_grey_02</color>
+</resources>

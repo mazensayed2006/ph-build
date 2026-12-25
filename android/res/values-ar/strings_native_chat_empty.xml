@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the native chat with nobody on the other end yet. -->
+    <string name="native_chat_empty_title">مفيش حد مربوط لسه</string>
+    <string name="native_chat_empty_body">ابعت كود دعوة للطرف التاني، أو اكتب الكود اللي وصلك. الشات بيتملي أول ما الاتنين يتربطوا.</string>
+    <string name="native_chat_waiting_title">مستنيين الطرف التاني</string>
+    <string name="native_chat_waiting_body">الطرف التاني لسه ما ربطش. الشات ده هيتفتح لوحده أول ما يربط.</string>
+    <string name="native_chat_send_locked">الإرسال مقفول لحد ما الربط يتم</string>
+    <string name="native_chat_unreachable_body">مش قادر أوصل للسيرفر. اتأكد من النت وجرب تاني.</string>
+    <string name="native_chat_retry">حاول تاني</string>
+    <!-- the worker answered and this app has no way on: the status and the code, not "no connection" -->
+    <string name="native_chat_refused_body">السيرفر رد بـ%1$s. ده رد، مش مشكلة اتصال: المحادثة دي مش هتفتح كده. محادثة الصفحة لسه شغالة.</string>
+    <!-- 401 from the worker: the account's session is gone, not the connection -->
+    <!-- the link is fine, this install is not ready: the step is named on the screen -->
+    <string name="native_chat_not_ready_title">المحادثة لسه مش جاهزة</string>
+    <string name="native_chat_not_ready_body">المحادثة لسه مش جاهزة (%1$s). مفيش حاجة ضاعت — جرّب تاني، والمحاولة الجاية بتكمل من نفس المكان.</string>
+    <string name="native_chat_not_ready_setup">الحساب لسه بيتظبط. جرّب تاني بعد لحظة — مفيش حاجة ضاعت.</string>
+    <!-- the code he can read out, and the whole failure in one paste -->
+    <string name="native_chat_code">الكود %1$s</string>
+    <string name="native_chat_build">البناء %1$s</string>
+    <string name="native_chat_copy_details">انسخ التفاصيل</string>
+    <string name="native_chat_copied">اتنسخ</string>
+    <string name="native_chat_copy_failed">مش قادر ينسخ</string>
+    <string name="native_chat_session_ended_title">الجلسة انتهت</string>
+    <string name="native_chat_session_ended_body">السيرفر مش بيقبل الجلسة دي خلاص. سجّل الدخول تاني عشان تفتح المحادثة.</string>
+    <string name="native_chat_sign_in">سجّل الدخول</string>
+    <string name="native_chat_send">إرسال</string>
+    <string name="native_chat_settings">الإعدادات</string>
+    <!-- the bridge account exists and nothing links it: only its own password proves it -->
+    <string name="native_chat_password_title">الحساب ده محتاج باسورده</string>
+    <string name="native_chat_password_body">حساب المحادثة بتاع الدخول ده موجود على السيرفر، ولسه مش مربوط بالجهاز ده. اكتب باسورد الحساب مرة واحدة، والربط يتم.</string>
+    <string name="native_chat_password_label">باسورد حساب المحادثة</string>
+    <string name="native_chat_password_ok">اربط الجهاز ده</string>
+    <string name="native_chat_password_wrong">الباسورد مش مقبول. اتأكد منه وجرب تاني.</string>
+</resources>
