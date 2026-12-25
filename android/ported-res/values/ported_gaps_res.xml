@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Definitions the ported code reads that this app had none of. Copied from the reference
+     resources by name; anything whose wording named the other product is left out and listed
+     in MERGE-NOTES instead of being copied. -->
+<resources>
+    <plurals name="CollapsedEvent__call_event">
+            <item quantity="one">%1$d call event</item>
+            <item quantity="other">%1$d call events</item>
+        </plurals>
+    <plurals name="CollapsedEvent__chat_update">
+            <item quantity="one">%1$d chat update</item>
+            <item quantity="other">%1$d chat updates</item>
+        </plurals>
+    <plurals name="CollapsedEvent__disappearing_timer">
+            <item quantity="one">%1$d disappearing message timer change · %2$s</item>
+            <item quantity="other">%1$d disappearing message timer changes · %2$s</item>
+        </plurals>
+    <plurals name="CollapsedEvent__group_update">
+            <item quantity="one">%1$d group update</item>
+            <item quantity="other">%1$d group updates</item>
+        </plurals>
+    <plurals name="GiftRowItem_s_dot_d_day_duration">
+            <item quantity="one">%1$s · %2$d day duration</item>
+            <item quantity="other">%1$s · %2$d day duration</item>
+        </plurals>
+    <string name="CalleeMustAcceptMessageRequestDialogFragment__s_will_get_a_message_request_from_you">%1$s will get a message request from you. You can call once your message request is accepted.</string>
+    <string name="ContactSelectionListFragment_allow_access_contacts">Allow access to contacts</string>
+    <string name="ContactSelectionListFragment_username_not_found">Username not found</string>
+    <string name="ContactSelectionListFragment_you_do_not_need_to_add_yourself_to_the_group">You do not need to add yourself to the group</string>
+    <string name="ConversationActivity_compose_message">Compose message</string>
+    <string name="ConversationTypingView__plus_d">+%1$d</string>
+    <string name="ConversationUpdateItem_activate_payments">Activate payments</string>
+    <string name="ConversationUpdateItem_block_report">Block or Report…</string>
+    <string name="ConversationUpdateItem_block_request">Block request</string>
+    <string name="ConversationUpdateItem_call_back">Call back</string>
+    <string name="ConversationUpdateItem_call_is_full">Call is full</string>
+    <string name="ConversationUpdateItem_donate">Donate</string>
+    <string name="ConversationUpdateItem_enable_call_notifications">Enable Call Notifications</string>
+    <string name="ConversationUpdateItem_hidden_contact_message_to_add_back">You have removed this person, messaging them again will add them back to your list.</string>
+    <string name="ConversationUpdateItem_invite_friends">Invite friends</string>
+    <string name="ConversationUpdateItem_join_call">Join call</string>
+    <string name="ConversationUpdateItem_learn_more">Learn more</string>
+    <string name="ConversationUpdateItem_loading">Loading</string>
+    <string name="ConversationUpdateItem_return_to_call">Return to call</string>
+    <string name="ConversationUpdateItem_send_payment">Send payment</string>
+    <string name="ConversationUpdateItem_the_disappearing_message_time_will_be_set_to_s_when_you_message_them">The disappearing message time will be set to %1$s when you message them.</string>
+    <string name="ConversationUpdateItem_update">Update</string>
+    <string name="ConversationUpdateItem_update_contact">Update contact</string>
+    <string name="ConversationUpdateItem_view">View</string>
+    <string name="MediaOverviewActivity_All">All</string>
+    <string name="MediaOverviewActivity_All_storage_use">All storage use</string>
+    <string name="MediaOverviewActivity_Audio">Audio</string>
+    <string name="MediaOverviewActivity_Files">Files</string>
+    <string name="MediaOverviewActivity_Links">Links</string>
+    <string name="MediaOverviewActivity_Media">Media</string>
+    <string name="MediaOverviewActivity_Newest">Newest</string>
+    <string name="MediaOverviewActivity_Oldest">Oldest</string>
+    <string name="MediaOverviewActivity_Storage_used">Storage used</string>
+    <string name="MediaRepository__camera">Camera</string>
+    <string name="MediaRepository_all_media">All media</string>
+    <string name="MediaReviewImagePageFragment__discard">Discard</string>
+    <string name="MediaReviewImagePageFragment__discard_changes">Discard changes?</string>
+    <string name="MediaReviewImagePageFragment__youll_lose_any_changes">You\'ll lose any changes you\'ve made to this photo.</string>
+    <string name="PinOptOutDialog_disable_pin">Disable PIN</string>
+    <string name="PinOptOutDialog_warning">Warning</string>
+    <string name="Poll__view_poll">View poll</string>
+    <string name="RecipientBottomSheet_make_admin">Make admin</string>
+    <string name="RecipientBottomSheet_remove_as_admin">Remove as admin</string>
+    <string name="RecipientBottomSheet_remove_s_as_group_admin">Remove %1$s as group admin?</string>
+    <string name="RecipientBottomSheet_remove_s_as_group_admin_and_clear_member_label">Remove %1$s as group admin? This will also clear their member label.</string>
+    <string name="RecipientBottomSheet_s_will_be_able_to_edit_group">"%1$s" will be able to edit this group and its members.</string>
+    <string name="VoiceNoteMediaItemFactory__s_to_s">%1$s to %2$s</string>
+    <string name="VoiceNoteMediaItemFactory__voice_message">Voice message &#183; %1$s</string>
+    <string name="VoiceNotePlaybackPreparer__failed_to_play_voice_message">Failed to play voice message</string>
+    <string name="contact_selection_group_activity__no_contacts">No contacts.</string>
+    <string name="conversation_item_sent__delivered_description">Delivered</string>
+    <string name="conversation_item_sent__message_read">Message read</string>
+    <string name="message_details_header_sent">Sent</string>
+    <string name="message_details_recipient_header__delivered_to">Delivered to</string>
+    <string name="message_details_recipient_header__not_sent">Not sent</string>
+    <string name="message_details_recipient_header__pending_send">Pending</string>
+    <string name="message_details_recipient_header__read_by">Read by</string>
+    <string name="message_details_recipient_header__sent_from">Sent from</string>
+    <string name="message_details_recipient_header__sent_to">Sent to</string>
+    <string name="message_details_recipient_header__skipped">Skipped</string>
+    <string name="message_details_recipient_header__viewed">Viewed by</string>
+    <string name="safety_number_change_dialog__previous_verified">Previous verified</string>
+    <color name="conversation_typing_indicator_foreground_tint_normal">@color/signal_colorOnSurfaceVariant</color>
+    <color name="conversation_typing_indicator_foreground_tint_wallpaper">@color/signal_colorNeutralVariantInverse</color>
+    <color name="signal_button_secondary_text_disabled">@color/core_grey_25</color>
+    <color name="signal_inverse_transparent_80">@color/transparent_black_80</color>
+    <dimen name="conversation_update_margin">12dp</dimen>
+    <dimen name="conversation_update_margin_compact">8dp</dimen>
+    <dimen name="conversation_update_margin_compact_wallpaper">4dp</dimen>
+    <dimen name="conversation_update_margin_wallpaper">8dp</dimen>
+    <dimen name="conversation_update_vertical_margin">4dp</dimen>
+    <dimen name="conversation_update_vertical_margin_action">12dp</dimen>
+    <dimen name="emoji_drawer_item_width">46dp</dimen>
+    <dimen name="emoji_default_text_size">20dp</dimen>
+
+    <!-- the labels the ported arrays name, copied from the reference strings by name -->
+    <string name="SoundsAndNotificationsSettingsFragment__always_notify">Always notify</string>
+    <string name="SoundsAndNotificationsSettingsFragment__do_not_notify">Do not notify</string>
+    <string name="arrays__use_default">Use default</string>
+    <string name="arrays__use_custom">Use custom</string>
+    <string name="arrays__settings_default">Settings default</string>
+    <string name="arrays__enabled">Enabled</string>
+    <string name="arrays__disabled">Disabled</string>
+    <string name="MemberSearchFragment__filter_contacts">Contacts</string>
+    <string name="MemberSearchFragment__filter_all_members">All members</string>
+    <string name="MemberSearchFragment__filter_admins">Admins</string>
+    <string name="ConversationFragment__24_hours">24 hours</string>
+    <string name="ConversationFragment__7_days">7 days</string>
+    <string name="ConversationFragment__30_days">30 days</string>
+    <string name="ConversationFragment__forever">Forever</string>
+
+    <!-- what the ported layouts name, copied from the reference resources by name:
+         the stories, donations, badges and media-overview screens are not open in this app,
+         but their layouts are in a compiled res dir, so their words have to resolve. -->
+    <string name="ApplicationMigrationActivity__signal_is_updating">Device Health is updating…</string>
+    <string name="BadgesOverviewFragment__featured_badge">Featured badge</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_except">All except…</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__all_signal_connections">All Device Health connections</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__choose_who_can_see_posts_to_my_story_you_can_always_make_changes_in_settings">Choose who can see posts to My Story. You can always make changes in settings.</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__my_story_privacy">My Story Privacy</string>
+    <string name="ChooseInitialMyStoryMembershipFragment__only_share_with">Only share with…</string>
+    <string name="CreateStoryWithViewersFragment__only_you_can">Only you can see the name of this story.</string>
+    <string name="CreateStoryWithViewersFragment__story_name_required">Story name (required)</string>
+    <string name="DonationPillToggle__monthly">Monthly</string>
+    <string name="DonationPillToggle__one_time">One-time</string>
+    <string name="EditPrivateStoryNameFragment__edit_story_name">Edit story name</string>
+    <string name="EditPrivateStoryNameFragment__story_name">Story name</string>
+    <string name="EditProfileNameFragment_save">Save</string>
+    <string name="ExpandModel__view_more">View more</string>
+    <string name="GroupStoryEducationSheet__all_group_chat_members">All group chat members can view story replies.</string>
+    <string name="GroupStoryEducationSheet__anyone_in_the_group">Anyone in the group chat can add to the story.</string>
+    <string name="GroupStoryEducationSheet__introducing_group_stories">Introducing: Group Stories</string>
+    <string name="GroupStoryEducationSheet__next">Next</string>
+    <string name="GroupStoryEducationSheet__share_story_updates_to">Share story updates to a group chat you\'re already in.</string>
+    <string name="MediaOverviewActivity_Grid_view_description">Grid view</string>
+    <string name="MediaOverviewActivity_List_view_description">List view</string>
+    <string name="MessageDetails__view_edit_history">View edit history</string>
+    <string name="MyStorySettingsFragment__my_story">My Story</string>
+    <string name="MyStorySettingsFragment__view">View</string>
+    <string name="NewStoryItem__new_story">New story</string>
+    <string name="OverflowMenu__overflow_menu">Overflow menu</string>
+    <string name="PrivateStorySettingsFragment__add_viewer">Add viewer</string>
+    <string name="RecipientBottomSheet_add_to_contacts">Add to contacts</string>
+    <string name="RecipientBottomSheet_block">Block</string>
+    <string name="RecipientBottomSheet_remove_from_group">Remove from group</string>
+    <string name="RecipientBottomSheet_unblock">Unblock</string>
+    <string name="RecipientBottomSheet_view_safety_number">View safety number</string>
+    <string name="StoryFirstTimeNagivationView__got_it">Got it</string>
+    <string name="StoryFirstTimeNavigationView__swipe_right_to_exit">Swipe right to exit</string>
+    <string name="StoryFirstTimeNavigationView__swipe_up_to_skip">Swipe up to skip</string>
+    <string name="StoryFirstTimeNavigationView__tap_to_advance">Tap to advance</string>
+    <string name="StoryInfoHeader__file_size">File size</string>
+    <string name="StoryInfoHeader__received">Received</string>
+    <string name="StoryInfoHeader__sent">Sent</string>
+    <string name="StoryReplyComposer__react_to_this_story">React to this story</string>
+    <string name="StoryViewerPageFragment__reply">Reply</string>
+    <string name="StoryViewerPageFragment_any_reaction_content_description">More reactions</string>
+    <string name="ThumbnailView_Has_a_caption_description">Has a caption</string>
+    <string name="contact_selection_group_activity__finding_contacts">Loading contacts&#8230;</string>
+    <string name="conversation_fragment__scroll_to_the_bottom_content_description">Scroll to the bottom</string>
+    <string name="message_details_header__issues_need_your_attention">Some issues need your attention.</string>
+    <string name="message_recipients_list_item__resend">Resend</string>
+    <string name="message_recipients_list_item__view">View</string>
+
+    <color name="story_bullet_color">@color/core_grey_20</color>
+    <color name="story_caption_gradient_start">#CC000000</color>
+    <color name="story_gradient_start">#99000000</color>
+
+    <dimen name="active_subscription_gutter_start">14dp</dimen>
+    <dimen name="contact_selection_item_height">@dimen/selection_item_header_height</dimen>
+    <dimen name="media_overview_toggle_gutter">2dp</dimen>
+    <dimen name="selectable_list_item_margin">8dp</dimen>
+    <dimen name="selectable_list_item_padding">8dp</dimen>
+
+    <style name="ShapeAppearanceOverlay.Signal.DonationTogglePill.End" parent=""> <item name="cornerFamily">rounded</item> <item name="cornerSizeTopLeft">0dp</item> <item name="cornerSizeBottomLeft">0dp</item> <item name="cornerSizeTopRight">12dp</item> <item name="cornerSizeBottomRight">12dp</item> </style>
+    <style name="ShapeAppearanceOverlay.Signal.DonationTogglePill.Start" parent=""> <item name="cornerFamily">rounded</item> <item name="cornerSizeTopLeft">12dp</item> <item name="cornerSizeBottomLeft">12dp</item> <item name="cornerSizeTopRight">0dp</item> <item name="cornerSizeBottomRight">0dp</item> </style>
+    <style name="Signal.Widget.Button.Medium.OutlinedButton" parent="Signal.Widget.Button.Medium.Secondary"> <item name="strokeColor">@color/button_outline_color_selector</item> <item name="strokeWidth">1.5dp</item> </style>
+    <style name="Signal.Widget.Button.Small.Secondary" parent="Widget.Material3.Button.UnelevatedButton"> <item name="android:textAllCaps">false</item> <item name="android:paddingTop">6dp</item> <item name="android:paddingBottom">7dp</item> <item name="android:paddingStart">14dp</item> <item name="android:paddingEnd">14dp</item> <item name="android:minHeight">0dp</item> <item name="android:textSize">13sp</item> <item name="android:fontFamily">sans-serif-medium</item> <item name="android:letterSpacing">0.01</item> <item name="android:elevation">0dp</item> <item name="android:textColor">@color/signal_button_secondary_text_selector</item> <item name="background">@color/signal_background_tertiary</item> <item name="rippleColor">@color/core_ultramarine</item> <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.Signal.Circle</item> </style>
+
+    <color name="recipient_bottom_sheet_button_strip_background_color">@color/signal_colorSecondaryContainer</color>
+    <dimen name="unread_count_bubble_radius">12.5dp</dimen>
+</resources>
