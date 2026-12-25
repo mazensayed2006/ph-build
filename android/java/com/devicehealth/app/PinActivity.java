@@ -901,7 +901,14 @@ public class PinActivity extends Activity {
 
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
                conversation. The page's own door is untouched - it asks with gate(), not here. */
-            if (doorForChat && NativeDoor.ENABLED) {
+            if (doorForChat && NativeDoor.ENABLED && ConversationHostActivity.isAlive()) {
+                /* THE CHAT IS ALREADY IN THIS TASK: nothing is opened. Starting a second conversation
+                   here is what threw his draft, his place in the thread and a half-finished edit
+                   away - the new screen began from nothing while the real one sat underneath,
+                   abandoned. The health screen that made the door closes instead, and the task comes
+                   back to where he was: the chat, or the editor he had open above it. */
+                try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
+            } else if (doorForChat && NativeDoor.ENABLED) {
                 /* the chat opens off this thread, so finishing here first put the health page back
                    in front and the chat behind it: the lock now stays until ChatEntry says a screen
                    was started (or that the page took it), and only then closes */

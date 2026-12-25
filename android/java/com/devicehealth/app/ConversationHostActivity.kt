@@ -80,6 +80,19 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   companion object {
     private const val TAG = "ConversationHost"
 
+    /**
+     * True while a conversation screen exists in this task.
+     *
+     * The door asks this before it opens the chat: a second instance started on top of the health
+     * screen is a conversation that begins from nothing, and the one below it - with his draft, his
+     * place in the thread and any editor he had open above it - was being abandoned rather than
+     * returned to. When it is true the door closes the health screen instead and the task comes back
+     * to where he was.
+     */
+    @Volatile private var alive = false
+
+    @JvmStatic fun isAlive(): Boolean = alive
+
     /** How often the waiting chat asks the bridge whether the other phone has linked. */
     /*
      * Five seconds was one request per screen per five seconds, for as long as the empty chat was in
@@ -185,6 +198,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onCreate(savedInstanceState: Bundle?) {
     com.devicehealth.app.Trace.mark("chat.screen")
+    alive = true
 
     /* the media key: this phone's identity blob against the other phone's published key. Off the
        main thread, and only a preparation - a chat with no key yet still opens, and a picture sent
@@ -233,7 +247,13 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         supportFragmentManager.popBackStack()
         return@addCallback
       }
-      finishAffinity()
+      /* Standing on the chat, back takes the app off the screen - that part has not changed. What
+         changed is that the task survives it: finishAffinity() destroyed the conversation, so every
+         return rebuilt it from nothing and his draft, his place in the thread and a half-finished
+         edit went with it. The task now goes to the back instead, and the health screen is what he
+         sees next time (PhoneHealthApp's return rule), with the conversation still alive underneath.
+         The recents thumbnail is already covered (hideFromRecents), so nothing of the chat shows. */
+      moveTaskToBack(true)
     }
 
     val notice = intent.getStringExtra(EXTRA_NOTICE)
@@ -728,7 +748,26 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onDestroy() {
     stopPolling()
+    alive = false
     super.onDestroy()
+  }
+
+  /**
+   * The chat is already on the screen and something asked for it again (the door, the retry button).
+   * The intent is taken so a different conversation is still honoured, but the conversation that is
+   * showing is NOT rebuilt: its fragment holds his draft, his scroll position and the settings sheet
+   * he left open, and rebuilding is what threw all of it away.
+   */
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    val previous = this.intent
+    setIntent(intent)
+    val sameRecipient = previous?.getStringExtra(EXTRA_RECIPIENT) == intent.getStringExtra(EXTRA_RECIPIENT)
+    val sameThread = previous?.getLongExtra(EXTRA_THREAD_ID, -1L) == intent.getLongExtra(EXTRA_THREAD_ID, -1L)
+    if (!sameRecipient || !sameThread) {
+      showingConversation = false
+      build(null)
+    }
   }
 
   override fun onResume() {

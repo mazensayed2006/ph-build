@@ -13,7 +13,6 @@
     <string name="native_peer_off">مقفول</string>
     <string name="native_peer_nickname">الاسم المستعار</string>
     <string name="native_peer_change_name">تغيير الاسم</string>
-    <string name="native_peer_account_row">الحساب التاني</string>
     <string name="native_peer_chat_color">لون الدردشة والخلفية</string>
     <string name="native_peer_sounds">الأصوات والإشعارات</string>
     <string name="native_peer_safety">عرض رقم الأمان</string>

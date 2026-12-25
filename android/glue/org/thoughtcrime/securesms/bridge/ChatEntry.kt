@@ -408,6 +408,10 @@ object ChatEntry {
 
   private fun start(app: Context, intent: Intent) {
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    /* A conversation that already exists in this task is brought forward, not built again: a second
+       instance starts from nothing, and the one underneath - with his draft, his scroll position and
+       the settings sheet he left open - is what he actually wanted back. */
+    intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
 
     try {
       app.startActivity(intent)
