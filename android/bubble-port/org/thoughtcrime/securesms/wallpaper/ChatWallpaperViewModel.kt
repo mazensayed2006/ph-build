@@ -30,18 +30,20 @@ class ChatWallpaperViewModel : ViewModel() {
   init {
     val current = ChatWallpaperRepository.getCurrentWallpaper()
 
-    wallpaper.value = current
-    dimInDarkTheme.value = current == null || current.dimLevelForDarkTheme > 0f
-    enableWallpaperControls.value = current != null
-    chatColors.value = ChatWallpaperRepository.getCurrentChatColors()
+    wallpaper.postValue(current)
+    dimInDarkTheme.postValue(current == null || current.dimLevelForDarkTheme > 0f)
+    enableWallpaperControls.postValue(current != null)
+    chatColors.postValue(ChatWallpaperRepository.getCurrentChatColors())
   }
 
   fun refreshChatColors() {
-    chatColors.value = ChatWallpaperRepository.getCurrentChatColors()
+    /* postValue, not setValue: this is the one method a repository callback can reach, and a
+       background thread writing LiveData is an IllegalStateException, not a warning */
+    chatColors.postValue(ChatWallpaperRepository.getCurrentChatColors())
   }
 
   fun setDimInDarkTheme(shouldDimInDarkTheme: Boolean) {
-    dimInDarkTheme.value = shouldDimInDarkTheme
+    dimInDarkTheme.postValue(shouldDimInDarkTheme)
 
     if (wallpaper.value != null) {
       ChatWallpaperRepository.setDimInDarkTheme(shouldDimInDarkTheme)
@@ -49,7 +51,7 @@ class ChatWallpaperViewModel : ViewModel() {
   }
 
   fun setWallpaper(chatWallpaper: ChatWallpaper?) {
-    wallpaper.value = chatWallpaper
+    wallpaper.postValue(chatWallpaper)
   }
 
   /** What the screen does on the way out: the wallpaper, with the dim the switch asks for. */
@@ -58,11 +60,11 @@ class ChatWallpaperViewModel : ViewModel() {
 
     if (selected == null) {
       ChatWallpaperRepository.saveWallpaper(null, this::refreshChatColors)
-      enableWallpaperControls.value = false
+      enableWallpaperControls.postValue(false)
       return
     }
 
-    enableWallpaperControls.value = true
+    enableWallpaperControls.postValue(true)
 
     val dim = if (dimInDarkTheme.value == true) ChatWallpaper.FIXED_DIM_LEVEL_FOR_DARK_THEME else 0f
     ChatWallpaperRepository.saveWallpaper(ChatWallpaperFactory.updateWithDimming(selected, dim), this::refreshChatColors)

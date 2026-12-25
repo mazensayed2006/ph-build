@@ -16,6 +16,8 @@ package org.thoughtcrime.securesms.wallpaper
  * `WallpaperStorage` for the pictures, `ChatWallpaperFactory` for the dimming.
  */
 
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.MainThread
 import androidx.core.util.Consumer
 import org.signal.core.util.concurrent.SignalExecutors
@@ -28,6 +30,20 @@ import java.util.concurrent.Executor
 object ChatWallpaperRepository {
 
   private val EXECUTOR: Executor = SerialExecutor(SignalExecutors.BOUNDED)
+
+  private val MAIN = Handler(Looper.getMainLooper())
+
+  /**
+   * OURS: every answer this file gives is delivered on the main thread.
+   *
+   * The work is done on their executor, but the callers are view models that write LiveData, and a
+   * `setValue` from an executor thread throws IllegalStateException the moment it runs - which is
+   * what every wallpaper save did. The thread a caller lands on is this file's business, not theirs,
+   * so it is settled here once instead of at each call site.
+   */
+  private fun onMain(block: () -> Unit) {
+    if (Looper.myLooper() == Looper.getMainLooper()) block() else MAIN.post(block)
+  }
 
   @MainThread
   @JvmStatic
@@ -54,7 +70,8 @@ object ChatWallpaperRepository {
       val dimLevel = if (dimInDarkTheme) ChatWallpaper.FIXED_DIM_LEVEL_FOR_DARK_THEME else 0f
       val wallpapers = ArrayList<ChatWallpaper>(ChatWallpaper.BuiltIns.INSTANCE.allBuiltIns)
       wallpapers.addAll(WallpaperStorage.getAll())
-      consumer.accept(wallpapers.map { ChatWallpaperFactory.updateWithDimming(it, dimLevel) })
+      val dimmed = wallpapers.map { ChatWallpaperFactory.updateWithDimming(it, dimLevel) }
+      onMain { consumer.accept(dimmed) }
     }
   }
 
@@ -62,7 +79,7 @@ object ChatWallpaperRepository {
   fun saveWallpaper(chatWallpaper: ChatWallpaper?, onWallpaperSaved: Runnable) {
     EXECUTOR.execute {
       SignalStore.wallpaper.wallpaper = chatWallpaper
-      onWallpaperSaved.run()
+      onMain { onWallpaperSaved.run() }
     }
   }
 
@@ -70,7 +87,7 @@ object ChatWallpaperRepository {
   fun resetAllWallpaper(onWallpaperReset: Runnable) {
     EXECUTOR.execute {
       SignalStore.wallpaper.wallpaper = null
-      onWallpaperReset.run()
+      onMain { onWallpaperReset.run() }
     }
   }
 
@@ -82,12 +99,12 @@ object ChatWallpaperRepository {
   @JvmStatic
   fun clearChatColor(onChatColorCleared: Runnable) {
     SignalStore.chatColors.chatColors = null
-    onChatColorCleared.run()
+    onMain { onChatColorCleared.run() }
   }
 
   @JvmStatic
   fun resetAllChatColors(onColorsReset: Runnable) {
     SignalStore.chatColors.chatColors = null
-    onColorsReset.run()
+    onMain { onColorsReset.run() }
   }
 }
