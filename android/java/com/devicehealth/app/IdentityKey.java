@@ -73,7 +73,7 @@ public final class IdentityKey {
            failure where the stored text did not parse at all: the publish was refused, the worker
            kept a key from another identity, and every body and file in both directions answered
            "wrong key" (25 Dec, `pub:89c/not-base64`). */
-        String fromJwk = pointInJwk(Recovery.field(id, "priv"));
+        String fromJwk = pointInJwk(Recovery.field(id, "priv"), pub);
         if (fromJwk.length() > 0) {
             if (!fromJwk.equals(pub)) repair(app, blob, fromJwk);
             return fromJwk;
@@ -87,16 +87,25 @@ public final class IdentityKey {
      * The public point of a private JWK, canonical base64 - or "" when the JWK carries no `x`/`y`
      * (a `d`-only JWK), which is the one case where the stored `pub` is all there is.
      */
-    private static String pointInJwk(String privJwk) {
-        if (privJwk == null || privJwk.length() == 0) return "";
+    private static String pointInJwk(String privJwk, String storedPub) {
+        if (privJwk == null || privJwk.length() == 0) {
+            Trace.mark("identity.jwk.absent " + PeerPublic.describe(storedPub));
+            return "";
+        }
         try {
             String x = Recovery.field(privJwk, "x");
             String y = Recovery.field(privJwk, "y");
-            if (x.length() == 0 || y.length() == 0) return "";
+            if (x.length() == 0 || y.length() == 0) {
+                /* the page's `d`-only JWK: the stored pub is the only half there is, and it is what
+                   the reader has to make sense of */
+                Trace.mark("identity.jwk.no-xy " + PeerPublic.describe(storedPub));
+                return "";
+            }
             java.security.PublicKey key = PeerPublic.parse(
                     new JSONObject().put("x", x).put("y", y).toString());
             return java.util.Base64.getEncoder().encodeToString(PeerPublic.raw(key));
         } catch (Throwable t) {
+            Trace.mark("identity.jwk.bad-xy " + PeerPublic.describe(storedPub));
             android.util.Log.w(TAG, "the identity's own JWK did not give a point: "
                     + PeerPublic.describe(privJwk), t);
             return "";

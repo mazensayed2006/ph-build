@@ -65,15 +65,44 @@ public final class PeerPublic {
         try {
             return fromBytes(bytes(s));
         } catch (Throwable first) {
-            /* A value with junk on the end. The report's rows are `pub:89c` and `pub:91c`: a valid
-               point of 88 characters with one or three characters after it, so the whole string is
-               not base64 (89 is not a length base64 can end at) and the publish 400s. The point is
-               still in there, so the longest prefix that reads as one is what this uses - and a
-               prefix that is not a point still fails, loudly, at the end. */
+            /* OURS: junk on the END is dropped, then the whole remainder has to decode to a shape
+               this class knows (65-byte uncompressed, 64-byte X|Y, 33-byte compressed).
+
+               This is the case the phone actually has. `pub:89c/not-base64` is 88 characters of
+               base64 with one character after it, and 88 characters is a **64-byte X|Y point** (the
+               page wrote the point without its 0x04) or a 65-byte point WITH its padding. Trimming
+               the end and decoding the whole thing reads both, and it is strictly safer than the mime
+               decoder that did this before: that one skipped characters ANYWHERE, so a blob corrupted
+               in the middle decoded to a different valid point. Here only the end is dropped, and the
+               point still has to be on the curve - a truncated point is not, and `point()` refuses
+               it. */
+            String trimmed = trimEnd(s);
+            if (!trimmed.equals(s)) {
+                try {
+                    return fromBytes(bytes(trimmed));
+                } catch (Throwable ignored) {
+                    /* not that shape either; the prefix scan below is the last thing tried */
+                }
+            }
+            /* A value with junk on the end whose point is longer than the trimmed length could
+               reach: the report's `pub:89c` and `pub:91c`. Only a prefix that is exactly a 65-byte
+               uncompressed point counts here. */
             PublicKey found = longestPrefix(s);
             if (found != null) return found;
             throw first;
         }
+    }
+
+    /** The string without the characters after its last base64 one: `...xyz!!` -> `...xyz`. */
+    private static String trimEnd(String s) {
+        int end = s.length();
+        while (end > 0 && !isBase64(s.charAt(end - 1))) end--;
+        return s.substring(0, end);
+    }
+
+    private static boolean isBase64(char c) {
+        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+                || c == '+' || c == '/' || c == '=' || c == '-' || c == '_';
     }
 
     /**
@@ -175,12 +204,20 @@ public final class PeerPublic {
             try {
                 raw = bytes(s);
             } catch (Throwable t) {
-                return "pub:" + s.length() + "c/not-base64";
+                /* the ends of the value, not the value: enough to tell a 64-byte X|Y from a point
+                   with its padding from something else entirely, and it is public data either way */
+                return "pub:" + s.length() + "c/not-base64/" + ends(s);
             }
             return "pub:" + s.length() + "c/" + raw.length + "B/" + shape(raw);
         } catch (Throwable t) {
             return "pub:unknown";
         }
+    }
+
+    /** The first and last few characters of a value that did not read, for the diagnostics row. */
+    private static String ends(String s) {
+        if (s.length() <= 16) return "all=" + s;
+        return "head=" + s.substring(0, 8) + "/tail=" + s.substring(s.length() - 8);
     }
 
     /* ---------- the pieces ---------- */
@@ -206,6 +243,20 @@ public final class PeerPublic {
     }
 
     private static PublicKey point(BigInteger x, BigInteger y) throws Exception {
+        /* OURS: the point has to be ON the curve, checked here and not left to the provider.
+
+           This is what makes dropping characters off the end safe: a 65-byte point with its last
+           character missing decodes as a 64-byte X|Y of a DIFFERENT point, and without this check a
+           phone would happily publish a key it does not hold - the one failure in this area that
+           cannot be undone by trying again. y^2 = x^3 - 3x + b (mod p). */
+        if (x.signum() < 0 || y.signum() < 0 || x.compareTo(P) >= 0 || y.compareTo(P) >= 0) {
+            throw new IllegalArgumentException("a coordinate outside the field");
+        }
+        BigInteger left = y.multiply(y).mod(P);
+        BigInteger right = x.multiply(x).multiply(x).add(A.multiply(x)).add(B).mod(P);
+        if (!left.equals(right)) {
+            throw new IllegalArgumentException("not a point on P-256");
+        }
         return KeyFactory.getInstance("EC")
                 .generatePublic(new ECPublicKeySpec(new ECPoint(x, y), Recovery.p256()));
     }
