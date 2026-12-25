@@ -200,6 +200,21 @@ class PeerPublicTest {
     }
   }
 
+  /**
+   * Junk in the MIDDLE is not repaired, on purpose.
+   *
+   * The tolerance is for a point with something appended - the `pub:89c` and `pub:91c` rows. A decoder
+   * that skipped non-alphabet characters anywhere would turn a blob corrupted in the middle into a
+   * different valid point, and this phone would publish a key it does not hold: the one failure in
+   * this area that is fatal, because everything the other phone sends would be sealed to it.
+   */
+  @Test
+  fun junkInTheMiddleIsNotRepaired() {
+    val clean = b64(uncompressed())
+    val broken = clean.substring(0, 40) + "!" + clean.substring(40)
+    assertTrue(try { PeerPublic.parse(broken); false } catch (t: Throwable) { true })
+  }
+
   /** A value that is none of these says what it got, instead of throwing a bare class name. */
   @Test
   fun somethingElseSaysWhatItWas() {

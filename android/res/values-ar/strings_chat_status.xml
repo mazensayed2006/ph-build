@@ -32,4 +32,5 @@
   <string name="chat_peer_key_changed_body">مفتاحه مش اللي التليفون ده شافه قبل كده. ده بيحصل لما التليفون ده يتعمل من الأول أو يتظبط تاني — وبرضه ده شكل نفس الحاجة لو حد في النص. قارن الرقم اللي تحت بالرقم اللي على التليفون التاني: لو زي بعض، اقبله. لو مختلفين، ما تقبلوش.</string>
   <string name="chat_peer_key_accept">اقبل المفتاح ده</string>
   <string name="chat_peer_key_later">مش دلوقتي</string>
+  <string name="chat_peer_key_unverified_bar">مش متأكد: مفتاح التليفون التاني اتغير. دوس عشان تقارن الرقم.</string>
 </resources>

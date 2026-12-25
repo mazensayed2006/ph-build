@@ -355,6 +355,7 @@
 
   <string name="native_dash_peer_key_row">مفتاح التليفون التاني</string>
   <string name="native_dash_peer_key_info">المفتاح اللي التليفون التاني بيختم بيه. بييجي للتليفون ده مقفول بمفتاحه، والاتنين بيبقوا على نفس المفتاح.</string>
+  <string name="native_dash_peer_key_unverified">التليفون ده ما اتأكدش من مفتاح التليفون التاني الجديد. دوس عشان تقارن الرقم وتقبله.</string>
   <string name="native_dash_peer_key_title">مفتاح التليفون التاني</string>
   <string name="native_dash_peer_key_password">مش محتاج باسورد</string>
   <string name="native_dash_peer_key_empty">اكتب كلمة السر</string>
