@@ -33,9 +33,26 @@ object MediaSendBridge {
 
     /** @return true when this media was taken over and their pipeline must not run. */
     fun send(context: Context, result: MediaSendActivityResult, replyTo: Long? = null): Boolean {
-        if (result.isPushPreUpload) return false
+        /* OURS: the two ways out of here used to be silent, and they are the only drops left before
+           `media.send` is written - so a clip that "was not sent" left no row anywhere at all.
+
+           `isPushPreUpload` means their pipeline already pushed the file to their own CDN, which
+           this app has no account with: returning false sent the clip down a path with nowhere to
+           go. If the result still carries the picked media, our path takes it - the file is read
+           from the picker's own uri and sealed here, so it does not depend on their upload at all.
+           Only a result with nothing in it is really not ours. */
+        if (result.isPushPreUpload) {
+            if (result.nonUploadedMedia.isEmpty()) {
+                MediaDiag.step("send", "skipped", "pre-upload-empty")
+                return false
+            }
+            MediaDiag.step("send", "ok", "pre-upload-taken:" + result.nonUploadedMedia.size)
+        }
         val media = result.nonUploadedMedia
-        if (media.isEmpty()) return false
+        if (media.isEmpty()) {
+            MediaDiag.step("send", "skipped", "no-media")
+            return false
+        }
 
         Trace.mark("media.send")
         MediaDiag.step("send", "ok", "picked:" + media.size)
