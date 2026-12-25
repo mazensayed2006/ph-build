@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="AvatarColorGrid__color_d_of_d">Color %1$d of %2$d</string>
+    <string name="AvatarPickerFragment__avatar_options">Avatar options</string>
+    <string name="AvatarPickerFragment__avatar_preview">Avatar preview</string>
+    <string name="AvatarPickerFragment__camera">Camera</string>
+    <string name="AvatarPickerFragment__clear_avatar">Clear avatar</string>
+    <string name="AvatarPickerFragment__edit_avatar">Edit avatar</string>
+    <string name="AvatarPickerFragment__photo">Photo</string>
+    <string name="AvatarPickerFragment__save">Save</string>
+    <string name="AvatarPickerFragment__text">Text</string>
+    <string name="AvatarPickerRepository__failed_to_save_avatar">Failed to save avatar</string>
+    <string name="TextAvatarCreationFragment__color">Color</string>
+    <string name="TextAvatarCreationFragment__done">Done</string>
+    <string name="TextAvatarCreationFragment__preview">Preview</string>
+    <string name="TextAvatarCreationFragment__text">Text</string>
+    <string name="VectorAvatarCreationFragment__select_a_color">Select a color</string>
+    <string name="delete">Delete</string>
+</resources>
