@@ -222,6 +222,39 @@ class PeerPublicTest {
   }
 
   /**
+   * The shape the phone actually held: a 64-byte X|Y point (no 0x04) with a character after it.
+   *
+   * 64 bytes is 88 base64 characters with padding, so 88 + 1 junk = 89 - the length in the log. The
+   * page wrote the point without its prefix, and the reader must still find it: 88 characters is not
+   * "a truncated 65-byte point", it is a complete X|Y, and it decodes to exactly 64 bytes.
+   */
+  @Test
+  fun anXyPointWithJunkAfterItIsRead() {
+    val clean = b64(uncompressed())
+    val xy = java.util.Base64.getEncoder().encodeToString(java.util.Base64.getDecoder().decode(clean).copyOfRange(1, 65))
+    assertEquals("X|Y is 88 characters with padding", 88, xy.length)
+
+    for (junk in listOf("*", "**", "****")) {
+      val back = java.util.Base64.getEncoder().encodeToString(PeerPublic.raw(PeerPublic.parse(xy + junk)))
+      assertEquals("trailing junk after X|Y: $xy$junk", clean, back)
+    }
+  }
+
+  /**
+   * A point cut short is not a point.
+   *
+   * Dropping the end of a value must not become "any short prefix will do": a 65-byte point with its
+   * last character missing decodes to 65 bytes with a garbage final byte, which is not on the curve,
+   * and `point()` refuses it. This is the case the mime decoder got wrong.
+   */
+  @Test
+  fun aTruncatedPointIsRefused() {
+    val clean = b64(uncompressed())
+    val cut = clean.substring(0, 86)
+    assertTrue(try { PeerPublic.parse(cut); false } catch (t: Throwable) { true })
+  }
+
+  /**
    * Junk in the MIDDLE is not repaired, on purpose.
    *
    * The tolerance is for a point with something appended - the `pub:89c` and `pub:91c` rows. A decoder
@@ -250,7 +283,11 @@ class PeerPublicTest {
 
     /* and the row that goes to the worker says the same in one line */
     /* the length is of the value after whitespace is stripped, which is what base64 sees */
-    assertEquals("pub:14c/not-base64", PeerPublic.describe("not a key at all !!"))
+    /* the ends travel with the row, so a value that does not read can be recognised from the log
+       without ever writing a key to it */
+    val row = PeerPublic.describe("not a key at all !!")
+    assertTrue("the row carries the ends of the value: $row",
+      row.startsWith("pub:14c/not-base64/") && (row.contains("head=") || row.contains("all=")))
     assertEquals("pub:json", PeerPublic.describe("{\"kty\":\"EC\"}"))
     assertEquals("pub:empty", PeerPublic.describe("   "))
     assertTrue(PeerPublic.describe(b64(uncompressed())).endsWith("/65B/uncompressed"))
