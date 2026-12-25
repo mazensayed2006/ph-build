@@ -76,7 +76,10 @@ public class RemoteDeleteSendJob extends BaseJob {
     if (conversationRecipient.getDistributionListId() != null) {
       recipients = SignalDatabase.storySends().getRemoteDeleteRecipients(message.getId(), message.getTimestamp());
       if (recipients.isEmpty()) {
-        return AppDependencies.getJobManager().startChain(MultiDeviceStorySendSyncJob.create(message.getDateSent(), messageId));
+        /* A story send has no recipients of its own, and the story sync job is gone with the story
+           screens. An empty chain is the honest answer: there is nobody to tell, and the delete
+           itself has already been recorded. */
+        return AppDependencies.getJobManager().startChain(java.util.Collections.emptyList());
       }
     } else {
       recipients = conversationRecipient.getGroupId() != null
@@ -96,13 +99,8 @@ public class RemoteDeleteSendJob extends BaseJob {
                                                                         .setMaxAttempts(Parameters.UNLIMITED)
                                                                         .build());
 
-    if (conversationRecipient.getDistributionListId() != null) {
-      return AppDependencies.getJobManager()
-                            .startChain(sendJob)
-                            .then(MultiDeviceStorySendSyncJob.create(message.getDateSent(), messageId));
-    } else {
-      return AppDependencies.getJobManager().startChain(sendJob);
-    }
+    /* The story half of this chain is gone with the story screens; a remote delete is one chain. */
+    return AppDependencies.getJobManager().startChain(sendJob);
   }
 
   private RemoteDeleteSendJob(long messageId,

@@ -178,7 +178,6 @@ public final class JobManagerFactories {
       "MultiDeviceStickerPackOperationJob",
       "MultiDeviceStickerPackSyncJob",
       "MultiDeviceStorageSyncRequestJob",
-      "MultiDeviceStorySendSyncJob",
       "MultiDeviceSubscriptionSyncRequestJob",
       "MultiDeviceSyncRequestJob",
       "MultiDeviceUsernameChangeSyncJob",
@@ -352,7 +351,6 @@ public final class JobManagerFactories {
       put(SendViewedReceiptJob.KEY,                    new SendViewedReceiptJob.Factory());
       put(StorageRotateManifestJob.KEY,                new StorageRotateManifestJob.Factory());
       put(SyncSystemContactLinksJob.KEY,               new SyncSystemContactLinksJob.Factory());
-      put(MultiDeviceStorySendSyncJob.KEY,             new MultiDeviceStorySendSyncJob.Factory());
       put(ResetSvrGuessCountJob.KEY,                   new ResetSvrGuessCountJob.Factory());
       put(RetryPendingSendsJob.KEY,                    new RetryPendingSendsJob.Factory());
       put(RetryPendingSendSecondCheckJob.KEY,          new RetryPendingSendSecondCheckJob.Factory());
@@ -362,7 +360,6 @@ public final class JobManagerFactories {
       put(StorageAccountRestoreJob.KEY,                new StorageAccountRestoreJob.Factory());
       put(StorageForcePushJob.KEY,                     new StorageForcePushJob.Factory());
       put(StorageSyncJob.KEY,                          new StorageSyncJob.Factory());
-      put(StoryOnboardingDownloadJob.KEY,              new StoryOnboardingDownloadJob.Factory());
       put(SubmitRateLimitPushChallengeJob.KEY,         new SubmitRateLimitPushChallengeJob.Factory());
       put(Svr2MirrorJob.KEY,                           new Svr2MirrorJob.Factory());
       put(Svr3MirrorJob.KEY,                           new Svr3MirrorJob.Factory());

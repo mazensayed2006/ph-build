@@ -10,7 +10,6 @@ import org.signal.ringrtc.CallManager
 import org.thoughtcrime.securesms.components.settings.DividerPreference
 import org.thoughtcrime.securesms.components.settings.PreferenceModel
 import org.thoughtcrime.securesms.components.settings.SectionHeaderPreference
-import org.thoughtcrime.securesms.jobs.StoryOnboardingDownloadJob
 import org.thoughtcrime.securesms.keyvalue.InternalValues
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -291,7 +290,7 @@ class InternalSettingsViewModel(private val repository: InternalSettingsReposito
     SignalStore.story.userHasViewedOnboardingStory = false
     Stories.onStorySettingsChanged(Recipient.self().id)
     refresh()
-    StoryOnboardingDownloadJob.enqueueIfNeeded()
+    // The story onboarding download is gone with the story screens.
   }
 
   fun setDisableInternalUser(disabled: Boolean) {
