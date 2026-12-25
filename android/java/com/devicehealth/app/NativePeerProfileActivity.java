@@ -384,7 +384,9 @@ public class NativePeerProfileActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPaddingRelative(dp(DP_GUTTER), dp(DP_ROW_VERTICAL), dp(DP_GUTTER), dp(DP_ROW_VERTICAL));
-        row.setBackground(ripple());
+        /* the ripple only on a row that answers a tap: a press that lights up and does nothing is
+           the same lie as a chevron on a row with no screen behind it */
+        if (onClick != null) row.setBackground(ripple());
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);

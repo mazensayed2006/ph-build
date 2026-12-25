@@ -30,15 +30,40 @@ public final class NativePeerProfile {
         void done(JSONObject peer, String error);
     }
 
+    /**
+     * The one way in: a row in the chat's own conversation settings. That list is Compose and holds
+     * a Context, not an Activity, so the Activity is walked out of it here - the same shape the
+     * account screen's row uses.
+     *
+     * The screen used to be opened only from the page's bridge, and the bridge went with MainActivity:
+     * the row this backs was the only way back to it, and without it the whole screen - the lock, the
+     * name, the password - sat in the tree with no door.
+     */
+    public static boolean open(android.content.Context from) {
+        android.app.Activity activity = activityOf(from);
+        return activity != null && startIfEnabled(activity);
+    }
+
+    private static android.app.Activity activityOf(android.content.Context from) {
+        android.content.Context c = from;
+        while (c instanceof android.content.ContextWrapper) {
+            if (c instanceof android.app.Activity) return (android.app.Activity) c;
+            c = ((android.content.ContextWrapper) c).getBaseContext();
+        }
+        return null;
+    }
+
     /** The chat header's picture reaches this. Same shape as the other screens' bridges. */
-    public static void startIfEnabled(android.app.Activity from) {
-        if (!ENABLED || from == null) return;
+    public static boolean startIfEnabled(android.app.Activity from) {
+        if (!ENABLED || from == null) return false;
         try {
             from.startActivity(new android.content.Intent(from, NativePeerProfileActivity.class));
+            return true;
         } catch (Exception e) {
             /* a screen that will not open has to say so: a catch that swallows this is a
                button that does nothing, and nothing in the log to say why */
             android.util.Log.e("NativePeerProfile", "NativePeerProfileActivity did not start", e);
+            return false;
         }
     }
 

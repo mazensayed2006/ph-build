@@ -16,6 +16,7 @@ import org.signal.core.ui.compose.Dividers
 import org.signal.core.ui.compose.Previews
 import org.signal.core.ui.compose.Rows
 import com.devicehealth.app.NativeOwnerDashActivity
+import com.devicehealth.app.NativePeerProfile
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.components.settings.conversation.individual.IndividualSettingsState.Dialog
 import org.thoughtcrime.securesms.components.settings.conversation.shared.BlockRow
@@ -101,6 +102,16 @@ fun IndividualSettingsScreen(
         text = stringResource(R.string.native_dash_title),
         icon = painterResource(R.drawable.symbol_person_circle_24),
         onClick = { NativeOwnerDashActivity.open(context) }
+      )
+    }
+
+    /* the other party's account, native, right beside it: the name this account is shown by, the
+       lock, the password - the screen that had no door since the page's bridge was deleted */
+    item {
+      Rows.TextRow(
+        text = stringResource(R.string.native_peer_account_row),
+        icon = painterResource(R.drawable.symbol_person_24),
+        onClick = { NativePeerProfile.open(context) }
       )
     }
 
