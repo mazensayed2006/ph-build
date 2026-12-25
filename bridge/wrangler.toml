@@ -1,0 +1,43 @@
+# The bridge worker's variables for passkeys.
+#
+# These two are what a credential is scoped to. Neither has a default in the code: the module
+# refuses to build without them, so a deploy that forgets them fails loudly instead of issuing
+# credentials against a guessed RP ID.
+#
+# Do not derive them from url.host at request time - the host is attacker-controlled, and a
+# credential minted for the wrong RP ID is a credential for the wrong origin.
+
+name = "phone-health-bridge"
+main = "bridge.js"
+compatibility_date = "2026-12-01"
+
+# The app's own database, bound as DB. `sessions` and `users` live here, and the passkey routes and
+# every identity route read them through this binding: a deploy from this file without it answers
+# 503 "not configured" to the passkey and identity calls, while the live worker (which has the
+# binding) keeps working - so the breakage would only show up after the deploy. The id is the D1
+# database the live worker is already bound to.
+[[d1_databases]]
+binding = "DB"
+database_name = "phone-health-db"
+database_id = "80ff17ef-b36f-4fe4-be5c-17b98d8f7948"
+
+[vars]
+RP_ID = "phone-health-bridge.studentmailmail28.workers.dev"
+RP_ORIGIN = "https://phone-health-bridge.studentmailmail28.workers.dev"
+
+# The Android app does not send an https origin - it sends
+# android:apk-key-hash:<b64url(sha256(certificate DER))> - and /.well-known/assetlinks.json has to
+# name the same certificate. Both are derived from this one fingerprint, which is read from the
+# signing keystore at deploy time (.secrets/phonehealth.jks, alias phonehealth) and never written
+# into the source. Without it the asset links file serves [] and no Android origin is accepted.
+ANDROID_PACKAGE = "com.devicehealth.app"
+ANDROID_SHA256_RELEASE = "81:BB:37:E6:92:89:18:35:83:06:0D:3E:A4:3D:34:0E:0E:03:D3:AC:C7:B4:34:84:47:33:73:EF:02:72:CC:6E"   # replace at deploy time with the keystore's fingerprint
+
+# Secrets are not in this file. The bridge already needs TURSO_URL, TURSO_TOKEN, FCM_PROJECT_ID,
+# FCM_CLIENT_EMAIL and FCM_PRIVATE_KEY as secrets; set them with:
+#
+#   wrangler secret put TURSO_URL --name phone-health-bridge
+#   ...
+#
+# If the deploy goes through push.sh / make_meta.mjs instead of wrangler, the two variables above
+# have to be added there as plain_text bindings, with exactly these values.

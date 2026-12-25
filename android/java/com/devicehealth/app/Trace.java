@@ -1,0 +1,397 @@
+package com.devicehealth.app;
+
+import android.content.Context;
+import android.os.Looper;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.util.ArrayDeque;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/* OURS: one report for the whole path, not one tool per failure.
+
+   Everything between the PIN and the chat opening was being diagnosed one failure at a time: a
+   registration error, then a TLS error, then a store error, then a stack overflow, then a freeze -
+   each one costing a build before it could be named. This writes the path itself:
+
+       trace.txt
+         1798... pin.done main 12ms
+         1798... chat.open chat-entry 0ms
+         1798... registration chat-entry 4802ms
+         1798...   | org.thoughtcrime.securesms.bridge.BridgeOnboarding.complete:214 < ...
+         1798... store chat-entry 812ms
+         ...
+
+   Every step is entered and exited by name, with the thread and the duration. A step over 1.5s on
+   the main thread or over 10s on any other carries its stack on the following line. The file keeps
+   the last 20 events, so it is always the report of the last run; the next launch uploads it under
+   the step "trace" and starts a new one.
+
+   A freeze writes here too (MainThreadWatch), which is the case this exists for: a process stuck in
+   a deadlock cannot upload anything itself. */
+public final class Trace {
+
+    private static final String FILE     = "trace.txt";
+    /* OURS, 2026-12-24: 60, not 40. The crash record carries the last 50 marks of the run, and the
+       ring it reads them from has to hold them - at 40 the crash file would have cut the ten lines
+       that led up to the crash. The file on disk is still written from this ring, so the only
+       change is that trace.txt keeps 20 more lines. */
+    private static final int    KEEP     = 60;
+    private static final long   SLOW_MAIN  = 1500;
+    private static final long   SLOW_OTHER = 10000;
+    private static final int    FRAMES   = 12;
+
+    private static volatile Context app;
+
+    private static final ThreadLocal<long[]> START = new ThreadLocal<long[]>() {
+        @Override
+        protected long[] initialValue() {
+            return new long[16];
+        }
+    };
+
+    private static final ThreadLocal<int[]> DEPTH = new ThreadLocal<int[]>() {
+        @Override
+        protected int[] initialValue() {
+            return new int[1];
+        }
+    };
+
+    private Trace() {}
+
+    public static void install(Context context) {
+        app = context.getApplicationContext();
+    }
+
+    /** Starts a step on this thread. */
+    public static void enter(String step) {
+        try {
+            int[] depth = DEPTH.get();
+            long[] starts = START.get();
+            if (depth[0] < starts.length) {
+                starts[depth[0]] = System.currentTimeMillis();
+            }
+            depth[0]++;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Ends the step named [step] on this thread and writes its line. */
+    public static void exit(String step) {
+        try {
+            int[] depth = DEPTH.get();
+            long[] starts = START.get();
+
+            depth[0] = Math.max(0, depth[0] - 1);
+
+            long started = depth[0] < starts.length ? starts[depth[0]] : 0;
+            long took = started == 0 ? 0 : System.currentTimeMillis() - started;
+
+            boolean main = Looper.myLooper() == Looper.getMainLooper();
+            String thread = main ? "main" : Thread.currentThread().getName();
+
+            StringBuilder line = new StringBuilder();
+            line.append(System.currentTimeMillis()).append(' ')
+                .append(step).append(' ').append(thread).append(' ').append(took).append("ms");
+            write(line.toString());
+            CrashReporting.step(step, thread, took);
+
+            long limit = main ? SLOW_MAIN : SLOW_OTHER;
+            if (started != 0 && took >= limit) {
+                write(System.currentTimeMillis() + " " + step + " SLOW " + took + "ms");
+                writeFrames(Thread.currentThread());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final ThreadLocal<long[]> LAST = new ThreadLocal<long[]>() {
+        @Override
+        protected long[] initialValue() {
+            return new long[] { 0 };
+        }
+    };
+
+    /**
+     * One event, with the time since the previous event on this thread.
+     *
+     * For the entry points of a subsystem: a mark cannot unbalance a brace or swallow a return, so
+     * every path can carry one without the code around it changing shape.
+     */
+    public static void mark(String step) {
+        try {
+            long[] last = LAST.get();
+            long now = System.currentTimeMillis();
+            long took = last[0] == 0 ? 0 : now - last[0];
+            last[0] = now;
+
+            boolean main = Looper.myLooper() == Looper.getMainLooper();
+            String thread = main ? "main" : Thread.currentThread().getName();
+
+            write(now + " " + step + " " + thread + " +" + took + "ms");
+            /* the same step as a breadcrumb on the crash report: a report that names the last
+               steps is what tells us which path was running when the process died */
+            CrashReporting.step(step, thread, took);
+
+            long limit = main ? SLOW_MAIN : SLOW_OTHER;
+            if (took >= limit) {
+                write(now + " " + step + " SLOW +" + took + "ms");
+                writeFrames(Thread.currentThread());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** A failure with its step, so an exception is never separated from where it happened. */
+    public static void fail(String step, Throwable t) {
+        try {
+            StringBuilder text = new StringBuilder();
+            Throwable cur = t;
+            int guard = 0;
+            while (cur != null && guard < 4) {
+                if (text.length() > 0) text.append(" <- ");
+                text.append(cur.getClass().getSimpleName()).append(": ").append(cur.getMessage());
+                cur = cur.getCause();
+                guard++;
+            }
+            write(System.currentTimeMillis() + " " + step + " FAIL " + text);
+            writeFrames(Thread.currentThread());
+            /* the step and the exception's own class - not its message, which can be anything the
+               thrower put in it */
+            CrashReporting.failure(step, t);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** A freeze, written by MainThreadWatch: the frame list of the thread that stopped. */
+    public static void stalled(long millis, Thread thread) {
+        write(System.currentTimeMillis() + " STALL " + millis + "ms");
+        writeFrames(thread);
+        CrashReporting.stall(millis);
+    }
+
+    /**
+     * The frames, one per line.
+     *
+     * They used to be joined into the same line as the step, and the ring log keeps one line of a
+     * message: the stall that started all of this arrived cut at 300 characters, before the frame
+     * that named it. A line per frame is what the reader gets whole.
+     */
+    /**
+     * Several lines at once, each kept whole: a cause chain is not one line.
+     *
+     * Not forwarded to the crash report, on purpose: a block here is free-form text (an uncaught
+     * exception's whole chain, a message a thrower wrote), and a messenger's crash report is not
+     * the place for text the app did not compose. The step events above are what goes up.
+     */
+    public static void text(String block) {
+        try {
+            if (block == null) return;
+            for (String line : block.split("\n")) {
+                if (line.length() > 0) write(line);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The last [max] lines of the ring, oldest first: the marks this process has made, with their
+     * timings. Read by the crash record, which has to write them before the process dies, and by
+     * the report screen.
+     *
+     * A copy taken under the ring's lock: the writer thread is putting the same ring on disk, and a
+     * crash handler that walked it live would be reading a collection another thread is trimming.
+     * Never throws - it is called from the uncaught-exception handler.
+     */
+    public static String[] recent(int max) {
+        if (max <= 0) return new String[0];
+        try {
+            synchronized (RING) {
+                int keep = Math.min(max, RING.size());
+                String[] out = new String[keep];
+                int skip = RING.size() - keep;
+                int i = 0;
+                for (String line : RING) {
+                    if (skip > 0) {
+                        skip--;
+                        continue;
+                    }
+                    out[i++] = line;
+                }
+                return out;
+            }
+        } catch (Throwable ignored) {
+            return new String[0];
+        }
+    }
+
+    private static String[] frames(Thread thread) {
+        try {
+            StackTraceElement[] stack = thread.getStackTrace();
+            int keep = Math.min(stack.length, FRAMES);
+            String[] out = new String[keep];
+            for (int i = 0; i < keep; i++) {
+                out[i] = "  at " + stack[i].getClassName() + "." + stack[i].getMethodName()
+                        + ":" + stack[i].getLineNumber();
+            }
+            return out;
+        } catch (Throwable ignored) {
+            return new String[0];
+        }
+    }
+
+    private static void writeFrames(Thread thread) {
+        for (String frame : frames(thread)) {
+            write(frame);
+        }
+    }
+
+    /* OURS, main thread: the file is written by one thread of its own.
+
+       This used to read the whole file, keep the last 40 lines and write them all back, inside a
+       `synchronized` method - on whatever thread called it, which is the main thread for every
+       step of the path this report exists to measure. So each traced step cost a read and a write
+       of the file on the main thread, and a step on another thread could hold the lock the main
+       thread was waiting for. The line goes into memory now and a writer thread puts it on disk;
+       nothing that calls this touches the file. */
+    private static void write(String line) {
+        if (app == null) return;
+
+        try {
+            synchronized (RING) {
+                RING.addLast(line);
+                while (RING.size() > KEEP) RING.removeFirst();
+                RING.notifyAll();
+            }
+            ensureWriter();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static final ArrayDeque<String> RING = new ArrayDeque<String>();
+    private static final AtomicBoolean FLUSH_PENDING = new AtomicBoolean(false);
+    private static final Object WRITER = new Object();
+    private static volatile Thread writer;
+
+    private static void ensureWriter() {
+        if (writer != null) return;
+
+        synchronized (WRITER) {
+            if (writer != null) return;
+
+            Thread thread = new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    while (true) {
+                        try {
+                            boolean worked = false;
+
+                            /* the last run's report is read first, on this thread, before any new
+                               line can truncate the file it is reading */
+                            if (FLUSH_PENDING.compareAndSet(true, false)) {
+                                flushPreviousNow();
+                                worked = true;
+                            }
+
+                            String[] snapshot = null;
+                            synchronized (RING) {
+                                if (!RING.isEmpty()) snapshot = RING.toArray(new String[0]);
+                            }
+                            if (snapshot != null) {
+                                writeNow(snapshot);
+                                worked = true;
+                            }
+
+                            if (!worked) {
+                                synchronized (RING) {
+                                    if (RING.isEmpty() && !FLUSH_PENDING.get()) {
+                                        try {
+                                            RING.wait(500);
+                                        } catch (InterruptedException e) {
+                                            return;
+                                        }
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {
+                            try { Thread.sleep(200); } catch (InterruptedException e) { return; }
+                        }
+                    }
+                }
+            }, "trace-writer");
+
+            thread.setDaemon(true);
+            writer = thread;
+            thread.start();
+        }
+    }
+
+    private static void writeNow(String[] lines) {
+        Context context = app;
+        if (context == null) return;
+
+        try {
+            File file = new File(context.getFilesDir(), FILE);
+            FileWriter out = new FileWriter(file, false);
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    out.write(lines[i]);
+                    out.write('\n');
+                }
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The last run's report, sent once, then cleared. Called from the application's onCreate. */
+    public static void flushPrevious(Context context) {
+        /* OURS, main thread: this reads a file, and it is called from the application's onCreate.
+           The read happens on the writer thread now; this only asks for it. */
+        try {
+            app = context.getApplicationContext();
+            FLUSH_PENDING.set(true);
+            ensureWriter();
+            synchronized (RING) {
+                RING.notifyAll();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The last run's report, read and sent on the writer thread. */
+    private static void flushPreviousNow() {
+        Context context = app;
+        if (context == null) return;
+
+        try {
+            File file = new File(context.getFilesDir(), FILE);
+            if (!file.exists()) return;
+
+            StringBuilder text = new StringBuilder();
+            BufferedReader reader = new BufferedReader(new FileReader(file));
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (text.length() > 0) text.append(" ; ");
+                    text.append(line);
+                }
+            } finally {
+                reader.close();
+            }
+            file.delete();
+
+            if (text.length() > 0) {
+                for (String line : text.toString().split("\n")) {
+                    if (line.length() > 0) ErrorLog.note(context, "trace " + line);
+                }
+                ErrorUpload.uploadNow(context);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+}
+

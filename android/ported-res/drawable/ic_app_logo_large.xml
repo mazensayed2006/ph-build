@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the same mark the launcher icon uses, at the size the notification and job screens ask for -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#FF1F6F4A"
+        android:pathData="M48,4A44,44 0 1,0 48,92A44,44 0 1,0 48,4z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M30,34h36v6H30zM30,45h36v6H30zM30,56h24v6H30z" />
+</vector>

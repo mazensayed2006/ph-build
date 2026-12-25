@@ -1,0 +1,12 @@
+.secrets/
+android/build/
+android/phonehealth.jks
+*.apk
+*.jks
+__pycache__/
+dist/
+node_modules/
+android/.gradle/
+android/local.properties
+src/_shot.html
+android/app/build/
