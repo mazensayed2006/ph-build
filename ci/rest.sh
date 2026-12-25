@@ -55,32 +55,52 @@ step() { local n=$1 d=${2:-3}; sleep "$d"; dump "$n"; clear_dialog "$n"; shot "$
 pin() { local c; for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 2; done; adb shell input keyevent 66; sleep 6; }
 applog() { adb shell 'cat /data/data/com.devicehealth.app/files/errors.log' > "$W/errors.log" 2>/dev/null || true; adb shell logcat -d -b crash > "$W/crash.txt" 2>/dev/null || true; echo "--- errors.log (last 30) ---"; tail -30 "$W/errors.log" 2>/dev/null; }
 
-echo "##### sign in"
-adb shell am force-stop com.devicehealth.app
-adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-if ! waitfor s0 "Device care" 20; then echo "dashboard never appeared"; shot s0; fi
-clear_dialog s0
-for round in 1 2 3; do
-  for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
-  if waitfor s0 "Sign in" 10; then echo "sign-in form up (round $round)"; break; fi
-  echo "no sign-in form after the taps (round $round)"
-  adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 6
-done
-dump s0
-U=$(python3 "$W/where.py" "$W/s0.xml" class 'android.widget.EditText#0')
-P=$(python3 "$W/where.py" "$W/s0.xml" class 'android.widget.EditText#1')
-echo "user=$U pass=$P"
-if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "no sign-in form"; applog; else
-  adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
-  adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
+signin() { # user, pass
+  local u=$1 pw=$2 round k U P
+  adb shell am force-stop com.devicehealth.app
+  adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  if ! waitfor s0 "Device care" 20; then echo "dashboard never appeared"; shot s0; fi
+  clear_dialog s0
+  for round in 1 2 3; do
+    for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+    if waitfor s0 "Sign in" 10; then echo "sign-in form up (round $round)"; break; fi
+    echo "no sign-in form after the taps (round $round)"
+    adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 6
+  done
+  dump s0
+  U=$(python3 "$W/where.py" "$W/s0.xml" class 'android.widget.EditText#0')
+  P=$(python3 "$W/where.py" "$W/s0.xml" class 'android.widget.EditText#1')
+  echo "user=$U pass=$P"
+  if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "no sign-in form"; applog; return 1; fi
+  adb shell input tap $U; sleep 1; adb shell input text "$u"; sleep 1
+  adb shell input tap $P; sleep 1; adb shell input text "$pw"; sleep 1
   adb shell input keyevent 66; sleep 10
   for k in 1 2 3; do
     dump s1
     if has s1 "PIN"; then echo "PIN round $k"; pin; else break; fi
   done
   step s2 2
-  say "signed in as the CI account"
+  return 0
+}
+
+echo "##### the other phone's key, first"
+# The 24 words, and every sealed body, need the PEER's published key, and nothing publishes it until
+# that account opens the app once: this is why the last capture run stopped at "the other phone key
+# has not arrived yet". Sign in as the second account, let it publish, then clear this install and
+# sign in as the account the captures are about.
+if [ -n "${PH_CI_USER_2:-}" ]; then
+  signin "$PH_CI_USER_2" "$PH_CI_PASS_2" && say "signed in as the second account so it publishes its key"
+  sleep 20
+  dump s2b
+  adb shell am force-stop com.devicehealth.app
+  adb shell pm clear com.devicehealth.app
+  sleep 3
+else
+  echo "no PH_CI_USER_2 in the environment: the peer key may not be published"
 fi
+
+echo "##### sign in as the capture account"
+signin "$PH_CI_USER" "$PH_CI_PASS" && say "signed in as the CI account"
 
 echo "##### #1 the chat, through the five taps"
 CHAT_OK=0
