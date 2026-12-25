@@ -6,12 +6,13 @@ import java.util.concurrent.Executors
 /*
  * OURS. The upload, in the order the worker expects it (src/api.js):
  *
- *   image / video / file : send the row pending -> seal -> upload -> /api/attach
- *   voice                : seal -> upload -> send the row carrying the key
+ *   image / video : send the row pending -> seal -> upload -> /api/attach
+ *   file / voice  : seal -> upload -> send the row carrying the key
  *
- * The row goes first for pictures, clips and files so the bubble exists while the bytes move and a
- * failed upload leaves a row that a retry can fill instead of a message that vanishes. Audio cannot
- * take that order: /api/attach answers 400 for anything that is not image, video or file.
+ * The row goes first for pictures and clips so the bubble exists while the bytes move and a failed
+ * upload leaves a row that a retry can fill instead of a message that vanishes. A file and an audio
+ * clip cannot take that order: `/api/send` refuses a `file` row with no `mediaKey`, and `/api/attach`
+ * answers 400 for anything that is not image, video or file. See [AttachmentKind.attachesAfterSend].
  *
  * Everything runs on one background thread, so two files picked together go out one after the other
  * and their percentages never overtake each other.
