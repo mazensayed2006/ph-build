@@ -116,12 +116,36 @@ door() { # serial, prefix
   return 1
 }
 
+# THE SCREEN'S OWN ANSWER, in one line. When the app will not open the chat it says why on the
+# screen ("The chat is closed - the link ... was revoked", "Waiting for the other phone", "Session
+# ended"). That sentence is the finding; a door gesture replayed on a device that is already past the
+# door only buries it. Empty when the screen says none of these.
+refusal() { # prefix
+  grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|Waiting for the other phone|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
+}
+
 to_chat() { # serial, user, pass, prefix
-  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c
+  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
   for attempt in 1 2 3; do
     dump "$s" "$p-state"
     if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
-    if ! door "$s" "$p"; then fail "no door on $s (attempt $attempt)"; continue; fi
+    # the app may already be sitting on the screen that says why it will not open the chat. Report
+    # that once and stop: it is the finding, and a door gesture cannot apply from inside.
+    line=$(refusal "$p-state")
+    if [ -n "$line" ]; then
+      echo "===== $s is not showing the chat; the screen reads: $line ====="
+      cat "$W/$p-state-texts.txt" 2>/dev/null; shot "$s" "$p-refused"
+      fail "$s: the chat is not open - $line"
+      return 1
+    fi
+    if ! door "$s" "$p"; then
+      dump "$s" "$p-nodoor"
+      line=$(refusal "$p-nodoor")
+      echo "===== the door did not come up on $s; the screen reads ====="
+      head -14 "$W/$p-nodoor-texts.txt" 2>/dev/null; shot "$s" "$p-nodoor"
+      fail "$s: no door - the screen reads: ${line:-$(head -1 "$W/$p-nodoor-texts.txt" 2>/dev/null | tr -s ' ')}"
+      return 1
+    fi
     if has "$p-door" "Sign in"; then
       dump "$s" "$p-door"
       U=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#0')
@@ -201,22 +225,30 @@ prep $A; prep $B
 # worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
 # decides who fixes it.
 link_reset() { # username, password, label
-  local tok ident
+  local tok code icode body ident
   export U="$1" P="$2"
   tok=$(jq -n '{username: env.U, password: env.P}' \
         | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
         | jq -r '.token // empty')
   if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
-  local body
-  body=$(jq -n '{confirm: "RESET"}' | curl -fsS -X POST "$BASE/api/bridge/link-reset" \
-        -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null)
-  echo "link-reset ($3): $body"
-  ident=$(curl -fsS "$BASE/api/bridge/identity" -H "Authorization: Bearer $tok" 2>/dev/null)
-  echo "identity ($3): $ident"
+  # THE ROUTE IS DELETE ON THE PATH THE APP READS. There is no POST /api/bridge/link-reset on the
+  # worker (src/api.js handles GET and DELETE on /api/bridge/identity and nothing else), so the old
+  # POST answered 404; the identity read then used `curl -f`, which DISCARDS the body of every 4xx,
+  # and this route answers 409 for both "not linked" and "revoked". That is why the gate printed
+  # "answered something the gate does not know:" with nothing after it - it was throwing the answer
+  # away. Status and body are both kept now, and both printed.
+  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X DELETE "$BASE/api/bridge/identity" \
+        -H "Authorization: Bearer $tok" 2>"$W/link-reset-$3.err") || code="000"
+  body=$(cat "$W/link-reset-$3.json" 2>/dev/null)
+  echo "link-reset ($3): DELETE /api/bridge/identity -> HTTP $code ${body:-<empty body>}"
+  icode=$(curl -sS -o "$W/identity-$3.json" -w '%{http_code}' "$BASE/api/bridge/identity" \
+        -H "Authorization: Bearer $tok" 2>>"$W/link-reset-$3.err") || icode="000"
+  ident=$(cat "$W/identity-$3.json" 2>/dev/null)
+  echo "identity ($3): GET /api/bridge/identity -> HTTP $icode ${ident:-<empty body>}"
   case "$ident" in
     *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
-    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER a reset - it lives in the bridge's store, not this worker's D1" ;;
-    *) block "link-reset ($3): /api/bridge/identity answered something the gate does not know: $ident" ;;
+    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER a DELETE - it lives in the bridge's store, not this worker's D1" ;;
+    *) block "link-reset ($3): /api/bridge/identity answered HTTP $icode and the gate does not know it: ${ident:-<empty body>} (stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
   esac
 }
 

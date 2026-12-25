@@ -151,6 +151,22 @@ if [ ! -f "$APK" ]; then
   fail "gradle exited 0 but there is no APK at $APK"
 fi
 
+# THE ABI IN THE APK IS THE ABI THAT WAS ASKED FOR. -Pabi is a request, not a promise: the tree that
+# ran on 25 Dec carried a build-release.sh whose gradle line was hardcoded to arm64-v8a, so the
+# x86_64 job built an arm64-only APK, the two artifacts came out the same size to the byte, and the
+# emulator gate spent the night reporting on ARM code under translation. This asserts the artifact
+# instead of trusting the invocation.
+got_abis=$(unzip -l "$APK" 2>/dev/null | awk '/lib\//{print $4}' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+got_abis=$(echo "$got_abis" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+echo "abi asked for: $ABI"
+echo "abi in the apk: ${got_abis:-<none>}"
+case " $got_abis " in
+  *" $ABI "*) : ;;
+  *) fail "the apk carries [${got_abis:-none}] but the build asked for $ABI - -Pabi did not reach gradle" ;;
+esac
+other=$(echo " $got_abis " | sed "s/ $ABI / /" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+if [ -n "$other" ]; then fail "the apk carries more than one abi: [$got_abis]"; fi
+
 {
   echo "$APK"
   echo "$(wc -c < "$APK" | tr -d ' ') bytes"
