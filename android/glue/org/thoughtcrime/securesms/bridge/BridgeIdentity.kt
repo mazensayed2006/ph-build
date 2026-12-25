@@ -567,12 +567,25 @@ object BridgeIdentityFlow {
   private val TAG = Log.tag(BridgeIdentityFlow::class)
 
   suspend fun resolve(context: Context, baseUrl: String = BuildConfig.SIGNAL_URL): Identity {
-    /* the store is opened on its own thread at app start; this is the first thing that asks it
-       anything, so it waits - with a ceiling, and with the reason when it did not open */
-    when (val ready = com.devicehealth.app.StoreInit.await(5000L)) {
-      is com.devicehealth.app.StoreInit.State.Failed -> return Identity.Failed("store_init_failed: " + ready.reason)
-      is com.devicehealth.app.StoreInit.State.Pending -> return Identity.Failed("store_init_pending: the database was still opening after 5s")
-      else -> { /* ready */ }
+    /* OURS: the database opens *while* the round trip is in flight, not before it.
+     *
+     * This used to wait for the whole store first, then ask the server - so on a first launch the
+     * chat waited for SQLCipher, the database and the store, and only then began a request that
+     * needs none of them. The two have nothing to do with each other: the token comes from the
+     * preference store and the GET needs nothing else. Starting the wait on another thread and
+     * collecting it only where a branch actually reads the store takes the store's time off the
+     * front of the chat's open on any launch where the round trip is the shorter half.
+     *
+     * The wait is still bounded and still says why it gave up - a store that failed or is still
+     * opening is reported where it is first needed, not swallowed. */
+    val storeReady = java.util.concurrent.CompletableFuture.supplyAsync(
+      java.util.function.Supplier { com.devicehealth.app.StoreInit.await(5000L) }
+    )
+
+    fun storeFailure(): Identity? = when (val ready = storeReady.join()) {
+      is com.devicehealth.app.StoreInit.State.Failed -> Identity.Failed("store_init_failed: " + ready.reason)
+      is com.devicehealth.app.StoreInit.State.Pending -> Identity.Failed("store_init_pending: the database was still opening after 5s")
+      else -> null
     }
 
     val token = try {
@@ -588,6 +601,10 @@ object BridgeIdentityFlow {
 
     return when (val first = BridgeIdentityClient.read(baseUrl, token)) {
       is Identity.NotLinked -> {
+        /* the proof and the password below come out of the store: this is the first branch that
+           needs it, so this is where the wait is collected */
+        storeFailure()?.let { return it }
+
         /* nothing is linked, so this is the call that makes the account. The proof goes with it when
            the store already has one; otherwise this phone generates the password, keeps it, and only
            then asks - so nothing secret ever comes back from the server (§3.1, `{"password"}`). */
@@ -616,6 +633,8 @@ object BridgeIdentityFlow {
       }
 
       is Identity.Linked -> {
+        storeFailure()?.let { return it }
+
         if (StoreAccount.password(context) != null) {
           first
         } else {
