@@ -68,6 +68,7 @@
              activity is ActivityNotFoundException, so both of those rows opened nothing. -->
         <activity android:name="org.thoughtcrime.securesms.wallpaper.ChatWallpaperActivity"
             android:exported="false"
+            android:resizeableActivity="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <!-- ours: hosts their image editor (ImageEditorView + their HUD) -->
