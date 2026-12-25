@@ -71,4 +71,20 @@ interface ChatStore {
 
   /** Removes the row written for [workerId]. True when a row was removed. */
   fun delete(workerId: Long): Boolean
+
+  /**
+   * Applies the Worker's own delivery and read marks to the row already written for [workerId].
+   *
+   * A page from `/api/thread?since=` carries rows that are new. A row written by an earlier pass
+   * whose `delivered_at` or `read_at` moved afterwards is not in that page - it comes back in the
+   * `updates` array of the same answer - so without this the row keeps the single tick it was
+   * written with, for as long as it exists.
+   *
+   * Idempotent: the same marks written twice change nothing, and a row that already carries them is
+   * not written again. A null mark means "not yet", never "clear the one that is there", because the
+   * Worker hands back the whole row and a mark it has set is never unset.
+   *
+   * @return true when a row changed, so the conversation has to be told to redraw it.
+   */
+  fun applyStatus(workerId: Long, deliveredAt: Long?, readAt: Long?): Boolean
 }

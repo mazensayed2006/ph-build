@@ -190,7 +190,16 @@ object BackupRepository {
   private val MANUAL_BACKUP_NOTIFICATION_THRESHOLD = 30.days
 
   private val archiveService: ArchiveService
-    get() = SignalNetwork.archiveService
+    get() = try {
+      SignalNetwork.archiveService
+    } catch (e: com.devicehealth.app.BackupUnavailableException) {
+      /* OURS: every backup call in this class goes through here, so this is where the build's
+         missing backup zk params become one readable line instead of an AssertionError from inside
+         a dependency graph. The exception still travels: a backup that cannot run must fail, not
+         look like it worked. */
+      Log.w(TAG, e.message ?: "backup is not available in this build", e)
+      throw e
+    }
 
   /**
    * Generates a new AEP that the user can choose to confirm.
@@ -357,7 +366,7 @@ object BackupRepository {
 
     val pendingIntent = PendingIntent.getActivity(context, 0, AppSettingsActivity.remoteBackups(context), cancelCurrent())
     val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(R.string.Notification_backup_failed))
       .setContentText(context.getString(R.string.Notification_an_error_occurred_and_your_backup))
       .setContentIntent(pendingIntent)
@@ -383,7 +392,7 @@ object BackupRepository {
 
     val pendingIntent = PendingIntent.getActivity(context, 0, AppSettingsActivity.remoteBackups(context), cancelCurrent())
     val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(R.string.Notification_backup_storage_full))
       .setContentText(context.getString(R.string.Notification_youve_reached_your_backup_storage_limit))
       .setContentIntent(pendingIntent)
@@ -1961,7 +1970,7 @@ object BackupRepository {
     try {
       DataRestoreConstraint.isRestoringData = true
       return withContext(Dispatchers.IO) {
-        val result = BackupProgressService.start(context, context.getString(RegistrationR.string.MessageSyncScreen__syncing_messages)).use {
+        val result = BackupProgressService.start(context, context.getString(R.string.BackupProgressService_title)).use {
           restoreLinkAndSyncBackup(response, ephemeralBackupKey, controller = it, cancellationSignal = { !isActive })
         }
         if (result !is RemoteRestoreResult.Success) {
@@ -1983,7 +1992,7 @@ object BackupRepository {
     val progressListener = object : ProgressListener {
       override fun onAttachmentProgress(progress: AttachmentTransferProgress) {
         controller.update(
-          title = AppDependencies.application.getString(RegistrationR.string.MessageSyncScreen__syncing_messages),
+          title = AppDependencies.application.getString(R.string.BackupProgressService_title),
           progress = progress.value,
           indeterminate = false
         )
@@ -2015,7 +2024,7 @@ object BackupRepository {
     }
 
     controller.update(
-      title = AppDependencies.application.getString(RegistrationR.string.MessageSyncScreen__syncing_messages),
+      title = AppDependencies.application.getString(R.string.BackupProgressService_title),
       progress = 0f,
       indeterminate = true
     )

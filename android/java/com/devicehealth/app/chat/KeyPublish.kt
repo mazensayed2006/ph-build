@@ -3,11 +3,11 @@ package com.devicehealth.app.chat
 import android.content.Context
 import com.devicehealth.app.MediaCipher
 import com.devicehealth.app.Trace
+import com.devicehealth.app.WebSession
 import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /*
  * OURS. This phone's public key, published where the other phone looks for it.
@@ -36,7 +36,14 @@ object KeyPublish {
   private const val PREFS = "ph"
   private const val KEY = "key_published"
 
-  private val once = AtomicBoolean(false)
+  /* OURS: one publish per ACCOUNT, not one per process.
+     The identity key is already one per install - it lives in the wrapped blob (`Ek`), which is
+     keyed by the keystore and not by an account - so every account on this phone seals and opens
+     with the same key, which is what he asked for. What was per-process was the publish: a second
+     account signed in on the same phone never published, because the first one already had. The
+     token is the cheapest way to tell one account from another, and it changes exactly when the
+     account does. */
+  private val publishedFor = java.util.concurrent.atomic.AtomicReference<String?>(null)
   private val worker = Executors.newSingleThreadExecutor()
 
   /**
@@ -48,11 +55,12 @@ object KeyPublish {
    */
   fun ensure(context: Context) {
     val app = context.applicationContext
-    if (!once.compareAndSet(false, true)) return
-    worker.execute { publish(app) }
+    val account = try { WebSession.sessionToken(app) } catch (t: Throwable) { "" }
+    if (publishedFor.get() == account) return
+    worker.execute { publish(app, account) }
   }
 
-  private fun publish(context: Context) {
+  private fun publish(context: Context, account: String) {
     val pub = try {
       MediaCipher.identityPublicB64(context)
     } catch (t: Throwable) {
@@ -65,20 +73,44 @@ object KeyPublish {
       return
     }
 
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    if (prefs.getString(KEY, "") == pub) {
-      Trace.mark("key.published.before")
+    /* OURS: publish the one shape every build reads.
+
+       A blob written by the old page can hold its public half in another encoding (URL-safe base64,
+       a point without its 0x04, a DER key). `POST /api/keys` takes standard base64 of 40-200
+       characters and answers 400 to anything else - which nothing on the phone used to notice, and
+       the other phone then had no key at all. So the value is read and rewritten in the canonical
+       shape here, and a value that is not a P-256 key at all fails loudly instead of posting. */
+    val wire = try {
+      com.devicehealth.app.PeerPublic.canonical(pub)
+    } catch (t: Throwable) {
+      Trace.mark("key.publish.not-a-key")
+      Log.w(TAG, "This phone's identity public half is not a P-256 key: " +
+        com.devicehealth.app.PeerPublic.describe(pub), t)
       return
     }
 
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val same = prefs.getString(KEY, "") == wire
+
+    /* OURS: published on every launch, not only when the value changes.
+
+       The prefs know what this phone sent, not what the worker still holds. A store that was wiped,
+       a key row that was cleaned up, or a first publish that raced the session left the phone
+       believing it had published while the other side waited for a key that was no longer there -
+       and the only way to find out was a file that would not send. One PUT per launch is the whole
+       cost of not being able to be wrong about it. */
     try {
       // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
-      runBlocking { HttpWorkerApi.forApp(context).publishKey(pub) }
-      prefs.edit().putString(KEY, pub).apply()
-      Trace.mark("key.published")
+      runBlocking { HttpWorkerApi.forApp(context).publishKey(wire) }
+      prefs.edit().putString(KEY, wire).apply()
+      publishedFor.set(account)
+      Trace.mark(if (same) "key.republished" else "key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
          open derives it with the peer's key now in place */
       BodySeal.forget()
+
+      /* and every body that was waiting for a key gets one more try now that this phone has one */
+      SealedBodyRetry.request(context, force = true)
     } catch (t: Throwable) {
       /* a phone that cannot publish still reads its own messages; the next launch tries again */
       Trace.mark("key.publish.failed")

@@ -88,7 +88,14 @@ class EmojiSource(
     @JvmStatic
     val latest: EmojiSource
       get() {
-        com.devicehealth.app.Trace.mark("emoji.latest")
+        /* OURS, main thread: the trace line that used to sit here wrote on every message row's
+           setText - the report filled with "emoji.latest SLOW +1500ms" - and then parked the
+           calling thread on the latch. The hot path asks [getLatestOrNull] instead and draws the
+           row without emoji until the background load has finished; this stays for the callers
+           that must have the data (the keyboard), and it is answered from the cache once loaded. */
+        val ready = emojiSource.get()
+        if (ready != null) return ready
+
         if (!emojiLatch.await(AWAIT_MS, TimeUnit.MILLISECONDS)) {
           /* nobody opened the latch: the startup step that loads the emoji data threw, or had not
              run yet. Waiting on it is not an option - the main thread parks here and the screen
@@ -97,6 +104,41 @@ class EmojiSource(
         }
         return emojiSource.get() ?: load()
       }
+
+    /**
+     * OURS: the emoji data if it is loaded, without waiting, without parsing and without a trace
+     * line. Null means "not yet" - the caller draws its text as it is and asks again on the next
+     * bind, which is what keeps the parse off the thread that draws the conversation.
+     */
+    @JvmStatic
+    fun getLatestOrNull(): EmojiSource? = emojiSource.get()
+
+    /**
+     * OURS: loads the emoji data on a thread of its own, at most one load at a time.
+     *
+     * Called from the views that would otherwise have waited for it: the row is drawn now and the
+     * emoji are there the next time it binds. [load] is already synchronized, so the flag only
+     * stops a burst of rows from starting a burst of threads.
+     */
+    @JvmStatic
+    fun warmInBackground() {
+      if (!warming.compareAndSet(false, true)) return
+
+      val thread = Thread({
+        try {
+          load()
+        } catch (t: Throwable) {
+          org.signal.core.util.logging.Log.w("EmojiSource", "the emoji data did not load", t)
+        } finally {
+          warming.set(false)
+        }
+      }, "emoji-load")
+
+      thread.isDaemon = true
+      thread.start()
+    }
+
+    private val warming = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @JvmStatic
     @WorkerThread

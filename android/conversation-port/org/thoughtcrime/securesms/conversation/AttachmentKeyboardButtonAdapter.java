@@ -1,6 +1,5 @@
 package org.thoughtcrime.securesms.conversation;
 
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -90,12 +89,8 @@ class AttachmentKeyboardButtonAdapter extends RecyclerView.Adapter<AttachmentKey
       image.setImageResource(button.getIconRes());
       title.setText(button.getTitleRes());
 
-      /* Their symbols are painted black, for a sheet that is light. Ours is the app's own
-         background, so black on it is a row of invisible buttons. The label already resolves to
-         the theme's secondary text colour, so the icon takes that same colour: one pair, readable
-         in the light theme and in the dark one, and nothing here decides what the colour is. */
-      image.setImageTintList(ColorStateList.valueOf(title.getCurrentTextColor()));
-
+      /* The colour is theirs and lives in the layout now (app:tint on the icon, the label's own
+         textColor beside it) - both resolve from the theme, so nothing here decides it. */
       itemView.setOnClickListener(v -> listener.onClick(button));
     }
 

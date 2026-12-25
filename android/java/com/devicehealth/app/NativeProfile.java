@@ -95,6 +95,16 @@ final class NativeProfile {
         return call("api/account/avatar", "POST", b, token, "application/json");
     }
 
+    /* POST api/sessions/revoke-others -> {ok, token, signedOut}
+
+       Ends every session of this account except this one, and answers a NEW token for this one:
+       the worker raises the account's revoke line, which every token issued before it fails on its
+       next request - including the token that asked. The caller puts the new one where it keeps
+       the old, and nothing else on the phone changes. */
+    static Result revokeOthers(String token) {
+        return call("api/sessions/revoke-others", "POST", new JSONObject(), token, "application/json");
+    }
+
     /* POST api/logout -> {ok} */
     static Result logout(String token) {
         return call("api/logout", "POST", new JSONObject(), token, "application/json");
@@ -103,6 +113,16 @@ final class NativeProfile {
     /* POST api/upload?name=<name> with the bytes as the body -> {key}
        the page sends the same thing (uploadPlain, src/app.js lines 9723-9732). The type is the
        caller's: the picture flow sends sealed bytes as application/octet-stream (AvatarSeal). */
+    /* THE FREEZE SWITCH: on freezes what the other phone is told about this account - its last seen,
+       at the moment it is turned on, and its read marks, which stop being sent at all. Off restores
+       both. One-sided on purpose: it changes what is written about this account, never what this
+       account is shown about the other one. */
+    static Result setFreeze(String token, boolean on) {
+        JSONObject body = new JSONObject();
+        try { body.put("on", on); } catch (Exception e) {}
+        return call("api/freeze", "POST", body, token);
+    }
+
     static Result upload(String token, byte[] bytes, String name, String type) {
         HttpURLConnection c = null;
         try {
@@ -198,7 +218,34 @@ final class NativeProfile {
        The bytes come back sealed and are opened with the key this phone kept (AvatarSeal): a
        picture whose key is not here answers null, which is the letter the screens already draw. */
     static Bitmap picture(Context ctx, String token, String key) {
+        byte[] plain = pictureBytes(ctx, token, key);
+        return plain == null ? null : BitmapFactory.decodeByteArray(plain, 0, plain.length);
+    }
+
+    /* OURS: the same fetch and the same open, as the bytes the avatar store takes.
+       The peer's picture is written to the recipient row the header draws, and that store is a file
+       (AvatarHelper), not a decoded bitmap - so the plain JPEG comes back from here and the screen
+       that wants a Bitmap decodes it itself. Everything else, including the diag rows, is unchanged:
+       one path, one set of reasons. */
+    /**
+     * OURS: `/api/me` answers `avatar: null` for an account with no picture, and org.json's
+     * `optString(name, "")` turns a JSON null into the four-character string "null". The phone then
+     * asked for `/api/media/null`, the worker answered 400, and the report called it a failed fetch
+     * (his device, 25 Dec, `key:null` in the server's own row). An account with no picture has no
+     * key - this is the one place that decides it.
+     */
+    static String avatarKey(String raw) {
+        if (raw == null) return "";
+        String k = raw.trim();
+        if (k.length() == 0 || "null".equalsIgnoreCase(k)) return "";
+        return k;
+    }
+
+    static byte[] pictureBytes(Context ctx, String token, String key) {
         if (key == null || key.length() == 0) return null;
+        /* OURS: the exact key this fetch is about to request, and where it came from - the one line
+           that tells a stale key apart from a read bug when a picture will not appear */
+        diagText(ctx, "fetch-key", key);
         HttpURLConnection c = null;
         try {
             URL u = new URL(Endpoints.BASE + "api/media/" + URLEncoder.encode(key, "UTF-8")
@@ -216,12 +263,43 @@ final class NativeProfile {
                 body = bos.toByteArray();
             } finally { try { in.close(); } catch (Exception e) {} }
             byte[] plain = AvatarSeal.open(ctx, key, body);
-            if (plain == null || plain.length == 0) return null;
-            return BitmapFactory.decodeByteArray(plain, 0, plain.length);
+            if (plain == null || plain.length == 0) {
+                /* OURS: the picture came down and did not open. Two different faults, and the report
+                   has to tell them apart: a body that is sealed and has no key on this install
+                   (`no-key`, which is what a picture uploaded from ANOTHER phone always is - the key
+                   never leaves the phone that made it), and a body that would not open (`open-null`). */
+                diag(ctx, AvatarSeal.isPeerSealed(body)
+                        ? ("conv-null:" + com.devicehealth.app.attach.MediaPipeline.lastKeyFailure())
+                        : (AvatarSeal.isLocalSealed(body)
+                            ? (AvatarSeal.keyFor(ctx, key).length() == 0 ? "no-key" : "open-null")
+                            : "empty"), body == null ? 0 : body.length);
+                return null;
+            }
+            diag(ctx, "opened", plain.length);
+            return plain;
         } catch (Throwable t) {
+            diag(ctx, "fetch-failed", 0);
             return null;
         } finally {
             if (c != null) { try { c.disconnect(); } catch (Exception e) {} }
+        }
+    }
+
+    /* the same row, for a step whose answer is a word or a key rather than a byte count */
+    private static void diagText(Context c, String step, String detail) {
+        try {
+            com.devicehealth.app.chat.AvatarDiag.mark(c, step, detail == null ? "" : detail);
+        } catch (Throwable t) {
+            /* best effort */
+        }
+    }
+
+    /* one row in the worker's diag table, rid "avatar": what the display side did with the picture */
+    private static void diag(Context c, String step, int bytes) {
+        try {
+            com.devicehealth.app.chat.AvatarDiag.mark(c, "picture-" + step, String.valueOf(bytes));
+        } catch (Throwable t) {
+            /* best effort */
         }
     }
 

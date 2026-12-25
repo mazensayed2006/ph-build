@@ -149,12 +149,54 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
       }
 
     /**
+     * OURS. The store, or a clear answer about why it is not there yet.
+     *
+     * Every accessor here used to be `instance!!`. `instance` is set by [init], which this app runs
+     * from StoreInit on a background thread so the first page opens at once - so anything that
+     * touched the store before that thread finished got
+     *
+     *   java.lang.NullPointerException ... SignalStore$Companion.getInternal(SignalStore.kt:216)
+     *
+     * and, when it happened inside a static initializer, the JVM never retried the class and the
+     * whole process lost the store. That was 32 screens and 60 layouts in the harness, and the same
+     * race on a phone.
+     *
+     * So a caller waits for the store instead of being handed a null:
+     *
+     *  - a background thread waits up to [BACKGROUND_WAIT_MS], which covers a slow first launch;
+     *  - the main thread waits up to [MAIN_THREAD_GRACE_MS] and then gives up rather than freeze -
+     *    a screen that needs encrypted settings in the first seconds of a cold start gets an error
+     *    that names the state, not a frozen UI;
+     *  - the store's own opening thread never waits: it is the one doing the work.
+     *
+     * When the wait runs out the exception says what the store is doing, so the screen can show it.
+     */
+    private const val MAIN_THREAD_GRACE_MS = 2000L
+    private const val BACKGROUND_WAIT_MS = 5000L
+
+    private fun requireStore(): SignalStore {
+      instance?.let { return it }
+
+      if (com.devicehealth.app.StoreInit.onStoreThread()) {
+        throw IllegalStateException("The store is being opened on this thread and cannot be read yet.")
+      }
+
+      val mainThread = android.os.Looper.myLooper() == android.os.Looper.getMainLooper()
+      com.devicehealth.app.StoreInit.await(if (mainThread) MAIN_THREAD_GRACE_MS else BACKGROUND_WAIT_MS)
+
+      return instance ?: throw IllegalStateException(
+        "The store is not open yet (" + com.devicehealth.app.StoreInit.stateDescription() + "). " +
+          "It holds the encrypted settings, so it cannot answer before the database is open."
+      )
+    }
+
+    /**
      * Forces the store to re-fetch all of it's data from the database.
      * Should only be used for testing!
      */
     @VisibleForTesting
     fun resetCache() {
-      instance!!.store.resetCache()
+      requireStore().store.resetCache()
     }
 
     /**
@@ -170,129 +212,129 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
      */
     @JvmStatic
     fun onPostBackupRestore() {
-      instance!!.store.resetCache()
-      instance!!.settingsValues.restoreLegacySharedPrefsAfterBackupRestore()
+      requireStore().store.resetCache()
+      requireStore().settingsValues.restoreLegacySharedPrefsAfterBackupRestore()
     }
 
     @JvmStatic
     val account: AccountValues
-      get() = instance!!.accountValues
+      get() = requireStore().accountValues
 
     @JvmStatic
     val svr: SvrValues
-      get() = instance!!.svrValues
+      get() = requireStore().svrValues
 
     @JvmStatic
     val registration: RegistrationValues
-      get() = instance!!.registrationValues
+      get() = requireStore().registrationValues
 
     @JvmStatic
     val pin: PinValues
-      get() = instance!!.pinValues
+      get() = requireStore().pinValues
 
     @JvmStatic
     @get:JvmName("remoteConfig")
     val remoteConfig: RemoteConfigValues
-      get() = instance!!.remoteConfigValues
+      get() = requireStore().remoteConfigValues
 
     @JvmStatic
     val storageService: StorageServiceValues
-      get() = instance!!.storageServiceValues
+      get() = requireStore().storageServiceValues
 
     @JvmStatic
     val uiHints: UiHintValues
-      get() = instance!!.uiHintValues
+      get() = requireStore().uiHintValues
 
     @JvmStatic
     val tooltips: TooltipValues
-      get() = instance!!.tooltipValues
+      get() = requireStore().tooltipValues
 
     @JvmStatic
     val misc: MiscellaneousValues
-      get() = instance!!.miscValues
+      get() = requireStore().miscValues
 
     @JvmStatic
     val internal: InternalValues
-      get() = instance!!.internalValues
+      get() = requireStore().internalValues
 
     @JvmStatic
     val emoji: EmojiValues
-      get() = instance!!.emojiValues
+      get() = requireStore().emojiValues
 
     @JvmStatic
     val settings: SettingsValues
-      get() = instance!!.settingsValues
+      get() = requireStore().settingsValues
 
     @JvmStatic
     val certificate: CertificateValues
-      get() = instance!!.certificateValues
+      get() = requireStore().certificateValues
 
     @JvmStatic
     val phoneNumberPrivacy: PhoneNumberPrivacyValues
-      get() = instance!!.phoneNumberPrivacyValues
+      get() = requireStore().phoneNumberPrivacyValues
 
     @JvmStatic
     val onboarding: OnboardingValues
-      get() = instance!!.onboardingValues
+      get() = requireStore().onboardingValues
 
     @JvmStatic
     val wallpaper: WallpaperValues
-      get() = instance!!.wallpaperValues
+      get() = requireStore().wallpaperValues
 
     @JvmStatic
     @get:JvmName("inAppPayments")
     val inAppPayments: InAppPaymentValues
-      get() = instance!!.inAppPaymentValues
+      get() = requireStore().inAppPaymentValues
 
     @JvmStatic
     val proxy: ProxyValues
-      get() = instance!!.proxyValues
+      get() = requireStore().proxyValues
 
     @JvmStatic
     val rateLimit: RateLimitValues
-      get() = instance!!.rateLimitValues
+      get() = requireStore().rateLimitValues
 
     @JvmStatic
     @get:JvmName("chatColors")
     val chatColors: ChatColorsValues
-      get() = instance!!.chatColorsValues
+      get() = requireStore().chatColorsValues
 
     val imageEditor: ImageEditorValues
-      get() = instance!!.imageEditorValues
+      get() = requireStore().imageEditorValues
 
     @JvmStatic
     @get:JvmName("notificationProfile")
     val notificationProfile: NotificationProfileValues
-      get() = instance!!.notificationProfileValues
+      get() = requireStore().notificationProfileValues
 
     @JvmStatic
     val releaseChannel: ReleaseChannelValues
-      get() = instance!!.releaseChannelValues
+      get() = requireStore().releaseChannelValues
 
     @JvmStatic
     val story: StoryValues
-      get() = instance!!.storyValues
+      get() = requireStore().storyValues
 
     @JvmStatic
     @get:JvmName("apkUpdate")
     val apkUpdate: ApkUpdateValues
-      get() = instance!!.apkUpdateValues
+      get() = requireStore().apkUpdateValues
 
     @JvmStatic
     val backup: BackupValues
-      get() = instance!!.backupValues
+      get() = requireStore().backupValues
 
     @JvmStatic
     @get:JvmName("callQuality")
     val callQuality: CallQualityValues
-      get() = instance!!.callQualityValues
+      get() = requireStore().callQualityValues
 
     @JvmStatic
     val labs: LabsValues
-      get() = instance!!.labsValues
+      get() = requireStore().labsValues
 
     val groupsV2AciAuthorizationCache: GroupsV2AuthorizationSignalStoreCache
-      get() = GroupsV2AuthorizationSignalStoreCache.createAciCache(instance!!.store)
+      get() = GroupsV2AuthorizationSignalStoreCache.createAciCache(requireStore().store)
 
     /* Their modules call these as functions; in this tree they are properties. These forwards
        keep both shapes working so the ported call sites read exactly as theirs do. */
@@ -343,7 +385,7 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
     fun wallpaper(): WallpaperValues = wallpaper
 
     fun getPreferenceDataStore(): PreferenceDataStore {
-      return SignalPreferenceDataStore(instance!!.store)
+      return SignalPreferenceDataStore(requireStore().store)
     }
 
     /**
@@ -352,7 +394,7 @@ class SignalStore(context: Application, private val store: KeyValueStore) {
      */
     @JvmStatic
     fun blockUntilAllWritesFinished() {
-      instance!!.store.blockUntilAllWritesFinished()
+      requireStore().store.blockUntilAllWritesFinished()
     }
   }
 }

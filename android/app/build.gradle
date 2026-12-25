@@ -359,6 +359,23 @@ dependencies {
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    /* NO play-services-maps HERE, and this is deliberate.
+       The place picker needs com.google.android.gms.maps.MapView and SupportMapFragment, and this
+       tree already carries its own stand-ins for them under android/java/com/google/android/gms/maps
+       (ten small files, written for exactly that screen). Adding the real SDK as well put the same
+       class in two dex files and release dexing refused to finish:
+
+         Type com.google.android.gms.maps.CameraUpdate is defined multiple times
+
+       One of the two has to go, and the stand-ins are the ones the whole tree already compiles and
+       runs against. They are also the honest build today: there is no Maps API key in the manifest,
+       so the real SDK would draw the same blank map and pull Play Services in to do it.
+       When a key exists, delete android/java/com/google/android/gms/maps and put this line back:
+         implementation 'com.google.android.gms:play-services-maps:19.0.0'
+    */
+    /* OURS. enable_call_notification_settings_dialog_fragment is their two-column GridLayout,
+       verbatim; androidx.gridlayout is the artifact that carries the class. */
+    implementation 'androidx.gridlayout:gridlayout:1.0.0'
 
     /* the passkey client's own tests: base64url, the two JSON documents, and the CBOR wrapper.
        Pure JVM, no device and no provider - which is the only way they can run before the ceremony
@@ -368,6 +385,11 @@ dependencies {
        the JVM with no device. 4.18 is the line that knows AGP 9 and SDK 37 (robolectric.org,
        compatibility table: 4.18 covers API 24-37 on Gradle 9.8 / AGP 9.5). */
     testImplementation 'org.robolectric:robolectric:4.18.1'
+    /* The app links conscrypt-android, whose native library exists only on a device: on the JVM the
+       provider dies at class-init with UnsatisfiedLinkError "no conscrypt_jni", which is what took
+       every harness test down before it could look at the tree. The uber jar is the same provider,
+       built for the JVM, and it is what upstream uses for its own unit tests. */
+    testImplementation 'org.conscrypt:conscrypt-openjdk-uber:2.5.2'
 }
 
 wire {

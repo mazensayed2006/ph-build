@@ -14,6 +14,7 @@ package com.devicehealth.app
  */
 
 import android.content.ContentValues
+import com.devicehealth.app.attach.MediaDiag
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -268,8 +269,10 @@ class MediaEditActivity : ComponentActivity() {
         focusedMedia = added,
         editorStateMap = live.editorStateMap + (localUri to EditorState.Image(built.model))
       )
+      MediaDiag.step("edit.add", "ok", "", local.length(), "image/jpeg")
       true
     } catch (e: Exception) {
+      MediaDiag.step("edit.add", "failed", e.javaClass.simpleName)
       reportAdd(null, e.toString())
       false
     }
@@ -295,6 +298,7 @@ class MediaEditActivity : ComponentActivity() {
   /** Their model renders the picture with every edit in it; ours only chooses where it lands. */
   private fun renderAndReturn(saveToGallery: Boolean) {
     val rendered: Bitmap = model.render(this, RendererTypeface) ?: run {
+      MediaDiag.step("edit.render", "failed", "no-model")
       setResult(RESULT_CANCELED)
       finish()
       return
@@ -314,10 +318,12 @@ class MediaEditActivity : ComponentActivity() {
     try {
       FileOutputStream(out).use { rendered.compress(Bitmap.CompressFormat.JPEG, 95, it) }
     } catch (e: Exception) {
+      MediaDiag.step("edit.render", "failed", "write:" + e.javaClass.simpleName)
       setResult(RESULT_CANCELED)
       finish()
       return
     }
+    MediaDiag.step("edit.render", "ok", "", out.length(), "image/jpeg")
 
     setResult(
       RESULT_OK,

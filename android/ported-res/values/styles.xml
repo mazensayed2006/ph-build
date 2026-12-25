@@ -66,6 +66,11 @@
         <item name="android:scaleType">centerInside</item>
     </style>
 <style name="Signal.Widget.TextView.ActionButton" parent="ThemeOverlay.Material3">
+        <!-- OURS: both were missing here while their own definition sets them, so a label drawn with
+             this style had no size at all and the inflater threw "You must supply a layout_width
+             attribute". wrap_content is their value (signal_styles.xml, c05596c). -->
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">12dp</item>
         <item name="android:textAppearance">@style/Signal.Text.BodyMedium</item>
     </style>
