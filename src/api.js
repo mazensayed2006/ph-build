@@ -3241,6 +3241,19 @@ async function api(req, env, url, ctx){
        every single message, which is pure write quota) */
     if(ctx && ctx.waitUntil) ctx.waitUntil(pushToUser(env, peer.id).catch(() => {}));
     else await pushToUser(env, peer.id);
+    /* TEMPORARY: only a non-text send, because a row per typed message is write quota spent for
+       nothing (an earlier version did exactly that). This is what says whether a voice note's row
+       exists at all: it has no attach step, so without this line a voice note leaves only its
+       upload behind. */
+    if(kind !== 'text') { try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      const now = Date.now();
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(rndHex(8), Number(b.mediaSize || 0) || 0, now, now, now, now, 'send_ok',
+        'msg:' + id + ' ' + kind + (b.mediaKey ? ' key:' + String(b.mediaKey).slice(0, 40) : ' no-key'),
+        'u:' + String(me.id)).run();
+    } catch(e){} }
     return j({message: msg, push: 'queued'});
   }
 
@@ -3583,6 +3596,20 @@ async function api(req, env, url, ctx){
     const key = decodeURIComponent(p.slice('/api/media/'.length));
     const t = url.searchParams.get('t') || '';
     const who = me || await sessionUser(env, t);
+    /* TEMPORARY: a media GET is the first thing the reading side does with an attachment, and
+       nothing recorded it. One row per fetch - the key, the account, and whether it asked for a
+       range - so a bubble that stays empty can be told apart from a file the phone never asked
+       for. Recorded once, here, rather than on each of the route's four return paths. */
+    try {
+      const st = 'CREATE TABLE IF NOT EXISTS diag_upload (id INTEGER PRIMARY KEY AUTOINCREMENT, rid TEXT, bytes INTEGER, t0 INTEGER, t1 INTEGER, t2 INTEGER, t3 INTEGER, outcome TEXT, note TEXT, client TEXT)';
+      const ins = 'INSERT INTO diag_upload (rid,bytes,t0,t1,t2,t3,outcome,note,client) VALUES (?,?,?,?,?,?,?,?,?)';
+      const now = Date.now();
+      await db(env).prepare(st).run();
+      await db(env).prepare(ins).bind(rndHex(8), 0, now, now, now, now,
+        who ? 'media_get' : 'media_401',
+        'range:' + (req.headers.get('Range') ? 'y' : 'n'),
+        'key:' + String(key).slice(0, 80) + ' u:' + String(who ? who.id : 'none')).run();
+    } catch(e){}
     if(!who) return new Response('Unauthorized', {status: 401});
     if(!key.startsWith('m/')) return new Response('Bad key', {status: 400});
     const meta = await mStoreMeta(env, key);
