@@ -27,6 +27,17 @@ import javax.crypto.spec.GCMParameterSpec;
  * The wrapped blob has a file in `noBackupFilesDir` instead. A preferences clear cannot reach it, no
  * backup carries it to another device, and the wrapping is unchanged: AES-GCM under a key that never
  * leaves the Android Keystore. The old location is still read once, moved, and only then removed.
+ *
+ * DECIDED, do not re-open: the keystore key is NOT bound to the device being unlocked.
+ *
+ * `setUserAuthenticationRequired(true)` (and StrongBox) would make the key unusable until the person
+ * unlocks the phone, which sounds strictly better and is not: this app reads and writes sealed
+ * messages, files and avatars from background work - the watch service, the sync, the retry pass for
+ * a body whose key had not arrived. All of those would fail on a locked phone, and the chat would
+ * stop working exactly when a message arrives and nobody is holding it. The user's own instruction
+ * (25 Dec, 21:00) is that this trade is not worth it: the app already keeps the key inside the
+ * keystore, the blob out of every backup, and the cache behind the app's own directory, and breaking
+ * background sync to raise a bar it already meets elsewhere is the wrong way round.
  */
 public final class Ek {
 
