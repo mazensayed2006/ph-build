@@ -180,12 +180,9 @@ public class NativePeerProfileActivity extends Activity {
         name.setTextColor(onSurface);
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         nameRow.addView(name);
-        ImageView chevron = new ImageView(this);
-        chevron.setImageResource(R.drawable.symbol_chevron_right_24);
-        chevron.setColorFilter(onSurfaceVariant);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(DP_ICON), dp(DP_ICON));
-        cp.leftMargin = dp(4);
-        nameRow.addView(chevron, cp);
+        /* OURS: no chevron here. The block shows the connected account - avatar, name - and it is
+           not a button: a trailing arrow promised a screen behind it that nothing opens. The name
+           itself is changed from the "Change the name" row below, which is the control that acts. */
         block.addView(nameRow);
         return block;
     }
