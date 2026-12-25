@@ -162,6 +162,9 @@ run python3 "$HERE/check-startup-wiring.py"
 # a static initializer that reads the key/value store: a cold start loads the class before the store
 # exists, the JVM never retries it, and every later load is a NoClassDefFoundError
 run python3 "$HERE/check-static-init-store.py"
+# a ServiceId constant serialized through libsignal can answer null; one of them is written while a
+# fresh install's database is being created, and that leaves setup dead (PH-1B14)
+run python3 "$HERE/check-service-id-constants.py"
 # the other half of the same lost build: a class of ours declared package-private and called from
 # a layout that names a view class nobody ported is an InflateException on the first tap: the "+"
 # button looked dead until `ButtonStripItemView` was replaced, and the stack named the layout
