@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the words of the combined chat colour and wallpaper screen and the wallpaper picker.
+     Their keys, their wording. -->
+<resources>
+    <string name="ChatWallpaperFragment__chat_color">Chat color</string>
+    <string name="ChatWallpaperFragment__reset_chat_color">Reset chat color</string>
+    <string name="ChatWallpaperFragment__reset_chat_color_question">Reset the chat color?</string>
+    <string name="ChatWallpaperFragment__set_wallpaper">Set wallpaper</string>
+    <string name="ChatWallpaperFragment__dark_mode_dims_wallpaper">Dark mode dims wallpaper</string>
+    <string name="ChatWallpaperFragment__reset_wallpaper">Reset wallpaper</string>
+    <string name="ChatWallpaperFragment__reset_wallpaper_question">Reset the wallpaper?</string>
+    <string name="ChatWallpaperFragment__reset">Reset</string>
+
+    <string name="ChatWallpaperSelectionFragment__choose_from_photos">Choose from photos</string>
+    <string name="ChatWallpaperSelectionFragment__picture_unusable">That picture could not be used</string>
+    <string name="ChatWallpaperSelectionFragment__wallpaper_preview_description">Wallpaper preview</string>
+
+    <string name="ChatWallpaperPreviewActivity__set_wallpaper">Set wallpaper</string>
+</resources>
