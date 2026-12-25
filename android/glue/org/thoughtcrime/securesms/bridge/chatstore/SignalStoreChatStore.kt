@@ -455,7 +455,36 @@ class SignalStoreChatStore(
    * again. Wrapped because the graph is not initialised in a unit test, and a missing observer is not
    * a reason to lose the row that was just written.
    */
+  /**
+   * OURS: one notification per thread per window, not one per row.
+   *
+   * A catch-up page is up to 400 messages and every one of them called this. Each call tells the
+   * conversation listener, which rebinds the list on the main thread and reads the database to do
+   * it - so a page that took a second to write cost four hundred rebinds, and the phone watched
+   * itself stall for seconds at a time while the sync was running. The first row of a burst still
+   * notifies at once (a message that arrives while the chat is open has to show immediately); the
+   * rest fold into one call a moment later, which draws the same thing.
+   */
   private fun notifyChanged(threadId: Long) {
+    val now = android.os.SystemClock.uptimeMillis()
+    val last = lastNotify[threadId] ?: 0L
+    if (now - last >= NOTIFY_WINDOW_MS) {
+      lastNotify[threadId] = now
+      deliverNotify(threadId)
+      return
+    }
+    /* inside the window: one trailing call, so the last row of the page is drawn too */
+    if (!trailing.contains(threadId)) {
+      trailing.add(threadId)
+      handler.postDelayed({
+        trailing.remove(threadId)
+        lastNotify[threadId] = android.os.SystemClock.uptimeMillis()
+        deliverNotify(threadId)
+      }, NOTIFY_WINDOW_MS)
+    }
+  }
+
+  private fun deliverNotify(threadId: Long) {
     try {
       AppDependencies.databaseObserver.notifyConversationListeners(threadId)
     } catch (t: Throwable) {
@@ -463,9 +492,17 @@ class SignalStoreChatStore(
     }
   }
 
+  /** when each thread was last announced, and the ones with a trailing announcement queued */
+  private val lastNotify = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+  private val trailing = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+  private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
   private data class QuotedRow(val sentAt: Long, val fromRecipientId: Long, val body: String?)
 
   private companion object {
+    /** how long a burst of writes folds into one conversation notification */
+    const val NOTIFY_WINDOW_MS = 250L
+
     /** The Worker's message id, kept in their `server_guid` column. */
     const val GUID_PREFIX = "ph:"
 
