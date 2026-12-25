@@ -126,7 +126,7 @@ public final class MediaCipher implements AttachmentCipher {
             if (blob == null || blob.length() == 0) return null;
             String encoded = new JSONObject(blob).optString("conv", "");
             if (encoded.length() == 0) return null;
-            return Base64.decode(encoded, Base64.NO_WRAP);
+            return android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP);
         } catch (Throwable t) {
             return null;
         }
@@ -139,7 +139,7 @@ public final class MediaCipher implements AttachmentCipher {
             android.content.Context app = c.getApplicationContext();
             String blob = Ek.load(app);
             JSONObject root = blob == null || blob.length() == 0 ? new JSONObject() : new JSONObject(blob);
-            root.put("conv", Base64.encodeToString(key, Base64.NO_WRAP));
+            root.put("conv", android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP));
             return Ek.save(app, root.toString());
         } catch (Throwable t) {
             Trace.mark("conv.key.save-failed");

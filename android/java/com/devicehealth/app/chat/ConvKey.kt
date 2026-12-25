@@ -51,6 +51,7 @@ object ConvKey {
   private const val LENGTH_BITS = 256
 
   /** Derives the key from the password. Deliberately slow: call it off the UI thread. */
+  @JvmStatic
   fun derive(password: String): ByteArray? {
     if (password.isEmpty()) return null
     return try {
@@ -64,6 +65,7 @@ object ConvKey {
   }
 
   /** Derives and keeps the key in the wrapped blob. True when the blob now holds it. */
+  @JvmStatic
   fun deriveAndStore(context: Context, password: String): Boolean {
     val app = context.applicationContext
     val key = derive(password) ?: return false
@@ -77,7 +79,9 @@ object ConvKey {
   }
 
   /** The key this phone holds, or null when it has none (an older install, or a password never seen). */
+  @JvmStatic
   fun load(context: Context): ByteArray? = MediaCipher.convKey(context.applicationContext)
 
+  @JvmStatic
   fun has(context: Context): Boolean = load(context) != null
 }
