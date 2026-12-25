@@ -26,7 +26,9 @@ has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
 tapf(){ p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
 start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
-pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 1; done; adb shell input keyevent 66; echo "typed pin + ENTER"; sleep 6; }
+pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 2; done; sleep 1
+  adb shell input keyevent 66; echo "typed pin + ENTER"; sleep 6
+  dump pn; if has pn "PIN again" || has pn "Choose a PIN"; then adb shell input tap 826 1377; echo "ENTER did not take, tapped the check button"; sleep 6; fi; }
 unstick(){ dump $1; if has $1 "isn't responding"; then tapf $1 "Wait"; sleep 3; fi; }
 
 echo "##### 0. launch screen"
