@@ -35,6 +35,12 @@ class ChatWallpaperPreviewActivity : Activity() {
     super.onCreate(savedInstanceState)
 
     val args = ChatWallpaperPreviewContract.parseArgs(intent)
+    if (args == null) {
+      /* nothing to preview: this screen is reachable by anything that can name an activity, so it
+         leaves rather than throws. Its own picker always passes the wallpaper. */
+      finish()
+      return
+    }
     selected = args.selection
 
     setContentView(R.layout.chat_wallpaper_preview_activity)

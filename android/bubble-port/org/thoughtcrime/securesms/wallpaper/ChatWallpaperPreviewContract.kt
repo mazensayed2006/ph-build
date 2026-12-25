@@ -23,10 +23,19 @@ class ChatWallpaperPreviewContract : ActivityResultContract<ChatWallpaperPreview
     private const val EXTRA_SELECTION = "extra.chat.wallpaper"
     private const val EXTRA_DIM_IN_DARK_THEME = "extra.dim.in.dark.mode"
 
+    /**
+     * The arguments, or null when the intent carries none.
+     *
+     * The screen is declared, so anything can start it with a bare intent - the build's own activity
+     * harness does exactly that - and a preview with nothing to preview is not a crash: it is a
+     * screen with nothing to show, and it closes. The real path is unchanged: with the extra present
+     * the arguments are exactly what they were.
+     */
     @JvmStatic
-    fun parseArgs(intent: Intent): Args {
+    fun parseArgs(intent: Intent): Args? {
+      val selection = intent.getParcelableExtraCompat(EXTRA_SELECTION, ChatWallpaper::class.java) ?: return null
       return Args(
-        selection = requireNotNull(intent.getParcelableExtraCompat(EXTRA_SELECTION, ChatWallpaper::class.java)),
+        selection = selection,
         dimInDarkTheme = intent.getBooleanExtra(EXTRA_DIM_IN_DARK_THEME, false)
       )
     }
