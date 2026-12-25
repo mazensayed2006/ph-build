@@ -92,6 +92,15 @@ echo "##### 7. the devices area, and the invite screen"
 if has g08 "Remove the device"; then step g13 2; need g13 "Remove the device"; fi
 if has g08 "Invite"; then tapf g08 "Invite"; step g14 6; need g14 ""; fi
 
+echo "##### 8. the chat's COPY DETAILS"
+if has g06 "COPY DETAILS"; then
+  tapf g06 "COPY DETAILS"; sleep 3
+  { echo "--- cmd clipboard get"; adb shell cmd clipboard get 2>&1; echo "--- dumpsys clipboard"; adb shell dumpsys clipboard 2>&1 | head -40; } > $W/clipboard.txt
+  step g15 1
+fi
+adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
+grep -iE "PH-5630|BridgeOnboarding|not ready|Exception|step" $W/logcat-full.txt | tail -60 > $W/details-log.txt 2>/dev/null || true
+cat $W/clipboard.txt 2>/dev/null || true
 adb logcat -d -t 400 > $W/logcat.txt 2>/dev/null || true
 ls $W
 exit 0
