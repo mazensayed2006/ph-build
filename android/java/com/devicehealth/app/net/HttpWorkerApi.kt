@@ -95,7 +95,11 @@ class HttpWorkerApi(
   override suspend fun setPhone(e164: String): String = io {
     val payload = JSONObject().put("e164", e164)
     val o = callJson("POST", "/api/account/phone", json = payload)
-    o.optString("phone", e164)
+    /* OURS: the same trap as the peer's key above. `optString` stringifies a JSON null instead of
+       falling back, so an account the worker has no number for answered with the four characters
+       "null" - and a number is what decides whether the account counts as set up. The fallback here
+       is the number we just sent, which is the true answer when the worker echoes nothing. */
+    o.stringOrNull("phone") ?: e164
   }
 
   override suspend fun logout(): Unit = io {
