@@ -37,6 +37,20 @@ pass() { echo "PASS: $*"; REPORT+=("PASS $*"); }
 fail() { echo "FAIL: $*"; REPORT+=("FAIL $*"); FAIL=1; }
 block() { echo "BLOCKED: $*"; REPORT+=("BLOCKED $*"); }
 
+# SECTIONS. A run can execute a subset, so a key failure costs the key section and not the night:
+#   PH_SECTIONS=d,e   the screens that do not depend on the message key at all
+#   PH_SECTIONS=all   everything (the default)
+# Opening a chat still needs the door, the pin and the link, so those run in every subset.
+SECTIONS=${PH_SECTIONS:-all}
+want() { # section id
+  local x
+  case " ${SECTIONS//,/ } " in *" all "*) return 0 ;; esac
+  for x in ${SECTIONS//,/ }; do
+    [ "$(printf '%s' "$x" | tr 'A-Z' 'a-z')" = "$1" ] && return 0
+  done
+  return 1
+}
+
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
@@ -338,6 +352,154 @@ inventory() { # serial, prefix, label
   cat "$W/$2-texts.txt"
 }
 
+
+# IS THE APP UP, WITH NO SYSTEM DIALOG OVER IT? The one assertion every driven tap needs.
+alive() { # serial
+  local s=$1 f
+  [ -n "$(adb -s "$s" shell pidof com.devicehealth.app 2>/dev/null | tr -d '\r')" ] || return 1
+  f=$(adb -s "$s" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$f" in *"isn't responding"*|*"keeps stopping"*|*"Application Not Responding"*) return 1 ;; esac
+  return 0
+}
+
+buttons() { # prefix -> text|desc|x y for every clickable node on that screen
+  python3 "$W/where.py" "$W/$1.xml" buttons 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------------------------------
+# SECTION D: THE SCREENS THAT DO NOT NEED THE MESSAGE KEY.
+# Wallpaper, theme, settings, profile and notifications are local UI. They were BLOCKED in every run
+# tonight for the wrong reason - the run died on the key before reaching them - and they are exactly
+# what the verifier needs covered while the key is being fixed. Each screen is opened by the name it
+# carries in the menu, inventoried, and the app is asserted up after every step; nothing is asserted
+# from a coordinate the gate guessed.
+d_section() { # serial, prefix, user, pass
+  local s=$1 p=$2 u=$3 pw=$4 pos name sub opened=0
+  dump "$s" "$p-0"
+  if ! chat_open "$p-0"; then
+    block "D appearance/settings/profile: no chat was open on $s, so the menu that leads to them was not reachable; the screen reads: $(refusal "$p-0")"
+    return 1
+  fi
+  pos=$(fx "$p-0" "More options")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+    block "D: the chat's 'More options' control was not on the screen; the screen is in $p-0-texts.txt"
+    return 1
+  fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  dump "$s" "$p-menu"; inventory "$s" "$p-menu" "the chat menu"
+  for name in Settings Appearance Wallpaper Theme Profile Notifications Privacy; do
+    dump "$s" "$p-menu"
+    pos=$(fx "$p-menu" "$name")
+    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+      block "D $name: not offered in the chat menu on this build (the menu is in $p-menu-texts.txt)"
+      continue
+    fi
+    adb -s "$s" shell input tap $pos; sleep 3
+    local lp=$(echo "$name" | tr 'A-Z' 'a-z')
+    dump "$s" "$p-$lp"; inventory "$s" "$p-$lp" "$name"
+    if alive "$s"; then
+      pass "D $name: opened from the chat menu and the app is up (the screen is in $p-$lp-texts.txt)"
+      opened=$((opened+1))
+    else
+      fail "D $name: the app was not up after opening $name"
+    fi
+    if [ "$name" = "Settings" ]; then
+      for sub in Appearance Wallpaper Theme Profile Notifications Privacy; do
+        dump "$s" "$p-settings"
+        pos=$(fx "$p-settings" "$sub")
+        if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+          block "D Settings > $sub: not offered inside Settings on this build (the screen is in $p-settings-texts.txt)"
+          continue
+        fi
+        adb -s "$s" shell input tap $pos; sleep 3
+        local sl=$(echo "$sub" | tr 'A-Z' 'a-z')
+        dump "$s" "$p-set-$sl"; inventory "$s" "$p-set-$sl" "Settings > $sub"
+        if alive "$s"; then
+          pass "D Settings > $sub: opened and the app is up (the screen is in $p-set-$sl-texts.txt)"
+          opened=$((opened+1))
+        else
+          fail "D Settings > $sub: the app was not up after opening it"
+        fi
+        adb -s "$s" shell input keyevent 4; sleep 2
+      done
+    fi
+    adb -s "$s" shell input keyevent 4; sleep 2
+  done
+  adb -s "$s" shell input keyevent 4; sleep 2
+  # 8: the conversation has to survive the trip - wallpaper and theme are re-read when it reopens
+  to_chat "$s" "$u" "$pw" "$p-reopen" || true
+  dump "$s" "$p-reopen"
+  if chat_open "$p-reopen"; then
+    pass "D 8 wallpaper and theme across a reopen: the conversation reopened after the appearance screens and the composer is there"
+  else
+    fail "D 8: the conversation did not reopen after the appearance screens; the screen reads: $(refusal "$p-reopen")"
+  fi
+  [ "$opened" -gt 0 ] || block "D: no appearance, settings or profile screen was reachable on this build"
+}
+
+# ---------------------------------------------------------------------------------------------------
+# SECTION E: EVERY BUTTON THE GATE CAN REACH, TAPPED, WITH THE APP ASSERTED UP AFTER EACH ONE.
+# Enumerated from the screen's own clickable nodes (where.py buttons), never from a coordinate list.
+# A control whose name is on the do-not-touch list is skipped and said so: this runs on the CI
+# accounts and a walk that signs itself out or deletes the conversation would destroy the evidence
+# the sections after it need.
+E_DENY='sign out|log out|logout|delete|remove|clear|reset|block|report|unlink|revoke|call|emergency|wipe|unpair|leave|disable|uninstall|send'
+tap_survey() { # serial, prefix, label, user, pass, max
+  local s=$1 p=$2 label=$3 u=$4 pw=$5 max=${6:-12} n=0 line name desc pos
+  local -a LIST
+  dump "$s" "$p"; inventory "$s" "$p" "$label"
+  mapfile -t LIST < <(buttons "$p")
+  echo "===== buttons on $label ($s): ${#LIST[@]} ====="
+  printf '%s\n' "${LIST[@]}"
+  if [ "${#LIST[@]}" -eq 0 ]; then block "E $label: no clickable node carrying a name was on the screen (the inventory is in $p-texts.txt)"; return 0; fi
+  for line in "${LIST[@]}"; do
+    name=${line%%|*}; rest=${line#*|}; desc=${rest%%|*}; pos=${rest#*|}
+    if printf '%s %s' "$name" "$desc" | grep -qiE "$E_DENY"; then
+      say "E $label: skipped [$name${desc:+ / $desc}] - on the do-not-touch list"
+      continue
+    fi
+    if [ "$n" -ge "$max" ]; then block "E $label: stopped at $max buttons (the full list is in $p-buttons); the rest of the screen was not driven"; break; fi
+    adb -s "$s" shell input tap $pos; sleep 3; n=$((n+1))
+    if alive "$s"; then
+      pass "E $label: [$name${desc:+ / $desc}] at $pos opened or answered and the app stayed up"
+    else
+      fail "E $label: the app was not up after tapping [$name${desc:+ / $desc}] at $pos"; shot "$s" "$p-dead"; return 1
+    fi
+    dump "$s" "$p-after"; shot "$s" "$p-after"
+    adb -s "$s" shell input keyevent 4; sleep 2
+    dump "$s" "$p-back"
+    if ! chat_open "$p-back"; then
+      to_chat "$s" "$u" "$pw" "$p-back2" || true
+      dump "$s" "$p-back2"
+      chat_open "$p-back2" || { block "E $label: could not get back to the chat after [$name], so the rest of this screen was not driven (the screen is in $p-back2-texts.txt)"; return 0; }
+    fi
+  done
+  return 0
+}
+
+e_section() { # serial, user, pass
+  local s=$1 u=$2 pw=$3 pos
+  dump "$s" "e-0"
+  if ! chat_open "e-0"; then
+    block "E every button: no chat was open on $s, so the screens were not reachable; the screen reads: $(refusal "e-0")"
+    return 1
+  fi
+  tap_survey "$s" e-chat "the chat screen" "$u" "$pw" 12
+  dump "$s" "e-menu0"
+  pos=$(fx "e-menu0" "More options")
+  if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then
+    adb -s "$s" shell input tap $pos; sleep 3
+    tap_survey "$s" e-menu "the chat menu" "$u" "$pw" 10
+    adb -s "$s" shell input keyevent 4; sleep 2
+  else
+    block "E every button: the chat menu was not reachable from the chat screen"
+  fi
+  to_chat "$s" "$u" "$pw" e-end || true
+  dump "$s" "e-end"
+  if chat_open "e-end"; then pass "E every button: the chat was reachable again after the walk"
+  else fail "E every button: the chat did not come back after the walk; the screen reads: $(refusal "e-end")"; fi
+}
+
 echo "##### prepare both phones"
 prep $A; prep $B
 
@@ -473,7 +635,26 @@ chat_open a-chat-inv && A_OPEN=1
 chat_open b-chat-inv && B_OPEN=1
 say "chat open: A=$A_OPEN B=$B_OPEN"
 
-if [ "${A_OPEN:-0}" = "1" ]; then
+# WHICH PHONE AND WHICH ACCOUNT THE LOCAL-ONLY SECTIONS DRIVE
+if [ "${A_OPEN:-0}" = "1" ]; then S=$A; SU="$PH_CI_USER"; SW="$PH_CI_PASS"
+else S=$B; SU="$PH_CI_USER_2"; SW="$PH_CI_PASS_2"; fi
+
+if want d; then
+  echo "##### D APPEARANCE, SETTINGS, PROFILE - the screens that do not need the message key"
+  d_section "$S" "d" "$SU" "$SW" || true
+else
+  say "D skipped: this run's sections are [$SECTIONS]"
+fi
+if want e; then
+  echo "##### E EVERY BUTTON ON THE SCREENS THIS GATE CAN REACH"
+  e_section "$S" "$SU" "$SW" || true
+else
+  say "E skipped: this run's sections are [$SECTIONS]"
+fi
+
+if ! want media; then
+  say "media skipped: this run's sections are [$SECTIONS]"
+elif [ "${A_OPEN:-0}" = "1" ]; then
   if attach_photo $A a; then
     PHOTO_SENT=1
     if expect $B b-photo "photo" 120; then pass "2 photo: a photo sent from A rendered on B"; else fail "2 photo: the photo did not render on B within 120s"; fi
@@ -483,7 +664,9 @@ else
   block "attach: A's chat was not open, so the attach path could not be measured"
 fi
 
-[ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
+if want key || want text || want nine; then
+  [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
+fi
 
 STAMP="gate$(date +%H%M%S)"
 
@@ -507,6 +690,7 @@ STAMP="gate$(date +%H%M%S)"
 #       said here so a BLOCKED (c) is never read as a pass.
 traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
 
+if want key; then
 echo "##### 0 KEY PUBLISH, ON BOTH PHONES"
 # ONE SIDE FAILING TO PUBLISH BREAKS BOTH DIRECTIONS: the worker keeps an older point for that account,
 # and every body in both directions answers wrong-key. So the check is per phone and both must pass.
@@ -570,6 +754,17 @@ else
   block "0c key publish, peer side: the row key.peer.shape is written by the media pipeline, which this gate does not drive yet; its read-back route needs DIAG_KEY, which the gate does not hold. 0b is the equivalent assertion for today"
 fi
 
+fi
+# FAIL FAST. A key that did not publish makes every message check below fail for a reason that has
+# nothing to do with messages, and two 90-second waits only bury that. One line says it instead, and
+# the sections that do not depend on the key have already run above.
+KEY_OK=1
+printf '%s\n' "${REPORT[@]}" | grep -qE '^FAIL (0a|0b) ' && KEY_OK=0
+if [ "$KEY_OK" = "0" ]; then
+  block "text and media skipped on purpose: the key did not publish (the FAIL lines above say which phone and which row), so a message check here would measure the key and not the message. D and E above do not depend on it."
+fi
+
+if want text && [ "$KEY_OK" = "1" ]; then
 echo "##### 1a TEXT A -> B"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   if sendtext $A a "$STAMP-a2b"; then
@@ -623,6 +818,9 @@ if [ "$A_OPEN" = "1" ]; then
   fi
 else block "6 read ticks: A's chat was not open"; fi
 
+fi
+
+if want media && [ "$KEY_OK" = "1" ]; then
 echo "##### 2 PHOTO, 3 VIDEO, 4 VOICE NOTE, 5 PROFILE PHOTO, 8 WALLPAPER+COLOUR"
 # 2 photo is driven above, where the attach control lives: see attach_photo and its expect on B.
 if [ "${PHOTO_SENT:-0}" = "1" ]; then :; else block "2 photo: the attach path did not get as far as a send - the reason is the FAIL above it, with the screen in the artifact"; fi
@@ -631,6 +829,9 @@ block "4 voice note: same, and the emulator's microphone is synthetic - a voice 
 block "5 profile photo: not driven yet - the chat menu to the profile has not been measured on this build"
 block "8 wallpaper and colour across a reopen: not driven yet - the appearance screens are reached from the chat menu and that route has not been measured on this build"
 
+fi
+
+if want nine && [ "$KEY_OK" = "1" ]; then
 echo "##### 9 SIGN OUT, SIGN IN, SAME KEY, AN OLD MESSAGE STILL OPENS"
 # the identity half is ci/stage0.sh's assertion and is not duplicated here; this half is the part he
 # would see: the conversation he already had is still there and still opens
@@ -648,6 +849,8 @@ if [ "$B_OPEN" = "1" ]; then
   if expect $B b9 "gate" 60; then pass "9b a message B already held opened after the key was repaired"
   else block "9b the stored-row check: no earlier gate message is in B's chat to open (a fresh install has none) - this check needs a run that follows a failed one on the same AVD"; fi
 else block "9b the stored row: B's chat was not open"; fi
+
+fi
 
 echo "##### what each side is showing now, and the phones' own logs"
 shot $A a-final; dump $A a-final
@@ -667,6 +870,7 @@ D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
 F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
 B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
 echo
+echo "SECTIONS: $SECTIONS"
 echo "SUMMARY: $D passed, $F failed, $B blocked - a partial gate is not a full one; the blocked lines above say what was not driven and why"
 echo "RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL)"
 ls "$W"

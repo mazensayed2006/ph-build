@@ -20,6 +20,12 @@ elif mode == "class":
     cls, idx = arg.split("#")
     hits = [n for n in nodes if n.get("class") == cls]
     print(center(hits[int(idx)]) if len(hits) > int(idx) else "0 0")
+elif mode == "buttons":
+    for n in nodes:
+        if n.get("clickable") != "true": continue
+        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
+        if not t and not d: continue
+        print("%s|%s|%s" % (t[:40].replace("|","/"), d[:30].replace("|","/"), center(n)))
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:

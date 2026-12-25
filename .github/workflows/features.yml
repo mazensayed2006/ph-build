@@ -17,6 +17,11 @@ on:
         description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
         required: true
         type: string
+      sections:
+        description: 'which sections to run: all (default), or a comma list of d,e,key,text,media,nine. d and e do not need the message key'
+        required: false
+        type: string
+        default: 'all'
 
 permissions:
   contents: read
@@ -121,6 +126,7 @@ jobs:
 
       - name: drive the exchange and assert on the receiving screen
         env:
+          PH_SECTIONS: ${{ inputs.sections }}
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
