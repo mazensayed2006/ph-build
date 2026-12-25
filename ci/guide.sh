@@ -21,7 +21,11 @@ adb install -r -g "$APK"
 
 shot(){ adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $W/$1.png >/dev/null 2>&1; adb shell rm -f /sdcard/$1.png >/dev/null 2>&1; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $W/$1.xml >/dev/null 2>&1; python3 $W/where.py $W/$1.xml texts > $W/$1-texts.txt 2>/dev/null; }
-step(){ n=$1; d=${2:-3}; sleep "$d"; shot "$n"; dump "$n"; echo "===== $n"; sed -n '1,45p' $W/$n-texts.txt; }
+step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"
+  if grep -qi "isn't responding" "$W/$n-texts.txt" 2>/dev/null; then
+    echo "ANR dialog on $n - dismissing it with Wait"; adb shell input tap 540 1339; sleep 4; dump "$n"
+  fi
+  shot "$n"; echo "===== $n"; sed -n '1,45p' $W/$n-texts.txt; }
 need(){ if grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; then echo "OK   $1 has [$2]"; else echo "FAIL $1 lacks [$2]"; fi; }
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
