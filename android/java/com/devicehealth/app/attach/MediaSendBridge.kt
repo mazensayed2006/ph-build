@@ -38,6 +38,7 @@ object MediaSendBridge {
         if (media.isEmpty()) return false
 
         Trace.mark("media.send")
+        MediaDiag.step("send", "ok", "picked:" + media.size)
 
         /* Off the main thread before anything else happens: building the worker client, reading the
            picked file, sealing it and uploading it are all work a frame cannot wait for. The chat
@@ -90,6 +91,12 @@ object MediaSendBridge {
 
                     uploader.send(attachment) { state ->
                         Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        /* one row per state change, not per progress tick: the bytes of a 20 MB clip
+                           arrive in a hundred updates and a hundred identical rows help nobody */
+                        if (state.state != UploadState.State.UPLOADING) {
+                            MediaDiag.step("send.state", "ok", state.state.name.lowercase(Locale.US),
+                                -1L, mime, state.messageId)
+                        }
                         if (localId != null && state.messageId > 0L && marked.compareAndSet(false, true)) {
                             MediaOutbox.rememberWorkerId(localId, state.messageId)
                         }
@@ -119,6 +126,7 @@ object MediaSendBridge {
             } catch (t: Throwable) {
                 /* a send that could not even start must say so, and must not take the chat with it */
                 Trace.mark("media.send.failed")
+                MediaDiag.step("send", "failed", t.javaClass.simpleName)
                 Handler(Looper.getMainLooper()).post {
                     Toast.makeText(app, reasonText(app, null), Toast.LENGTH_LONG).show()
                 }

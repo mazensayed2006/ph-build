@@ -31,6 +31,8 @@ import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.devicehealth.app.attach.MediaDiag;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -693,6 +695,7 @@ public class MediaPickerActivity extends Activity {
             if (found != null) chosen.add(found);
         }
 
+        MediaDiag.step("pick", "ok", "n=" + chosen.size);
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -710,7 +713,10 @@ public class MediaPickerActivity extends Activity {
                         o.put("dur", it.dur);
                         out.put(o);
                     }
-                } catch (Throwable t) { }
+                } catch (Throwable t) {
+                    MediaDiag.step("pick", "failed", t.getClass().getSimpleName());
+                }
+                MediaDiag.step("pick", "ok", "copied=" + out.length());
 
                 final Intent r = new Intent();
                 r.putExtra("picked", out.toString());
@@ -732,7 +738,10 @@ public class MediaPickerActivity extends Activity {
     private String copy(Item it) {
         try {
             java.io.InputStream in = getContentResolver().openInputStream(it.uri);
-            if (in == null) return null;
+            if (in == null) {
+                MediaDiag.step("pick.copy", "failed", "no-stream", it.size, it.mime == null ? "" : it.mime);
+                return null;
+            }
             String ext = ".bin";
             if (it.mime != null && it.mime.contains("video")) ext = ".mp4";
             else if (it.mime != null && it.mime.contains("png")) ext = ".png";
@@ -745,8 +754,12 @@ public class MediaPickerActivity extends Activity {
             while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
             try { in.close(); } catch (Exception e) {}
             try { fo.close(); } catch (Exception e) {}
+            MediaDiag.step("pick.copy", "ok", "", f.length(), it.mime == null ? "" : it.mime);
             return f.getAbsolutePath();
-        } catch (Throwable t) { return null; }
+        } catch (Throwable t) {
+            MediaDiag.step("pick.copy", "failed", t.getClass().getSimpleName(), it.size, it.mime == null ? "" : it.mime);
+            return null;
+        }
     }
 
     @Override

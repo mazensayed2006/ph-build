@@ -36,6 +36,8 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
     ): String {
         Trace.mark("media.upload")
         val bytes = seal.bytes
+        MediaDiag.step("upload.start", "ok",
+            if (bytes.size > CHUNKED_ABOVE) "chunked" else "single", bytes.size.toLong(), mime)
         if (bytes.isEmpty()) throw AttachmentException(AttachmentException.Reason.EMPTY)
         if (isCancelled()) throw AttachmentException(AttachmentException.Reason.CANCELLED)
 
@@ -60,10 +62,12 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
             }
         } catch (e: Throwable) {
             Trace.mark("media.upload.failed")
+            MediaDiag.step("upload", "failed", why(e), bytes.size.toLong(), mime)
             throw reasonOf(e)
         }
         onProgress(bytes.size.toLong(), bytes.size.toLong())
         Trace.mark("media.upload.done")
+        MediaDiag.step("upload", "ok", "", bytes.size.toLong(), mime)
         return ref.key
     }
 
@@ -81,11 +85,13 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
             runBlocking { api.download(key, null) }
         } catch (e: Throwable) {
             Trace.mark("media.download.failed")
+            MediaDiag.step("download", "failed", why(e), -1L, mime ?: "")
             throw reasonOf(e)
         }
 
         onProgress(media.data.size.toLong(), media.data.size.toLong())
         Trace.mark("media.download.done")
+        MediaDiag.step("download", "ok", "", media.data.size.toLong(), mime ?: "")
 
         /* the metadata a stored file carries in its own first bytes: the page writes the envelope
            into the file, so nothing beside it is needed to open it */
@@ -154,7 +160,7 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
         // main-thread-ok: AttachmentUploader.run() calls sendPending on its single-thread io executor
         Trace.mark("media.sink.pending")
         return try {
-            runBlocking {
+            val id = runBlocking {
                 api.send(
                     SendRequest(
                         kind = MessageKind.of(kind),
@@ -168,8 +174,11 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
                     )
                 ).message.id
             }
+            MediaDiag.step("row", "ok", "pending", mediaSize ?: -1L, mediaType ?: "", id)
+            id
         } catch (t: Throwable) {
             noteRefused(kind, t)
+            MediaDiag.step("row", "failed", why(t), mediaSize ?: -1L, mediaType ?: "")
             throw t
         }
     }
@@ -186,19 +195,27 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
     ): Long {
         // main-thread-ok: AttachmentUploader.run() calls sendWithMedia on its single-thread io executor
         Trace.mark("media.sink.with-media")
-        return runBlocking {
-            api.send(
-                SendRequest(
-                    kind = MessageKind.of(kind),
-                    body = body,
-                    clientId = clientId,
-                    replyTo = replyTo,
-                    mediaKey = mediaKey,
-                    mediaType = mediaType,
-                    mediaSize = mediaSize,
-                    durationMs = durationMs
-                )
-            ).message.id
+        return try {
+            val id = runBlocking {
+                api.send(
+                    SendRequest(
+                        kind = MessageKind.of(kind),
+                        body = body,
+                        clientId = clientId,
+                        replyTo = replyTo,
+                        mediaKey = mediaKey,
+                        mediaType = mediaType,
+                        mediaSize = mediaSize,
+                        durationMs = durationMs
+                    )
+                ).message.id
+            }
+            MediaDiag.step("row", "ok", "with-media", mediaSize ?: -1L, mediaType ?: "", id)
+            id
+        } catch (t: Throwable) {
+            noteRefused(kind, t)
+            MediaDiag.step("row", "failed", why(t), mediaSize ?: -1L, mediaType ?: "")
+            throw t
         }
     }
 
@@ -215,10 +232,22 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
             runBlocking {
                 api.attach(messageId, mediaKey, mediaType ?: "", mediaSize ?: 0L)
             }
+            MediaDiag.step("attach", "ok", "", mediaSize ?: -1L, mediaType ?: "", messageId)
             true
         } catch (e: Throwable) {
             Trace.mark("media.sink.attach.failed")
+            MediaDiag.step("attach", "failed", why(e), mediaSize ?: -1L, mediaType ?: "", messageId)
             false
         }
     }
+}
+
+/** OURS: the reason as one word the report can group on - never a sentence, never a body. */
+private fun why(t: Throwable): String {
+    val e = t as? AttachmentException
+    if (e != null) return e.reason.name.lowercase()
+    val http = t as? WorkerException.Http
+    if (http != null) return "http-" + http.status + (if (http.code.isEmpty()) "" else ":" + http.code)
+    if (t is WorkerException.Unauthorized) return "unauthorized"
+    return "throwable:" + t.javaClass.simpleName
 }

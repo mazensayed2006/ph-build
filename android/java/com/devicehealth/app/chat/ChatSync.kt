@@ -3,6 +3,7 @@ package com.devicehealth.app.chat
 import android.content.Context
 import com.devicehealth.app.Trace
 import com.devicehealth.app.attach.ApiAttachmentTransport
+import com.devicehealth.app.attach.MediaDiag
 import com.devicehealth.app.attach.MediaPipeline
 import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.CancellationException
@@ -60,11 +61,13 @@ object ChatSync {
             /* once per process: a screen with no account asked this on every pass, and the ring
                filled with the same line instead of the failures worth reading */
             if (noAccountNoted.compareAndSet(false, true)) Trace.mark("sync.no-account")
+            MediaDiag.step("sync", "skipped", "no-account")
             return null
         }
         val self = SignalDatabase.recipients.getByE164(e164).orElse(null)
         if (self == null) {
             Trace.mark("sync.no-self-row")
+            MediaDiag.step("sync", "skipped", "no-self-row")
             return null
         }
         val api = HttpWorkerApi.forApp(app)
@@ -142,6 +145,7 @@ object ChatSync {
             throw c
         } catch (t: Throwable) {
             Trace.mark("sync.now.error")
+            MediaDiag.step("sync", "failed", "now:" + t.javaClass.simpleName)
             Log.w(TAG, "a background sync pass did not finish", t)
             null
         }
@@ -173,11 +177,14 @@ object ChatSync {
                 if (report != null) {
                     changesAt = report.changesAt
                     Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied)
+                    MediaDiag.step("sync", "ok",
+                        "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " marks=" + report.applied)
                 }
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
                 Trace.mark("sync.error")
+                MediaDiag.step("sync", "failed", t.javaClass.simpleName)
                 Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
             }
             /* a pass that found no account (or no conversation) is not going to find one five seconds

@@ -126,6 +126,7 @@ object MediaPipeline {
     fun prepare(context: Context) {
         val app = context.applicationContext
         this.app = app
+        MediaDiag.install(app)
         val work = Runnable {
             try {
                 com.devicehealth.app.Trace.mark("media.prepare")
@@ -141,29 +142,36 @@ object MediaPipeline {
                         // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                         kotlinx.coroutines.runBlocking { api.publishKey(mine) }
                         com.devicehealth.app.Trace.mark("media.prepare.published")
+                        MediaDiag.step("key.publish", "ok")
                     } catch (t: Throwable) {
                         /* best effort: the other phone needs this half, but this phone's own cipher only
                            needs theirs - a refused publish must not cost this session its key */
                         com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
+                        MediaDiag.step("key.publish", "failed", t.javaClass.simpleName)
                     }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
+                    MediaDiag.step("key.publish", "skipped", "no-own-key")
                 }
 
                 // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")
+                    MediaDiag.step("key.peer", "failed", "no-peer")
                 } else {
                     val cipher = com.devicehealth.app.MediaCipher.forPeer(app, pub)
                     if (cipher == null) {
                         com.devicehealth.app.Trace.mark("media.prepare.failed")
+                        MediaDiag.step("key.derive", "failed", "derive-failed")
                     } else {
                         installCipher { cipher }
+                        MediaDiag.step("key.derive", "ok", "conversation")
                     }
                 }
             } catch (t: Throwable) {
                 com.devicehealth.app.Trace.mark("media.prepare.failed")
+                MediaDiag.step("key.prepare", "failed", t.javaClass.simpleName)
             }
         }
         Thread(work, "media-key").start()
@@ -172,6 +180,7 @@ object MediaPipeline {
     /** The incoming half: one message's media, downloaded, opened, and written as their attachment row. */
     fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia {
         app = context.applicationContext
+        MediaDiag.install(context)
         return WorkerMedia(context.applicationContext, transport, ::cipher)
     }
 
@@ -185,6 +194,7 @@ object MediaPipeline {
 
     fun outgoing(context: Context): AttachmentUploader {
         app = context.applicationContext
+        MediaDiag.install(context)
         uploader?.let { return it }
         synchronized(this) {
             uploader?.let { return it }

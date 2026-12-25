@@ -215,6 +215,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     try { com.devicehealth.app.attach.MediaPipeline.prepare(this) } catch (t: Throwable) {
       Log.w(TAG, "the media key was not prepared", t)
     }
+    /* OURS: the other phone's picture. It is on the account as a media key (`/api/me` -> peer.avatar)
+       and nothing ever fetched it, so the header drew a letter on a phone whose account had one.
+       Off the main thread, once per open, and skipped when the key has not changed. */
+    try { com.devicehealth.app.PeerAvatar.refresh(this) } catch (t: Throwable) {
+      Log.w(TAG, "the other phone's picture was not fetched", t)
+    }
     var themed = true
     try {
       /* their activities set their theme before the window is built, and the ported layouts expect

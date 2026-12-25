@@ -170,6 +170,16 @@ final class NativeDashSections {
                             public void onClick(View v) { enterCode(); }
                         }, 0), gap(10));
             }
+            /* the same row, on this account too: its own pairing state, and the control that
+               changes it - the other side's key, taken with that account's password once. Neither
+               reads anything of the owner's: `/api/me`, `/api/keys` and the peer's own escrow blob
+               are the session's own answers. */
+            addLinkStateRow();
+            column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { peerKeyForm(); }
+                    }, R.string.native_dash_peer_key_info), gap(10));
+
             /* HER OWN ACCOUNT - her side of the app, her values.
              *
              * The name is her account's own (`POST /api/me`, the session is the authority), and it is
@@ -289,17 +299,11 @@ final class NativeDashSections {
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
 
-        /* OURS: what a file's send depends on, in one row he can open.
-           Every picture and voice note is sealed with the conversation key, and that key needs the
-           other phone's public half; the app has been answering "no key" for two different reasons
-           with one sentence. This row asks the same two calls the send path asks before it refuses
-           (`LinkState.fetch`) and says which one is true, in words - no codes, no stack traces. */
-        linkValue = value();
-        column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
-                linkValue, new View.OnClickListener() {
-                    public void onClick(View v) { linkStateDialog(host, linkValue); }
-                }, 0), gap(10));
-        linkState(host, linkValue);
+        /* OURS: what a file's send depends on, in one row anyone can open. It is the account's own
+           pairing state, read from the account's own two routes (`/api/me`, `/api/keys`) - no owner
+           data in it - so both accounts get it: the other side is the one that needs to see why
+           nothing opens, and the row sits above the password row that fixes it. */
+        addLinkStateRow();
 
         /* OURS: the other side's key, taken with their password once.
            The escrow belongs to the account that owns the key, so this phone opens it with that
@@ -1194,6 +1198,17 @@ final class NativeDashSections {
 
     /* The row's own value: the state as one short sentence. Asked on a thread of its own, because
        both calls are HTTP and the account screen draws on the main thread. */
+    /* OURS: the row itself, one implementation for both accounts - the owner's screen and the other
+       side's draw the same line, open the same dialog and write the same report row. */
+    private void addLinkStateRow() {
+        linkValue = value();
+        column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
+                linkValue, new View.OnClickListener() {
+                    public void onClick(View v) { linkStateDialog(host, linkValue); }
+                }, 0), gap(10));
+        linkState(host, linkValue);
+    }
+
     static void linkState(final Activity host, final TextView value) {
         if (host == null || value == null) return;
         value.setText("\u2014");
@@ -1202,6 +1217,7 @@ final class NativeDashSections {
             public void run() {
                 final com.devicehealth.app.chat.LinkState.Report report =
                         com.devicehealth.app.chat.LinkState.fetch(activity);
+                com.devicehealth.app.chat.LinkState.report(activity, report.getState());
                 activity.runOnUiThread(new Runnable() {
                     public void run() {
                         if (activity.isFinishing()) return;
@@ -1221,6 +1237,7 @@ final class NativeDashSections {
             public void run() {
                 final com.devicehealth.app.chat.LinkState.Report report =
                         com.devicehealth.app.chat.LinkState.fetch(activity);
+                com.devicehealth.app.chat.LinkState.report(activity, report.getState());
                 activity.runOnUiThread(new Runnable() {
                     public void run() {
                         if (activity.isFinishing()) return;

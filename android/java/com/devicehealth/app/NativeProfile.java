@@ -208,6 +208,16 @@ final class NativeProfile {
        The bytes come back sealed and are opened with the key this phone kept (AvatarSeal): a
        picture whose key is not here answers null, which is the letter the screens already draw. */
     static Bitmap picture(Context ctx, String token, String key) {
+        byte[] plain = pictureBytes(ctx, token, key);
+        return plain == null ? null : BitmapFactory.decodeByteArray(plain, 0, plain.length);
+    }
+
+    /* OURS: the same fetch and the same open, as the bytes the avatar store takes.
+       The peer's picture is written to the recipient row the header draws, and that store is a file
+       (AvatarHelper), not a decoded bitmap - so the plain JPEG comes back from here and the screen
+       that wants a Bitmap decodes it itself. Everything else, including the diag rows, is unchanged:
+       one path, one set of reasons. */
+    static byte[] pictureBytes(Context ctx, String token, String key) {
         if (key == null || key.length() == 0) return null;
         HttpURLConnection c = null;
         try {
@@ -239,7 +249,7 @@ final class NativeProfile {
                 return null;
             }
             diag(ctx, "opened", plain.length);
-            return BitmapFactory.decodeByteArray(plain, 0, plain.length);
+            return plain;
         } catch (Throwable t) {
             diag(ctx, "fetch-failed", 0);
             return null;
