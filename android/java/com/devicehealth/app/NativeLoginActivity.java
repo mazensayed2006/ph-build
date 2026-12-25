@@ -457,10 +457,15 @@ public class NativeLoginActivity extends Activity {
                         return;
                     }
                     if (needsLink) {
-                        /* the honest sentence, and the only way to get a key that opens the old
-                           messages: the code from the other phone, typed on this screen */
-                        android.widget.Toast.makeText(NativeLoginActivity.this,
-                                R.string.native_login_needs_link, android.widget.Toast.LENGTH_LONG).show();
+                        /* OURS: the sentence points at the field, so the field is what opens. It used
+                           to say "type the code from the other phone on this screen" and then finish
+                           the screen, which left the person on the health page holding a code with
+                           nowhere to put it - the same dead end the worker's `provision` answer had,
+                           and that branch already does the right thing. The session is stored, so the
+                           screen stays where it is and the code is typed into it. */
+                        showCodeField();
+                        showFormError(getString(R.string.native_login_needs_link));
+                        return;
                     }
                     setResult(RESULT_OK);
                     finish();
