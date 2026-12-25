@@ -117,17 +117,9 @@ fun NotificationsSettingsScreen(
         )
       }
 
-      item {
-        Rows.RadioListRow(
-          text = stringResource(R.string.preferences_notifications__show),
-          labels = stringArrayResource(R.array.pref_notification_privacy_entries),
-          values = stringArrayResource(R.array.pref_notification_privacy_values),
-          selectedValue = messages.messagePrivacy,
-          enabled = messages.notificationsEnabled,
-          onSelected = { onEvent(NotificationsSettingsEvent.MessagePrivacySelected(it)) },
-          modifier = Modifier.testTag(NotificationsSettingsTestTags.ROW_PRIVACY)
-        )
-      }
+      /* OURS: no "Show" row here any more. The app is a device-health app in front of anyone who
+         picks the phone up, and the value this row set is pinned to "none" in SettingsValues, so a
+         row that changed nothing would only invite a tap that lies. */
 
       item {
         Rows.TextRow(
@@ -453,7 +445,7 @@ internal val notificationsSettingsPreviewState = NotificationsSettingsState(
     ledColor = "blue",
     inChatSoundsEnabled = true,
     repeatAlerts = 1,
-    messagePrivacy = "all",
+    messagePrivacy = "none",
     priority = 1,
     troubleshootNotifications = true,
     reactionNotificationEnabled = true,

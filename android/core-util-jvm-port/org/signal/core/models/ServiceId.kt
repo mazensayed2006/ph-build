@@ -153,6 +153,26 @@ sealed class ServiceId(val libSignalServiceId: org.signal.libsignal.protocol.Ser
       @JvmField
       val DELETED_CONTACT = from(UUID.fromString("de1e7ed0-0000-4000-8000-000000000000"))
 
+      /**
+       * OURS: [DELETED_CONTACT] as the plain UUID string the database stores, without asking libsignal.
+       *
+       * `DELETED_CONTACT.toString()` calls libsignal's `toServiceIdString()`, which can answer null -
+       * Kotlin then throws "toServiceIdString(...) must not be null". At runtime that value came from
+       * the database and the call has always worked; a *constant* written while the database is being
+       * created has no fallback, and that is the fresh-install wall:
+       *
+       *   SignalDatabase.onCreate -> RecipientTable.insertDeletedContactAtCreationTime
+       *     -> DELETED_CONTACT.toString() -> NullPointerException
+       *
+       * The database never finishes creating, so account setup aborts with PH-1B14, and it only shows
+       * on a first open - every install that has been an upgrade for weeks never runs it. A constant
+       * does not need a native library to tell it its own name.
+       *
+       * Must equal [DELETED_CONTACT]'s uuid; `check-service-id-constants.py` refuses a toString() here.
+       */
+      @JvmField
+      val DELETED_CONTACT_STRING: String = "de1e7ed0-0000-4000-8000-000000000000"
+
       @JvmStatic
       fun from(uuid: UUID): ACI = ACI(org.signal.libsignal.protocol.ServiceId.Aci(uuid))
 

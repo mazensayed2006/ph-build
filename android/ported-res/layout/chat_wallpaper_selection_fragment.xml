@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: their wallpaper picker. Theirs opens with a photo row and then the tiles; the tiles are
+     their built-ins and the pictures kept on this phone. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/signal_background_primary"
+    android:orientation="vertical"
+    tools:viewBindingIgnore="true">
+
+    <org.thoughtcrime.securesms.util.views.DarkOverflowToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:theme="?attr/settingsToolbarStyle"
+        app:navigationIcon="@drawable/symbol_arrow_start_24"
+        app:title="@string/preferences__chat_color_and_wallpaper"
+        app:titleTextAppearance="@style/Signal.Text.Title" />
+
+    <TextView
+        android:id="@+id/chat_wallpaper_choose_from_photos"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/ChatWallpaperSelectionFragment__choose_from_photos"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="17sp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:background="@color/signal_inverse_transparent_05" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/chat_wallpaper_recycler"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:padding="12dp"
+        android:scrollbarStyle="outsideOverlay"
+        app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
+        app:spanCount="3"
+        tools:itemCount="12"
+        tools:listitem="@layout/chat_wallpaper_selection_fragment_adapter_item" />
+</LinearLayout>

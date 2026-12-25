@@ -22,6 +22,14 @@
   <string name="native_login_err_session">Session expired</string>
   <string name="native_login_err_network">Could not connect</string>
   <string name="native_login_err_store">Could not save</string>
+  <string name="native_login_needs_link">This phone has no key of its own. Link it from the other phone: Account, Link a new device, then sign in here with that code.</string>
+
+  <!-- OURS: the eight characters the owner reads out. The sign-in screen is where a phone that was
+       removed from the account lands, so this is where the code has to be typed. -->
+  <string name="native_login_code">Code from the other phone</string>
+  <string name="native_login_code_hint">8 characters</string>
+  <string name="native_login_have_code">I have a code from the other phone</string>
+  <string name="native_login_code_needed">This phone was removed from the account. Type the 8-character code from the other phone.</string>
   <string name="native_health_dash">—</string>
   <string name="native_health_number">%1$d</string>
   <string name="native_health_percent">%1$d%%</string>
@@ -126,6 +134,7 @@
   <string name="native_profile_picture_failed">Could not change the picture</string>
   <string name="native_profile_picture_confirm">Use this picture?</string>
   <string name="native_profile_picture_use">Use</string>
+  <string name="native_profile_picture_no_key">The conversation key is not there yet, so a new picture could not be sealed for the other phone. Unify the two phones\' keys first, then try again.</string>
   <string name="native_profile_picture_uploading">Uploading the picture…</string>
   <string name="native_settings_title">Settings</string>
   <string name="native_settings_back">Back</string>
@@ -139,28 +148,24 @@
   <string name="native_settings_language_sub">Follows the system language</string>
   <string name="native_settings_dark">Dark</string>
   <string name="native_settings_light">Light</string>
-  <string name="native_settings_service">Monitoring service</string>
-  <string name="native_settings_service_sub">Messages arrive while the app is closed</string>
-  <string name="native_settings_pin">App lock</string>
-  <string name="native_settings_pin_sub">The PIN the chat asks for</string>
-  <string name="native_settings_pin_set">Set</string>
-  <string name="native_settings_pin_unset">Not set</string>
+  <string name="native_settings_service">Background service</string>
+  <string name="native_settings_service_sub">Keeps running while the app is closed</string>
   <string name="native_settings_running">Running</string>
   <string name="native_settings_needs_setup">Needs setup</string>
   <string name="native_settings_start_it">Start it</string>
-  <string name="native_settings_notif_off_msg">Notifications are off — messages will not arrive until you open the app</string>
+  <string name="native_settings_notif_off_msg">Notifications are off — device alerts will not arrive until you open the app</string>
   <string name="native_settings_notif_off_act">Open notification settings</string>
   <string name="native_settings_battery_msg">Notifications may be delayed due to battery optimizations</string>
   <string name="native_settings_battery_act">Open battery settings</string>
-  <string name="native_settings_service_fast">The background service is stopped — messages arrive only every ~9 minutes. Start it for instant delivery</string>
-  <string name="native_settings_service_slow">The background service is stopped — messages will be late until you start it</string>
+  <string name="native_settings_service_fast">The background service is stopped — device status updates arrive only every ~9 minutes. Start it for instant delivery</string>
+  <string name="native_settings_service_slow">The background service is stopped — device status updates will be late until you start it</string>
   <string name="native_settings_version">Version</string>
   <string name="native_settings_build">build</string>
   <string name="native_settings_db">Database</string>
   <string name="native_settings_db_sub">Synced with device</string>
   <string name="native_settings_db_val">Up to date</string>
   <string name="native_settings_about">About</string>
-  <string name="native_settings_about_toast">Phone Health %1$s — device health monitor</string>
+  <string name="native_settings_about_toast">Device care %1$s — device health monitor</string>
   <string name="native_settings_alerts_on">Device alerts turned on</string>
   <string name="native_settings_alerts_off">Device alerts turned off</string>
   <string name="native_settings_session">Session expired</string>
@@ -195,10 +200,12 @@
   <string name="native_dash_info_reprovision">A code typed on his phone, once. It stops working after an hour.</string>
   <string name="native_dash_info_revoke">Removes his phone from the account and closes the chat on it. Getting back in needs a new code.</string>
   <string name="native_dash_info_usage">How much of the limit is used. It updates by itself.</string>
-  <string name="native_dash_info_recovery">Restores the keys on a new phone without asking anyone.</string>
+  <string name="native_dash_info_recovery">Puts the account back on a new phone without asking anyone. The chat key is not in it.</string>
   <string name="native_dash_info_lock">A PIN that opens the app. His phone has its own lock.</string>
   <string name="native_dash_my_account">My account</string>
   <string name="native_dash_lock_row">Lock the app</string>
+  <string name="native_dash_freeze">Freeze updates</string>
+  <string name="native_dash_freeze_note">Her side stops moving: last seen stays at the moment it is switched on, and ticks stop at delivered. Your own screen stays live.</string>
   <string name="native_dash_lock_off">Not locked</string>
   <string name="native_dash_lock_pin">PIN</string>
   <string name="native_dash_lock_both">PIN + fingerprint</string>
@@ -248,7 +255,9 @@
   <string name="native_dash_revoke_title">Remove the device</string>
   <string name="native_dash_revoke_ask">The other phone stops reading on the server at once, and only a code from you brings it back. What it already holds stays on it.</string>
   <string name="native_dash_revoke_yes">Remove it</string>
-  <string name="native_dash_revoke_done">Removed. Give it a code when it comes back</string>
+  <string name="native_dash_revoke_done">Removed. When it comes back, invite it from «Invite someone» and give it that code</string>
+  <!-- the code has one receiver, and the sentence has to name it: the sheet says where it is typed -->
+  <string name="native_dash_reprovision_where">Type it on the other phone: on the sign-in screen, in «Code from the other phone». If that phone is already signed in, the same field is on its account screen, in «I have an invite code».</string>
   <string name="native_dash_recovery">Recovery</string>
   <string name="native_dash_recovery_row">My recovery code</string>
   <string name="native_dash_recovery_sub">24 words · print it and keep it off the phone</string>
@@ -286,6 +295,12 @@
   <string name="native_open_waiting">Opening…</string>
   <string name="native_open_slow">Still opening. Tap here to try again.</string>
   <string name="native_dash_recovery_wait">The other phone is making the code now. Open the app there and it will show up here.</string>
+  <string name="native_dash_recovery_no_identity">This phone has not set up its identity yet, so it cannot make a recovery code. Nothing was changed.</string>
+  <string name="native_dash_recovery_store_failed">The code could not be saved on this phone. Nothing was changed. Try again.</string>
+  <string name="native_dash_recovery_internal">Something went wrong on this phone. Nothing was changed; the diagnostics screen has the detail.</string>
+  <string name="native_dash_recovery_code_changed">This code changed when the two phones were linked. This is the new one - the one written down before it no longer restores anything.</string>
+  <string name="native_dash_recovery_not_backed_up">These words are on this phone only. They are not backed up to the server yet.</string>
+  <string name="native_dash_recovery_backed_up">These words are on this phone and backed up to the server.</string>
   <string name="native_dash_recovery_offline">Could not reach the server just now. Open this screen again to retry.</string>
   <string name="native_dash_recovery_copy">Copy the words</string>
   <string name="native_dash_recovery_copied">Copied</string>
@@ -307,10 +322,87 @@
 
   <!-- the restore half of the recovery code: a new phone puts the same 24 words back -->
   <string name="native_dash_restore_row">Restore on a new phone</string>
-  <string name="native_dash_info_restore">Brings the chat keys back on a new phone with the recovery code.</string>
+  <string name="native_dash_info_restore">Puts the account back on a new phone with the recovery code. The chat key comes with the password you sign in with, not with these words.</string>
   <string name="native_dash_restore_title">Recovery code</string>
   <string name="native_dash_restore_label">The 24 words</string>
   <string name="native_dash_restore_empty">Enter the code first</string>
   <string name="native_dash_restore_ok">Keys restored. Close the app and open it again.</string>
   <string name="native_dash_restore_failed">The code is wrong, or there is no copy on the server.</string>
+
+  <!-- OURS: the link-state row on the account screen. Plain sentences only: the state a file's
+       send depends on, one line of why, and when it was read. No codes, no stack traces. -->
+  <string name="native_dash_link_state_row">Link state</string>
+  <string name="native_dash_link_present">The key is here and everything works</string>
+  <string name="native_dash_link_present_why">Photos, videos and voice notes go through, and so do typed messages.</string>
+  <string name="native_dash_link_paired_no_key">Linked, but the other phone key has not arrived yet</string>
+  <string name="native_dash_link_paired_no_key_why">The two accounts are linked. The other phone has to open the app once so it publishes its key; after that files go by themselves, without you doing anything.</string>
+  <string name="native_dash_link_unpaired">Not linked to another phone yet</string>
+  <string name="native_dash_link_unpaired_why">This account has no other phone to send to. The invite row above makes the link.</string>
+  <string name="native_dash_link_unauthorized">Signed out: the session ended</string>
+  <string name="native_dash_link_unauthorized_why">Sign in again on this phone, then check this row once more.</string>
+  <string name="native_dash_link_unknown">Could not check right now</string>
+  <string name="native_dash_link_unknown_why">The server did not answer. Check the connection and open this row again.</string>
+  <string name="native_dash_link_checked">Last checked: %1$s</string>
+  <string name="native_dash_link_close">Close</string>
+  <string name="native_dash_link_short_present">Working</string>
+  <string name="native_dash_link_short_waiting">Waiting</string>
+  <string name="native_dash_link_short_unpaired">Not linked</string>
+  <string name="native_dash_link_short_signed_out">Signed out</string>
+  <string name="native_dash_link_short_unknown">Unknown</string>
+
+  <!-- OURS: taking the other side's key with their password, once. -->
+  <string name="native_dash_peer_key_row">The other phone key</string>
+  <string name="native_dash_peer_key_info">The key the other phone seals with. It comes to this phone sealed to this phone\'s key, and both phones end up on the same one.</string>
+  <string name="native_dash_peer_key_title">The other phone key</string>
+  <string name="native_dash_peer_key_password">No password needed</string>
+  <string name="native_dash_peer_key_empty">Type the password</string>
+  <string name="native_dash_peer_key_failed">That key did not open, or the other phone has left none</string>
+  <string name="native_dash_peer_key_done">This phone now uses the same key</string>
+  <string name="native_dash_peer_key_mismatch_title">The two phones hold different keys</string>
+  <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Tap once and the other phone\'s key comes over sealed to this phone; nothing is typed and no password crosses either phone.</string>
+  <string name="native_dash_peer_key_use">Use its key</string>
+  <string name="native_dash_peer_key_leave">Leave it</string>
+  <string name="native_dash_peer_key_kept">The current key stays, so the messages and pictures sealed to the other key will not open on this phone.</string>
+  <string name="native_dash_peer_key_no_blob">The other phone has not uploaded its key yet. It needs to open the app on a build that syncs the key, then try again.</string>
+  <string name="native_dash_peer_key_network">The request did not reach the server. Try again.</string>
+  <string name="native_dash_peer_key_body">The other phone\'s key comes over sealed to this phone\'s key. One tap, and everything that side sealed opens here.</string>
+  <string name="native_dash_key_no_identity">This phone has no key of its own yet, so there is nothing to upload or to compare</string>
+  <string name="native_dash_key_no_code">The 24-word code is not on this phone yet</string>
+  <string name="native_dash_key_no_account">The account is not set up on this phone yet</string>
+  <string name="native_dash_key_verify_failed">The key was uploaded but did not read back with this code. Nothing was changed</string>
+  <string name="native_dash_key_no_box">The other phone has not left its key yet. Open the app on that phone once, then try again</string>
+  <string name="native_dash_key_wrong_key">The key left for this phone does not open with this phone\'s key</string>
+  <!-- the other half of «The other phone key»: the key has to be left on the worker before any
+       other phone can take it, and this row is where that happens from -->
+  <string name="native_dash_own_key_row">This phone\'s key</string>
+  <string name="native_dash_own_key_info">The key this phone seals messages, pictures and voice notes with. It is carried by the 24-word recovery code, so a new phone gets it back from the code.</string>
+  <string name="native_dash_own_key_present">Uploaded</string>
+  <string name="native_dash_own_key_none">Not uploaded yet</string>
+  <string name="native_dash_own_key_title">Your key for the other phone</string>
+  <string name="native_dash_own_key_body">Your key is sealed under your 24-word recovery code and left on the server. One tap: it is sealed, uploaded, and read back to prove it opens.</string>
+  <string name="native_dash_own_key_use">Upload my key</string>
+  <string name="native_dash_own_key_password">No password needed</string>
+  <string name="native_dash_own_key_failed">The key was not uploaded. Try again.</string>
+  <!-- OURS: the two new paths. A forgotten password is replaced with the recovery code, never by
+       email, and a phone that is signed in can end every other device's session. Nothing here names
+       what the app really is: these are account words, and they are all a screen shows. -->
+  <string name="native_forgot_link">Forgot password?</string>
+  <string name="native_forgot_title">Reset password</string>
+  <string name="native_forgot_note">Enter your recovery code and a new password.</string>
+  <string name="native_forgot_code">Recovery code</string>
+  <string name="native_forgot_code_hint">24 words, separated by spaces</string>
+  <string name="native_forgot_no_fallback">Without the password and the code, the account cannot be recovered.</string>
+  <string name="native_forgot_action">Reset password</string>
+  <string name="native_forgot_err_code_empty">Enter your recovery code</string>
+  <string name="native_forgot_err_code">That is not a 24-word code</string>
+  <string name="native_forgot_err_mismatch">That code does not match this account</string>
+  <string name="native_forgot_err_too_many">Too many attempts. Try again later.</string>
+  <string name="native_dash_sign_out_others">Sign out other devices</string>
+  <string name="native_dash_sign_out_others_ask">Other devices will need to sign in again. This phone stays signed in.</string>
+  <string name="native_dash_sign_out_others_yes">Sign them out</string>
+  <string name="native_dash_sign_out_others_done">Other devices signed out</string>
+  <string name="native_dash_sign_out_others_none">No other device was signed in</string>
+  <string name="native_dash_sign_out_others_failed">Could not sign them out</string>
+  <string name="native_forgot_done_restore">To bring your data back, use Restore on a new phone.</string>
+  <string name="native_forgot_done_continue">Continue</string>
 </resources>

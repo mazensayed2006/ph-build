@@ -95,7 +95,7 @@ object FcmFetchManager {
 
     /* it reads as the app it is installed as: a device check finished, nothing about a message */
     val mayHaveMessagesNotification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_ALERTS)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(R.string.FcmFetchManager__device_care))
       .setContentText(context.getString(R.string.FcmFetchManager__battery_check_complete))
       .setCategory(NotificationCompat.CATEGORY_STATUS)
