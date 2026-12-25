@@ -64,6 +64,7 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g
         run: |
           set -uo pipefail
+          set +e
           cd android
           gradle :app:testDebugUnitTest --tests "${{ inputs.filter }}" --no-daemon --console=plain \
             -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' > /tmp/t.log 2>&1
