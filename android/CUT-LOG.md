@@ -556,3 +556,39 @@ Kept because something still names them: `InAppPaymentsRepository` (17 files), `
 `DonationsConfigurationExtensions` (the gift repository and the donor config read it),
 `NetworkFailure`, `BadgeImage`, the permit stack and `GooglePayRepository`/`GooglePayComponent`
 (both named from `AppDependencies` and the conversation).
+
+## Parked: the donation engine, behind the crypto rebuild
+
+`489fcda2` takes the donation leaves nothing names. The rest of the engine - `InAppPaymentsRepository`
+(17 files name it), `DonationError`/`DonationErrorNotifications`, `DonationErrorParams`,
+`DonationsConfigurationExtensions`, the permit stack, `GooglePayRepository`/`GooglePayComponent`,
+`InAppPaymentTable`, `InAppPaymentSubscriberRecord`, `InAppPaymentValues`, `donations-res`,
+`RefreshDonationSubscriptionStatusJob` - stays where it is, on purpose.
+
+The chain runs through `AppDependencies` + `ApplicationDependencyProvider`, `AppSettingsRoute.DonationsRoute`,
+`ConversationFragment.onDonateClicked`, `ConversationSettingsFragment` `OpenDonate`, `EditProfileViewModel`,
+`InternalSettingsRepository` and `RemoteBackupsSettingsViewModel`. The last link is the
+`SUBSCRIPTION_STATUS` branch in `SyncMessageProcessor`: the job cannot go without that branch moving, and
+the message path is being rewritten by the crypto rebuild. Cutting the engine now would leave the message
+processor enqueueing a job that no longer exists, which is a crash on his phone, not a smaller app.
+Reopen this after the crypto work is clear of `SyncMessageProcessor`.
+
+## Group screens: the four nothing names (4 files)
+
+Same test as the donation leaves: declared names extracted, every .kt/.java/.xml searched.
+
+- `groups-port/org/thoughtcrime/securesms/groups/ui/GroupLimitDialog.java`
+- `bubble-port/.../groups/ui/invitesandrequests/invite/EnableInviteLinkError.java`
+- `bubble-port/.../groups/ui/invitesandrequests/requesting/RequestingMembersFragment.java`
+- `bubble-port/.../groups/ui/migration/GroupsV1MigrationSuggestionsDialog.java`
+
+The rest of the group screens stay for now because kept code opens them: `ChooseNewAdminActivity`
+(from `LeaveGroupDialog`), `LeaveGroupDialog` and `GroupDescriptionDialog` (from the chat settings),
+`GroupJoinBottomSheetDialogFragment` and `GroupJoinUpdateRequiredBottomSheetDialogFragment` (from
+`CommunicationActions`), `RemoveFromGroupDialog` and `GroupErrors` (from the recipient bottom sheet).
+
+The sixteen group jobs are not removable as a group. Measured: only `AvatarGroupsV1DownloadJob` has no
+reference outside `jobs-port`; the other fifteen are enqueued from `GroupManagerV2`, `GroupTable`,
+`RecipientTable`, `ThreadTable`, `MessageSender`, `ScheduledMessageManager`, `GroupsV2StateProcessor`,
+`DataMessageProcessor` and `ApplicationDependencyProvider` - the group model and the message path this
+cut deliberately keeps.
