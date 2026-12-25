@@ -255,6 +255,34 @@ class PeerPublicTest {
   }
 
   /**
+   * The 89-character value, repaired by asking the private half which point is right.
+   *
+   * 89 characters is one more than any base64 length allows, and both ends look like the real thing,
+   * so the text cannot say which character is the extra one. The private key can: only the deletion
+   * that leaves a point with this phone's X coordinate is the value. Here the extra character is
+   * inserted at the front, in the middle and at the end - all three are found, and no other position
+   * matches.
+   */
+  @Test
+  fun aValueWithOneCharacterTooManyIsRepairedFromThePrivateHalf() {
+    val clean = b64(uncompressed())
+    val x = java.util.Base64.getDecoder().decode(clean).copyOfRange(1, 33)
+
+    for (at in listOf(0, 1, 40, 86, 88)) {
+      val broken = clean.substring(0, at) + "B" + clean.substring(at)
+      assertEquals("one character too many at $at", 89, broken.length)
+      assertEquals("repaired at $at", clean, PeerPublic.repairByX(broken, x))
+    }
+
+    /* and a value that is not this phone's point is not "repaired" into one: with a different X
+       there is nothing to match, so the caller keeps its own failure */
+    val otherX = x.copyOf()
+    otherX[0] = (otherX[0] + 1).toByte()
+    assertEquals("another key's X matches nothing", "",
+      PeerPublic.repairByX(clean.substring(0, 40) + "B" + clean.substring(40), otherX))
+  }
+
+  /**
    * Junk in the MIDDLE is not repaired, on purpose.
    *
    * The tolerance is for a point with something appended - the `pub:89c` and `pub:91c` rows. A decoder

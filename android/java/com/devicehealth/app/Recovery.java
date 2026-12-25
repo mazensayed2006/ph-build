@@ -266,9 +266,60 @@ final class Recovery {
         if (colon < 0) return "";
         int q1 = json.indexOf('"', colon + 1);
         if (q1 < 0) return "";
-        int q2 = json.indexOf('"', q1 + 1);
-        if (q2 < 0) return "";
-        return json.substring(q1 + 1, q2);
+        /* the closing quote is the first one that is not ESCAPED. Android's org.json writes a
+           forward slash as `\/`, so a base64 value with a `/` in it comes back with a backslash in
+           front of every one of them - and a scanner that stops at the first quote and does not
+           unescape hands the caller a value that is longer than it should be. */
+        int i = q1 + 1;
+        while (i < json.length() && json.charAt(i) != '"') {
+            i += json.charAt(i) == '\\' ? 2 : 1;
+        }
+        if (i >= json.length()) return "";
+        return unescape(json.substring(q1 + 1, i));
+    }
+
+    /**
+     * OURS: the escapes a JSON string can carry, undone.
+     *
+     * The blob is written by `JSONObject.toString()`, and Android's implementation escapes `/` as
+     * `\/`. Nothing else in this app writes JSON by hand, so those are the escapes that appear - but
+     * the identity's public half is base64, where `/` is an ordinary character, and every one of them
+     * was coming back with an extra backslash: 88 characters became 89 or 90 depending on how many
+     * slashes the point had, which is not a base64 length at all and made the publish refuse
+     * (`pub:89c/not-base64`, `pub:90c/not-base64`, 26 Dec).
+     */
+    private static String unescape(String s) {
+        if (s.indexOf('\\') < 0) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) {
+                b.append(c);
+                continue;
+            }
+            char next = s.charAt(++i);
+            switch (next) {
+                case 'n': b.append('\n'); break;
+                case 'r': b.append('\r'); break;
+                case 't': b.append('\t'); break;
+                case 'b': b.append('\b'); break;
+                case 'f': b.append('\f'); break;
+                case 'u':
+                    if (i + 4 < s.length()) {
+                        try {
+                            b.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                            i += 4;
+                        } catch (NumberFormatException e) {
+                            b.append("\\u");
+                        }
+                    } else {
+                        b.append("\\u");
+                    }
+                    break;
+                default: b.append(next); break;
+            }
+        }
+        return b.toString();
     }
 
     /* ---------- a small helper the screens use ---------- */
