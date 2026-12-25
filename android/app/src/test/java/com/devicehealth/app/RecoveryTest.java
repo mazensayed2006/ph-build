@@ -18,7 +18,7 @@ import java.util.List;
  *   1. a box Node sealed for a known key opens here with the words Node put in it;
  *   2. a box this class seals opens with the same words when it is opened here;
  *   3. the wrong key opens nothing;
- *   4. 48 known bytes make the known 24 words (the page's `((hi << 8) | lo) % 2048`).
+ *   4. 32 known bytes make the known 24 BIP-39 words.
  */
 public class RecoveryTest {
 
@@ -50,10 +50,13 @@ public class RecoveryTest {
 
     @Test
     public void knownBytesMakeTheKnownWords() throws Exception {
-        byte[] bytes = new byte[48];
-        for (int i = 0; i < 48; i++) bytes[i] = (byte) ((i * 5) % 256);
-        assertEquals("absent draft lobster settle aisle eight market siren apple episode minor solar autumn extend mutual square believe field now such boost foot order talent",
-                Recovery.wordsOf(bytes, list()));
+        /* 32 bytes of zero entropy, which BIP-39 fixes: twenty-three "abandon" and "art". The generator
+           used to take 48 bytes and the page's `((hi << 8) | lo) % 2048`, which carries no checksum and
+           was refused by the recovery service (register #5); see RecoveryCodeContractTest. */
+        assertEquals("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon " +
+                        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon " +
+                        "abandon abandon abandon art",
+                Recovery.wordsOf(new byte[32], list()));
     }
 
     @Test

@@ -55,7 +55,7 @@ class RecoveryService(
    * lost Google account.
    */
   fun enroll(material: RecoveryMaterial, passkeyPrf: ByteArray, paperCode: String): List<RecoveryEnvelope> {
-    require(PaperCode.isValid(paperCode)) { "refusing to enrol a code that fails its checksum" }
+    require(PaperCode.isWellFormed(paperCode)) { "refusing to enrol a code that is not 24 words from the list" }
 
     val plaintext = material.serialize()
 
@@ -94,7 +94,7 @@ class RecoveryService(
    * 24 words it shows.
    */
   fun enrollPaper(material: RecoveryMaterial, paperCode: String): RecoveryEnvelope {
-    require(PaperCode.isValid(paperCode)) { "refusing to enrol a code that fails its checksum" }
+    require(PaperCode.isWellFormed(paperCode)) { "refusing to enrol a code that is not 24 words from the list" }
 
     val paperSalt = salt()
     val envelope = RecoveryEnvelope.seal(
