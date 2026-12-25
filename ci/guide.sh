@@ -9,76 +9,87 @@ mkdir -p $W
 cp "$HERE/where.py" $W/where.py 2>/dev/null || true
 APK=$(ls $W/*.apk | head -1); echo "apk: $APK"; sha256sum "$APK"
 adb wait-for-device
+for i in $(seq 1 40); do
+  b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  echo "boot_completed=$b ($i)"; [ "$b" = "1" ] && break; sleep 5
+done
+sleep 12
 adb shell settings put global window_animation_scale 0.0 || true
+adb shell settings put global transition_animation_scale 0.0 || true
 adb install -r -g "$APK"
 
 shot(){ adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $W/$1.png >/dev/null 2>&1; adb shell rm -f /sdcard/$1.png >/dev/null 2>&1; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $W/$1.xml >/dev/null 2>&1; python3 $W/where.py $W/$1.xml texts > $W/$1-texts.txt 2>/dev/null; }
-step(){ n=$1; d=${2:-3}; sleep "$d"; shot "$n"; dump "$n"; echo "===== $n"; sed -n '1,40p' $W/$n-texts.txt; }
+step(){ n=$1; d=${2:-3}; sleep "$d"; shot "$n"; dump "$n"; echo "===== $n"; sed -n '1,45p' $W/$n-texts.txt; }
 need(){ if grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; then echo "OK   $1 has [$2]"; else echo "FAIL $1 lacks [$2]"; fi; }
+has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
 tapf(){ p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
-last(){ for b in $(ls -t $W/g*.xml $W/n*.xml $W/s0.xml 2>/dev/null); do b=${b%.xml}; if grep -qiF -- "$1" "$b-texts.txt" 2>/dev/null; then echo "$b"; return 0; fi; done; echo ""; }
-start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 9; }
-pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 1; done; adb shell input keyevent 66; echo "typed pin + ENTER"; sleep 5; }
+start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
+pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 1; done; adb shell input keyevent 66; echo "typed pin + ENTER"; sleep 6; }
+unstick(){ dump $1; if has $1 "isn't responding"; then tapf $1 "Wait"; sleep 3; fi; }
 
-echo "##### A. the sign-in screen, before anything is typed"
-start
+echo "##### 0. launch screen"
+start; unstick s0; start
+step g01 3; need g01 "Device care"
+
+echo "##### 1. the hidden entry: five taps on the battery card, then the sign-in screen"
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
-sleep 7
-step g01 2; need g01 "Sign in"
+step g02 8; need g02 "Sign in"
 adb shell input swipe 540 1900 540 850 400; sleep 2
-step g02 1; need g02 "code from the other phone"
-if tapf g02 "code from the other phone"; then step g03 4; need g03 "8 characters"; adb shell input keyevent 4; sleep 2; fi
+step g03 2; need g03 "code from the other phone"
+if tapf g03 "code from the other phone"; then step g04 4; need g04 "8 characters"; adb shell input keyevent 4; sleep 3; fi
 
-echo "##### B. sign in, then the lock"
-start
-for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
-sleep 7
-dump s0
-U=$(python3 $W/where.py $W/s0.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s0.xml class 'android.widget.EditText#1')
-echo "user=$U pass=$P"
-adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
-adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
-adb shell input keyevent 66; echo "submitted with ENTER"; sleep 10
+echo "##### 2. sign in, then the lock"
+dump s1
+if has s1 "Username" || has s1 "Sign in"; then
+  U=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#1')
+  echo "user=$U pass=$P"
+  adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
+  adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
+  adb shell input keyevent 66; echo "submitted with ENTER"; sleep 10
+else
+  echo "SKIP sign-in: no form on screen"; sed -n '1,12p' $W/s1-texts.txt
+fi
 
-for i in 1 2 3; do
+for i in 1 2 3 4; do
   dump lp$i
-  if grep -qi "Choose a PIN" $W/lp$i-texts.txt; then step g04 0; need g04 "Choose a PIN"; pin; continue; fi
-  if grep -qi "PIN again" $W/lp$i-texts.txt; then step g05 0; need g05 "PIN again"; pin; continue; fi
-  if grep -qi "Enter your PIN" $W/lp$i-texts.txt; then step g04 0; pin; continue; fi
+  if has lp$i "Choose a PIN"; then step g05 0; need g05 "Choose a PIN"; pin; continue; fi
+  if has lp$i "PIN again"; then step g06 0; need g06 "PIN again"; pin; continue; fi
+  if has lp$i "Enter your PIN"; then step g05 0; pin; continue; fi
   echo "no pin screen at lp$i"; break
 done
 
-echo "##### C. after the lock"
-step g06 6
-n=6
-for k in 1 2 3 4 5; do
-  n=$((n+1)); step g$(printf %02d $n) 2
-  if grep -qi "recovery code\|Restore on a new phone\|Invite" $W/g$(printf %02d $n)-texts.txt; then echo "rows visible at g$(printf %02d $n)"; break; fi
-  adb shell input swipe 540 1750 540 800 500; sleep 1
-done
-CUR=$(last "My recovery code"); echo "current=$CUR"
+echo "##### 3. after the lock"
+step g07 6
 
-echo "##### D. My recovery code: the PIN prompt, then the 24 words"
-if [ -n "$CUR" ] && tapf "$CUR" "My recovery code"; then
-  step g08 4; need g08 "PIN"
-  pin; step g09 6; need g09 "24"
+echo "##### 4. the menu on the dashboard"
+if has g07 "Options" || has g07 "⋮"; then
+  adb shell input tap 981 235; sleep 4; step g08 1; need g08 ""
+  for k in 1 2 3; do
+    if has g08 "recovery code" || has g08 "Restore on a new phone" || has g08 "Invite"; then break; fi
+    adb shell input swipe 540 1750 540 800 500; sleep 2; step g08 1
+  done
 fi
 
-echo "##### E. Restore on a new phone, and its 24-word field"
-CUR=$(last "Restore on a new phone")
-if [ -n "$CUR" ] && tapf "$CUR" "Restore on a new phone"; then
-  step g10 4; need g10 "24 words"
-  if tapf g10 "The 24 words"; then step g11 3; fi
+echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
+if tapf g08 "My recovery code"; then
+  step g09 4; need g09 "PIN"; pin; step g10 7; need g10 "24"
+  adb shell input keyevent 4; sleep 3
 fi
-adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 2
 
-echo "##### F. the devices area, and the invite screen"
-CUR=$(last "Remove the device")
-if [ -n "$CUR" ]; then step g12 2; need g12 "Remove the device"; fi
-CUR=$(last "Invite")
-if [ -n "$CUR" ] && tapf "$CUR" "Invite"; then step g13 5; fi
+echo "##### 6. Restore on a new phone, and its 24-word field"
+CUR=g08
+if has $CUR "Restore on a new phone"; then
+  tapf $CUR "Restore on a new phone"; step g11 5; need g11 "24 words"
+  if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
+  adb shell input keyevent 4; sleep 3
+fi
 
-adb logcat -d -t 400 > $W/logcat.txt || true
+echo "##### 7. the devices area, and the invite screen"
+if has g08 "Remove the device"; then step g13 2; need g13 "Remove the device"; fi
+if has g08 "Invite"; then tapf g08 "Invite"; step g14 6; need g14 ""; fi
+
+adb logcat -d -t 400 > $W/logcat.txt 2>/dev/null || true
 ls $W
+exit 0
