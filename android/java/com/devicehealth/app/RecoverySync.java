@@ -198,6 +198,22 @@ final class RecoverySync {
             r = network(t) ? Result.network() : Result.internal(t);
         }
         Trace.mark(r.line());
+
+        /* OURS: the code changed under the person's feet, and the screen has to say so.
+
+           When the two phones link, the one that did not make the identity adopts the owner's code -
+           the code has to open the envelope that carries the key. A code written down before that
+           moment stops opening anything, so the phone remembers that it changed and the sheet shows
+           the new one with the sentence that it is new. Two codes on screen at once is the thing this
+           must never do. */
+        String before = RecoveryStore.words(app);
+        if (r.words != null && r.words.length() > 0 && before != null && before.length() > 0
+                && !before.equals(r.words)) {
+            app.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+                    .putBoolean("rec_code_changed", true).apply();
+            Trace.mark("rec.code-replaced");
+        }
+
         if (r.words != null && r.words.length() > 0) {
             r.backedUp = uploadPaper(app, r.words);
             /* OURS: and the identity, sealed to the other phone's key, so the other side can adopt it

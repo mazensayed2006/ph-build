@@ -2048,9 +2048,20 @@ final class NativeDashSections {
                                 printBtn.setEnabled(true);
                                 copyEnabled(d, true);
                             }
-                            status.setText(result.backedUp
-                                    ? R.string.native_dash_recovery_backed_up
-                                    : R.string.native_dash_recovery_not_backed_up);
+                            /* OURS: the code that was written down before the two phones linked is
+                               not the code any more. Said once, here, where the new one is shown - and
+                               only ever one code on the screen. */
+                            boolean changed = host.getSharedPreferences("ph", android.content.Context.MODE_PRIVATE)
+                                    .getBoolean("rec_code_changed", false);
+                            if (changed) {
+                                status.setText(R.string.native_dash_recovery_code_changed);
+                                host.getSharedPreferences("ph", android.content.Context.MODE_PRIVATE)
+                                        .edit().putBoolean("rec_code_changed", false).apply();
+                            } else {
+                                status.setText(result.backedUp
+                                        ? R.string.native_dash_recovery_backed_up
+                                        : R.string.native_dash_recovery_not_backed_up);
+                            }
                             status.setVisibility(View.VISIBLE);
                         } else {
                             holder.removeAllViews();
