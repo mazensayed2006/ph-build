@@ -150,6 +150,10 @@
   <string name="native_settings_light">Light</string>
   <string name="native_settings_service">Background service</string>
   <string name="native_settings_service_sub">Keeps running while the app is closed</string>
+  <string name="native_settings_pin">App lock</string>
+  <string name="native_settings_pin_sub">Set or change the PIN</string>
+  <string name="native_settings_pin_set">Set</string>
+  <string name="native_settings_pin_unset">Not set</string>
   <string name="native_settings_running">Running</string>
   <string name="native_settings_needs_setup">Needs setup</string>
   <string name="native_settings_start_it">Start it</string>
