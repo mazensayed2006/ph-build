@@ -46,6 +46,16 @@ final class NativeAvatars {
     static void remember(Context context, byte[] jpeg) {
         if (context == null || jpeg == null || jpeg.length == 0) return;
         final Context app = context.getApplicationContext();
+
+        /* OURS: the owner's own row first, and unconditionally.
+
+           The account screen used to read only the worker's sealed copy of the picture, so a crop
+           that was saved on the phone still drew the letter there whenever that copy could not be
+           fetched or opened - while the chat header (which reads this store) had the picture all
+           along. Both screens read this store now, so this row is the one the owner sees on
+           himself; the peer's row below is what the header and the list draw. */
+        applySelf(app, jpeg);
+
         RecipientId peer = null;
         try {
             peer = ChatPeer.recipientId();
@@ -53,12 +63,26 @@ final class NativeAvatars {
             Log.w(TAG, "could not read the conversation's recipient", t);
         }
         if (peer == null) {
-            /* nothing is paired yet: the picture is on the account, and the header has no recipient
-               to draw it for until the conversation exists */
-            Log.w(TAG, "no conversation recipient yet: the picture stays on the account");
+            /* nothing is paired yet: the header has no recipient to draw it for until the
+               conversation exists, and the owner's own screens already have it from the line above */
+            Log.w(TAG, "no conversation recipient yet: the picture is on the account and on this phone");
             return;
         }
         apply(app, peer, jpeg);
+    }
+
+    /* The picture for the account's own row: `AvatarHelper.getAvatarBytes(self)` is what the account
+       screen reads back, and it is the same store the chat header reads for the peer. */
+    private static void applySelf(Context app, byte[] jpeg) {
+        try {
+            RecipientId self = Recipient.self().getId();
+            if (self == null || self.isUnknown()) return;
+            AvatarHelper.setAvatar(app, self, new ByteArrayInputStream(jpeg));
+            SignalDatabase.recipients().setProfileAvatar(self, LOCAL, true);
+            Recipient.live(self).refresh();
+        } catch (Throwable t) {
+            Log.w(TAG, "the picture did not reach the owner's own avatar row", t);
+        }
     }
 
     private static void apply(Context app, RecipientId id, byte[] jpeg) {

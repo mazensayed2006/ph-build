@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -17,6 +18,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
+
+import org.thoughtcrime.securesms.profiles.AvatarHelper;
+import org.thoughtcrime.securesms.recipients.Recipient;
 
 /* OURS: the owner dashboard, as a screen of its own.
 
@@ -229,28 +233,7 @@ public class NativeOwnerDashActivity extends Activity {
         final String letter = (name.length() == 0 ? user : name).trim();
         avLetter.setText(letter.length() == 0 ? "?" : letter.substring(0, 1).toUpperCase());
         final String key = r.json.optString("avatar", "");
-        if (key.length() == 0) {
-            avImage.setVisibility(View.GONE);
-            avLetter.setVisibility(View.VISIBLE);
-        } else {
-            new Thread(new Runnable() {
-                public void run() {
-                    final Bitmap bm = NativeProfile.picture(NativeOwnerDashActivity.this, token, key);
-                    runOnUiThread(new Runnable() {
-                        public void run() {
-                            if (bm == null) {
-                                avImage.setVisibility(View.GONE);
-                                avLetter.setVisibility(View.VISIBLE);
-                                return;
-                            }
-                            avImage.setImageBitmap(NativePicture.circle(bm, dp(88)));
-                            avImage.setVisibility(View.VISIBLE);
-                            avLetter.setVisibility(View.GONE);
-                        }
-                    });
-                }
-            }).start();
-        }
+        paintAvatar(key);
 
         column.removeAllViews();
         NativeDashSections.Colors colors = new NativeDashSections.Colors(
@@ -267,6 +250,65 @@ public class NativeOwnerDashActivity extends Activity {
         NativePicture.onResult(this, req, REQ_PICK, res, data, token, new Runnable() {
             public void run() { load(); }
         });
+    }
+
+    /* The disc on the account screen.
+
+       OURS: the phone's own copy first.
+
+       The editor writes the crop into this app's avatar store (NativeAvatars), which is where the
+       chat header reads it; this screen used to read only the worker's sealed copy, so a picture
+       that was saved on the phone still drew the letter here whenever that copy could not be
+       fetched or opened - and it drew it even while the header had the picture. One store, both
+       screens: the local bytes are the picture he just chose, and the worker's copy stays as the
+       fallback for an install that has none (a fresh install, or one that was restored). */
+    private void paintAvatar(final String key) {
+        /* off the main thread: the local read is a file, a decrypt and a decode, and the worker's
+           copy is a download - none of the three belongs in a frame */
+        new Thread(new Runnable() {
+            public void run() {
+                byte[] own = null;
+                try {
+                    own = AvatarHelper.getAvatarBytes(NativeOwnerDashActivity.this, Recipient.self().getId());
+                } catch (Throwable t) {
+                    own = null;
+                }
+                final Bitmap local = (own != null && own.length > 0)
+                        ? BitmapFactory.decodeByteArray(own, 0, own.length) : null;
+                if (local != null) {
+                    runOnUiThread(new Runnable() {
+                        public void run() { showAvatar(local); }
+                    });
+                    return;
+                }
+                if (key.length() == 0) {
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            avImage.setVisibility(View.GONE);
+                            avLetter.setVisibility(View.VISIBLE);
+                        }
+                    });
+                    return;
+                }
+                final Bitmap bm = NativeProfile.picture(NativeOwnerDashActivity.this, token, key);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (bm == null) {
+                            avImage.setVisibility(View.GONE);
+                            avLetter.setVisibility(View.VISIBLE);
+                            return;
+                        }
+                        showAvatar(bm);
+                    }
+                });
+            }
+        }, "avatar-paint").start();
+    }
+
+    private void showAvatar(Bitmap bm) {
+        avImage.setImageBitmap(NativePicture.circle(bm, dp(88)));
+        avImage.setVisibility(View.VISIBLE);
+        avLetter.setVisibility(View.GONE);
     }
 
     private void showError(String s) {
