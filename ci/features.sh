@@ -93,12 +93,33 @@ door() { # serial, prefix
     sh "$s" am force-stop com.devicehealth.app
     sleep 2
     sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-    if ! wait_for "$s" "$p-home" "Device care" 60; then echo "the health screen did not come up on $s (attempt $attempt)"; continue; fi
+    # THE DOOR IS ON THE HEALTH SCREEN, AND THE APP CAN RESUME PAST IT. A device left inside sits on
+    # an internal screen whose only text may be the account name ("CI Test One"), where the five taps
+    # land on nothing - so `no door` is a true observation of a wrong precondition. Walk back to the
+    # health screen first, then require it: the battery card has to be there before anything is tapped.
+    if ! wait_for "$s" "$p-home" "Device care" 15; then
+      for i in 1 2 3; do
+        adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+        dump "$s" "$p-home"
+        has "$p-home" "Device care" && break
+      done
+    fi
+    if ! wait_for "$s" "$p-home" "Device care" 60; then
+      echo "the health screen did not come up on $s (attempt $attempt); the screen reads: $(head -1 "$W/$p-home-texts.txt" 2>/dev/null | tr -s ' ')"
+      shot "$s" "$p-nothealth"
+      continue
+    fi
     clear_dialog "$s" "$p-home"
     dump "$s" "$p-home"
     pct=$(fx "$p-home" "Charging")
     if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct=$(fx "$p-home" "Overall status"); fi
-    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct="500 420"; fi
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then
+      # NO BLIND TAP. This fallback used to tap 500,420 into whatever was on screen, which is how a
+      # gate reports on a gesture it never really made. Say which screen this is instead.
+      echo "no battery card on $s, so this is not the health screen; the screen reads:"
+      head -14 "$W/$p-home-texts.txt" 2>/dev/null; shot "$s" "$p-nothealth"
+      continue
+    fi
     echo "battery card at $pct on $s"
     for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
     for i in $(seq 1 12); do
@@ -225,7 +246,7 @@ prep $A; prep $B
 # worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
 # decides who fixes it.
 link_reset() { # username, password, label
-  local tok code icode body ident detail
+  local tok code icode body ident detail state peer
   export U="$1" P="$2"
   # THE ROW IS IN THE BRIDGE WORKER'S DATABASE, NOT THE PREVIEW WORKER'S. The preview worker's
   # identity read joins a bridge_accounts table it has never had, so it answers 503 for every
@@ -253,9 +274,17 @@ link_reset() { # username, password, label
     fail "link-reset ($3): the bridge worker REFUSED the session /api/login just issued (reset HTTP $code ${body:-<empty body>}; identity HTTP $icode ${ident:-<empty body>}) - the two workers do not share the session, which is a different fix"
     return 1
   fi
+  # THE READ ANSWERS TWO SHAPES AND BOTH CAN BE GOOD. After a reset it is `409 identity_not_linked`;
+  # for an account that already holds a link it is `200 {"state":"active","revokedAt":null,...}`,
+  # which the gate used to report as an unknown answer. Print the shape on every classification so
+  # the next surprise is legible without another run.
+  state=$(printf '%s' "$ident" | jq -r '.state // .code // .error // empty' 2>/dev/null)
+  peer=$(printf '%s' "$ident" | jq -r '.peerState // empty' 2>/dev/null)
+  echo "identity ($3): state=${state:-<none>} peerState=${peer:-<none>}"
   case "$ident" in
-    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
+    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs (state=${state:-<none>})" ;;
     *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER the reset - the bridge worker did not clear it (reset answered HTTP $code ${body:-<empty body>})" ;;
+    *'"state":"active"'*) pass "link-reset ($3): the link is ACTIVE and ready (state=active, peerState=${peer:-<none>}) - an active link is what the gate needs to open a chat, not only a cleared one" ;;
     *)
       detail=$(printf '%s' "$ident" | jq -r '.detail // empty' 2>/dev/null)
       block "link-reset ($3): /v1/identity/session answered HTTP $icode and the gate does not know it: ${ident:-<empty body>}${detail:+ (detail: $detail)} (reset HTTP $code ${body:-<empty body>}; stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
