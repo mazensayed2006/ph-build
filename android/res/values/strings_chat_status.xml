@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_quote_photo">Photo</string>
+    <string name="chat_quote_video">Video</string>
+    <string name="chat_quote_voice">Voice message</string>
+    <string name="chat_quote_file">File</string>
+    <string name="chat_quote_location">Location</string>
+    <string name="chat_quote_contact">Contact</string>
+    <string name="chat_quote_poll">Poll</string>
+    <string name="chat_quote_deleted">Message deleted</string>
+    <string name="chat_quote_missing">Original message not found</string>
+    <!-- The sentence the old build wrote into the row itself, and still the one for a body that is
+         not an envelope this build can read at all. Its wording does not change: rows on the phone
+         carry it verbatim, and the repair pass finds them by it. -->
+    <string name="chat_body_locked">This message can\'t be opened on this phone</string>
+    <!-- OURS: waiting, not lost. The key is derived from this phone's identity and the other phone's
+         published key, and either half can arrive later, so this sentence is temporary. -->
+    <string name="chat_body_locked_key">Locked for now - its key has not arrived yet</string>
+    <!-- OURS: a key exists and does not open this body. Also temporary: a key that moves can open it. -->
+    <string name="chat_body_locked_wrong">Locked for now - the key on this phone does not open it</string>
+    <!-- OURS: the page's own envelopes. Their key lived in the page, so this build never opens them,
+         and saying so is better than a sentence that promises a retry that cannot come. -->
+    <string name="chat_body_locked_legacy">This message was sealed with the old version\'s key, which this app does not have</string>
+    <!-- OURS: the worker no longer holds the envelope (deleted or purged), so nothing can open it. -->
+    <string name="chat_body_locked_gone">This message can\'t be opened - the original is no longer on the server</string>
+    <string name="chat_send_failed">The message did not go. It is still in the chat, try again</string>
+    <!-- The send had no conversation key. It used to say "not linked yet", which was wrong: the two
+         phones can be paired and still have no key, because the key is a separate thing - each phone
+         publishes its identity public key and the other one seals to it. -->
+    <string name="chat_send_no_key">The other phone has not published its key yet, so nothing was sent. Open the chat on that phone once, then send again.</string>
+    <!-- OURS: the other phone has published no key yet, said when the chat opens instead of when
+         the first photo fails. -->
+    <string name="chat_peer_key_missing">The other phone has not set up yet, so photos, videos and voice notes cannot be sent until it opens the app</string>
+    <!-- OURS: this account is not paired at all, which is a different thing from a paired phone that
+         has not published its key yet. -->
+    <string name="chat_peer_unlinked">This account is not linked to another phone yet, so there is no key. Link the two phones in the account screen</string>
+</resources>

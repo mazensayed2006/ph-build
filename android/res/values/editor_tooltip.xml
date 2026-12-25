@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="tooltip_popup_margin">8dp</dimen>
+    <color name="tooltip_default_color">@color/signal_colorSecondaryContainer</color>
+</resources>

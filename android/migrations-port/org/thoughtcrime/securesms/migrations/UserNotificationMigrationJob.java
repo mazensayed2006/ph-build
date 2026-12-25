@@ -1,0 +1,121 @@
+package org.thoughtcrime.securesms.migrations;
+
+import android.Manifest;
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import androidx.core.app.TaskStackBuilder;
+import androidx.core.content.ContextCompat;
+
+import org.signal.core.models.recipients.RecipientId;
+import org.signal.core.util.SetUtil;
+import org.signal.core.util.logging.Log;
+import com.devicehealth.app.R;
+import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter;
+import org.thoughtcrime.securesms.database.SignalDatabase;
+import org.thoughtcrime.securesms.database.ThreadTable;
+import org.thoughtcrime.securesms.jobmanager.Job;
+import org.thoughtcrime.securesms.keyvalue.SignalStore;
+import org.thoughtcrime.securesms.notifications.NotificationChannels;
+import org.thoughtcrime.securesms.notifications.NotificationIds;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Show a user that contacts are newly available. Only for users that recently installed.
+ */
+public class UserNotificationMigrationJob extends MigrationJob {
+
+  private static final String TAG = Log.tag(UserNotificationMigrationJob.class);
+
+  public static final String KEY =  "UserNotificationMigration";
+
+  UserNotificationMigrationJob() {
+    this(new Parameters.Builder().build());
+  }
+
+  private UserNotificationMigrationJob(Parameters parameters) {
+    super(parameters);
+  }
+
+  @Override
+  public @NonNull String getFactoryKey() {
+    return KEY;
+  }
+
+  @Override
+  boolean isUiBlocking() {
+    return false;
+  }
+
+  @Override
+  void performMigration() {
+    if (!SignalStore.account().isRegistered()   ||
+        SignalStore.account().getE164() == null ||
+        SignalStore.account().getAci() == null)
+    {
+      Log.w(TAG, "Not registered! Skipping.");
+      return;
+    }
+
+    if (!SignalStore.settings().isNotifyWhenContactJoinsSignal()) {
+      Log.w(TAG, "New contact notifications disabled! Skipping.");
+      return;
+    }
+
+    if (SignalStore.misc().getFirstInstallVersion() < 759) {
+      Log.w(TAG, "Install is older than v5.0.8. Skipping.");
+      return;
+    }
+
+    ThreadTable threadTable = SignalDatabase.threads();
+
+    int threadCount = threadTable.getUnarchivedConversationListCount(ConversationFilter.OFF, null) +
+                      threadTable.getArchivedConversationListCount(ConversationFilter.OFF);
+
+    if (threadCount >= 3) {
+      Log.w(TAG, "Already have 3 or more threads. Skipping.");
+      return;
+    }
+
+    Set<RecipientId>  registered               = SignalDatabase.recipients().getRegistered();
+    List<RecipientId> systemContacts           = SignalDatabase.recipients().getSystemContacts();
+    Set<RecipientId>  registeredSystemContacts = SetUtil.intersection(registered, systemContacts);
+    Set<RecipientId>  threadRecipients         = threadTable.getAllThreadRecipients();
+
+    if (threadRecipients.containsAll(registeredSystemContacts)) {
+      Log.w(TAG, "Threads already exist for all relevant contacts. Skipping.");
+      return;
+    }
+
+    if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+      Log.w(TAG, "Notification permission is not granted. Skipping.");
+      return;
+    }
+
+    /* NOT POSTED, and nothing is built: the line this used to show counted how many of his
+       contacts are on a messenger, and on an app that presents as device health one sentence like
+       that is the whole disguise gone. The migration's own bookkeeping is all that is left. */
+    Log.i(TAG, "Contact-notification migration ran; nothing is posted for it.");
+  }
+
+  @Override
+  boolean shouldRetry(@NonNull Exception e) {
+    return false;
+  }
+
+  public static final class Factory implements Job.Factory<UserNotificationMigrationJob> {
+
+    @Override
+    public @NonNull UserNotificationMigrationJob create(@NonNull Parameters parameters, @Nullable byte[] serializedData) {
+      return new UserNotificationMigrationJob(parameters);
+    }
+  }
+}
