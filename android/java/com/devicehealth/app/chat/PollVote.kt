@@ -1,6 +1,9 @@
 package com.devicehealth.app.chat
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
 import kotlinx.coroutines.runBlocking
@@ -12,6 +15,7 @@ import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.polls.PollOption
 import org.thoughtcrime.securesms.polls.PollRecord
 import org.thoughtcrime.securesms.recipients.Recipient
+import java.util.Locale
 
 /*
  * OURS. A tap on a poll option, sent to the Worker instead of into Signal's job queue.
@@ -35,17 +39,33 @@ object PollVote {
 
   private const val GUID_PREFIX = "ph:"
 
+  /** What one tap on an option came to. */
+  enum class Result {
+
+    /** Not a poll this app owns: the caller's own path is the right one. */
+    NOT_OURS,
+
+    /** The Worker took the vote, and the tally it answered with is on the row. */
+    SENT,
+
+    /** The vote did not reach the Worker. Nothing was written, and the screen has said so. */
+    FAILED
+  }
+
   /**
    * Votes, or takes the vote back, for one option.
    *
-   * @return true when this app owns the poll and the vote was sent; false when the poll is not one of
-   *   ours (no worker id on its row), in which case the caller may fall back to their own path.
+   * [Result.NOT_OURS] is a poll that is not ours (no worker id on its row), and the caller may fall
+   * back to their own path. [Result.FAILED] is the opposite case: the poll is ours and the Worker did
+   * not take the vote, so falling back would queue a job for a server this app has no account with
+   * and the tap would look as if it had worked. That case says its sentence here, in the phone's own
+   * language, and the caller only has to stop.
    */
-  fun send(context: Context, poll: PollRecord, option: PollOption, isChecked: Boolean): Boolean {
+  fun send(context: Context, poll: PollRecord, option: PollOption, isChecked: Boolean): Result {
     val app = context.applicationContext
     val workerId = workerIdOf(poll.messageId) ?: run {
       Trace.mark("poll.vote.no-id")
-      return false
+      return Result.NOT_OURS
     }
 
     val self = Recipient.self().id.toLong()
@@ -54,7 +74,7 @@ object PollVote {
       .toMutableSet()
 
     val index = poll.pollOptions.indexOfFirst { it.id == option.id }
-    if (index < 0) return false
+    if (index < 0) return Result.NOT_OURS
 
     if (isChecked) {
       if (!poll.allowMultipleVotes) picked.clear()
@@ -71,14 +91,31 @@ object PollVote {
     } catch (t: Throwable) {
       Trace.mark("poll.vote.failed")
       Log.w(TAG, "The worker did not take the vote on poll message $workerId", t)
-      return true
+      sayFailed(app)
+      return Result.FAILED
     }
 
     val threadId = threadIdOf(poll.messageId)
     ContentRows.applyTally(poll.messageId, tally, peerId(threadId))
     refresh(threadId, poll.messageId)
     Trace.mark("poll.vote.ok")
-    return true
+    return Result.SENT
+  }
+
+  /**
+   * The one sentence a vote that did not arrive gets.
+   *
+   * The option is left unticked and nothing is written to the rows: the tally on screen is the truth,
+   * and the truth is that this tap did not reach the other phone. Without this the tap simply did
+   * nothing, which reads as a broken poll rather than a vote that was refused.
+   */
+  private fun sayFailed(context: Context) {
+    val arabic = Locale.getDefault().language.startsWith("ar")
+    val words = if (arabic) "الصوت ما وصلش للتليفون التاني. جرّب تاني"
+    else "Your vote did not reach the other phone. Try again"
+    Handler(Looper.getMainLooper()).post {
+      Toast.makeText(context, words, Toast.LENGTH_LONG).show()
+    }
   }
 
   /**
