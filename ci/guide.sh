@@ -90,7 +90,13 @@ need g07 "My recovery code"
 
 echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
 if tapf g07 "My recovery code"; then
-  step g09 4; need g09 "PIN"; pin; step g10 7; need g10 "24"
+  step g09 4; need g09 "PIN"
+  # the dialog has no visible field: type into it if one exists, then CONFIRM, then look again
+  E=$(python3 $W/where.py $W/g09.xml class 'android.widget.EditText#0')
+  if [ "$E" != "0 0" ]; then adb shell input tap $E; sleep 1; adb shell input text "1234"; sleep 1; fi
+  tapf g09 "CONFIRM"; sleep 3; step g09b 1
+  if ! has g09b "24"; then pin; tapf g09b "CONFIRM"; sleep 3; step g09c 1; fi
+  step g10 7; need g10 "24"
   adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
