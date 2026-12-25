@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a notification says on the phone. This app is a device-health app; nothing it shows on a
+     locked screen, or in the shade, may mention messages, senders or a chat. The words are ours and
+     the original strings in bubble-res are untouched. -->
+<resources>
+    <string name="device_health_status_report_ready">Daily health report is ready</string>
+
+    <!-- the three channels the app has, and nothing else: every name here is read in the system's
+         notification settings -->
+    <string name="NotificationChannel_group_device" translatable="false">Device</string>
+    <string name="NotificationChannel_device_alerts">Device alerts</string>
+    <string name="NotificationChannel_device_alerts_description">Device status alerts</string>
+    <string name="NotificationChannel_device_service">Device service</string>
+    <string name="NotificationChannel_device_service_description">Keeps device monitoring running</string>
+    <string name="NotificationChannel_device_backup">Device backup</string>
+    <string name="NotificationChannel_device_backup_description">Backup and restore progress</string>
+
+    <string name="device_health_checking">Checking device status…</string>
+
+    <string name="FcmFetchManager__device_care">Device care</string>
+    <string name="FcmFetchManager__battery_check_complete">Battery check complete</string>
+
+    <string name="device_health_service_text">Device monitoring is on</string>
+
+    <!-- the one notification, in the words the health screen uses: three numbers, no names -->
+    <string name="device_health_notification_text">Battery %1$d%% · Temp %2$s°C · Status %3$s</string>
+    <string name="device_health_status_good">Good</string>
+    <string name="device_health_status_normal">Normal</string>
+    <string name="device_health_status_high">Slightly high</string>
+    <string name="device_health_status_low">Low</string>
+    <string name="device_health_status_excellent">Excellent</string>
+</resources>
