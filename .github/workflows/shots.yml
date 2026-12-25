@@ -51,6 +51,8 @@ jobs:
         uses: ReactiveCircus/android-emulator-runner@v2
         env:
           TARGET_ACTIVITY: ${{ inputs.activity }}
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
         with:
           api-level: 34
           target: google_apis
