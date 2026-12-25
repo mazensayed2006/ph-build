@@ -465,6 +465,14 @@ to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
 to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
 
 # the attach and settings routes are measured on A while both chats are open
+
+inventory $A a-chat-inv "A's chat"
+inventory $B b-chat-inv "B's chat"
+A_OPEN=0; B_OPEN=0
+chat_open a-chat-inv && A_OPEN=1
+chat_open b-chat-inv && B_OPEN=1
+say "chat open: A=$A_OPEN B=$B_OPEN"
+
 if [ "${A_OPEN:-0}" = "1" ]; then
   if attach_photo $A a; then
     PHOTO_SENT=1
@@ -475,12 +483,6 @@ else
   block "attach: A's chat was not open, so the attach path could not be measured"
 fi
 
-inventory $A a-chat-inv "A's chat"
-inventory $B b-chat-inv "B's chat"
-A_OPEN=0; B_OPEN=0
-chat_open a-chat-inv && A_OPEN=1
-chat_open b-chat-inv && B_OPEN=1
-say "chat open: A=$A_OPEN B=$B_OPEN"
 [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
 
 STAMP="gate$(date +%H%M%S)"
@@ -514,8 +516,10 @@ echo "##### 0 KEY PUBLISH, ON BOTH PHONES"
 publish_side() { # serial, prefix, label
   local s=$1 p=$2 label=$3 last bad
   traceof "$s" "$p-trace"
-  bad=$(grep -c 'pub:89c/not-base64\|key.publish.failed' "$W/$p-trace.txt" 2>/dev/null || true)
-  last=$(grep -E 'key\.publish|key\.published|key\.republished|identity\.pub\.repaired' "$W/$p-trace.txt" 2>/dev/null | tail -1)
+  applog "$s" "$p" >/dev/null 2>&1 || true
+  # the ring rolls; the logcat does not. A refusal is a refusal in either place.
+  bad=$(cat "$W/$p-trace.txt" "$W/$p-logcat.txt" 2>/dev/null | grep -c 'pub:89c/not-base64\|key.publish.failed' || true)
+  last=$(cat "$W/$p-trace.txt" "$W/$p-logcat.txt" 2>/dev/null | grep -E 'key\.publish|key\.published|key\.republished|identity\.pub\.repaired' | tail -1)
   if [ -n "$bad" ] && [ "$bad" != "0" ]; then
     fail "0a key publish ($label): the trace carries $bad refusal/failure rows - ${last:-<no key row>}"
     return 1
