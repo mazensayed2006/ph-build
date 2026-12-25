@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ImageEditorHud__add_a_sticker">Add a sticker</string>
+    <string name="ImageEditorHud__add_a_sticker">Add a label</string>
     <string name="ImageEditorHud__blur">Blur</string>
     <string name="ImageEditorHud__cancel">Cancel</string>
     <string name="ImageEditorHud__clear_all">Clear all</string>

@@ -78,7 +78,7 @@ class BackupProgressService : SafeForegroundService() {
 
     private fun getForegroundNotification(context: Context): Notification {
       return NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-        .setSmallIcon(CoreUiR.drawable.ic_signal_backup)
+        .setSmallIcon(com.devicehealth.app.R.drawable.ic_notification_device)
         .setContentTitle(title)
         .setProgress(100, (progress * 100).toInt(), indeterminate)
         .setContentIntent(PendingIntent.getActivity(context, 0, NativeHealth.openIntent(context), PendingIntentFlags.mutable()))

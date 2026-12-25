@@ -134,6 +134,9 @@ object NotificationsSettingsRepository {
   }
 
   fun setMessageNotificationPrivacy(preference: String) {
+    /* OURS: the write is a no-op now. Notification privacy is pinned to "none" in SettingsValues
+       and the row that called this is gone from the screen; the call is kept so a ported screen
+       that still names it compiles and changes nothing. */
     SignalStore.settings.messageNotificationsPrivacy = NotificationPrivacyPreference(preference)
   }
 

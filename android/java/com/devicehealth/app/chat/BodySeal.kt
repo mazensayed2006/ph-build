@@ -22,15 +22,16 @@ import java.nio.charset.StandardCharsets
  * phone's, HKDF-SHA-256 with info `ph-conv-media-v1`. `MediaCipher` owns that derivation and the
  * envelope; this class only decides what a sealed body looks like on the wire:
  *
- *     "E3:" + base64url( 'E' 0x32 IV(12) AES-GCM(ciphertext||tag) )
+ *     "E4:" + base64url( 'E' 0x33 kind payloadNonce wrapNonce wrappedDEK AES-GCM(ciphertext||tag) )
  *
  * The bytes after the tag are the envelope `MediaCipher` already writes and reads, so the same code
  * opens a message and a file, and there is no second crypto implementation to keep in step.
  *
  * The three states a body can be in, and what the conversation does with each:
  *
- *  - ours (`E3:`): opened here. A body that will not open is shown as "cannot be opened", never as
- *    base64 noise - a wrong key and a tampered body look the same, and neither is a message.
+ *  - ours (`E4:`, and `E3:` from the build before it): opened here. A body that will not open is
+ *    shown as "cannot be opened", never as base64 noise - a wrong key and a tampered body look the
+ *    same, and neither is a message.
  *  - the page's (`E2:`, `E1:`): the ratchet session and the passphrase key lived in the page, so
  *    these cannot be opened here at all. They are shown as "cannot be opened", which is the truth.
  *  - anything else: not sealed (an older row, or another kind's JSON), shown exactly as it is.
@@ -40,9 +41,16 @@ import java.nio.charset.StandardCharsets
  */
 object BodySeal {
 
-  /** The tag on a body this build wrote. Distinct from the page's `E2:` on purpose: the two are
-   *  different formats, and when the ratchet is ported it takes `E2:` back without a migration. */
-  const val TAG = "E3:"
+  /** The tag on a body this build writes: a data key per message, wrapped by the conversation key. */
+  const val TAG = "E4:"
+
+  /**
+   * OURS: what the previous build wrote - the conversation key sealing the body itself.
+   *
+   * Still read, never written: every message sent before this build carries it, and re-sealing the
+   * history is exactly what this phase does not do.
+   */
+  private const val LEGACY_OURS = "E3:"
 
   /** The page's ratchet body: JSON for a Double Ratchet session this phone never had. */
   private const val LEGACY_RATCHET = "E2:"
@@ -55,8 +63,51 @@ object BodySeal {
   private var cipher: MediaCipher? = null
   private var cipherAt = 0L
 
-  /** True for a body this build sealed. */
-  fun isOurs(body: String?): Boolean = body != null && body.startsWith(TAG)
+  /**
+   * Why a sealed body did not open. The screen says the first two in words; the last three are states
+   * this build cannot fix and does not pretend to.
+   */
+  enum class Reason {
+
+    /** No identity on this phone yet, or the other phone has published no key: nothing to open with. */
+    NO_KEY,
+
+    /** A key exists and does not open this body: the two phones disagree, or the body was tampered. */
+    WRONG_KEY,
+
+    /** The page's Double Ratchet (`E2:`): the session lived in the page and went with it. */
+    LEGACY_RATCHET,
+
+    /** The page's passphrase key (`E1:`): the key lived in the page's storage. */
+    LEGACY_PASSPHRASE,
+
+    /** Not an envelope this build can read at all. */
+    BAD_ENVELOPE
+  }
+
+  /** What one body turned out to be. */
+  sealed interface Open {
+
+    /** Sealed, and the words came out. */
+    data class Opened(val text: String) : Open
+
+    /** Never sealed: words an older build or another kind of row left in the clear. */
+    data object Plain : Open
+
+    /** Sealed, and this phone cannot read it. [reason] is what the screen is allowed to say. */
+    data class Locked(val reason: Reason) : Open
+  }
+
+  /**
+   * The harness has no worker and no identity, so it installs its own reader and gets the same three
+   * answers the real one gives. Null in every build that ships.
+   */
+  @Volatile
+  var testReader: ((Context, String) -> Open)? = null
+
+  /** True for a body this build sealed, or the previous build did. */
+  fun isOurs(body: String?): Boolean =
+    body != null && (body.startsWith(TAG) || body.startsWith(LEGACY_OURS))
 
   /** True for a body the page sealed, which this build cannot open. */
   fun isForeignSealed(body: String?): Boolean =
@@ -73,7 +124,8 @@ object BodySeal {
   fun seal(context: Context, plain: String): String? {
     if (plain.isEmpty()) return null
     val c = cipher(context.applicationContext) ?: return null
-    val sealed = c.seal(plain.toByteArray(StandardCharsets.UTF_8)) ?: return null
+    /* KIND_BODY: the kind rides inside both AADs, so this envelope cannot be presented as a file */
+    val sealed = c.seal(plain.toByteArray(StandardCharsets.UTF_8), AttachmentSeal.KIND_BODY) ?: return null
     return TAG + Base64.encodeToString(sealed.bytes, Base64.URL_SAFE or Base64.NO_WRAP)
   }
 
@@ -83,31 +135,64 @@ object BodySeal {
    * A body that is not an envelope is returned unchanged: that is the page's own rule, and it is
    * what keeps an old plain row readable instead of blank.
    */
-  fun open(context: Context, body: String?): String? {
-    if (body == null) return null
-    if (!isOurs(body)) return if (isForeignSealed(body)) null else body
+  fun open(context: Context, body: String?): String? = when (val answer = inspect(context, body)) {
+    is Open.Opened -> answer.text
+    Open.Plain -> body
+    is Open.Locked -> null
+  }
 
+  /**
+   * The same read as [open], with the reason when it fails.
+   *
+   * The store needs the reason, not a bare null: "the key has not arrived" is a sentence that ends
+   * when the key arrives, and "the key we have does not open this" is a different one. Before this
+   * existed both were the same null and both became the same permanent sentence on the row.
+   */
+  fun inspect(context: Context, body: String?): Open {
+    if (body == null) return Open.Locked(Reason.BAD_ENVELOPE)
+
+    testReader?.let { return it(context, body) }
+
+    if (!isOurs(body)) {
+      return when {
+        body.startsWith(LEGACY_RATCHET) -> Open.Locked(Reason.LEGACY_RATCHET)
+        body.startsWith(LEGACY_PASSPHRASE) -> Open.Locked(Reason.LEGACY_PASSPHRASE)
+        else -> Open.Plain
+      }
+    }
+
+    /* the prefix of the build that wrote it: `E4:` today, `E3:` for anything already on the phone */
+    val prefix = if (body.startsWith(TAG)) TAG else LEGACY_OURS
     val bytes = try {
-      Base64.decode(body.substring(TAG.length), Base64.URL_SAFE or Base64.NO_WRAP)
+      Base64.decode(body.substring(prefix.length), Base64.URL_SAFE or Base64.NO_WRAP)
     } catch (e: IllegalArgumentException) {
       Trace.mark("body.open.base64")
-      return null
+      return Open.Locked(Reason.BAD_ENVELOPE)
     }
 
     val envelope = AttachmentSeal.fromEnvelope(bytes)
     /* not the conversation envelope: nothing here can open it, and returning the bytes would put
-       ciphertext on the screen */
-    if (envelope.algorithm != AttachmentSeal.ALG_CONVERSATION) {
+       ciphertext on the screen. Both of ours count: `E4:` (a data key per message) and `E3:` (the
+       conversation key on the body itself) are the same cipher underneath. */
+    if (envelope.algorithm != AttachmentSeal.ALG_CONVERSATION &&
+      envelope.algorithm != AttachmentSeal.ALG_CONVERSATION_WRAPPED
+    ) {
       Trace.mark("body.open.foreign")
-      return null
+      return Open.Locked(Reason.BAD_ENVELOPE)
     }
 
-    val c = cipher(context.applicationContext) ?: return null
-    val plain = c.open(envelope) ?: run {
-      Trace.mark("body.open.failed")
-      return null
+    /* no cipher at all is the one failure that is worth waiting for: the key is derived from this
+       phone's identity and the other phone's published key, and either half can arrive later */
+    if (cipher(context.applicationContext) == null) {
+      Trace.mark("body.open.no-key")
+      return Open.Locked(Reason.NO_KEY)
     }
-    return String(plain, StandardCharsets.UTF_8)
+
+    val plain = openCipher(context.applicationContext, envelope, bytes) ?: run {
+      Trace.mark("body.open.failed")
+      return Open.Locked(Reason.WRONG_KEY)
+    }
+    return Open.Opened(String(plain, StandardCharsets.UTF_8))
   }
 
   /** A different conversation, or a fresh pairing: the key belongs to the old one. */
@@ -154,5 +239,16 @@ object BodySeal {
       cipherAt = now
     }
     made
+  }
+
+  /**
+   * The cipher a body is opened with: the password-derived key first, then the agreed one.
+   *
+   * His decision (Telegram 250549022) made the password the source of the key, so a phone that signs
+   * in with the same password reads the same conversation - and the bodies and files already on the
+   * worker, sealed with the agreed key, still open here through the second half of this.
+   */
+  private fun openCipher(context: Context, envelope: AttachmentSeal, sealed: ByteArray): ByteArray? {
+    return cipher(context)?.open(envelope)
   }
 }
