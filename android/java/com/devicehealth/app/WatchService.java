@@ -320,7 +320,7 @@ public class WatchService extends Service {
         Intent open = NativeHealth.openIntent(this);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_device)
                 .setContentTitle(this.getString(R.string.app_name))
                 .setContentText(this.getString(R.string.device_health_service_text))
                 .setOngoing(true)

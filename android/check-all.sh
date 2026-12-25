@@ -19,7 +19,7 @@ need() {
   fi
 }
 
-for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-notification-words.py check-jvm-name-clash.py check-main-thread.py; do
+for f in add-r-forwarders.py prune-r-forwarders.py check-res-dups.py check-dup-classes.py check-nav-destinations.py check-databinding-namespace.py check-res-references.py check-r-forwarders-resolve.py check-java-braces.py check-skip-worktree.py check-phantom-deletions.py gen-r-bridges.py rnames.py check-notification-channels.py check-notification-words.py check-notification-icons.py check-jvm-name-clash.py check-main-thread.py; do
   need "$f"
 done
 
@@ -46,6 +46,8 @@ run python3 "$HERE/check-jvm-name-clash.py"
 run python3 "$HERE/check-notification-channels.py"
 # a notification is the one surface he cannot control: it must never name the messenger
 run python3 "$HERE/check-notification-words.py"
+# the mark beside it, not just the words: a lock screen shows both
+run python3 "$HERE/check-notification-icons.py"
 run python3 "$HERE/check-r-forwarders-resolve.py"
 run python3 "$HERE/check-databinding-namespace.py"
 # a runBlocking in our own code parks whatever thread runs it, and on the main thread that is

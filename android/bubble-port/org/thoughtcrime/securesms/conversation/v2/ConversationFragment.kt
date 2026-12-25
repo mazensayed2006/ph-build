@@ -2300,7 +2300,7 @@ class ConversationFragment :
 
   private fun presentNavigationIconForBubble() {
     binding.toolbar.navigationIcon = DrawableUtil.tint(
-      requireContext().requireDrawable(R.drawable.ic_notification),
+      requireContext().requireDrawable(R.drawable.ic_notification_device),
       ContextCompat.getColor(requireContext(), CoreUiR.color.signal_accent_primary)
     )
 

@@ -366,7 +366,7 @@ object BackupRepository {
 
     val pendingIntent = PendingIntent.getActivity(context, 0, AppSettingsActivity.remoteBackups(context), cancelCurrent())
     val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(R.string.Notification_backup_failed))
       .setContentText(context.getString(R.string.Notification_an_error_occurred_and_your_backup))
       .setContentIntent(pendingIntent)
@@ -392,7 +392,7 @@ object BackupRepository {
 
     val pendingIntent = PendingIntent.getActivity(context, 0, AppSettingsActivity.remoteBackups(context), cancelCurrent())
     val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().DEVICE_BACKUP)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(R.string.Notification_backup_storage_full))
       .setContentText(context.getString(R.string.Notification_youve_reached_your_backup_storage_limit))
       .setContentIntent(pendingIntent)

@@ -765,6 +765,7 @@ object R {
         val transfer_top_padding = com.devicehealth.app.R.dimen.transfer_top_padding
     }
     object drawable {
+        val ic_notification_device = com.devicehealth.app.R.drawable.ic_notification_device
         @JvmField
         val conversation_update_release_note_background = com.devicehealth.app.R.drawable.conversation_update_release_note_background
         @JvmField
@@ -5545,6 +5546,7 @@ object R {
         val third_party_licenses = com.devicehealth.app.R.raw.third_party_licenses
     }
     object string {
+        val device_health_status_report_ready = com.devicehealth.app.R.string.device_health_status_report_ready
         @JvmField
         val chat_body_locked = com.devicehealth.app.R.string.chat_body_locked
         @JvmField
