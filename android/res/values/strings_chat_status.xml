@@ -38,4 +38,5 @@
   <string name="chat_peer_key_changed_body">Its key is not the one this phone saw before. That happens when that phone was reinstalled or set up again - and it is also what an interception would look like. Compare the number below with the one on that phone: if the two are the same, accept. If they differ, do not.</string>
   <string name="chat_peer_key_accept">Accept this key</string>
   <string name="chat_peer_key_later">Not now</string>
+  <string name="chat_peer_key_unverified_bar">Not verified: the other phone\'s key changed. Tap to compare the number.</string>
 </resources>

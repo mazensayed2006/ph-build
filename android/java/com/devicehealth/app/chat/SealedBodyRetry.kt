@@ -46,7 +46,6 @@ object SealedBodyRetry {
   private const val PREFS = "ph"
 
   /** The other phone's public key as this phone last derived a conversation key from it. */
-  private const val PEER_KEY = "sealed_peer_pub"
 
   /** The repair pass over the worker ran once for this install. */
   private const val REPAIRED = "sealed_repair_v1"
@@ -503,12 +502,12 @@ object SealedBodyRetry {
 
     if (pub.isNullOrEmpty()) return false
 
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val seen = prefs.getString(PEER_KEY, "").orEmpty()
-    if (seen == pub) return false
-
-    prefs.edit().putString(PEER_KEY, pub).apply()
-    return seen.isNotEmpty()
+    /* OURS: the comparison and the record are KeyCarrier's, because this function used to keep a
+       second, global copy of the peer key and pinned whatever the worker sent. A value that is not a
+       point got pinned, the real key then read as a change, and the retry threw away a conversation
+       key that was correct. KeyCarrier.peerKeyState parses before it pins, and records per account. */
+    return com.devicehealth.app.chat.KeyCarrier.peerKeyState(context, pub) ==
+      com.devicehealth.app.chat.KeyCarrier.PeerKeyState.CHANGED
   }
 
   private fun markRepaired(context: Context) {

@@ -105,11 +105,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
      */
     private const val PAIRING_POLL_MS = 15000L
 
-    /* the published key this screen last asked about, so the ask is made once and not per open */
-    private const val PEER_KEY_ASKED = "peer_key_asked"
-
-    /* asked once per launch at most: the password for wrapping this phone's own key */
-    private const val OWN_KEY_ASKED = "own_key_asked"
+    /* NOTE: there is no "asked" marker any more. It was written before the dialog was answered, so
+       one dismissal silenced the notice for good while the phone stayed on a key nobody accepted.
+       The record of a refusal lives in `KeyCarrier.refusePeerKey`, per account, and the state stays
+       CHANGED until the key is accepted. */
 
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
@@ -181,6 +180,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   /** Only built below API 33, where the platform has no switch for the recents thumbnail. */
   private var cover: View? = null
+
+  /* the line above the conversation that says the other phone's key is not verified, and opens the
+     dialog; null until the conversation is on screen */
+  private var unverifiedBarView: View? = null
 
   /** The two lines of the empty chat, kept so a pairing can change them without rebuilding the screen. */
   private var waitingTitle: TextView? = null
@@ -344,8 +347,15 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   private fun showConversation(recipientId: String, threadId: Long) {
     stopPolling()
     if (root?.findViewById<View>(R.id.fragment_container) == null) {
+      /* the bar goes above the conversation, inside the same root, so it is on screen for as long as
+         the key is unaccepted - not a notice that was shown once */
       val container = FrameLayout(this)
-      container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
+      val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+      unverifiedBarView = unverifiedBar()
+      column.addView(unverifiedBarView, LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+      column.addView(layoutInflater.inflate(R.layout.fragment_container, column, false))
+      container.addView(column)
       root = container
       cover = null
       setContentView(container)
@@ -371,7 +381,43 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       })
       .commitNowAllowingStateLoss()
 
+    refreshUnverifiedBar()
     startSync(threadId)
+  }
+
+  /**
+   * OURS: the other phone's key moved and nobody has answered.
+   *
+   * This is the visible half of the audit's second point. The dialog alone was one-shot: a person
+   * who dismissed it once had a phone sealed to a key it never accepted, with nothing on any screen
+   * saying so. The bar is drawn whenever a key is waiting, it opens the same dialog, and it goes
+   * away only when the key is accepted (the screen is rebuilt then) or the published key comes back
+   * to the one this phone holds.
+   */
+  private fun unverifiedBar(): View {
+    return TextView(this).apply {
+      setBackgroundColor(getColor(R.color.native_dash_error))
+      setTextColor(getColor(R.color.native_on_accent))
+      text = getString(R.string.chat_peer_key_unverified_bar)
+      textSize = 13f
+      setPadding(dp(16), dp(10), dp(16), dp(10))
+      visibility = View.GONE
+      setOnClickListener {
+        val key = com.devicehealth.app.chat.KeyCarrier.pendingKey(applicationContext)
+        if (key.isNotEmpty()) askChangedKey(key)
+      }
+    }
+  }
+
+  /** Shown or hidden from what the carrier holds, so it survives a trip to the account screen. */
+  private fun refreshUnverifiedBar() {
+    val bar = unverifiedBarView ?: return
+    val pending = try {
+      com.devicehealth.app.chat.KeyCarrier.pendingKey(applicationContext)
+    } catch (t: Throwable) {
+      ""
+    }
+    bar.visibility = if (pending.isEmpty()) View.GONE else View.VISIBLE
   }
 
   /**
@@ -437,8 +483,8 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          `{"paired":true,"differ":true}`). What is worth noticing is a *changed* peer key: the one
          published now against the one this phone last accepted. Two identities are normal; one that
          moved is a thing to show, not a door to close. */
-      val differ = !pub.isNullOrEmpty() &&
-        com.devicehealth.app.chat.KeyCarrier.peerKeyChanged(applicationContext, pub)
+      val peerKeyState = com.devicehealth.app.chat.KeyCarrier.peerKeyState(applicationContext, pub)
+      val differ = peerKeyState == com.devicehealth.app.chat.KeyCarrier.PeerKeyState.CHANGED
       val state = when {
         differ -> "key-changed"
         !pub.isNullOrEmpty() -> "present"
@@ -458,8 +504,10 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       if (state == "key-changed") {
         /* non-null on this branch: the state is only chosen when the published half is not empty */
         val peerPub = pub ?: ""
+        /* every open, until it is answered: a notice that can be dismissed for good is how a phone
+           ends up sealed to a key its owner refused. The chat still opens - a changed key is shown,
+           not a door to close - and the account screen's key row is the second way back here. */
         runOnUiThread { askChangedKey(peerPub) }
-        /* and the chat opens: a key that changed is shown, not refused */
       }
       /* OURS: this phone's own key has to be up for the other side to take it.
 
@@ -468,10 +516,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          typed a correct password into an empty space and was told it was wrong (his report,
          251120431). The blob this phone made earlier is put up here without the password; when it
          never made one, the password is the only thing that can, and it is asked for once. */
+      /* OURS: this used to branch on "no-blob" and ask for the account's password. The key is not
+         carried by a password any more (KeyCarrier's header): it is carried by the 24 words, so
+         `ensureUploaded` cannot answer "no-blob" at all and the branch could never run. What it can
+         answer is that there is no code to carry the key - and that is said on the recovery screen,
+         which is where a code is made. */
       val upload = com.devicehealth.app.chat.KeyCarrier.ensureUploaded(applicationContext)
-      if (upload == "no-blob") {
-        runOnUiThread { askOwnKeyOnce() }
-        return@Thread
+      if (upload == "no-code" || upload == "no-account" || upload == "no-identity") {
+        com.devicehealth.app.Trace.mark("carrier.upload." + upload)
       }
       if (state == "present") return@Thread
       val text = if (state == "unpaired") R.string.chat_peer_unlinked else R.string.chat_peer_key_missing
@@ -482,43 +534,17 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   }
 
   /**
-   * OURS: the other account's key is not this phone's - ask for its password, once.
-   *
-   * The ask is the design he chose (Telegram 250720010): the other phone's blob is sealed with the
-   * owner's password, so the password is typed once here, the pair it opens is installed, and both
-   * phones then derive the same conversation key. It is asked once per published key - the value is
-   * remembered, so a launch does not ask again - and the account screen keeps its own row for a
-   * second try, or for a phone that closed this without answering.
-   *
-   * The password is typed into the dialog and used for that one call: it is not written here, and
-   * the dialog empties its own field.
+   * The other phone's key moved: the shared dialog puts the safety number in front of the person and
+   * lets them accept it. Every open, until it is answered - a notice that can be dismissed for good
+   * is how a phone ends up sealed to a key its owner refused.
    */
   private fun askChangedKey(peerPub: String) {
-    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
-    /* once per key: the dialog is a notice, not a nag */
-    if (prefs.getString(PEER_KEY_ASKED, "") == peerPub) return
-    prefs.edit().putString(PEER_KEY_ASKED, peerPub).apply()
-
-    val number = try {
-      com.devicehealth.app.chat.KeyCarrier.safetyNumber(this, peerPub)
-    } catch (t: Throwable) {
-      ""
-    }
-    val body = getString(R.string.chat_peer_key_changed_body)
-    val message = if (number.isEmpty()) body else body + "\n\n" + number
-
-    android.app.AlertDialog.Builder(this)
-      .setTitle(R.string.chat_peer_key_changed_title)
-      .setMessage(message)
-      .setPositiveButton(R.string.chat_peer_key_accept) { _, _ ->
-        com.devicehealth.app.Trace.mark("peer.key.accepted")
-        com.devicehealth.app.chat.KeyCarrier.acceptPeerKey(applicationContext, peerPub)
+    com.devicehealth.app.KeyNotice.showChangedKey(this, peerPub,
+      com.devicehealth.app.KeyNotice.Accepted {
         /* every row, the header picture and the media that would not open were sealed to the old
            key, so the screen is rebuilt and its sync derives again */
         recreate()
-      }
-      .setNegativeButton(R.string.chat_peer_key_later, null)
-      .show()
+      })
   }
 
   /**
@@ -528,18 +554,6 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * without a wrapped key the other phone has nothing to take. It is typed into the dialog, used for
    * that one call, and emptied. Asked once per launch, and only when the worker holds no blob.
    */
-  private fun askOwnKeyOnce() {
-    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
-    if (prefs.getBoolean(OWN_KEY_ASKED, false)) return
-    prefs.edit().putBoolean(OWN_KEY_ASKED, true).apply()
-
-    NativeDashSections.askOwnKey(this, Runnable {
-      com.devicehealth.app.Trace.mark("escrow.own-key.kept")
-    }, Runnable {
-      com.devicehealth.app.Trace.mark("escrow.own-key.published")
-    })
-  }
-
   private fun startSync(threadId: Long) {
     /* OURS: the other phone can only derive the conversation key if this one has published its
        public half. Only the deleted page ever did, so a phone that never opened it left the worker

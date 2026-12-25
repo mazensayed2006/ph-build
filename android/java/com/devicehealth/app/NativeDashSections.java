@@ -178,10 +178,7 @@ final class NativeDashSections {
                are the session's own answers. */
             addLinkStateRow();
             addOwnKeyRow();
-            column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
-                    false, new View.OnClickListener() {
-                        public void onClick(View v) { peerKeyForm(); }
-                    }, R.string.native_dash_peer_key_info), gap(10));
+            column.addView(peerKeyRow(), gap(10));
 
             /* HER OWN ACCOUNT - her side of the app, her values.
              *
@@ -343,10 +340,7 @@ final class NativeDashSections {
            The escrow belongs to the account that owns the key, so this phone opens it with that
            account's password - typed here, used here, and never written down. After it opens, both
            phones use the same key. */
-        column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
-                false, new View.OnClickListener() {
-                    public void onClick(View v) { peerKeyForm(); }
-                }, R.string.native_dash_peer_key_info), gap(10));
+        column.addView(peerKeyRow(), gap(10));
 
         if (paired) {
             peerUserValue = value();
@@ -1131,6 +1125,30 @@ final class NativeDashSections {
     static void askOwnKey(final Activity host, final Runnable declined, final Runnable applied) {
         if (host == null) return;
         new NativeDashSections(host, palette(host)).askOwnKeyDialog(declined, applied);
+    }
+
+    /**
+     * OURS: the other phone's key row, which also carries "not verified" when that key moved.
+     *
+     * The row is the second way back to the dialog: the chat asks on every open until the key is
+     * accepted, and a person who left the chat without answering finds the same question here
+     * instead of a screen that looks settled.
+     */
+    private View peerKeyRow() {
+        final String pending = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
+        boolean unverified = pending != null && pending.length() > 0;
+        return actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row, false,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        String key = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
+                        if (key != null && key.length() > 0) {
+                            com.devicehealth.app.KeyNotice.showChangedKey(host, key, null);
+                        } else {
+                            peerKeyForm();
+                        }
+                    }
+                },
+                unverified ? R.string.native_dash_peer_key_unverified : R.string.native_dash_peer_key_info);
     }
 
     /* the screen's palette, for a dialog shown outside the account screen (the chat asks by itself) */

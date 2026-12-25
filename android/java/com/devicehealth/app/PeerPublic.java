@@ -232,12 +232,12 @@ public final class PeerPublic {
         }
         try {
             return Base64.getUrlDecoder().decode(padded(t));
-        } catch (IllegalArgumentException ignored) {
-            /* a character that is not in the alphabet at all: the mime decoder skips those */
-        }
-        try {
-            return Base64.getMimeDecoder().decode(padded(t));
         } catch (IllegalArgumentException e) {
+            /* Strict on purpose: a mime decoder would skip a character that is not in the alphabet
+               ANYWHERE in the string, so a blob corrupted in the middle would decode to a different
+               valid 65-byte point and this phone would publish a key it does not hold. Junk on the
+               END is the case the report showed, and `longestPrefix` handles that one by requiring
+               the prefix to be a point. */
             throw new IllegalArgumentException("not base64: " + t.length() + " characters");
         }
     }

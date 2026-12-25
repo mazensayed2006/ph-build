@@ -358,6 +358,7 @@
   <!-- OURS: taking the other side's key with their password, once. -->
   <string name="native_dash_peer_key_row">The other phone key</string>
   <string name="native_dash_peer_key_info">The key the other phone seals with. It comes to this phone sealed to this phone\'s key, and both phones end up on the same one.</string>
+  <string name="native_dash_peer_key_unverified">This phone has not verified the other phone\'s new key. Tap to compare the number and accept it.</string>
   <string name="native_dash_peer_key_title">The other phone key</string>
   <string name="native_dash_peer_key_password">No password needed</string>
   <string name="native_dash_peer_key_empty">Type the password</string>
