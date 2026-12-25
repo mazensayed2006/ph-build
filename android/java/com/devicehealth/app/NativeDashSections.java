@@ -1001,6 +1001,16 @@ final class NativeDashSections {
                 new Thread(new Runnable() {
                     public void run() {
                         final NativeProfile.Result r = NativeProfile.password(tok, current, next);
+                        /* OURS: the conversation key is derived from the password, so a changed
+                           password is a changed key. Derived here, on this thread, from the new
+                           password: a phone signing in later derives the same one. */
+                        if (r.kind == NativeProfile.OK) {
+                            try {
+                                com.devicehealth.app.chat.ConvKey.deriveAndStore(host, next);
+                            } catch (Throwable t) {
+                                com.devicehealth.app.Trace.mark("conv.key.change-failed");
+                            }
+                        }
                         host.runOnUiThread(new Runnable() {
                             public void run() {
                                 busy(d, false);

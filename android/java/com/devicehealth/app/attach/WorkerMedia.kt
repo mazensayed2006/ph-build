@@ -62,7 +62,9 @@ class WorkerMedia(
         io.execute {
             try {
                 val seal = transport.download(key, message.mediaType, { _, _ -> }, { false })
-                val plain = cipher().open(seal)
+                /* whichever key it was sealed with: the password-derived one, then the agreed one the
+                   files already on the worker were written with */
+                val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
                     ?: throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
 
                 val mime = message.mediaType ?: guessMime(key, message.kind)

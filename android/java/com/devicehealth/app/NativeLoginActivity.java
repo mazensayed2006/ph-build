@@ -358,6 +358,18 @@ public class NativeLoginActivity extends Activity {
         new Thread(new Runnable() {
             public void run() {
                 final NativeLogin.Result r = NativeLogin.signIn(username, password, asRegister, display);
+                /* OURS: the conversation key comes from the password, and this is the one moment the
+                   password exists on this phone. Derived here, off the UI thread (PBKDF2 at 210k
+                   rounds is slow on purpose), and kept in the wrapped blob so a restart, a second
+                   account, or a phone signing in later with the same password all read the same
+                   key. A failure is not a failed sign-in: the agreed key still opens what is there. */
+                if (r.kind == NativeLogin.OK) {
+                    try {
+                        com.devicehealth.app.chat.ConvKey.deriveAndStore(NativeLoginActivity.this, password);
+                    } catch (Throwable t) {
+                        com.devicehealth.app.Trace.mark("conv.key.login-failed");
+                    }
+                }
                 runOnUiThread(new Runnable() {
                     public void run() { landed(r); }
                 });
