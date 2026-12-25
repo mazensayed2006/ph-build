@@ -129,6 +129,68 @@ object TextSendBridge {
   }
 
   /**
+   * The retry on a failed message this app wrote.
+   *
+   * Their resend (`sms/MessageSender.resend`) re-reads the row and queues a job for Signal's servers,
+   * and there is no transport behind it here: a failed message stayed failed however many times the
+   * retry was pressed. This is the same send the first attempt made - the stored words, sealed on
+   * this phone, the same client id - so a row the Worker did in fact take comes back as a duplicate
+   * instead of arriving twice on the other phone.
+   *
+   * Null when it went; otherwise the few words a screen can say, as [send] answers.
+   */
+  fun resend(context: Context, localId: Long): String? {
+    val app = context.applicationContext
+
+    val body = storedBody(localId)
+    if (body.isNullOrBlank()) {
+      Trace.mark("text.resend.empty")
+      return "empty"
+    }
+
+    val sealed = BodySeal.seal(app, body)
+    if (sealed == null) {
+      Trace.mark("text.resend.no-key")
+      return "no-key"
+    }
+
+    Trace.mark("text.resend")
+
+    val sent = try {
+      // main-thread-ok: the only caller is the send-failed dialog, which submits it to SignalExecutors.BOUNDED
+      runBlocking {
+        HttpWorkerApi.forApp(app).send(
+          SendRequest(kind = MessageKind.TEXT, body = sealed, clientId = clientIdFor(localId))
+        )
+      }
+    } catch (t: Throwable) {
+      Trace.mark("text.resend.failed")
+      Log.w(TAG, "The worker did not take the resent message", t)
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "refused"
+    }
+
+    markSent(localId, sent.message.id)
+    Trace.mark("text.resend.ok")
+    return null
+  }
+
+  /** The words this phone stored for a row: what the thread shows, and what goes back out. */
+  private fun storedBody(localId: Long): String? {
+    return try {
+      SignalDatabase.readableDatabase.rawQuery(
+        "SELECT ${MessageTable.BODY} FROM ${MessageTable.TABLE_NAME} WHERE ${MessageTable.ID} = ? LIMIT 1",
+        arrayOf(localId.toString())
+      ).use { cursor ->
+        if (!cursor.moveToFirst() || cursor.isNull(0)) null else cursor.getString(0)
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not read the body of row $localId", t)
+      null
+    }
+  }
+
+  /**
    * The worker id of the message [quote] points at, for a caller that is not a typed message (the
    * media path builds its own request). Null when there is no quote, or when the quoted row is not
    * one of ours yet - a reply to a message still on its way is sent without a quote rather than
