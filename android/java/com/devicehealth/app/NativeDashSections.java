@@ -1017,6 +1017,124 @@ final class NativeDashSections {
         });
     }
 
+    /* the same form, for the chat: it asks by itself, once, when the two phones hold different keys */
+    static void askPeerKey(final Activity host, final Runnable declined, final Runnable applied) {
+        if (host == null) return;
+        new NativeDashSections(host, palette(host)).askPeerKeyDialog(declined, applied);
+    }
+
+    /* the screen's palette, for a dialog shown outside the account screen (the chat asks by itself) */
+    static Colors palette(Activity host) {
+        return new Colors(
+                host.getColor(R.color.native_dash_card),
+                host.getColor(R.color.native_dash_text),
+                host.getColor(R.color.native_dash_sub),
+                host.getColor(R.color.native_dash_border),
+                host.getColor(R.color.native_dash_error),
+                host.getColor(R.color.native_accent),
+                host.getColor(R.color.native_dash_field));
+    }
+
+    /**
+     * OURS: the one-time ask, made by the chat itself.
+     *
+     * Shown when the other account's published key is not this phone's - the case that was missed:
+     * a phone that has been in use has an identity of its own, so it never asked, and the two keys
+     * stayed different while everything the other phone sealed refused to open here (his report,
+     * 251107551: the media frozen, the profile picture with it).
+     *
+     * Typing that account's password takes its key (`KeyEscrow.inheritFromPeer`). Leaving the field
+     * empty, or closing the dialog, keeps this phone's key and says plainly what that costs.
+     */
+    private void askPeerKeyDialog(final Runnable declined, final Runnable onApplied) {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPaddingRelative(pad, dp(8), pad, 0);
+
+        TextView body = new TextView(host);
+        body.setText(R.string.native_dash_peer_key_mismatch);
+        body.setTextSize(14);
+        body.setTextColor(c.sub);
+        box.addView(body);
+
+        final EditText in = new EditText(host);
+        in.setSingleLine(true);
+        in.setHint(R.string.native_dash_peer_key_password);
+        in.setTextSize(16);
+        in.setTextColor(c.text);
+        in.setBackground(round(c.field, dp(12), dp(1), c.border));
+        in.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inLp.topMargin = dp(12);
+        inLp.bottomMargin = dp(12);
+        box.addView(in, inLp);
+
+        final TextView err = new TextView(host);
+        err.setTextSize(13);
+        err.setTextColor(c.error);
+        err.setPaddingRelative(0, dp(8), 0, 0);
+        err.setVisibility(View.GONE);
+        box.addView(err);
+
+        ScrollView sc = new ScrollView(host);
+        sc.addView(box);
+
+        final boolean[] applied = new boolean[1];
+        final AlertDialog d = new AlertDialog.Builder(host)
+                .setTitle(R.string.native_dash_peer_key_mismatch_title)
+                .setView(sc)
+                .setPositiveButton(R.string.native_dash_peer_key_use, null)
+                .setNegativeButton(R.string.native_dash_peer_key_leave, null)
+                .create();
+
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        final String typed = in.getText().toString();
+                        if (typed.length() == 0) {
+                            /* nothing typed: the key stays, and the sentence says what that costs */
+                            fail(err, host.getString(R.string.native_dash_peer_key_kept));
+                            return;
+                        }
+                        busy(d, true);
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final boolean ok = com.devicehealth.app.chat.KeyEscrow.inheritFromPeer(host, typed);
+                                host.runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        busy(d, false);
+                                        /* emptied whatever happened: the password was typed to open
+                                           one blob, not to stay on this screen */
+                                        in.setText("");
+                                        if (ok) {
+                                            applied[0] = true;
+                                            d.dismiss();
+                                            toast(R.string.native_dash_peer_key_done);
+                                            if (onApplied != null) onApplied.run();
+                                            return;
+                                        }
+                                        fail(err, host.getString(R.string.native_dash_peer_key_failed));
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                });
+            }
+        });
+        /* closed without a key: this phone keeps its own, and hears what that means */
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface di) {
+                if (!applied[0] && declined != null) declined.run();
+            }
+        });
+        d.show();
+    }
+
     /* the account's own password: one form, shared with the account screen */
     static void editPassword(Activity host, Colors c, String token) {
         if (host == null || c == null) return;

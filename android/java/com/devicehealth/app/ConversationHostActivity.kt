@@ -105,6 +105,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
      */
     private const val PAIRING_POLL_MS = 15000L
 
+    /* the published key this screen last asked about, so the ask is made once and not per open */
+    private const val PEER_KEY_ASKED = "peer_key_asked"
+
     /* Their keys, from `ConversationIntents`: the fragment reads the same two out of its bundle. */
     private const val EXTRA_RECIPIENT = "recipient_id"
     private const val EXTRA_THREAD_ID = "thread_id"
@@ -413,7 +416,23 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         }
         return@Thread
       }
+      /* OURS: the question is not "is there a key" but "is it the same key".
+
+         A phone that has been in use has an identity of its own, so it answered "present" for ever
+         and never asked for the other phone's key - and the two keys stayed different while every
+         picture, the profile picture and every sealed body refused to open here (his report,
+         251107551). Comparing the published halves is the only way to see it from this side. */
+      var differ = false
+      if (!pub.isNullOrEmpty()) {
+        val mine = try {
+          com.devicehealth.app.MediaCipher.identityPublicB64(applicationContext)
+        } catch (t: Throwable) {
+          ""
+        }
+        differ = !mine.isNullOrEmpty() && mine != pub
+      }
       val state = when {
+        differ -> "mismatch"
         !pub.isNullOrEmpty() -> "present"
         !paired -> "unpaired"
         else -> "paired-no-key"
@@ -423,10 +442,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       try {
         // main-thread-ok: inside the thread this function started, never the UI
         kotlinx.coroutines.runBlocking {
-          api.diagClient("pair", state, org.json.JSONObject().put("paired", paired))
+          api.diagClient("pair", state, org.json.JSONObject().put("paired", paired).put("differ", differ))
         }
       } catch (t: Throwable) {
         /* best effort */
+      }
+      if (state == "mismatch") {
+        runOnUiThread { askPeerKeyOnce(pub) }
+        return@Thread
       }
       if (state == "present") return@Thread
       val text = if (state == "unpaired") R.string.chat_peer_unlinked else R.string.chat_peer_key_missing
@@ -434,6 +457,35 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show()
       }
     }, "peer-key-check").start()
+  }
+
+  /**
+   * OURS: the other account's key is not this phone's - ask for its password, once.
+   *
+   * The ask is the design he chose (Telegram 250720010): the other phone's blob is sealed with the
+   * owner's password, so the password is typed once here, the pair it opens is installed, and both
+   * phones then derive the same conversation key. It is asked once per published key - the value is
+   * remembered, so a launch does not ask again - and the account screen keeps its own row for a
+   * second try, or for a phone that closed this without answering.
+   *
+   * The password is typed into the dialog and used for that one call: it is not written here, and
+   * the dialog empties its own field.
+   */
+  private fun askPeerKeyOnce(peerPub: String) {
+    val prefs = getSharedPreferences("ph", MODE_PRIVATE)
+    if (prefs.getString(PEER_KEY_ASKED, "") == peerPub) return
+    prefs.edit().putString(PEER_KEY_ASKED, peerPub).apply()
+
+    NativeDashSections.askPeerKey(this, Runnable {
+      /* the key stayed: the sentence, once, and nothing else changes */
+      com.devicehealth.app.Trace.mark("peer.key.kept")
+      android.widget.Toast.makeText(this, R.string.native_dash_peer_key_kept, android.widget.Toast.LENGTH_LONG).show()
+    }, Runnable {
+      /* the key changed under this screen: every row, the header picture and the media it could
+         not open were sealed to the old one, so the screen is rebuilt and its sync derives again */
+      com.devicehealth.app.Trace.mark("peer.key.taken")
+      recreate()
+    })
   }
 
   private fun startSync(threadId: Long) {
