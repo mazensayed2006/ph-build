@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Words for the places where the ported code asks for a string whose id carries another product's
+     name. None of these are copied: the id is kept so the code compiles untouched, and the wording is
+     written fresh here. Nothing a person reads in this app names another product. -->
+<resources>
+    <string name="ContactSelectionListFragment_s_is_not_a_signal_user">%s isn\'t on Device Health yet</string>
+    <string name="ContactSelectionListFragment_signal_requires_the_contacts_permission_in_order_to_display_your_contacts">Contact access is needed to show your contacts.</string>
+    <string name="ContactSelectionListFragment_to_find_people">To find people, allow contact access.</string>
+    <string name="GiftThanksSheet__youve_made_a_donation">You\'ve made a donation on behalf of %1$s.</string>
+    <string name="LocalBackupJob_verifying_backup">Verifying backup…</string>
+    <string name="MessageNotifier_signal_message">New message</string>
+    <string name="MessageRecord__you_can_no_longer_send_sms_messages">You can no longer send SMS messages.</string>
+    <string name="MessageRecord_like_this_new_feature_help_support_with_a_one_time_donation">If you like this app, you can support it with a one-time donation.</string>
+    <string name="MessageRecord_s_joined">%s joined</string>
+    <string name="NotificationChannel_contact_joined">Contact joined</string>
+    <string name="PinOptOutDialog_if_you_disable_the_pin_you_will_lose_all_data">If you turn off the PIN, you\'ll lose all your data.</string>
+    <string name="TurnOffContactJoinedNotificationsActivity__turn_off_contact_joined_signal">Turn off contact joined notifications</string>
+    <string name="cancel">Cancel</string>
+</resources>
