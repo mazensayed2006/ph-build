@@ -386,4 +386,26 @@
   <string name="native_dash_own_key_use">Upload my key</string>
   <string name="native_dash_own_key_password">No password needed</string>
   <string name="native_dash_own_key_failed">The key was not uploaded. Try again.</string>
+  <!-- OURS: the two new paths. A forgotten password is replaced with the recovery code, never by
+       email, and a phone that is signed in can end every other device's session. Nothing here names
+       what the app really is: these are account words, and they are all a screen shows. -->
+  <string name="native_forgot_link">Forgot password?</string>
+  <string name="native_forgot_title">Reset password</string>
+  <string name="native_forgot_note">Enter your recovery code and a new password.</string>
+  <string name="native_forgot_code">Recovery code</string>
+  <string name="native_forgot_code_hint">24 words, separated by spaces</string>
+  <string name="native_forgot_no_fallback">Without the password and the code, the account cannot be recovered.</string>
+  <string name="native_forgot_action">Reset password</string>
+  <string name="native_forgot_err_code_empty">Enter your recovery code</string>
+  <string name="native_forgot_err_code">That is not a 24-word code</string>
+  <string name="native_forgot_err_mismatch">That code does not match this account</string>
+  <string name="native_forgot_err_too_many">Too many attempts. Try again later.</string>
+  <string name="native_dash_sign_out_others">Sign out other devices</string>
+  <string name="native_dash_sign_out_others_ask">Other devices will need to sign in again. This phone stays signed in.</string>
+  <string name="native_dash_sign_out_others_yes">Sign them out</string>
+  <string name="native_dash_sign_out_others_done">Other devices signed out</string>
+  <string name="native_dash_sign_out_others_none">No other device was signed in</string>
+  <string name="native_dash_sign_out_others_failed">Could not sign them out</string>
+  <string name="native_forgot_done_restore">To bring your data back, use Restore on a new phone.</string>
+  <string name="native_forgot_done_continue">Continue</string>
 </resources>

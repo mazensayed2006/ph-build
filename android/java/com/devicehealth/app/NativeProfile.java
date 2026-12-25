@@ -95,6 +95,16 @@ final class NativeProfile {
         return call("api/account/avatar", "POST", b, token, "application/json");
     }
 
+    /* POST api/sessions/revoke-others -> {ok, token, signedOut}
+
+       Ends every session of this account except this one, and answers a NEW token for this one:
+       the worker raises the account's revoke line, which every token issued before it fails on its
+       next request - including the token that asked. The caller puts the new one where it keeps
+       the old, and nothing else on the phone changes. */
+    static Result revokeOthers(String token) {
+        return call("api/sessions/revoke-others", "POST", new JSONObject(), token, "application/json");
+    }
+
     /* POST api/logout -> {ok} */
     static Result logout(String token) {
         return call("api/logout", "POST", new JSONObject(), token, "application/json");

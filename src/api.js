@@ -538,9 +538,14 @@ async function sessionMacKey(env){
   const raw = await crypto.subtle.digest('SHA-256', enc.encode('ph-session:' + base));
   return crypto.subtle.importKey('raw', raw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign', 'verify']);
 }
-async function sessionToken(env, userId){
+/* `after` is the moment this token has to be newer than. A session that replaces others (a reset,
+   a sign-out of every other device) raises users.sess_after to "now", and a token minted in that
+   same millisecond would compare as issued before it - so the one token that must survive is
+   stamped at least a millisecond past the line it has to clear. Nothing else reads `i`. */
+async function sessionToken(env, userId, after){
   const exp = Date.now() + SESS_DAYS * 86400000;
-  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp, i: Date.now()})));
+  const iat = Math.max(Date.now(), (Number(after) || 0) + 1);
+  const body = b64urlEncode(enc.encode(JSON.stringify({u: userId, e: exp, i: iat})));
   const k = await sessionMacKey(env);
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', k, enc.encode(body)));
   return body + '.' + b64urlEncode(sig);
@@ -559,12 +564,15 @@ async function sessionClaim(env, token){
     return {uid: Number(p.u), exp: Number(p.e), iat: Number(p.i) || 0};
   } catch(e){ return null; }
 }
-async function makeSession(env, userId){
-  const token = await sessionToken(env, userId);
+async function makeSession(env, userId, after){
+  const token = await sessionToken(env, userId, after);
   const exp = Date.now() + SESS_DAYS * 86400000;
+  /* the row is dated the same way the token is: the session check compares created_at with the
+     same line, so the two cannot disagree about whether this session came before it */
+  const created = Math.max(Date.now(), (Number(after) || 0) + 1);
   try {
     await db(env).prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?,?,?,?)')
-      .bind(token, userId, Date.now(), exp).run();
+      .bind(token, userId, created, exp).run();
   } catch(e){}
   return token;
 }
@@ -2412,6 +2420,27 @@ async function api(req, env, url, ctx){
     return j({ok: true});
   }
 
+  /* Sign out every other device.
+
+     Sessions live 180 days, so a phone that was signed in once stays signed in for half a year.
+     `users.sess_after` is the moment every token issued before it stops being accepted, and it is
+     the only thing that can stop a signed token whose row is gone (sessionUser's fallback path) -
+     which is why this raises it instead of only deleting rows.
+
+     The device asking keeps working: its session row and its token are both replaced by ones
+     created after the moment above, and the new token comes back in the answer so the phone can
+     put it where it keeps the old one. Everything else is refused on its next request. */
+  if(p === '/api/sessions/revoke-others' && m === 'POST'){
+    if(!me) return j({error: 'unauthorized'}, 401);
+    const others = await db(env).prepare('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND token <> ?')
+      .bind(me.id, me.token).first();
+    const now = Date.now();
+    await db(env).prepare('UPDATE users SET sess_after = ? WHERE id = ?').bind(now, me.id).run();
+    await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(me.id).run();
+    const token = await makeSession(env, me.id, now);
+    return j({ok: true, token: token, signedOut: Number(others && others.n) || 0});
+  }
+
   if(p === '/api/account/display' && m === 'POST'){
     if(!me) return j({error: 'unauthorized'}, 401);
     const b = await req.json().catch(() => ({}));
@@ -3868,10 +3897,13 @@ const REC_MAX_ENVELOPE = 8192;         /* the design's blob is ~400 bytes; this 
 const REC_GET_PER_HOUR = 5;
 const REC_MAX_HISTORY = 4 * 1024 * 1024;   /* a compressed snapshot of 2000 messages with attachments measured 499 KB; 4 MB leaves room */
 const REC_HISTORY_KEEP = 2;            /* two snapshots per account, so a torn upload costs nothing */
+const REC_RESET_PER_HOUR = 5;          /* reset attempts per account per hour */
+const REC_RESET_IP_PER_HOUR = 20;      /* and per address, so one number cannot be hammered from many */
 
 function recEnvKey(e164, purpose){ return 'rec/env/' + e164 + '/' + purpose; }
 function recRateKey(e164, hour){ return 'rec/rl/' + e164 + '/' + hour; }
 function recHistKey(aci){ return 'rec/hist/' + aci; }
+function recVerifyKey(e164){ return 'rec/verify/' + e164; }
 
 /* a password compare that does not stop at the first wrong byte */
 function recSameText(a, b){
@@ -3962,7 +3994,34 @@ async function recReadDoc(env, e164, purpose){
   } catch(e){ return null; }
 }
 
-/* the four recovery routes. Anything else under /v1/recovery/ is a 404, not the web app's HTML. */
+/* ---------- the reset proof ----------
+ * A forgotten password is replaced on a phone that has no session and no old password, so the only
+ * thing it can prove is the 24 words. The words themselves never come here: the phone derives a
+ * 32-byte value from them (RecoveryVerifier on the device, HKDF over the same PBKDF2 the envelope
+ * uses) and this keeps a SHA-256 of that value under its own label.
+ *
+ * What that gives, and what it does not:
+ *   - a copy of KV is not a set of reset keys: the stored value is one-way, so nobody can forge a
+ *     proof from it, and it is derived from the code with its own label, so it opens no envelope;
+ *   - the reset proof is not the key and cannot open a single message; it only says "this person
+ *     holds the code", which is exactly what replacing a sign-in password needs;
+ *   - the label is what stops the same bytes being useful anywhere else.
+ */
+async function recVerifierHash(proof){ return sha256hex('ph-reset/v1|' + String(proof)); }
+
+/* a counter in KV, per hour. Unlike qTry it holds across isolates, which is the point on a route
+   that changes a password. KV has no atomic increment, so two simultaneous attempts can both slip
+   through; this is a speed bump on a 256-bit guess, not a lock. */
+async function recBump(env, key, max){
+  const k = key + '/' + Math.floor(Date.now() / 3600000);
+  let seen = 0;
+  try { seen = Number(await env.MEDIA.get(k)) || 0; } catch(e){}
+  if(seen >= max) return false;
+  try { await env.MEDIA.put(k, String(seen + 1), {expirationTtl: 3600}); } catch(e){}
+  return true;
+}
+
+/* the recovery routes. Anything else under /v1/recovery/ is a 404, not the web app's HTML. */
 async function recoveryApi(req, env, url){
   const p = url.pathname;
   const m = req.method;
@@ -4000,6 +4059,102 @@ async function recoveryApi(req, env, url){
     await env.MEDIA.put(recEnvKey(e164, purpose), JSON.stringify(doc));
 
     return j({stored: true});
+  }
+
+  /* PUT /v1/recovery/verify - the phone leaves the one-way value that proves the 24 words later.
+
+     Same auth and the same ownership checks as the envelope PUT: the account acting on its own
+     row. It writes no envelope and touches no key material, so re-sending it (every sign-in does)
+     can never invalidate anything a restore reads. */
+  if(p === '/v1/recovery/verify' && m === 'PUT'){
+    const acc = await recBasicAccount(req, env);
+    if(!acc) return j({error: 'unauthorized'}, 401);
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const e164 = String(b.e164 || '').trim();
+    const aci = String(b.aci || '').trim();
+    const proof = String(b.proof || '').trim();
+
+    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    /* 32 bytes, base64url without padding: the shape the phone derives and nothing else */
+    if(!/^[A-Za-z0-9_-]{43}$/.test(proof)) return j({error: 'bad proof'}, 400);
+
+    await env.MEDIA.put(recVerifyKey(e164), JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
+    return j({stored: true});
+  }
+
+  /* POST /v1/recovery/password - the signed-out "forgot password" path.
+
+     No session and no old password, so the proof is the 24 words, through the value the same
+     phone left at /v1/recovery/verify. Nothing here opens an envelope, and nothing here can:
+     the bytes on this worker stay sealed under the code.
+
+     What it deliberately does not touch: the envelope, the history, and every field the key is
+     sealed with. A password is a sign-in credential now; the key travels in the code.
+
+     Answers a session token, because the phone that just reset is signed in. Every token issued
+     before this moment stops working, so a reset also ends whoever else was in the account. */
+  if(p === '/v1/recovery/password' && m === 'POST'){
+    const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+
+    let b = null;
+    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
+    if(!b || typeof b !== 'object') return j({error: 'bad body'}, 400);
+
+    const username = String(b.username || '').trim().toLowerCase();
+    const proof = String(b.proof || '').trim();
+    const next = String(b.next || '');
+
+    /* one answer for an unknown name and for wrong words: a caller learns whether it can reset,
+       never whether an account exists */
+    const refuse = () => j({error: 'That code does not match this account.', code: 'code_mismatch'}, 403);
+    if(!username || !proof) return refuse();
+    if(next.length < 8) return j({error: 'That password is too short.', code: 'password_short'}, 400);
+
+    const tooMany = () => j({error: 'Too many attempts. Try again later.', code: 'too_many', retryAfterSeconds: 3600}, 429);
+    if(!(await recBump(env, 'rec/reset-ip/' + ip, REC_RESET_IP_PER_HOUR))) return tooMany();
+
+    const unameH = await nameHmac(env, username);
+    if(!(await recBump(env, 'rec/reset/' + unameH, REC_RESET_PER_HOUR))) return tooMany();
+
+    try { await ensureSchema(env); } catch(e){}
+    let row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE username = ? OR username_hmac = ?')
+      .bind(unameH, unameH).first();
+    if(!row){
+      const alt = await aliasOwner(env, username);
+      if(alt) row = await db(env).prepare('SELECT id, username, username_enc, display_name, display_enc FROM users WHERE id = ?').bind(alt).first();
+    }
+
+    /* the verifier is per number, and the number comes from the account's link, never from the
+       body: a caller cannot name a row it is not linked to */
+    let stored = null;
+    if(row){
+      const hit = await bridgeActiveLinkForUser(env, row.id);
+      const e164 = (hit && hit.ok && hit.row) ? String(hit.row.e164 || '') : '';
+      if(e164){
+        try { const raw = await env.MEDIA.get(recVerifyKey(e164)); if(raw) stored = JSON.parse(raw); } catch(e){ stored = null; }
+      }
+    }
+
+    /* the hash is computed whatever happened above, so an unknown name costs the same as a wrong
+       proof, and the compare is the same constant-time call either way */
+    const candidate = await recVerifierHash(proof);
+    const ok = !!(stored && stored.h) && eq(candidate, String(stored.h));
+    if(!ok) return refuse();
+
+    const salt = rndHex(16);
+    const hash = await pbkdf2hex(next, salt);
+    const now = Date.now();
+    await db(env).prepare('UPDATE users SET salt = ?, hash = ?, hash_v = ?, sess_after = ? WHERE id = ?')
+      .bind(salt, hash, KDF_VER, now, row.id).run();
+    await db(env).prepare('DELETE FROM sessions WHERE user_id = ?').bind(row.id).run();
+    const token = await makeSession(env, row.id, now);
+    const nm = await openedNames(env, row);
+    return j({ok: true, token: token, user: {id: row.id, username: nm.username, displayName: nm.displayName, isOwner: await isOwner(env, {username: nm.username})}});
   }
 
   if(p === '/v1/recovery/envelope' && m === 'GET'){
