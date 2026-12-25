@@ -6,6 +6,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.print.PrintManager;
 import android.content.res.ColorStateList;
@@ -25,6 +26,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.devicehealth.app.passkey.PasskeyCallback;
+import com.devicehealth.app.passkey.PasskeyCredential;
+import com.devicehealth.app.passkey.PasskeyListCallback;
+import com.devicehealth.app.passkey.PasskeyRemoveCallback;
 import com.devicehealth.app.passkey.PasskeyFailure;
 import com.devicehealth.app.passkey.PasskeyOutcome;
 import com.devicehealth.app.passkey.PasskeyState;
@@ -37,6 +41,7 @@ import org.json.JSONObject;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /* OURS: the owner dashboard's four sections.
@@ -94,9 +99,14 @@ final class NativeDashSections {
     private final Runnable reload;
 
     private TextView lockValue;
+    /* her own display name, kept for the form's first value */
+    private String myOwnName = "";
+    /* set by lockRow(): the screen that shows a lock row of its own, told when the lock changed */
+    private Runnable afterLock;
     private TextView myNameValue;
     private TextView myUserValue;
     private TextView passkeyValue;
+    private TextView linkValue;
     private TextView peerNameView;
     private TextView peerStateView;
     private TextView peerUserValue;
@@ -106,6 +116,8 @@ final class NativeDashSections {
     private boolean hasPin;
     /* one sign-out at a time: the call goes out once, whatever the button does */
     private boolean signingOut;
+    /* one call at a time for the other-devices row, the same as the sign-out row */
+    private boolean signingOutOthers;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
                                LinearLayout column, Runnable reload) {
@@ -121,6 +133,12 @@ final class NativeDashSections {
        same pieces (host, palette, form/fail/busy) without a column to build into */
     private NativeDashSections(Activity host, Colors c) {
         this(host, c, "", null, null, null);
+    }
+
+    /* the row-only instance: a screen that shows the lock row without the dashboard's column. The
+       token is here because the PIN is the account's, and setting it is a call to the worker. */
+    private NativeDashSections(Activity host, Colors c, String token) {
+        this(host, c, token == null ? "" : token, null, null, null);
     }
 
     /* the one place the sections go: the column of NativeOwnerDashActivity. Nothing is added
@@ -154,6 +172,58 @@ final class NativeDashSections {
                             public void onClick(View v) { enterCode(); }
                         }, 0), gap(10));
             }
+            /* the same row, on this account too: its own pairing state, and the control that
+               changes it - the other side's key, taken with that account's password once. Neither
+               reads anything of the owner's: `/api/me`, `/api/keys` and the peer's own escrow blob
+               are the session's own answers. */
+            addLinkStateRow();
+            addOwnKeyRow();
+            column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { peerKeyForm(); }
+                    }, R.string.native_dash_peer_key_info), gap(10));
+
+            /* HER OWN ACCOUNT - her side of the app, her values.
+             *
+             * The name is her account's own (`POST /api/me`, the session is the authority), and it is
+             * what the other phone reads as hers. The lock is this phone's: the PIN record lives in
+             * PinStore, the fingerprint key in this device's keystore, and the row opens the same
+             * menu the owner's row opens - one implementation, two accounts, each on its own phone.
+             * Nothing here is a control over the other side. */
+            myOwnName = me.optString("displayName", "");
+            column.addView(section(R.string.native_dash_my_account), gap(24));
+
+            TextView ownNameValue = value();
+            ownNameValue.setText(myOwnName.length() == 0
+                    ? (me.optString("username", "").length() == 0 ? "\u2014" : at(me.optString("username", "")))
+                    : myOwnName);
+            column.addView(valueRow(R.drawable.symbol_person_24, R.string.native_dash_my_name,
+                    ownNameValue, new View.OnClickListener() {
+                        public void onClick(View v) { editMyName(); }
+                    }, 0), gap(10));
+
+            lockValue = value();
+            column.addView(valueRow(R.drawable.symbol_person_circle_24, R.string.native_dash_lock_row,
+                    lockValue, new View.OnClickListener() {
+                        public void onClick(View v) { lockOptions(); }
+                    }, 0), gap(10));
+            paintLock(hasPin);
+
+            /* RECOVERY, ON THIS SIDE TOO. The 24 words are one code for the pair, and the phone
+               whose account id is lower is the one that makes it (RecoverySync.ensure). When that
+               is this account, the words were made here and the owner's screen waited for them
+               for ever - this screen had no row to show them on, and no row to put them back with.
+               Both halves belong to the account, not to the role, so both accounts get them. */
+            column.addView(section(R.string.native_dash_recovery), gap(24));
+            column.addView(actionRow(R.drawable.symbol_qrcode_24, R.string.native_dash_recovery_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { showWords(); }
+                    }, R.string.native_dash_info_recovery), gap(10));
+            column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_restore_row,
+                    false, new View.OnClickListener() {
+                        public void onClick(View v) { askRestore(); }
+                    }, R.string.native_dash_info_restore), gap(10));
+
             /* the way out is not the owner's: the retired profile screen served both accounts and
                had it, so the other phone keeps it here - one row on its own, below the pairing
                rows and away from everything that belongs to the owner */
@@ -215,6 +285,30 @@ final class NativeDashSections {
                 }, 0), gap(10));
         paintLock(hasPin);
 
+        /* THE FREEZE. What the other phone is told about this account stops moving while it is on:
+           last seen frozen at the moment it was switched on, and no read receipts (her ticks stop at
+           delivered). Everything on this phone keeps working normally - her last seen, her receipts,
+           this account's own message states. The truth is written by the worker (`frozen_at`), not
+           drawn here, so nothing on the other side can out-run it by re-syncing. */
+        final boolean frozen = full.optLong("frozenAt", 0L) > 0L;
+        column.addView(switchRow(R.drawable.symbol_timer_slash_24, R.string.native_dash_freeze,
+                R.string.native_dash_freeze_note, frozen,
+                new android.widget.CompoundButton.OnCheckedChangeListener() {
+                    public void onCheckedChanged(android.widget.CompoundButton button, boolean on) {
+                        setFreeze(button, on);
+                    }
+                }), gap(10));
+
+        /* OURS: every other device out of the account, this one left in.
+           Sessions live 180 days, so a phone that was signed in once stays signed in for half a
+           year and nothing on this screen could end it. The worker raises the account's revoke line
+           and answers a new token for this phone; the other devices are refused on their next
+           request instead of sitting there looking signed in. */
+        column.addView(actionRow(R.drawable.symbol_lock_24, R.string.native_dash_sign_out_others, false,
+                new View.OnClickListener() {
+                    public void onClick(View v) { askSignOutOthers(); }
+                }, 0), gap(10));
+
         /* The profile screen's last row, moved here with everything else it had: the way out of the
            account on this phone. Red like the row it was, in the same section, and it asks first -
            the session on this phone ends and the next open asks him to sign in. */
@@ -232,6 +326,27 @@ final class NativeDashSections {
         }
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
+
+        /* OURS: what a file's send depends on, in one row anyone can open. It is the account's own
+           pairing state, read from the account's own two routes (`/api/me`, `/api/keys`) - no owner
+           data in it - so both accounts get it: the other side is the one that needs to see why
+           nothing opens, and the row sits above the password row that fixes it. */
+        addLinkStateRow();
+
+        /* THIS PHONE'S KEY, the other half of the row below it: the other phone can only take a key
+           that this one has left on the worker. A phone that signed in before the escrow existed
+           never left one, and the row below then answered "no key was left" with nothing here to
+           fix it from. */
+        addOwnKeyRow();
+
+        /* OURS: the other side's key, taken with their password once.
+           The escrow belongs to the account that owns the key, so this phone opens it with that
+           account's password - typed here, used here, and never written down. After it opens, both
+           phones use the same key. */
+        column.addView(actionRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
+                false, new View.OnClickListener() {
+                    public void onClick(View v) { peerKeyForm(); }
+                }, R.string.native_dash_peer_key_info), gap(10));
 
         if (paired) {
             peerUserValue = value();
@@ -272,11 +387,7 @@ final class NativeDashSections {
         passkeyValue = value();
         column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_passkey_row,
                 passkeyValue, new View.OnClickListener() {
-                    public void onClick(View v) {
-                        passkeySetUp(host, token, new Runnable() {
-                            public void run() { passkeyState(host, token, passkeyValue); }
-                        });
-                    }
+                    public void onClick(View v) { passkeyManage(host, token, passkeyValue); }
                 }, 0), gap(10));
         passkeyState(host, token, passkeyValue);
 
@@ -391,6 +502,44 @@ final class NativeDashSections {
 
     /* one rounded row: its icon, the label, a value and a chevron, and - when there is a sentence
        for it - the little i at the end (0 = no icon, 0 = no i) */
+    /**
+     * One row with a switch at its end: the label, and the switch. The switch is drawn from the
+     * worker's own answer (whether the freeze is on), never from a value this phone remembers, so
+     * two phones and a reinstall all read the same thing.
+     */
+    private View switchRow(int iconRes, int labelRes, int noteRes, boolean on,
+                           android.widget.CompoundButton.OnCheckedChangeListener listener) {
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPaddingRelative(dp(18), dp(10), dp(12), dp(10));
+        box.setMinimumHeight(dp(54));
+        box.setBackground(round(c.card, dp(14), dp(1), c.border));
+
+        LinearLayout row = new LinearLayout(host);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        if (iconRes != 0) row.addView(icon(iconRes, c.sub));
+        TextView label = new TextView(host);
+        label.setText(labelRes);
+        label.setTextSize(15);
+        label.setTextColor(c.text);
+        row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        android.widget.Switch sw = new android.widget.Switch(host);
+        sw.setChecked(on);
+        sw.setOnCheckedChangeListener(listener);
+        row.addView(sw);
+        box.addView(row);
+
+        TextView note = new TextView(host);
+        note.setText(noteRes);
+        note.setTextSize(12);
+        note.setTextColor(c.sub);
+        note.setPaddingRelative(dp(30), dp(2), 0, 0);
+        box.addView(note);
+        return box;
+    }
+
     private View valueRow(int iconRes, int labelRes, TextView value, View.OnClickListener click, int infoRes) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -596,12 +745,56 @@ final class NativeDashSections {
 
     /* ---------- the lock ---------- */
 
+    /* what the lock row says: not locked, PIN, or PIN and the fingerprint. One place decides the
+       words, so the two screens that show this row cannot drift apart. */
+    static int lockValueRes(android.content.Context host, boolean on) {
+        if (!on) return R.string.native_dash_lock_off;
+        boolean bio = false;
+        try { bio = host != null && BioUnlock.enabled(host); } catch (Throwable t) {}
+        return bio ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin;
+    }
+
+    /** The switch, sent to the worker; the answer is the state, so a failure puts the switch back. */
+    private void setFreeze(final android.widget.CompoundButton button, final boolean on) {
+        button.setEnabled(false);
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.setFreeze(token, on);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        button.setEnabled(true);
+                        if (r == null || r.kind != NativeProfile.OK) {
+                            button.setChecked(!on);
+                            toast(R.string.native_profile_network);
+                            return;
+                        }
+                        reload.run();
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void paintLock(boolean on) {
         hasPin = on;
-        if (lockValue == null) return;
-        if (!on) { lockValue.setText(R.string.native_dash_lock_off); return; }
-        lockValue.setText(BioUnlock.enabled(host)
-                ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin);
+        if (lockValue != null) lockValue.setText(lockValueRes(host, on));
+        if (afterLock != null) afterLock.run();
+    }
+
+    /* THE LOCK ROW, FROM ANY SCREEN.
+     *
+     * The owner dashboard's lock row and the other account's screen show the same control, and it is
+     * the same lock: the menu, the PIN form, the two calls to the worker (set, then verify), the
+     * phone's own record (PinStore.save) and the fingerprint (BioUnlock). Only the row itself is
+     * each screen's own, because the two screens draw their rows differently.
+     *
+     * after: run when the lock or the fingerprint changed, so the screen repaints its own value. */
+    static void lockRow(Activity host, Colors c, String token, boolean hasPin, Runnable after) {
+        if (host == null || c == null) return;
+        NativeDashSections s = new NativeDashSections(host, c, token);
+        s.afterLock = after;
+        s.hasPin = hasPin;
+        s.lockOptions();
     }
 
     /* The lock row's own menu, and the only place in the app that turns the fingerprint on.
@@ -691,6 +884,39 @@ final class NativeDashSections {
                                 }
                                 if (set.kind == NativeProfile.OK) {
                                     fail(err, host.getString(R.string.native_dash_pin_unconfirmed));
+                                    return;
+                                }
+                                fail(err, message(set));
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+    }
+
+    /* HER NAME: one field, and the account's own display name - `POST /api/me {displayName}`, the
+       route the page's own name field uses. The session is the authority, so this needs no admin key
+       and cannot touch anyone else's name. */
+    private void editMyName() {
+        form(R.string.native_dash_my_name, new Field[]{
+                new Field(R.string.native_dash_my_name, myOwnName, false, false)
+        }, new Submit() {
+            public void submit(final AlertDialog d, EditText[] in, TextView err) {
+                final String name = in[0].getText().toString().trim();
+                if (name.isEmpty()) { fail(err, host.getString(R.string.native_profile_name_required)); return; }
+                busy(d, true);
+                new Thread(new Runnable() {
+                    public void run() {
+                        final NativeProfile.Result set = NativeDash.setDisplayName(token, name);
+                        host.runOnUiThread(new Runnable() {
+                            public void run() {
+                                busy(d, false);
+                                if (set.kind == NativeProfile.OK) {
+                                    myOwnName = name;
+                                    d.dismiss();
+                                    toast(R.string.native_profile_display_saved);
+                                    if (reload != null) reload.run();
                                     return;
                                 }
                                 fail(err, message(set));
@@ -794,6 +1020,317 @@ final class NativeDashSections {
         });
     }
 
+    /* THIS PHONE'S KEY: whether the account has left one on the worker, and the one step that puts
+       it there when it has not. The value is the worker's answer, never a guess: a call that did
+       not answer keeps the dash. */
+    private void addOwnKeyRow() {
+        final TextView value = value();
+        value.setText("\u2014");
+        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_own_key_row,
+                value, new View.OnClickListener() {
+                    public void onClick(View v) { ownKeyForm(); }
+                }, R.string.native_dash_own_key_info), gap(10));
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final String state = com.devicehealth.app.chat.KeyCarrier.INSTANCE.status(activity);
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        if ("present".equals(state)) { value.setText(R.string.native_dash_own_key_present); return; }
+                        if ("none".equals(state)) { value.setText(R.string.native_dash_own_key_none); return; }
+                        value.setText("\u2014");
+                    }
+                });
+            }
+        }, "own-key").start();
+    }
+
+    /* OURS: one tap, no field. The key is carried by the recovery code now, which is already on this
+       phone, so there is nothing to type: this seals the material (with this app's identity in it)
+       under that code, puts it on the worker, and reads it back to prove it opens. */
+    private void ownKeyForm() {
+        confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
+                R.string.native_dash_own_key_use, new KeySubmit() {
+                    public String run(String ignored) {
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.ensureUploaded(host);
+                    }
+                }, null, new Runnable() {
+                    public void run() { if (reload != null) reload.run(); }
+                });
+    }
+
+    /* OURS: the other phone's key arrives sealed to this phone's published key, so this is one tap as
+       well. Nothing is typed and no password crosses either phone. */
+    private void peerKeyForm() {
+        confirmKeyDialog(R.string.native_dash_peer_key_title, R.string.native_dash_peer_key_body,
+                R.string.native_dash_peer_key_use, new KeySubmit() {
+                    public String run(String ignored) {
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.inheritFromPeerBox(host);
+                    }
+                }, null, new Runnable() {
+                    public void run() { if (reload != null) reload.run(); }
+                });
+    }
+
+    /* the same form, for the chat: it asks by itself, once, when the two phones hold different keys */
+    static void askPeerKey(final Activity host, final Runnable declined, final Runnable applied) {
+        if (host == null) return;
+        new NativeDashSections(host, palette(host)).askPeerKeyDialog(declined, applied);
+    }
+
+    /* the chat asks for this phone's own password, once, when its key was never wrapped */
+    static void askOwnKey(final Activity host, final Runnable declined, final Runnable applied) {
+        if (host == null) return;
+        new NativeDashSections(host, palette(host)).askOwnKeyDialog(declined, applied);
+    }
+
+    /* the screen's palette, for a dialog shown outside the account screen (the chat asks by itself) */
+    static Colors palette(Activity host) {
+        return new Colors(
+                host.getColor(R.color.native_dash_card),
+                host.getColor(R.color.native_dash_text),
+                host.getColor(R.color.native_dash_sub),
+                host.getColor(R.color.native_dash_border),
+                host.getColor(R.color.native_dash_error),
+                host.getColor(R.color.native_accent),
+                host.getColor(R.color.native_dash_field));
+    }
+
+    /**
+     * OURS: the one-time ask, made by the chat itself.
+     *
+     * Shown when the other account's published key is not this phone's - the case that was missed:
+     * a phone that has been in use has an identity of its own, so it never asked, and the two keys
+     * stayed different while everything the other phone sealed refused to open here (his report,
+     * 251107551: the media frozen, the profile picture with it).
+     *
+     * Taking its key (`KeyCarrier.inheritFromPeerBox`) is one tap: the other phone leaves its identity
+     * sealed to this phone's published key, so nothing is typed. Closing the dialog keeps this phone's
+     * key and says plainly what that costs.
+     */
+    private void askPeerKeyDialog(final Runnable declined, final Runnable onApplied) {
+        confirmKeyDialog(R.string.native_dash_peer_key_mismatch_title, R.string.native_dash_peer_key_mismatch,
+                R.string.native_dash_peer_key_use, new KeySubmit() {
+                    public String run(String ignored) {
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.inheritFromPeerBox(host);
+                    }
+                }, declined, onApplied);
+    }
+
+    /**
+     * OURS: this phone's own key has never been wrapped, so the other phone has nothing to take.
+     *
+     * The wrap needs the password, and the password is the one thing this app does not keep: it is
+     * known only at sign-in. A phone that was already signed in before the escrow existed therefore
+     * never produced a blob, and the other side's password field had nothing to open (his report,
+     * 251120431). This asks for it once, wraps, and puts the blob up; the password is used for that
+     * one call and not written anywhere.
+     */
+    private void askOwnKeyDialog(final Runnable declined, final Runnable onApplied) {
+        confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
+                R.string.native_dash_own_key_use, new KeySubmit() {
+                    public String run(String ignored) {
+                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.ensureUploaded(host);
+                    }
+                }, declined, onApplied);
+    }
+
+    /** what a key call answered, as the sentence for it - the reasons are not one sentence */
+    private String keyFailure(String reason) {
+        if ("ok".equals(reason) || "present".equals(reason)) return "";
+        if ("no-identity".equals(reason)) return host.getString(R.string.native_dash_key_no_identity);
+        if ("no-code".equals(reason)) return host.getString(R.string.native_dash_key_no_code);
+        if ("no-account".equals(reason)) return host.getString(R.string.native_dash_key_no_account);
+        if ("verify-failed".equals(reason)) return host.getString(R.string.native_dash_key_verify_failed);
+        if ("no-box".equals(reason)) return host.getString(R.string.native_dash_key_no_box);
+        if ("wrong-key".equals(reason)) return host.getString(R.string.native_dash_key_wrong_key);
+        if ("no-blob".equals(reason)) return host.getString(R.string.native_dash_peer_key_no_blob);
+        if ("wrong-password".equals(reason) || "no-password".equals(reason)) {
+            return host.getString(R.string.native_dash_peer_key_failed);
+        }
+        if ("failed".equals(reason)) return host.getString(R.string.native_dash_own_key_failed);
+        return host.getString(R.string.native_dash_peer_key_network);
+    }
+
+    /**
+     * One password, one call, one answer.
+     *
+     * The two asks - the other account's key, and this account's own key being wrapped for the first
+     * time - differ only in the words and in the call behind them, so they share this dialog. The
+     * field is emptied whatever happened: the password was typed to open or seal one blob, not to
+     * stay on the screen.
+     */
+    private void keyDialog(int titleRes, int bodyRes, int useRes, int labelRes, final KeySubmit submit,
+                           final Runnable declined, final Runnable onApplied) {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPaddingRelative(pad, dp(8), pad, 0);
+
+        if (bodyRes != 0) {
+            TextView body = new TextView(host);
+            body.setText(bodyRes);
+            body.setTextSize(14);
+            body.setTextColor(c.sub);
+            box.addView(body);
+        }
+
+        final EditText in = new EditText(host);
+        in.setSingleLine(true);
+        in.setHint(labelRes);
+        in.setTextSize(16);
+        in.setTextColor(c.text);
+        in.setBackground(round(c.field, dp(12), dp(1), c.border));
+        in.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
+        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        inLp.topMargin = dp(12);
+        inLp.bottomMargin = dp(12);
+        box.addView(in, inLp);
+
+        final TextView err = new TextView(host);
+        err.setTextSize(13);
+        err.setTextColor(c.error);
+        err.setPaddingRelative(0, dp(8), 0, 0);
+        err.setVisibility(View.GONE);
+        box.addView(err);
+
+        ScrollView sc = new ScrollView(host);
+        sc.addView(box);
+
+        final boolean[] applied = new boolean[1];
+        final AlertDialog d = new AlertDialog.Builder(host)
+                .setTitle(titleRes)
+                .setView(sc)
+                .setPositiveButton(useRes, null)
+                .setNegativeButton(R.string.native_dash_peer_key_leave, null)
+                .create();
+
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        final String typed = in.getText().toString();
+                        if (typed.length() == 0) {
+                            fail(err, host.getString(R.string.native_dash_peer_key_empty));
+                            return;
+                        }
+                        busy(d, true);
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final String reason = submit.run(typed);
+                                host.runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        busy(d, false);
+                                        in.setText("");
+                                        if ("ok".equals(reason)) {
+                                            applied[0] = true;
+                                            d.dismiss();
+                                            toast(R.string.native_dash_peer_key_done);
+                                            if (onApplied != null) onApplied.run();
+                                            return;
+                                        }
+                                        fail(err, keyFailure(reason));
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                });
+            }
+        });
+        /* closed without an answer: nothing changed, and the caller hears it once */
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface di) {
+                if (!applied[0] && declined != null) declined.run();
+            }
+        });
+        d.show();
+    }
+
+    /**
+     * OURS: the same dialog with nothing to type.
+     *
+     * The two key asks stopped needing a secret from the person: the recovery code is on this phone,
+     * and the other phone's identity arrives sealed to this phone's key. A field here would be a field
+     * that asks for something the app already has.
+     */
+    private void confirmKeyDialog(int titleRes, int bodyRes, int useRes, final KeySubmit submit,
+                                  final Runnable declined, final Runnable onApplied) {
+        int pad = dp(20);
+        LinearLayout box = new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPaddingRelative(pad, dp(8), pad, dp(12));
+
+        if (bodyRes != 0) {
+            TextView body = new TextView(host);
+            body.setText(bodyRes);
+            body.setTextSize(14);
+            body.setTextColor(c.sub);
+            box.addView(body);
+        }
+
+        final TextView err = new TextView(host);
+        err.setTextSize(13);
+        err.setTextColor(c.error);
+        err.setPaddingRelative(0, dp(8), 0, 0);
+        err.setVisibility(View.GONE);
+        box.addView(err);
+
+        ScrollView sc = new ScrollView(host);
+        sc.addView(box);
+
+        final boolean[] applied = new boolean[1];
+        final AlertDialog d = new AlertDialog.Builder(host)
+                .setTitle(titleRes)
+                .setView(sc)
+                .setPositiveButton(useRes, null)
+                .setNegativeButton(R.string.native_dash_peer_key_leave, null)
+                .create();
+
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        busy(d, true);
+                        new Thread(new Runnable() {
+                            public void run() {
+                                final String reason = submit.run("");
+                                host.runOnUiThread(new Runnable() {
+                                    public void run() {
+                                        busy(d, false);
+                                        if (host.isFinishing()) return;
+                                        if ("ok".equals(reason) || "present".equals(reason)) {
+                                            applied[0] = true;
+                                            d.dismiss();
+                                            toast(R.string.native_dash_peer_key_done);
+                                            if (onApplied != null) onApplied.run();
+                                            return;
+                                        }
+                                        fail(err, keyFailure(reason));
+                                    }
+                                });
+                            }
+                        }).start();
+                    }
+                });
+            }
+        });
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            public void onDismiss(DialogInterface di) {
+                if (!applied[0] && declined != null) declined.run();
+            }
+        });
+        d.show();
+    }
+
+    /* the call behind one password dialog: "ok", or the reason it was not */
+    private interface KeySubmit {
+        String run(String typed);
+    }
+
     /* the account's own password: one form, shared with the account screen */
     static void editPassword(Activity host, Colors c, String token) {
         if (host == null || c == null) return;
@@ -822,6 +1359,13 @@ final class NativeDashSections {
                 new Thread(new Runnable() {
                     public void run() {
                         final NativeProfile.Result r = NativeProfile.password(tok, current, next);
+                        /* OURS: a changed password is no longer a changed key.
+                           The key is sealed under the recovery code, so nothing has to be re-wrapped
+                           here - which is also why the owner changing someone else's password can no
+                           longer strand their messages (the review's item 5). */
+                        if (r.kind == NativeProfile.OK) {
+                            com.devicehealth.app.Trace.mark("carrier.password-changed");
+                        }
                         host.runOnUiThread(new Runnable() {
                             public void run() {
                                 busy(d, false);
@@ -839,6 +1383,96 @@ final class NativeDashSections {
         });
     }
 
+    /* ---------- the link state ---------- */
+
+    /* The row's own value: the state as one short sentence. Asked on a thread of its own, because
+       both calls are HTTP and the account screen draws on the main thread. */
+    /* OURS: the row itself, one implementation for both accounts - the owner's screen and the other
+       side's draw the same line, open the same dialog and write the same report row. */
+    private void addLinkStateRow() {
+        linkValue = value();
+        column.addView(valueRow(R.drawable.symbol_link_24, R.string.native_dash_link_state_row,
+                linkValue, new View.OnClickListener() {
+                    public void onClick(View v) { linkStateDialog(host, linkValue); }
+                }, 0), gap(10));
+        linkState(host, linkValue);
+    }
+
+    static void linkState(final Activity host, final TextView value) {
+        if (host == null || value == null) return;
+        value.setText("\u2014");
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final com.devicehealth.app.chat.LinkState.Report report =
+                        com.devicehealth.app.chat.LinkState.fetch(activity);
+                com.devicehealth.app.chat.LinkState.report(activity, report.getState());
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        value.setText(linkStateShort(report.getState()));
+                    }
+                });
+            }
+        }, "link-state").start();
+    }
+
+    /* What he tapped for: the state, one line of why, and when it was read. The same sentence the
+       row shows, so the two can never disagree. */
+    static void linkStateDialog(final Activity host, final TextView value) {
+        if (host == null) return;
+        final Activity activity = host;
+        new Thread(new Runnable() {
+            public void run() {
+                final com.devicehealth.app.chat.LinkState.Report report =
+                        com.devicehealth.app.chat.LinkState.fetch(activity);
+                com.devicehealth.app.chat.LinkState.report(activity, report.getState());
+                activity.runOnUiThread(new Runnable() {
+                    public void run() {
+                        if (activity.isFinishing()) return;
+                        if (value != null) value.setText(linkStateShort(report.getState()));
+                        String checked = activity.getString(R.string.native_dash_link_checked,
+                                android.text.format.DateFormat.getTimeFormat(activity)
+                                        .format(new java.util.Date(report.getCheckedAt())));
+                        new AlertDialog.Builder(activity)
+                                .setTitle(linkStateTitle(report.getState()))
+                                .setMessage(activity.getString(linkStateReason(report.getState())) + "\n" + checked)
+                                .setPositiveButton(R.string.native_dash_link_close, null)
+                                .show();
+                    }
+                });
+            }
+        }, "link-state-dialog").start();
+    }
+
+    /* the row's value is two or three words - the row is one line, and the sentence belongs in the
+       dialog it opens */
+    private static int linkStateShort(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_short_present;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_short_waiting;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_short_unpaired;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_short_signed_out;
+        return R.string.native_dash_link_short_unknown;
+    }
+
+    /* the four states, and the one that is not a state at all: a call that did not answer claims
+       nothing, so it says so instead of picking one of them */
+    private static int linkStateTitle(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_present;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_paired_no_key;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_unpaired;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_unauthorized;
+        return R.string.native_dash_link_unknown;
+    }
+
+    private static int linkStateReason(String state) {
+        if (com.devicehealth.app.chat.LinkState.PRESENT.equals(state)) return R.string.native_dash_link_present_why;
+        if (com.devicehealth.app.chat.LinkState.PAIRED_NO_KEY.equals(state)) return R.string.native_dash_link_paired_no_key_why;
+        if (com.devicehealth.app.chat.LinkState.UNPAIRED.equals(state)) return R.string.native_dash_link_unpaired_why;
+        if (com.devicehealth.app.chat.LinkState.UNAUTHORIZED.equals(state)) return R.string.native_dash_link_unauthorized_why;
+        return R.string.native_dash_link_unknown_why;
+    }
+
     /* ---------- the passkey ---------- */
 
     /* the row's value: whether this account holds a passkey, asked of the app - the credential is
@@ -850,11 +1484,89 @@ final class NativeDashSections {
         Passkeys.status(host, token, new PasskeyStateCallback() {
             @Override public void onState(PasskeyState state) {
                 if (state == null) return;
+                /* an answer that never came keeps the dash: "Set up" is a claim about the account,
+                   and a row that could not ask has nothing to claim */
+                if (!state.getKnown()) return;
                 value.setText(!state.getSupported() ? R.string.native_dash_passkey_unsupported
                         : state.getRegistered() ? R.string.native_dash_passkey_registered
                         : R.string.native_dash_passkey_none);
             }
         });
+    }
+
+    /* OURS: the row opens what the account actually holds.
+
+       It ran the ceremony on every tap, which is how the account ended up with a second credential
+       nobody asked for, and how the row could say "Set up" while the account was registered - the
+       row was never asking, only offering. This asks the server first, with the session the screen
+       already holds, and then either offers a first passkey or shows the ones that exist with a way
+       to remove each. */
+    static void passkeyManage(final Activity host, final String token, final TextView value) {
+        if (host == null) return;
+        if (token == null || token.length() == 0) {
+            Toast.makeText(host, host.getString(R.string.passkey_err_session), Toast.LENGTH_LONG).show();
+            return;
+        }
+        Passkeys.list(host, token, new PasskeyListCallback() {
+            @Override public void onList(List<PasskeyCredential> credentials, PasskeyFailure failure, String detail) {
+                if (credentials == null) {
+                    /* the whole sentence, not the two lines a toast fits: a provider's refusal is
+                       the only account of itself there is, and it was being cut off */
+                    PasskeyText.show(host, failure, detail);
+                    return;
+                }
+                if (credentials.isEmpty()) {
+                    passkeySetUp(host, token, new Runnable() {
+                        public void run() { passkeyState(host, token, value); }
+                    });
+                    return;
+                }
+                showPasskeys(host, token, value, credentials);
+            }
+        });
+    }
+
+    /* one line per passkey: when it was added. Tapping one offers to remove it, which is the only
+       way to get back to a single credential without a second account. */
+    private static void showPasskeys(final Activity host, final String token, final TextView value,
+                                     final List<PasskeyCredential> credentials) {
+        final String[] labels = new String[credentials.size()];
+        for (int i = 0; i < credentials.size(); i++) {
+            String added = android.text.format.DateFormat.getDateFormat(host)
+                    .format(new Date(credentials.get(i).getCreatedAt()));
+            labels[i] = host.getString(R.string.passkey_manage_added, added);
+        }
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.passkey_manage_title)
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        confirmRemove(host, token, value, credentials.get(which));
+                    }
+                })
+                .setNegativeButton(R.string.passkey_manage_close, null)
+                .show();
+    }
+
+    private static void confirmRemove(final Activity host, final String token, final TextView value,
+                                      final PasskeyCredential credential) {
+        new AlertDialog.Builder(host)
+                .setMessage(R.string.passkey_manage_remove_confirm)
+                .setPositiveButton(R.string.passkey_manage_remove, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Passkeys.remove(host, token, credential.getId(), new PasskeyRemoveCallback() {
+                            @Override public void onRemoved(boolean ok, int remaining, PasskeyFailure failure, String detail) {
+                                if (!ok) {
+                                    PasskeyText.show(host, failure, detail);
+                                    return;
+                                }
+                                Toast.makeText(host, host.getString(R.string.passkey_manage_removed), Toast.LENGTH_LONG).show();
+                                passkeyState(host, token, value);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton(R.string.passkey_manage_close, null)
+                .show();
     }
 
     /* the ceremony, with the session this screen already read - no second WebView */
@@ -872,7 +1584,7 @@ final class NativeDashSections {
                     return;
                 }
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                Toast.makeText(host, PasskeyText.message(host, outcome), Toast.LENGTH_LONG).show();
+                PasskeyText.show(host, outcome.getFailure(), outcome.getDetail());
             }
         });
     }
@@ -946,8 +1658,12 @@ final class NativeDashSections {
                         if (code.length() == 0) { toastText(message(r)); return; }
                         long until = r.json.optLong("expiresAt", System.currentTimeMillis() + 3600000L);
                         SimpleDateFormat f = new SimpleDateFormat("HH:mm", locale());
+                        /* the code is read out on this phone and typed on the other one, so the
+                           sheet names the field it goes in: a code with no receiver is a code that
+                           looks broken (his report, 252009222) */
                         showCode(R.string.native_dash_reprovision_title, code,
-                                host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until))));
+                                host.getString(R.string.native_dash_reprovision_note, f.format(new Date(until)))
+                                        + "\n\n" + host.getString(R.string.native_dash_reprovision_where));
                     }
                 });
             }
@@ -958,6 +1674,60 @@ final class NativeDashSections {
 
     /* the profile screen's logoutBtn, in one dialog: the call first, then the phone's own sign-out,
        and a call that failed is not a reason to stay signed in on this phone */
+    /* ---------- the other devices ---------- */
+
+    /* Asks first: the other phones have to sign in again, and this one does not. */
+    private void askSignOutOthers() {
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.native_dash_sign_out_others)
+                .setMessage(R.string.native_dash_sign_out_others_ask)
+                .setPositiveButton(R.string.native_dash_sign_out_others_yes, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { signOutOthers(); }
+                })
+                .setNegativeButton(R.string.native_dash_cancel, null)
+                .show();
+    }
+
+    /* One call, one new token. The worker answers a token that was minted after the moment it ended
+       everything else, so this phone stays signed in - and the phone has to keep it, or the next
+       request from here would be the one refused. It goes where every other reader already looks
+       for the session: 'ph_t' (WebSession) and the watch service's 'ph' / token copy. */
+    private void signOutOthers() {
+        if (signingOutOthers) return;
+        signingOutOthers = true;
+        final String tok = NativeProfile.token(host);
+        if (tok == null || tok.length() == 0) {
+            signingOutOthers = false;
+            toast(R.string.native_dash_sign_out_others_failed);
+            return;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.revokeOthers(tok);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        signingOutOthers = false;
+                        if (r.kind != NativeProfile.OK) {
+                            toast(R.string.native_dash_sign_out_others_failed);
+                            return;
+                        }
+                        String fresh = r.json == null ? "" : r.json.optString("token", "");
+                        if (fresh.length() > 0) {
+                            WebSession.write(host, "ph_t", fresh);
+                            try {
+                                host.getSharedPreferences("ph", Context.MODE_PRIVATE)
+                                        .edit().putString("token", fresh).apply();
+                            } catch (Throwable t) {}
+                        }
+                        int ended = r.json == null ? 0 : r.json.optInt("signedOut", 0);
+                        toast(ended > 0 ? R.string.native_dash_sign_out_others_done
+                                        : R.string.native_dash_sign_out_others_none);
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void askSignOut() {
         new AlertDialog.Builder(host)
                 .setTitle(R.string.native_dash_signout_title)
@@ -1195,12 +1965,168 @@ final class NativeDashSections {
        answers, not this phone. A phone with no PIN set has nothing to ask for and goes straight in.
        The page remembers a good answer for the life of the page; this asks every time the sheet
        opens, which is the stricter half of the same rule. */
+    /* THE WORDS AND THE PIN IN ONE PLACE.
+     *
+     * The PIN used to be a dialog of its own in front of the sheet, and on a device it came up with
+     * nothing to type into: CONFIRM closed it and the words never appeared. The 24 words are the
+     * only way back into the account, and the row that shows them sat behind a dialog nobody could
+     * fill (his report, on the emulator).
+     *
+     * So the PIN is a field inside the sheet it unlocks, built here with a height of its own rather
+     * than left to the dialog to measure, focused with the keyboard up when the sheet opens, and the
+     * words behind it are hidden rather than absent. One view tree, one dialog, no second window
+     * that can come up empty.
+     */
     private void showWords() {
-        if (PinStore.has(host) || hasPin) {
-            askForPin();
-            return;
+        final boolean needPin = PinStore.has(host) || hasPin;
+
+        final LinearLayout holder = new LinearLayout(host);
+        holder.setOrientation(LinearLayout.VERTICAL);
+
+        /* Share and print, in the sheet's own body: the same words, the same lock. The body is
+           rebuilt when the code arrives, so the two buttons live in a wrapper beside it rather than
+           in it, and they start disabled exactly like Copy. */
+        final Button shareBtn = new Button(host);
+        shareBtn.setText(R.string.native_dash_recovery_share);
+        final Button printBtn = new Button(host);
+        printBtn.setText(R.string.native_dash_recovery_print);
+        final LinearLayout extras = new LinearLayout(host);
+        extras.setOrientation(LinearLayout.HORIZONTAL);
+        extras.addView(shareBtn);
+        extras.addView(printBtn);
+        /* whether the words are backed up is part of the answer, not a footnote: the sheet says
+           which of the two it is every time it opens, and retries the backup while it says so */
+        final TextView status = note(R.string.native_dash_recovery_not_backed_up);
+        status.setVisibility(View.GONE);
+
+        final LinearLayout wrap = new LinearLayout(host);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+
+        /* the words on paper: the sheet copies what it is showing and nothing else, so the button
+           is dead until there are words on it - the page's own recCopy does the same, and it is
+           how the printed copy he asked for gets made */
+        final String[] shown = new String[]{null};
+        final AlertDialog[] dlg = new AlertDialog[1];
+        /* the field the sheet focuses when it opens; null when the account has no PIN */
+        final EditText[] pinRef = new EditText[1];
+
+        if (needPin) {
+            LinearLayout pinCard = new LinearLayout(host);
+            pinCard.setOrientation(LinearLayout.VERTICAL);
+            TextView label = new TextView(host);
+            label.setText(R.string.native_dash_recovery_pin_label);
+            label.setTextSize(13);
+            label.setTextColor(c.sub);
+            pinCard.addView(label);
+
+            final EditText pinField = new EditText(host);
+            pinRef[0] = pinField;
+            pinField.setSingleLine(true);
+            pinField.setTextSize(18);
+            pinField.setTextColor(c.text);
+            pinField.setBackground(round(c.field, dp(12), dp(1), c.border));
+            pinField.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
+            pinField.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+            /* a height of its own, not the dialog's idea of one */
+            LinearLayout.LayoutParams fieldLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+            fieldLp.topMargin = dp(6);
+            pinCard.addView(pinField, fieldLp);
+
+            final TextView pinError = new TextView(host);
+            pinError.setTextSize(13);
+            pinError.setTextColor(c.error);
+            pinError.setPaddingRelative(0, dp(6), 0, 0);
+            pinError.setVisibility(View.GONE);
+            pinCard.addView(pinError);
+
+            final Button confirm = new Button(host);
+            confirm.setAllCaps(false);
+            confirm.setText(R.string.native_dash_recovery_pin_confirm);
+            LinearLayout.LayoutParams confirmLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            confirmLp.topMargin = dp(8);
+            pinCard.addView(confirm, confirmLp);
+            confirm.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    final String pin = PinStore.normPin(pinField.getText().toString());
+                    if (!pin.matches("[0-9]{4,6}")) {
+                        pinError.setText(R.string.native_dash_pin_short);
+                        pinError.setVisibility(View.VISIBLE);
+                        return;
+                    }
+                    confirm.setEnabled(false);
+                    new Thread(new Runnable() {
+                        public void run() {
+                            final NativeProfile.Result r = NativeDash.pinVerify(token, pin);
+                            host.runOnUiThread(new Runnable() {
+                                public void run() {
+                                    confirm.setEnabled(true);
+                                    if (r != null && r.kind == NativeProfile.OK) {
+                                        /* the same sheet, one step on: the PIN card goes, the
+                                           words come out, and the backup check runs */
+                                        pinCard.setVisibility(View.GONE);
+                                        holder.setVisibility(View.VISIBLE);
+                                        extras.setVisibility(View.VISIBLE);
+                                        fillWords(holder, status, shareBtn, printBtn, shown, dlg[0]);
+                                        return;
+                                    }
+                                    pinError.setText(message(r));
+                                    pinError.setVisibility(View.VISIBLE);
+                                }
+                            });
+                        }
+                    }).start();
+                }
+            });
+
+            wrap.addView(pinCard);
+            /* the words are here and hidden, not absent: they appear when the PIN answers */
+            holder.setVisibility(View.GONE);
+            extras.setVisibility(View.GONE);
         }
-        showWordsNow();
+
+        wrap.addView(holder);
+        wrap.addView(status);
+        wrap.addView(extras);
+
+        final AlertDialog d = sheet(R.string.native_dash_recovery_title, wrap,
+                R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
+                });
+        dlg[0] = d;
+        shareBtn.setEnabled(false);
+        printBtn.setEnabled(false);
+        shareBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { shareWords(shown[0]); }
+        });
+        printBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { printWords(shown[0]); }
+        });
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            public void onShow(DialogInterface di) {
+                copyEnabled(d, false);
+                if (needPin) {
+                    /* the caret in the field and the keyboard up: the sheet opens ready to be
+                       answered, not with a field nobody notices */
+                    try {
+                        EditText field = pinRef[0];
+                        if (field != null) {
+                            field.requestFocus();
+                            android.view.inputmethod.InputMethodManager im =
+                                    (android.view.inputmethod.InputMethodManager)
+                                            host.getSystemService(Context.INPUT_METHOD_SERVICE);
+                            if (im != null) im.showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                        }
+                    } catch (Throwable t) {
+                        /* a keyboard that will not come up is not a sheet that cannot be answered */
+                    }
+                    return;
+                }
+                fillWords(holder, status, shareBtn, printBtn, shown, d);
+            }
+        });
+        d.show();
     }
 
     /* ---------- restoring the keys on a new phone ---------- */
@@ -1247,108 +2173,82 @@ final class NativeDashSections {
         });
     }
 
-    private void askForPin() {
-        form(R.string.native_dash_recovery_pin_title, R.string.native_dash_recovery_pin_confirm,
-                new Field[]{new Field(R.string.native_dash_recovery_pin_label, "", true, true)},
-                new Submit() {
-                    public void submit(final AlertDialog d, EditText[] in, final TextView err) {
-                        final String pin = PinStore.normPin(in[0].getText().toString());
-                        if (!pin.matches("[0-9]{4,6}")) {
-                            fail(err, host.getString(R.string.native_dash_pin_short));
-                            return;
-                        }
-                        busy(d, true);
-                        new Thread(new Runnable() {
-                            public void run() {
-                                final NativeProfile.Result r = NativeDash.pinVerify(token, pin);
-                                host.runOnUiThread(new Runnable() {
-                                    public void run() {
-                                        busy(d, false);
-                                        if (r != null && r.kind == NativeProfile.OK) {
-                                            d.dismiss();
-                                            showWordsNow();
-                                            return;
-                                        }
-                                        fail(err, message(r));
-                                    }
-                                });
-                            }
-                        }).start();
-                    }
-                });
-    }
-
-    private void showWordsNow() {
+    /**
+     * The words themselves, in the sheet that is already open.
+     *
+     * Called once the sheet is up - straight away when the account has no PIN, and after a good PIN
+     * otherwise - so every view it touches exists. The sheet's Copy, Share and Print are switched on
+     * here and nowhere else: they act on what is on screen, and there is nothing on screen until
+     * this runs.
+     */
+    private void fillWords(final LinearLayout holder, final TextView status, final Button shareBtn,
+                           final Button printBtn, final String[] shown, final AlertDialog d) {
         java.util.List<String> have = Recovery.split(NativeDash.words(host));
-        boolean ready = have.size() == 24 || have.size() == 12;
-        final LinearLayout holder = new LinearLayout(host);
-        holder.setOrientation(LinearLayout.VERTICAL);
+        final boolean ready = have.size() == 24 || have.size() == 12;
+        holder.removeAllViews();
         holder.addView(ready ? gridOf(have) : note(R.string.native_dash_recovery_note));
-
-        /* Share and print, in the sheet's own body: the same words, the same lock. The body is
-           rebuilt when the code arrives, so the two buttons live in a wrapper beside it rather than
-           in it, and they start disabled exactly like Copy. */
-        final Button shareBtn = new Button(host);
-        shareBtn.setText(R.string.native_dash_recovery_share);
-        final Button printBtn = new Button(host);
-        printBtn.setText(R.string.native_dash_recovery_print);
-        LinearLayout extras = new LinearLayout(host);
-        extras.setOrientation(LinearLayout.HORIZONTAL);
-        extras.addView(shareBtn);
-        extras.addView(printBtn);
-        final LinearLayout wrap = new LinearLayout(host);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.addView(holder);
-        wrap.addView(extras);
-        /* the words on paper: the sheet copies what it is showing and nothing else, so the button
-           is dead until there are words on it - the page's own recCopy does the same, and it is
-           how the printed copy he asked for gets made */
-        final String[] shown = new String[]{ready ? joined(have) : null};
-        final AlertDialog d = sheet(R.string.native_dash_recovery_title, wrap,
-                R.string.native_dash_recovery_copy, new DialogInterface.OnClickListener() {
-                    public void onClick(DialogInterface di, int which) { copyWords(shown[0]); }
-                });
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface di) { copyEnabled(d, shown[0] != null); }
-        });
-        shareBtn.setEnabled(shown[0] != null);
-        printBtn.setEnabled(shown[0] != null);
-        shareBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { shareWords(shown[0]); }
-        });
-        printBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { printWords(shown[0]); }
-        });
-        d.show();
-        if (ready) return;
+        shown[0] = ready ? joined(have) : null;
+        shareBtn.setEnabled(ready);
+        printBtn.setEnabled(ready);
+        copyEnabled(d, ready);
         new Thread(new Runnable() {
             public void run() {
                 RecoverySync.Result r;
                 try {
                     r = RecoverySync.ensure(host);
                 } catch (Throwable t) {
-                    r = RecoverySync.Result.failed();
+                    r = RecoverySync.Result.internal(t);
                 }
                 final RecoverySync.Result result = r;
                 host.runOnUiThread(new Runnable() {
                     public void run() {
-                        holder.removeAllViews();
                         java.util.List<String> words = Recovery.split(result.words);
                         if (words.size() == 24 || words.size() == 12) {
-                            holder.addView(gridOf(words));
-                            shown[0] = joined(words);
-                            shareBtn.setEnabled(true);
-                            printBtn.setEnabled(true);
-                            copyEnabled(d, true);
+                            if (!ready) {
+                                holder.removeAllViews();
+                                holder.addView(gridOf(words));
+                                shown[0] = joined(words);
+                                shareBtn.setEnabled(true);
+                                printBtn.setEnabled(true);
+                                copyEnabled(d, true);
+                            }
+                            /* OURS: the code that was written down before the two phones linked is
+                               not the code any more. Said once, here, where the new one is shown - and
+                               only ever one code on the screen. */
+                            boolean changed = host.getSharedPreferences("ph", android.content.Context.MODE_PRIVATE)
+                                    .getBoolean("rec_code_changed", false);
+                            if (changed) {
+                                status.setText(R.string.native_dash_recovery_code_changed);
+                                host.getSharedPreferences("ph", android.content.Context.MODE_PRIVATE)
+                                        .edit().putBoolean("rec_code_changed", false).apply();
+                            } else {
+                                status.setText(result.backedUp
+                                        ? R.string.native_dash_recovery_backed_up
+                                        : R.string.native_dash_recovery_not_backed_up);
+                            }
+                            status.setVisibility(View.VISIBLE);
                         } else {
-                            holder.addView(note(result.waiting
-                                    ? R.string.native_dash_recovery_wait
-                                    : R.string.native_dash_recovery_offline));
+                            holder.removeAllViews();
+                            holder.addView(note(sentence(result.why)));
+                            status.setVisibility(View.GONE);
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    /* one sentence per cause. "This phone has no identity yet" and "the server did not answer" are
+       two different nights of chasing, and the screen is not allowed to name the wrong one. */
+    private static int sentence(RecoverySync.Result.Why why) {
+        switch (why) {
+            case WAITING:     return R.string.native_dash_recovery_wait;
+            case NO_IDENTITY: return R.string.native_dash_recovery_no_identity;
+            case STORE_FAILED: return R.string.native_dash_recovery_store_failed;
+            case INTERNAL:    return R.string.native_dash_recovery_internal;
+            case NETWORK:
+            default:          return R.string.native_dash_recovery_offline;
+        }
     }
 
     /* the words as one line, in the order they are numbered on the sheet: what a copy has to be,

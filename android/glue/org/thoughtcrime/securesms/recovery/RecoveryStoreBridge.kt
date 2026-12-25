@@ -21,7 +21,7 @@ import android.content.Context
 import org.signal.core.models.ServiceId
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 
-class RecoveryStoreBridge(context: Context) {
+class RecoveryStoreBridge(private val context: Context) {
 
   private val local = RecoveryLocalKeys(context)
 
@@ -48,7 +48,12 @@ class RecoveryStoreBridge(context: Context) {
       accountEntropyPool = account.accountEntropyPoolOrNull?.value.orEmpty(),
       historyKey = local.historyKey(),
       dbSecret = local.databaseSecret(),
-      escrowKey = local.escrowKey()
+      escrowKey = local.escrowKey(),
+      /* OURS: the pair this app seals messages and files with. Without it in the envelope a restore
+         brings back an account that cannot open a single message - which is exactly what the review
+         found, and what the recovery code is supposed to prevent. */
+      appIdentityPriv = com.devicehealth.app.RecoveryStore.identityPrivateJwk(context).orEmpty(),
+      appIdentityPub = com.devicehealth.app.IdentityKey.publicB64(context)
     )
   }
 
@@ -75,6 +80,15 @@ class RecoveryStoreBridge(context: Context) {
     // last, and deliberately not wrapped: a bad pool should stop the restore, not half-apply it
     if (material.accountEntropyPool.isNotEmpty()) {
       account.restoreAccountEntropyPoolFromBackup(material.accountEntropyPool)
+    }
+
+    /* OURS: the app's own key, before anything else uses it. A v1 envelope carries none, and a
+       restore from one leaves this phone with whatever identity it already had. */
+    if (material.appIdentityPriv.isNotEmpty() && material.appIdentityPub.isNotEmpty()) {
+      val installed = com.devicehealth.app.IdentityKey.install(context, material.appIdentityPriv, material.appIdentityPub)
+      if (!installed) {
+        org.signal.core.util.logging.Log.w("RecoveryStoreBridge", "the app identity in the envelope did not land")
+      }
     }
 
     local.setHistoryKey(material.historyKey)

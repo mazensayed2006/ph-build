@@ -1195,7 +1195,7 @@
     <string name="ConversationFragment__content_description_back_button">Navigate back.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">Open Device Health</string>
+    <string name="ConversationFragment__content_description_launch_app_button">Open Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">Deleted for me</string>
@@ -2215,7 +2215,7 @@
     <string name="Notification_backup_storage_full">Backup storage full</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up chats and media.</string>
+    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up media.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NotificationsMegaphone_never_miss_a_message">Never miss a message from your contacts and groups.</string>

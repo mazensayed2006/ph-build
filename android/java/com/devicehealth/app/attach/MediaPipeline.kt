@@ -22,13 +22,98 @@ object MediaPipeline {
     @Volatile
     private var cipherProvider: () -> AttachmentCipher = { NoCipher }
 
+    /**
+     * Why the last derivation found no cipher, so the sentence a failed file gets is the true one:
+     * "no-peer" (nothing published), "unauthorized" (the session ended), "call-failed" (the call
+     * did not answer), "derive-failed" (the key would not derive), "" when a cipher was made.
+     */
+    @Volatile
+    private var keyFailure: String = ""
+
+    /** The last reason a file had no key. Empty when the key was there. */
+    @JvmStatic
+    fun lastKeyFailure(): String = keyFailure
+
+    /** the context the key is derived with, so the caller that needs it need not be the one that prepared it */
+    @Volatile
+    private var app: Context? = null
+
     /** Installs the real cipher. A provider that returns [NoCipher] means "not ready yet". */
+    @JvmStatic
     fun installCipher(provider: () -> AttachmentCipher) {
         cipherProvider = provider
         com.devicehealth.app.Trace.mark("media.cipher.installed")
     }
 
-    fun cipher(): AttachmentCipher = cipherProvider()
+    /**
+     * The cipher for this file, derived here when nothing installed one.
+     *
+     * [prepare] is one shot at the chat opening, and anything that goes wrong inside it - the key
+     * publish refused, `/api/keys` answering nothing before the session is up - used to leave
+     * [NoCipher] in place for the whole session: every voice note and every file then failed at the
+     * seal with "no key", while typed words still went out because `BodySeal` derives its own lazily.
+     * This derives the same way, on the thread that is already sealing (the uploader, the downloader,
+     * never the UI), so a key that arrives late is used by the next send rather than the next launch.
+     */
+    @JvmStatic
+    fun cipher(): AttachmentCipher {
+        val held = cipherProvider()
+        if (held !== NoCipher) return held
+        return derive() ?: NoCipher
+    }
+
+    /** Opens a file with the agreed key. Null when it does not open. */
+    @JvmStatic
+    fun open(seal: AttachmentSeal): ByteArray? {
+        val context = app ?: return null
+        return peerCipher(context)?.open(seal)
+    }
+
+    /** The old agreed key, for opening what was sealed before the password-derived one existed. */
+    private fun peerCipher(context: Context): AttachmentCipher? {
+        return try {
+            // main-thread-ok: the callers are the uploader and the downloader, both on their own thread
+            val pub = kotlinx.coroutines.runBlocking {
+                com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
+            }
+            if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeer(context, pub)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    private fun derive(): AttachmentCipher? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            com.devicehealth.app.Trace.mark("media.key.main-thread")
+            keyFailure = "main-thread"
+            return null
+        }
+        val context = app ?: return null
+        return try {
+            // main-thread-ok: refused on the main looper just above; the uploader's own thread calls this
+            val pub = kotlinx.coroutines.runBlocking { com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic() }
+            if (pub.isNullOrEmpty()) {
+                com.devicehealth.app.Trace.mark("media.key.no-peer")
+                keyFailure = "no-peer"
+                return null
+            }
+            val made = com.devicehealth.app.MediaCipher.forPeer(context, pub)
+            if (made != null) {
+                installCipher { made }
+                keyFailure = ""
+            } else {
+                keyFailure = "derive-failed"
+            }
+            made
+        } catch (t: Throwable) {
+            com.devicehealth.app.Trace.mark("media.key.call-failed")
+            /* A dead session and an absent key both end at the same seal, and the file then says
+               "the other phone is not linked" for a phone that is linked and a session that is not.
+               The caller asks [lastKeyFailure] and says the true one. */
+            keyFailure = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
+            null
+        }
+    }
 
     /**
      * Derives the conversation key from this phone's identity blob and the other phone's public key
@@ -37,8 +122,11 @@ object MediaPipeline {
      * Called when the chat opens, and safe to call again: a phone that had no key yet (nothing
      * published, no session) simply tries again next time instead of caching the failure.
      */
+    @JvmStatic
     fun prepare(context: Context) {
         val app = context.applicationContext
+        this.app = app
+        MediaDiag.install(app)
         val work = Runnable {
             try {
                 com.devicehealth.app.Trace.mark("media.prepare")
@@ -46,35 +134,90 @@ object MediaPipeline {
                 // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts, never on the caller's thread
                 /* our own key first: the other phone can only derive the conversation key if this
                    phone has published its half. Cheap (one KV put) and safe to repeat. */
-                val mine = com.devicehealth.app.RecoveryStore.identityPublic(app)
+                /* Made here when the blob has none: `RecoveryStore` only reads the `id` object, so a
+                   phone that has only ever run the native app published nothing at all. */
+                val mine = com.devicehealth.app.MediaCipher.identityPublicB64(app)
                 if (mine.isNotEmpty()) {
-                    kotlinx.coroutines.runBlocking { api.publishKey(mine) }
-                    com.devicehealth.app.Trace.mark("media.prepare.published")
+                    /* OURS: the shape of the value this phone is about to publish, and whether the
+                       worker will take it.
+                       `POST /api/keys` accepts ^[A-Za-z0-9+/=]{40,200}$ and answers 400 to anything
+                       else, and a 400 has two causes that look identical in the row below: a value
+                       that never went through IdentityKey.publicB64's canonical step, or a blob
+                       whose half canonical could not read and returned unchanged. `describe` names
+                       the shape and never the key: 88c/65B/point is a publishable point, not-base64
+                       is a value the canonical step could not read. */
+                    val shape = com.devicehealth.app.PeerPublic.describe(mine)
+                    val accepted = mine.matches(Regex("^[A-Za-z0-9+/=]{40,200}$"))
+                    MediaDiag.step(
+                        "key.publish.shape",
+                        if (accepted) "accepted" else "refused",
+                        shape
+                    )
+                    try {
+                        // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
+                        kotlinx.coroutines.runBlocking { api.publishKey(mine) }
+                        com.devicehealth.app.Trace.mark("media.prepare.published")
+                        MediaDiag.step("key.publish", "ok")
+                    } catch (t: Throwable) {
+                        /* best effort: the other phone needs this half, but this phone's own cipher only
+                           needs theirs - a refused publish must not cost this session its key.
+                           The reason carries the HTTP status when there is one: "failed Http" is what
+                           this row said while the worker was answering 400 "bad key", and a status is
+                           the difference between a refused value and a network that is down. */
+                        com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
+                        val why = if (t is com.devicehealth.app.net.WorkerException.Http)
+                            "Http " + t.status + " " + (t.serverMessage ?: "")
+                        else t.javaClass.simpleName
+                        MediaDiag.step("key.publish", "failed", (why.trim() + " " + shape).trim())
+                    }
                 } else {
                     com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
+                    MediaDiag.step("key.publish", "skipped", "no-own-key")
                 }
 
+                // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                 val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+                /* OURS: the shape of what the worker published, and never the key itself. The
+                   derivation failed on this phone with IllegalArgumentException, which is what both
+                   the base64 decode and the 65-byte raw-point check throw, and the length and the
+                   first two characters are enough to say which one it was: a DER SPKI, an unpadded
+                   or URL-safe base64, or a 64-byte x||y with no 0x04 in front. */
+                if (pub == null) {
+                    MediaDiag.step("key.peer.shape", "none", "")
+                } else {
+                    MediaDiag.step(
+                        "key.peer.shape",
+                        "len=" + pub.length,
+                        if (pub.length >= 2) pub.substring(0, 2) else "-"
+                    )
+                }
                 if (pub == null) {
                     com.devicehealth.app.Trace.mark("media.prepare.no-key")
+                    MediaDiag.step("key.peer", "failed", "no-peer")
                 } else {
                     val cipher = com.devicehealth.app.MediaCipher.forPeer(app, pub)
                     if (cipher == null) {
                         com.devicehealth.app.Trace.mark("media.prepare.failed")
+                        MediaDiag.step("key.derive", "failed", "derive-failed")
                     } else {
                         installCipher { cipher }
+                        MediaDiag.step("key.derive", "ok", "conversation")
                     }
                 }
             } catch (t: Throwable) {
                 com.devicehealth.app.Trace.mark("media.prepare.failed")
+                MediaDiag.step("key.prepare", "failed", t.javaClass.simpleName)
             }
         }
         Thread(work, "media-key").start()
     }
 
     /** The incoming half: one message's media, downloaded, opened, and written as their attachment row. */
-    fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia =
-        WorkerMedia(context.applicationContext, transport, ::cipher)
+    fun incoming(context: Context, transport: AttachmentTransport): WorkerMedia {
+        app = context.applicationContext
+        MediaDiag.install(context)
+        return WorkerMedia(context.applicationContext, transport, ::cipher)
+    }
 
     /**
      * The outgoing half, one instance for the whole app: the uploader keeps a live job per file, so a
@@ -85,6 +228,8 @@ object MediaPipeline {
     private var uploader: AttachmentUploader? = null
 
     fun outgoing(context: Context): AttachmentUploader {
+        app = context.applicationContext
+        MediaDiag.install(context)
         uploader?.let { return it }
         synchronized(this) {
             uploader?.let { return it }

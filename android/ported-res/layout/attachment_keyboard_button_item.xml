@@ -1,47 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  OURS. One row of the attachment keyboard: an icon and its name.
+  OURS, with their numbers - taken from their own files, not by eye
+  (Signal-Android @ c05596c, app/src/main/res/layout/button_strip_item_view.xml and the two styles
+  it names in app/src/main/res/values/signal_styles.xml):
 
-  The ported layout named `org.thoughtcrime.securesms.components.ButtonStripItemView`, a class that
-  was never ported, so opening the keyboard threw `InflateException` on the first measure and the
-  "+" button looked dead. `AttachmentKeyboardButtonAdapter` only ever reads `R.id.icon` and
-  `R.id.label` off the inflated view, so the class was never the point - the two ids were.
+    icon   style Signal.Widget.ImageView.ActionButton
+             56dp x 56dp, marginStart/marginEnd @dimen/conversation_settings_button_strip_spacing_half
+             (16dp, dimens.xml:190), scaleType centerInside,
+             background @drawable/selectable_icon_button - a squircle: @drawable/icon_button_squircle
+             (solid @color/signal_colorSecondaryContainer, corners 18dp), pressed overlay
+             @color/signal_colorSecondaryContainer_12,
+             tint @color/signal_colorOnSecondaryContainer.
+    label  style Signal.Widget.TextView.ActionButton
+             marginTop 12dp, textAppearance @style/Signal.Text.BodyMedium (Material3 BodyMedium,
+             14sp, lineSpacingExtra 6sp), textColor @color/signal_colorOnBackground, maxLines 2,
+             gravity center_horizontal, centred under the icon and free to be wider than it
+             (their constraints pin it to the icon with wrap_content and no constrainedWidth).
 
-  Written as a plain vertical LinearLayout for that reason: no custom class to keep in step with
-  their attrs, and nothing here to inflate wrong.
+  In the app's dark theme those resolve to #414659 (tile), #DCE1F9 (icon) and #E2E1E5 (label) -
+  res/values/ui_material3_colors_dark.xml:6/16/20.
 
-  The icon is 24dp, the size of the symbol set it comes from (`symbol_*_24`), and the adapter
-  tints it with the label's own resolved colour: their symbols are drawn in black for a light
-  sheet, so on the app's dark keyboard they were black on near-black. Reading the tint off the
-  label means the icon and its name are always the same colour, in either theme.
+  This file used to be ours: minWidth 72dp, 10dp side padding, a 24dp icon and a 12sp label on
+  ?android:attr/textColorSecondary, with no squircle at all.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     tools:viewBindingIgnore="true"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:gravity="center"
-    android:minWidth="72dp"
-    android:paddingStart="10dp"
-    android:paddingEnd="10dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="8dp"
-    android:background="?attr/selectableItemBackgroundBorderless">
+    android:gravity="center_horizontal">
 
-    <ImageView
+    <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/icon"
-        android:layout_width="24dp"
-        android:layout_height="24dp"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@drawable/selectable_icon_button"
+        android:scaleType="centerInside"
+        app:tint="@color/signal_colorOnSecondaryContainer"
         android:contentDescription="@null" />
 
     <TextView
         android:id="@+id/label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:maxLines="1"
-        android:ellipsize="end"
-        android:textSize="12sp"
-        android:textColor="?android:attr/textColorSecondary" />
+        android:layout_marginTop="12dp"
+        android:gravity="center_horizontal"
+        android:textAppearance="@style/Signal.Text.BodyMedium"
+        android:textColor="@color/signal_colorOnBackground"
+        android:maxLines="2" />
 </LinearLayout>

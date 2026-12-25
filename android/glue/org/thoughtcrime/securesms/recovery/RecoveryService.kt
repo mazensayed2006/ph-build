@@ -25,17 +25,14 @@ interface RecoveryServer {
 
   fun envelopes(e164: String): List<StoredRecovery>
 
-  /**
-   * The single unexpired temporary envelope for this account, if one exists. Fetching does not burn
-   * it: the burn happens in [claimTemp] after the device has opened it, so a typo does not cost the
-   * owner a new code.
-   */
-  fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery?
-
-  /** Burns a temporary envelope. Answers false when it was already burned or has expired. */
-  fun claimTemp(codeId: String, nowSeconds: Long): Boolean
-
   fun delete(e164: String, purpose: Purpose)
+
+  /**
+   * Leaves the value that proves the 24 words later, for the signed-out password reset
+   * (`RecoveryVerifier`). It writes no envelope: a re-send can never disturb what a restore reads,
+   * which is why the sign-in path can send it on every launch.
+   */
+  fun putVerifier(e164: String, aci: String, proof: String) {}
 
   /** The newest history snapshots for an account, newest first. Empty when there is none. */
   fun history(aci: String): List<Pair<Long, ByteArray>> = emptyList()
@@ -150,60 +147,12 @@ class RecoveryService(
     val key = RecoveryUnlock.keyFromOwnerEscrow(owner, stored.envelope)
     return RecoveryMaterial.parse(RecoveryEnvelope.open(stored.envelope, key))
   }
-
-  /**
-   * Owner side: a one-hour, one-use code for a peer's device that is being set up from far away. The
-   * owner's phone does the unsealing and the re-sealing; the server only stores the result, so it can
-   * never mint a code of its own.
-   */
-  fun ownerIssueTempCode(
-    owner: RecoveryMaterial,
-    peerE164: String,
-    nowSeconds: Long = System.currentTimeMillis() / 1000
-  ): Pair<String, RecoveryEnvelope> {
-    val peer = ownerOpenPeer(owner, peerE164)
-    val code = TempCode.generate(random)
-    val codeId = java.util.UUID.randomUUID().toString()
-    val expiresAt = nowSeconds + TempCode.LIFETIME_SECONDS
-
-    val salt = salt()
-    val envelope = RecoveryEnvelope.seal(
-      suite = Suite.TEMP_CODE,
-      purpose = Purpose.TEMP_PROVISION,
-      aci = peer.aci,
-      salt = salt,
-      key = RecoveryUnlock.keyFromTempCodeWithSalt(code, salt, KdfParams.DEFAULT, peer.aci),
-      plaintext = peer.serialize(),
-      random = random,
-      params = KdfParams.DEFAULT,
-      expiresAt = expiresAt,
-      codeId = codeId
-    )
-    server.store(StoredRecovery(peer.aci, peer.e164, envelope))
-    return code to envelope
-  }
-
-  /** Peer side: a fresh install with nothing but the eight characters. */
-  fun peerClaimTemp(
-    e164: String,
-    code: String,
-    nowSeconds: Long = System.currentTimeMillis() / 1000
-  ): RecoveryMaterial {
-    val stored = server.pendingTemp(e164, nowSeconds) ?: error("no live temporary code for $e164")
-    val envelope = stored.envelope
-    check(!envelope.isExpired(nowSeconds)) { "temporary code expired" }
-    val key = RecoveryUnlock.keyFromTempCode(code, envelope)
-    val material = RecoveryMaterial.parse(RecoveryEnvelope.open(envelope, key))
-    check(server.claimTemp(envelope.codeId, nowSeconds)) { "temporary code was already used" }
-    return material
-  }
 }
 
 /** The test double. It enforces expiry and single use exactly as the worker must. */
 class InMemoryRecoveryServer : RecoveryServer {
 
   private val rows = mutableListOf<StoredRecovery>()
-  private val claimed = mutableSetOf<String>()
 
   override fun store(stored: StoredRecovery) {
     // one envelope per (account, purpose, suite): the passkey copy and the written-code copy coexist
@@ -212,20 +161,6 @@ class InMemoryRecoveryServer : RecoveryServer {
   }
 
   override fun envelopes(e164: String): List<StoredRecovery> = rows.filter { it.e164 == e164 }
-
-  override fun pendingTemp(e164: String, nowSeconds: Long): StoredRecovery? =
-    rows.firstOrNull {
-      it.e164 == e164 &&
-        it.envelope.suite == Suite.TEMP_CODE &&
-        !it.envelope.isExpired(nowSeconds) &&
-        it.envelope.codeId !in claimed
-    }
-
-  override fun claimTemp(codeId: String, nowSeconds: Long): Boolean {
-    val row = rows.firstOrNull { it.envelope.codeId == codeId } ?: return false
-    if (row.envelope.isExpired(nowSeconds)) return false
-    return claimed.add(codeId)
-  }
 
   override fun delete(e164: String, purpose: Purpose) {
     rows.removeAll { it.e164 == e164 && it.envelope.purpose == purpose }

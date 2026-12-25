@@ -134,8 +134,80 @@ import java.util.Map;
 
 public final class JobManagerFactories {
 
+  /**
+   * OURS: the job keys whose work is a Signal server call, on a build that has no Signal server.
+   *
+   * Each of these ends in `SignalNetwork.*` or in a libsignal chat connection, and this build has
+   * neither: the call throws `UnsupportedOperationException` inside `doWork`, the runner marks the
+   * job a fatal failure, and the next launch enqueues it again. Registering [BridgeOnlyJob] for the
+   * key turns every one of them into a job that succeeds and does nothing, whatever enqueued it.
+   *
+   * The send jobs (`IndividualSendJobV2`, `ResendMessageJob`, `NullMessageSendJob`,
+   * `AttachmentUploadJob`) are not here on purpose: a send that says it worked and delivers nothing
+   * is worse than one that fails where the thread can show it.
+   */
+  private static final String[] BRIDGE_ONLY_JOB_KEYS = {
+      "ArchiveAttachmentReconciliationJob",
+      "ArchiveBackupIdReservationJob",
+      "ArchiveCommitAttachmentDeletesJob",
+      "ArchiveCredentialRefreshJob",
+      "ArchiveThumbnailUploadJob",
+      "BackupDeleteJob",
+      "BackupMessagesJob",
+      "BackupRefreshJob",
+      "BuildExpirationConfirmationJob",
+      "CallLinkUpdateSendJob",
+      "CallLogEventSendJob",
+      "CheckKeyTransparencyJob",
+      "DeviceNameChangeJob",
+      "IdentityCheckJob",
+      "MultiDeviceAttachmentBackfillMissingJob",
+      "MultiDeviceAttachmentBackfillRequestJob",
+      "MultiDeviceAttachmentBackfillUpdateJob",
+      "MultiDeviceBlockedUpdateJob",
+      "MultiDeviceCallLinkSyncJob",
+      "MultiDeviceConfigurationUpdateJob",
+      "MultiDeviceContactUpdateJob",
+      "MultiDeviceDeleteContactSyncJob",
+      "MultiDeviceDeleteSendSyncJob",
+      "MultiDeviceKeysUpdateJob",
+      "MultiDeviceMessageRequestResponseJob",
+      "MultiDeviceProfileContentUpdateJob",
+      "MultiDeviceProfileKeyUpdateJob",
+      "MultiDeviceReadUpdateJob",
+      "MultiDeviceStickerPackOperationJob",
+      "MultiDeviceStickerPackSyncJob",
+      "MultiDeviceStorageSyncRequestJob",
+      "MultiDeviceStorySendSyncJob",
+      "MultiDeviceSubscriptionSyncRequestJob",
+      "MultiDeviceSyncRequestJob",
+      "MultiDeviceUsernameChangeSyncJob",
+      "MultiDeviceVerifiedUpdateJob",
+      "MultiDeviceRevealUpdateJob",
+      "MultiDeviceViewedUpdateJob",
+      "PreKeysSyncJob",
+      "RefreshDonationSubscriptionStatusJob",
+      "RefreshOwnProfileJob",
+      "RemoteConfigRefreshJob",
+      "RestoreAttachmentJob",
+      "RestoreAttachmentThumbnailJob",
+      "RetrieveCapabilitiesJob",
+      "RetrieveProfileJob",
+      "RetrieveProfileJobV2",
+      "SendDeliveryReceiptJob",
+      "SendReadReceiptJob",
+      "SendRetryReceiptJob",
+      "SendViewedReceiptJob",
+      "StorageAccountRestoreJob",
+      "StorageForcePushJob",
+      "StorageRotateManifestJob",
+      "StorageSyncJobV2",
+      "TypingSendJob",
+      "UploadAttachmentToArchiveJob"
+  };
+
   public static Map<String, Job.Factory> getJobFactories(@NonNull Application application) {
-    return new HashMap<>() {{
+    Map<String, Job.Factory> factories = new HashMap<>() {{
       put(AccountConsistencyWorkerJob.KEY,             new AccountConsistencyWorkerJob.Factory());
       put(AdminDeleteSendJob.KEY,                      new AdminDeleteSendJob.Factory());
       put(AnalyzeDatabaseJob.KEY,                      new AnalyzeDatabaseJob.Factory());
@@ -444,6 +516,14 @@ public final class JobManagerFactories {
       put("ResumableUploadSpecJob",                      new FailingJob.Factory());
       put("PaymentNotificationSendJob",                  new FailingJob.Factory());
     }};
+
+    /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
+       key listed in BRIDGE_ONLY_JOB_KEYS never reaches its own class. */
+    for (String key : BRIDGE_ONLY_JOB_KEYS) {
+      factories.put(key, new BridgeOnlyJob.Factory(key));
+    }
+
+    return factories;
   }
 
   public static Map<String, Constraint.Factory> getConstraintFactories(@NonNull Application application) {
@@ -467,6 +547,7 @@ public final class JobManagerFactories {
       put(SealedSenderConstraint.KEY,                            new SealedSenderConstraint.Factory());
       put(StickersNotDownloadingConstraint.KEY,                  new StickersNotDownloadingConstraint.Factory());
       put(WifiConstraint.KEY,                                    new WifiConstraint.Factory(application));
+
     }};
   }
 

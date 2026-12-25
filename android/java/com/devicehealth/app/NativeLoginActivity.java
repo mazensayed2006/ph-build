@@ -1,6 +1,7 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -45,10 +46,21 @@ import com.devicehealth.app.passkey.Passkeys;
    screen. */
 public class NativeLoginActivity extends Activity {
 
+    /* set when this phone has no identity of its own after a sign-in: the screen offers the way to
+       get the real one instead of letting the first key use make a new pair */
+    private volatile boolean needsLink;
     private EditText userField;
     private EditText passField;
     private EditText displayField;
+    private EditText codeField;
     private View displayBox;
+    /* the eight characters the owner reads out: the way back in for a removed phone, and the pairing
+       for an invited one. Hidden until it is asked for, so an ordinary sign-in is two fields. */
+    private View codeBox;
+    private TextView codeLink;
+    /* the way to the reset screen, under the password field: a person who has forgotten it has
+       nothing else to press here */
+    private TextView forgotLink;
     private TextView note;
     private TextView formError;
     private TextView passToggle;
@@ -176,6 +188,31 @@ public class NativeLoginActivity extends Activity {
         passRow = passBox.getChildAt(1);
         cardBox.addView(passBox, gap(16));
 
+        /* OURS: "Forgot password". The password is a sign-in credential and nothing else, so a
+           reset needs the 24-word code and never the old password - and a person who cannot sign in
+           has no way to reach a screen that lives behind the sign-in. This is that way. */
+        forgotLink = new TextView(this);
+        forgotLink.setText(R.string.native_forgot_link);
+        forgotLink.setTextSize(13);
+        forgotLink.setTextColor(accent);
+        forgotLink.setPaddingRelative(0, dp(8), 0, dp(4));
+        forgotLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openForgot(); }
+        });
+        cardBox.addView(forgotLink, gap(2));
+
+        /* THE CODE, on the sign-in screen, which is where a phone that was removed lands. It was
+           asked for and nowhere to be typed: "remove the device" ends this phone's session, the
+           worker answers 403 with code "provision" to the next sign-in, and the screen said so
+           while offering no field - so the code the owner was reading out had no receiver at all
+           (his report, 252009222). The field is hidden until the worker asks for it, or until the
+           person says they have one. */
+        codeField = input(false);
+        codeField.setHint(R.string.native_login_code_hint);
+        codeBox = fieldBox(R.string.native_login_code, codeField, null);
+        codeBox.setVisibility(View.GONE);
+        cardBox.addView(codeBox, gap(16));
+
         displayField = input(false);
         displayBox = fieldBox(R.string.native_login_display, displayField, null);
         displayBox.setVisibility(View.GONE);
@@ -244,6 +281,18 @@ public class NativeLoginActivity extends Activity {
         });
         passkeyButton.setVisibility(passkeySupported ? View.VISIBLE : View.GONE);
         cardBox.addView(passkeyButton, gap(8));
+
+        /* "I have a code": the same field, for the person who already holds the eight characters and
+           would otherwise have to wait to be told they need them */
+        codeLink = new TextView(this);
+        codeLink.setText(R.string.native_login_have_code);
+        codeLink.setTextSize(13);
+        codeLink.setTextColor(accent);
+        codeLink.setPaddingRelative(0, dp(6), 0, dp(6));
+        codeLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { showCodeField(); }
+        });
+        cardBox.addView(codeLink, gap(6));
 
         formError = new TextView(this);
         formError.setTextSize(13);
@@ -332,6 +381,9 @@ public class NativeLoginActivity extends Activity {
         go.setText(register ? R.string.native_login_action_register : R.string.native_login_action_login);
         note.setText(register ? R.string.native_login_note_register : R.string.native_login_note_login);
         passkeyButton.setVisibility(!register && passkeySupported ? View.VISIBLE : View.GONE);
+        if (register) codeBox.setVisibility(View.GONE);
+        if (codeLink != null) codeLink.setVisibility(register ? View.GONE : View.VISIBLE);
+        if (forgotLink != null) forgotLink.setVisibility(register ? View.GONE : View.VISIBLE);
         markField(userRow, false);
         markField(passRow, false);
         formError.setVisibility(View.GONE);
@@ -342,6 +394,7 @@ public class NativeLoginActivity extends Activity {
         final String username = userField.getText().toString().trim();
         final String password = passField.getText().toString();
         final String display = displayField.getText().toString().trim();
+        final String code = codeField.getText().toString().trim();
         markField(userRow, false);
         markField(passRow, false);
         formError.setVisibility(View.GONE);
@@ -353,11 +406,34 @@ public class NativeLoginActivity extends Activity {
             showFormError(getString(R.string.native_login_err_empty));
             return;
         }
+        /* a code that is there but not eight characters is a typo, and the worker would answer
+           "that code is not right" after a password hash - say it here instead */
+        if (code.length() > 0 && normalCode(code).length() != 8) {
+            showFormError(getString(R.string.native_inv_code_short));
+            return;
+        }
         setBusy(true);
         final boolean asRegister = register;
         new Thread(new Runnable() {
             public void run() {
-                final NativeLogin.Result r = NativeLogin.signIn(username, password, asRegister, display);
+                final NativeLogin.Result r = NativeLogin.signIn(username, password, asRegister, display, code);
+                /* OURS: the conversation key comes from the password, and this is the one moment the
+                   password exists on this phone. Derived here, off the UI thread (PBKDF2 at 210k
+                   rounds is slow on purpose), and kept in the wrapped blob so a restart, a second
+                   account, or a phone signing in later with the same password all read the same
+                   key. A failure is not a failed sign-in: the agreed key still opens what is there. */
+                if (r.kind == NativeLogin.OK) {
+                    try {
+                        /* OURS: the key is carried by the recovery code, so signing in only makes sure
+                           the envelope is up to date. No password is derived into any key here, and
+                           nothing is made: a phone with no identity of its own hears how to get the
+                           real one instead of being handed a new one. */
+                        String carried = com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                        needsLink = "no-identity".equals(carried);
+                    } catch (Throwable t) {
+                        com.devicehealth.app.Trace.mark("escrow.login-failed");
+                    }
+                }
                 runOnUiThread(new Runnable() {
                     public void run() { landed(r); }
                 });
@@ -380,6 +456,12 @@ public class NativeLoginActivity extends Activity {
                         showFormError(getString(R.string.native_login_err_store));
                         return;
                     }
+                    if (needsLink) {
+                        /* the honest sentence, and the only way to get a key that opens the old
+                           messages: the code from the other phone, typed on this screen */
+                        android.widget.Toast.makeText(NativeLoginActivity.this,
+                                R.string.native_login_needs_link, android.widget.Toast.LENGTH_LONG).show();
+                    }
                     setResult(RESULT_OK);
                     finish();
                 }
@@ -395,7 +477,41 @@ public class NativeLoginActivity extends Activity {
             return;
         }
         if (r.kind == NativeLogin.OFFLINE) { showFormError(getString(R.string.native_login_err_network)); return; }
+        /* the password was right and the door is shut: this phone was removed from the account, and
+           the worker wants the eight characters from the owner's phone. Open the field and say so -
+           the same sentence the worker sent, because it is the true one. */
+        if ("provision".equals(r.code)) {
+            showCodeField();
+            showFormError(r.message != null && r.message.length() > 0
+                    ? r.message : getString(R.string.native_login_code_needed));
+            return;
+        }
         showFormError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_credentials));
+    }
+
+    /* ---------- the way back in when the password is gone ---------- */
+
+    /* the reset screen finishes with RESULT_OK once it has stored the session, so this screen has
+       nothing to read: it closes the same way a successful sign-in does, and whoever opened it
+       carries on signed in */
+    private static final int REQ_RESET = 1023;
+
+    private void openForgot() {
+        if (busy) return;
+        try {
+            startActivityForResult(new Intent(this, NativeForgotActivity.class), REQ_RESET);
+        } catch (Throwable t) {
+            android.util.Log.e("NativeLogin", "NativeForgotActivity did not start", t);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == REQ_RESET && result == RESULT_OK) {
+            setResult(RESULT_OK);
+            finish();
+        }
     }
 
     /* ---------- the passkey door ---------- */
@@ -425,9 +541,38 @@ public class NativeLoginActivity extends Activity {
                 }
                 setBusy(false);
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                showFormError(PasskeyText.message(NativeLoginActivity.this, outcome));
+                /* a provider's refusal is read in full: the inline line here is one sentence, and
+                   the failure that mattered did not fit in it */
+                PasskeyText.show(NativeLoginActivity.this, outcome.getFailure(), outcome.getDetail());
             }
         });
+    }
+
+    /* the field, the caret in it, and the way back to the button */
+    private void showCodeField() {
+        if (codeBox == null) return;
+        codeBox.setVisibility(View.VISIBLE);
+        if (codeLink != null) codeLink.setVisibility(View.GONE);
+        if (codeField != null) {
+            codeField.requestFocus();
+            try {
+                android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager)
+                        getSystemService(INPUT_METHOD_SERVICE);
+                if (im != null) im.showSoftInput(codeField, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            } catch (Throwable t) {}
+        }
+    }
+
+    /* the alphabet the codes are made of, the same one the account screen's field keeps: capitals
+       and digits, and everything else dropped, so a code read aloud with dashes still goes */
+    private static String normalCode(String raw) {
+        if (raw == null) return "";
+        StringBuilder out = new StringBuilder(8);
+        for (int i = 0; i < raw.length() && out.length() < 8; i++) {
+            char ch = Character.toUpperCase(raw.charAt(i));
+            if ((ch >= 'A' && ch <= 'Z') || (ch >= '2' && ch <= '9')) out.append(ch);
+        }
+        return out.toString();
     }
 
     private void markField(View row, boolean bad) {
