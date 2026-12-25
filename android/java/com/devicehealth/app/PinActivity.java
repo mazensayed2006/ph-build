@@ -175,13 +175,47 @@ public class PinActivity extends Activity {
             try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
             return;
         }
+        /* OURS: the door says it heard him.
+         *
+         * Opening the conversation asks the server for the link and then opens the store, and on a
+         * cold start that is minutes, not seconds (register #10 measured ~98 s, the gate measured
+         * four and a half). A health screen with nothing happening on it is the same picture as a
+         * hang - the gate read it as "the door did not open" and tapped the card again. This sheet
+         * is the only thing that tells slow from broken, and it goes the moment a screen is up. */
+        final AlertDialog opening = openingSheet(a);
         try {
             org.thoughtcrime.securesms.bridge.ChatEntry.open(a, new kotlin.jvm.functions.Function1<Boolean, kotlin.Unit>() {
-                public kotlin.Unit invoke(Boolean started) { return kotlin.Unit.INSTANCE; }
+                public kotlin.Unit invoke(Boolean started) { closeSheet(a, opening); return kotlin.Unit.INSTANCE; }
             });
         } catch (Throwable t) {
+            closeSheet(a, opening);
             android.util.Log.e(TAG, "the chat did not open from the door", t);
         }
+    }
+
+    /* The sheet while the chat opens. Not cancellable: the work behind it is already running, and a
+       tap that closed it would leave the screen looking exactly like the failure it is not. */
+    private static AlertDialog openingSheet(Activity a) {
+        if (a == null || a.isFinishing()) return null;
+        try {
+            AlertDialog d = new AlertDialog.Builder(a)
+                    .setMessage(R.string.native_door_opening)
+                    .setCancelable(false)
+                    .create();
+            d.show();
+            return d;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void closeSheet(final Activity a, final AlertDialog d) {
+        if (d == null || a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() {
+                try { d.dismiss(); } catch (Throwable t) {}
+            }
+        });
     }
 
     /* The settings screen's own row: the same screen, in its setup mode. The page has set and
