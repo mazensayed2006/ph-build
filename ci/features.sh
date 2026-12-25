@@ -192,6 +192,38 @@ inventory() { # serial, prefix, label
 echo "##### prepare both phones"
 prep $A; prep $B
 
+# THE LINK, BEFORE ANY CHAT IS OPENED. A revoked row makes the app say "The chat is closed - the link
+# between your account and this device was revoked", and no amount of tapping LINK IT AGAIN clears it:
+# the row lives on the server. POST /api/bridge/link-reset clears it for the account's own session, and
+# GET /api/bridge/identity is then asked to say identity_not_linked rather than identity_link_revoked.
+#
+# If it still answers revoked after the reset, the row is in the bridge's own store rather than this
+# worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
+# decides who fixes it.
+link_reset() { # username, password, label
+  local tok ident
+  export U="$1" P="$2"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
+  local body
+  body=$(jq -n '{confirm: "RESET"}' | curl -fsS -X POST "$BASE/api/bridge/link-reset" \
+        -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null)
+  echo "link-reset ($3): $body"
+  ident=$(curl -fsS "$BASE/api/bridge/identity" -H "Authorization: Bearer $tok" 2>/dev/null)
+  echo "identity ($3): $ident"
+  case "$ident" in
+    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
+    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER a reset - it lives in the bridge's store, not this worker's D1" ;;
+    *) block "link-reset ($3): /api/bridge/identity answered something the gate does not know: $ident" ;;
+  esac
+}
+
+echo "##### the link, before anything tries to open a chat"
+if [ -n "${PH_CI_USER:-}" ]; then link_reset "$PH_CI_USER" "$PH_CI_PASS" "first account"; fi
+if [ -n "${PH_CI_USER_2:-}" ]; then link_reset "$PH_CI_USER_2" "$PH_CI_PASS_2" "second account"; fi
+
 echo "##### clear the account pins so the keypad's digits are the account's"
 if [ -n "${PH_CI_USER:-}" ]; then pin_clear "$PH_CI_USER" "$PH_CI_PASS" || fail "the pin was not cleared for the first account"; fi
 if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" || fail "the pin was not cleared for the second account"; fi

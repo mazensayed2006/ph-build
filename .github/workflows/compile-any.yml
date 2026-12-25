@@ -2,6 +2,10 @@ name: compile any tree
 
 # DOES THIS TREE COMPILE? Nothing else. No harness, no APK, no signing, no release.
 #
+# Three compiler tasks: debug Kotlin, debug Java, and the INSTRUMENTED (androidTest) Kotlin. The last
+# one is there because the verifier's androidTest sources had never been compiled by anything - its app
+# code built and its tests were unverified, which is the same as not having them.
+#
 # A branch should not need a full gate or a release to learn whether it builds, and the codespace
 # route is gone: Actions is the only build environment we have.
 #
@@ -115,7 +119,7 @@ jobs:
           # every track greps for was never printed on the runs that mattered - the failing ones.
           set +e
           cd android
-          gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac > /tmp/compile.log 2>&1
+          gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestKotlin > /tmp/compile.log 2>&1
           status=$?
           set -e
           echo "COMPILE_EXIT=$status"
