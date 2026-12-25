@@ -1,0 +1,213 @@
+package com.devicehealth.app.chat
+
+import android.content.Context
+import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.ApiAttachmentTransport
+import com.devicehealth.app.attach.MediaDiag
+import com.devicehealth.app.attach.MediaPipeline
+import com.devicehealth.app.net.HttpWorkerApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.bridge.chatstore.ChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.HistorySink
+import org.thoughtcrime.securesms.bridge.chatstore.MessageSync
+import org.thoughtcrime.securesms.bridge.chatstore.SignalStoreChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.StoreSource
+import org.thoughtcrime.securesms.bridge.chatstore.SyncReport
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+
+/*
+ * OURS. The pass that makes the phone's conversation equal to the worker's, while the chat is open.
+ *
+ * Nothing called `MessageSync` before this: the store, the sync and the client were all written and
+ * none of them was wired to a screen, so the native chat could open and stay empty forever while the
+ * worker held the messages. This is the missing caller.
+ *
+ * Why a loop and not a subscription: the worker has no socket. `/api/wait` holds one request open
+ * for up to 25 seconds, which is the same thing with a longer leash, and a held request that outlives
+ * a closed screen is worse than a poll. [INTERVAL_MS] is five seconds: while somebody is looking at
+ * the conversation, a message of theirs appears within one interval, and a pass that found nothing
+ * costs one indexed query (`/api/thread?since=<cursor>`).
+ *
+ * When it stops: the caller runs it inside `repeatOnLifecycle(STARTED)`, so the loop is cancelled the
+ * moment the chat leaves the foreground - no timer survives the screen. In the background the push
+ * from `BridgeFcmService` is the path, not this loop.
+ *
+ * Every pass writes one line to the report (`sync.start`, `sync.batch`, `sync.error`), and the store
+ * writes `sync.write` for each row it inserts, so a chat that stays empty can be read from the log
+ * instead of guessed at.
+ */
+object ChatSync {
+
+    private val TAG = Log.tag(ChatSync::class.java)
+
+    /**
+     * Five seconds. Short enough that a reply looks live, long enough that a phone left on the chat
+     * for an hour makes 720 small queries rather than thousands.
+     */
+    const val INTERVAL_MS = 5_000L
+
+    /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
+    fun store(context: Context): ChatStore? {
+        val app = context.applicationContext
+        /* OURS: the account's own row, by number when it has one and by ACI when it does not.
+
+           This used to require an e164, so an account created without a number - the normal case in
+           this app - had no self row, this function answered null, and the conversation never synced:
+           nothing arrived at all, while sending worked. His device: `sync skipped no-account` on every
+           pass, in the same minute a picture went up to message 873. */
+        val self = ChatSelf.recipientId()
+        if (self == null) {
+            /* once per process: a screen with no account asked this on every pass, and the ring
+               filled with the same line instead of the failures worth reading */
+            if (noAccountNoted.compareAndSet(false, true)) Trace.mark("sync.no-account")
+            MediaDiag.step("sync", "skipped", "no-self-row")
+            return null
+        }
+        val api = HttpWorkerApi.forApp(app)
+        val media = MediaPipeline.incoming(app, ApiAttachmentTransport(api))
+        /* the poll rows and the contact card: the store writes the message row, this writes the rows
+           their own bubble reads, or a poll arrives as a wall of JSON */
+        return SignalStoreChatStore(self, HistorySink.None, media, WorkerContent(app))
+    }
+
+    /**
+     * One pass. Null when there is nothing to sync as (no account row yet).
+     *
+     * @param changesSince where the last pass stopped reading the other phone's marks. 0 asks for
+     *   all of them, which is what the first pass of a screen - and every background pass - wants.
+     */
+    suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
+        val store = store(context) ?: return null
+        val api = HttpWorkerApi.forApp(context.applicationContext)
+        val source = StoreSource(api)
+        val report = MessageSync(source, store).sync(threadId, changesSince)
+
+        /* OURS: bodies that arrived while the keys disagreed are tried again here.
+
+           One pass of this is a lookup of the waiting rows, and nothing else when there are none: the
+           conversation is where a key that arrives late is noticed, because this loop is the only
+           thing that keeps running while somebody is looking at it. */
+        try {
+            withContext(Dispatchers.IO) {
+                if (SealedBodyStore.of(context.applicationContext).pendingCount() > 0) {
+                    SealedBodyRetry.request(context.applicationContext)
+                }
+                /* and the rows the old build wrote as a sentence: once per install, with its own backoff */
+                SealedBodyRetry.repairOnce(context.applicationContext)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "The locked bodies were not retried on this pass", t)
+        }
+
+        /* OURS: the other phone's votes, which the sync does not carry - `/api/vote` does not move
+           the message's upd_at, so a tally change never shows up in the updates page. One small
+           request per poll, rate limited; see PollTallySync. A failure here must not fail the pass. */
+        try {
+            PollTallySync.refresh(api, threadId)
+        } catch (t: Throwable) {
+            Log.w(TAG, "the poll tallies were not refreshed", t)
+        }
+
+        return report
+    }
+
+    /**
+     * One pass, callable from any thread and from a process with no screen: the long poll in
+     * `WatchService` and the push in `BridgeFcmService` are the two places a message can arrive while
+     * the chat is not open.
+     *
+     * Before this existed the only caller of the sync was the conversation screen, so an incoming
+     * message was written to the phone only when somebody opened the chat - the app was a screen that
+     * updated when you looked at it, not a messenger. The long poll saw the message, moved its own
+     * cursor, and threw the body away; the push started a Signal-style drain that this Worker never
+     * answers.
+     *
+     * Blocking on purpose: both callers are already off the main thread (the watch's own thread, the
+     * fetch executor), and each wants the rows written before it decides whether to notify. Null when
+     * there is no conversation yet, or when the pass failed - a background pass never throws into the
+     * service that called it.
+     */
+    /** true once the "no conversation yet" line has been written to the trace ring */
+    private val noThreadNoted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** true once the "no account on this phone" line has been written to the trace ring */
+    private val noAccountNoted = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** a pass with nothing to sync as backs off to this: the account is not there, asking faster is noise */
+    private const val NO_ACCOUNT_INTERVAL_MS = 60_000L
+
+    @JvmStatic
+    fun syncNow(context: Context): SyncReport? {
+        val threadId = ChatPeer.threadId() ?: run {
+            /* once per process, not once per pass: a phone whose chat has no conversation yet asked
+               this on every completed upload, and the ring filled with the same line. */
+            if (noThreadNoted.compareAndSet(false, true)) Trace.mark("sync.now.no-thread")
+            return null
+        }
+        return try {
+            // main-thread-ok: both callers are already off the main thread (the watch's own thread, the fetch executor)
+            val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
+            if (report != null) {
+                Trace.mark("sync.now+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
+            }
+            report
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Trace.mark("sync.now.error")
+            MediaDiag.step("sync", "failed", "now:" + t.javaClass.simpleName)
+            Log.w(TAG, "a background sync pass did not finish", t)
+            null
+        }
+    }
+
+    /**
+     * Until cancelled. A failed pass is logged and the next one tries again: the chat is not closed
+     * because the network blinked, and the cursor is wherever the store left it.
+     */
+    suspend fun loop(context: Context, threadId: Long) {
+        Trace.mark("sync.start")
+
+        /* the other phone's marks are read from where the last pass stopped, so a poll asks for what
+           moved rather than for every mark the worker holds. The first pass asks from 0 on purpose:
+           the rows written while the app was closed carry the marks they were written with, and the
+           ticks have to catch up before the screen shows them. */
+        var changesAt = 0L
+
+        while (currentCoroutineContext().isActive) {
+            /* declared outside the try: the pause at the bottom of the loop asks whether this pass
+               had anything to work with, and a value declared inside is not in scope there */
+            var report: SyncReport? = null
+            try {
+                /* the store writes rows with synchronous SQLite and the media slice fetches files:
+                   none of that belongs on the thread that draws the conversation */
+                report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    once(context, threadId, changesAt)
+                }
+                if (report != null) {
+                    changesAt = report.changesAt
+                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied + "/" + report.seen + "?" + report.skipped)
+                    MediaDiag.step("sync", "ok",
+                        "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen)
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                Trace.mark("sync.error")
+                MediaDiag.step("sync", "failed", t.javaClass.simpleName)
+                Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
+            }
+            /* a pass that found no account (or no conversation) is not going to find one five seconds
+               later: back off, so a signed-out phone is not asking sixty times a minute */
+            delay(if (report == null) NO_ACCOUNT_INTERVAL_MS else INTERVAL_MS)
+        }
+    }
+}

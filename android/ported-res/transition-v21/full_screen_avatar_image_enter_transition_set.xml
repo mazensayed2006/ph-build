@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<transitionSet xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="300"
+    android:transitionOrdering="together">
+
+    <changeImageTransform />
+    <changeBounds />
+
+    <!-- OURS: this set used to name org.thoughtcrime.securesms.animation.transitions.CircleToSquareImageViewTransition,
+         a class that is not in this tree. TransitionInflater resolves the name at inflate time, so
+         opening the avatar preview died with InflateException / ClassNotFoundException before the
+         screen was built (his device, Android 16, build with the avatar work). The two transitions
+         above are the shared-element animation on their own: the picture still grows out of the disc
+         it was tapped in. Porting the class back is a cosmetic follow-up, not a reason for a screen
+         that cannot open. -->
+
+</transitionSet>

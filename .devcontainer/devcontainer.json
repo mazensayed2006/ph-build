@@ -1,0 +1,13 @@
+{
+  "name": "phone-health",
+  "image": "mcr.microsoft.com/devcontainers/java:1-21-bookworm",
+  "postCreateCommand": "bash android/devcontainer-setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "redhat.java",
+        "fwcd.kotlin"
+      ]
+    }
+  }
+}
