@@ -1,0 +1,156 @@
+package com.devicehealth.app.chat
+
+import android.content.Context
+import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.ApiAttachmentTransport
+import com.devicehealth.app.attach.MediaPipeline
+import com.devicehealth.app.net.HttpWorkerApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.runBlocking
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.bridge.chatstore.ChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.HistorySink
+import org.thoughtcrime.securesms.bridge.chatstore.MessageSync
+import org.thoughtcrime.securesms.bridge.chatstore.SignalStoreChatStore
+import org.thoughtcrime.securesms.bridge.chatstore.StoreSource
+import org.thoughtcrime.securesms.bridge.chatstore.SyncReport
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+
+/*
+ * OURS. The pass that makes the phone's conversation equal to the worker's, while the chat is open.
+ *
+ * Nothing called `MessageSync` before this: the store, the sync and the client were all written and
+ * none of them was wired to a screen, so the native chat could open and stay empty forever while the
+ * worker held the messages. This is the missing caller.
+ *
+ * Why a loop and not a subscription: the worker has no socket. `/api/wait` holds one request open
+ * for up to 25 seconds, which is the same thing with a longer leash, and a held request that outlives
+ * a closed screen is worse than a poll. [INTERVAL_MS] is five seconds: while somebody is looking at
+ * the conversation, a message of theirs appears within one interval, and a pass that found nothing
+ * costs one indexed query (`/api/thread?since=<cursor>`).
+ *
+ * When it stops: the caller runs it inside `repeatOnLifecycle(STARTED)`, so the loop is cancelled the
+ * moment the chat leaves the foreground - no timer survives the screen. In the background the push
+ * from `BridgeFcmService` is the path, not this loop.
+ *
+ * Every pass writes one line to the report (`sync.start`, `sync.batch`, `sync.error`), and the store
+ * writes `sync.write` for each row it inserts, so a chat that stays empty can be read from the log
+ * instead of guessed at.
+ */
+object ChatSync {
+
+    private val TAG = Log.tag(ChatSync::class.java)
+
+    /**
+     * Five seconds. Short enough that a reply looks live, long enough that a phone left on the chat
+     * for an hour makes 720 small queries rather than thousands.
+     */
+    const val INTERVAL_MS = 5_000L
+
+    /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
+    fun store(context: Context): ChatStore? {
+        val app = context.applicationContext
+        val e164 = SignalStore.account.e164
+        if (e164.isNullOrBlank()) {
+            Trace.mark("sync.no-account")
+            return null
+        }
+        val self = SignalDatabase.recipients.getByE164(e164).orElse(null)
+        if (self == null) {
+            Trace.mark("sync.no-self-row")
+            return null
+        }
+        val api = HttpWorkerApi.forApp(app)
+        val media = MediaPipeline.incoming(app, ApiAttachmentTransport(api))
+        return SignalStoreChatStore(self, HistorySink.None, media)
+    }
+
+    /**
+     * One pass. Null when there is nothing to sync as (no account row yet).
+     *
+     * @param changesSince where the last pass stopped reading the other phone's marks. 0 asks for
+     *   all of them, which is what the first pass of a screen - and every background pass - wants.
+     */
+    suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
+        val store = store(context) ?: return null
+        val source = StoreSource(HttpWorkerApi.forApp(context.applicationContext))
+        return MessageSync(source, store).sync(threadId, changesSince)
+    }
+
+    /**
+     * One pass, callable from any thread and from a process with no screen: the long poll in
+     * `WatchService` and the push in `BridgeFcmService` are the two places a message can arrive while
+     * the chat is not open.
+     *
+     * Before this existed the only caller of the sync was the conversation screen, so an incoming
+     * message was written to the phone only when somebody opened the chat - the app was a screen that
+     * updated when you looked at it, not a messenger. The long poll saw the message, moved its own
+     * cursor, and threw the body away; the push started a Signal-style drain that this Worker never
+     * answers.
+     *
+     * Blocking on purpose: both callers are already off the main thread (the watch's own thread, the
+     * fetch executor), and each wants the rows written before it decides whether to notify. Null when
+     * there is no conversation yet, or when the pass failed - a background pass never throws into the
+     * service that called it.
+     */
+    @JvmStatic
+    fun syncNow(context: Context): SyncReport? {
+        val threadId = ChatPeer.threadId() ?: run {
+            Trace.mark("sync.now.no-thread")
+            return null
+        }
+        return try {
+            // main-thread-ok: both callers are already off the main thread (the watch's own thread, the fetch executor)
+            val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
+            if (report != null) {
+                Trace.mark("sync.now+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
+            }
+            report
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Trace.mark("sync.now.error")
+            Log.w(TAG, "a background sync pass did not finish", t)
+            null
+        }
+    }
+
+    /**
+     * Until cancelled. A failed pass is logged and the next one tries again: the chat is not closed
+     * because the network blinked, and the cursor is wherever the store left it.
+     */
+    suspend fun loop(context: Context, threadId: Long) {
+        Trace.mark("sync.start")
+
+        /* the other phone's marks are read from where the last pass stopped, so a poll asks for what
+           moved rather than for every mark the worker holds. The first pass asks from 0 on purpose:
+           the rows written while the app was closed carry the marks they were written with, and the
+           ticks have to catch up before the screen shows them. */
+        var changesAt = 0L
+
+        while (currentCoroutineContext().isActive) {
+            try {
+                /* the store writes rows with synchronous SQLite and the media slice fetches files:
+                   none of that belongs on the thread that draws the conversation */
+                val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    once(context, threadId, changesAt)
+                }
+                if (report != null) {
+                    changesAt = report.changesAt
+                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied)
+                }
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                Trace.mark("sync.error")
+                Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
+            }
+            delay(INTERVAL_MS)
+        }
+    }
+}
