@@ -81,7 +81,13 @@ final class NativePicture {
 
         /* their editor came back */
         if (req == expected + EDIT_REQUEST_OFFSET) {
-            if (res != Activity.RESULT_OK || data == null) return true;
+            if (res != Activity.RESULT_OK || data == null) {
+                /* OURS: backing out of their editor is a step too, and it used to leave no row -
+                   which is indistinguishable from "the editor never opened" when read from the
+                   report. */
+                diag(host, "edited", "cancelled");
+                return true;
+            }
             final byte[] edited = OurAvatarEdit.editedBytes(host, data);
             diag(host, "edited", edited == null ? "null" : String.valueOf(edited.length));
             host.runOnUiThread(new Runnable() {
@@ -97,14 +103,13 @@ final class NativePicture {
             diag(host, "selection", "cancelled");
             return true;
         }
-        /* OURS: this used to be the end of the line when their gallery handed back something their
-           editor could not take - no editor, no picture, and not one word on the screen. Now it says
-           so and the report has the step. */
-        if (!OurAvatarEdit.openEditorForSelection(host, data, req + EDIT_REQUEST_OFFSET)) {
+        /* OURS: the token and the "after" travel with it, because the editor chain can fail after
+           this call returns - the picture could not be read, their storage refused it, the editor
+           did not open - and the answer is then the same preview and the same upload, without the
+           crop, instead of a flow that ends with nothing on the screen. */
+        if (!OurAvatarEdit.openEditorForSelection(host, data, req + EDIT_REQUEST_OFFSET, token, after)) {
             diag(host, "selection", "no-media");
             toast(host, R.string.native_profile_picture_failed);
-        } else {
-            diag(host, "selection", "editor");
         }
         return true;
     }
@@ -187,6 +192,21 @@ final class NativePicture {
                 });
             }
         }).start();
+    }
+
+    /* OURS: their editor chain stopped before it opened. The picture he picked is still the picture,
+       and the disc preview below is where he says yes - so it goes on from here instead of ending. */
+    static void fallbackAsk(final Activity host, final byte[] jpeg, final String token, final Runnable after) {
+        if (host == null || host.isFinishing()) return;
+        if (jpeg == null || jpeg.length == 0) {
+            diag(host, "selection", "no-bytes");
+            toast(host, R.string.native_profile_picture_failed);
+            return;
+        }
+        diag(host, "selection", "fallback:" + jpeg.length);
+        host.runOnUiThread(new Runnable() {
+            public void run() { ask(host, jpeg, token, after); }
+        });
     }
 
     /* the round avatar both screens draw: the picture is cut to a disc, not left as a square */
