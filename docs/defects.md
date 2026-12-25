@@ -4,7 +4,7 @@ One list for the whole app. The rule from the user (25 Dec, 20:51): **an item is
 is verified on the emulator against a built APK.** A patch that exists is not closed. A fix that is in
 a build he has not installed is not closed either - it is "in code, unverified".
 
-Last updated: 25 Dec 2026, 21:03 EET, by the build/gate agent.
+Last updated: 25 Dec 2026, 21:05 EET, by the build/gate agent.
 Evidence for every line is either a run id, a commit, a patch file, or a dump in a run artifact.
 
 ## Counts
@@ -24,7 +24,7 @@ Evidence for every line is either a run id, a commit, a patch file, or a dump in
 
 | # | defect | state | evidence / blocker |
 |---|---|---|---|
-| 0 | **PRIORITY 1 (after a launch crash): a cleared PIN still locks the app.** On a fresh install with the account PIN cleared server-side (`{"ok":true,"hasPin":false}` for both accounts), the app still shows its local "Device lock / Enter your PIN" screen and never reaches the chat | open, app-side | proved by the verifier on runs 51831563724 / 51833305048: three attempts, same screen, both emulators. A person installing the app can be locked out by a local PIN they cleared. Owner: the sessions track. Done = with `hasPin:false` from the server, the local lock accepts the typed digits and the chat opens; and clearing the PIN server-side unlocks an install that had one |
+| 0 | **PRIORITY 1 (after a launch crash): a cleared PIN still locks the app.** The server half is DONE: sign-in responses now carry `hasPin` (live, stamp 1798225414975, `test/login-has-pin.test.mjs`, 11 assertions) - the app must read it. On a fresh install with the account PIN cleared server-side (`{"ok":true,"hasPin":false}` for both accounts), the app still shows its local "Device lock / Enter your PIN" screen and never reaches the chat | open, app-side | proved by the verifier on runs 51831563724 / 51833305048: three attempts, same screen, both emulators. A person installing the app can be locked out by a local PIN they cleared. Owner: the sessions track. Done = with `hasPin:false` from the server, the local lock accepts the typed digits and the chat opens; and clearing the PIN server-side unlocks an install that had one |
 | 1 | Notification arrives, the message is not in the chat | patch ready | `0eddcbdf` (fix/pair-mismatch-screen). Needs the author's rebase onto `stage/stage0`: 3 of 4 files conflict there |
 | 2 | Wallpaper crash `ChatWallpaperViewModel.refreshChatColors:40` from `saveWallpaper$lambda$0` on a SerialExecutor thread | in code, unverified | fixed by `d3b74e33` (setValue -> postValue), which IS in build 10's tree (blob 87ac01f7) and is NOT in build 6, the build he has. He must install build 10 |
 | 3 | Wallpaper preview shows a blank picture and says nothing | patch ready | branch `queue/wallpaper-preview-says-why` `200dd9b0` on phone-health (applied clean onto `e05eba0f`) |
@@ -54,7 +54,22 @@ Evidence for every line is either a run id, a commit, a patch file, or a dump in
 | I2 | The emulator gate could not get past the PIN | closed | the account PIN is server-side; the gate now clears it with `POST /api/pin/clear` and presses the pad's confirm cell (`77aeb111`). It passes the PIN screen as of run 51830372463 |
 | I3 | The merge gate is not wired into `gate.yml` | staged | `fix/gate-merge-step` `80b3b759`, blocked by I1 |
 | I4 | No way to compile a branch without a full gate or release | closed | `compile-any.yml` (`8142b8be`): dispatch with `-f ref=<branch or sha>`, it prints `COMPILE_EXIT=<code>` and the exact error lines, nothing else. Built after the codespace route died |
-| I5 | Three server-owned items on the worker's own list | open, server-owned, counted here only | invite codes burnt before the pairing is decided; per-isolate rate limits; a stale code that is a silent no-op. Not duplicated as app defects |
+| I5 | Three server-owned items on the worker's own list | 2 of 3 CLOSED, 1 open | CLOSED: codes burnt before the pairing is decided, and a stale code being a silent no-op - both `f3c6495`, live at stamp 1798225301200, `test/code-burn-order.test.mjs` (10 assertions). `POST /api/login` and `POST /api/passkey/login` now return `pairing`: none / paired / already_paired / code_unusable / pair_failed, which is what the app should display instead of nothing. OPEN: per-isolate rate limits |
+
+## Credentials the verifier can use
+
+A read-only diagnostics credential exists: header `x-key` or `?k=` with the diag constant, working on
+`/api/errors`, `/api/admin/peer-writes` and `/api/diag/upload`; 403 on every write and admin route.
+With it, `peer_writes` and the diag rows stop being BLOCKED checks.
+
+## Decisions recorded
+
+- **#6** is fixed by changing the WORKER's slot to accept the session token the app already sends -
+  not by changing the app's auth shape.
+- **`flags/kill-switch` `c3826821` stays OUT of tonight's build.** It is a new feature, not a defect
+  fix: 19 files including `src/api.js`, a new settings screen, new feature-flag XML in both
+  languages. The release rule is zero open defects plus a clean end-to-end pass, and adding a feature
+  to that build adds risk to the one thing he wants - a clean build. It goes in the next one.
 
 ## What "verified" means here
 
