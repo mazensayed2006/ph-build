@@ -57,6 +57,18 @@ object SealedBodyRetry {
   /** When a repair pass last started, so a pass that cannot run does not become a request storm. */
   private const val REPAIR_TRIED = "sealed_repair_tried"
 
+  /** When the repair last ran, whoever asked for it: the conversation asks on every read. */
+  private const val REPAIR_AT = "sealed_repair_at"
+
+  /** When a retry pass last ran, so the chat's five-second loop cannot drive one every five seconds. */
+  private const val PASS_AT = "sealed_pass_at"
+
+  /** A pass runs at most this often unless the key moved, which is the only thing that can help. */
+  private const val PASS_COOLDOWN_MS = 60 * 1000L
+
+  /** The most rows one pass will try: a backlog is worked through a few at a time, never all at once. */
+  private const val MAX_PER_PASS = 50
+
   /** A worker page is 400 rows; this is the most a repair pass will read before giving up. */
   private const val MAX_REPAIR_PAGES = 25
 
@@ -73,14 +85,14 @@ object SealedBodyRetry {
    *   it changed. Worth one request when the caller is a sign-in or a publish; not worth it on every
    *   sync pass, which is why the sync does not ask.
    */
-  fun request(context: Context, refreshPeerKey: Boolean = false) {
+  fun request(context: Context, refreshPeerKey: Boolean = false, force: Boolean = false) {
     val app = context.applicationContext
     if (!busy.compareAndSet(false, true)) return
 
     try {
       executor.execute {
         try {
-          runNow(app, refreshPeerKey)
+          runNow(app, refreshPeerKey, force)
         } catch (t: Throwable) {
           Trace.mark("sealed.retry.error")
           Log.w(TAG, "The sealed bodies were not retried", t)
@@ -101,8 +113,20 @@ object SealedBodyRetry {
    * Runs at most once per install on its own, and again whenever a locked row with no envelope is
    * seen, so a phone that updates into this build heals without anybody tapping anything.
    */
-  fun requestRepair(context: Context) {
+  fun requestRepair(context: Context, force: Boolean = false) {
     val app = context.applicationContext
+    val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val now = System.currentTimeMillis()
+
+    /* OURS: the conversation asks for this on every read of a row it cannot open, and a read happens
+       on every notify. One pass pages the worker from the first locked message, so without this the
+       redraw of a locked conversation was a network pass per redraw. */
+    if (!force && now - prefs.getLong(REPAIR_AT, 0L) < REPAIR_BACKOFF_MS) {
+      Trace.mark("sealed.repair.cool")
+      return
+    }
+    prefs.edit().putLong(REPAIR_AT, now).apply()
+
     if (!busy.compareAndSet(false, true)) return
 
     try {
@@ -138,7 +162,7 @@ object SealedBodyRetry {
     if (now - prefs.getLong(REPAIR_TRIED, 0L) < REPAIR_BACKOFF_MS) return
     prefs.edit().putLong(REPAIR_TRIED, now).apply()
 
-    requestRepair(app)
+    requestRepair(app, force = true)
   }
 
   /**
@@ -147,7 +171,7 @@ object SealedBodyRetry {
    *
    * @return how many bodies opened this time.
    */
-  fun runNow(context: Context, refreshPeerKey: Boolean): Int {
+  fun runNow(context: Context, refreshPeerKey: Boolean, force: Boolean = false): Int {
     if (Looper.myLooper() == Looper.getMainLooper()) {
       Trace.mark("sealed.retry.main")
       return 0
@@ -155,6 +179,28 @@ object SealedBodyRetry {
 
     val app = context.applicationContext
     val store = SealedBodyStore.of(app)
+    if (store.pendingCount() == 0) return 0
+
+    /* OURS: a pass at most once a minute, and each row waits longer after every attempt.
+
+       The chat syncs every five seconds and asked for a retry on every pass that found anything
+       waiting, so a row that will never open was opened again twelve times a minute for as long as
+       somebody had the conversation on screen - two marks, two database writes and a file write each
+       time (his phone, 2026-12-25: hundreds of `body.open.failed` and `media.open.failed` inside
+       three seconds, and nothing else). A key that has not moved does not make a body readable, so
+       the wait costs nothing and the spin was the whole cost. `force` is for the two callers that
+       have a reason to try again now: a key that was just published, and the repair pass. */
+    val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val now = System.currentTimeMillis()
+    if (!force && now - prefs.getLong(PASS_AT, 0L) < PASS_COOLDOWN_MS) {
+      Trace.mark("sealed.retry.cool")
+      return 0
+    }
+    prefs.edit().putLong(PASS_AT, now).apply()
+
+    /* every attempt so far was made against a key that is no longer the one on the phone */
+    if (force) store.resetAttempts()
+
     val pending = store.pending()
     if (pending.isEmpty()) return 0
 
@@ -165,7 +211,16 @@ object SealedBodyRetry {
     }
 
     var opened = 0
+    var tried = 0
+    var waiting = 0
     for (row in pending) {
+      if (tried >= MAX_PER_PASS) break
+      if (!force && now - row.lastTriedAt < backoffMs(row.attempts)) {
+        waiting++
+        continue
+      }
+      tried++
+
       when (val answer = BodySeal.inspect(app, row.envelope)) {
         is BodySeal.Open.Opened -> if (rewrite(store, row, answer.text)) opened++
         /* a body that turned out not to be sealed at all: the words are the envelope */
@@ -182,7 +237,25 @@ object SealedBodyRetry {
     }
 
     if (opened > 0) Trace.mark("sealed.retry.opened")
+    /* one line per pass, so a report shows the retry working through a backlog instead of a stream of
+       failures with no beginning and no end */
+    Trace.mark("sealed.retry.pass " + tried + " tried, " + waiting + " waiting, " + opened + " opened")
     return opened
+  }
+
+  /**
+   * How long a row waits between attempts: none on the first try, then a minute, five, half an hour,
+   * two hours, six. A message that will never open is therefore tried a handful of times and then
+   * left alone instead of forever, and a key that moves resets the count so the next change is tried
+   * at once.
+   */
+  private fun backoffMs(attempts: Int): Long = when {
+    attempts <= 0 -> 0L
+    attempts == 1 -> 60 * 1000L
+    attempts == 2 -> 5 * 60 * 1000L
+    attempts == 3 -> 30 * 60 * 1000L
+    attempts == 4 -> 2 * 60 * 60 * 1000L
+    else -> 6 * 60 * 60 * 1000L
   }
 
   /** The repair pass, synchronously. Off the main thread only. Returns how many bodies it recovered. */
@@ -265,7 +338,7 @@ object SealedBodyRetry {
       }
     }
 
-    val opened = runNow(app, refreshPeerKey = true)
+    val opened = runNow(app, refreshPeerKey = true, force = true)
     markRepaired(app)
 
     Trace.mark("sealed.repair.done")

@@ -116,7 +116,7 @@ class SealedBodyStore(context: Context) : SQLiteOpenHelper(context.applicationCo
   fun pending(limit: Int = 500): List<Row> {
     val out = ArrayList<Row>()
     readableDatabase.rawQuery(
-      "SELECT $COLS FROM $TABLE WHERE state = ? ORDER BY worker_id ASC LIMIT ?",
+      "SELECT $COLS FROM $TABLE WHERE state = ? ORDER BY last_tried_at ASC, worker_id ASC LIMIT ?",
       arrayOf(State.PENDING.name, limit.toString())
     ).use { c -> while (c.moveToNext()) out.add(read(c)) }
     return out
@@ -147,6 +147,24 @@ class SealedBodyStore(context: Context) : SQLiteOpenHelper(context.applicationCo
   /** One more try that did not open it, with the reason this time. */
   fun noteAttempt(workerId: Long, reason: String?) {
     update(workerId, State.PENDING, reason, countAttempt = true)
+  }
+
+  /**
+   * OURS. Every attempt so far was made against a key that is no longer on the phone.
+   *
+   * The count is what paces the retry (see `SealedBodyRetry.backoffMs`), so a key that was just
+   * published has to start the clock again - otherwise a row that failed five times under the old key
+   * would wait six hours for its first try under the new one.
+   */
+  fun resetAttempts() {
+    try {
+      writableDatabase.execSQL(
+        "UPDATE $TABLE SET attempts = 0, last_tried_at = 0 WHERE state = ?",
+        arrayOf<Any>(State.PENDING.name)
+      )
+    } catch (t: Throwable) {
+      /* the retry still runs; only the pacing loses its history */
+    }
   }
 
   /** The row's id in their table, known once the insert answered. */

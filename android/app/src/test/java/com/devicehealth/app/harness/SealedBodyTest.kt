@@ -191,12 +191,12 @@ class SealedBodyTest {
      * proves only that the guard works, and then silently asserts nothing: that is why two of these
      * tests failed while the third passed for the wrong reason.
      */
-    private fun retryPass(): Int {
+    private fun retryPass(force: Boolean = true): Int {
         var opened = -1
         var failure: Throwable? = null
         val thread = Thread({
             try {
-                opened = SealedBodyRetry.runNow(context, refreshPeerKey = false)
+                opened = SealedBodyRetry.runNow(context, refreshPeerKey = false, force = force)
             } catch (t: Throwable) {
                 failure = t
             }
@@ -206,6 +206,21 @@ class SealedBodyTest {
         assertFalse("the retry pass did not finish", thread.isAlive)
         failure?.let { throw it }
         return opened
+    }
+
+    @Test
+    fun aSecondPassInsideTheMinuteDoesNothing() {
+        val store = SealedBodyStore.of(context)
+        store.put(41L, null, "E3:abc", SealedBodyStore.State.PENDING, null)
+        BodySeal.testReader = { _, _ -> BodySeal.Open.Locked(BodySeal.Reason.NO_KEY) }
+
+        retryPass()
+        assertEquals("the pass tried it once", 1, store.get(41L)!!.attempts)
+
+        val opened = retryPass(force = false)
+
+        assertEquals("a pass inside the minute opens nothing", 0, opened)
+        assertEquals("and the row is not tried again", 1, store.get(41L)!!.attempts)
     }
 
     // ---------------------------------------------------------------------------------------------
