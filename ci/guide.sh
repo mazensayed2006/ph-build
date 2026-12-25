@@ -88,6 +88,13 @@ for k in 1 2 3 4 5; do
 done
 need g07 "My recovery code"
 
+echo "##### 6. Restore on a new phone, and its 24-word field"
+if tapf g07 "Restore on a new phone"; then
+  step g11 5; need g11 "24 words"
+  if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
+  adb shell input keyevent 4; sleep 3; step g07 1
+fi
+
 echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
 if tapf g07 "My recovery code"; then
   step g09 4; need g09 "PIN"
@@ -97,13 +104,6 @@ if tapf g07 "My recovery code"; then
   tapf g09 "CONFIRM"; sleep 3; step g09b 1
   if ! has g09b "24"; then pin; tapf g09b "CONFIRM"; sleep 3; step g09c 1; fi
   step g10 7; need g10 "24"
-  adb shell input keyevent 4; sleep 3; step g07 1
-fi
-
-echo "##### 6. Restore on a new phone, and its 24-word field"
-if tapf g07 "Restore on a new phone"; then
-  step g11 5; need g11 "24 words"
-  if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
   adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
