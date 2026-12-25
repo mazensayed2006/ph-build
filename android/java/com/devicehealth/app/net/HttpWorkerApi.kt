@@ -25,6 +25,7 @@
 package com.devicehealth.app.net
 
 import android.content.Context
+import com.devicehealth.app.Trace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
@@ -243,7 +244,10 @@ class HttpWorkerApi(
     val o = callJson("POST", "/api/attach", json = payload)
     AttachResult(
       messageId = o.optLong("id", messageId),
-      mediaKey = o.optString("mediaKey", mediaKey)
+      /* OURS: `optString` answers the four characters "null" for a JSON null, and that value then
+         travelled as a media key - the worker's diag table has a download of `/api/media/null` from
+         the receiving phone, which is a file nobody can serve. A null stays the key we sent. */
+      mediaKey = o.stringOrNull("mediaKey") ?: mediaKey
     )
   }
 
@@ -314,6 +318,12 @@ class HttpWorkerApi(
   }
 
   override suspend fun download(mediaKey: String, range: MediaRange?): MediaBytes = io {
+    /* a key that is empty, or the word "null" that a JSON null turns into, is not a file: asking the
+       worker for it is a 400 and an empty bubble, so it fails here where the caller can say why */
+    if (mediaKey.isBlank() || mediaKey == "null") {
+      Trace.mark("media.download.no-key")
+      throw WorkerException.Http(400, "no media key", "no_media_key")
+    }
     val headers = if (range != null) mapOf("Range" to range.header()) else emptyMap()
     val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers)
     if (answer.code != 200 && answer.code != 206) throw httpError(answer)
