@@ -40,7 +40,10 @@ object SendRetry {
       return true
     }
 
-    if (record.attachments.isNotEmpty()) {
+    /* MessageRecord carries no attachment list of its own: the row's files live in the attachments
+       table, which is where every other caller in this tree reads them (MessageSender:573 does the
+       same check before it decides a message is a media message). */
+    if (hasAttachments(record.id)) {
       val workerId = workerIdOf(record.id)
       if (workerId != null && MediaPipeline.retryRow(app, workerId)) {
         Trace.mark("retry.attachment")
@@ -60,6 +63,16 @@ object SendRetry {
 
     Trace.mark("retry.text")
     return true
+  }
+
+  /** True when the row has at least one file row behind it. */
+  private fun hasAttachments(localId: Long): Boolean {
+    return try {
+      SignalDatabase.attachments.getAttachmentsForMessage(localId).isNotEmpty()
+    } catch (e: Exception) {
+      Log.w(TAG, "could not read the attachments of row $localId", e)
+      false
+    }
   }
 
   /** The Worker id a row carries in `server_guid` (`ph:<id>`), or null before it has one. */
