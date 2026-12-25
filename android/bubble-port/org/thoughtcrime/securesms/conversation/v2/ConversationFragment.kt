@@ -2535,15 +2535,15 @@ class ConversationFragment :
   }
 
   private fun presentGroupCallJoinButton() {
-    binding.conversationGroupCallJoin.setOnClickListener {
-      handleVideoCall()
-    }
-
+    /* OURS: the join button is never drawn. It used to follow the view model's `ongoingCall` and
+       answer a tap with `handleVideoCall()`, which is an empty method - a control that could appear
+       and do nothing. Calls are not in this app, so the wiring goes with it and the state is still
+       read, because the toolbar's call item is hidden from the same answer. */
     disposables += groupCallViewModel
       .state
       .distinctUntilChanged()
       .subscribeBy {
-        binding.conversationGroupCallJoin.visible = it.ongoingCall
+        binding.conversationGroupCallJoin.visible = false
         binding.conversationGroupCallJoin.setText(if (it.hasCapacity) R.string.ConversationActivity_join else R.string.ConversationActivity_full)
         invalidateOptionsMenu()
       }
