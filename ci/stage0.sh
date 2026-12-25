@@ -29,20 +29,20 @@ fail() { echo "FAIL: $*"; REPORT+=("FAIL: $*"); FAIL=1; }
 
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
-dump() { adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
+dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 # exact text only - the whole point of this script is not to confuse two rows on one screen
 exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
 tapx() { local p; p=$(exact "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS exact [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP exact [$2] at $p on $3"; sleep 2; return 0; }
-clear_dialog() {
-  local p=$1 k
+clear_dialog() { # serial, prefix
+  local s=$1 p=$2 k
   for k in 1 2 3; do
-    dump "$p"
+    dump "$s" "$p"
     if has "$p" "isn't responding" || has "$p" "not responding" || has "$p" "keeps stopping"; then
       echo "system dialog: $(grep -i -m1 -E 'responding|stopping' "$W/$p-texts.txt")"
-      tapf "$p" "Wait" || tapf "$p" "Close app" || true
+      tapf "$p" "Wait" "$s" || tapf "$p" "Close app" "$s" || true
       sleep 2
     else return 0; fi
   done
