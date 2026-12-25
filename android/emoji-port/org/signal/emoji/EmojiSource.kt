@@ -96,6 +96,12 @@ class EmojiSource(
         val ready = emojiSource.get()
         if (ready != null) return ready
 
+        /* OURS, restored 2026-12-25: the mark was taken out because it wrote on every message row's
+           setText and the report filled with "emoji.latest SLOW". The row path asks
+           [getLatestOrNull] now, so this line fires only when a caller actually has to wait for the
+           data - the event the report needs, and the one that used to wait for ever. */
+        com.devicehealth.app.Trace.mark("emoji.latest")
+
         if (!emojiLatch.await(AWAIT_MS, TimeUnit.MILLISECONDS)) {
           /* nobody opened the latch: the startup step that loads the emoji data threw, or had not
              run yet. Waiting on it is not an option - the main thread parks here and the screen
