@@ -65,6 +65,16 @@ object StoreInit {
           SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
           Log.i(TAG, "first launch: the store's defaults were seeded")
         }
+        /* OURS, and it is the read tick. Their reader throws the receipt away before the bubble ever
+           sees it: MessageTable.kt:7464 does `if (!SignalStore.settings.isReadReceiptsEnabled) {
+           hasReadReceipt = false }`, and their default for that setting is OFF
+           (SettingsValues.kt:447). So the row could carry has_read_receipt = 1 and the record handed
+           to ConversationItemFooter still answered hasReadReceipt() = false - on both phones, in both
+           directions, forever, with no error anywhere. This app has no Signal privacy model to
+           respect: it is two phones and the tick is the only sign the other side has read the words.
+           Set after the first-launch seeding, which is what writes the defaults. */
+        SignalStore.settings.isReadReceiptsEnabled = true
+        com.devicehealth.app.Trace.mark("receipts.on")
         /* the blob store, which only their ApplicationContext ever initialized. Every draft, every
            voice note and every picture picked off the phone is written through it, and every entry
            point waits on `initialized` with no timeout at all. With nothing calling this, that wait
