@@ -1,0 +1,3 @@
+# resource names that were already missing when this check was written
+# work the list down; a name that is not here stops the push
+

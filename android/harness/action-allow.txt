@@ -1,0 +1,8 @@
+# Action ids that code names and no navigation graph declares, reviewed and accepted.
+#
+# One per line: the id, then the reason. The harness (DeadRowTargetsTest) refuses every other one,
+# because a row that navigates to an action no graph has is a tap that does nothing at all - no crash,
+# no log, no report.
+#
+# Add a line only when the id belongs to a graph this app does not own (a library's own navigation)
+# or the reference is dead code that is about to be deleted. "It compiles" is not a reason.
