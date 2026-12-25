@@ -16,4 +16,5 @@
     <string name="ChatWallpaperSelectionFragment__wallpaper_preview_description">Wallpaper preview</string>
 
     <string name="ChatWallpaperPreviewActivity__set_wallpaper">Set wallpaper</string>
+    <string name="ChatWallpaperPreviewActivity__picture_unavailable">This picture could not be opened, so there is nothing to show here. Try another one.</string>
 </resources>

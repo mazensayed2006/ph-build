@@ -18,6 +18,21 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- OURS: what is on this screen when the picture cannot be opened. Above the dim, because a
+         field that explains itself should not be dimmed by a slider that has nothing to dim. -->
+    <TextView
+        android:id="@+id/preview_unavailable"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
+        android:text="@string/ChatWallpaperPreviewActivity__picture_unavailable"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
