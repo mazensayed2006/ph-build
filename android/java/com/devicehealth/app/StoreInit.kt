@@ -1,0 +1,194 @@
+package com.devicehealth.app
+
+import android.app.Application
+import android.util.Log
+import org.signal.core.util.crypto.AttachmentSecretProvider
+import org.signal.storage.database.DatabaseSecretProvider
+import org.signal.remoteconfig.RemoteConfig
+import org.signal.storage.database.SqlCipherLibraryLoader
+import org.thoughtcrime.securesms.crypto.AppAttachmentSecretStore
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.keyvalue.SignalStore
+
+/**
+ * OURS. The store's bootstrap, which nothing was calling.
+ *
+ * Their `ApplicationContext.onCreate` opens the database before anything touches it
+ * (`bubble-port/.../ApplicationContext.java:179-183`): `SqlCipherLibraryLoader.load()`, then
+ * `SignalDatabase.init(...)`, then `SignalStore.init(this)`. This app does not use their
+ * `ApplicationContext` - it has `PhoneHealthApp` - and `AppDependencies.init` does not touch the
+ * store at all. So the database was never opened, and the first store call (the account password,
+ * on any account, new or old) threw, which the chat reported as `password_not_stored`.
+ *
+ * The order is theirs and it matters: library, database, store. The work runs on its own thread so
+ * the health page opens at once; anything that needs the store waits for [await] and gets the reason
+ * when it failed, instead of a silent page.
+ */
+object StoreInit {
+
+  private const val TAG = "StoreInit"
+
+  /** What a caller is told: ready, still working, or why it failed. */
+  sealed class State {
+    object Pending : State()
+    object Ready : State()
+    class Failed(val reason: String) : State()
+  }
+
+  @Volatile
+  private var state: State = State.Pending
+
+  /** The thread that opens the store, so a call made from inside it never waits for itself. */
+  @Volatile
+  private var storeThread: Thread? = null
+
+  private val lock = Object()
+
+  @JvmStatic
+  fun start(app: Application) {
+    val worker = Thread({
+      val result = try {
+      com.devicehealth.app.Trace.mark("store.init")
+        SqlCipherLibraryLoader.load()
+        SignalDatabase.init(
+          app,
+          DatabaseSecretProvider.getOrCreateDatabaseSecret(app),
+          AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
+        )
+        SignalStore.init(app)
+        /* their "first-launch" step, which nothing in this app ran: the port's AppInitialization is an
+           empty no-op, so the once-only seeding every values class does never happened, and a fresh
+           install read defaults that were meant to be written once. Their guard is the first-install
+           version, so it is kept exactly: seed only when it has never been set, then set it. */
+        if (SignalStore.misc.firstInstallVersion == -1) {
+          SignalStore.onFirstEverAppLaunch()
+          SignalStore.misc.firstInstallVersion = BuildConfig.CANONICAL_VERSION_CODE
+          Log.i(TAG, "first launch: the store's defaults were seeded")
+        }
+        /* the blob store, which only their ApplicationContext ever initialized. Every draft, every
+           voice note and every picture picked off the phone is written through it, and every entry
+           point waits on `initialized` with no timeout at all. With nothing calling this, that wait
+           never ends: the voice recorder stopped on it before its first byte, so the microphone did
+           nothing and had no error to show for it. Their order again - the store first, because the
+           draft cleanup reads the draft table. */
+        try {
+          com.devicehealth.app.Trace.mark("blob.init")
+          org.thoughtcrime.securesms.dependencies.AppDependencies.blobs.initialize(app) { directory ->
+            org.thoughtcrime.securesms.conversation.drafts.DraftBlobs.deleteOrphanedDraftFiles(directory)
+          }
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("blob.init", t)
+          try { ErrorLog.record(app, "blob init", t) } catch (ignored: Throwable) {}
+        }
+        /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
+           parks the calling thread until the startup load opens its latch, and the first caller is
+           the emoji keyboard drawing on the main thread: up to five seconds of a panel that does not
+           answer, and then the emoji JSON parsed on that same thread. Their app opens the latch in a
+           startup step (`ApplicationContext`, `addNonBlocking(EmojiSource::refresh)`); this app has
+           no such step, which is the freeze that path kept producing. Loading it on this thread
+           means the panel's first tap finds the data already there. */
+        try {
+          com.devicehealth.app.Trace.enter("emoji.warm")
+          org.signal.emoji.EmojiSource.refresh()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("emoji.warm", t)
+          try { ErrorLog.record(app, "emoji warm", t) } catch (ignored: Throwable) {}
+        } finally {
+          com.devicehealth.app.Trace.exit("emoji.warm")
+        }
+        /* their order again: the store, then the remote config that reads it (ApplicationContext runs
+           "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
+           PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it
+           runs every flag answers with its default. */
+        RemoteConfig.init()
+        /* Their job loop, which only their ApplicationContext ever began
+           (`addNonBlocking(this::beginJobLoop)`). Without it the JobManager's runners never start:
+           every job the app enqueues - an attachment upload, a retry, a scheduled task - is written
+           to the table and nothing ever picks it up, so the only symptom is work that silently does
+           not happen. It runs after the store because a job runner reads the job table. */
+        try {
+          com.devicehealth.app.Trace.mark("jobs.begin")
+          org.thoughtcrime.securesms.dependencies.AppDependencies.jobManager.beginJobLoop()
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("jobs.begin", t)
+          try { ErrorLog.record(app, "job loop", t) } catch (ignored: Throwable) {}
+        }
+        /* Their "registration-complete" step, also only in their ApplicationContext. A registration
+           that finished without its flag being set stays incomplete forever, and every path that
+           asks isRegistrationComplete() keeps treating a working account as a half-finished one.
+           It writes only when the account is registered, has a PIN, and the restore decision is
+           terminal; on anything else it is a no-op, which is why it is safe to run every launch. */
+        try {
+          org.thoughtcrime.securesms.registration.util.RegistrationUtil.maybeMarkRegistrationComplete()
+        } catch (t: Throwable) {
+          try { ErrorLog.record(app, "registration check", t) } catch (ignored: Throwable) {}
+        }
+        Log.i(TAG, "the store opened")
+        State.Ready
+      } catch (t: Throwable) {
+        /* the reason travels to the screen: on this phone there is no log to read */
+        Log.e(TAG, "the store did not open", t)
+        try { ErrorLog.record(app, "store init", t) } catch (ignored: Throwable) {}
+        State.Failed(describe(t))
+      }
+      synchronized(lock) {
+        state = result
+        lock.notifyAll()
+      }
+    }, "store-init")
+    worker.isDaemon = true
+    storeThread = worker
+    worker.start()
+  }
+
+  /** Waits up to [millis] for the store, and answers what happened. Never blocks longer than that. */
+  @JvmStatic
+  fun await(millis: Long = 5000): State {
+    /* the store's own thread is the one opening it: waiting here would be waiting for itself */
+    if (Thread.currentThread() === storeThread) return state
+    synchronized(lock) {
+      val deadline = System.currentTimeMillis() + millis
+      while (state is State.Pending) {
+        val left = deadline - System.currentTimeMillis()
+        if (left <= 0) return State.Pending
+        try {
+          lock.wait(left)
+        } catch (e: InterruptedException) {
+          Thread.currentThread().interrupt()
+          return state
+        }
+      }
+      return state
+    }
+  }
+
+  /** The thread that opens the store. */
+  @JvmStatic
+  fun onStoreThread(): Boolean = Thread.currentThread() === storeThread
+
+  /**
+   * What a caller can be told about the store right now, for an error that names the real cause
+   * instead of an NPE from a `lateinit` or a `!!`.
+   */
+  @JvmStatic
+  fun stateDescription(): String = when (val current = state) {
+    is State.Pending -> "the database is still opening"
+    is State.Ready -> "ready"
+    is State.Failed -> "it failed: " + current.reason
+  }
+
+  /** "Type: message <- Type: message ..." - the whole chain, because the first one rarely says it. */
+  @JvmStatic
+  fun describe(t: Throwable): String {
+    val parts = ArrayList<String>()
+    var cur: Throwable? = t
+    var guard = 0
+    while (cur != null && guard < 6) {
+      val message = cur.message
+      parts.add(cur.javaClass.simpleName + ": " + (if (message.isNullOrBlank()) "no message" else message))
+      cur = cur.cause
+      guard++
+    }
+    return parts.joinToString(" <- ")
+  }
+}

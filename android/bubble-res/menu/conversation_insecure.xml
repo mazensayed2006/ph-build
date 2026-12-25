@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: their one item here was invite, which invited a friend to Signal. This app has one other
+     phone and it is paired from the chat itself, so the item is gone: it used to appear once while
+     the state was insecure and then vanish, which is a button that promises nothing. -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android" />
