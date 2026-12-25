@@ -183,6 +183,19 @@ object ComposerSend {
   ): String? {
     val quote = replyTo ?: TextSendBridge.replyIdFor(app, threadId, message.outgoingQuote)
 
+    /* OURS: the payload is sealed before it leaves the phone, the same envelope a typed message
+       uses. A poll's question and options, and a contact's name and number, are nobody's business
+       but the two phones': the worker stores the envelope and hands it back, and cannot read it.
+       A phone that cannot seal does not send, exactly as `TextSendBridge` refuses - the alternative
+       is the words in the worker's database in the clear. */
+    val sealed = BodySeal.seal(app, body)
+    if (sealed == null) {
+      Trace.mark("composer.no-key")
+      Log.w(TAG, "No conversation key: the " + kind.wire + " was not sent")
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "no-key"
+    }
+
     Trace.mark("composer.send." + kind.wire)
 
     val sent = try {
@@ -191,7 +204,7 @@ object ComposerSend {
         HttpWorkerApi.forApp(app).send(
           SendRequest(
             kind = kind,
-            body = body,
+            body = sealed,
             clientId = clientIdFor(localId),
             replyTo = quote
           )
