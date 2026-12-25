@@ -431,20 +431,16 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
          and never asked for the other phone's key - and the two keys stayed different while every
          picture, the profile picture and every sealed body refused to open here (his report,
          251107551). Comparing the published halves is the only way to see it from this side. */
-      var differ = false
-      if (!pub.isNullOrEmpty()) {
-        val mine = try {
-          com.devicehealth.app.MediaCipher.identityPublicB64(applicationContext)
-        } catch (t: Throwable) {
-          ""
-        }
-        /* the bytes, not the text: the same point is standard base64 here and can be URL-safe,
-           unpadded or DER there, and comparing the strings told a phone that held the same key that
-           the two phones hold different ones */
-        differ = !mine.isNullOrEmpty() && !com.devicehealth.app.chat.KeyCarrier.sameKey(mine, pub)
-      }
+      /* OURS: two accounts hold two identities, so "is my key the peer's key?" answered "different"
+         for every pair - and the chat refused to open on `pair mismatch` while the server said the
+         link was active and both published halves were valid points (21:04:59 diag row:
+         `{"paired":true,"differ":true}`). What is worth noticing is a *changed* peer key: the one
+         published now against the one this phone last accepted. Two identities are normal; one that
+         moved is a thing to show, not a door to close. */
+      val differ = !pub.isNullOrEmpty() &&
+        com.devicehealth.app.chat.KeyCarrier.peerKeyChanged(applicationContext, pub)
       val state = when {
-        differ -> "mismatch"
+        differ -> "key-changed"
         !pub.isNullOrEmpty() -> "present"
         !paired -> "unpaired"
         else -> "paired-no-key"
@@ -459,11 +455,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       } catch (t: Throwable) {
         /* best effort */
       }
-      if (state == "mismatch") {
-        /* non-null on this branch: "mismatch" is only chosen when the published half is not empty */
+      if (state == "key-changed") {
+        /* non-null on this branch: the state is only chosen when the published half is not empty */
         val peerPub = pub ?: ""
-        runOnUiThread { askPeerKeyOnce(peerPub) }
-        return@Thread
+        runOnUiThread { askChangedKey(peerPub) }
+        /* and the chat opens: a key that changed is shown, not refused */
       }
       /* OURS: this phone's own key has to be up for the other side to take it.
 
@@ -497,21 +493,32 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * The password is typed into the dialog and used for that one call: it is not written here, and
    * the dialog empties its own field.
    */
-  private fun askPeerKeyOnce(peerPub: String) {
+  private fun askChangedKey(peerPub: String) {
     val prefs = getSharedPreferences("ph", MODE_PRIVATE)
+    /* once per key: the dialog is a notice, not a nag */
     if (prefs.getString(PEER_KEY_ASKED, "") == peerPub) return
     prefs.edit().putString(PEER_KEY_ASKED, peerPub).apply()
 
-    NativeDashSections.askPeerKey(this, Runnable {
-      /* the key stayed: the sentence, once, and nothing else changes */
-      com.devicehealth.app.Trace.mark("peer.key.kept")
-      android.widget.Toast.makeText(this, R.string.native_dash_peer_key_kept, android.widget.Toast.LENGTH_LONG).show()
-    }, Runnable {
-      /* the key changed under this screen: every row, the header picture and the media it could
-         not open were sealed to the old one, so the screen is rebuilt and its sync derives again */
-      com.devicehealth.app.Trace.mark("peer.key.taken")
-      recreate()
-    })
+    val number = try {
+      com.devicehealth.app.chat.KeyCarrier.safetyNumber(this, peerPub)
+    } catch (t: Throwable) {
+      ""
+    }
+    val body = getString(R.string.chat_peer_key_changed_body)
+    val message = if (number.isEmpty()) body else body + "\n\n" + number
+
+    android.app.AlertDialog.Builder(this)
+      .setTitle(R.string.chat_peer_key_changed_title)
+      .setMessage(message)
+      .setPositiveButton(R.string.chat_peer_key_accept) { _, _ ->
+        com.devicehealth.app.Trace.mark("peer.key.accepted")
+        com.devicehealth.app.chat.KeyCarrier.acceptPeerKey(applicationContext, peerPub)
+        /* every row, the header picture and the media that would not open were sealed to the old
+           key, so the screen is rebuilt and its sync derives again */
+        recreate()
+      }
+      .setNegativeButton(R.string.chat_peer_key_later, null)
+      .show()
   }
 
   /**

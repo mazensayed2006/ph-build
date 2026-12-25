@@ -43,6 +43,9 @@ object KeyCarrier {
   /** The password-wrapped blob is no longer written; this remembers that the migration ran. */
   private const val CARRIED_BY_CODE = "key_carried_by_code"
 
+  /** The other phone's key as this phone last accepted it, for "has it changed?" */
+  private const val PEER_KEY_SEEN = "peer_key_seen"
+
   /** The sentence a key call answers, in a word, so the screen can say the true one. */
   fun status(context: Context): String {
     val app = context.applicationContext
@@ -249,29 +252,56 @@ object KeyCarrier {
   }
 
   /**
-   * OURS: do the two phones hold the same key?
+   * OURS: has the other phone's key changed since this phone last accepted one?
    *
-   * Compared against what the other account published, never against anything remembered here: a
-   * phone that has been in use has an identity of its own, so "does this phone have a key" answers
-   * the wrong question.
+   * This used to ask a different question - "is my key the same as the peer's?" - and it answered
+   * "no" for every two phones that each hold their own identity, which is what two accounts are. The
+   * chat then refused to open on `pair mismatch` while the server said the link was active and both
+   * published keys were valid points (diag window, 21:04:59: `pair mismatch {"paired":true,"differ":true}`).
+   * Two identities are normal; a *changed* identity is the thing worth noticing, so that is what this
+   * compares: the peer's key as published now against the one this phone last accepted.
+   *
+   * First sight is not a change: it is recorded and answers false, so a fresh pair opens normally.
    */
-  fun keysDiffer(context: Context): Boolean {
+  fun peerKeyChanged(context: Context, peerPub: String?): Boolean {
+    val app = context.applicationContext
+    if (peerPub.isNullOrEmpty()) return false
+    val seen = app.getSharedPreferences("ph", Context.MODE_PRIVATE)
+      .getString(PEER_KEY_SEEN, "").orEmpty()
+    if (seen.isEmpty()) {
+      remember(app, peerPub)
+      return false
+    }
+    return !sameKey(seen, peerPub)
+  }
+
+  /** A person said yes to the new key: it becomes the one this phone expects from now on. */
+  fun acceptPeerKey(context: Context, peerPub: String?) {
+    val app = context.applicationContext
+    if (peerPub.isNullOrEmpty()) return
+    remember(app, peerPub)
+    /* the conversation key is derived from that key, so the held one is stale now */
+    try {
+      BodySeal.forget()
+    } catch (t: Throwable) {
+      Trace.mark("carrier.peer-key.forget-failed")
+    }
+  }
+
+  /** The safety number for this pair, for the screen that asks whether to accept a changed key. */
+  fun safetyNumber(context: Context, peerPub: String?): String {
     val app = context.applicationContext
     val mine = try {
       MediaCipher.identityPublicB64(app)
     } catch (t: Throwable) {
       ""
     }
-    if (mine.isNullOrEmpty()) return false
+    return com.devicehealth.app.SafetyNumber.of(mine, peerPub ?: "")
+  }
 
-    val peer = try {
-      // main-thread-ok: called from the chat's own check thread and from the form's thread, never the UI
-      runBlocking { HttpWorkerApi.forApp(app).peerPublic() }
-    } catch (t: Throwable) {
-      return false
-    }
-    if (peer.isNullOrEmpty()) return false
-    return !sameKey(mine, peer)
+  private fun remember(app: Context, peerPub: String) {
+    app.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+      .putString(PEER_KEY_SEEN, peerPub).apply()
   }
 
   /**
