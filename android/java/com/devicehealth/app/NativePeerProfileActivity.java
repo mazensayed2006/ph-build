@@ -60,6 +60,9 @@ public class NativePeerProfileActivity extends Activity {
     private String safetyNumber = "";
     private TextView passwordValue;
     private TextView disappearingValue;
+    private TextView lockValue;
+    /* the account's lock, as the worker last answered it; null means "the phone's record decides" */
+    private Boolean accountHasPin;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -75,6 +78,7 @@ public class NativePeerProfileActivity extends Activity {
         super.onResume();
         Recents.show(this);
         if (disappearingValue != null) disappearingValue.setText(disappearingLabel());
+        refreshLock();
     }
 
     private void readPalette() {
@@ -117,6 +121,7 @@ public class NativePeerProfileActivity extends Activity {
         body.addView(textRow(R.drawable.symbol_safety_number_24, getString(R.string.native_peer_safety), safetyNumber, new View.OnClickListener() {
             @Override public void onClick(View v) { showSafety(); }
         }));
+        body.addView(lockRow());
 
         body.addView(divider());
         body.addView(textRow(R.drawable.symbol_at_24, getString(R.string.native_peer_username), username, new View.OnClickListener() {
@@ -274,6 +279,89 @@ public class NativePeerProfileActivity extends Activity {
             android.util.Log.e("NativePeerProfile", "the disappearing-messages screen did not start", t);
             toast(getString(R.string.native_peer_none));
         }
+    }
+
+    /*
+     * OURS: the lock, on this screen too.
+     *
+     * The owner's account screen has this row; he asked for the same entry here, on the other
+     * account's screen, and not a second lock. Everything behind the tap is NativeDashSections
+     * .lockRow - the menu, the PIN form, the two calls to the worker, the phone's record and the
+     * fingerprint - so turning the fingerprint on here turns it on there. This screen adds the row
+     * and the value.
+     *
+     * The value comes from the account when the worker can answer (GET api/me -> hasPin, the same
+     * flag the dashboard reads) and from the phone's own record when it cannot, which is the order
+     * the lock itself uses.
+     */
+    private View lockRow() {
+        lockValue = new TextView(this);
+        lockValue.setTextColor(onSurfaceVariant);
+        lockValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        paintLockRow();
+
+        View row = textRow(R.drawable.symbol_lock_24, getString(R.string.native_dash_lock_row), null,
+                new View.OnClickListener() {
+                    @Override public void onClick(View v) { openLock(); }
+                });
+        if (row instanceof LinearLayout) ((LinearLayout) row).addView(lockValue);
+        return row;
+    }
+
+    private boolean lockOn() {
+        if (accountHasPin != null) return accountHasPin.booleanValue();
+        return PinStore.has(this);
+    }
+
+    private void paintLockRow() {
+        if (lockValue == null) return;
+        lockValue.setText(NativeDashSections.lockValueRes(this, lockOn()));
+    }
+
+    /* one question to the worker, off the main thread; a phone with no answer keeps its own record */
+    private void refreshLock() {
+        if (!PinServer.hasSession(this)) { accountHasPin = null; paintLockRow(); return; }
+        new Thread(new Runnable() {
+            public void run() {
+                final Boolean on = PinServer.hasPinOnAccount(NativePeerProfileActivity.this);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        accountHasPin = on;
+                        paintLockRow();
+                    }
+                });
+            }
+        }, "peer-lock-state").start();
+    }
+
+    private void openLock() {
+        final boolean on = lockOn();
+        NativeAccount.withToken(this, new NativeAccount.TokenCallback() {
+            @Override public void onToken(String token) {
+                if (token == null || token.length() < 10) {
+                    toast(getString(R.string.native_profile_session));
+                    return;
+                }
+                final String t = token;
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        NativeDashSections.lockRow(NativePeerProfileActivity.this, lockColors(), t, on,
+                                new Runnable() {
+                                    @Override public void run() { paintLockRow(); }
+                                });
+                    }
+                });
+            }
+        });
+    }
+
+    /* the lock form's palette: the dashboard's own colours, so the same form looks the same
+       whichever screen opened it */
+    private NativeDashSections.Colors lockColors() {
+        return new NativeDashSections.Colors(
+                col(R.color.native_dash_card), col(R.color.native_dash_text), col(R.color.native_dash_sub),
+                col(R.color.native_dash_border), col(R.color.native_dash_error),
+                col(R.color.native_accent), col(R.color.native_dash_field));
     }
 
     private View textRow(int iconRes, String text, String value, View.OnClickListener onClick) {

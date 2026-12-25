@@ -94,6 +94,8 @@ final class NativeDashSections {
     private final Runnable reload;
 
     private TextView lockValue;
+    /* set by lockRow(): the screen that shows a lock row of its own, told when the lock changed */
+    private Runnable afterLock;
     private TextView myNameValue;
     private TextView myUserValue;
     private TextView passkeyValue;
@@ -121,6 +123,12 @@ final class NativeDashSections {
        same pieces (host, palette, form/fail/busy) without a column to build into */
     private NativeDashSections(Activity host, Colors c) {
         this(host, c, "", null, null, null);
+    }
+
+    /* the row-only instance: a screen that shows the lock row without the dashboard's column. The
+       token is here because the PIN is the account's, and setting it is a call to the worker. */
+    private NativeDashSections(Activity host, Colors c, String token) {
+        this(host, c, token == null ? "" : token, null, null, null);
     }
 
     /* the one place the sections go: the column of NativeOwnerDashActivity. Nothing is added
@@ -596,12 +604,35 @@ final class NativeDashSections {
 
     /* ---------- the lock ---------- */
 
+    /* what the lock row says: not locked, PIN, or PIN and the fingerprint. One place decides the
+       words, so the two screens that show this row cannot drift apart. */
+    static int lockValueRes(android.content.Context host, boolean on) {
+        if (!on) return R.string.native_dash_lock_off;
+        boolean bio = false;
+        try { bio = host != null && BioUnlock.enabled(host); } catch (Throwable t) {}
+        return bio ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin;
+    }
+
     private void paintLock(boolean on) {
         hasPin = on;
-        if (lockValue == null) return;
-        if (!on) { lockValue.setText(R.string.native_dash_lock_off); return; }
-        lockValue.setText(BioUnlock.enabled(host)
-                ? R.string.native_dash_lock_both : R.string.native_dash_lock_pin);
+        if (lockValue != null) lockValue.setText(lockValueRes(host, on));
+        if (afterLock != null) afterLock.run();
+    }
+
+    /* THE LOCK ROW, FROM ANY SCREEN.
+     *
+     * The owner dashboard's lock row and the other account's screen show the same control, and it is
+     * the same lock: the menu, the PIN form, the two calls to the worker (set, then verify), the
+     * phone's own record (PinStore.save) and the fingerprint (BioUnlock). Only the row itself is
+     * each screen's own, because the two screens draw their rows differently.
+     *
+     * after: run when the lock or the fingerprint changed, so the screen repaints its own value. */
+    static void lockRow(Activity host, Colors c, String token, boolean hasPin, Runnable after) {
+        if (host == null || c == null) return;
+        NativeDashSections s = new NativeDashSections(host, c, token);
+        s.afterLock = after;
+        s.hasPin = hasPin;
+        s.lockOptions();
     }
 
     /* The lock row's own menu, and the only place in the app that turns the fingerprint on.
