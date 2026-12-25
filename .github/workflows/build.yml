@@ -105,5 +105,5 @@ jobs:
           SIZE=$(wc -c < /tmp/final.apk)
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
           gh release create "apk-$SOURCE_SHA" /tmp/final.apk \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "APK ${SOURCE_SHA:0:8}" \
-            --notes "source $SOURCE_SHA, $SIZE bytes, sha256 $SHA, throwaway CI key (re-sign before delivery)"
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "phone-health ${SOURCE_SHA:0:8} - delivery build (arm64)" \
+            --notes "DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, $SIZE bytes, sha256 $SHA."
