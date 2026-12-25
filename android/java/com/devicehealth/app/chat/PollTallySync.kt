@@ -20,10 +20,12 @@ import org.thoughtcrime.securesms.recipients.Recipient
  * `/api/thread`, which a chat that is already up to date never asks for. The bubble would sit on the
  * old tally until the app was reinstalled.
  *
- * Until the worker closes that gap (two lines: bump `upd_at` in `/api/vote`, and `attachPolls` in
- * `updatesSince`), this asks for each poll's own message by id - `since=<id-1>&limit=1` returns that
- * one row, tally included - and writes what comes back. One small request per poll per pass, at most
- * once every [MIN_INTERVAL_MS], and only for polls this phone actually holds.
+ * The worker has since closed that gap (`/api/vote` bumps `upd_at`, and `updatesSince` attaches the
+ * tallies), but the sync's mark pass reads only the two receipt times off those rows, so a tally in
+ * an update still reaches nothing on its own. Until that pass learns about polls, this asks for each
+ * poll's own message by id - `since=<id-1>&limit=1` returns that one row, tally included - and
+ * writes what comes back. One small request per poll per pass, at most once every [MIN_INTERVAL_MS],
+ * and only for polls this phone actually holds.
  */
 object PollTallySync {
 

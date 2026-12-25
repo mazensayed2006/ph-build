@@ -52,6 +52,9 @@ object ComposerSend {
   /** The guid the store reads back as a worker id; `TextSendBridge` writes the same one. */
   private const val GUID_PREFIX = "ph:"
 
+  /** `/api/send` refuses a body past this rather than slicing it (a sliced envelope cannot open). */
+  private const val MAX_BODY = 4000
+
   /**
    * True when this message is one of ours to send: a contact card, or something the composer is
    * carrying as an attachment (a document). Words alone stay with [TextSendBridge], and the picked
@@ -189,6 +192,13 @@ object ComposerSend {
        A phone that cannot seal does not send, exactly as `TextSendBridge` refuses - the alternative
        is the words in the worker's database in the clear. */
     val sealed = BodySeal.seal(app, body)
+    if (sealed != null && sealed.length > MAX_BODY) {
+      /* the worker refuses an over-cap body rather than slicing it, on purpose: half an envelope is
+         a message nobody can open. So the refusal is said here, where the row is. */
+      Trace.mark("composer.too-long")
+      SignalDatabase.messages.markAsSentFailed(localId)
+      return "too-long"
+    }
     if (sealed == null) {
       Trace.mark("composer.no-key")
       Log.w(TAG, "No conversation key: the " + kind.wire + " was not sent")
