@@ -33,6 +33,14 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
     <!-- minSdk and targetSdk live in app/build.gradle: AGP 9 refuses them in the manifest -->
+    <!-- OURS: Play services is asked about by name, and from Android 11 a package the app does not
+         declare is invisible to it - `getApplicationInfo("com.google.android.gms")` answers
+         NameNotFoundException on a phone that has it. PasskeySupport reads that answer to decide
+         whether this device can run a ceremony, so without this the passkey row hid itself on every
+         Android 9-13 phone that could actually do passkeys. -->
+    <queries>
+        <package android:name="com.google.android.gms"/>
+    </queries>
     <application
         android:name=".PhoneHealthApp"
         android:label="@string/app_name"

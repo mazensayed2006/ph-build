@@ -6,7 +6,12 @@
    key in both files. */
 package com.devicehealth.app.passkey
 
+import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.StringRes
 import com.devicehealth.app.R
 
@@ -76,6 +81,49 @@ object PasskeyText {
       PasskeyFailure.ORIGIN_NOT_ALLOWED -> R.string.passkey_err_origin
       PasskeyFailure.CEREMONY_FAILED -> R.string.passkey_err_ceremony
     }
+  }
+
+  /**
+   * OURS: the whole sentence, where it can be read.
+   *
+   * A toast is two lines: the provider's own account of a refusal came back as
+   * "create: android.cr..." and there was no way to read the rest of it, on the screen or anywhere
+   * else. A failure that carries a detail is shown in a dialog that wraps it in full and offers
+   * Copy; a failure with a plain sentence stays a toast, because it is one line by design. The
+   * trace and the device report carry the same failure either way (Passkeys.record).
+   */
+  @JvmStatic
+  fun show(activity: Activity?, failure: PasskeyFailure?, detail: String?) {
+    if (activity == null) return
+    val text = message(activity, failure, detail)
+    if (text.isBlank()) return
+    if (detail.isNullOrBlank() && text.length <= 90) {
+      Toast.makeText(activity, text, Toast.LENGTH_LONG).show()
+      return
+    }
+    val box = TextView(activity)
+    box.text = text
+    box.setTextIsSelectable(true)
+    box.textSize = 14f
+    val pad = (activity.resources.displayMetrics.density * 20).toInt()
+    box.setPaddingRelative(pad, pad / 2, pad, pad / 2)
+    val scroll = ScrollView(activity)
+    scroll.addView(box)
+    AlertDialog.Builder(activity)
+      .setTitle(R.string.passkey_detail_title)
+      .setView(scroll)
+      .setPositiveButton(R.string.passkey_detail_copy) { d, _ ->
+        try {
+          val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+          cm?.setPrimaryClip(android.content.ClipData.newPlainText("passkey", text))
+          Toast.makeText(activity, R.string.passkey_detail_copied, Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {
+          /* a clipboard that refuses is not worth a second dialog */
+        }
+        d.dismiss()
+      }
+      .setNegativeButton(R.string.passkey_manage_close, null)
+      .show()
   }
 
   /** The line for a finished registration, which is not a sign-in and says so. */

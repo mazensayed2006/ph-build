@@ -484,7 +484,9 @@ public class NativeLoginActivity extends Activity {
                 }
                 setBusy(false);
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                showFormError(PasskeyText.message(NativeLoginActivity.this, outcome));
+                /* a provider's refusal is read in full: the inline line here is one sentence, and
+                   the failure that mattered did not fit in it */
+                PasskeyText.show(NativeLoginActivity.this, outcome.getFailure(), outcome.getDetail());
             }
         });
     }

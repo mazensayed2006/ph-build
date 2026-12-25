@@ -33,6 +33,8 @@ import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.exceptions.publickeycredential.GetPublicKeyCredentialDomException
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -186,14 +188,20 @@ object Passkeys {
   }
 
   private suspend fun runRegister(activity: Activity, token: String?): PasskeyOutcome {
-    if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+    if (!PasskeySupport.isSupported(activity)) {
+      Trace.mark("passkey.unsupported api=" + android.os.Build.VERSION.SDK_INT)
+      return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+    }
     if (token.isNullOrBlank()) return PasskeyOutcome.failed(PasskeyFailure.NO_SESSION)
 
     Trace.mark("passkey.register")
     return try {
       val api = PasskeyApi(PASSKEY_ORIGIN)
       val options = withContext(Dispatchers.IO) { api.registerOptions(token) }
-      Trace.mark("passkey.options")
+      /* what the server asked the provider for, in one line: the rpId is the one thing the platform
+         checks against the asset links, and a wrong one fails inside the sheet with nothing on this
+         side to read. The challenge and the handle are lengths, never values. */
+      Trace.mark("passkey.options " + shapeOf(options.publicKey))
       val answer = create(activity, options)
       val body = PasskeyProtocol.registerVerifyBody(options.challengeId, answer)
       Trace.mark("passkey.verify")
@@ -223,13 +231,16 @@ object Passkeys {
   }
 
   private suspend fun runSignIn(activity: Activity): PasskeyOutcome {
-    if (!PasskeySupport.isSupported(activity)) return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+    if (!PasskeySupport.isSupported(activity)) {
+      Trace.mark("passkey.unsupported api=" + android.os.Build.VERSION.SDK_INT)
+      return PasskeyOutcome.failed(PasskeyFailure.UNSUPPORTED)
+    }
 
     Trace.mark("passkey.signin")
     return try {
       val api = PasskeyApi(PASSKEY_ORIGIN)
       val options = withContext(Dispatchers.IO) { api.loginOptions() }
-      Trace.mark("passkey.signin.options")
+      Trace.mark("passkey.signin.options rp=" + rpIdOf(options.publicKey))
       val answer = assert(activity, options)
       val body = PasskeyProtocol.loginVerifyBody(options.challengeId, answer)
       Trace.mark("passkey.signin.verify")
@@ -265,6 +276,7 @@ object Passkeys {
         request = CreatePublicKeyCredentialRequest(requestJson = requestJson)
       )
     } catch (e: CreateCredentialException) {
+      record("create", e, options)
       throw ceremonyFailure(e)
     }
     Trace.mark("passkey.sheet.done")
@@ -289,6 +301,7 @@ object Passkeys {
         request = GetCredentialRequest(listOf(GetPublicKeyCredentialOption(requestJson = requestJson)))
       )
     } catch (e: GetCredentialException) {
+      record("get", e, options)
       throw ceremonyFailure(e)
     }
     Trace.mark("passkey.sheet.done")
@@ -300,6 +313,76 @@ object Passkeys {
     }
 
     return PasskeyProtocol.assertionAnswer(credential.authenticationResponseJson)
+  }
+
+  /**
+   * The provider's refusal, written down before it is turned into a sentence.
+   *
+   * A toast is two lines and the screen cuts it - "create: android.cr..." was all anyone could read
+   * of the one failure that mattered. This puts the whole thing where the device report already
+   * collects it: the trace (class name, message, the provider's own `type`, the rpId the server
+   * asked for) and the error log (the exception with its cause chain). `Trace.fail` writes the
+   * stack of the step, so the report carries where in the ceremony it stopped as well.
+   */
+  private fun record(step: String, e: Exception, options: PasskeyOptions) {
+    val type = when (e) {
+      is CreateCredentialException -> e.type
+      is GetCredentialException -> e.type
+      else -> null
+    }
+    val message = when (e) {
+      is CreateCredentialException -> e.errorMessage?.toString()
+      is GetCredentialException -> e.errorMessage?.toString()
+      else -> e.message
+    }
+    val dom = (e as? CreatePublicKeyCredentialDomException)?.domError?.toString()
+      ?: (e as? GetPublicKeyCredentialDomException)?.domError?.toString()
+    Trace.mark("passkey." + step + ".provider cls=" + e.javaClass.name
+        + " type=" + (type ?: "-")
+        + " rp=" + rpIdOf(options.publicKey)
+        + " msg=" + (message ?: "-").replace('\n', ' ').take(300)
+        + (if (dom != null) " dom=" + dom else ""))
+    Trace.fail("passkey." + step + ".provider", e)
+  }
+
+  /** The rpId the server sent, for the trace. "-" when the options carried none. */
+  private fun rpIdOf(publicKey: JsonObject): String {
+    return try {
+      val rp = publicKey["rp"] as? JsonObject ?: return "-"
+      val id = rp["id"] as? JsonPrimitive ?: return "-"
+      id.content
+    } catch (t: Throwable) {
+      "-"
+    }
+  }
+
+  private fun stringOf(publicKey: JsonObject, key: String): String? {
+    return try { (publicKey[key] as? JsonPrimitive)?.content } catch (t: Throwable) { null }
+  }
+
+  /**
+   * What the server asked the provider for, as a shape rather than as values: the rpId, how long
+   * the challenge and the user handle are, how many algorithms were offered and how many
+   * credentials were excluded. A request the platform will refuse is refused for one of those, and
+   * this line says which one is off without putting a challenge or an account handle in a report
+   * the person may share.
+   */
+  private fun shapeOf(publicKey: JsonObject): String {
+    return try {
+      val rp = publicKey["rp"] as? JsonObject
+      val user = publicKey["user"] as? JsonObject
+      val alg = (publicKey["pubKeyCredParams"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0
+      val excl = (publicKey["excludeCredentials"] as? kotlinx.serialization.json.JsonArray)?.size ?: 0
+      val sel = publicKey["authenticatorSelection"] as? JsonObject
+      "rp=" + rpIdOf(publicKey)
+        + " ch=" + (stringOf(publicKey, "challenge")?.length ?: 0)
+        + " user=" + (user?.let { stringOf(it, "id")?.length } ?: 0)
+        + " alg=" + alg
+        + " excl=" + excl
+        + " rk=" + (sel?.let { stringOf(it, "residentKey") } ?: "-")
+    } catch (t: Throwable) {
+      "unreadable"
+    }
   }
 
   /** A provider that turned the ceremony down, said in the one word the screen needs. */
@@ -343,7 +426,11 @@ object Passkeys {
       is GetCredentialException -> e.errorMessage?.toString()
       else -> e.message
     }
-    return listOf(step, type, message).filter { !it.isNullOrBlank() }.joinToString(": ")
+    /* the class first: a CreateCredentialProviderConfigurationException and a plain
+       CreateCredentialException can carry the same `type` on different devices, and the class is
+       what says which one happened */
+    return listOf(step, e.javaClass.simpleName, type, message)
+      .filter { !it.isNullOrBlank() }.joinToString(": ")
   }
 
   /** A class name and a message: what an unexpected throw is called, for the sentence and the trace. */

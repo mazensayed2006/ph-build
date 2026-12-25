@@ -1416,7 +1416,9 @@ final class NativeDashSections {
         Passkeys.list(host, token, new PasskeyListCallback() {
             @Override public void onList(List<PasskeyCredential> credentials, PasskeyFailure failure, String detail) {
                 if (credentials == null) {
-                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                    /* the whole sentence, not the two lines a toast fits: a provider's refusal is
+                       the only account of itself there is, and it was being cut off */
+                    PasskeyText.show(host, failure, detail);
                     return;
                 }
                 if (credentials.isEmpty()) {
@@ -1460,7 +1462,7 @@ final class NativeDashSections {
                         Passkeys.remove(host, token, credential.getId(), new PasskeyRemoveCallback() {
                             @Override public void onRemoved(boolean ok, int remaining, PasskeyFailure failure, String detail) {
                                 if (!ok) {
-                                    Toast.makeText(host, PasskeyText.message(host, failure, detail), Toast.LENGTH_LONG).show();
+                                    PasskeyText.show(host, failure, detail);
                                     return;
                                 }
                                 Toast.makeText(host, host.getString(R.string.passkey_manage_removed), Toast.LENGTH_LONG).show();
@@ -1488,7 +1490,7 @@ final class NativeDashSections {
                     return;
                 }
                 if (outcome.getFailure() == PasskeyFailure.CANCELED) return;
-                Toast.makeText(host, PasskeyText.message(host, outcome), Toast.LENGTH_LONG).show();
+                PasskeyText.show(host, outcome.getFailure(), outcome.getDetail());
             }
         });
     }
