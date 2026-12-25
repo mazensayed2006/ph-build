@@ -1006,9 +1006,9 @@ final class NativeDashSections {
                            password: a phone signing in later derives the same one. */
                         if (r.kind == NativeProfile.OK) {
                             try {
-                                com.devicehealth.app.chat.ConvKey.deriveAndStore(host, next);
+                                com.devicehealth.app.chat.KeyEscrow.settle(host, next);
                             } catch (Throwable t) {
-                                com.devicehealth.app.Trace.mark("conv.key.change-failed");
+                                com.devicehealth.app.Trace.mark("escrow.change-failed");
                             }
                         }
                         host.runOnUiThread(new Runnable() {

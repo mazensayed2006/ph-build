@@ -56,31 +56,13 @@ object MediaPipeline {
     fun cipher(): AttachmentCipher {
         val held = cipherProvider()
         if (held !== NoCipher) return held
-        /* the key derived from the password comes first: it is the one a phone that signs in later
-           can reproduce without anything travelling between the two sides */
-        val context = app
-        if (context != null) {
-            val device = com.devicehealth.app.MediaCipher.forDevice(context)
-            if (device != null) {
-                installCipher { device }
-                keyFailure = ""
-                return device
-            }
-        }
         return derive() ?: NoCipher
     }
 
-    /**
-     * Opens a file with whichever key it was sealed with: the password-derived one, then the agreed
-     * one the messages already on the worker were written with. Null only when neither opens it.
-     */
+    /** Opens a file with the agreed key. Null when it does not open. */
     fun open(seal: AttachmentSeal): ByteArray? {
-        val context = app
-        val device = context?.let { com.devicehealth.app.MediaCipher.forDevice(it) }
-        val first = device?.open(seal)
-        if (first != null) return first
-        val agreed = if (context != null) peerCipher(context) else null
-        return agreed?.open(seal)
+        val context = app ?: return null
+        return peerCipher(context)?.open(seal)
     }
 
     /** The old agreed key, for opening what was sealed before the password-derived one existed. */
