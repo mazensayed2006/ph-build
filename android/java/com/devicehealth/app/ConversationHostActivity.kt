@@ -218,8 +218,21 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
     /* the rule: back from the chat leaves the app, and opening it again lands on the health page.
        MainActivity is the launcher, so finishing the task is the whole of it. Added once, for every
-       shape this screen takes below. */
+       shape this screen takes below.
+     *
+     * THE ONE THING THIS SCREEN PUTS OVER ITSELF COMES OFF FIRST. The conversation's settings - the
+     * other party's profile, and every screen inside it - is a fragment on this activity's own back
+     * stack, not an activity on top of it. This callback used to finish the whole task without
+     * looking, so back from the profile left the app instead of returning to the chat; and because a
+     * finish here kills every activity in the task, nothing below got a chance. Now the back stack
+     * is consulted first: a sheet comes off, the chat stays, and only the chat itself leaves the app.
+     * (A nav host inside that sheet registers its own callback later than this one, so its internal
+     * steps still pop before this runs.) */
     onBackPressedDispatcher.addCallback(this) {
+      if (supportFragmentManager.backStackEntryCount > 0) {
+        supportFragmentManager.popBackStack()
+        return@addCallback
+      }
       finishAffinity()
     }
 
