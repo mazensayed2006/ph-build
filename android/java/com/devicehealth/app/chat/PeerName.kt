@@ -56,7 +56,13 @@ object PeerName {
     }
     if (name.isEmpty()) return
     try {
-      SignalDatabase.recipients.setProfileName(RecipientId.from(recipientId), ProfileName.asGiven(name))
+      val id = RecipientId.from(recipientId)
+      SignalDatabase.recipients.setProfileName(id, ProfileName.asGiven(name))
+      /* OURS: the write alone is not enough for a header that is already up. The store tells its
+         listeners, but the recipient this screen is drawing is the one it resolved on the way in,
+         and the title and the letter in the header are read from it - so it is refreshed here, the
+         same way the rename path does it, and the name shows on this open rather than the next. */
+      org.thoughtcrime.securesms.recipients.Recipient.live(id).refresh()
     } catch (t: Throwable) {
       /* the header falls back to what the store has */
     }
