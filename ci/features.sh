@@ -458,20 +458,30 @@ STAMP="gate$(date +%H%M%S)"
 #       said here so a BLOCKED (c) is never read as a pass.
 traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
 
-echo "##### 0 KEY PUBLISH"
-if [ "$A_OPEN" = "1" ]; then
-  traceof $A a-trace
-  LAST=$(grep -E 'key\.publish|key\.published|key\.republished' "$W/a-trace.txt" 2>/dev/null | tail -1)
-  if [ -z "$LAST" ]; then
-    block "0a key publish, device side: no key.publish row in A's trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
-  elif echo "$LAST" | grep -q 'key.publish.failed'; then
-    fail "0a key publish, device side: the last key row is a failure - $LAST"
-  else
-    pass "0a key publish, device side: $LAST"
+echo "##### 0 KEY PUBLISH, ON BOTH PHONES"
+# ONE SIDE FAILING TO PUBLISH BREAKS BOTH DIRECTIONS: the worker keeps an older point for that account,
+# and every body in both directions answers wrong-key. So the check is per phone and both must pass.
+# The signature of the failure this was written for is `pub:89c/not-base64` - a stored point with junk
+# after it that the app refused to publish - and the signature of the repair is `key.published` or
+# `identity.pub.repaired` in the trace.
+publish_side() { # serial, prefix, label
+  local s=$1 p=$2 label=$3 last bad
+  traceof "$s" "$p-trace"
+  bad=$(grep -c 'pub:89c/not-base64\|key.publish.failed' "$W/$p-trace.txt" 2>/dev/null || true)
+  last=$(grep -E 'key\.publish|key\.published|key\.republished|identity\.pub\.repaired' "$W/$p-trace.txt" 2>/dev/null | tail -1)
+  if [ -n "$bad" ] && [ "$bad" != "0" ]; then
+    fail "0a key publish ($label): the trace carries $bad refusal/failure rows - ${last:-<no key row>}"
+    return 1
   fi
-else
-  block "0a key publish, device side: A's chat was not open, so there was no session to publish from"
-fi
+  if [ -z "$last" ]; then
+    block "0a key publish ($label): no key row in the trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
+    return 1
+  fi
+  pass "0a key publish ($label): $last"
+  return 0
+}
+if [ "$A_OPEN" = "1" ]; then publish_side $A a "A"; else block "0a key publish (A): A's chat was not open, so there was no session to publish from"; fi
+if [ "$B_OPEN" = "1" ]; then publish_side $B b "B"; else block "0a key publish (B): B's chat was not open, so there was no session to publish from"; fi
 
 if [ -n "${PH_CI_USER_2:-}" ]; then
   export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"
