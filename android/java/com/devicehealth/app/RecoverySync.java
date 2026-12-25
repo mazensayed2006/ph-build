@@ -232,6 +232,10 @@ public final class RecoverySync {
 
         if (r.words != null && r.words.length() > 0) {
             r.backedUp = uploadPaper(app, r.words);
+            /* OURS: the same words leave one more thing behind - the proof a signed-out screen can
+               show later instead of the words (RecoveryVerifier). Nothing on this phone reads it back,
+               and it opens nothing: the worker keeps a hash of it and that is all. */
+            uploadVerifier(app, r.words);
             /* OURS: and the identity, sealed to the other phone's key, so the other side can adopt it
                without ever being handed a password. The code box says what the words are; this one
                says what the key is. */
@@ -250,6 +254,28 @@ public final class RecoverySync {
      * Its answer is the screen's: words on this phone that never reached the server are a phone that
      * cannot be recovered, and a silent catch here is the one place the app must never be quiet.
      */
+    /**
+     * OURS: the proof the "forgot password" screen needs, derived and sent here, on the sync's own
+     * background thread - 600,000 rounds of PBKDF2 are the whole point of it and the UI thread is not
+     * the place for them.
+     *
+     * The words never leave the phone: what goes up is the value RecoveryVerifier derives from them,
+     * which is the same bytes the reset screen will derive from the same words. A failure changes
+     * nothing on the phone - the code still works, and the next sync sends it again - so it is traced
+     * and not raised.
+     */
+    private static boolean uploadVerifier(Context app, String words) {
+        try {
+            String proof = org.thoughtcrime.securesms.recovery.RecoveryVerifier.INSTANCE.of(words);
+            boolean ok = RecoveryApi.postVerify(app, proof);
+            Trace.mark("rec.verify " + (ok ? "ok" : "failed"));
+            return ok;
+        } catch (Throwable t) {
+            Trace.fail("rec.verify", t);
+            return false;
+        }
+    }
+
     private static boolean uploadPaper(Context app, String words) {
         try {
             org.thoughtcrime.securesms.recovery.RecoveryInstaller.INSTANCE.enrollPaper(app, words);

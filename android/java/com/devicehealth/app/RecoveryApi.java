@@ -80,6 +80,26 @@ public final class RecoveryApi {
         }
     }
 
+    /**
+     * OURS: the value the 24 words prove, left on the worker so a forgotten password can be replaced.
+     *
+     * One-way by construction (RecoveryVerifier: the words are stretched, then HKDF'd under a label of
+     * their own), so the worker's copy opens no envelope and decrypts nothing. It goes with the
+     * session, so the row is the account's own and nothing in the body can name another one, and
+     * re-sending it on every sync is harmless. False when it did not reach the server.
+     */
+    static boolean postVerify(Context c, String proof) {
+        if (proof == null || proof.length() < 20) return false;
+        try {
+            JSONObject body = new JSONObject();
+            body.put("proof", proof);
+            int code = send(c, "v1/recovery/verify", "PUT", body.toString());
+            return code >= 200 && code < 300;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /* ---------- the two calls underneath ---------- */
 
     private static String get(Context c, String path) {

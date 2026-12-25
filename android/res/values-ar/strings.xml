@@ -251,7 +251,7 @@
   <string name="native_dash_revoke">إزالة الجهاز</string>
   <string name="native_dash_revoke_sub">الجهاز القديم مش هيقرا أي جديد</string>
   <string name="native_dash_revoke_title">إزالة الجهاز</string>
-  <string name="native_dash_revoke_ask">الجهاز التاني هيقف عن القراءة على السيرفر حالًا، ومش هيرجع غير بكود منك. الرسايل اللي عنده بتفضل عنده.</string>
+  <string name="native_dash_revoke_ask">الجهاز التاني هيقف عن القراءة على السيرفر حالًا، ومش هيرجع غير بكود منك. الرسايل اللي عنده بتفضل عنده.\n\nده كمان هيطلعك من الحساب على التليفون ده. المفتاح فضالِه هنا، وهتسجّل الدخول تاني بنفس الحساب - مش هيضيع حاجة.</string>
   <string name="native_dash_revoke_yes">أزيل الجهاز</string>
   <string name="native_dash_revoke_done">اتشال. لما يرجع، اعمله كود من «دعوة طرف تاني» وادّيهوله</string>
   <string name="native_dash_recovery">الاسترداد</string>
