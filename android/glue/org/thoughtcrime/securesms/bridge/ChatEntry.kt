@@ -48,7 +48,7 @@ import java.util.concurrent.Executors
  *
  * [Conversation] and [Waiting] are both the native screen: the first with the peer's rows in the
  * store, the second with nothing to talk to yet. [Revoked] is the closed chat with its reason.
- * [ToPage] is the page's own chat, and only the answers that cannot paint anything at all land there.
+ * Every answer now paints a native screen; there is no route left that hands the tap to the page.
  */
 sealed interface Route {
 
