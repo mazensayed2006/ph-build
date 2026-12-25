@@ -5,7 +5,6 @@
  *   RecoveryInstaller.enroll(context, passkeyPrf, paperCode)
  *   RecoveryInstaller.restoreWithPasskey(context, e164, passkeyPrf)
  *   RecoveryInstaller.restoreWithPaperCode(context, e164, paperCode)
- *   RecoveryInstaller.restoreWithTempCode(context, e164, code)
  *
  * The server is the worker (`WorkerRecoveryServer`), the material comes from the store
  * (`RecoveryStoreBridge`), and the history comes back through `HistorySync.restore`.
@@ -103,15 +102,6 @@ object RecoveryInstaller {
   fun restoreWithPaperCodeFromSession(context: Context, paperCode: String): RecoveryMaterial {
     val server = server(context, "")
     val material = RecoveryInstallFlow.restoreWithPaperCode("", server, paperCode, SecureRandom())
-    RecoveryStoreBridge(context).write(material)
-    RecoveryHistoryWiring.installFor(context, server, material)
-    return material
-  }
-
-  /** The owner's code: eight characters, one hour, one use. */
-  fun restoreWithTempCode(context: Context, e164: String, code: String): RecoveryMaterial {
-    val server = server(context, e164)
-    val material = RecoveryInstallFlow.restoreWithTempCode(e164, server, code, SecureRandom())
     RecoveryStoreBridge(context).write(material)
     RecoveryHistoryWiring.installFor(context, server, material)
     return material
