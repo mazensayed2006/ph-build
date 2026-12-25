@@ -62,6 +62,12 @@ final class NativeSignOut {
     static void wipeLocal(Context c) {
         if (c == null) return;
         final Context app = c.getApplicationContext();
+        /* OURS: the identity is not the session.
+           The blob holding this phone's key pair - and the 24 words inside it - used to live in 'ph',
+           so this clear took it, and the next key use made a different key: every message and file
+           sealed before the sign-out stopped opening. It has its own file now, and this moves it
+           there before anything is cleared. A phone that has no identity keeps having none. */
+        try { IdentityKey.keep(app); } catch (Throwable ignored) {}
         /* 'ph' holds the session copy the watch service reads, the PIN record (PinStore), the sealed
            bridge password (StoreAccount.COPY_KEY), the notification permission flag and the shade's
            one line; 'ph_web' is the page's own key copy (WebSession). Both go. */

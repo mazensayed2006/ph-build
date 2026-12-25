@@ -22,6 +22,7 @@
   <string name="native_login_err_session">Session expired</string>
   <string name="native_login_err_network">Could not connect</string>
   <string name="native_login_err_store">Could not save</string>
+  <string name="native_login_needs_link">This phone has no key of its own. Link it from the other phone: Account, Link a new device, then sign in here with that code.</string>
 
   <!-- OURS: the eight characters the owner reads out. The sign-in screen is where a phone that was
        removed from the account lands, so this is where the code has to be typed. -->
