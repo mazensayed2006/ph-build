@@ -80,8 +80,20 @@ object ChatSync {
      */
     suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
         val store = store(context) ?: return null
-        val source = StoreSource(HttpWorkerApi.forApp(context.applicationContext))
-        return MessageSync(source, store).sync(threadId, changesSince)
+        val api = HttpWorkerApi.forApp(context.applicationContext)
+        val source = StoreSource(api)
+        val report = MessageSync(source, store).sync(threadId, changesSince)
+
+        /* OURS: the other phone's votes, which the sync does not carry - `/api/vote` does not move
+           the message's upd_at, so a tally change never shows up in the updates page. One small
+           request per poll, rate limited; see PollTallySync. A failure here must not fail the pass. */
+        try {
+            PollTallySync.refresh(api, threadId)
+        } catch (t: Throwable) {
+            Log.w(TAG, "the poll tallies were not refreshed", t)
+        }
+
+        return report
     }
 
     /**
