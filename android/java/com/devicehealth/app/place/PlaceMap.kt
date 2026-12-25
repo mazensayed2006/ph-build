@@ -105,6 +105,16 @@ object PlaceMap {
       return
     }
 
+    /* one fetch per point at a time: a list that rebinds the same bubble twice must not ask the tile
+       server twice, and the second caller waits for the first answer rather than starting its own */
+    synchronized(inFlight) {
+      if (inFlight.contains(key)) {
+        then(null)
+        return
+      }
+      inFlight.add(key)
+    }
+
     io.execute {
       val bitmap = try {
         build(app, latitude, longitude)
@@ -112,6 +122,8 @@ object PlaceMap {
         Log.w(TAG, "The map for $key could not be drawn", t)
         null
       }
+
+      synchronized(inFlight) { inFlight.remove(key) }
 
       if (bitmap == null) {
         failed.add(key)
@@ -229,4 +241,7 @@ object PlaceMap {
 
   /** Points whose tiles did not come, for this process: a redraw does not retry a dead server. */
   private val failed = java.util.Collections.synchronizedSet(HashSet<String>())
+
+  /** Points being fetched right now, so one point is one request however often a bubble rebinds. */
+  private val inFlight = HashSet<String>()
 }
