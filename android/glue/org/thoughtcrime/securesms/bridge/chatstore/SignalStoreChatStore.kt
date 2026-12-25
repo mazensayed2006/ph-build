@@ -20,6 +20,7 @@ import android.content.ContentValues
 import org.signal.core.database.withinTransaction
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.database.RecipientTable
@@ -93,6 +94,27 @@ class SignalStoreChatStore(
          copy on this phone was stored without it and every later page skipped the row as a
          duplicate. A duplicate is still worth the status write - that is the second tick. */
       applyStatus(message.id, message.deliveredAt, message.readAt)
+
+      /* OURS: and a duplicate is where a picture, a clip or a voice note finally gets its file.
+
+         A picture and a clip are sent row-first: /api/send creates the row before the bytes exist,
+         and /api/attach fills `media_key` in afterwards and bumps `upd_at` so a polling client reads
+         the row again. That second read used to stop at this return, so `media.write` was never
+         called for it: the row had no body and no attachment, and a row with neither is drawn as
+         nothing at all. Every file this phone sent was written once without a key and never
+         completed. The same line retries one whose file did not arrive, because the next pass asks
+         again instead of leaving the row empty for good. */
+      if (!message.mediaKey.isNullOrEmpty()) {
+        try {
+          val rowId = rowIdFor(guid)
+          if (rowId > 0L && !hasAttachment(rowId)) {
+            com.devicehealth.app.Trace.mark("sync.media.retry")
+            media.write(threadId, rowId, message)
+          }
+        } catch (t: Throwable) {
+          Log.w(TAG, "Could not hand the media of Worker message ${message.id} to its row again", t)
+        }
+      }
       return WriteResult.Duplicate(message.id, guid)
     }
 
@@ -302,6 +324,26 @@ class SignalStoreChatStore(
         )
       }
     }
+  }
+
+  /** The id of the row already written for [guid], or 0. */
+  private fun rowIdFor(guid: String): Long {
+    val cursor = SignalDatabase.readableDatabase.rawQuery(
+      "SELECT $ID FROM ${MessageTable.TABLE_NAME} WHERE $SERVER_GUID = ? LIMIT 1",
+      arrayOf(guid)
+    )
+
+    return cursor.use { if (it.moveToFirst()) it.getLong(0) else 0L }
+  }
+
+  /** Whether the row already carries its attachment: that row is what the bubble draws a file from. */
+  private fun hasAttachment(rowId: Long): Boolean {
+    val cursor = SignalDatabase.readableDatabase.rawQuery(
+      "SELECT 1 FROM ${AttachmentTable.TABLE_NAME} WHERE ${AttachmentTable.MESSAGE_ID} = ? LIMIT 1",
+      arrayOf(rowId)
+    )
+
+    return cursor.use { it.moveToFirst() }
   }
 
   private fun threadOf(guid: String): Long? {
