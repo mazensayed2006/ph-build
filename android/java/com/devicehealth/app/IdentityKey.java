@@ -61,9 +61,68 @@ public final class IdentityKey {
         if (c == null) return "";
         Context app = c.getApplicationContext();
         String blob = Ek.load(app);
-        String pub = Recovery.field(RecoveryBlob.objectIn(blob, "id"), "pub");
+        String id = RecoveryBlob.objectIn(blob, "id");
+        String pub = Recovery.field(id, "pub");
+
+        /* OURS: the private half is the authority on the public half.
+
+           The blob's `pub` is text, and text gets written by other builds - the page wrote it, a
+           recovery code carried it, an older build may have appended to it. The `d` and its `x`/`y`
+           are the pair itself. So the point is read from the JWK when the JWK has one, and the
+           stored `pub` is only the fallback for a blob whose JWK carries `d` alone. That closes the
+           failure where the stored text did not parse at all: the publish was refused, the worker
+           kept a key from another identity, and every body and file in both directions answered
+           "wrong key" (25 Dec, `pub:89c/not-base64`). */
+        String fromJwk = pointInJwk(Recovery.field(id, "priv"));
+        if (fromJwk.length() > 0) {
+            if (!fromJwk.equals(pub)) repair(app, blob, fromJwk);
+            return fromJwk;
+        }
+
         if (pub.length() > 0) return canonical(pub);
         return canonical(make(app, blob));
+    }
+
+    /**
+     * The public point of a private JWK, canonical base64 - or "" when the JWK carries no `x`/`y`
+     * (a `d`-only JWK), which is the one case where the stored `pub` is all there is.
+     */
+    private static String pointInJwk(String privJwk) {
+        if (privJwk == null || privJwk.length() == 0) return "";
+        try {
+            String x = Recovery.field(privJwk, "x");
+            String y = Recovery.field(privJwk, "y");
+            if (x.length() == 0 || y.length() == 0) return "";
+            java.security.PublicKey key = PeerPublic.parse(
+                    new JSONObject().put("x", x).put("y", y).toString());
+            return java.util.Base64.getEncoder().encodeToString(PeerPublic.raw(key));
+        } catch (Throwable t) {
+            android.util.Log.w(TAG, "the identity's own JWK did not give a point: "
+                    + PeerPublic.describe(privJwk), t);
+            return "";
+        }
+    }
+
+    /**
+     * Writes the right point back over a `pub` that disagreed with it, and says so once.
+     *
+     * The blob's `rec` value - the 24 words - is left exactly as it was: this repairs one text field
+     * of the identity, not the account.
+     */
+    private static void repair(Context app, String blob, String pub) {
+        try {
+            JSONObject root = blob == null || blob.length() == 0 ? new JSONObject() : new JSONObject(blob);
+            JSONObject id = root.optJSONObject("id");
+            if (id == null) return;
+            id.put("pub", pub);
+            if (Ek.save(app, root.toString())) {
+                Trace.mark("identity.pub.repaired");
+            } else {
+                Trace.mark("identity.pub.repair-failed");
+            }
+        } catch (Throwable t) {
+            Trace.mark("identity.pub.repair-failed");
+        }
     }
 
     /** The same value in standard base64 of the raw point, or the value unchanged when it is not a

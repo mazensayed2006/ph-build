@@ -86,7 +86,17 @@ public final class PeerPublic {
      * does not hold.
      */
     private static PublicKey longestPrefix(String s) {
-        for (int len = s.length() - 1; len >= 88; len--) {
+        /* OURS: down to 60 characters, not to 88.
+           A 65-byte point is 88 characters in base64 WITH its padding and 87 WITHOUT, and a blob can
+           hold either. The floor used to be 88, so an unpadded point with anything after it could not
+           be recovered at all: 87 + two characters is 89, `bytes()` refuses the whole string, the scan
+           tried 88 (which decodes to 66 bytes, not 65) and stopped. On a phone that is not a cosmetic
+           failure - `IdentityKey.publicB64` then throws, `KeyPublish` never posts, and the worker
+           keeps a key that is not this phone's, so nothing sealed in either direction opens
+           (`pub:89c/not-base64` in the log, 25 Dec 22:29). The rule that keeps a wrong key out is
+           unchanged: a prefix counts only when it decodes to exactly 65 bytes starting 0x04 and is a
+           point on the curve. */
+        for (int len = s.length() - 1; len >= 60; len--) {
             try {
                 byte[] raw = bytes(s.substring(0, len));
                 if (raw.length == 65 && raw[0] == 0x04) return fromBytes(raw);
