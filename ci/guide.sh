@@ -65,10 +65,10 @@ done
 echo "##### 3. after the lock"
 step g07 6
 
-echo "##### 4. back out of the chat, then the menu on the dashboard"
-adb shell input keyevent 4; sleep 3
+echo "##### 4. reopen the app on the dashboard (BACK drops to the launcher), then its menu"
+start; unstick s2
 step g07 2
-if ! has g07 "Device care"; then adb shell input keyevent 4; sleep 3; step g07 2; fi
+if ! has g07 "Device care"; then start; unstick s2; step g07 2; fi
 need g07 "Device care"
 adb shell input tap 981 235; sleep 4
 step g08 1; echo "menu screen:"; sed -n '1,30p' $W/g08-texts.txt
