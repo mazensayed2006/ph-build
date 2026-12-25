@@ -201,22 +201,32 @@ prep $A; prep $B
 # worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
 # decides who fixes it.
 link_reset() { # username, password, label
-  local tok ident
+  local tok ident code
   export U="$1" P="$2"
   tok=$(jq -n '{username: env.U, password: env.P}' \
-        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | curl -sS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
         | jq -r '.token // empty')
   if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
-  local body
-  body=$(jq -n '{confirm: "RESET"}' | curl -fsS -X POST "$BASE/api/bridge/link-reset" \
+  local body bcode
+  # NOT -f: with -f a 4xx prints nothing at all, so the gate could not tell a wrong body from a
+  # missing route - it reported "answered something the gate does not know" with an empty string and
+  # the run told nobody which status refused it.
+  body=$(jq -n '{confirm: "RESET"}' | curl -sS -o /tmp/lr.body -w '%{http_code}' -X POST "$BASE/api/bridge/link-reset" \
         -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null)
-  echo "link-reset ($3): $body"
-  ident=$(curl -fsS "$BASE/api/bridge/identity" -H "Authorization: Bearer $tok" 2>/dev/null)
-  echo "identity ($3): $ident"
+  bcode="$body"; body=$(cat /tmp/lr.body 2>/dev/null)
+  echo "link-reset ($3): HTTP $bcode $body"
+  if [ "$bcode" != "200" ]; then
+    fail "link-reset ($3): the reset route answered HTTP $bcode: $body"
+    return 1
+  fi
+  ident=$(curl -sS -o /tmp/id.body -w '%{http_code}' "$BASE/api/bridge/identity" \
+        -H "Authorization: Bearer $tok" 2>/dev/null)
+  code="$ident"; ident=$(cat /tmp/id.body 2>/dev/null)
+  echo "identity ($3): HTTP $code $ident"
   case "$ident" in
     *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs" ;;
     *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER a reset - it lives in the bridge's store, not this worker's D1" ;;
-    *) block "link-reset ($3): /api/bridge/identity answered something the gate does not know: $ident" ;;
+    *) fail "link-reset ($3): /api/bridge/identity answered HTTP $code: $ident" ;;
   esac
 }
 
