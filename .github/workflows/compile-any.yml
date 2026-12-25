@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'branch or full sha in mazensayed2006/phone-health to compile'
+        description: 'branch name or FULL sha in mazensayed2006/phone-health (short shas fail at checkout)'
         required: true
         type: string
   push:
@@ -111,9 +111,13 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
           set -uo pipefail
+          # NOT `set -e`. A failing gradle used to kill the script before `status=$?`, so the one line
+          # every track greps for was never printed on the runs that mattered - the failing ones.
+          set +e
           cd android
           gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac > /tmp/compile.log 2>&1
           status=$?
+          set -e
           echo "COMPILE_EXIT=$status"
           if [ "$status" -ne 0 ]; then
             echo "=== the errors ==="
