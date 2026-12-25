@@ -34,14 +34,14 @@ public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.
 
   private static final int                            ANIMATION_DURATION  = 150;
   /* Their order, from their own AttachmentKeyboard (8.40.2): gallery, file, poll, contact,
-     location, payment. Payment is the one row this app has no screen for, so it is the one row
-     missing; the other five keep their place. */
+     location, payment. The row he wants, and the row their keyboard shows with payments off:
+     the first four. Payment has no screen in this app, and the location row ends in Signal's own
+     send queue (nothing here can deliver it), so both are out and the four keep their places. */
   private static final List<AttachmentKeyboardButton> DEFAULT_BUTTONS     = Arrays.asList(
       AttachmentKeyboardButton.GALLERY,
       AttachmentKeyboardButton.FILE,
       AttachmentKeyboardButton.POLL,
-      AttachmentKeyboardButton.CONTACT,
-      AttachmentKeyboardButton.LOCATION
+      AttachmentKeyboardButton.CONTACT
   );
 
   private View                            container;
