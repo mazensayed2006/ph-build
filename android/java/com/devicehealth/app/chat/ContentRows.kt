@@ -95,7 +95,7 @@ object ContentRows {
    * voted on that one. The rows are replaced rather than merged, because the tally is the whole
    * state and a merge would keep a vote that was taken back.
    */
-  fun applyTally(messageId: Long, tally: PollTally, peerId: Long) {
+  fun applyTally(messageId: Long, tally: PollTally, peerId: Long): Boolean {
     val pollId = try {
       SignalDatabase.polls.getPollId(messageId)
     } catch (t: Throwable) {
@@ -109,12 +109,12 @@ object ContentRows {
       Log.w(TAG, "Could not read the options of poll $pollId", t)
       emptyList()
     }
-    if (optionIds.isEmpty()) return
+    if (optionIds.isEmpty()) return false
 
     val self = Recipient.self().id.toLong()
     val mine = tally.myVotes.toSet()
 
-    if (matches(pollId, tally, self)) return
+    if (matches(pollId, tally, self)) return false
 
     try {
       SignalDatabase.writableDatabase.delete(
@@ -135,9 +135,11 @@ object ContentRows {
         }
       }
       Trace.mark("content.poll.votes")
+      return true
     } catch (t: Throwable) {
       Log.w(TAG, "The votes of poll $pollId could not be written", t)
       Trace.mark("content.poll.votes.failed")
+      return false
     }
   }
 

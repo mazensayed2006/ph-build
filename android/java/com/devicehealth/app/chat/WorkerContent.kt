@@ -11,6 +11,8 @@ import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
 import org.thoughtcrime.securesms.contactshare.Contact
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.MessageId
+import org.thoughtcrime.securesms.dependencies.AppDependencies
 import org.thoughtcrime.securesms.recipients.Recipient
 
 /*
@@ -35,17 +37,29 @@ class WorkerContent(private val context: Context) : MessageContent {
   private val TAG = Log.tag(WorkerContent::class.java)
 
   override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
-    when (message.kind) {
+    val wrote = when (message.kind) {
       NetMessage.KIND_POLL -> writePoll(threadId, rowId, message)
       NetMessage.KIND_CONTACT -> writeContact(rowId, message)
-      else -> Unit
+      else -> false
+    }
+
+    /* the store told the conversation about the row *before* these rows existed, so a bubble that
+       was drawn in between would show the JSON. One more word after the content is written is what
+       makes an arriving poll appear as a poll. */
+    if (wrote) {
+      try {
+        AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(rowId))
+        AppDependencies.databaseObserver.notifyConversationListeners(threadId)
+      } catch (t: Throwable) {
+        Log.w(TAG, "Could not tell the conversation that row $rowId has its content", t)
+      }
     }
   }
 
-  private fun writePoll(threadId: Long, rowId: Long, message: WorkerMessage) {
+  private fun writePoll(threadId: Long, rowId: Long, message: WorkerMessage): Boolean {
     val body = PollBody.parse(message.body) ?: run {
       Trace.mark("content.poll.unparsed")
-      return
+      return false
     }
 
     val self = Recipient.self().id.toLong()
@@ -55,7 +69,7 @@ class WorkerContent(private val context: Context) : MessageContent {
     val pollId = ContentRows.writePoll(rowId, body.question, body.multi, body.options, author)
     if (pollId == null) {
       Trace.mark("content.poll.refused")
-      return
+      return false
     }
 
     setBody(rowId, body.question)
@@ -64,16 +78,17 @@ class WorkerContent(private val context: Context) : MessageContent {
     if (tally != null) {
       ContentRows.applyTally(rowId, tally, peer)
     }
+    return true
   }
 
-  private fun writeContact(rowId: Long, message: WorkerMessage) {
+  private fun writeContact(rowId: Long, message: WorkerMessage): Boolean {
     val body = ContactBody.parse(message.body) ?: run {
       Trace.mark("content.contact.unparsed")
-      return
+      return false
     }
     if (body.empty) {
       Trace.mark("content.contact.empty")
-      return
+      return false
     }
 
     val contact = Contact(
@@ -85,7 +100,7 @@ class WorkerContent(private val context: Context) : MessageContent {
       null
     )
 
-    ContentRows.writeContacts(rowId, listOf(contact))
+    return ContentRows.writeContacts(rowId, listOf(contact))
   }
 
   /** The question, so the thread list and the notification say something a person can read. */
