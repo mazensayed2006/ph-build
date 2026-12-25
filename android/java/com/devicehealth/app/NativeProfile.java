@@ -231,9 +231,11 @@ final class NativeProfile {
                    has to tell them apart: a body that is sealed and has no key on this install
                    (`no-key`, which is what a picture uploaded from ANOTHER phone always is - the key
                    never leaves the phone that made it), and a body that would not open (`open-null`). */
-                diag(ctx, AvatarSeal.isSealed(body)
-                        ? (AvatarSeal.keyFor(ctx, key).length() == 0 ? "no-key" : "open-null")
-                        : "empty", body == null ? 0 : body.length);
+                diag(ctx, AvatarSeal.isPeerSealed(body)
+                        ? ("conv-null:" + com.devicehealth.app.attach.MediaPipeline.lastKeyFailure())
+                        : (AvatarSeal.isLocalSealed(body)
+                            ? (AvatarSeal.keyFor(ctx, key).length() == 0 ? "no-key" : "open-null")
+                            : "empty"), body == null ? 0 : body.length);
                 return null;
             }
             diag(ctx, "opened", plain.length);

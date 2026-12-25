@@ -138,13 +138,17 @@ final class NativePicture {
        between: the bytes go up as ciphertext under a key this install makes and keeps (AvatarSeal),
        the worker answers a media key, and that key goes onto the account. */
     private static void send(final Activity host, final String token, final byte[] jpeg, final Runnable after) {
-        final AvatarSeal.Sealed sealed = AvatarSeal.seal(jpeg);
+        /* OURS: the conversation key, so the other phone can open the picture (251124941). With no
+           conversation key yet - the two phones still hold different ones - the upload is refused
+           rather than making another picture only this phone can read; the letter stays, the report
+           says why, and unifying the keys makes it work. */
+        final AvatarSeal.Sealed sealed = AvatarSeal.sealForPeer(host, jpeg);
         if (sealed == null) {
-            diag(host, "seal", "failed");
-            toast(host, R.string.native_profile_picture_failed);
+            diag(host, "seal", "no-key-on-account:" + com.devicehealth.app.attach.MediaPipeline.lastKeyFailure());
+            toast(host, R.string.native_profile_picture_no_key);
             return;
         }
-        diag(host, "seal", "ok");
+        diag(host, "seal", "conversation");
         toast(host, R.string.native_profile_picture_uploading);
         new Thread(new Runnable() {
             public void run() {
@@ -155,7 +159,8 @@ final class NativePicture {
                 diag(host, "upload", up == null ? "no-answer" : (key.length() > 0 ? "ok" : "kind-" + up.kind));
                 /* the key is kept before the account is pointed at the picture: the other order
                    leaves a picture on the account that this phone cannot open */
-                if (key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
+                /* a conversation-sealed picture has no key of this phone's own to keep */
+                if (key.length() > 0 && sealed.key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
                 diag(host, "account", set == null ? "skipped" : (set.kind == NativeProfile.OK ? "ok" : "kind-" + set.kind));
                 /* the phone's own avatar store gets the same picture, so the chat header and the

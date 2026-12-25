@@ -31,6 +31,7 @@ object MediaPipeline {
     private var keyFailure: String = ""
 
     /** The last reason a file had no key. Empty when the key was there. */
+    @JvmStatic
     fun lastKeyFailure(): String = keyFailure
 
     /** the context the key is derived with, so the caller that needs it need not be the one that prepared it */
@@ -38,6 +39,7 @@ object MediaPipeline {
     private var app: Context? = null
 
     /** Installs the real cipher. A provider that returns [NoCipher] means "not ready yet". */
+    @JvmStatic
     fun installCipher(provider: () -> AttachmentCipher) {
         cipherProvider = provider
         com.devicehealth.app.Trace.mark("media.cipher.installed")
@@ -53,6 +55,7 @@ object MediaPipeline {
      * This derives the same way, on the thread that is already sealing (the uploader, the downloader,
      * never the UI), so a key that arrives late is used by the next send rather than the next launch.
      */
+    @JvmStatic
     fun cipher(): AttachmentCipher {
         val held = cipherProvider()
         if (held !== NoCipher) return held
@@ -60,6 +63,7 @@ object MediaPipeline {
     }
 
     /** Opens a file with the agreed key. Null when it does not open. */
+    @JvmStatic
     fun open(seal: AttachmentSeal): ByteArray? {
         val context = app ?: return null
         return peerCipher(context)?.open(seal)
@@ -118,6 +122,7 @@ object MediaPipeline {
      * Called when the chat opens, and safe to call again: a phone that had no key yet (nothing
      * published, no session) simply tries again next time instead of caching the failure.
      */
+    @JvmStatic
     fun prepare(context: Context) {
         val app = context.applicationContext
         this.app = app
