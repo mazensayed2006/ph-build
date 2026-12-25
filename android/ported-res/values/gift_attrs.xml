@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their gift message view's attributes, verbatim from attrs.xml, so the view's constructor can read
+     them. The gift badge itself is not a payment here; the colours are just colours. -->
+<resources>
+    <declare-styleable name="GiftMessageView">
+        <attr name="giftMessageView__textColor" format="color" />
+        <attr name="giftMessageView__buttonTextColor" format="color" />
+        <attr name="giftMessageView__buttonBackgroundTint" format="color" />
+    </declare-styleable>
+</resources>

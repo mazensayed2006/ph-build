@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the chat wallpaper screen. -->
+    <string name="native_cw_title">ورق الحيطة</string>
+    <string name="native_cw_back">رجوع</string>
+    <string name="native_cw_none">بدون</string>
+    <string name="native_cw_presets">خلفيات جاهزة</string>
+    <string name="native_cw_photo">اختار من الصور</string>
+    <string name="native_cw_save">حفظ</string>
+    <string name="native_cw_selected">%1$s، مختار</string>
+    <string-array name="native_cw_names">
+        <item>بدون</item>
+        <item>خدّي</item>
+        <item>نحاسي</item>
+        <item>ترابي</item>
+        <item>أخضر فاتح</item>
+        <item>أخضر غابة</item>
+        <item>سماوي</item>
+        <item>أزرق باهت</item>
+        <item>كحلي</item>
+        <item>بنفسجي فاتح</item>
+        <item>وردي</item>
+        <item>باذنجاني</item>
+        <item>فضي</item>
+        <item>غروب</item>
+        <item>ليلي</item>
+        <item>حراري</item>
+        <item>مائي</item>
+        <item>قزحي</item>
+        <item>مونستيرا</item>
+        <item>حلم</item>
+        <item>سما</item>
+        <item>خوخي</item>
+    </string-array>
+</resources>
