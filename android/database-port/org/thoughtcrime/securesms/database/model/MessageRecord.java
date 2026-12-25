@@ -925,7 +925,16 @@ public abstract class MessageRecord extends DisplayRecord {
 
   public boolean isJumbomoji(Context context) {
     if (isJumboji == null) {
-      if (getBody().length() <= EmojiSource.getLatest().getMaxEmojiLength() * JumboEmoji.MAX_JUMBOJI_COUNT) {
+      /* OURS, main thread: this runs while a row binds, and getLatest() parks the calling thread on
+         the startup latch when the emoji data is not there yet. The row draws as a normal bubble and
+         asks again on the next bind instead. */
+      org.signal.emoji.EmojiSource source = org.signal.emoji.EmojiSource.getLatestOrNull();
+
+      if (source == null) {
+        return false;
+      }
+
+      if (getBody().length() <= source.getMaxEmojiLength() * JumboEmoji.MAX_JUMBOJI_COUNT) {
         EmojiParser.CandidateList candidates = EmojiProvider.getCandidates(getDisplayBody(context));
         isJumboji = candidates != null && candidates.allEmojis && candidates.size() <= JumboEmoji.MAX_JUMBOJI_COUNT && (candidates.hasJumboForAll() || JumboEmoji.canDownloadJumbo());
       } else {
