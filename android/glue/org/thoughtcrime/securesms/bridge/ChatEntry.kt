@@ -332,7 +332,12 @@ object ChatEntry {
       }
     } catch (t: Throwable) {
       Log.w(TAG, "The account setup did not finish", t)
-      "setup"
+      /* OURS: the step carries the kind of failure, not just "setup". A bare "setup" hashed to one
+         code for every way the setup can throw, so the screen said PH-5630 whether the worker was
+         unreachable, the store refused a write, or the registration was refused - the code could not
+         tell them apart and neither could he. Diag strips the changing parts, so the same failure
+         still gives the same code, and two different ones no longer share it. */
+      "setup: " + t.javaClass.simpleName
     }
   }
 
