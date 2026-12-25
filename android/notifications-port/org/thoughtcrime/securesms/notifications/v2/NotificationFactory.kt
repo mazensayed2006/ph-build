@@ -224,7 +224,7 @@ object NotificationFactory {
     val builder: NotificationBuilder = NotificationBuilder.create(context)
 
     builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
+      setSmallIcon(R.drawable.ic_notification_device)
       setColor(ContextCompat.getColor(context, R.color.notification_background_ultramarine))
       setCategory(NotificationCompat.CATEGORY_MESSAGE)
       setGroup(DefaultMessageNotifier.NOTIFICATION_GROUP)
@@ -280,7 +280,7 @@ object NotificationFactory {
     val builder: NotificationBuilder = NotificationBuilder.create(context)
 
     builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
+      setSmallIcon(R.drawable.ic_notification_device)
       setColor(ContextCompat.getColor(context, R.color.notification_background_ultramarine))
       setCategory(NotificationCompat.CATEGORY_MESSAGE)
       setGroup(DefaultMessageNotifier.NOTIFICATION_GROUP)
@@ -391,7 +391,7 @@ object NotificationFactory {
     )
 
     builder.apply {
-      setSmallIcon(R.drawable.ic_notification)
+      setSmallIcon(R.drawable.ic_notification_device)
       setColor(ContextCompat.getColor(context, R.color.notification_background_ultramarine))
       setCategory(NotificationCompat.CATEGORY_MESSAGE)
       setGroup(DefaultMessageNotifier.NOTIFICATION_GROUP)
