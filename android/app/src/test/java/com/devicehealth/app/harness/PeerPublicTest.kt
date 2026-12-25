@@ -166,6 +166,40 @@ class PeerPublicTest {
     assertTrue("the worker refuses anything outside its pattern", expected.matches(Regex("^[A-Za-z0-9+/=]{40,200}$")))
   }
 
+  /**
+   * The shape this phone publishes, over three hundred keys rather than one.
+   *
+   * This is the `400 bad key` the driver recorded on a real install: `pub:89c/not-base64` and
+   * `pub:91c/not-base64` - a valid 88-character point with one or three characters after it, so the
+   * whole string is not base64 at all and the worker refused it. One key would not have caught it;
+   * three hundred says the export is always 88 characters, decodes to 65 bytes and starts 0x04.
+   */
+  @Test
+  fun thePublishedValueIsAlwaysEightyEightCharacters() {
+    val gen = KeyPairGenerator.getInstance("EC")
+    gen.initialize(ECGenParameterSpec("secp256r1"))
+    repeat(300) {
+      val raw = PeerPublic.raw(gen.generateKeyPair().public as ECPublicKey)
+      val wire = PeerPublic.canonical(b64(raw))
+      assertEquals("not 88 characters: $wire", 88, wire.length)
+      val decoded = Base64.getDecoder().decode(wire)
+      assertEquals("not 65 bytes", 65, decoded.size)
+      assertEquals("does not start 0x04", 0x04.toByte(), decoded[0])
+      assertArrayEquals(raw, decoded)
+    }
+  }
+
+  /** Junk on the end of a point: the point is still in there, and it is the same point. */
+  @Test
+  fun aPointWithJunkOnTheEndIsStillTheSameKey() {
+    val clean = b64(uncompressed())
+    assertEquals(88, clean.length)
+    for (junk in listOf(".", "!", "%", "...", "\u00a0", " . ")) {
+      assertEquals("junk '$junk' changed the key", clean, PeerPublic.canonical(clean + junk))
+      assertSameKey(clean + junk)
+    }
+  }
+
   /** A value that is none of these says what it got, instead of throwing a bare class name. */
   @Test
   fun somethingElseSaysWhatItWas() {
