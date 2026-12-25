@@ -148,11 +148,26 @@ object OurAvatarEdit {
   fun editedBytes(context: Context, data: Intent?): ByteArray? {
     if (data == null) return null
     val photo = PhotoEditorActivity.Contract().parseResult(Activity.RESULT_OK, data) ?: return null
-    return try {
+    /* their editor answers with their own storage uri. The file is read by name when it is there,
+       and by MediaBytes when it is not - the same three shapes every other picked picture comes
+       back as on this port. */
+    try {
       val name = PartAuthorityUris.getFilename(photo.uri)
-      AvatarPickerStorage.read(context, name).use { it.readBytes() }
+      val bytes = AvatarPickerStorage.read(context, name).use { it.readBytes() }
+      if (bytes.isNotEmpty()) {
+        diag(context, "edited", "storage:" + bytes.size)
+        return bytes
+      }
+    } catch (t: Throwable) {
+      android.util.Log.w("OurAvatarEdit", "the edited picture is not in their storage by name", t)
+    }
+    return try {
+      val bytes = MediaBytes.read(context, photo.uri)
+      diag(context, "edited", "media:" + bytes.size)
+      bytes
     } catch (t: Throwable) {
       android.util.Log.w("OurAvatarEdit", "the edited picture could not be read", t)
+      diag(context, "edited", "unreadable:" + t.javaClass.simpleName)
       null
     }
   }
