@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: native chat appearance. -->
+    <string name="native_cc_title">لون الدردشة</string>
+    <string name="native_cc_back">رجوع</string>
+    <string name="native_cc_sample_first">إزيك، وصلت؟</string>
+    <string name="native_cc_sample_second">وصلت الحمد لله</string>
+    <string name="native_cc_sample_third">تمام، أشوفك بكرة</string>
+    <string name="native_cc_sample_fourth">بكرة إن شاء الله</string>
+    <string name="native_cc_custom">لون مخصص</string>
+    <string name="native_cc_auto">تلقائي</string>
+    <string name="native_cc_single">لون واحد</string>
+    <string name="native_cc_gradient">تدرّج</string>
+    <string name="native_cc_hue">درجة اللون</string>
+    <string name="native_cc_sat">التشبّع</string>
+    <string name="native_cc_hue_2">درجة اللون التاني</string>
+    <string name="native_cc_sat_2">تشبّع اللون التاني</string>
+    <string name="native_cc_angle">زاوية التدرّج</string>
+    <string name="native_cc_save">حفظ</string>
+    <string name="native_cc_selected">%1$s، محدد</string>
+    <string-array name="native_cc_swatches">
+        <item>تلقائي</item>
+        <item>أزرق بحري</item>
+        <item>قرمزي</item>
+        <item>أحمر برتقالي</item>
+        <item>بني رمادي</item>
+        <item>أخضر غامق</item>
+        <item>أخضر زمردي</item>
+        <item>أزرق مخضر</item>
+        <item>أزرق</item>
+        <item>نيلي</item>
+        <item>بنفسجي</item>
+        <item>أرجواني</item>
+        <item>بني وردي</item>
+        <item>رمادي فولاذي</item>
+        <item>جمر</item>
+        <item>منتصف الليل</item>
+        <item>أشعة تحت الحمراء</item>
+        <item>بحيرة</item>
+        <item>فلوري</item>
+        <item>ريحان</item>
+        <item>أزرق ووردي</item>
+        <item>بحر</item>
+        <item>يوسفي</item>
+        <item>لون مخصص</item>
+    </string-array>
+</resources>

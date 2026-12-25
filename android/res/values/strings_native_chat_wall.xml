@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the chat wallpaper screen. -->
+    <string name="native_cw_title">Wallpaper</string>
+    <string name="native_cw_back">Back</string>
+    <string name="native_cw_none">None</string>
+    <string name="native_cw_presets">Ready-made backgrounds</string>
+    <string name="native_cw_photo">Choose from photos</string>
+    <string name="native_cw_save">Save</string>
+    <string name="native_cw_selected">%1$s, chosen</string>
+    <string-array name="native_cw_names">
+        <item>None</item>
+        <item>Blush</item>
+        <item>Copper</item>
+        <item>Dust</item>
+        <item>Celadon</item>
+        <item>Rainforest</item>
+        <item>Pacific</item>
+        <item>Frost</item>
+        <item>Navy</item>
+        <item>Lilac</item>
+        <item>Pink</item>
+        <item>Eggplant</item>
+        <item>Silver</item>
+        <item>Sunset</item>
+        <item>Noir</item>
+        <item>Heatmap</item>
+        <item>Aqua</item>
+        <item>Iridescent</item>
+        <item>Monstera</item>
+        <item>Bliss</item>
+        <item>Sky</item>
+        <item>Peach</item>
+    </string-array>
+</resources>

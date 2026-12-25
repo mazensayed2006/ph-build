@@ -1,0 +1,10 @@
+# شاشات تطبيق phone-health كما هي في android/AndroidManifest.xml (فرع wire/stack).
+# التطبيق شات واحد: MainActivity هي الشات نفسه، ومفيش شاشة لستة محادثات.
+# سطر لكل شاشة، وأي إضافات (extras) تتكتب بعد علامة ? بالشكل ده:
+#   com.devicehealth.app.EditorActivity?someExtra=value
+com.devicehealth.app.MainActivity
+com.devicehealth.app.CameraActivity
+com.devicehealth.app.EditorActivity
+com.devicehealth.app.MediaEditActivity
+com.devicehealth.app.MediaPickerActivity
+com.devicehealth.app.VideoEditActivity
