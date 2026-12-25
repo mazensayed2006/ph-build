@@ -94,31 +94,93 @@ object KeyCarrier {
       return "no-identity"
     }
 
-    return try {
-      /* seal and upload: the same envelope the restore reads, now carrying the app's key too */
+    /* seal and upload: the same envelope the restore reads, now carrying the app's key too */
+    try {
       RecoveryInstaller.enrollPaper(app, code)
-
-      /* and prove it before anything else trusts it: read it back, open it with the code, compare the
-         key inside with the one on this phone. An upload nobody checked is not a backup. */
-      val verified = RecoveryInstaller.verifyPaper(app, code, material.appIdentityPub)
-      if (!verified) {
-        Trace.mark("carrier.verify-failed")
-        return "verify-failed"
-      }
-
-      prefs(app).edit().putBoolean(CARRIED_BY_CODE, true).apply()
-      Trace.mark("carrier.uploaded")
-      "ok"
     } catch (t: Throwable) {
-      /* the class, the message and the status when there is one: this path answered "failed" on a
-         phone and nothing anywhere said which of the three calls it was */
-      val why = if (t is com.devicehealth.app.net.WorkerException.Http)
-        "Http " + t.status + " " + (t.serverMessage ?: "")
-      else t.javaClass.simpleName + ": " + (t.message ?: "")
-      Trace.mark("carrier.upload-failed " + why.trim().take(200))
-      Trace.fail("carrier.upload", t)
-      Log.w(TAG, "The envelope was not left on the worker", t)
-      "failed"
+      return failed(app, "enroll", t)
+    }
+
+    /* and prove it before anything else trusts it: read it back, open it with the code, compare the
+       key inside with the one on this phone. An upload nobody checked is not a backup. */
+    val verified = try {
+      RecoveryInstaller.verifyPaper(app, code, material.appIdentityPub)
+    } catch (t: Throwable) {
+      return failed(app, "verify", t)
+    }
+    if (!verified) {
+      Trace.mark("carrier.verify-failed")
+      report(app, "verify-mismatch", "readback")
+      return "verify-failed"
+    }
+
+    prefs(app).edit().putBoolean(CARRIED_BY_CODE, true).apply()
+    Trace.mark("carrier.uploaded")
+    report(app, "uploaded", "")
+    return "ok"
+  }
+
+  /**
+   * OURS: a failed upload, named where the worker's table can read it.
+   *
+   * The trace ring is on the phone, so a failure written only there is a failure nobody can look at:
+   * the account screen said "The key was not uploaded" for three builds and no row anywhere said
+   * which of the calls it was. The stage (`enroll` = seal and PUT, `verify` = read it back) and the
+   * status or the exception class go to the same table the media rows go to.
+   */
+  private fun failed(context: Context, stage: String, t: Throwable): String {
+    val why = whyOf(t)
+    Trace.mark("carrier.upload-failed " + stage + " " + why)
+    Trace.fail("carrier." + stage, t)
+    report(context, "upload-failed", stage + " " + why)
+    Log.w(TAG, "The envelope was not left on the worker", t)
+    return "failed"
+  }
+
+  /** The one line that says what went wrong, without a stack trace. */
+  private fun whyOf(t: Throwable): String {
+    return try {
+      val words = when (t) {
+        is com.devicehealth.app.net.WorkerException.Http ->
+          "Http " + t.status + " " + (t.serverMessage ?: "")
+        is org.thoughtcrime.securesms.recovery.RecoveryHttpException ->
+          "Http " + t.status + " " + t.body.take(120)
+        is org.thoughtcrime.securesms.recovery.RecoveryTooLarge ->
+          "TooLarge " + t.message
+        is org.thoughtcrime.securesms.recovery.RecoveryRateLimited ->
+          "RateLimited " + t.retryAfterSeconds
+        else -> t.javaClass.simpleName + ": " + (t.message ?: "")
+      }
+      words.trim().replace('\n', ' ').take(200)
+    } catch (e: Throwable) {
+      t.javaClass.simpleName
+    }
+  }
+
+  /**
+   * OURS: one row per attempt, under its own rid, so the account's key history is readable from the
+   * worker instead of from a toast. Nothing here can carry a secret: a stage, a status, a class name
+   * and the worker's own refusal text.
+   */
+  private fun report(context: Context, step: String, detail: String) {
+    val app = context.applicationContext
+    try {
+      val fields = org.json.JSONObject()
+      fields.put("result", if (step == "uploaded") "ok" else "failed")
+      fields.put("step", step)
+      if (detail.isNotEmpty()) fields.put("detail", detail.take(200))
+      Thread({
+        try {
+          // main-thread-ok: inside the thread started just above, never the UI
+          kotlinx.coroutines.runBlocking {
+            com.devicehealth.app.net.HttpWorkerApi.forApp(app).diagClient("carrier", step, fields)
+          }
+        } catch (t: Throwable) {
+          /* a diagnostic never costs the key */
+        }
+      }, "carrier-diag").start()
+    } catch (t: Throwable) {
+      /* nothing to add */
     }
   }
 
