@@ -129,16 +129,26 @@ public class PinActivity extends Activity {
     private static void openForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
-        if (!PinStore.has(a)) {
-            if (PinServer.hasSession(a)) {
-                /* the door's own first-time step: a PIN made here ends at the chat, not at the app
-                   closing itself */
-                startSetupForChat(a);
-            } else {
-                NativeLogin.startIfEnabled(a);
-            }
+
+        /* OURS: a lock with no account behind it can never be opened, so it is not shown. A record
+           left on the phone (an account signed out, or one whose session is gone) used to hold the
+           door and refuse every PIN, because there was no session to verify against and the phone's
+           own copy was the only answer. No session is no lock: the way in is the sign-in. */
+        if (!PinServer.hasSession(a)) {
+            NativeLogin.startIfEnabled(a);
             return;
         }
+
+        if (!PinStore.has(a)) {
+            /* the account says it has no PIN: nothing to make and nothing to ask. The chat opens,
+               which is what "the PIN was cleared" has to mean on this phone too. */
+            if (PinStore.accountKnownNoPin(a)) { openChatDoor(a); return; }
+            /* the door's own first-time step: a PIN made here ends at the chat, not at the app
+               closing itself */
+            startSetupForChat(a);
+            return;
+        }
+
         asking = true;
         armed = false;
         try {
@@ -150,6 +160,24 @@ public class PinActivity extends Activity {
             asking = false;
             armed = true;
             android.util.Log.e(TAG, "the lock screen did not open", t);
+        }
+    }
+
+    /* The chat, opened by the door itself when there is nothing to unlock: the same place done()
+       ends at, minus the lock. If the conversation is already in this task nothing is started and
+       the health screen that made the door closes. */
+    private static void openChatDoor(final Activity a) {
+        if (!NativeDoor.ENABLED) return;
+        if (ConversationHostActivity.isAlive()) {
+            try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
+            return;
+        }
+        try {
+            org.thoughtcrime.securesms.bridge.ChatEntry.open(a, new kotlin.jvm.functions.Function1<Boolean, kotlin.Unit>() {
+                public kotlin.Unit invoke(Boolean started) { return kotlin.Unit.INSTANCE; }
+            });
+        } catch (Throwable t) {
+            android.util.Log.e(TAG, "the chat did not open from the door", t);
         }
     }
 
@@ -727,11 +755,18 @@ public class PinActivity extends Activity {
                 /* PBKDF2 at 120000 iterations takes a second or two on a mid-range phone: it is
                    made here, on this thread, and never on the one drawing the screen */
                 if (code == 200) {
-                    /* the record is rewritten from the PIN he typed, so its account is read first
-                       and written back with it */
-                    String owner = PinStore.owner(PinActivity.this);
-                    PinStore.save(PinActivity.this, pin, owner);
-                    bindToAccount(pin, owner);
+                    /* OURS: the server accepted the digits. If it also said the account has no PIN,
+                       there is nothing to keep and nothing to put back: the record goes and the door
+                       opens. Saving here is what re-armed a lock the owner had cleared. */
+                    if (PinStore.accountKnownNoPin(PinActivity.this)) {
+                        PinStore.clear(PinActivity.this);
+                    } else {
+                        /* the record is rewritten from the PIN he typed, so its account is read first
+                           and written back with it */
+                        String owner = PinStore.owner(PinActivity.this);
+                        PinStore.save(PinActivity.this, pin, owner);
+                        bindToAccount(pin, owner);
+                    }
                 }
                 /* no answer from the server: the phone's own record answers instead, and that
                    derivation is made here too, not on the thread drawing the screen */
@@ -806,12 +841,11 @@ public class PinActivity extends Activity {
             public void run() {
                 final Boolean has = PinServer.hasPinOnAccount(PinActivity.this);
                 if (has == null || has.booleanValue()) return;
-                /* the record goes only when it was made for a different account. An account with no
-                   PIN that owns this record is not a reason to throw his lock away and ask for a
-                   new one: the next unlock puts the PIN back on the account (bindToAccount). */
-                final String owner = PinStore.owner(PinActivity.this);
-                final String uid = PinServer.accountId(PinActivity.this);
-                if (owner.length() == 0 || uid.length() == 0 || owner.equals(uid)) return;
+                /* OURS: the account has no PIN, so this phone has no lock either. The record used to
+                   survive when it had been made for this same account, on the argument that the next
+                   unlock would put the PIN back - and that is what made a cleared PIN keep asking
+                   for digits nobody could verify. The account is the truth: the record goes, the
+                   door opens, and nothing puts it back. */
                 runOnUiThread(new Runnable() {
                     public void run() {
                         try { PinStore.clear(PinActivity.this); } catch (Throwable t) {}

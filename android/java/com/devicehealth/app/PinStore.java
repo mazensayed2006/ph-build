@@ -60,6 +60,34 @@ final class PinStore {
         return normPin(pin).matches("^[0-9]{4,6}$");
     }
 
+    /* Whether the ACCOUNT has a PIN, as the server last said: "1" yes, "0" no, absent unknown.
+       The local record alone cannot answer it - a phone can hold a record for an account whose PIN
+       was cleared - and the door has to decide before it can reach the network. */
+    static final String KEY_ACCOUNT = "pin_on_account";
+
+    static boolean accountHasPin(Context c) {
+        try {
+            return "1".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /* false only when the server has said, definitely, that there is no PIN on the account */
+    static boolean accountKnownNoPin(Context c) {
+        try {
+            return "0".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void setAccountHasPin(Context c, boolean on) {
+        try {
+            prefs(c).edit().putString(KEY_ACCOUNT, on ? "1" : "0").apply();
+        } catch (Throwable t) {}
+    }
+
     static boolean has(Context c) {
         try {
             String raw = prefs(c).getString(KEY, null);
