@@ -72,9 +72,7 @@ object BodySeal {
    */
   fun seal(context: Context, plain: String): String? {
     if (plain.isEmpty()) return null
-    /* the password-derived key is what a phone signing in later can reproduce, so it seals */
-    val device = MediaCipher.forDevice(context.applicationContext)
-    val c = device ?: cipher(context.applicationContext) ?: return null
+    val c = cipher(context.applicationContext) ?: return null
     val sealed = c.seal(plain.toByteArray(StandardCharsets.UTF_8)) ?: return null
     return TAG + Base64.encodeToString(sealed.bytes, Base64.URL_SAFE or Base64.NO_WRAP)
   }
@@ -165,10 +163,6 @@ object BodySeal {
    * worker, sealed with the agreed key, still open here through the second half of this.
    */
   private fun openCipher(context: Context, envelope: AttachmentSeal, sealed: ByteArray): ByteArray? {
-    val device = MediaCipher.forDevice(context)
-    val opened = device?.open(envelope)
-    if (opened != null) return opened
-    /* the agreed key is the only thing that can open what was sealed before the password existed */
     return cipher(context)?.open(envelope)
   }
 }
