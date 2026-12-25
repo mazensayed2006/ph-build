@@ -56,20 +56,43 @@ class WorkerMedia(
     private val dir = File(context.filesDir, "worker-media").apply { mkdirs() }
 
     override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
-        val key = message.mediaKey?.takeIf { it.isNotEmpty() } ?: return
+        val key = message.mediaKey?.takeIf { it.isNotEmpty() }
+        if (key == null) {
+            MediaDiag.step("receive", "skipped", "no-key", -1L, message.mediaType ?: "", message.id)
+            return
+        }
 
         Trace.mark("media.row")
+        MediaDiag.step("receive", "ok", "row", -1L, message.mediaType ?: "", message.id)
         io.execute {
             try {
-                val seal = transport.download(key, message.mediaType, { _, _ -> }, { false })
+                val seal = try {
+                    transport.download(key, message.mediaType, { _, _ -> }, { false })
+                } catch (e: AttachmentException) {
+                    MediaDiag.step("receive.download", "failed", e.reason.name.lowercase(),
+                        -1L, message.mediaType ?: "", message.id)
+                    throw e
+                }
+                MediaDiag.step("receive.download", "ok", seal.algorithm,
+                    seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
                 /* whichever key it was sealed with: the password-derived one, then the agreed one the
                    files already on the worker were written with */
                 val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
-                    ?: throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
+                if (plain == null) {
+                    MediaDiag.step("receive.open", "failed",
+                        MediaPipeline.lastKeyFailure().ifEmpty { "no-key" },
+                        seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
+                    throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
+                }
+                MediaDiag.step("receive.open", "ok", seal.algorithm,
+                    plain.size.toLong(), message.mediaType ?: "", message.id)
 
                 val mime = message.mediaType ?: guessMime(key, message.kind)
                 val file = writeFile(key, mime, plain)
+                MediaDiag.step("receive.write", "ok", "", plain.size.toLong(), mime, message.id)
                 val (width, height) = dimensions(file, plain, mime)
+                MediaDiag.step("receive.dimensions", "ok", width.toString() + "x" + height,
+                    plain.size.toLong(), mime, message.id)
 
                 val attachment = UriAttachment(
                     dataUri = Uri.fromFile(file),
@@ -93,11 +116,18 @@ class WorkerMedia(
                 )
 
                 SignalDatabase.attachments.insertAttachmentsForMessage(rowId, listOf(attachment), emptyList())
+                MediaDiag.step("receive.row", "ok", "", plain.size.toLong(), mime, rowId)
+                /* the bubble reads its picture from this row; a row that is here and a bubble that
+                   is empty is a different failure from a file that never arrived, and this is the
+                   line that tells them apart */
+                MediaDiag.step("receive.render", "ok", "row-ready", plain.size.toLong(), mime, rowId)
 
                 try {
                     AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
                 } catch (t: Throwable) {
                     Log.w(TAG, "Could not tell the conversation that row $rowId has its media", t)
+                    MediaDiag.step("receive.notify", "failed", t.javaClass.simpleName,
+                        plain.size.toLong(), mime, rowId)
                 }
 
                 Trace.mark("media.row.done")
@@ -106,6 +136,9 @@ class WorkerMedia(
                    in the thread, and the reason is in the report */
                 Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
                 Trace.mark("media.row.failed")
+                MediaDiag.step("receive", "failed",
+                    (t as? AttachmentException)?.reason?.name?.lowercase() ?: ("throwable:" + t.javaClass.simpleName),
+                    -1L, message.mediaType ?: "", message.id)
             }
         }
     }

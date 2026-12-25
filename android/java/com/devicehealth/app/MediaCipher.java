@@ -7,6 +7,8 @@ import org.json.JSONObject;
 
 import java.security.PrivateKey;
 import java.security.PublicKey;
+
+import com.devicehealth.app.attach.MediaDiag;
 import java.security.SecureRandom;
 import java.util.Base64;
 
@@ -63,19 +65,23 @@ public final class MediaCipher implements AttachmentCipher {
             String priv = RecoveryStore.identityPrivateJwk(c);
             if (priv == null || priv.length() == 0) {
                 Trace.mark("media.key.none");
+            MediaDiag.step("key", "failed", "no-identity");
                 return null;
             }
             if (peerPublicRawB64 == null || peerPublicRawB64.length() == 0) {
                 Trace.mark("media.key.no-peer");
+            MediaDiag.step("key", "failed", "no-peer");
                 return null;
             }
             byte[] shared = shared(priv, peerPublicRawB64);
             byte[] k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
             Trace.mark("media.key.ready");
+            MediaDiag.step("key", "ok", "conversation");
             return new MediaCipher(k);
         } catch (Throwable t) {
             /* the reason is in the report, the key is not */
             Trace.mark("media.key.failed");
+            MediaDiag.step("key", "failed", t.getClass().getSimpleName());
             return null;
         }
     }
@@ -134,9 +140,11 @@ public final class MediaCipher implements AttachmentCipher {
             System.arraycopy(ct, 0, out, 2 + AttachmentSeal.IV, ct.length);
 
             Trace.mark("media.seal");
+            MediaDiag.step("seal", "ok", AttachmentSeal.ALG_CONVERSATION, out.length);
             return new AttachmentSeal(out, AttachmentSeal.ALG_CONVERSATION, iv, plain.length);
         } catch (Throwable t) {
             Trace.mark("media.seal.failed");
+            MediaDiag.step("seal", "failed", t.getClass().getSimpleName());
             return null;
         }
     }
@@ -154,12 +162,14 @@ public final class MediaCipher implements AttachmentCipher {
         if (!header) {
             /* not ours: the page passes it through untouched, and so does this */
             Trace.mark("media.open.plain");
+            MediaDiag.step("open", "ok", "plain", bytes.length);
             return bytes;
         }
 
         if ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE) {
             /* sealed with the passphrase key, which lives in the page, not here */
             Trace.mark("media.open.ek");
+            MediaDiag.step("open", "failed", "passphrase-key");
             return null;
         }
 
@@ -170,6 +180,7 @@ public final class MediaCipher implements AttachmentCipher {
             int ctLength = bytes.length - ctFrom;
             if (ctLength <= TAG_BYTES) {
                 Trace.mark("media.open.short");
+            MediaDiag.step("open", "failed", "short");
                 return null;
             }
             byte[] ct = new byte[ctLength];
@@ -179,10 +190,12 @@ public final class MediaCipher implements AttachmentCipher {
             c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
             byte[] plain = c.doFinal(ct);
             Trace.mark("media.open");
+            MediaDiag.step("open", "ok", "conversation", plain.length);
             return plain;
         } catch (Throwable t) {
             /* a wrong key and a tampered file look the same here; neither is shown as a picture */
             Trace.mark("media.open.failed");
+            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
             return null;
         }
     }

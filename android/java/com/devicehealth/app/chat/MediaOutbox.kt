@@ -6,6 +6,7 @@ import android.net.Uri
 import com.devicehealth.app.Trace
 import com.devicehealth.app.attach.AttachmentKind
 import com.devicehealth.app.attach.MediaBytes
+import com.devicehealth.app.attach.MediaDiag
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.database.AttachmentTable
@@ -68,6 +69,7 @@ object MediaOutbox {
     return try {
       val recipientId = SignalDatabase.threads.getRecipientIdForThreadId(threadId) ?: run {
         Trace.mark("media.outbox.no-thread")
+        MediaDiag.step("outbox", "skipped", "no-thread", size, mime)
         return null
       }
       val local = copyToCache(app, uri, name)
@@ -105,10 +107,12 @@ object MediaOutbox {
       )
       val localId = SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
       Trace.mark("media.outbox+" + localId)
+      MediaDiag.step("outbox", "ok", "inserted", size, mime, localId)
       localId
     } catch (t: Throwable) {
       Trace.mark("media.outbox.failed")
       Log.w(TAG, "The outbox refused the media row", t)
+      MediaDiag.step("outbox", "failed", t.javaClass.simpleName, size, mime)
       null
     }
   }
@@ -139,6 +143,7 @@ object MediaOutbox {
         arrayOf(localId.toString())
       )
       Trace.mark("media.outbox.worker+" + localId)
+      MediaDiag.step("outbox.worker", "ok", "", -1L, "", localId)
     } catch (t: Throwable) {
       Log.w(TAG, "The media row could not be given its worker id", t)
     }
@@ -150,6 +155,7 @@ object MediaOutbox {
     try {
       SignalDatabase.messages.markAsSent(localId)
       Trace.mark("media.outbox.sent+" + localId)
+      MediaDiag.step("outbox.sent", "ok", "", -1L, "", localId)
     } catch (t: Throwable) {
       Log.w(TAG, "The media row could not be marked sent", t)
     }
@@ -161,6 +167,7 @@ object MediaOutbox {
     try {
       SignalDatabase.messages.markAsSentFailed(localId)
       Trace.mark("media.outbox.failed+" + localId)
+      MediaDiag.step("outbox.sent", "failed", "marked-failed", -1L, "", localId)
     } catch (t: Throwable) {
       Log.w(TAG, "The media row could not be marked failed", t)
     }

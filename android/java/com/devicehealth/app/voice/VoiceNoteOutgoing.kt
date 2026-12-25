@@ -21,6 +21,7 @@ import android.net.Uri
 import android.util.Log
 import com.devicehealth.app.attach.AttachmentKind
 import com.devicehealth.app.attach.MediaBytes
+import com.devicehealth.app.attach.MediaDiag
 import com.devicehealth.app.attach.OutgoingAttachment
 
 class VoiceNoteOutgoing private constructor(
@@ -53,6 +54,7 @@ class VoiceNoteOutgoing private constructor(
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
       } catch (t: Throwable) {
         Log.w(TAG, "the note's length could not be read", t)
+        MediaDiag.step("voice.duration", "failed", t.javaClass.simpleName, -1L, MIME)
         0L
       } finally {
         try {
@@ -79,6 +81,9 @@ class VoiceNoteOutgoing private constructor(
   /** The file as the media send path takes it: kind `voice`, its own length and size. */
   fun attachment(context: Context): OutgoingAttachment {
     val app = context.applicationContext
+    MediaDiag.install(app)
+    /* the note as the send path receives it: recorded, measured, about to be read */
+    MediaDiag.step("voice.draft", "ok", "dur=" + durationMs, size, MIME)
     return OutgoingAttachment(
       kind = AttachmentKind.VOICE,
       mime = MIME,

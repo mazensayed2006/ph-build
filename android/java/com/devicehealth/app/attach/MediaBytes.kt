@@ -27,21 +27,33 @@ object MediaBytes {
 
   fun read(context: Context, uri: Uri): ByteArray {
     val app = context.applicationContext
+    MediaDiag.install(app)
 
     if ("file" == uri.scheme) {
       val path = uri.path
           ?: throw AttachmentException(AttachmentException.Reason.STORE, "the file has no path: $uri")
-      return File(path).readBytes()
+      val bytes = File(path).readBytes()
+      MediaDiag.step("bytes", "ok", "file", bytes.size.toLong(), "")
+      return bytes
     }
 
     try {
       val stream = PartAuthority.getAttachmentStream(app, uri)
-      if (stream != null) return stream.use { it.readBytes() }
+      if (stream != null) {
+        val bytes = stream.use { it.readBytes() }
+        MediaDiag.step("bytes", "ok", "blob", bytes.size.toLong(), "")
+        return bytes
+      }
     } catch (t: Throwable) {
       /* not one of ours to read that way: the resolver is the last word */
     }
 
-    return app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-        ?: throw AttachmentException(AttachmentException.Reason.STORE, "the file could not be read: $uri")
+    val read = app.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+    if (read == null) {
+      MediaDiag.step("bytes", "failed", "no-stream:" + (uri.scheme ?: "?"), -1L, "")
+      throw AttachmentException(AttachmentException.Reason.STORE, "the file could not be read: $uri")
+    }
+    MediaDiag.step("bytes", "ok", "resolver", read.size.toLong(), "")
+    return read
   }
 }
