@@ -107,4 +107,6 @@ jobs:
           gh release create "apk-$SOURCE_SHA" /tmp/final.apk \
             ${PH_ABI:+--prerelease} \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "phone-health ${SOURCE_SHA:0:8} - delivery build (arm64)" \
-            --notes "DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, $SIZE bytes, sha256 $SHA."
+            --notes "DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA.
+
+The app prints the BUILD TREE sha in its crash header and on its diagnostics screen, not the source sha: BuildConfig.GIT_SHA comes from the tree CI clones, which is the build branch commit named here as the build tree. Quote both when a header is read, or the two numbers will never match."
