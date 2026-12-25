@@ -108,4 +108,5 @@ jobs:
             /tmp/delivery/*.png
             /tmp/delivery/*.txt
             /tmp/delivery/*.xml
+            /tmp/delivery/*.log
           if-no-files-found: warn

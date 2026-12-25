@@ -1,117 +1,309 @@
 #!/usr/bin/env bash
 # The delivery gate: the real app, on two emulators, exchanging a message, and the assertion is on the
 # RECEIVING screen. "Sent" is not evidence; the bubble on the other side is.
+#
+# The run is red when a direction does not arrive. A gate that reports green on a send it could not
+# follow is worse than no gate: every failure found on the phones today would have passed it.
+#
+# What the gate owns:
+#   1. the door - the five taps on the battery card are the only way into the chat, so the taps have
+#      to land on the health screen, not on a system dialog sitting over it;
+#   2. the screens it cannot drive are named on the run (a sign-in form that never came up, a chat
+#      that says it is not ready) instead of being skipped in silence;
+#   3. the phone's own error log (errors.log, root) and the crash buffer come back with the artifact,
+#      because the screen's "Code PH-xxxx" is a hash of a failure nobody can read otherwise.
 set -uo pipefail
+
 W=/tmp/delivery
-mkdir -p $W
+mkdir -p "$W"
 HERE=$(cd "$(dirname "$0")" && pwd)
-cp "$HERE/where.py" $W/where.py 2>/dev/null || true
-APK=$(ls $W/*.apk | head -1); echo "apk: $APK"; sha256sum "$APK"
+cp "$HERE/where.py" "$W/where.py" 2>/dev/null || true
+
+APK=$(ls "$W"/*.apk 2>/dev/null | head -1)
+echo "apk: $APK"
+[ -n "$APK" ] && sha256sum "$APK"
 
 A=emulator-5554
 B=emulator-5556
 
-sh(){ adb -s "$1" shell "${@:2}"; }
-shot(){ adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
-dump(){ adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 $W/where.py "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
-has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
-fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
-tapf(){ p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; }
-step(){ local s=$1 n=$2 d=${3:-3}; sleep "$d"; dump "$s" "$n"; if has "$n" "isn't responding"; then adb -s "$s" shell input tap 540 1339; sleep 3; dump "$s" "$n"; fi; shot "$s" "$n"; echo "===== $n ($s)"; sed -n '1,30p' "$W/$n-texts.txt"; }
+FAIL=0
+declare -a REPORT
+say() { echo "$*"; REPORT+=("$*"); }
+fail() { echo "FAIL: $*"; REPORT+=("FAIL: $*"); FAIL=1; }
 
-signin(){ # $1 serial  $2 user  $3 pass  $4 prefix
-  local s=$1 u=$2 p=$3 pre=$4
-  adb -s "$s" shell am force-stop com.devicehealth.app
-  adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10
-  dump "$s" "$pre-start"
-  if ! has "$pre-start" "Device care"; then adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 6; dump "$s" "$pre-start"; fi
-  for attempt in 1 2 3; do
-    for i in 1 2 3 4 5; do adb -s "$s" shell input tap 500 400; sleep 1; done
-    sleep 8; dump "$s" "$pre-form"
-    has "$pre-form" "Sign in" && break
-    echo "no sign-in form yet on $s (attempt $attempt), relaunching"
-    adb -s "$s" shell am force-stop com.devicehealth.app; sleep 2
-    adb -s "$s" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10
-  done
-  if ! has "$pre-form" "Sign in"; then echo "NO SIGN-IN FORM on $s"; return 1; fi
-  local U P
-  U=$(python3 $W/where.py "$W/$pre-form.xml" class 'android.widget.EditText#0')
-  P=$(python3 $W/where.py "$W/$pre-form.xml" class 'android.widget.EditText#1')
-  echo "form on $s: user=$U pass=$P"
-  adb -s "$s" shell input tap $U; sleep 1; adb -s "$s" shell input text "$u"; sleep 1
-  adb -s "$s" shell input tap $P; sleep 1; adb -s "$s" shell input text "$p"; sleep 1
-  adb -s "$s" shell input keyevent 66; sleep 10
-  # the account may ask for its PIN right after the password, and the pad is what answers it
+sh() { adb -s "$1" shell "${@:2}"; }
+shot() {
+  adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1
+  adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1
+  adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1
+}
+dump() {
+  adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1
+  python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null
+}
+has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
+tapxy() { adb -s "$3" shell input tap "$1" "$2"; }
+tapf() {
+  local p
+  p=$(fx "$1" "$2")
+  if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi
+  adb -s "$3" shell input tap $p
+  echo "TAP [$2] at $p on $3"
+  sleep 2
+  return 0
+}
+
+# a system dialog (an ANR, a "keeps stopping") sits over the app and eats the taps meant for it.
+# hide_error_dialogs is set at boot, and this is the belt to that braces.
+clear_dialog() { # serial, prefix
+  local s=$1 p=$2 k
   for k in 1 2 3; do
-    dump "$s" "$pre-after"
-    if has "$pre-after" "Enter your current PIN" || has "$pre-after" "Choose a PIN" || has "$pre-after" "PIN again" || has "$pre-after" "Enter your PIN"; then
-      echo "PIN screen on $s (round $k)"
-      for c in "251 750" "539 750" "828 750" "251 982"; do adb -s "$s" shell input tap $c; sleep 2; done
-      adb -s "$s" shell input keyevent 66; sleep 6
-      if has "$pre-after" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 6; fi
-    else break; fi
+    dump "$s" "$p"
+    if has "$p" "isn't responding" || has "$p" "not responding" || has "$p" "keeps stopping" || has "$p" "has stopped"; then
+      echo "system dialog over $s: $(grep -i -m1 -E 'responding|stopping|stopped' "$W/$p-texts.txt")"
+      if ! tapf "$p" "Wait" "$s"; then
+        if ! tapf "$p" "Close app" "$s"; then tapf "$p" "OK" "$s" || true; fi
+      fi
+      sleep 2
+    else
+      return 0
+    fi
   done
-  step "$s" "$pre-after" 2
 }
 
-openchat(){ # $1 serial  $2 prefix
-  local s=$1 pre=$2
-  # the chat is ConversationHostActivity; the app opens it through ChatEntry. Try the app's own door first.
-  dump "$s" "$pre-home"
-  if tapf "$pre-home" "Chat" "$s"; then step "$s" "$pre-chat" 4; if has "$pre-chat" "Type a message"; then return 0; fi; fi
-  adb -s "$s" shell am start -n com.devicehealth.app/.ConversationHostActivity > "$W/$pre-amstart.txt" 2>&1
-  sleep 5; step "$s" "$pre-chat" 1
-  if has "$pre-chat" "Type a message"; then return 0; fi
-  echo "CHAT NOT OPENED on $s"; cat "$W/$pre-amstart.txt"; return 1
+wait_for() { # serial, prefix, needle, seconds
+  local s=$1 p=$2 n=$3 t=${4:-60} i=0
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    if has "$p" "$n"; then return 0; fi
+    clear_dialog "$s" "$p"
+    sleep 3
+    i=$((i + 3))
+  done
+  return 1
 }
 
-echo "##### sign in on A as the first account"
-signin $A "$PH_CI_USER" "$PH_CI_PASS" a
-echo "##### sign in on B as the second account"
-signin $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b
+# the phone's own record of what failed, and the crash buffer, on the artifact
+applog() { # serial, name
+  local s=$1 n=$2
+  adb -s "$s" shell 'cat /data/data/com.devicehealth.app/files/errors.log' > "$W/$n-errors.log" 2>/dev/null || true
+  adb -s "$s" logcat -d -b crash > "$W/$n-crash.txt" 2>/dev/null || true
+  adb -s "$s" logcat -d > "$W/$n-logcat.txt" 2>/dev/null || true
+  echo "--- $n errors.log (last 40) ---"
+  tail -40 "$W/$n-errors.log" 2>/dev/null || echo "(no errors.log - root refused?)"
+  echo "--- $n crash buffer (last 20) ---"
+  tail -20 "$W/$n-crash.txt" 2>/dev/null || true
+}
 
-echo "##### open the chat on both"
-openchat $A a && echo "A chat open" || echo "A chat NOT open"
-openchat $B b && echo "B chat open" || echo "B chat NOT open"
+prep() { # serial
+  local s=$1
+  adb -s "$s" root >/dev/null 2>&1 || true
+  adb -s "$s" wait-for-device
+  sleep 2
+  sh "$s" settings put global hide_error_dialogs 1
+  sh "$s" settings put global window_animation_scale 0
+  sh "$s" settings put global transition_animation_scale 0
+  sh "$s" settings put global animator_duration_scale 0
+  sh "$s" svc power stayon true
+  sh "$s" input keyevent 224
+  sh "$s" wm dismiss-keyguard
+  echo "prepared $s: uid=$(adb -s "$s" shell id -u 2>/dev/null | tr -d '\r')"
+}
+
+# The door: five taps on the battery card, then whatever the app answered with.
+# Answers 0 when one of the app's own screens is up (sign-in, PIN, chat, or a notice that names why).
+door() { # serial, prefix
+  local s=$1 p=$2 attempt i pct
+  for attempt in 1 2 3 4; do
+    sh "$s" am force-stop com.devicehealth.app
+    sleep 2
+    sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+    if ! wait_for "$s" "$p-home" "Device care" 60; then
+      echo "the health screen did not come up on $s (attempt $attempt)"
+      continue
+    fi
+    clear_dialog "$s" "$p-home"
+    dump "$s" "$p-home"
+    pct=$(fx "$p-home" "Charging")
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct=$(fx "$p-home" "Overall status"); fi
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct="500 420"; fi
+    echo "battery card at $pct on $s"
+    # the app counts five taps where each is inside 2.5s of the one before it
+    for i in 1 2 3 4 5; do
+      adb -s "$s" shell input tap $pct
+      sleep 0.4
+    done
+    for i in $(seq 1 12); do
+      dump "$s" "$p-door"
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || has "$p-door" "Type a message" ||
+        has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
+        has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
+        has "$p-door" "Cannot reach the server"; then
+        echo "the door on $s answered with:"
+        head -14 "$W/$p-door-texts.txt"
+        return 0
+      fi
+      clear_dialog "$s" "$p-door"
+      sleep 2
+    done
+    echo "the door did not open on $s (attempt $attempt)"
+  done
+  return 1
+}
+
+# answer whatever the door asked, until the chat itself is up
+to_chat() { # serial, user, pass, prefix
+  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c
+  for attempt in 1 2 3; do
+    dump "$s" "$p-state"
+    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+
+    if ! door "$s" "$p"; then fail "no door on $s (attempt $attempt)"; continue; fi
+
+    if has "$p-door" "Sign in"; then
+      dump "$s" "$p-door"
+      U=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#0')
+      P=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#1')
+      echo "sign-in form on $s: user=$U pass=$P"
+      if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "sign-in form on $s has no fields"; return 1; fi
+      tapxy ${U% *} ${U#* } "$s"; sleep 1
+      sh "$s" input text "$u"; sleep 1
+      tapxy ${P% *} ${P#* } "$s"; sleep 1
+      sh "$s" input text "$pw"; sleep 1
+      sh "$s" input keyevent 66
+      sleep 6
+    fi
+
+    # the PIN, once for the lock and twice when it is being chosen
+    for k in 1 2 3; do
+      dump "$s" "$p-pin"
+      if has "$p-pin" "PIN"; then
+        echo "PIN screen on $s (round $k)"
+        for c in "251 750" "539 750" "828 750" "251 982"; do
+          adb -s "$s" shell input tap $c
+          sleep 1
+        done
+        adb -s "$s" shell input keyevent 66
+        sleep 4
+        dump "$s" "$p-pin"
+        if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
+      else
+        break
+      fi
+    done
+
+    sleep 3
+    dump "$s" "$p-state"
+    if has "$p-state" "Type a message"; then echo "chat is open on $s"; return 0; fi
+
+    # a screen that says why, in words the gate can act on
+    if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
+      has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
+      has "$p-state" "Cannot reach the server"; then
+      echo "===== the app answered instead of opening the chat on $s ====="
+      cat "$W/$p-state-texts.txt"
+      shot "$s" "$p-refused"
+      applog "$s" "$p"
+      fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|linked yet|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
+      return 1
+    fi
+    echo "still not in the chat on $s (attempt $attempt)"
+  done
+  fail "$s: never reached the chat"
+  shot "$s" "$p-stuck"
+  applog "$s" "$p"
+  return 1
+}
+
+sendtext() { # serial, prefix, text
+  local s=$1 p=$2 t=$3 box
+  dump "$s" "$p-chat"
+  box=$(fx "$p-chat" "Type a message")
+  if [ -z "$box" ] || [ "$box" = "0 0" ]; then fail "no composer on $s"; return 1; fi
+  adb -s "$s" shell input tap $box
+  sleep 1
+  sh "$s" input text "$t"
+  sleep 2
+  dump "$s" "$p-typed"
+  if ! tapf "$p-typed" "Send" "$s"; then
+    sh "$s" input keyevent 66
+    sleep 3
+  fi
+  sleep 3
+  shot "$s" "$p-sent"
+  echo "sent [$t] from $s"
+}
+
+expect() { # serial(receiving), prefix, needle, seconds
+  local s=$1 p=$2 n=$3 t=${4:-90} i=0
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    if has "$p" "$n"; then
+      echo "ARRIVED AND RENDERED on $s: [$n] after ${i}s"
+      shot "$s" "$p-arrived"
+      return 0
+    fi
+    sleep 5
+    i=$((i + 5))
+  done
+  echo "NOT ON $s AFTER ${t}s: [$n]"
+  shot "$s" "$p-missing"
+  return 1
+}
+
+echo "##### prepare both phones"
+prep $A
+prep $B
+
+echo "##### sign in on A as the first account, and open the chat"
+to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
+echo "##### sign in on B as the second account, and open the chat"
+to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
+
+echo "##### what each side is showing"
+dump $A a-before
+dump $B b-before
+echo "--- A"; head -14 "$W/a-before-texts.txt"
+echo "--- B"; head -14 "$W/b-before-texts.txt"
+
+STAMP="gate$(date +%H%M%S)"
+A_OPEN=0; B_OPEN=0
+has a-before "Type a message" && A_OPEN=1
+has b-before "Type a message" && B_OPEN=1
 
 echo "##### TEXT A -> B"
-STAMP="gate-$(date +%H%M%S)"
-if has a-chat "Type a message"; then
-  P=$(fx a-chat "Type a message"); adb -s $A shell input tap $P; sleep 1
-  adb -s $A shell input text "$STAMP-a2b"; sleep 1
-  # the send button is the round control at the right of the composer; ENTER is the fallback
-  adb -s $A shell input keyevent 66; sleep 6
-  shot $A a-sent
-  echo "sent $STAMP-a2b from A"
-  ok=0
-  for i in $(seq 1 12); do
-    sleep 5; dump $B b-recv
-    if has b-recv "$STAMP-a2b"; then ok=1; echo "ARRIVED on B after $((i*5))s"; break; fi
-  done
-  shot $B b-recv-shot
-  if [ "$ok" = "1" ]; then echo "PASS text A->B"; else echo "FAIL text A->B: not on B's screen after 60s"; fi
-else echo "SKIP text A->B: A has no composer"; fi
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  if sendtext $A a "$STAMP-a2b"; then
+    if expect $B b "$STAMP-a2b" 90; then say "PASS text A->B"; else fail "text A->B did not arrive on B"; fi
+  fi
+else
+  fail "text A->B not covered: A open=$A_OPEN B open=$B_OPEN"
+fi
 
 echo "##### TEXT B -> A"
-if has b-chat "Type a message"; then
-  P=$(fx b-chat "Type a message"); adb -s $B shell input tap $P; sleep 1
-  adb -s $B shell input text "$STAMP-b2a"; sleep 1
-  adb -s $B shell input keyevent 66; sleep 6
-  shot $B b-sent
-  echo "sent $STAMP-b2a from B"
-  ok=0
-  for i in $(seq 1 12); do
-    sleep 5; dump $A a-recv
-    if has a-recv "$STAMP-b2a"; then ok=1; echo "ARRIVED on A after $((i*5))s"; break; fi
-  done
-  shot $A a-recv-shot
-  if [ "$ok" = "1" ]; then echo "PASS text B->A"; else echo "FAIL text B->A: not on A's screen after 60s"; fi
-else echo "SKIP text B->A: B has no composer"; fi
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  if sendtext $B b "$STAMP-b2a"; then
+    if expect $A a "$STAMP-b2a" 90; then say "PASS text B->A"; else fail "text B->A did not arrive on A"; fi
+  fi
+else
+  fail "text B->A not covered: A open=$A_OPEN B open=$B_OPEN"
+fi
 
-echo "##### what each side is showing, for the artifact"
-step $A a-final 1
-step $B b-final 1
-adb -s $A logcat -d -t 400 > $W/a-logcat.txt 2>/dev/null || true
-adb -s $B logcat -d -t 400 > $W/b-logcat.txt 2>/dev/null || true
-ls $W
-exit 0
+echo "##### what each side is showing now, and the phones' own logs"
+dump $A a-final; shot $A a-final
+dump $B b-final; shot $B b-final
+applog $A a
+applog $B b
+
+echo
+echo "================ delivery gate ================"
+printf '%s\n' "${REPORT[@]}"
+if [ "$FAIL" = "0" ]; then
+  echo "RESULT: PASS - text arrived and rendered in both directions"
+else
+  echo "RESULT: FAIL"
+fi
+ls "$W"
+exit "$FAIL"
