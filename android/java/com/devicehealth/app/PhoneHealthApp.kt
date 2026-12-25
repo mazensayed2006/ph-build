@@ -23,11 +23,19 @@ package com.devicehealth.app
  *    the PIN is asked again before the chat opens. A screen of ours opening on top of the chat (the
  *    camera, the profile, the picker) never reaches that branch: those start before the chat stops,
  *    so the count below never falls to zero.
+ *
+ * 3. And what a return is allowed to show. Closing the conversation was not enough: he left the app
+ *    on the account screen, came back from the task switcher, and it put him straight back there -
+ *    and on into the other party's profile. So the resume path decides once, for every screen:
+ *    a return lands on the lock when this phone has a PIN, and on the health home when it has none.
+ *    Whatever was open stays in the back stack underneath; it is simply not the first thing on the
+ *    glass. See onActivityResumed below.
  */
 
 import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import org.conscrypt.ConscryptSignal
@@ -64,6 +72,9 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   /** Activities of this app that are started and not yet stopped. Zero means the app is away. */
   private var started = 0
+
+  /* true between "the app came back" and the first screen that resumes on the way in */
+  private var returnedFromBackground = false
 
   override fun attachBaseContext(base: Context) {
     /* their plain-text key/value store is read before anything else (their
@@ -185,6 +196,10 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   }
 
   override fun onActivityStarted(activity: Activity) {
+    /* the first screen of a return: the app was nowhere in front a moment ago */
+    if (started == 0) {
+      returnedFromBackground = true
+    }
     started++
   }
 
@@ -215,7 +230,49 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
 
-  override fun onActivityResumed(activity: Activity) {}
+  /* THE ONE PLACE THE APP DECIDES WHAT IS ON THE GLASS WHEN HE COMES BACK.
+   *
+   * He left the app on the account screen, came back from the task switcher, and the app put him
+   * straight back on that screen - and from there into the other party's profile. Nothing was
+   * hidden. The rule is now one rule, decided here and not screen by screen: a return lands on the
+   * lock when this phone has a PIN, and on the device-health home when it does not. The screen he
+   * left stays in the back stack underneath; it is just not the first thing on the glass.
+   *
+   * The lock, the sign-in and the crash report are left alone; everything else - the conversation,
+   * the profile, the account screen, settings, the viewer, the editor, and the health home itself
+   * when there is a PIN - is covered. */
+  override fun onActivityResumed(activity: Activity) {
+    if (!returnedFromBackground) return
+
+    /* "on every open, with no grace period" is what this phone's lock already says about itself
+       (PinActivity.required), so the health home is covered too when there is a PIN - and with no
+       PIN the home is the cover, so it is already what a return should land on. */
+    val hasPin = PinActivity.required(activity)
+    if (activity is PinActivity ||
+        activity is NativeLoginActivity ||
+        activity is CrashActivity ||
+        (activity is NativeHealthActivity && !hasPin)) {
+      returnedFromBackground = false
+      return
+    }
+
+    returnedFromBackground = false
+    try {
+      if (hasPin) {
+        PinActivity.gateOnReturn(activity)
+      } else {
+        /* no PIN on this phone: the home screen is the cover. Not NativeHealth.openIntent - that
+           carries CLEAR_TOP, which would take the screen he left off the stack; this only puts the
+           home on top of it. */
+        activity.startActivity(
+          Intent(activity, NativeHealthActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        )
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "the app came back to the screen it left and it could not be covered", t)
+    }
+  }
 
   override fun onActivityPaused(activity: Activity) {}
 

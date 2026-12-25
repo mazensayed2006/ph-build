@@ -102,6 +102,12 @@ public class PinActivity extends Activity {
        page's chat. Everything about how the PIN is checked is shared - this only says where it goes. */
     static final String EXTRA_FOR_CHAT = "for_chat";
 
+    /* This lock was drawn over whatever screen he left the app on, on the way back in. Nothing is
+       closed on a good PIN: the screen underneath is where he was. */
+    static final String EXTRA_ON_RETURN = "on_return";
+
+    private boolean onReturn;
+
     /* set when this screen must not close on its own: the chat screen is starting behind it */
     private boolean deferred = false;
 
@@ -109,6 +115,30 @@ public class PinActivity extends Activity {
         if (!ENABLED || a == null) return;
         if (asking) return;
         openForChat(a);
+    }
+
+    /* THE RESUME PATH, and the only caller is PhoneHealthApp.onActivityResumed: whatever screen he
+       left the app on, the lock is what is on the glass when he comes back. The screen he left stays
+       in the back stack underneath - this lock is drawn over it, and on a good PIN it closes and
+       gives it back (onReturn keeps done() from closing anything, which is the five-tap door's job
+       and not this one's). Unlike gate() it does not wait for `armed`: the app-level resume decides
+       when, and it is already the moment the app came back. */
+    static void gateOnReturn(Activity a) {
+        if (!ENABLED || a == null) return;
+        if (asking) return;
+        if (!PinStore.has(a)) return;
+        asking = true;
+        armed = false;
+        try {
+            Intent i = new Intent(a, PinActivity.class);
+            i.putExtra(EXTRA_ON_RETURN, true);
+            a.startActivity(i);
+            try { a.overridePendingTransition(0, 0); } catch (Throwable t) {}
+        } catch (Throwable t) {
+            asking = false;
+            armed = true;
+            android.util.Log.e(TAG, "the lock screen did not open on return", t);
+        }
     }
 
     /**
@@ -226,6 +256,10 @@ public class PinActivity extends Activity {
             doorForChat = getIntent() != null
                     && getIntent().getBooleanExtra(EXTRA_FOR_CHAT, false);
         } catch (Throwable t) { doorForChat = false; }
+        try {
+            onReturn = getIntent() != null
+                    && getIntent().getBooleanExtra(EXTRA_ON_RETURN, false);
+        } catch (Throwable t) { onReturn = false; }
         /* screenshots work inside the app: nothing on this screen puts FLAG_SECURE on the window */
         try { getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE); } catch (Throwable t) {}
         if (!ENABLED) {
@@ -864,12 +898,15 @@ public class PinActivity extends Activity {
                     deferred = false;
                     android.util.Log.w(TAG, "the conversation did not start after the PIN", t);
                 }
-            } else {
+            } else if (!onReturn) {
                 /* The app opened on the health screen and the lock was drawn over it, so finishing
                    this screen alone put the health screen back in front - the chat opened behind it
                    and he never saw it. The lock is the door: the health screen closes here, and the
                    page's own way on decides where he lands (the conversation, or the screen he was
-                   on). A health screen he opens himself from now on is his own trip. */
+                   on). A health screen he opens himself from now on is his own trip.
+
+                   Not on the resume path: there the lock covered the screen he was on, and closing
+                   anything under it would leave him nowhere. */
                 try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
             }
         }
