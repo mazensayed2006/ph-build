@@ -45,10 +45,7 @@ org.signal.debuglogsviewer.DebugLogsViewer                            bubble-por
 org.thoughtcrime.securesms.logsubmit.SubmitDebugLogViewModel          bubble-port/org/thoughtcrime/securesms/logsubmit/SubmitDebugLogViewModel.java
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/joining/GroupJoinBottomSheetDialogFragment.java
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.joining.GroupJoinUpdateRequiredBottomSheetDialogFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/joining/GroupJoinUpdateRequiredBottomSheetDialogFragment.java
-org.thoughtcrime.securesms.groups.ui.invitesandrequests.requesting.RequestingMembersFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/requesting/RequestingMembersFragment.java
 org.thoughtcrime.securesms.groups.ui.invitesandrequests.invited.PendingMemberInvitesFragment bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/invited/PendingMemberInvitesFragment.java
-org.thoughtcrime.securesms.ringrtc.RingRtcLogger                      bubble-port/org/thoughtcrime/securesms/ringrtc/RingRtcLogger.java
-org.thoughtcrime.securesms.stories.viewer.StoryViewerActivity         bubble-port/org/thoughtcrime/securesms/stories/viewer/StoryViewerActivity.java
 org.signal.aesgcmprovider.AesGcmProvider                              bubble-port/org/signal/aesgcmprovider/AesGcmProvider.java
 org.signal.billing.BillingFactory                                     bubble-port/org/signal/billing/BillingFactory.java
 org.thoughtcrime.securesms.components.LabeledEditText                 bubble-port/org/thoughtcrime/securesms/components/LabeledEditText.java
@@ -63,11 +60,9 @@ org.thoughtcrime.securesms.giph.mp4.GiphyMp4Repository                bubble-por
 org.thoughtcrime.securesms.groups.ui.GroupMemberListView              bubble-port/org/thoughtcrime/securesms/groups/ui/GroupMemberListView.java
 org.thoughtcrime.securesms.groups.ui.RemoveFromGroupDialog            bubble-port/org/thoughtcrime/securesms/groups/ui/RemoveFromGroupDialog.java
 org.thoughtcrime.securesms.groups.ui.chooseadmin.ChooseNewAdminActivity bubble-port/org/thoughtcrime/securesms/groups/ui/chooseadmin/ChooseNewAdminActivity.java
-org.thoughtcrime.securesms.groups.ui.invitesandrequests.invite.EnableInviteLinkError bubble-port/org/thoughtcrime/securesms/groups/ui/invitesandrequests/invite/EnableInviteLinkError.java
 org.thoughtcrime.securesms.jobmanager.impl.NotInCallConstraintObserver bubble-port/org/thoughtcrime/securesms/jobmanager/impl/NotInCallConstraintObserver.java
 org.thoughtcrime.securesms.jobs.GroupRingCleanupJob                   bubble-port/org/thoughtcrime/securesms/jobs/GroupRingCleanupJob.java
 org.thoughtcrime.securesms.longmessage.LongMessageViewModel           bubble-port/org/thoughtcrime/securesms/longmessage/LongMessageViewModel.java
-org.thoughtcrime.securesms.mediaoverview.MediaOverviewViewModel       bubble-port/org/thoughtcrime/securesms/mediaoverview/MediaOverviewViewModel.java
 org.thoughtcrime.securesms.migrations.SignalLoginReminderMigrationJob bubble-port/org/thoughtcrime/securesms/migrations/SignalLoginReminderMigrationJob.java
 org.thoughtcrime.securesms.pin.PinRestoreActivity                     bubble-port/org/thoughtcrime/securesms/pin/PinRestoreActivity.java
 org.thoughtcrime.securesms.preferences.BackupsPreferenceViewModel     bubble-port/org/thoughtcrime/securesms/preferences/BackupsPreferenceViewModel.java
