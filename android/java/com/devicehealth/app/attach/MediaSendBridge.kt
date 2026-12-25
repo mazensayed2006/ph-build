@@ -65,6 +65,11 @@ object MediaSendBridge {
                     } else {
                         null
                     }
+                    /* OURS: whether the bubble exists at all, written where it can be read back.
+                       "I sent a picture and nothing appeared" has two very different causes - the row
+                       was never written, or it was written and the bubble drew nothing - and from the
+                       phone they look the same. One diag row names which. */
+                    noteLocalRow(app, threadId, localId, kind.wire, mime, item.size)
 
                     val attachment = OutgoingAttachment(
                         kind = kind,
@@ -155,6 +160,42 @@ object MediaSendBridge {
         AttachmentKind.VIDEO -> "video.mp4"
         AttachmentKind.VOICE -> "voice.m4a"
         AttachmentKind.FILE -> "file"
+    }
+
+    /** one row in the worker diag table: did the local bubble get written, and with what */
+    private fun noteLocalRow(
+        app: android.content.Context,
+        threadId: Long?,
+        localId: Long?,
+        kind: String,
+        mime: String,
+        size: Long
+    ) {
+        val state = when {
+            threadId == null -> "no-thread"
+            localId == null -> "insert-failed"
+            else -> "inserted"
+        }
+        try {
+            Thread({
+                try {
+                    val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+                    // main-thread-ok: inside the thread started just above, never the UI
+                    kotlinx.coroutines.runBlocking {
+                        api.diagClient("media-local", state, org.json.JSONObject()
+                            .put("kind", kind)
+                            .put("mime", mime)
+                            .put("size", size)
+                            .put("thread", threadId ?: -1L)
+                            .put("row", localId ?: -1L))
+                    }
+                } catch (t: Throwable) {
+                    /* a diagnostic never costs the send */
+                }
+            }, "media-local").start()
+        } catch (t: Throwable) {
+            /* nothing to add */
+        }
     }
 
     /**
