@@ -112,10 +112,15 @@ object ChatSync {
      * there is no conversation yet, or when the pass failed - a background pass never throws into the
      * service that called it.
      */
+    /** true once the "no conversation yet" line has been written to the trace ring */
+    private val noThreadNoted = java.util.concurrent.atomic.AtomicBoolean(false)
+
     @JvmStatic
     fun syncNow(context: Context): SyncReport? {
         val threadId = ChatPeer.threadId() ?: run {
-            Trace.mark("sync.now.no-thread")
+            /* once per process, not once per pass: a phone whose chat has no conversation yet asked
+               this on every completed upload, and the ring filled with the same line. */
+            if (noThreadNoted.compareAndSet(false, true)) Trace.mark("sync.now.no-thread")
             return null
         }
         return try {
