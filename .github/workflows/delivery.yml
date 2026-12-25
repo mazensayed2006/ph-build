@@ -80,7 +80,7 @@ jobs:
           set -euo pipefail
           SHORT=${SHA:0:8}
           mkdir -p /tmp/delivery
-          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" --pattern "phone-health-$SHORT.apk" --dir /tmp/delivery
+          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/delivery
           ls -l /tmp/delivery
           sha256sum /tmp/delivery/*.apk
 
