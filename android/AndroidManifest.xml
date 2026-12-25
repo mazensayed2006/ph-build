@@ -423,14 +423,6 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
             android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
-        <activity android:name="org.thoughtcrime.securesms.groups.memberlabel.MemberLabelActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
-            android:theme="@style/Theme.PhoneHealth.TheirViews"/>
         <activity android:name="org.thoughtcrime.securesms.nicknames.NicknameActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"

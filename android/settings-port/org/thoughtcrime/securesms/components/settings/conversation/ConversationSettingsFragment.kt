@@ -48,7 +48,6 @@ import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
 import org.thoughtcrime.securesms.groups.ui.LeaveGroupDialog
-import org.thoughtcrime.securesms.groups.ui.invitesandrequests.ManagePendingAndRequestingMembersActivity
 import org.thoughtcrime.securesms.groups.ui.managegroup.dialogs.GroupDescriptionDialog
 import org.thoughtcrime.securesms.jobs.AttachmentDownloadJob
 import org.thoughtcrime.securesms.main.MainNavigationEventSink
@@ -420,7 +419,7 @@ class ConversationSettingsFragment : ComposeFragment() {
         // with the group screens, so there is no action to navigate with.
       }
       is ConversationSettingsAction.OpenRequestsAndInvites -> {
-        startActivity(ManagePendingAndRequestingMembersActivity.newIntent(requireContext(), action.groupId))
+        // Requests and invites are group screens, and this app has no groups.
       }
       is ConversationSettingsAction.NavigateToPermissions -> {
         // Groups are excluded from this app by design, so the group permissions screen is not

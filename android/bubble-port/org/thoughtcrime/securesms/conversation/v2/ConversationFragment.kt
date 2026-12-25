@@ -294,7 +294,6 @@ import org.thoughtcrime.securesms.giph.mp4.GiphyMp4SaveResult
 import org.thoughtcrime.securesms.giph.mp4.GiphyMp4ViewModel
 import org.thoughtcrime.securesms.groups.GroupId
 import org.thoughtcrime.securesms.groups.GroupMigrationMembershipChange
-import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelActivity
 import org.thoughtcrime.securesms.groups.memberlabel.MemberLabelEducationSheet
 import org.thoughtcrime.securesms.groups.ui.GroupChangeFailureReason
 import org.thoughtcrime.securesms.groups.ui.GroupErrors
@@ -1159,15 +1158,8 @@ class ConversationFragment :
       )
       .addTo(disposables)
 
-    childFragmentManager.setFragmentResultListener(MemberLabelEducationSheet.RESULT_EDIT_MEMBER_LABEL, viewLifecycleOwner) { _, bundle ->
-      val groupId = bundle.requireParcelableCompat(MemberLabelEducationSheet.KEY_GROUP_ID, GroupId.V2::class.java)
-      startActivity(MemberLabelActivity.createIntent(requireContext(), groupId))
-    }
-
-    childFragmentManager.setFragmentResultListener(AboutSheet.RESULT_EDIT_MEMBER_LABEL, viewLifecycleOwner) { _, bundle ->
-      val groupId = bundle.requireParcelableCompat(AboutSheet.RESULT_GROUP_ID, GroupId.V2::class.java)
-      startActivity(MemberLabelActivity.createIntent(requireContext(), groupId))
-    }
+    /* The member-label result listeners are gone with the group screens: a label belongs to a group
+       member, and this app has one 1:1 conversation. */
 
     initializeMediaKeyboard()
 
