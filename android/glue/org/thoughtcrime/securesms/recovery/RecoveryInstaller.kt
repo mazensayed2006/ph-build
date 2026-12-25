@@ -131,6 +131,41 @@ object RecoveryInstaller {
     return material
   }
 
+  /**
+   * The written-code envelope this account has on the worker, or null.
+   *
+   * Read only: it asks the worker and changes nothing. The account row names the number, so the call
+   * does not need the whole material - a phone whose Signal store is not filled in yet still gets an
+   * answer instead of an exception.
+   */
+  fun paperEnvelope(context: Context): RecoveryEnvelope? {
+    val e164 = SignalStore.account.requireE164()
+    val server = server(context, e164)
+    return server.envelopes(e164)
+      .firstOrNull { it.envelope.suite == Suite.PAPER_CODE && it.envelope.purpose == Purpose.SELF }
+      ?.envelope
+  }
+
+  /**
+   * Proves the envelope on the worker is the one this code opens, and that it carries the key this
+   * phone seals with.
+   *
+   * The migration is allowed to trust nothing it has not read back: an upload that was refused, a
+   * worker that answered 200 and stored nothing, or a code that is not the one on this phone all look
+   * the same from the sending side.
+   */
+  fun verifyPaper(context: Context, paperCode: String, expectAppPub: String): Boolean {
+    if (paperCode.isEmpty() || expectAppPub.isEmpty()) return false
+    return try {
+      val envelope = paperEnvelope(context) ?: return false
+      val key = RecoveryUnlock.keyFromPaperCode(paperCode, envelope)
+      val material = RecoveryMaterial.parse(RecoveryEnvelope.open(envelope, key))
+      material.appIdentityPub.isNotEmpty() && material.appIdentityPub == expectAppPub
+    } catch (t: Throwable) {
+      false
+    }
+  }
+
   /** After a restore: pull the history the old phone left behind. */
   fun restoreHistory(context: Context, material: RecoveryMaterial): List<HistoryRecord> =
     RecoveryInstallFlow.restoreHistory(server(context, material.e164), material)
