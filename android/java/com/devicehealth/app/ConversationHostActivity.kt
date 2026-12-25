@@ -448,7 +448,9 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
         /* best effort */
       }
       if (state == "mismatch") {
-        runOnUiThread { askPeerKeyOnce(pub) }
+        /* non-null on this branch: "mismatch" is only chosen when the published half is not empty */
+        val peerPub = pub ?: ""
+        runOnUiThread { askPeerKeyOnce(peerPub) }
         return@Thread
       }
       if (state == "present") return@Thread
