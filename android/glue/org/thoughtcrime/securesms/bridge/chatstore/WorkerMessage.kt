@@ -54,7 +54,12 @@ data class WorkerMessage(
   val fwd: Boolean = false,
   val trimStart: Long? = null,
   val trimEnd: Long? = null,
-  val muted: Boolean = false
+  val muted: Boolean = false,
+  /**
+   * A poll's votes, when the Worker sent them with this row (`attachPolls`). The question and the
+   * options are in [body]; this is only the tally, and it is null for every other kind.
+   */
+  val poll: com.devicehealth.app.net.PollTally? = null
 )
 
 /**

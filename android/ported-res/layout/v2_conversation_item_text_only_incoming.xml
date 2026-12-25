@@ -142,6 +142,53 @@
             app:measureLastLine="true"
             app:scaleEmojis="true"
             tools:text="Testy test test test" />
+
+        <!-- OURS: a place. The bubble shows the address and the point, and a tap hands the point to
+             whichever map app the phone has. Hidden for every other message. -->
+        <LinearLayout
+            android:id="@+id/conversation_item_place"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/message_bubble_horizontal_padding"
+            android:layout_marginTop="@dimen/message_bubble_top_padding"
+            android:layout_marginEnd="@dimen/message_bubble_horizontal_padding"
+            android:layout_marginBottom="@dimen/message_bubble_bottom_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            tools:visibility="visible">
+
+            <ImageView
+                android:id="@+id/conversation_item_place_pin"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginEnd="8dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/symbol_location_circle_24" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/conversation_item_place_address"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/Signal.Text.BodyLarge"
+                    android:textColor="@color/conversation_item_sent_text_primary_color"
+                    android:textSize="16sp"
+                    tools:text="12 Nile Street, Minya" />
+
+                <TextView
+                    android:id="@+id/conversation_item_place_coords"
+                    style="@style/Signal.Text.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/conversation_item_sent_text_secondary_color"
+                    tools:text="28.10991, 30.75031" />
+            </LinearLayout>
+        </LinearLayout>
     </org.thoughtcrime.securesms.conversation.v2.items.ShrinkWrapLinearLayout>
 
     <!-- Footer -->

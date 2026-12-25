@@ -47,6 +47,7 @@ class StoreSource(private val api: WorkerApi) : WorkerChatSource, WorkerRemovals
     fwd = m.fwd,
     trimStart = m.trimStart,
     trimEnd = m.trimEnd,
-    muted = m.muted
+    muted = m.muted,
+    poll = m.poll
   )
 }
