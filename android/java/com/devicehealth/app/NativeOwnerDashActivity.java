@@ -275,6 +275,11 @@ public class NativeOwnerDashActivity extends Activity {
                 }
                 final Bitmap local = (own != null && own.length > 0)
                         ? BitmapFactory.decodeByteArray(own, 0, own.length) : null;
+                /* OURS: which half answered. A letter on this screen is one of three things - no
+                   local copy and no key on the account, no local copy and the worker's copy would
+                   not open, or a picture that was never stored - and the report says which. */
+                com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint-local",
+                        own == null ? "none" : String.valueOf(own.length));
                 if (local != null) {
                     runOnUiThread(new Runnable() {
                         public void run() { showAvatar(local); }
@@ -282,6 +287,7 @@ public class NativeOwnerDashActivity extends Activity {
                     return;
                 }
                 if (key.length() == 0) {
+                    com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint", "no-key-on-account");
                     runOnUiThread(new Runnable() {
                         public void run() {
                             avImage.setVisibility(View.GONE);
@@ -294,10 +300,12 @@ public class NativeOwnerDashActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     public void run() {
                         if (bm == null) {
+                            com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint", "server-null");
                             avImage.setVisibility(View.GONE);
                             avLetter.setVisibility(View.VISIBLE);
                             return;
                         }
+                        com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint", "server");
                         showAvatar(bm);
                     }
                 });

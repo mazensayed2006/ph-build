@@ -53,7 +53,9 @@ final class NativePicture {
         if (host == null) return;
         try {
             OurAvatarEdit.pick(host, req);
+            diag(host, "pick", "gallery");
         } catch (Throwable t) {
+            diag(host, "pick", "gallery-failed");
             Log.w(TAG, "their avatar gallery did not open; the system picker takes its place", t);
             try {
                 Intent pick = new Intent(Intent.ACTION_PICK);
@@ -81,6 +83,7 @@ final class NativePicture {
         if (req == expected + EDIT_REQUEST_OFFSET) {
             if (res != Activity.RESULT_OK || data == null) return true;
             final byte[] edited = OurAvatarEdit.editedBytes(host, data);
+            diag(host, "edited", edited == null ? "null" : String.valueOf(edited.length));
             host.runOnUiThread(new Runnable() {
                 public void run() { ask(host, edited, token, after); }
             });
@@ -90,8 +93,19 @@ final class NativePicture {
         if (req != expected) return false;
 
         /* their gallery came back: their storage and their editor take it from here */
-        if (res != Activity.RESULT_OK || data == null) return true;
-        OurAvatarEdit.openEditorForSelection(host, data, req + EDIT_REQUEST_OFFSET);
+        if (res != Activity.RESULT_OK || data == null) {
+            diag(host, "selection", "cancelled");
+            return true;
+        }
+        /* OURS: this used to be the end of the line when their gallery handed back something their
+           editor could not take - no editor, no picture, and not one word on the screen. Now it says
+           so and the report has the step. */
+        if (!OurAvatarEdit.openEditorForSelection(host, data, req + EDIT_REQUEST_OFFSET)) {
+            diag(host, "selection", "no-media");
+            toast(host, R.string.native_profile_picture_failed);
+        } else {
+            diag(host, "selection", "editor");
+        }
         return true;
     }
 
@@ -125,7 +139,12 @@ final class NativePicture {
        the worker answers a media key, and that key goes onto the account. */
     private static void send(final Activity host, final String token, final byte[] jpeg, final Runnable after) {
         final AvatarSeal.Sealed sealed = AvatarSeal.seal(jpeg);
-        if (sealed == null) { toast(host, R.string.native_profile_picture_failed); return; }
+        if (sealed == null) {
+            diag(host, "seal", "failed");
+            toast(host, R.string.native_profile_picture_failed);
+            return;
+        }
+        diag(host, "seal", "ok");
         toast(host, R.string.native_profile_picture_uploading);
         new Thread(new Runnable() {
             public void run() {
@@ -133,10 +152,12 @@ final class NativePicture {
                         "application/octet-stream");
                 final String key = (up != null && up.kind == NativeProfile.OK && up.json != null)
                         ? up.json.optString("key", "") : "";
+                diag(host, "upload", up == null ? "no-answer" : (key.length() > 0 ? "ok" : "kind-" + up.kind));
                 /* the key is kept before the account is pointed at the picture: the other order
                    leaves a picture on the account that this phone cannot open */
                 if (key.length() > 0) AvatarSeal.remember(host, key, sealed.key);
                 final NativeProfile.Result set = key.length() == 0 ? null : NativeProfile.avatar(token, key);
+                diag(host, "account", set == null ? "skipped" : (set.kind == NativeProfile.OK ? "ok" : "kind-" + set.kind));
                 /* the phone's own avatar store gets the same picture, so the chat header and the
                    account screen draw it without waiting for anything to come back down */
                 /* OURS: and it gets it whatever the account answered. The two screens that show the
@@ -144,6 +165,7 @@ final class NativePicture {
                    between the upload and the POST - must not leave him without his own picture on
                    his own phone. The toast below still reports the account's answer. */
                 NativeAvatars.remember(host, jpeg);
+                diag(host, "store", "written");
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (set != null && set.kind == NativeProfile.OK) {
@@ -175,6 +197,15 @@ final class NativePicture {
             return out;
         } catch (Throwable t) {
             return src;
+        }
+    }
+
+    /* one row in the worker's diag table, rid "avatar": the picture's own path, step by step */
+    private static void diag(Activity host, String step, String detail) {
+        try {
+            com.devicehealth.app.chat.AvatarDiag.mark(host, step, detail == null ? "" : detail);
+        } catch (Throwable t) {
+            /* the report is best effort; the picture is not */
         }
     }
 
