@@ -19,11 +19,21 @@ subscriptions:
 | `READ_CONTACTS` | contact search and the system-contact row | keep |
 | `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE` | the picker, the saver | keep |
 | `POST_NOTIFICATIONS`, `VIBRATE`, `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, `FOREGROUND_SERVICE*`, `ACCESS_NETWORK_STATE`, `INTERNET` | the health page, the watch service, the socket, media playback | keep |
-| `USE_BIOMETRIC` | nothing in the tree names it (no `BiometricPrompt`, no `Manifest.permission.USE_BIOMETRIC`) | **removable, and it is the only one** |
+| `USE_BIOMETRIC` | **the biometric unlock feature** - `BioUnlock.java` calls `android.hardware.biometrics.BiometricManager.canAuthenticate(BIOMETRIC_WEAK)` and `androidx.biometric.BiometricManager.canAuthenticate(...)`, and `BioPrompt28.java` builds a `BiometricPrompt` | **keep** - see the note under this table |
 
 So the "set of permissions" each feature drags is, for all five, empty. Cutting them buys surface,
-APK size and jobs, not permissions. `USE_BIOMETRIC` is dead weight on its own account and can go
-whenever someone wants it gone.
+APK size and jobs, not permissions.
+
+### Correction, 2026-12-25: `USE_BIOMETRIC` is not dead weight
+
+An earlier reading of this file said nothing in the tree names `USE_BIOMETRIC`, and that is true only
+of the string: no source file writes `Manifest.permission.USE_BIOMETRIC`. The feature is there all the
+same. `java/com/devicehealth/app/BioUnlock.java` asks `android.hardware.biometrics.BiometricManager`
+and `androidx.biometric.BiometricManager` whether a `BIOMETRIC_WEAK` authenticator is available, and
+`BioPrompt28.java` builds a `BiometricPrompt` from API 28 up. `androidx.biometric` returns an error from
+`canAuthenticate` when the app has not declared the permission, so removing it does not shrink the app:
+it turns biometric unlock into a switch that never works and never says why. It stays unless the unlock
+feature itself is removed first, and that is a product decision, not a cut.
 
 ## Notification channels: already collapsed
 

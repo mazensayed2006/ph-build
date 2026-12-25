@@ -587,8 +587,12 @@ The rest of the group screens stay for now because kept code opens them: `Choose
 `GroupJoinBottomSheetDialogFragment` and `GroupJoinUpdateRequiredBottomSheetDialogFragment` (from
 `CommunicationActions`), `RemoveFromGroupDialog` and `GroupErrors` (from the recipient bottom sheet).
 
-The sixteen group jobs are not removable as a group. Measured: only `AvatarGroupsV1DownloadJob` has no
-reference outside `jobs-port`; the other fifteen are enqueued from `GroupManagerV2`, `GroupTable`,
-`RecipientTable`, `ThreadTable`, `MessageSender`, `ScheduledMessageManager`, `GroupsV2StateProcessor`,
-`DataMessageProcessor` and `ApplicationDependencyProvider` - the group model and the message path this
-cut deliberately keeps.
+### The sixteen group jobs: fifteen are parked with the donation engine
+
+`AvatarGroupsV1DownloadJob` went on its own - nothing outside `jobs-port` names it, and the factory
+registration went with it. The other fifteen stay, and for the same reason the donation engine stays:
+they are enqueued from `GroupManagerV2`, `GroupTable`, `RecipientTable`, `ThreadTable`, `MessageSender`,
+`ScheduledMessageManager`, `GroupsV2StateProcessor`, `DataMessageProcessor` and
+`ApplicationDependencyProvider` - the group model and the message path this cut deliberately keeps.
+Removing a job whose enqueue site stays is a `NoClassDefFoundError` on a phone, so they wait until the
+message path is clear of the crypto rebuild, exactly like `RefreshDonationSubscriptionStatusJob`.
