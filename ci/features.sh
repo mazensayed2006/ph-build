@@ -640,6 +640,15 @@ if [ "$A_OPEN" = "1" ] && [ -n "${STAMP:-}" ]; then
   else fail "9 the old message did not open in A's chat after reopening"; fi
 else block "9 the old message: the chat was not open to begin with"; fi
 
+# 9b THE ROW THE OTHER PHONE ALREADY HOLDS. A body that was refused for want of the key stays in B's
+# store as ciphertext; a fix that repairs the key has to open it WITHOUT a new message being sent. That
+# is the difference between "the next message will work" and "the message he already lost is back".
+if [ "$B_OPEN" = "1" ]; then
+  to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b9 || true
+  if expect $B b9 "gate" 60; then pass "9b a message B already held opened after the key was repaired"
+  else block "9b the stored-row check: no earlier gate message is in B's chat to open (a fresh install has none) - this check needs a run that follows a failed one on the same AVD"; fi
+else block "9b the stored row: B's chat was not open"; fi
+
 echo "##### what each side is showing now, and the phones' own logs"
 shot $A a-final; dump $A a-final
 shot $B b-final; dump $B b-final
