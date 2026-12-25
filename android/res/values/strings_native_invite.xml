@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the invite code - one code the owner makes, one field the other person types. -->
+    <string name="native_inv_pairing">Pairing</string>
+    <string name="native_inv_enter">I have an invite code</string>
+    <string name="native_inv_invite">Invite someone</string>
+    <string name="native_inv_title">Invite someone</string>
+    <string name="native_inv_note">Valid until %1$s · once · read it aloud</string>
+    <string name="native_inv_copy">Copy</string>
+    <string name="native_inv_share">Share</string>
+    <string name="native_inv_close">Close</string>
+    <string name="native_inv_copied">Code copied</string>
+    <string name="native_inv_share_text">My invite code for Device care: %1$s - valid for an hour, and it works once.</string>
+    <string name="native_inv_enter_title">Invite code</string>
+    <string name="native_inv_code_label">The code (8 characters)</string>
+    <string name="native_inv_code_short">The code is 8 characters</string>
+    <string name="native_inv_join">Pair</string>
+    <string name="native_inv_ok">You are paired</string>
+    <string name="native_inv_paired_row">Pairing</string>
+    <string name="native_inv_paired_value">Paired</string>
+    <string name="native_inv_err_invalid">That code is not right</string>
+    <string name="native_inv_err_used">That code was already used</string>
+    <string name="native_inv_err_expired">That code has expired - ask for a new one</string>
+    <string name="native_inv_err_paired">This account is already paired</string>
+    <string name="native_inv_err_self">That is your own code</string>
+    <string name="native_inv_err_owner">Only the owner can invite</string>
+    <string name="native_inv_unavailable">Invites are not available yet</string>
+</resources>
