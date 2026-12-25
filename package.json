@@ -1,0 +1,9 @@
+{
+  "name": "phone-health-standby",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node test/limits.test.mjs"
+  }
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The account screen's confirmation lines, in this app's voice. Ported code asks for these names;
+     the wording is ours and none of it names their product. -->
+<resources>
+    <string name="AccountSettingsFragment__to_add_this_method_confirm_its_you">To add this method, confirm it\'s you.</string>
+    <string name="AccountSettingsFragment__to_delete_your_account_confirm_its_you">To delete your account, confirm it\'s you.</string>
+    <string name="AccountSettingsFragment__to_remove_this_method_confirm_its_you">To remove this method, confirm it\'s you.</string>
+    <string name="AccountSettingsFragment__to_view_your_signal_login_confirm_its_you">To view your sign-in details, confirm it\'s you.</string>
+    <string name="AccountSettingsFragment__unlock_to_add_two_factor_method">Unlock to add a two-factor method.</string>
+    <string name="AccountSettingsFragment__unlock_to_confirm_its_you">Unlock to confirm it\'s you.</string>
+    <string name="AccountSettingsFragment__unlock_to_remove_two_factor_method">Unlock to remove a two-factor method.</string>
+    <string name="AccountSettingsFragment__unlock_to_view_signal_login">Unlock to view your sign-in details.</string>
+</resources>

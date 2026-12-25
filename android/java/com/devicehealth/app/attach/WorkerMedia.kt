@@ -1,0 +1,248 @@
+package com.devicehealth.app.attach
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import com.devicehealth.app.Trace
+import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.audio.AudioHash
+import org.thoughtcrime.securesms.attachments.UriAttachment
+import org.thoughtcrime.securesms.bridge.chatstore.MessageMedia
+import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
+import org.thoughtcrime.securesms.database.AttachmentTable
+import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.databaseprotos.AudioWaveFormData
+import org.thoughtcrime.securesms.dependencies.AppDependencies
+import okio.ByteString
+import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+/*
+ * OURS. The attachment row a message with media needs, and the file behind it.
+ *
+ * The Worker sends a message with `mediaKey` / `mediaType` / `mediaSize`; the bubble draws a picture
+ * from their `attachment` table, and the full-screen viewer opens the attachment by id
+ * (`MediaViewerRepository.getInitialItem`). So a message with media needs a second row, keyed to the
+ * message row, with real data behind it - not just a key.
+ *
+ * The order here is download first, row second:
+ *
+ * 1. `GET /api/media/<key>` through [AttachmentTransport] - the bytes exactly as the Worker holds
+ *    them, which are the sealed bytes the page uploaded;
+ * 2. open them with the [AttachmentCipher] (the conversation key, see `MediaCipher`);
+ * 3. write the plain file into this app's own attachment cache, atomically;
+ * 4. insert the attachment row through their own entry point, with a `file://` uri, which their
+ *    `insertAttachmentWithData` copies into their data directory and hashes. The row is
+ *    `TRANSFER_PROGRESS_DONE` from the first moment, because the file is already here.
+ *
+ * The other order - row first, then fetch - is what their own download job does, and it needs their
+ * CDN, their job queue and their pointer format. A row written before the file exists would sit in
+ * the thread as an undownloadable attachment, and tapping it would do nothing.
+ *
+ * A file that will not open is never shown: it is logged, the row is not written, and the reason is
+ * in the report (`media.row.failed` in Trace).
+ */
+class WorkerMedia(
+    private val context: Context,
+    private val transport: AttachmentTransport,
+    private val cipher: () -> AttachmentCipher,
+    private val io: ExecutorService = Executors.newSingleThreadExecutor()
+) : MessageMedia {
+
+    private val TAG = Log.tag(WorkerMedia::class.java)
+
+    private val dir = File(context.filesDir, "worker-media").apply { mkdirs() }
+
+    override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
+        val key = message.mediaKey?.takeIf { it.isNotEmpty() } ?: return
+
+        Trace.mark("media.row")
+        io.execute {
+            try {
+                val seal = transport.download(key, message.mediaType, { _, _ -> }, { false })
+                val plain = cipher().open(seal)
+                    ?: throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
+
+                val mime = message.mediaType ?: guessMime(key, message.kind)
+                val file = writeFile(key, mime, plain)
+                val (width, height) = dimensions(file, plain, mime)
+
+                val attachment = UriAttachment(
+                    dataUri = Uri.fromFile(file),
+                    contentType = mime,
+                    transferState = AttachmentTable.TRANSFER_PROGRESS_DONE,
+                    size = plain.size.toLong(),
+                    width = width,
+                    height = height,
+                    fileName = fileName(key, mime, message.kind),
+                    fastPreflightId = null,
+                    voiceNote = message.kind == KIND_VOICE,
+                    borderless = false,
+                    videoGif = false,
+                    quote = false,
+                    quoteTargetContentType = null,
+                    caption = message.body,
+                    stickerLocator = null,
+                    blurHash = null,
+                    audioHash = audioHashFor(message, file, mime),
+                    transformProperties = null
+                )
+
+                SignalDatabase.attachments.insertAttachmentsForMessage(rowId, listOf(attachment), emptyList())
+
+                try {
+                    AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Could not tell the conversation that row $rowId has its media", t)
+                }
+
+                Trace.mark("media.row.done")
+            } catch (t: Throwable) {
+                /* a picture that did not arrive must not take the message with it: the row is already
+                   in the thread, and the reason is in the report */
+                Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
+                Trace.mark("media.row.failed")
+            }
+        }
+    }
+
+    /**
+     * The note's length, in the row the bubble reads it from.
+     *
+     * Their voice bubble takes both its duration and its wave form from the attachment's audio hash: the
+     * footer prints `audioHash.durationSeconds` and `AudioView` asks `AudioWaveForms` for the bars. This
+     * used to write `audioHash = null`, so a voice note arrived with no length and an empty line where
+     * the wave form should be - nothing was wrong with the file, the row simply carried no facts about
+     * it. The length is the sender's own number (`durationMs`, which the recorder measured) and, when the
+     * Worker does not have it, the file's.
+     *
+     * The wave form bytes stay empty on purpose: an empty sender-provided wave form is what makes their
+     * generator compute the bars from the file itself, and it caches the result on the row.
+     */
+    private fun audioHashFor(message: WorkerMessage, file: File, mime: String): AudioHash? {
+        if (!mime.startsWith("audio/")) return null
+
+        val durationMs = message.durationMs?.takeIf { it > 0 } ?: durationMsOf(file)
+        if (durationMs <= 0) return null
+
+        return AudioHash(
+            AudioWaveFormData.Builder()
+                .durationUs(durationMs * 1000L)
+                .waveForm(ByteString.EMPTY)
+                .senderProvided(false)
+                .build()
+        )
+    }
+
+    /** How long the clip plays, read from the file itself; 0 when the platform cannot measure it. */
+    private fun durationMsOf(file: File): Long {
+        return try {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } finally {
+                retriever.release()
+            }
+        } catch (t: Throwable) {
+            0L
+        }
+    }
+
+    /** atomic: a `.part` file, then a rename, so a killed process never leaves half a picture. */
+    private fun writeFile(key: String, mime: String, plain: ByteArray): File {
+        val target = File(dir, hash(key) + "." + extension(mime))
+        val part = File(dir, target.name + ".part")
+        part.writeBytes(plain)
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) throw AttachmentException(AttachmentException.Reason.STORE, "rename")
+        return target
+    }
+
+    /** the pixel size the bubble needs for its aspect ratio; a clip's comes from the file itself. */
+    private fun dimensions(file: File, plain: ByteArray, mime: String): Pair<Int, Int> {
+        return try {
+            if (mime.startsWith("image/")) {
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(plain, 0, plain.size, options)
+                options.outWidth to options.outHeight
+            } else if (mime.startsWith("video/")) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(file.absolutePath)
+                    val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                    val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                    w to h
+                } finally {
+                    retriever.release()
+                }
+            } else {
+                0 to 0
+            }
+        } catch (t: Throwable) {
+            0 to 0
+        }
+    }
+
+    private fun hash(key: String): String = Integer.toHexString(key.hashCode())
+
+    private fun extension(mime: String): String = when {
+        mime.contains("jpeg") -> "jpg"
+        mime.contains("png") -> "png"
+        mime.contains("webp") -> "webp"
+        mime.contains("gif") -> "gif"
+        mime.contains("mp4") -> "mp4"
+        mime.contains("webm") -> "webm"
+        mime.contains("quicktime") -> "mov"
+        mime.contains("mpeg") -> "mp3"
+        mime.contains("ogg") -> "ogg"
+        mime.contains("aac") -> "m4a"
+        mime.startsWith("audio/") -> "m4a"
+        mime.startsWith("image/") -> "jpg"
+        mime.startsWith("video/") -> "mp4"
+        else -> "bin"
+    }
+
+    private fun fileName(key: String, mime: String, kind: String): String {
+        val ext = extension(mime)
+        val base = when (kind) {
+            KIND_IMAGE -> "photo"
+            KIND_VIDEO -> "video"
+            KIND_VOICE -> "voice"
+            else -> "file"
+        }
+        return "$base-${hash(key)}.$ext"
+    }
+
+    /** the Worker names the four kinds itself (`/api/send`); a missing type falls back to the key. */
+    private fun guessMime(key: String, kind: String): String {
+        val ext = key.substringAfterLast('.', "").lowercase()
+        return when (ext) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "mp4" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mov" -> "video/quicktime"
+            "m4a" -> "audio/mp4"
+            "mp3" -> "audio/mpeg"
+            "ogg", "opus" -> "audio/ogg"
+            else -> when (kind) {
+                KIND_IMAGE -> "image/jpeg"
+                KIND_VIDEO -> "video/mp4"
+                KIND_VOICE -> "audio/mp4"
+                else -> "application/octet-stream"
+            }
+        }
+    }
+
+    companion object {
+        const val KIND_IMAGE = "image"
+        const val KIND_VIDEO = "video"
+        const val KIND_VOICE = "voice"
+        const val KIND_FILE = "file"
+    }
+}

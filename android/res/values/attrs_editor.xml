@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- their lib/image-editor/src/main/res/values/styles.xml, verbatim: the one styleable their
+     ImageEditorView reads in its constructor -->
+<resources>
+    <declare-styleable name="ImageEditorView">
+        <attr name="imageEditorView_blackoutColor" format="color" />
+    </declare-styleable>
+</resources>

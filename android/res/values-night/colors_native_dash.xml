@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the colours of the owner dashboard screen (NativeOwnerDashActivity) at night - the same
+     values the account screen beside it uses in its night palette. -->
+<resources>
+    <color name="native_dash_bg">#FF070B12</color>
+    <color name="native_dash_card">#FF111820</color>
+    <color name="native_dash_text">#FFF1F5F7</color>
+    <color name="native_dash_sub">#FF8FA1AC</color>
+    <color name="native_dash_field">#FF1A232C</color>
+    <color name="native_dash_border">#FF26323C</color>
+    <color name="native_dash_error">#FFFF6B6B</color>
+</resources>

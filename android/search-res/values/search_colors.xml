@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="signal_text_primary">@color/signal_colorOnSurface</color>
+    <color name="signal_text_secondary">@color/signal_colorOnSurfaceVariant</color>
+    <color name="signal_icon_tint_secondary">@color/signal_colorOnSurfaceVariant</color>
+    <color name="signal_button_secondary_ripple">@color/core_grey_02</color>
+    <color name="blue_600">#1E88E5</color>
+</resources>
