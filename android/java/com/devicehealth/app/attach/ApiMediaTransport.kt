@@ -4,6 +4,7 @@ import com.devicehealth.app.Trace
 import com.devicehealth.app.net.MessageKind
 import com.devicehealth.app.net.SendRequest
 import com.devicehealth.app.net.WorkerApi
+import com.devicehealth.app.net.WorkerException
 import kotlinx.coroutines.runBlocking
 
 /*
