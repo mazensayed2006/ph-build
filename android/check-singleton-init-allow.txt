@@ -1,0 +1,3 @@
+# Ported singletons whose `lateinit` field is initialized somewhere this guard cannot see, with the
+# reason. One entry per line: Object.field  path:line  why
+MemoryTracker.previousAppHeadUsage  core-util-port/org/signal/core/util/MemoryTracker.kt:17  a debug memory sampler that only their ApplicationContext starts; this app never starts it, and start() writes the field before anything reads it
