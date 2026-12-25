@@ -90,7 +90,7 @@ class ShareLocationActivity : AppCompatActivity() {
       }
 
       fix = location
-      coordinatesView.text = coordinatesText(location.latitude, location.longitude)
+      coordinatesView.text = PlaceCard.coordinatesText(location.latitude, location.longitude)
       sendButton.isEnabled = true
 
       /* one geocode per share, never per redraw: the answer travels with the message */

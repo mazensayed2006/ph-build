@@ -101,7 +101,7 @@ object ContentRows {
     } catch (t: Throwable) {
       Log.w(TAG, "Could not read the poll of message $messageId", t)
       null
-    } ?: return
+    } ?: return false
 
     val optionIds = try {
       SignalDatabase.polls.getPollOptionIds(pollId)
