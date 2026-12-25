@@ -4113,12 +4113,15 @@ async function recoveryApi(req, env, url){
 
   /* PUT /v1/recovery/verify - the phone leaves the one-way value that proves the 24 words later.
 
-     Same auth and the same ownership checks as the envelope PUT: the account acting on its own
-     row. It writes no envelope and touches no key material, so re-sending it (every sign-in does)
-     can never invalidate anything a restore reads. */
+     Two callers reach this route and both are the account acting on its own row: the bridge's
+     account with its password as Basic, and this app's account with the session it carries
+     everywhere. The bridge's caller still has to name its own number and aci; an app account's row
+     is its own, so there is nothing for it to name. Nothing here opens an envelope or touches key
+     material, so re-sending it - every sign-in does - can never invalidate anything a restore reads. */
   if(p === '/v1/recovery/verify' && m === 'PUT'){
-    const acc = await recBasicAccount(req, env);
-    if(!acc) return j({error: 'unauthorized'}, 401);
+    const app = await recAppSession(req, env);
+    const acc = app ? null : await recBasicAccount(req, env);
+    if(!app && !acc) return j({error: 'unauthorized'}, 401);
 
     let b = null;
     try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
@@ -4128,12 +4131,15 @@ async function recoveryApi(req, env, url){
     const aci = String(b.aci || '').trim();
     const proof = String(b.proof || '').trim();
 
-    if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
-    if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    if(acc){
+      if(e164 !== String(acc.e164)) return j({error: 'e164 does not belong to this account'}, 403);
+      if(aci !== String(acc.aci)) return j({error: 'aci does not belong to this account'}, 403);
+    }
     /* 32 bytes, base64url without padding: the shape the phone derives and nothing else */
     if(!/^[A-Za-z0-9_-]{43}$/.test(proof)) return j({error: 'bad proof'}, 400);
 
-    await env.MEDIA.put(recVerifyKey(e164), JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
+    const key = app ? ('rec/ver/' + app.envSlot) : recVerifyKey(e164);
+    await env.MEDIA.put(key, JSON.stringify({h: await recVerifierHash(proof), at: Date.now()}));
     return j({stored: true});
   }
 
@@ -4349,25 +4355,6 @@ async function recoveryApi(req, env, url){
       .slice(0, REC_HISTORY_KEEP)
       .map(x => ({seq: Number(x.seq), blob: x.blob}));
     return j({snapshots: snapshots});
-  }
-
-  /* OURS: the value that proves the 24 words, so a forgotten password can be replaced on a phone
-     with no session.
-     The client has called this route since the reset path was written (`RecoveryHttpServer.putVerifier`)
-     and no worker ever served it, so it answered 404 and that path could never open. It writes one
-     one-way value under the account's own slot, reads nothing back, and touches no envelope and no
-     key material, so sending it again is always safe. */
-  if(p === '/v1/recovery/verify' && m === 'PUT'){
-    const app = await recAppSession(req, env);
-    if(!app) return j({error: 'unauthorized'}, 401);
-
-    let b = null;
-    try { b = await req.json(); } catch(e){ return j({error: 'bad body'}, 400); }
-    const proof = String((b && b.proof) || '').trim();
-    /* 32 bytes of HKDF output, base64url without padding: 43 characters */
-    if(!/^[A-Za-z0-9_-]{16,200}$/.test(proof)) return j({error: 'bad proof'}, 400);
-    try { await env.MEDIA.put('rec/ver/' + app.envSlot, proof); } catch(e){ return j({error: 'store failed'}, 500); }
-    return j({stored: true});
   }
 
   /* OURS: the temporary-code routes (/v1/recovery/temp/fetch, /burn, /claim) are gone.
