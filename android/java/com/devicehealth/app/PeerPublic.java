@@ -214,6 +214,39 @@ public final class PeerPublic {
         }
     }
 
+    /**
+     * OURS: the point in a value that does not decode, found by asking the private half which point
+     * is right.
+     *
+     * The phone held 89 characters of base64 - one more than any base64 length allows - with both
+     * ends looking like the real thing, so nothing in the text says which character is the extra
+     * one. The private key does: d*G has one X coordinate, and only one of the 89 possible deletions
+     * gives a point with that X. So the candidates are tried against it and the one that matches is
+     * the value. Nothing is guessed: a candidate that is not on the curve, or whose X is not this
+     * phone's, is thrown away, and no match means the caller keeps the old behaviour.
+     *
+     * @param x32 the X coordinate of this phone's own public point (32 bytes, big-endian).
+     * @return the canonical 65-byte point in standard base64, or "" when no deletion matches.
+     */
+    public static String repairByX(String wire, byte[] x32) {
+        String s = clean(wire);
+        if (s.length() < 8 || x32 == null || x32.length != 32) return "";
+        for (int i = 0; i < s.length(); i++) {
+            String candidate = s.substring(0, i) + s.substring(i + 1);
+            try {
+                byte[] raw = raw(parse(candidate));
+                boolean same = true;
+                for (int j = 0; j < 32; j++) {
+                    if (raw[1 + j] != x32[j]) { same = false; break; }
+                }
+                if (same) return Base64.getEncoder().encodeToString(raw);
+            } catch (Throwable ignored) {
+                /* one character fewer, and not this phone's point */
+            }
+        }
+        return "";
+    }
+
     /** The first and last few characters of a value that did not read, for the diagnostics row. */
     private static String ends(String s) {
         if (s.length() <= 16) return "all=" + s;
