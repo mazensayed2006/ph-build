@@ -68,7 +68,25 @@ final class NativeAvatars {
             Log.w(TAG, "no conversation recipient yet: the picture is on the account and on this phone");
             return;
         }
-        apply(app, peer, jpeg);
+        /* OURS: the picture he chose is HIS. It used to be written onto the peer's row as well, so
+           the header had something to draw before the other phone's picture was ever fetched. Now
+           that the peer's own picture is fetched (PeerAvatar), this stands in only while there is
+           none - otherwise saving a new picture of himself would replace the other person's face. */
+        if (!PeerAvatar.hasPeerPicture(app)) apply(app, peer, jpeg);
+    }
+
+    /** OURS: the other phone's picture, on the recipient the header, the list and the account page draw. */
+    static boolean applyPeer(Context context, byte[] jpeg) {
+        if (context == null || jpeg == null || jpeg.length == 0) return false;
+        final Context app = context.getApplicationContext();
+        RecipientId peer = null;
+        try {
+            peer = ChatPeer.recipientId();
+        } catch (Throwable t) {
+            Log.w(TAG, "could not read the conversation's recipient", t);
+        }
+        if (peer == null) return false;
+        return apply(app, peer, jpeg);
     }
 
     /* The picture for the account's own row: `AvatarHelper.getAvatarBytes(self)` is what the account
@@ -85,14 +103,16 @@ final class NativeAvatars {
         }
     }
 
-    private static void apply(Context app, RecipientId id, byte[] jpeg) {
+    private static boolean apply(Context app, RecipientId id, byte[] jpeg) {
         try {
             /* the file first: the pointer is only read as "there is a picture" when the file is there */
             AvatarHelper.setAvatar(app, id, new ByteArrayInputStream(jpeg));
             SignalDatabase.recipients().setProfileAvatar(id, LOCAL, true);
             Recipient.live(id).refresh();
+            return true;
         } catch (Throwable t) {
             Log.w(TAG, "the picture did not reach the avatar store", t);
+            return false;
         }
     }
 }
