@@ -64,16 +64,12 @@ final class PeerAvatar {
         }
     }
 
-    /** True when the conversation recipient already has a picture stored on this phone. */
-    static boolean hasPeerPicture(Context context) {
-        if (context == null) return false;
+    /** The conversation's recipient, resolved once so the write and the read-back agree. */
+    static RecipientId peerId() {
         try {
-            RecipientId peer = ChatPeer.recipientId();
-            if (peer == null) return false;
-            byte[] bytes = AvatarHelper.getAvatarBytes(context.getApplicationContext(), peer);
-            return bytes != null && bytes.length > 0;
+            return ChatPeer.recipientId();
         } catch (Throwable t) {
-            return false;
+            return null;
         }
     }
 
@@ -100,7 +96,12 @@ final class PeerAvatar {
             return;
         }
 
-        if (key.equals(lastKey(app)) && hasPeerPicture(app)) {
+        final RecipientId peer = peerId();
+        /* the id is in the report: a picture written to one recipient and read from another is
+           exactly the kind of failure that looks like "the picture does not appear" */
+        diag(app, "peer-id", peer == null ? "none" : String.valueOf(peer));
+
+        if (key.equals(lastKey(app)) && NativeAvatars.readBack(app, peer) > 0) {
             /* the same picture, already on this phone: nothing to do and nothing to say */
             return;
         }
@@ -118,9 +119,12 @@ final class PeerAvatar {
         }
         diag(app, "peer-open", "ok:" + jpeg.length);
 
-        final boolean set = NativeAvatars.applyPeer(app, jpeg);
-        diag(app, "peer-set", set ? "ok" : "failed:no-recipient");
-        if (set) remember(app, key);
+        /* OURS: the write is reported by what is on disk afterwards, not by the fact that it was
+           attempted - `applyPeer` returns the bytes it can read back. 0 is a write that did not
+           land, -1 a read that could not answer. */
+        final int wrote = NativeAvatars.applyPeer(app, peer, jpeg);
+        diag(app, "peer-set", wrote > 0 ? ("ok:" + wrote) : ("failed:" + wrote));
+        if (wrote > 0) remember(app, key);
     }
 
     /* the key of the picture that is on this phone now, so the next open does not download it again */

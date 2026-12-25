@@ -25,6 +25,7 @@ import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.database.RecipientTable
 import org.thoughtcrime.securesms.database.SignalDatabase
+import org.thoughtcrime.securesms.database.model.MessageId
 import org.thoughtcrime.securesms.dependencies.AppDependencies
 
 import java.util.concurrent.TimeUnit
@@ -218,6 +219,21 @@ class SignalStoreChatStore(
 
     notifyChanged(threadId)
 
+    /* OURS: and the row itself, by id.
+
+       `notifyChanged` only says "thread $threadId changed", which invalidates the conversation's
+       paging source; their own insert path also tells the screen that THIS row is new
+       (`notifyMessageInsertObservers`), which is what makes the list insert the item instead of
+       re-reading and diffing into the same list. Without it a message written here - a picture
+       especially, because it also has an attachment row - could be on the phone, with its
+       attachment, and never drawn (her device, message 877: `receive.row ok msg=10` and nothing on
+       the screen). */
+    try {
+      AppDependencies.databaseObserver.notifyMessageInsertObservers(threadId, MessageId(rowId))
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not announce the new row $rowId in thread $threadId", t)
+    }
+
     /* OURS: the notification, and this is the line that was missing.
 
        A row written here is a message that arrived, and until this call nothing told the notification
@@ -338,6 +354,21 @@ class SignalStoreChatStore(
     }
 
     notifyChanged(threadId)
+
+    /* OURS: the tick is drawn from the row, and the row is what changed.
+
+       This used to invalidate the conversation and stop there, so the list re-read the same rows and
+       the same bubble was drawn from the same stale snapshot: `delivered_at` and `read_at` were on
+       the server and in the database, and the ticks never flipped. Their own receipt path tells the
+       message observers by id; this one does the same now. */
+    try {
+      val changed = rowIdFor(guid)
+      if (changed > 0L) {
+        AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(changed))
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not announce the receipt change of $guid", t)
+    }
 
     return true
   }
@@ -515,6 +546,9 @@ class SignalStoreChatStore(
         "$ID = ?",
         arrayOf(rowId.toString())
       )
+      /* OURS: the words replaced a sentence on a row that is already drawn, so that row is what
+         changed - the same rule as the receipts above */
+      AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(rowId))
     } catch (t: Throwable) {
       Log.w(TAG, "Could not write the opened body of Worker message $workerId", t)
     }
