@@ -6,10 +6,8 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.graphics.Shader;
 import android.net.Uri;
 import android.provider.MediaStore;
 import android.widget.ImageView;
@@ -20,11 +18,12 @@ import java.io.InputStream;
 
 /* OURS: the profile picture, in one place.
 
-   The account screen has done this since it was written: pick from the gallery, take the middle
-   square, show it before it goes up, then upload it and put the key on the account. The owner
-   dashboard's avatar has to do exactly the same thing, so the flow lives here now and both screens
-   call it - one picker, one square, one confirm, one upload. The picture itself is sealed on the
-   phone before it goes up (AvatarSeal): the worker stores ciphertext, and the key stays here.
+   Pick from the gallery, show the picture as the avatar it becomes, upload it, and put the key on
+   the account. The picture is used WHOLE: no crop, no zoom, no pan (his decision, 2:37). It is
+   scaled down to fit and nothing else, and the avatar draws it fitted inside the disc with the
+   background showing at the two sides it does not fill, so what the dialog shows is exactly what the
+   avatar shows. The picture is sealed on the phone before it goes up (AvatarSeal): the worker stores
+   ciphertext, and the key stays here.
 
    The caller keeps its own request code and hands the result back here:
      NativePicture.pick(this, REQ_PICK);
@@ -63,7 +62,7 @@ final class NativePicture {
         if (u == null) return true;
         new Thread(new Runnable() {
             public void run() {
-                final byte[] jpeg = squareJpeg(host, u);
+                final byte[] jpeg = avatarJpeg(host, u);
                 host.runOnUiThread(new Runnable() {
                     public void run() { ask(host, jpeg, token, after); }
                 });
@@ -72,18 +71,20 @@ final class NativePicture {
         return true;
     }
 
-    /* The square that would go up, shown before it goes. The page lets him drag and zoom the crop;
-       this takes the middle of the picture, so the one thing it must not do is upload a frame he
-       never saw - a face cut off by the middle of a full-length photo is not a picture he chose. */
+    /* The picture, shown as the avatar it is about to become - the same disc the dashboard draws,
+       the whole picture inside it - and then accept or cancel. It is not an editor: there is nothing
+       to drag, nothing to zoom, nothing to crop, because the picture goes up whole. */
     private static void ask(final Activity host, final byte[] jpeg, final String token, final Runnable after) {
         if (host.isFinishing()) return;
         if (jpeg == null) { toast(host, R.string.native_profile_picture_failed); return; }
         final Bitmap bm = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length);
         if (bm == null) { toast(host, R.string.native_profile_picture_failed); return; }
+        int density = Math.max(1, Math.round(host.getResources().getDisplayMetrics().density));
         ImageView preview = new ImageView(host);
-        preview.setImageBitmap(bm);
-        preview.setAdjustViewBounds(true);
-        int pad = Math.round(host.getResources().getDisplayMetrics().density * 16);
+        preview.setImageBitmap(circle(bm, 200 * density));
+        preview.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        preview.setAdjustViewBounds(false);
+        int pad = 16 * density;
         preview.setPaddingRelative(pad, pad, pad, pad);
         new AlertDialog.Builder(host)
                 .setTitle(R.string.native_profile_picture_confirm)
@@ -130,9 +131,12 @@ final class NativePicture {
         }).start();
     }
 
-    /* the page crops by hand; here the square is the middle of the picture, at the same 256px and
-       the same JPEG quality the page writes (src/app.js lines 1815-1820) */
-    private static byte[] squareJpeg(Activity host, Uri u) {
+    /* The picture that goes up: the whole frame, scaled down so its longer side is at most 640px,
+       and nothing else - no square, no cut, no stretch. The aspect ratio is the source's own, which
+       is why a wide picture stays wide and the disc letterboxes it instead of cutting his face off.
+       640px is more than the disc can show even on a 3x screen; the JPEG quality is the one the page
+       wrote (src/app.js lines 1815-1820). */
+    private static byte[] avatarJpeg(Activity host, Uri u) {
         try {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -149,11 +153,15 @@ final class NativePicture {
             Bitmap src = BitmapFactory.decodeStream(in2, null, opts);
             try { in2.close(); } catch (Exception e) {}
             if (src == null) return null;
-            int side = Math.min(src.getWidth(), src.getHeight());
-            if (side <= 0) return null;
-            Bitmap square = Bitmap.createBitmap(src, (src.getWidth() - side) / 2,
-                    (src.getHeight() - side) / 2, side, side);
-            Bitmap out = Bitmap.createScaledBitmap(square, 256, 256, true);
+            int sw = src.getWidth(), sh = src.getHeight();
+            if (sw <= 0 || sh <= 0) return null;
+            Bitmap out = src;
+            int longestSide = Math.max(sw, sh);
+            if (longestSide > 640) {
+                float scale = 640f / longestSide;
+                out = Bitmap.createScaledBitmap(src, Math.max(1, Math.round(sw * scale)),
+                        Math.max(1, Math.round(sh * scale)), true);
+            }
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             out.compress(Bitmap.CompressFormat.JPEG, 88, bos);
             return bos.toByteArray();
@@ -162,15 +170,38 @@ final class NativePicture {
         }
     }
 
-    /* the round avatar both screens draw: the picture is cut to a disc, not left as a square */
+    /* the round avatar: the whole picture, scaled to fit inside the disc, with the background showing
+       at the two sides it does not fill. It used to fill the disc by cutting the middle square out of
+       the picture, which is why the framing he saw was not the framing he got. */
     static Bitmap circle(Bitmap src, int size) {
+        return circle(src, size, 0);
+    }
+
+    /** the same disc, with the letterbox painted in the surface it will sit on (0 leaves it clear) */
+    static Bitmap circle(Bitmap src, int size, int background) {
         try {
+            if (src == null || size <= 0) return src;
             Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             Canvas cv = new Canvas(out);
             Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            p.setShader(new BitmapShader(Bitmap.createScaledBitmap(src, size, size, true),
-                    Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+            p.setColor(background);
             cv.drawCircle(size / 2f, size / 2f, size / 2f, p);
+
+            int sw = src.getWidth(), sh = src.getHeight();
+            if (sw <= 0 || sh <= 0) return out;
+            float scale = Math.min(size / (float) sw, size / (float) sh);
+            float w = sw * scale, h = sh * scale;
+            android.graphics.RectF dst = new android.graphics.RectF(
+                    (size - w) / 2f, (size - h) / 2f, (size + w) / 2f, (size + h) / 2f);
+
+            android.graphics.Path disc = new android.graphics.Path();
+            disc.addCircle(size / 2f, size / 2f, size / 2f, android.graphics.Path.Direction.CW);
+            cv.save();
+            cv.clipPath(disc);
+            Paint img = new Paint(Paint.ANTI_ALIAS_FLAG);
+            img.setFilterBitmap(true);
+            cv.drawBitmap(src, null, dst, img);
+            cv.restore();
             return out;
         } catch (Throwable t) {
             return src;
