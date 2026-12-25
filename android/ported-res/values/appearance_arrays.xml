@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The appearance screen's font sizes, in sp. The values are the integers the settings repository
+     stores, and the default the state starts from is 16. -->
+<resources>
+    <string-array name="pref_message_font_size_entries">
+        <item>Small</item>
+        <item>Normal</item>
+        <item>Large</item>
+        <item>Extra large</item>
+    </string-array>
+    <integer-array name="pref_message_font_size_values">
+        <item>13</item>
+        <item>16</item>
+        <item>19</item>
+        <item>22</item>
+    </integer-array>
+</resources>
