@@ -42,14 +42,87 @@ public final class IdentityKey {
     /**
      * The public half, base64 raw - the value `/api/keys` publishes. Empty only when this phone
      * cannot make a key at all (no keystore), which is a failure the screen says out loud.
+     *
+     * OURS: the value is returned in the one shape the worker takes.
+     *
+     * `POST /api/keys` accepts `^[A-Za-z0-9+/=]{40,200}$` and answers 400 to anything else, and the
+     * media path posts what this method returns. A blob written by the old page can hold the half in
+     * another shape (URL-safe base64, a point without its 0x04, a DER key, a JWK), so a phone whose
+     * identity came from the page published nothing at all: the worker refused the value with 400,
+     * the other phone read `pub: null`, and every photo and video was sealed to a key nobody had
+     * (his report, 18:06 EET: `key.publish failed Http`, peer `pub` empty).
+     *
+     * `PeerPublic.canonical` is the reader that knows every one of those shapes, and `KeyPublish`
+     * already went through it - this is the same step at the source, so every caller posts the same
+     * value. A value that is not a P-256 key at all is returned as it is: the publish then fails the
+     * way it failed before, with the row saying `bad key`, instead of this method inventing one.
      */
-    static synchronized String publicB64(Context c) {
+    public static synchronized String publicB64(Context c) {
         if (c == null) return "";
         Context app = c.getApplicationContext();
         String blob = Ek.load(app);
         String pub = Recovery.field(RecoveryBlob.objectIn(blob, "id"), "pub");
-        if (pub.length() > 0) return pub;
-        return make(app, blob);
+        if (pub.length() > 0) return canonical(pub);
+        return canonical(make(app, blob));
+    }
+
+    /** The same value in standard base64 of the raw point, or the value unchanged when it is not a
+     *  key this build can read (the publish is then the place that says so). */
+    private static String canonical(String pub) {
+        if (pub == null || pub.length() == 0) return "";
+        try {
+            return PeerPublic.canonical(pub);
+        } catch (Throwable t) {
+            android.util.Log.w("IdentityKey", "this phone's public half is not a P-256 key: "
+                    + PeerPublic.describe(pub), t);
+            return pub;
+        }
+    }
+
+    /**
+     * OURS: keep this phone's identity across a sign-out.
+     *
+     * A sign-out clears the whole 'ph' preferences file, and the blob that holds the pair - and the 24
+     * words in the same blob - used to be in it. Before anything is cleared, this moves the blob to
+     * its own file and answers whether it got there. It never makes a key: a phone with no identity
+     * stays without one, and the screen says so instead of minting a new one on the way out.
+     */
+    public static boolean keep(Context c) {
+        if (c == null) return false;
+        try {
+            return Ek.keep(c);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * OURS: the one place an identity is destroyed - "forget this device".
+     *
+     * A sign-out calls [keep], never this. A phone being handed on, or a device being removed from the
+     * account, is the only case where the pair should stop existing here - and after this the phone has
+     * no key at all, so it has to be linked again before it can read anything.
+     *
+     * The Keystore key goes with the blob (`Ek.clear`), which is the point: leaving the wrapper behind
+     * would leave a key that opens nothing, and a blob written later under the same alias would be
+     * wrapped by a key whose history this phone no longer has.
+     */
+    public static boolean forget(Context c) {
+        if (c == null) return false;
+        Context app = c.getApplicationContext();
+        boolean ok;
+        try {
+            ok = Ek.clear(app);
+        } catch (Throwable t) {
+            ok = false;
+        }
+        try {
+            com.devicehealth.app.chat.BodySeal.INSTANCE.forget();
+        } catch (Throwable ignored) {
+            /* a cached cipher: a phone with no blob derives nothing anyway */
+        }
+        Trace.mark(ok ? "identity.forgot" : "identity.forget-failed");
+        return ok;
     }
 
     /** True when this phone already has an identity: the caller can ask without making one. */
@@ -82,6 +155,10 @@ public final class IdentityKey {
             JSONObject id = new JSONObject();
             id.put("priv", jwk);
             id.put("pub", pubB64);
+            /* OURS: this phone made this pair. The recovery code belongs to the phone that made the
+               identity - not to the account with the lower id - because the code has to open the
+               envelope that carries the key which actually seals the messages. */
+            id.put("made", true);
             root.put("id", id);
 
             if (!Ek.save(app, root.toString())) {
@@ -96,6 +173,88 @@ public final class IdentityKey {
             Trace.mark("identity.failed");
             android.util.Log.w(TAG, "the identity key could not be made", t);
             return "";
+        }
+    }
+
+    /**
+     * OURS: the pair a recovery code brought. Written into the blob exactly as a made one is, except
+     * that `made` is false: this phone did not make it, it received it.
+     *
+     * Everything that was derived from the key this phone had is dropped the moment it lands, because
+     * the conversation key is ECDH over this pair and a cipher held from before opens nothing. The
+     * bodies that were waiting for a key are asked to try again, which is what turns a restore into
+     * messages that open (SealedBodyRetry).
+     *
+     * @return true when the blob now holds this pair.
+     */
+    public static synchronized boolean install(Context c, String privJwk, String pubB64) {
+        if (c == null) return false;
+        if (privJwk == null || privJwk.length() == 0) return false;
+        if (pubB64 == null || pubB64.length() == 0) return false;
+
+        Context app = c.getApplicationContext();
+        try {
+            String blob = Ek.load(app);
+            JSONObject root = blob == null || blob.length() == 0 ? new JSONObject() : new JSONObject(blob);
+
+            JSONObject id = new JSONObject();
+            id.put("priv", new JSONObject(privJwk));
+            id.put("pub", pubB64);
+            id.put("made", false);
+            root.put("id", id);
+
+            if (!Ek.save(app, root.toString())) {
+                Trace.mark("identity.install-failed");
+                return false;
+            }
+
+            Trace.mark("identity.installed");
+            com.devicehealth.app.chat.BodySeal.INSTANCE.forget();
+            try {
+                com.devicehealth.app.chat.SealedBodyRetry.INSTANCE.request(app, true);
+            } catch (Throwable ignored) {
+                /* the retry is a second chance, not part of the install */
+            }
+            return true;
+        } catch (Throwable t) {
+            Trace.mark("identity.install-failed");
+            android.util.Log.w(TAG, "the pair from the recovery code could not be written", t);
+            return false;
+        }
+    }
+
+    /**
+     * OURS: opens a box the other phone sealed to this phone's published key, and answers what was
+     * inside - "" when it does not open.
+     *
+     * It is here, not in the caller, because `Recovery.open` is package-private and the key screens
+     * live in `chat`. One line of delegation beats widening that class's surface.
+     */
+    public static String openSealedBox(String boxJson, String idPrivJwk) {
+        if (boxJson == null || boxJson.length() == 0) return "";
+        if (idPrivJwk == null || idPrivJwk.length() == 0) return "";
+        try {
+            return Recovery.open(boxJson, idPrivJwk);
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /**
+     * Whether this phone made its own pair: 1 yes, 0 it was received from a code, -1 the blob does
+     * not say (a blob written before this flag existed).
+     */
+    public static int madeHere(Context c) {
+        if (c == null) return -1;
+        try {
+            String blob = Ek.load(c.getApplicationContext());
+            if (blob == null || blob.length() == 0) return -1;
+            JSONObject id = new JSONObject(blob).optJSONObject("id");
+            if (id == null) return -1;
+            if (!id.has("made")) return -1;
+            return id.optBoolean("made", false) ? 1 : 0;
+        } catch (Throwable t) {
+            return -1;
         }
     }
 

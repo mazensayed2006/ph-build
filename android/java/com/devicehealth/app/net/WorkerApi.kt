@@ -24,6 +24,7 @@
 package com.devicehealth.app.net
 
 import java.io.File
+import org.json.JSONObject
 
 interface WorkerApi {
 
@@ -75,6 +76,32 @@ interface WorkerApi {
   suspend fun publishKey(pub: String)
 
   /**
+   * `GET /api/key/escrow` -> the wrapped key this account left for its other phones, or null.
+   *
+   * The blob is an account's identity pair encrypted with a key derived from that account's
+   * password; the worker stores it and cannot open it without the password. [peer] asks for the
+   * other account's blob: a phone that holds the other person's password takes their key and uses
+   * it, while its own account keeps its own password. See `chat/KeyEscrow`.
+   */
+  suspend fun escrowGet(peer: Boolean = false): String?
+
+  /** `POST /api/key/escrow {blob}`: leaves this phone's wrapped key for the next one. */
+  suspend fun escrowPut(blob: String)
+
+  /**
+   * `POST /api/diag/client {rid, outcome, ...}`: one row in the worker's `diag_upload` table, the
+   * same table `/api/diag/upload` reads back with the read key.
+   *
+   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
+   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
+   * was a sentence on the screen. This puts the state in the table instead, so the answer is read
+   * from the server rather than from a screenshot. Best effort by contract: a phone that cannot
+   * report a diagnostic is still a phone that works, and an implementation with nothing to report
+   * may do nothing.
+   */
+  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject())
+
+  /**
    * `POST /api/account/phone`: the number the chat account is created on, set once for the account
    * this session belongs to. Returns the number the worker stored.
    */
@@ -120,6 +147,17 @@ interface WorkerApi {
   suspend fun fetchSince(id: Long): List<WorkerMessage>
 
   /**
+   * `GET /api/thread?since=0&t=<changesSince>&limit=1` -> the same answer as [thread], with the
+   * message list narrowed to one row and `updates` left whole.
+   *
+   * This is where the second and third tick come from: the other phone's delivery and read marks are
+   * written by the worker onto rows this account already has, so they are never in a `since=` page -
+   * only in `updates`, keyed by `upd_at` against the `t` cursor. Pass [ThreadPage.serverTime] back as
+   * `changesSince` next time; 0 asks for everything the worker still holds.
+   */
+  suspend fun updatesSince(changesSince: Long): ThreadPage
+
+  /**
    * The ids the worker holds deleted for this account: `/api/removed` (`src/api.js` line 1143).
    * Matches the storage slice's `WorkerRemovals`.
    */
@@ -159,6 +197,16 @@ interface WorkerApi {
    * this account's reaction. The returned list is the whole tally for that message.
    */
   suspend fun react(messageId: Long, emoji: String): ReactionResult
+
+  /**
+   * `POST /api/vote {id, opts}` -> `{ok, id, votes, myVotes}` (`src/api.js`, `/api/vote`).
+   *
+   * [options] is the complete set of options this account is voting for, not a toggle: the worker
+   * deletes this account's picks and writes the list, which is what makes a repeated or reordered
+   * vote harmless. It refuses anything that is not a poll message with 404, and drops indexes that
+   * are outside the poll. A single-choice poll keeps only the first.
+   */
+  suspend fun vote(messageId: Long, options: List<Int>): PollTally
 
   /**
    * `POST /api/attach {id, mediaKey, mediaType, mediaSize}`: fills the stored key into the row that

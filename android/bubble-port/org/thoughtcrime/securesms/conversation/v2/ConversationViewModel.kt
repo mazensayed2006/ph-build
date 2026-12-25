@@ -829,6 +829,16 @@ class ConversationViewModel(
 
   fun toggleVote(poll: PollRecord, pollOption: PollOption, isChecked: Boolean) {
     viewModelScope.launch(Dispatchers.Default) {
+      /* OURS: the vote is a Worker call, not a job for Signal's servers.
+
+         Their path below writes the vote as pending and queues `PollVoteJob`, which talks to a
+         server this app does not have: the option spun forever and the other phone never heard the
+         vote. `PollVote.send` posts the whole set to `/api/vote` and writes the tally that comes
+         back, and answers false only for a poll this app does not own. */
+      if (com.devicehealth.app.chat.PollVote.send(AppDependencies.application, poll, pollOption, isChecked)) {
+        return@launch
+      }
+
       val voteCount = if (isChecked) {
         SignalDatabase.polls.insertVote(poll, pollOption)
       } else {

@@ -45,6 +45,11 @@ public class WatchService extends Service {
     static volatile boolean chatOpen = false;
     static volatile boolean appVisible = false;
     static volatile boolean running = false;
+    /* OURS: which conversation is on the glass, or 0 when none is. `chatOpen` says only that some
+       chat is open; the notification layer needs the id to know that the message it is about to
+       post is the one already being read. Written and cleared by ConversationHostActivity's
+       resume/pause, and read by DefaultMessageNotifier before it builds a notification. */
+    public static volatile long chatThreadId = 0L;
 
     Thread worker;
     volatile boolean alive = false;
@@ -320,7 +325,7 @@ public class WatchService extends Service {
         Intent open = NativeHealth.openIntent(this);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_device)
                 .setContentTitle(this.getString(R.string.app_name))
                 .setContentText(this.getString(R.string.device_health_service_text))
                 .setOngoing(true)

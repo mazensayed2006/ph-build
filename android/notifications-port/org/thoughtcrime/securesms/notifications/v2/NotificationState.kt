@@ -49,6 +49,29 @@ data class NotificationState(
     return conversations.filterNot { it.thread == visibleThread }
   }
 
+  /**
+   * OURS. The conversation that is on the glass is not a notification.
+   *
+   * He was reading a chat and a banner for that same chat was drawn over it: his name, the text
+   * redacted to `...`, and `Mark read` / `Reply`. Their notifier does have a test for this -
+   * [DefaultMessageNotifier.getVisibleThread] - and it is wired to the chat's resume. But it is a
+   * second flag that only the chat screen writes, and the notifier's only source of truth about
+   * which chat is open should not be a flag that another screen can clear. So the conversation the
+   * app itself says is open is taken out of the state here, at the one place the state is built:
+   * nothing is posted for it, the badge does not count it, and the notification that was already
+   * showing for it is cancelled as an orphan on the same pass.
+   *
+   * Returns `this` when there is nothing to drop, so the caller can tell the two apart.
+   */
+  fun withoutOpenChat(openThreadId: Long): NotificationState {
+    if (openThreadId <= 0L) {
+      return this
+    }
+
+    val remaining = conversations.filterNot { it.thread.threadId == openThreadId && it.thread.groupStoryId == null }
+    return if (remaining.size == conversations.size) this else copy(conversations = remaining)
+  }
+
   fun getConversation(conversationId: ConversationId): NotificationConversation? {
     return conversations.firstOrNull { it.thread == conversationId }
   }

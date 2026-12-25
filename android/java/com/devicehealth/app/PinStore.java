@@ -60,6 +60,49 @@ final class PinStore {
         return normPin(pin).matches("^[0-9]{4,6}$");
     }
 
+    /* Whether the ACCOUNT has a PIN, as the server last said: "1" yes, "0" no, absent unknown.
+       The local record alone cannot answer it - a phone can hold a record for an account whose PIN
+       was cleared - and the door has to decide before it can reach the network. */
+    static final String KEY_ACCOUNT = "pin_on_account";
+
+    static boolean accountHasPin(Context c) {
+        try {
+            return "1".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /* false only when the server has said, definitely, that there is no PIN on the account */
+    static boolean accountKnownNoPin(Context c) {
+        try {
+            return "0".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void setAccountHasPin(Context c, boolean on) {
+        try {
+            prefs(c).edit().putString(KEY_ACCOUNT, on ? "1" : "0").apply();
+        } catch (Throwable t) {}
+    }
+
+    /**
+     * OURS: the one question every surface asks - "does this phone ask for a PIN?" - so the door, the
+     * recovery sheet and the sign-in cannot drift apart again.
+     *
+     * The account is the truth. The server saying the account has no PIN answers it outright,
+     * whatever this phone still holds: a record left behind by a cleared PIN is exactly the state
+     * that trapped people behind a lock nothing could verify. Otherwise the phone's own record
+     * decides, and an account that HAS a PIN is asked for it even before this phone has a record of
+     * it, because the server can verify what the phone cannot.
+     */
+    static boolean asksForPin(Context c, boolean serverSaysHasPin) {
+        if (accountKnownNoPin(c)) return false;
+        return has(c) || serverSaysHasPin;
+    }
+
     static boolean has(Context c) {
         try {
             String raw = prefs(c).getString(KEY, null);

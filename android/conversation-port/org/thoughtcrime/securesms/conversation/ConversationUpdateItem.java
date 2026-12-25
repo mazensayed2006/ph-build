@@ -747,15 +747,11 @@ public final class ConversationUpdateItem extends FrameLayout
         }
       });
     } else if (conversationMessage.getMessageRecord().isMessageRequestAccepted()) {
-      actionButton.setText(R.string.ConversationUpdateItem_block_report);
-      actionButton.setVisibility(VISIBLE);
-      actionButton.setOnClickListener(v -> {
-        if (batchSelected.isEmpty() && eventListener != null) {
-          eventListener.onMessageRequestAcceptOptionsClicked();
-        } else {
-          passthroughClickListener.onClick(v);
-        }
-      });
+      /* OURS: no "Block or Report..." here. That row is Signal's message-request bookkeeping, and
+         this app has no message requests to accept, block or report - the row is the only thing
+         that survived, and its button was floating over the conversation as loose text. Nothing to
+         offer, so nothing is shown. */
+      actionButton.setVisibility(GONE);
     } else if (conversationMessage.getMessageRecord().isUnsupported()) {
       actionButton.setText(R.string.ConversationFragment__update_build);
       actionButton.setVisibility(VISIBLE);
