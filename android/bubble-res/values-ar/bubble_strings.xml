@@ -1,0 +1,1761 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Their Arabic strings, same names as the defaults. -->
+<resources>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__add_a_profile_photo">إضافة صورة للملف الشخصي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__add_photo">إضافة صورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__choose_a_look_and_color">اختر المظهر واللون أو خصِّص اختصاراتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AddAProfilePhotoMegaphone__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_Signal_needs_permission_to_show_your_photos_and_videos">يحتاج التطبيق إلى إذن لإظهار الصور ومقاطع الفيديو الخاصة بك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_allow_access">منح الصلاحية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_contact">جهة الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_file">ملف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_gallery">المعرض</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_go_to_settings">انتقِل إلى الإعدادات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_location">الموقع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_manage">إدارة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_no_photos_found">لم يتم العثور على صور. اختر صورًا ومقاطع فيديو لتظهر هنا أو قُم بتغيير الأذونات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_payment">عملية الدفع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_poll">استطلاع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentKeyboard_select_more_photos">اختر المزيد من الصور</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager__cancel">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager__not_activated_payments">لم يُفعِّل %1$s عمليات الدفع </string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager__request_to_activate_payments">هل تُريد أن ترسل لهم طلبًا لتفعيل عمليات الدفع؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager__send_request">إرسال طلب</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_cant_open_media_selection">تعذَّر العثور على تطبيق لتحديد الوسائط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_allow_storage">اسمح بالوصول إلى ملفات التخزين</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_needs_storage_access">يحتاج التطبيق إلى الوصول إلى الصور ومقاطع الفيديو الخاصة بك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_requires_contacts_permission_in_order_to_attach_contact_information">يحتاج التطبيق إلى إذن الوصول لجهات الاتصال من أجل إرفاق بيانات جهة الاتصال، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"جهات الاتصال\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_requires_location_information_in_order_to_attach_a_location">يحتاج التطبيق إلى إذن الوصول إلى الموقع من أجل إرفاق الموقع، ولكن تمَّ رفضه بشكلٍ دائم. يُرجى زيارة قائمة إعدادات التطبيق ثمّ اختيار \"الأذونات\" وتفعيل \"الموقع\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_requires_the_external_storage_permission_in_order_to_attach_photos_videos_or_audio">يحتاج التطبيق إلى إذن الوصول إلى التخزين من أجل إرفاق الصور ومقاطع الفيديو والملفّات الصوتيّة، ولكن الإذن تمَّ رفضه بشكل دائم. يُرجى زيارة قائمة إعدادات التطبيق، واختيار \"الأذونات\"، ومن ثمّ تفعيل \"سعة التخزين\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentManager_signal_to_show_photos">لإظهار الصور ومقاطع الفيديو:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentUploadJob_compressing_video_start">يجري ضغط الفيديو…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AttachmentUploadJob_uploading_media">يجري تحميل الوسائط…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="AudioView_duration" translatable="false">%1$d:%2$02d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackgroundMessageRetriever_checking_for_messages">يجري البحث عن الرسائل…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupAlertBottomSheet__learn_more">اعرف المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMediaUpsell__body">تتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من التطبيق الحفاظ على جميع وسائطك، بسعة تصل إلى 100 جيجابايت.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMediaUpsell__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMediaUpsell__title">إجراء نسخ احتياطي لجميع ملفات الوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMediaUpsell__upgrade">ترقية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMessagesUpsell__body">فعِّل النسخ الاحتياطية الآمنة في التطبيق للحفاظ على رسائلك ووسائطك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMessagesUpsell__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMessagesUpsell__title">ضمان عدم فقدان أي رسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupMessagesUpsell__turn_on">تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupProgressService_title">جارٍ استعادة النسخة الاحتياطية…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupProgressService_title_downloading">جارٍ تنزيل البيانات الاحتياطية…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__allow">السماح</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__allow_the_alarms_permission_to_improve_automatic_daily_backups">السماح بإذن \"التنبيهات\" لتحسين عمليات النسخ الاحتياطي اليومية التلقائية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__improve_backup_reliability">تحسين برمجة النسخ الاحتياطية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupSchedulePermissionMegaphone__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStatus__restoring_media">جارٍ استعادة الوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStatus__status_size_of_size">%1$s من %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStorageUpsell__body">تتيح خطط النسخ الاحتياطية الآمنة المدفوعة توفير مساحة تخزين على الجهاز من خلال نقل الوسائط إلى النسخ الاحتياطي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStorageUpsell__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStorageUpsell__title">وفِّر مساحة باستخدام النسخ الاحتياطية المدفوعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStorageUpsell__turn_on">تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupStorageUpsell__upgrade">ترقية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__body">تُتيح اشتراكات النسخ الاحتياطي الآمن المدفوعة من التطبيق حفظ جميع الوسائط المُرسَلة والمُستقبَلة، بسعة تصل إلى 100 جيجابايت. لا تخسر أي صورة أو فيديو عند حصولك على هاتف جديد أو عند إعادة تثبيت التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__full_text_media_backup">نسخ احتياطي كامل للرسائل النصية والوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__no_thanks">لا، شكرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__price_per_month">%1$s/شهريًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__save_on_device_storage">توفير مساحة التخزين على الجهاز</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__storage_100gb">100 جيجابايت تخزين</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__subscribe_for">اشترِك مقابل %1$s/شهريًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__text_and_all_media">الرسائل النصية + كل وسائطك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__thanks_for_supporting">شكرًا لدعمك لالتطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUpsellBottomSheet__title">قُم بالترقية لنسخ جميع الوسائط احتياطيًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUtil_never">أبدًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BackupUtil_unknown">غير معروف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BadDecryptLearnMoreDialog_couldnt_be_delivered_group">لم يتم توصيل  رسالة أو مُلصَق أو تفاعُل أو إيصال تأكيد القراءة إليك من %1$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BadDecryptLearnMoreDialog_couldnt_be_delivered_individual">لم يتمكَّن %1$s من توصيل رسالة نصية أو مُلصَق أو تفاعُل أو إيصال تأكيد القراءة إليك. يُحتمَل أنه أُرسلَها إليك مباشرةً أو أنهُ أرسلها في مجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_block">حظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_block_and_leave">حظر ومغادرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_block_and_leave_s">هل ترغبُ بحظر مجموعة %1$s وتركها؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_block_getting_signal_updates_and_news">حظر الحصول على آخر الأخبار والتحديثات من التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_block_s">هل ترغبُ بحظر %1$s؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_blocked_people_wont_be_able_to_call_you_or_send_you_messages">لن يتمكن الأشخاص المحظورون من الاتصال بك ولا إرسال الرسائل إليك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_blocked_people_wont_be_able_to_send_you_messages">لن يتمكن الأشخاص المحظورون من إرسال الرسائل لك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_group_members_will_be_able_to_add_you">سيتمكن أعضاء المجموعة من إضافتك في هذه المجموعة مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_group_members_wont_be_able_to_add_you">لن يتمكن أعضاء المجموعة من إضافتك إلى هذه المجموعة مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam">الإبلاغ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_and_block">الإبلاغ والحظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_description">سَيتم إشعار التطبيق أن هذا الشخص قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لالتطبيق رؤية محتوى أي دردشات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_group_named_adder">سيتم إشعار التطبيق بأن %1$s، الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يمكن لالتطبيق رؤية محتوى أي دردشات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_group_unknown_adder">سَيتم إشعار التطبيق بأن الشخص الذي دعاك للانضمام إلى هذه المجموعة، قد يكون أرسل رسائل غير مرغوب فيها. لا يُمكن لِالتطبيق رؤية محتوى أي دردشات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_report_spam_title">هل ترغبُ بالإبلاغ؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_resume_getting_signal_updates_and_news">استئناف الحصول على آخر الأخبار والتحديثات من التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_unblock_s">هل ترغبُ برفع الحظر عن %1$s؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_be_able_to_call_and_message_each_other">ستصبحان قادرين على مراسلة ومكالمة بعضكما، وسيتم مشاركة اسمك وصورتك الشخصية مع الطرف اﻵخر.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_be_able_to_message_each_other">سَتتمكنان من تبادل الرسائل فيما بينكما.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BlockUnblockDialog_you_will_no_longer_receive_messages_or_updates">لن تستلم بعد الآن رسائل أو تحديثات من هذه المجموعة، ولن يتمكن الأعضاء من إضافتك مرة أخرى إلى هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BubbleOptOutTooltip__description">تُعد فقاعات المحادثات ميزة في أندرويد يمكنك تشغيلها أو إيقافها لدردشات التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BubbleOptOutTooltip__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="BubbleOptOutTooltip__turn_off">إيقاف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallLogFragment__cant_start_call_no_longer_a_member">لم تعُد عضوًا في هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_group_call">مكالمة جماعية واردة على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_video_call">مكالمة فيديو واردة عبر التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__incoming_signal_voice_call">مكالمة صوتية واردة على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_group_call">مكالمة جماعية جارية على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_video_call">مكالمة فيديو جارية عبر التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__ongoing_signal_voice_call">مكالمة صوتية جارية على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__open_signal">افتح تطبيق التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder__the_other_person_cant_hear_you_until_you_open_signal">لن يتمكن الطرف الآخر من سماعك حتى تفتح التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallNotificationBuilder_connecting">جار الرّبط…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallParticipant__s_on_another_device">%1$s (على جهاز آخر)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallParticipant__you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallParticipant__you_on_another_device">أنت (على جهاز آخر)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CallScreenTopBar__go_back">عودة للوراء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_no_thanks">لا شكرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_turn_off">إيقاف التشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_turn_off_censorship_circumvention">هل تريد إيقاف تجاوز الرقابة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CensorshipCircumventionMegaphone_you_can_now_connect_to_the_signal_service">يمكنك الآن ربط الاتصال بخدمة التطبيق مباشرة لتجربة استخدام أفضل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ChatStickerConfirmation__reply_to_s">الرد على %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ChatStickerConfirmation__reply_to_yourself">الرد على نفسك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ChooseNewAdminActivity_you_left">غادرتَ \"%1$s\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions__dont_transfer">عدم نقل سِجل الرسائل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions__transfer_dialog_message">لنقل هذا الحساب إلى جهاز جديد، انقر على \"متابعة\" وامسح كود الـ QR مرّة أخرى باستخدام كاميرا التطبيق. تأكَّد من مسح كود الـ QR الصادر مباشرة من التطبيق فقط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions__transfer_dialog_title">هل ترغبُ بنقل الحساب إلى الجهاز الجديد؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions__you_are_already_in_a_call">أنت بالأصل تجري مكالمة الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_a_cellular_call_is_already_in_progress">هناك مكالمة هاتفية جارية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_call">اتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_cancel">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_cant_join_call">تعذَّر الانضمام إلى المكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_carrier_charges_may_apply">قد تُطبَّق عليك رسوم شركة الاتصال. الرقم الذي تتصل به غير مُسجَّل في التطبيق. سيتم إجراء هذه المكالمة من خلال مُشغِّل شبكة الجوال، وليس عبر الانترنت.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_insecure_call">مكالمة غير آمنة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_invalid_link">رابط غير صالح</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_no_browser_found">لم يتم العثور على متصفح للإنترنت.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_send_email">إرسال رسالة إلكترونية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_start_voice_call">هل ترغبُ بالبدء بمكالمةٍ صوتية؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_this_call_link_is_no_longer_valid">لم يعد رابط هذه المكالمة صالحًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CommunicationActions_this_is_not_a_valid_call_link">رابط المكالمة هذا غير صالح. تأكَّد من سلامة وصحة الرابط بأكمله قبل مُحاولة الانضمام.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_body">إعادة تشغيل جهازك قد تُساعد على حل مشكلة عدم استلام الرسائل. إذا استمرت المشكلة، تواصَل مع قسم الدعم في التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_dismiss_button">تم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConnectivityWarningBottomSheet_title">قد تكون غير قادر على استلام الرسائل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ContactSelectionListFragment_error_retrieving_contacts_check_your_network_connection">خطأ في استرجاع جهات الاتصال. يُرجى التحقُّق مِن اتصالك بالشبكة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ContactsDatabase_message_s">رسالة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ContactsDatabase_signal_call_s">إجراء مكالمة صوتية عبر التطبيق %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ContactsDatabase_signal_video_call_s">إجراء مكالمة فيديو عبر التطبيق %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity__to_call_signal_needs_access_to_your_microphone">لبدء مكالمة، اسمح لالتطبيق بالوصول إلى الميكروفون.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity__to_start_call">لبدء مكالمة:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_added_to_home_screen">تمت الإضافة للشاشة الرئيسية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_allow_access_microphone">اسمح بالوصول إلى الميكروفون</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_calls_not_supported">المكالمات غير مدعمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_cancel">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_cant_start_group_call">تعذر بدء المكالمة الجماعية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_delete">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_delete_and_leave">حذف ثم المغادرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_delete_and_leave_group">هل ترغبُ بالحذف ثم مغادرة المجموعة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_delete_conversation">هل ترغبُ بحذف الدردشة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_error_sending_media">خطأُ في إرسال الوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_full">مُمتلِئة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_invalid_recipient">جهة اتصال غير صحيحة!</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_join">انضم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_message_is_empty_exclamation">الرسالة فارغة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_no_results">لا يوجد نتائج</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_only_admins_of_this_group_can_start_a_call">يمكنك للمُشرِفين على المجموعة فقط بدء المكالمات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_search_position">%1$d من %2$d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_send_message_content_description">إرسال الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_call">يَحتاج التطبيق إلى الوصول للميكروفون لبدء المكالمة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_signal_needs_microphone_access_voice_message">يحتاج التطبيق إلى الوصول للميكروفون لتسجيل رسالة صوتية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_signal_requires_the_microphone_permission_in_order_to_send_audio_messages">يحتاج التطبيق إلى إذن الوصول إلى الميكروفون لإرسال الرسائل الصوتية، ولكن تمَّ إيقاف الإذن على نحو دائم. يُرجى الاطِّلاع على إعدادات التطبيق ثم اختيار \"الأذونات\" وتفعيل \"الميكروفون\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_signal_to_send_audio_messages">لإرسال رسائل صوتية:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_there_is_no_app_available_to_handle_this_link_on_your_device">لا يوجد تطبيق للتعامل مع هذا الرابط على جهازك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_this_conversation_will_be_deleted_from_all_of_your_devices">ستُحذَف هذه الدردشة من جميع أجهزتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_this_device_does_not_appear_to_support_dial_actions">هذا الجهاز لا يدعم خاصية الاتصال.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_to_send_voice_messages_allow_signal_access_to_your_microphone">لإرسال رسائل صوتية، اسمح لالتطبيق بالوصول إلى الميكروفون.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationActivity_you_will_leave_this_group_and_it_will_be_deleted_from_all_of_your_devices">سَتغادر هذه المجموعة، ثم ستُحذَف من كل أجهزتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__block_request">هل ترغبُ بحظر الطلب؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__block_request_button">حظر الطلب</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__blocked">الجهات المحظورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__cancel">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__content_description_back_button">رجوع إلى الوراء.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__content_description_launch_signal_button">افتح تطبيق التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__deleted_for_me">تمَّ الحذف لدي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__keep_pinned">الاحتفاظ بالتثبيت لمدة…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__no_longer_verified">لم يعد هناك علامة تحقُّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__press_and_hold_a_sticker_to_add_to_favorites">اضغط مطولًا على ملصق لإضافته إلى مفضلاتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__replace">استبدال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__replace_body">ستحل الرسالة المُثبَّتة مكان الرسالة الأقدم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__replace_title">هل تريد استبدال التثبيت الأقدم؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment__s_will_not_be_able_to_join_or_request_to_join_this_group_via_the_group_link">لن يتمكن المُستخدِم %1$s من الانضمام إلى هذه المجموعة أو حتى إرسال طلب للانضمام إليها من خلال رابط المجموعة. لكن يمكن إضافته يدويًا للمجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_failed_title">تعذّر تنزيل الوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_not_found">لم تعد هذه الوسائط متوفرة على هاتفك ويتعذَّر تنزيلها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_attachment_backfill_timeout">تأكد من الاتصال بالإنترنت على هذا الجهاز وهاتفك. افتح التطبيق على هاتفك، ثم حاوِل التنزيل من جديد.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_block">حظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_cannot_record_voice_message_during_call">لا يُمكن تسجيل رسالة صوتية خلال المكالمة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_contact_us">تواصَل معنا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_delete">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_delete_for_everyone">احذف للجميع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_delete_for_everyone_title">الحذف للجميع؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_delete_for_me">احذف من عندي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_deleting">جارٍ الحذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_deleting_messages">يجري حذف الرسائل…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_failed_to_open_message">فشل في فتح الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_group_names">أسماء المجموعات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_photo_failed">تعذَّر تنزيل الصورة. حاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_profile_names">أسماء ملفات الإشعارات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_quoted_message_and_group_not_found">لم يُعثر على الرسالة الأصلية والمجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_quoted_message_no_longer_available">الرسالة الأصلية لم تعد متوفرة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_quoted_message_not_found">لم يتم العثور على الرسالة الأصلية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_reply_directly_not_supported">يستخدم هذا الشخص إصدارًا من التطبيق لا يدعم الردود المباشرة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_report_spam">الإبلاغ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_reported_as_spam">تمَّ الإبلاغ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_reported_as_spam_and_blocked">تمَّ الإبلاغ والحظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_reported_spam">تمَّ الإبلاغ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_reported_spam_message">تمَّ إشعار التطبيق بأن جهة الاتصال هذه قد تكون تقوم بإرسال رسائل غير مرغوب فيها. لا يُمكن لالتطبيق رؤية محتوى أي دردشات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_this_message_will_be_deleted_for_everyone_in_the_conversation">ستُحذَف هذه الرسالة لأي شخص في الدردشة. سَيتمكنون من رؤية أنك قُمتَ بحذف رسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_verify">التحقُّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_view_once_media_is_deleted_after_sending">تُحذف \"وسائط العرض لِمرّة واحدة\" بعد الإرسال.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_you_accepted_a_message_request_from_s">قبلتَ طلب مراسلة من %1$s. إذا حدث هذا عن طريق الخطأ، يمكنك اختيار أحد الإجراءات التالية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_you_already_viewed_this_message">سبَق لك رؤية هذه الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_you_can_swipe_to_the_left_reply">يمكنك السحب إلى اليمين فوق أي رسالة للرد بسرعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_you_can_swipe_to_the_right_reply">يمكنك السحب إلى اليسار فوق أي رسالة للرد بسرعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_your_safety_number_with_s_changed">تغيَّر رقم الأمان الخاص بك المُقترِن بالمُستخدِم %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationFragment_your_safety_number_with_s_changed_likey_because_they_reinstalled_signal">تغيَّر رقم الأمان الخاص بك المُقترِن بالمُستخدِم %1$s. يُحتَمل أن يكون هذا الشخص قد أعاد تثبيت التطبيق أو أنه غيَّر جهازه. يُرجى النقر على زر \"التحقُّق\" لتأكيد رقم اﻷمان الجديد. هذا اﻹجراء اختياري.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__join_call">الانضمام للمكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__reacted_to_a_story">تفاعَلَ مع قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__reacted_to_your_story">تفاعَلَ مع قصتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__view_pack">عرض الحزمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem__you_reacted_to_s_story">تفاعلتَ مع قصة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_admin_s_deleted_this_message">حذفَ المُشرِف %1$s هذه الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_image_s_will_need_to_send_it_again">تعذَّر تنزيل الصورة. سيحتاج %1$s إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_image_you_will_need_to_send_it_again">تعذَّر تنزيل الصورة. سَتحتاج إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_message_s_will_need_to_send_it_again">تعذَّر تنزيل الرسالة. سيحتاج %1$s إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_message_you_will_need_to_send_it_again">تعذَّر تنزيل الرسالة. سَتحتاج إلى إرسالها مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_video_s_will_need_to_send_it_again">تعذَّر تحميل الفيديو. سَيحتاج %1$s إلى إرساله مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_cant_download_video_you_will_need_to_send_it_again">تعذّر تحميل الفيديو. سَتحتاج إلى إرساله مرة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_copied_text">تم نسخ %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_download_more">  تنزيل المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_absolute_timestamp_footer">مُعدَّلة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_now_timestamp_footer">تمَّ التعديل الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_edited_relative_timestamp_footer">مُعدَّلة %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_delete_failed">تعذَّرت عملية الحذف، انقر للتفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_network_not_delivered">فشل الإرسال.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_not_sent_tap_for_details">لم يتم الإرسال. انقر للمزيد من التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_partially_not_deleted">حذف جزئي، انقر لعرض التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_error_partially_not_delivered">تمَّ الإرسال جزئيًا. انقر للمزيد من التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_from_s">من %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_pending">  مُعلَّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_read_more">  قراءة المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_s_deleted_this_message">حذفَ %1$s هذه الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_send_paused">الإرسال متوقف مؤقتًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_this_message_was_deleted">حُذِفَت هذه الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_to_s">إلى %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_unable_to_open_media">لم يتم العثور على تطبيق قادر على فتح الملف.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationItem_you_deleted_this_message">حذفتَ هذه الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationListTabs__calls">المكالمات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationListTabs__chats">الدردشات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationListTabs__stories">القِصَص</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationTitleView_verified">مُتحقَّق منه</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ConversationTitleView_you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CreateGroupActivity__accessibility_next">التالي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CreateGroupActivity__select_members">حدِّد الأعضاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="CreateGroupActivity__skip">تخطّي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_just_now">الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_minutes_ago">%1$d دقيقة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_schedule_at">%1$s عند الساعة %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_today">اليوم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_tomorrow">غدًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_tonight">الليلة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DateUtils_yesterday">الأمس</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DebugLogsPromptDialogFragment__signal_android_support_request">إرسال سجل الأخطاء على التطبيق أندرويد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DefaultBanner__cancel">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceListItem_today">اليوم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceProvisioningActivity_continue">متابعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__continue">متابعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__disable_battery_optimizations">يُمكنك إيقاف تحسينات استخدام البطارية لالتطبيق لضمان عدم تأخر وصول إشعارات الرسائل. انقر \"متابعة\" للاطِّلاع على الإرشادات الخاصة بالجهاز.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__no_thanks">لا، شكرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DeviceSpecificNotificationBottomSheet__notifications_may_be_delayed">قد تتأخر الإشعارات في الوصول بسبب بعض التحسينات في استخدام البطارية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DocumentView_document_file">ملف المستند</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DocumentView_unnamed_file">ملف بدون اسم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__double_tap_edit_title">انقر مرّتين للتعديل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__got_it">تم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="DoubleTapEditEducationSheet__quickly_tap_twice">انقر مرّتين بسرعة على رسائلك لتعديلها. يُمكنك تعديل رسائلك لمدة تصل إلى 24 ساعة بعد إرسالها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EditMessageHistoryDialog_title">سِجل التعديلات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__call_notifications_enabled">تمَّ تفعيل إشعارات المكالمات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__enable_background_activity">تفعيل نشاط الخلفية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__enable_call_notifications">تفعيل إشعارات المكالمات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__settings">الإعدادات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_enable_background_activity_in_battery_settings">لتلقي إشعارات المكالمات، يُرجى لمس \"الإعدادات\" ثم تفعيل أنشطة الخلفية في إعدادات \"البطارية\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_notifications">لتلقي إشعارات المكالمات، يُرجى النقر على \"الإعدادات\" ثم تفعيل الإشعارات وبعدها التأكُّد من أن الأصوات والنوافذ المنبثقة مُفعَّلة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="EnableCallNotificationSettingsDialog__to_receive_call_notifications_tap_settings_and_turn_on_show_notifications">لتلقي إشعارات المكالمات، يكفي النقر على \"الإعدادات\" ثم تفعيل \"إظهار الإشعارات\".</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredBuildReminder_update_now">حدِّث الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__make_a_monthly_donation">قدِّم تبرُّعًا شهريًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__to_continue">للاستمرار في دعم التكنولوجيا التي تمَّ إنشاؤها من أجلك، يُرجى التفكير في أن تصبح داعمًا شهريًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__your_badge_has_expired">انتهت صلاحية شارتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ExpiredGiftSheetConfiguration__your_badge_has_expired_and_is">انتهت صلاحية شارتك، ولم تعد مرئية للآخرين على حسابك الشخصي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="FcmFetchManager__you_may_have_messages">قد تكون لديك رسائل جديدة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__donation_on_behalf_of_s">التبرُّع نيابةً عن %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__redeem">استخدام</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__redeemed">تمَّ استخدام الهدية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__redeeming">جارٍ استخدام الهدية…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__s_donated_to_signal_on">تبرَّعَ %1$s لالتطبيق نيابة عنك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiftMessageView__view">عرض</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Gifts__expired">انتهت الصلاحية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GiphyActivity_error_while_retrieving_full_resolution_gif">حدث خطأ أثناء عرض صورة متحركة ذات دقة عالية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_step2">2. %1$s اسمح بإشعارات بملء الشاشة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_subtitle">لاستلام كل إشعارات المُكالمات من جهات اتصالك ومجموعاتك:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_bottomsheet_title">تفعيل إشعارات ملء الشاشة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_body">لا تفوِّت مكالمة أبدًا من جهات اتصالك أو مجموعاتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_title">هل ترغبُ بتفعيل إشعارات ملء الشاشة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GrantFullScreenIntentPermission_megaphone_turn_on">تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupCallSafetyNumberChangeNotification__someone_has_joined_this_call_with_a_safety_number_that_has_changed">انضم شخص لهذه المكالمة برقم أمان مختلف.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupDescriptionDialog__group_description">وصف المجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group">فشل تحديث المجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group_due_to_a_network_error_please_retry_later">فشل تحديث المجموعة بسبب خلل في الشبكة. يُرجى المحاولة لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__failed_to_update_the_group_please_retry_later">فشل تحديث المجموعة. يُرجى المحاولة لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__not_announcement_capable">أحد الذين أضفتهم لا يدعم مجموعات الإعلامات ويتعيَّن عليه تحديث التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__not_capable">أحد الذين أضفتهم لا يدعم المجموعات الجديدة ويتعيّن عليه تحديث تطبيق التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__the_group_was_terminated">أُغلِقت المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__you_dont_have_the_rights_to_do_this">ليس لديك الصلاحية للقيام بذلك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupErrors__youre_not_a_member_of_the_group">لست عضوًا في المجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_encountered_a_network_error">حدث خطأ فى الشبكة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_unable_to_enable_group_link_please_try_again_later">تعذَّر تفعيل رابط المجموعة. حاوِل مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_are_not_currently_a_member_of_the_group">لستَ عضوًا في المجموعة حاليًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupInviteLinkEnableAndShareBottomSheetDialogFragment_you_dont_have_the_right_to_enable_group_link">ليس لديك الصلاحية لتفعيل رابط المجموعة. يُرجى الطلب من أحد المُشرِفين القيام بذلك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_admin_approval_needed">لتستطيع الانضمام إلى هذه المجموعة، يجب أن يوافق مُشرِف من هذه المجموعة على طلب انضمامك. عندما ترسل طلب انضمام، سيتم مشاركة اسمك وصورتك مع أعضاء المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_cant_join_group">تعذَّر الانضمام للمجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_direct_join">هل تريد الانضمام إلى هذه المجموعة ومشاركة اسمك وصورتك مع أعضائها؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_encountered_a_network_error">حدث خطأ فى الشبكة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_group_limit_reached">حد المجموعة اكتمل. تعذَّر الانضمام إلى المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_join">انضم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_joining_via_this_link_failed_try_joining_again_later">فشِل الانضمام عبر هذا الرابط. حاوِل الانضمام لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_link_error">خطأ في الرابط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_request_to_join">أرسِل طلب للانضمام</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_has_been_ended">تعذَّر الانضمام إلى هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_link_is_no_longer_valid">لم يعُد رابط المجموعة هذا صالحًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_this_group_link_is_not_active">رابط هذه المجموعة غير مُفعَّل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_unable_to_join_group_please_try_again_later">تعذَّر الانضمام إلى المجموعة.حاوِل مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_you_are_already_a_member">أنت بالفعل عضو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinBottomSheetDialogFragment_you_cant_join_this_group_via_the_group_link_because_an_admin_removed_you">لا يُمكنك الانضمام لهذه المجموعة من خلال رابط المجموعة لأن أحد المُشرفِين قام بإزالتك. تواصَل مع أحد المُشرِفين ليُضيفك إلى المجموعة من جديد.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_group_link_is_not_valid">رابط المجموعة غير صالح</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_message">لا يدعم إصدار التطبيق المُستعمَل رابط المجموعة هذا. لذا، قُم بالتحديث إلى آخر إصدار للانضمام إلى هذه المجموعة عبر رابط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal">تحديث التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupJoinUpdateRequiredBottomSheetDialogFragment_update_signal_to_use_group_links">قُم بتحديث التطبيق لاستخدام روابط المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupManagement_access_level_all_members">جميع الأعضاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupManagement_access_level_no_one">لا أحد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupManagement_access_level_only_admins">للمُشرِفين فقط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupManagement_invite_multiple_users">لا يمكنك إضافة هؤلاء المُستخدِمين تلقائيًا إلى هذه المجموعة . \n \n تمَّت دعوتهم للانضمام، ولن يروا أيّة رسالة من رسائل المجموعة حتى يقبلون الدعوة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupManagement_invite_single_user">لا يُمكن إضافة \"%1$s\" تلقائيًا للمجموعة بواسطتك. \n\n تمَّت دعوته للانضمام، لكنه لن يرى أي رسالة من رسائل المجموعة حتى يقبل الدعوة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupUtil_group_name_is_now">اسم المجموعة الآن هو \'%1$s\'.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupsV1MigrationLearnMore_you_will_need_to_accept_an_invite_to_join_this_group_again">قبول دعوة الانضمام إلى هذه المجموعة مرة أخرى ضروري، ولن تصلك أي رسائل من المجموعة إلى حين موافقتك على الانضمام إليها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="GroupsV1MigrationSuggestionsReminder_no_thanks">لا، شكرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="HelpFragment__could_not_upload_logs">لا يمكن تحميل السجلات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="HelpFragment__debug_log" translatable="false">Debug Log:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="HelpFragment__support_info">معلومات الدعم</string>
+    <!-- feature/app-settings/src/main/res/values-ar/strings.xml -->
+    <string name="HelpSettingsFragment__debug_log">سجل الأخطاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_many">تغيَّرت أرقام الأمان مع كل من %1$s و %2$s و %3$s الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_one">تغيَّر رقم اﻷمان بينك وبين %1$s الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_untrusted_dialog_two">تغيَّرت أرقام الأمان الآن مع كل من %1$s و%2$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_many">لم يعد التحقُّق من أرقام الأمان مع كل من %1$s، %2$s، و%3$s سارٍ بعد الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_one">رقم اﻷمان مع %1$s قد تغيَّر ولم يعد التحقُّق السابق منه سارٍ.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_banner_two">لم يعد التحقُّق من أرقام الأمان مع كل من %1$s و%2$s سارٍ بعد الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_many">لتحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s، %2$s، و%3$s لم يعُد ساريًا، وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_one">تغيَّر رقم اﻷمان مع %1$s والتحقُّق السابق غير سارٍ. قد يعني هذا إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيام %1$s بإعادة تثبيت التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="IdentityUtil_unverified_dialog_two">التحقُّق من رقم اﻷمان الخاص بك مع كل من %1$s و%2$s لم يعُد ساريًا. وهذا يعني إما محاولة شخص ما مقاطعة المحادثة أو ببساطة قيامه بإعادة تثبيت التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InactivePrimary__body">لإبقاء حسابك نشِطًا، افتح التطبيق على جهازك الأساسي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InactivePrimary__got_it">تم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InactivePrimary__learn_more">اعرف المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InactivePrimary__title">افتح تطبيق التطبيق على هاتفك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InputPanel__discard">تجاهل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InputPanel__discard_draft">هل ترغبُ بتجاهل المسودّة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InputPanel__this_action_cant_be_undone">لا يُمكن التراجُع عن هذا الإجراء.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="InputPanel_tap_and_hold_to_record_a_voice_message_release_to_send">انقر مُطوَّلًا لتسجيل رسالة صوتية، ارفع إصبعك للإرسال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsMegaphone__create_a_pin">إنشاء رقم تعريف شخصي (PIN)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsMegaphone__create_pin">إنشاء رقم التعريف الشخصي (PIN)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsMegaphone__pins_keep_information_thats_stored_with_signal_encrytped">أرقام التعريف الشخصية (PINs) تجعل المعلومات المُخزَّنة في التطبيق مُشفَّرة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsReminderDialog__forgot_pin">هل نسيت رقم التعريف الشخصي (PIN)؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsReminderDialog__incorrect_pin_try_again">رقم التعريف الشخصي (PIN) غير صحيح. حاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KbsReminderDialog__to_help_you_memorize_your_pin">لمساعدتك على تذكر رقم التعريف الشخصي (PIN)، سنطلب منك إعادة إدخاله من حين لآخر. مع مرور الوقت سنطلبه منك مرّات أقل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KeyCachingService_lock">اقفِل التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KeyCachingService_passphrase_cached">التطبيق غير مُقفَل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="KeyCachingService_signal_passphrase_cached">انقرللفتح.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_before_you_leave_you_must_choose_at_least_one_new_admin_for_this_group">قبل أن تغادر، يجب عليك أن تختار مُشرِفًا واحدًا لهذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_choose_admin">اختر المُشرِف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_choose_new_admin">اختَر مُشرِفًا جديدًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_leave">مغادرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_leave_group">هل ترغبُ بمغادرة المجموعة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LeaveGroupDialog_you_will_no_longer_be_able_to_send_or_receive_messages_in_this_group">لن تتمكن بعد الآن من إرسال أو استلام رسائل من هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewRepository_sticker_pack">مجموعة المُلصَقات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewRepository_sticker_pack_by_s">حزمة المُلصَقات من طرف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewView__use_this_link_to_join_a_signal_call">استخدِم هذا الرابط للانضمام إلى مكالمة التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewView_domain_date">%1$s . %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewView_no_link_preview_available">معاينة الرابط غير متاحة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkPreviewView_this_group_link_is_not_active">رابط هذه المجموعة غير مُفعَّل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_dont_remind_button_label">لا تُذكّرني</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_got_it_button_label">تم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LinkedDeviceInactiveMegaphone_title">جهاز مُرتبِط غير نشِط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_backup_failed">فشل النسخ الاحتياطي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_tap_to_manage_backups">انقر لإدارة النسخ الاحتياطية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_there_is_not_enough_space">لم يبق مكان كافٍ لحفظ نسختك الاحتياطية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_contains_a_very_large_file">تحتوي نسختك الاحتياطية على ملف كبير جدًا لا يُمكن نسخه احتياطيًا. يُرجى حذفه وإنشاء نسخة احتياطية جديدة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_could_not_be_verified">تعذَّر إنشاء نسختك الاحتياطية الأخيرة والتحقُّق منها. يُرجى إنشاء واحدة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_directory_has_been_deleted_or_moved">حُذِفَ أو نُقِل مجلد النسخ الاحتياطية لديك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJobApi29_your_backup_file_is_too_large">لا يمكن حفظ ملف النسخة الاحتياطية في وحدة التخزين هذه لأنه كبير جدًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJob_creating_signal_backup">‫جارٍ إنشاء نسخة احتياطية على التطبيق…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LocalBackupJob_verifying_signal_backup">‫جارٍ التحقُّق من النسخة الاحتياطية على التطبيق…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LoggedOutNotification_you_have_been_logged_out">تمَّ تسجيل خروجك من تطبيق التطبيق على هذا الجهاز.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LongMessageActivity_message_from_s">رسالة من %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LongMessageActivity_unable_to_find_message">تعذَّر العثور على الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="LongMessageActivity_your_message">رسالتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ManageGroupActivity_more">المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MediaReviewFragment__add_to_story">إضافة إلى القصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MediaReviewFragment__add_to_the_group_story">إضافة إلى القِصة المُخصَّصة للمجموعات \"%1$s\"</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MediaReviewFragment__send_to">إرسال إلى</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Megaphones_verify_pin">التحقُّق من رقم التعريف الشخصي (PIN)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Megaphones_verify_your_signal_pin">التحقُّق من ‫رقم التعريف الشخصي (PIN) على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Megaphones_well_occasionally_ask_you_to_verify_your_pin">قد نسألك أحيانًا للتحقُّق من رقم التعريف الشخصي (PIN) ليصبح بإمكانك تذكُّره.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MemberLabelsEducation__body">حدِّد دور عضو لتصف نفسك أو دورك في هذه المجموعة. أدوار العضو مرئية فقط داخل هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MemberLabelsEducation__edit_label">تعديل دورك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MemberLabelsEducation__set_label">حدِّد دور العضو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MemberLabelsEducation__title">دور العضو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageBackupsFlowFragment__a_backup_deletion_is_in_progress">حذف النسخة الاحتياطية قيد التنفيذ.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageBackupsKeyVerifyScreen__backup_key">مفتاح الاستعادة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageBackupsKeyVerifyScreen__incorrect_backup_key">مفتاح الاستعادة خاطئ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_contact_message">%1$s %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_error_delivering_message">خطأ في إرسال الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_failed_to_deliver_message">فشل في إرسال الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_group_story_title">منك إلى %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_message_delivery_failed">فشل في إرسال الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_message_delivery_paused">إرسال الرسالة توقَّفَ مؤقَّتًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_s_in_s">%1$s في %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_story_delivery_failed">تعذَّر إرسال القصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_unknown_contact_message">جهة اتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageNotifier_verify_to_continue_messaging_on_signal">قُم بالتحقُّق لمواصلة المراسلة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageQuotesBottomSheet_replies">الإجابات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRecord_s_updated_group">%1$s قام بتحديث المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_many_groups">عضو في %1$s و%2$s و%3$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_one_group">عضو في %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRequestProfileView_member_of_two_groups">عضو في %1$s و%2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRetrievalService_background_connection_enabled">تمكين الاتصالات الخلفية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MessageRetrievalService_signal">التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiShareDialogs__failed_to_send_to_some_users">فشل اﻹرسال إلى بعض المُستخدِمين.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiShareDialogs__you_can_only_share_with_up_to">يُمكنك فقط مشاركة ما لا يزيد عن %1$d دردشة (دردشات).</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__faster_forwards">إعادة توجيه أسرع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__forward_to">إعادة التوجيه إلى</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__forwarded_messages_are_now">تمَّ اﻵن إرسال الرسائل الموجَّهة فورًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__only_admins_can_send_messages_to_this_group">يُمكن فقط للمُشرِفين إرسال الرسائل في هذه المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__share_with">مشاركة مع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__videos_sent_to_stories_cant">لا يمكن أن تتعدى مقاطع الفيديو المرسَلة إلى القِصص 30 ثانية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__videos_will_be_trimmed">سَيتم تجزئة الفيديوهات إلى مقاطع من 30 ثانية وإرسالها كعدة قِصص.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MultiselectForwardFragment__you_cant_select_more_chats">لا يمكنك تحديد أكثر من 5 دردشات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MuteDialog__mute_until">إلى غاية…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="MuteDialog_mute_notifications">كتم الإشعارات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__accessibility_open_top_bar_menu">فتح القائمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__cant_delete_s">يتعذَّر الحذف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__hide">إخفاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__hide_s">هل ترغبُ بإخفاء %1$s؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__new_message">رسالة جديدة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__remove">إزالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__remove_from_system_contacts_first">هذا الشخص محفوظ في جهات اتصالك. أزِله من جهات الاتصال على هاتفك أولًا، ثم حاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__remove_s">هل ترغب بإزالة %1$s؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_blocked">تمَّ حظر %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_hidden">تمَّ إخفاء %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__s_has_been_removed">تمَّ حذف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__s_was_deleted">تمَّ حذف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__this_person_wont_appear">لن يظهر هذا الشخص في قائمة جهات اتصالك وفي البحث. إذا راسلك في المستقبل، فستتلقى طلب تراسل. يمكنك إدارة الأشخاص الذين أخفيتهم في الإعدادات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewConversationActivity__you_wont_see_this_person">لن يظهر لك هذا الشخص عند البحث. سَتتلقّى طلب رسالة إذا راسلوك في المستقبل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__a_new_device_was_linked">تمَّ ربط جهاز جديد بِحسابك %1$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__ok">حسنًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewLinkedDeviceMegaphone__view_device">إظهار الجهاز</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewLinkedDeviceNotification__you_linked_new_device">قُمتَ بربط جهاز جديد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__new_ways_to_connect">طرق جديدة للاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__people_can_now_message_you_using_your_optional_username">يُمكن للناس مراسلتك الآن باستخدام اسم المُستخدِم الاختياري الخاص بك حتى لا تضطر إلى إعطاء رقم هاتفك. أسماء المُستخدِمين ليست مرئية على حسابك الشخصي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__phone_number_privacy">خصوصية رقم الهاتف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__qr_codes_and_links">روابط أو كودات الـ QR</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__set_up_your_username">إعداد اسم المُستخدم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__usernames">أسماء المُستخدِمين</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__usernames_have_a_unique_qr_code">أسماء المُستخدِمين لها رابط وكود QR فريدين يُمكنك مُشاركتُهما مع أصدقائك لكي يبدؤوا الدردشة معك بسرعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NewWaysToConnectDialogFragment__your_phone_number_is_no_longer_shared">لا تتم مُشاركة رقم هاتفك بعد الآن مع الدردشات. إذا تمَّ حفظ رقم هاتفك في جهات الاتصال لصديق، فسَيظل مرئيًا بالنسبة له.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__clear_first_name">إزالة الاسم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__clear_last_name">إزالة اسم العائلة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__delete_nickname">هل ترغبُ بالحذف؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__first_name">الاسم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__last_name">اسم العائلة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__nickname">اسم مستعار</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__nicknames_amp_notes">يَتم تخزين الأسماء المُستعارة والملاحظات لدى التطبيق وهي مُشفَّرة من طرف لطرف. تكون الأسماء المُستعارة والملاحظات مرئية لك فقط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__note">مُلاحظة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__save">حفظ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NicknameActivity__this_will_permanently_delete_this_nickname_and_note">سَيحذف هذا أي اسم مستعار وملاحظة وضعتها بشكل دائم.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationBarManager__cancel_call">إلغاء المكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationBarManager__establishing_signal_call">بدء مكالمة التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationBarManager__starting_signal_call_service">جارٍ بدء خدمة مكالمات التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationBarManager__stopping_signal_call_service">يجري توقيف خدمة مكالمات التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_additional_message_notifications">إشعارات رسائل إضافية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_app_updates">تحديثات التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_background_connection">اتصال في الواجهة الخلفية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_backups">النُسخ الاحتياطية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_call_status">حالة المكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_calls">المُكالمات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_channel_messages">الرسائل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_contact_joined_signal">انضمّت جهة الاتصال إلى التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_critical_app_alerts">تنبيهات التطبيق الهامة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_failures">الأخطاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_group_chats">الدردشات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_internal_issues">مشكلات داخلية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_locked_status">حالة القفل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_missing_display_name">غير معروف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_new_linked_device">جهاز مُرتبِط جديد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_other">أخرى</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_unread_reminders">تذكيرات عدم القراءة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannel_voice_notes">الملاحظات الصوتية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationChannels__no_activity_available_to_open_notification_channel_settings">لا وجود لأي نشاط متاح لفتح إعدادات قناة الإشعارات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationProfileSelection__on_until_s">مُشغَّلة حتى %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationProfilesFragment__on">في حالة تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Notification_an_error_occurred_and_your_backup">حدث خطأ منعَ إكمال عملية النسخ الاحتياطي التي بدأتَ بها. انقر للمزيد من التفاصيل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Notification_backup_failed">فشل النسخ الاحتياطي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Notification_backup_storage_full">مساحة تخزين النسخ الاحتياطي ممتلئة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Notification_youve_reached_your_backup_storage_limit">بلغتَ الحد الأقصى لمساحة تخزين النسخ الاحتياطي الخاص بك. حرِّر مساحة في تطبيق عناية بالجهاز لمتابعة نسخ الوسائط احتياطيًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationsMegaphone_never_miss_a_message">عدم تفويت أي رسالة من جهات اتصالك ومجموعاتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationsMegaphone_not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationsMegaphone_turn_on">تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="NotificationsMegaphone_turn_on_notifications">هل ترغبُ بتفعيل الإشعارات؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="OutdatedBuildReminder_your_version_of_signal_will_expire_today">تنتهي اليوم صلاحية إصدار التطبيق. قُم بتثبيت النسخة الأحدث.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PassphrasePromptActivity_enter_passphrase">أدخِل العبارة السرية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PassphrasePromptActivity_invalid_passphrase_exclamation">عبارة سرية غير صحيحة!</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PassphrasePromptActivity_signal_android_lock_screen">التطبيق أندرويد - قفل الشاشة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PassphrasePromptActivity_unlock_signal">فتح قفل التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PaymentMessageView_s_sent_you">أرسلَ لك %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PaymentMessageView_you_sent_s">أرسلتَ %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PaymentTombstoneLearnMoreDialog_message">تفاصيل عملية الدفع هذه غير مُتوفرة لأنه تمت استعادة رسائلك من مصدر لم يحتوي على سِجل الدفع هذا. لا تؤثر عملية الدفع هذه على رصيد محفظتك أو وضع الدفعات السابقة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PaymentTombstoneLearnMoreDialog_title">تفاصيل عملية الدفع غير متوفرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PendingGroupJoinRequestsReminder_view">إظهار</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PendingMembersActivity_invites">الدعوات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PendingMembersActivity_requests">الطلبات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__check_connection">تحقّق من اتصالك بالشبكة ثم حاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__couldnt_pin">تعذَّر تثبيت الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__couldnt_unpin">تعذَّر تثبيت الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__couldnt_unpin_all">تعذَّر إلغاء تثبيت الرسائل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__not_found">تعذَّر العثور على الرسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__unpin">إزالة التثبيت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__unpin_body">سيُلغى تثبيت الرسائل لجميع الأعضاء.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PinnedMessage__unpin_title">هل ترغبُ بإلغاء تثبيت جميع الرسائل؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1p5x">x1.5</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__1x">x1</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__2x">x2</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PlaybackSpeedToggleTextView__p5x">x5.0</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PnpLaunchMegaphone_body">نُقدم لكم خصوصية رقم الهاتف وأسماء المُستخدِمين الاختيارية والروابط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PnpLaunchMegaphone_dismiss">تجاهُل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PnpLaunchMegaphone_learn_more">اعرف المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PnpLaunchMegaphone_title">طرق جديدة للاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__check_connection">تحقّق من اتصالك بالشبكة ثم حاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__couldnt_end_poll">تعذَّر إنهاء الاستطلاع.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__end_poll">إنهاء الاستطلاع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__end_poll_body">لن يستطيع أعضاء هذه الدردشة التصويت في هذا الاستطلاع بعد الآن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__end_poll_title">هل ترغبُ بإنهاء الاستطلاع؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__no_votes">لا أصوات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__poll_details">تفاصيل الاستطلاع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__poll_question">استطلاع: %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__poll_results">نتائج الاستطلاع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__poll_winner">الفائز</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__question">سؤال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__see_all">مشاهدة الكل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__unable_poll">لم يتم العثور على الاستطلاع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Poll__waiting_for_network">جارٍ انتظار الشبكة…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__be_cautious_of_accounts">كُن حذرًا من الحسابات التي تنتحل شخصية الآخرين.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__be_cautious_of_groups">كُن حذرًا من المجموعات التي تنتحل صفات المنظمات والشركات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__dont_share_personal">لا تشارِك معلومات شخصية مع أشخاص لا تعرفهم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__group_names_on_signal">يقوم أفراد المجموعات باختيار %1$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__profile_names_on_signal">يتمُّ اختيار %1$s في التطبيق من طرف مالكي هذه الحسابات.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__signal_cant_verify">لا يمكن لالتطبيق التحقُّق من الأسماء والصور.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProfileNameBottomSheet__signal_will_never_contact">لن يُرسِل لك التطبيق أبدًا رسالة يطلب فيها كود التسجيل أو رقم التعريف الشخصي (PIN) أو مفتاح الاستعادة الخاص بك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PromptBatterySaverBottomSheet__learn_more_url" translatable="false"></string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title">لاحظنا تأخُّر الإشعارات. هل ترغبُ بإرسال سجل الأخطاء؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title_connectivity_warning">قد تكون غير قادر على استلام الرسائل. هل ترغبُ بإرسال سجل الأخطاء؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="PromptLogsSlowNotificationsDialog__title_crash">واجه تطبيق التطبيق مشكلة. هل ترغبُ بإرسال سجل الأخطاء؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ProxyBottomSheetFragment_successfully_connected_to_proxy">تمَّ الاتصال بنجاح بالبروكسي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuickRestoreInfoDialog__okay">حسنًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuickRestoreInfoDialog__scan_qr_code">امسح ضوئيًا كود الـ QR</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuickRestoreInfoDialog__use_this_device_to_scan_qr_code">استخدِم هذا الجهاز لِمسح كود الـ QR المعروض على الجهاز الذي تريد النقل إليه</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView__donation_for_a_friend">التبرُّع نيابةً عن صديق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_audio">صوت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_author_with_suffix" translatable="false">%1$s · %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_gif">صورة متحركة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_no_longer_available">لم تعد متاحة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_original_and_group_missing">تعذر العثور على الرسالة الأصلية والمجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_original_missing">لم يتم العثور على الرسالة الأصلية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_photo">صورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_s_story">%1$s · قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_sticker">مُلصَق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_unknown_group">مجموعة غير معروفة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_video">فيديو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_view_once_media">ملف وسائط للعرض لمرّة واحدة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="QuoteView_your_story">أنت · قصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RatingManager_if_you_enjoy_using_this_app_please_take_a_moment">إذا كنتَ تستمتع باستخدام التطبيق، يُرجى مساعدتنا من خلال تقييمه.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RatingManager_later">لاحقًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RatingManager_no_thanks">لا، شكرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RatingManager_rate_now">قَيِّم الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RatingManager_rate_this_app">تقييم التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReactionsBottomSheetDialogFragment_all">الكل · %1$d</string>
+    <string name="ReactionsBottomSheetDialogFragment_tap_to_remove">اضغط للإزالة</string>
+    <string name="ReactionsRecipientAdapter_you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReactionsConversationView_plus">+%1$d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientLookup_error__s_is_not_a_signal_user">ليس %1$s من مُستخدِمي التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientPreferenceActivity_block">حظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientPreferenceActivity_unblock">رفع الحظر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientSearchBar__search_name_or_number">الاسم، أو اسم المُستخدِم، أو الرقم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_clear_search">إعادة تعيين فلتر البحث</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_switch_to_alphanumeric_keyboard">التبديل إلى لوحة مفاتيح أبجدية ورقمية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RecipientSearchBar_accessibility_switch_to_numeric_keyboard">التبديل إلى لوحة مفاتيح رقمية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Recipient_my_story">قصتي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Recipient_signal_call">مكالمة التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Recipient_you">أنت</string>
+    <!-- feature/registration/src/main/res/values-ar/strings.xml -->
+    <string name="RegistrationActivity_next">التالي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__authentication_required">المُصادقة مطلوبة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__to_view_your_key">لعرض مفتاحك، قُم بتأكيد هويتك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RemoteBackupsSettingsFragment__unlock_to_view_backup_key">افتح القفل لعرض مفتاح الاستعادة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReregisterSignalDialog__cancel_action">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReregisterSignalDialog__message">لم يعد جهازك مُسجلاً. يُرجى إعادة التسجيل للاستمرار في استخدام تطبيق التطبيق على هذا الجهاز.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReregisterSignalDialog__reregister_action">إعادة التسجيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReregisterSignalDialog__title">الجهاز غير مُسجَّل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RevealableMessageView_media">الوسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RevealableMessageView_view_photo">عرض الصورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RevealableMessageView_view_video">عرض الفيديو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="RevealableMessageView_viewed">تمَّت المشاهدة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__failed_to_remove_group_member">فشلت إزالة عضو من المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__no_groups_in_common">لا توجد مجموعات مُشتركة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__no_other_groups_in_common">لا وجود لمجموعات أخرى مشتركة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__remove">إزالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__remove_s_from_group">هل ترغبُ بإزالة %1$s من هذه المجموعة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__review_members">مراجعة الأعضاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ReviewCardDialogFragment__review_request">مراجعة الطلب</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_date_title">حدِّد التاريخ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_in_past_dialog_positive_button">أرسِل فورًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_in_past_dialog_warning">الوقت المُحدَّد هو في الماضي. سيُؤدي هذا إلى إرسال الرسالة فورًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__select_time_title">حدِّد الوقت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduleMessageTimePickerBottomSheet__timezone_disclaimer">جميع الأوقات في (%1$s) %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_delete_dialog_action">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_delete_dialog_message">هل ترغبُ بحذف الرسالة المُجدولة المُحَدَّدة؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_deleting_progress_message">جارٍ حذف الرسالة المُجدولة…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_menu_reschedule">تحديد موعد آخر</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessagesBottomSheet_menu_send_now">أرسِل الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ScheduledMessages_pick_time">اختر التاريخ والوقت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpUsernameBanner__choose_a_username">اختر اسم مُستخدِم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpUsernameBanner__dismiss">تجاهُل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpUsernameBanner__set_up">إعداد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpYourUsername__dismiss">تجاهُل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpYourUsername__introducing_phone_number_privacy">نُقدم لكم خصوصية رقم الهاتف وأسماء المُستخدِمين الاختيارية والروابط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SetUpYourUsername__learn_more">اعرف المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ShareActivity__could_not_get_share_data_from_intent">تعذَّر الحصول على بيانات المشاركة من وسيلة التواصل.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactDetailsScreen__join_me_on_signal">انضم إليّ على التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_add_s_to_s">هل ترغبُ بإضافة %1$s إلى \"%2$s\"؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_add_to_contacts">الإضافة إلى جهات الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_add_to_group">إضافة إلى مجموعة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_invite_to_signal">اُدْعُ إلى التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SharedContactView_message_button">رسالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalBottomActionBar_more">المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__verify">التحقُّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__verify_your_signal_login">قُم بتأكيد التطبيق Login الخاص بك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalLoginReminderMegaphone__well_occasionally_ask_you_to_verify">سنطلب منك أحيانًا التحقُّق من معلومات تسجيل الدخول الخاصة بك للتأكُّد من أنك لا تزال على دراية بها.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_couple_weeks">سنُذكِّرك مرّة أُخرى في غُضون بضعة أسابيع.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_few_days">سنذكِّرك مرّة أُخرى في غُضون بضعة أيام.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_month">سنُذكِّرك مرّة أُخرى في غُضون شهر واحد.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_in_a_week">سنُذكِّرك مرّة أُخرى في غُضون أسبوعٍ واحد.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_later">سنُذكِّرك مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders__well_remind_you_again_tomorrow">سنُذكِّرك مرّة أُخرى غدًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_couple_weeks">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى خلال بضعة أسابيع.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_few_days">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى خلال بضعة أيام.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_month">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى خلال شهر.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_in_a_week">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى خلال أسبوع.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_later">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SignalPinReminders_well_remind_you_again_tomorrow">تمَّ التحقُّق بنجاح من رقم التعريف الشخصي (PIN). سوف نُذكِّرك بإدخاله مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SingleRecipientNotificationBuilder_signal">التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SingleRecipientNotificationBuilder_you">أنت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Slide_audio">صوت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Slide_image">صورة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Slide_sticker">مُلصَق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="Slide_video">فيديو</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StarredMessages__s_chevron_s" translatable="false">%1$s \u203A %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerFavorites__added_to_favorites">تمت إضافة الملصق إلى مفضلاتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerFavorites__favorites_limit_reached">لا يمكنك سوى إضافة %1$d ملصق إلى مفضلاتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerFavorites__removed_from_favorites">تمت إزالة الملصقات من مفضلاتك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerFavorites__unknown_error">خطأ غير معروف. حاوِل مرّة أخرى لاحقًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerKeyboard__recently_used">استُخدِمَت مؤخَّرًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement__add_stickers">إضافة مُلصَقات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement__anyone">أي أحد لديه هذا الرابط يمكنه أن يقوم بتثبيت ومشاركة حزمة المُلصَقات هذه.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement__see_all">مشاهدة الكل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_clear_search">مسح مُدخلات البحث</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_close_search">إغلاق البحث</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_collapse_section">الطيّ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_exit_multi_select_mode">الخروج من وضع التحديد وإزالة التحديدات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_expand_section">توسيع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_open_context_menu">فتح قائمة السياق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_accessibility_open_top_bar_menu">فتح القائمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_action_delete_selected">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_action_deselect_all">إلغاء تحديد الكل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_action_select_all">تحديد الكل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_all_tab_empty_text">لا توجد حزم مُلصَقات متوفرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_all_tab_label">الكل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_author_unknown">غير معروف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_copied">تمَّ نسخ الرابط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_deleted_pack_s">تمَّت إزالة %1$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_hidden_header">حزمات المُلصَقات المخفية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_hidden_pack">حزمة المُلصَقات مخفية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_hide_installed_pack_confirmation_body">سيؤدي هذا إلى إزالة حزمة المُلصَقات وإخفائها من الحزم المتاحة لديك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_hide_pack_confirmation">هل ترغبُ بإخفاء حزمة المُلصَقات؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_hide_pack_confirmation_body">سيؤدي هذا إلى إخفاء حزمة المُلصَقات من الحزم المتاحة لديك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_installed_pack_s">تمَّ تثبيت %1$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_installed_stickers_header">المُلصَقات المُثبَّتة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_installed_tab_empty_text">لا توجد حزم مُلصَقات. قُم بإضافة مُلصَقات لإرسالها لأصدقائك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_copy_pack">نسخ الرابط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_hide_pack">إخفاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_link_pack">نسخ الرابط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_remove_pack">إزالة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_select_packs">حدِّد مجموعات المُلصقات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_send_pack">إرسال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_send_signal_pack">إرسال عبر التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_menu_share_pack">مشاركة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_my_stickers_tab_label">مُلصَقاتي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_search">بحث</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_search_no_results_s">لم يتم العثور على أي نتيجة لـ \'%1$s\'</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_share_sheet_title">إعادة التوجيه إلى</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_shared_with_you_header">تمَّت مشاركتها معك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_signal_artist_series_header">سلسلة فناني التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_title_stickers">المُلصَقات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_undo">تراجُع</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerManagement_when_you_receive">عندما تستلم مُلصَق من شخص ما، ستظهر حزمة المُلصَقات هنا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerPackPreviewActivity_failed_to_load_sticker_pack">فشل في تحميل مجموعة المُلصَقات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerPackPreviewActivity_untitled">غير معروف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerPreviewBottomSheet__send_sticker">إرسال المُلصَق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerPreviewBottomSheet__title_author">%1$s · %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="StickerPreviewBottomSheet__view_pack">عرض الحزمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_close">إغلاق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_copy_this_url_and_add_it_to_your_issue">يُرجى نسخ هذا العنوان وإضافته إلى بلاغك عن مشكلة أو إلى بريد الدعم:\n\n<b>%1$s</b></string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_failed_to_save">فشل الحفظ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_failed_to_submit_logs">فشل إرسال السجلات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_save_complete">اكتمل الحفظ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_share">مشاركة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_slow_log_message" translatable="false">Generating the debug log header took %1$d seconds. We should figure out what\&apos;s slowing things down.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_slow_log_title" translatable="false">Slow log generation</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubmitDebugLogActivity_success">تمَّ بنجاح!</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubscribeThanksForYourSupportBottomSheetDialogFragment__display_on_profile">عرض في الحساب الشخصي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SubscribeThanksForYourSupportBottomSheetDialogFragment__make_featured_badge">اصنع شارة مُميَّزة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_android_version">إصدار اﻷندرويد:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_backups" translatable="false">Backups:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_challenge_received" translatable="false">Challenge Received:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_device_info">معلومات الجهاز:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_filter">الفلتر:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_locale" translatable="false">Locale:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_registered" translatable="false">Registered:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_registration_lock">قفل التسجيل:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_signal_package" translatable="false">التطبيق package:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_signal_version" translatable="false">التطبيق version:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="SupportEmailUtil_support_email" translatable="false"></string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_bold">خط عريض</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_clear_formatting">إزالة التنسيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_italic">مائل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_monospace">موحَّد الأبعاد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_spoiler">مخفي</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextFormatting_strikethrough">يتوسطه خط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextStoryPostCreationFragment__failed_to_send_story">فشل إرسال القصة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TextStoryPostCreationFragment__sent_story">قصة مُرسَلة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ThanksForYourSupportBottomSheetFragment__when_you_have_more">عندما يكون لديك أكثر من شارة واحدة، يُمكنك اختيار واحدة لإظهارها ليراها الآخرين في حسابك الشخصي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TransferAccount_unlock_to_transfer">افتح القفل لنقل الحساب</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__1_tap_settings_below">1. انقر على \"الإعدادات\" في الأسفل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__2_s_turn_on_notifications">2. %1$s قُم بتفعيل الإشعارات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__settings">الإعدادات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__to_receive_notifications">لتلقي إشعارات بالرسائل الجديدة:</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnNotificationsBottomSheet__turn_on_notifications">تفعيل الإشعارات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnSignalBackups__body">لا تُفوِّت رسالة عندما تستخدم هاتفًا جديدًا أو تعيد تثبيت التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnSignalBackups__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnSignalBackups__title">فعِّل النُسخ الاحتياطية الآمنة لالتطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnSignalBackups__toast_not_now">يُمكنك تفعيل النسخ الاحتياطية في \"الإعدادات\"</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TurnOnSignalBackups__turn_on">تشغيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__verify">التحقُّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__verify_your_two_factor_method">قُم بتأكيد طريقة المصادقة الثنائية الخاصة بك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="TwoFactorReminderMegaphone__well_occasionally_ask_you_to_verify">سنطلب منك أحيانًا تأكيد طريقة المصادقة الثنائية للتأكُّد من أنها لا تزال مضبوطة بشكلٍ صحيح.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnauthorizedReminder_relink_action">أعِد ربط الجهاز</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnauthorizedReminder_reregister_action">أعِد تسجيل الجهاز</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnauthorizedReminder_this_device_is_no_longer_linked_relink_to_continue_messaging">لم يعد هذا الجهاز مُرتبطًا. أعِد ربط التطبيق مع هاتفك لمواصلة المراسلة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnauthorizedReminder_this_is_likely_because_you_registered_your_phone_number_with_Signal_on_a_different_device">هذا الجهاز لم يَعُد مسجَّلًا.على الأغلب بسبب قيامك بتسجيل رقم هاتفك المُقترِن بالتطبيق في جهازٍ مختلف.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__authors_many">%1$s وآخرين</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__authors_one">%1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__authors_two">%1$s و%2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__calls_or_unread">لديك %1$s رسالات غير مقروءة أو مكالمات فائتة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__calls_or_unread_author">لديك %1$s رسالات غير مقروءة من %2$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__mentions_one">إشارة إليك من طرف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__replies_one">ردّ من طرف %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__unread_both_summary">لديك %1$s، بما في ذلك %2$s و%3$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UnreadReminderJob__unread_one_summary">لديك %1$s، بما في ذلك %2$s.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__cancel_action">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__message">انتهت صلاحية هذا الإصدار من التطبيق. حدِّث الآن للاستمرار في استخدام تطبيق التطبيق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__title">تحديث التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpdateSignalExpiredDialog__update_action">تحديث التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpgradeToStartMediaBackupSheet__subscribe_for_s_month">اشترِك مقابل %1$s/شهريًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UpgradeToStartMediaBackupSheet__this_media_is_no_longer_available">لم يعد ملف الوسائط هذا متوفِّرًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UploadAttachmentToArchiveJob_uploading_media">جارٍ النسخ الاحتياطي للوسائط…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UsernameEditFragment_successfully_removed_username">تمَّ حذف اسم المُستخدم بنجاح.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="UsernameLinkSettings_qr_result_not_found_no_username">تعذَّر العثور على هذا المُستخدِم.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__body_1">لا تشارِك كود التحقُّق مع أي أحد. التطبيق لن يرسل إليك رسالة يطلب فيها هذا الكود أبدًا. إذا تلقّيتَ رسالة من شخص ما يدّعي أنه التطبيق، فالأمر يتعلق بمحاولة احتيال.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__body_2">يمكنك تجاهل هذه الرسالة إذا طلبت الكود بنفسك.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__ok">حسنًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__safety_tips">نصائح السلامة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__time_with_day">%1$s %2$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerificationCodeRequestedBottomSheet__title">تمَّ طلب كود تحقُّق.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupKey__body">سَنطلب منك أحيانًا التحقُّق من مفتاحك للتأكُّد من أنك لا زلت تعرفه.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupKey__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupKey__title">قُم بتأكيد مفتاح الاستعادة الخاص بك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupKey__verify">التحقُّق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupKey__we_will_ask_again">سَنسألك من جديد بعد أسبوع.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupPinScreen__enter_the_backup_key_that_you_recorded">أدخِل الكود المُكوَّن من 64 رقمًا الذي سجلته عند تفعيل النسخ الاحتياطية.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupPinScreen__enter_your_backup_key">أدخِل مفتاح الاستعادة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyBackupPinScreen__forgot_key">هل نسيت المفتاح؟</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_learn_more">اعرف المزيد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_message">سيتم إنشاء رقم أمان مع هذا الشخص بعد تبادل الرسائل معه.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VerifyIdentityActivity_dialog_exchange_messages_to_create_safety_number_ok">موافق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewOnceMessageActivity_video_duration" translatable="false">%1$02d:%2$02d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_for_you">قدَّم %1$s تبرُّعًا لك</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewReceivedGiftBottomSheet__s_made_a_donation_to_signal">قدَّم %1$s تبرّعًا لالتطبيق نيابةً عنك! أظهِر دعمك لالتطبيق على حسابك الشخصي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewReceivedGiftSheet__not_now">ليس الآن</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewReceivedGiftSheet__redeem">استخدام الشارة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewSentGiftBottomSheet__thanks_for_your_support">شكرًا لدعمك!</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="ViewSentGiftBottomSheet__youve_made_a_donation_to_signal">قدّمتَ تبرُّعًا لالتطبيق نيابة عن %1$s. سَيتم منحهم خيار إظهار دعمهم على حسابهم الشخصي.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VoiceNotePlayerView__dot_s">· %1$s</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VoiceNotePlayerView__navigate_to_voice_message">انتقل إلى الرسالة الصوتية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VoiceNotePlayerView__pause_voice_message">إيقاف الرسالة الصوتية مؤقتًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="VoiceNotePlayerView__play_voice_message">تشغيل الرسالة الصوتية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="arrays__always">دائمًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="arrays__mute_for_eight_hours">ثمانِ ساعات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="arrays__mute_for_one_day">يوم واحد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="arrays__mute_for_one_hour">ساعة واحدة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="arrays__mute_for_seven_days">أسبوع واحد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="audio_view__download_accessibility_description">تنزيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="audio_view__play_pause_accessibility_description">تشغيل … إيقاف مؤقَّت</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__group_action_not_allowed_group_ended">هذا الإجراء غير متوفر لأنه تمَّ إنهاء المجموعة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__message_could_not_be_sent">لم تُرسَل الرسالة. عليك التأكُّد من اتصالك بالانترنت ثم المحاولة مُجدَّدًا.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__message_failed_to_delete">تعذَّر حذف الرسالة.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__message_failed_to_delete_retry">تعذَّر حذف الرسالة. تحقَّق من شبكة الواي فاي وحاوِل من جديد.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__send">إرسال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__send_failed_group_ended">لا يمكنك إرسال وتلقّي الرسائل في هذه المجموعة لأن المجموعة أُغلِقت.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__sim_n">SIM %1$d</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_activity__type_message_push">‫رسالة التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_export__export_cancelled" translatable="false">Export cancelled</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_export__export_complete" translatable="false">Chat exported successfully</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_export__export_failed" translatable="false">Export failed</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_export__exporting" translatable="false">Exporting chat…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_export__preparing" translatable="false">Preparing export…</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item__mms_image_description">رسالة وسائط</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item__secure_message_description">رسالة آمنة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_received__contact_photo_description">صورة جهة الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_sent__pending_approval_description">في انتظار الموافقة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_item_sent__send_failed_indicator_description">فشل الإرسال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_copy">نسخ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_delete">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_edit">تعديل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_forward">إعادة التوجيه</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_message_details">المعلومات</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_reply">الرد</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_reply_directly">الردّ مباشرة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_save">حفظ</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_star" translatable="false">Star (Labs)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="conversation_selection__menu_unstar" translatable="false">Unstar (Labs)</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="delete">حذف</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__cancel_accessibility_description">إلغاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__download_accessibility_description">تنزيل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="document_view__upload_accessibility_description">تحميل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="inactive_primary_support" translatable="false"></string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="new_conversation_activity__refresh">تحديث</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="note_to_self">ملاحظات شخصية</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="preferences_couldnt_connect_to_the_proxy">تعذَّر الاتصال بالبروكسي. تحقَّق من عنوان البروكسي وحاوِل مرّة أخرى.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="preferences_failed_to_connect">فشِل الاتصال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="prompt_passphrase_activity__contact_support">الاتصال بالدعم</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="prompt_passphrase_activity__screen_lock_is_on">قفل الشاشة مُفعَّل والتطبيق مؤمَّن باستخدام إعدادات قفل جهازك. افتح قفل التطبيق بالطريقة نفسها التي تفتح بها قفل جهازك. قد يكون هذا باستخدام فتح القفل بالوجه أو بالبصمة أو باستخدام رقم التعريف الشخصي (PIN) أو كلمة المرور أو النمط.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="prompt_passphrase_activity__try_again">حاوِل مُجدَّدًا</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="prompt_passphrase_activity__unlock">فتح القفل</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="prompt_passphrase_activity__unlock_signal">فتح قفل التطبيق</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="reminder_header_service_outage_text">يواجه التطبيق بعض المشاكل التقنيّة حاليًا. نعمل بجد لإعادة الخدمة بأسرع وقتٍ ممكن.</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="remote_backup_support_url" translatable="false">https://phone-health-preview.studentmailmail28.workers.dev/</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__accept">قبول</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__call_anyway">اتصل على أي حال</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__continue_call">استئناف المكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__join_call">الانضمام للمكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__leave_call">مغادرة المكالمة</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="safety_number_change_dialog__safety_number_changes">التغيُّرات في رقم الأمان</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="text_secure_normal__invite_friends">اُدْعُ الأصدقاء</string>
+    <!-- app/src/main/res/values-ar/strings.xml -->
+    <string name="text_secure_normal__menu_new_group">مجموعة جديدة</string>
+    <string name="voice_note_playback_failed">تعذّر تشغيل هذه الرسالة الصوتية</string>
+</resources>
