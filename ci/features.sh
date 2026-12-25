@@ -254,8 +254,22 @@ vehicle() { # serial, prefix
   sh "$s" am force-stop com.devicehealth.app
   sleep 2
   sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-  sleep 8
-  libs=$(adb -s "$s" logcat -d 2>/dev/null | grep -m1 -o 'library_path=[^ ]*' | tr -d '\r')
+  # MEASURE THE APP, NOT THE TIMING. Two ways this check lied before: the grep ran before the process
+  # existed (empty buffer), and `library_path=[^ ]*` happily matched `library_path=,` from an
+  # unrelated line, which is exactly what run 51845799563 blocked on while the real line was in the
+  # buffer the whole time. So: wait for the process, then retry the grep over a short window, and
+  # only accept a value that actually carries a library path.
+  local i
+  for i in $(seq 1 10); do
+    [ -n "$(sh "$s" pidof com.devicehealth.app 2>/dev/null | tr -d '\r')" ] && break
+    sleep 2
+  done
+  libs=""
+  for i in $(seq 1 8); do
+    libs=$(adb -s "$s" logcat -d 2>/dev/null | grep -o 'library_path=[^ ]*' | grep 'lib/' | tail -1 | tr -d '\r')
+    case "$libs" in *lib/x86_64*|*lib/arm64*) break ;; esac
+    sleep 3
+  done
   echo "library_path on $s: ${libs:-<not in logcat>}"
   case "$libs" in
     *lib/x86_64*) pass "vehicle ($s): the app loaded x86_64 libraries, so this run is about native code" ;;
