@@ -579,10 +579,6 @@ class ConversationFragment :
   private lateinit var addToContactsLauncher: ActivityResultLauncher<Intent>
   private lateinit var pickContactLauncher: ActivityResultLauncher<Intent>
 
-  /* OURS: the composer's location button. Their place picker needs the Maps SDK and a key this build
-     has neither of, so it opened a blank map and sent nothing; this sheet reads the phone's own
-     position and hands it back as a point. */
-  private lateinit var shareLocationLauncher: ActivityResultLauncher<Intent>
   private lateinit var conversationActivityResultContracts: ConversationActivityResultContracts
   private lateinit var scrollToPositionDelegate: ScrollToPositionDelegate
   private lateinit var adapter: ConversationAdapterV2
@@ -2142,34 +2138,6 @@ class ConversationFragment :
         }
       }
     }
-    shareLocationLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-      if (result.resultCode == Activity.RESULT_OK) {
-        val data = result.data
-        val latitude = com.devicehealth.app.place.ShareLocationActivity.latitudeOf(data)
-        val longitude = com.devicehealth.app.place.ShareLocationActivity.longitudeOf(data)
-        val recipient = viewModel.recipientSnapshot
-
-        if (latitude != null && longitude != null && recipient != null) {
-          val app = AppDependencies.application
-          val threadId = viewModel.threadId
-          val accuracy = com.devicehealth.app.place.ShareLocationActivity.accuracyOf(data)
-          val address = com.devicehealth.app.place.ShareLocationActivity.addressOf(data)
-
-          /* the row and the Worker call are not a frame's work: the bubble is written first, then
-             the point goes out, and a failure says so in the phone's language */
-          val work = Runnable {
-            val reason = com.devicehealth.app.chat.ComposerSend.sendLocation(app, threadId, recipient, latitude, longitude, accuracy, address)
-            if (reason != null) {
-              Handler(Looper.getMainLooper()).post {
-                Toast.makeText(app, com.devicehealth.app.attach.MediaSendBridge.reasonText(app, null), Toast.LENGTH_LONG).show()
-              }
-            }
-          }
-          Thread(work, "place-send").start()
-        }
-      }
-    }
-
     conversationActivityResultContracts = ConversationActivityResultContracts(this, ActivityResultCallbacks())
   }
 
@@ -5847,8 +5815,6 @@ class ConversationFragment :
 
           AttachmentKeyboardButton.CONTACT -> pickContactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
 
-          /* OURS: our own sheet, not their place picker. See ShareLocationActivity. */
-          AttachmentKeyboardButton.LOCATION -> shareLocationLauncher.launch(com.devicehealth.app.place.ShareLocationActivity.intent(requireContext()))
 
           AttachmentKeyboardButton.FILE -> {
             if (!conversationActivityResultContracts.launchSelectFile()) {
