@@ -27,6 +27,13 @@ interface RecoveryServer {
 
   fun delete(e164: String, purpose: Purpose)
 
+  /**
+   * Leaves the value that proves the 24 words later, for the signed-out password reset
+   * (`RecoveryVerifier`). It writes no envelope: a re-send can never disturb what a restore reads,
+   * which is why the sign-in path can send it on every launch.
+   */
+  fun putVerifier(e164: String, aci: String, proof: String) {}
+
   /** The newest history snapshots for an account, newest first. Empty when there is none. */
   fun history(aci: String): List<Pair<Long, ByteArray>> = emptyList()
 

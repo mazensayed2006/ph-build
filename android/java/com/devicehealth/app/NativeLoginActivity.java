@@ -1,6 +1,7 @@
 package com.devicehealth.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -54,6 +55,9 @@ public class NativeLoginActivity extends Activity {
        for an invited one. Hidden until it is asked for, so an ordinary sign-in is two fields. */
     private View codeBox;
     private TextView codeLink;
+    /* the way to the reset screen, under the password field: a person who has forgotten it has
+       nothing else to press here */
+    private TextView forgotLink;
     private TextView note;
     private TextView formError;
     private TextView passToggle;
@@ -180,6 +184,19 @@ public class NativeLoginActivity extends Activity {
         LinearLayout passBox = fieldBox(R.string.native_login_password, passField, passToggle);
         passRow = passBox.getChildAt(1);
         cardBox.addView(passBox, gap(16));
+
+        /* OURS: "Forgot password". The password is a sign-in credential and nothing else, so a
+           reset needs the 24-word code and never the old password - and a person who cannot sign in
+           has no way to reach a screen that lives behind the sign-in. This is that way. */
+        forgotLink = new TextView(this);
+        forgotLink.setText(R.string.native_forgot_link);
+        forgotLink.setTextSize(13);
+        forgotLink.setTextColor(accent);
+        forgotLink.setPaddingRelative(0, dp(8), 0, dp(4));
+        forgotLink.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { openForgot(); }
+        });
+        cardBox.addView(forgotLink, gap(2));
 
         /* THE CODE, on the sign-in screen, which is where a phone that was removed lands. It was
            asked for and nowhere to be typed: "remove the device" ends this phone's session, the
@@ -363,6 +380,7 @@ public class NativeLoginActivity extends Activity {
         passkeyButton.setVisibility(!register && passkeySupported ? View.VISIBLE : View.GONE);
         if (register) codeBox.setVisibility(View.GONE);
         if (codeLink != null) codeLink.setVisibility(register ? View.GONE : View.VISIBLE);
+        if (forgotLink != null) forgotLink.setVisibility(register ? View.GONE : View.VISIBLE);
         markField(userRow, false);
         markField(passRow, false);
         formError.setVisibility(View.GONE);
@@ -455,6 +473,31 @@ public class NativeLoginActivity extends Activity {
             return;
         }
         showFormError(r.message != null && r.message.length() > 0 ? r.message : getString(R.string.native_login_err_credentials));
+    }
+
+    /* ---------- the way back in when the password is gone ---------- */
+
+    /* the reset screen finishes with RESULT_OK once it has stored the session, so this screen has
+       nothing to read: it closes the same way a successful sign-in does, and whoever opened it
+       carries on signed in */
+    private static final int REQ_RESET = 1023;
+
+    private void openForgot() {
+        if (busy) return;
+        try {
+            startActivityForResult(new Intent(this, NativeForgotActivity.class), REQ_RESET);
+        } catch (Throwable t) {
+            android.util.Log.e("NativeLogin", "NativeForgotActivity did not start", t);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == REQ_RESET && result == RESULT_OK) {
+            setResult(RESULT_OK);
+            finish();
+        }
     }
 
     /* ---------- the passkey door ---------- */

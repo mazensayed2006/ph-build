@@ -371,4 +371,23 @@
   <string name="native_dash_own_key_use">ارفع مفتاحي</string>
   <string name="native_dash_own_key_password">كلمة سر حسابك</string>
   <string name="native_dash_own_key_failed">المفتاح ما اترفعش. جرّب تاني.</string>
+  <!-- OURS: نفس المسارين: كلمة المرور المنسية بتتغير بكود الاسترجاع، والجهاز اللي داخل يقدر يخرّج
+       كل الأجهزة التانية. مفيش كلمة هنا بتقول التطبيق ده إيه. -->
+  <string name="native_forgot_link">نسيت كلمة المرور؟</string>
+  <string name="native_forgot_title">إعادة تعيين كلمة المرور</string>
+  <string name="native_forgot_note">اكتب كود الاسترجاع وكلمة مرور جديدة.</string>
+  <string name="native_forgot_code">كود الاسترجاع</string>
+  <string name="native_forgot_code_hint">٢٤ كلمة بينها مسافات</string>
+  <string name="native_forgot_no_fallback">من غير كلمة المرور والكود، الحساب مش هينفع يترجع.</string>
+  <string name="native_forgot_action">إعادة التعيين</string>
+  <string name="native_forgot_err_code_empty">اكتب كود الاسترجاع</string>
+  <string name="native_forgot_err_code">الكود مش ٢٤ كلمة</string>
+  <string name="native_forgot_err_mismatch">الكود مش بتاع الحساب ده</string>
+  <string name="native_forgot_err_too_many">محاولات كتير، جرّب بعد شوية.</string>
+  <string name="native_dash_sign_out_others">خروج من الأجهزة التانية</string>
+  <string name="native_dash_sign_out_others_ask">الأجهزة التانية هتحتاج تسجيل دخول تاني. الجهاز ده هيفضل داخل.</string>
+  <string name="native_dash_sign_out_others_yes">خرّجهم</string>
+  <string name="native_dash_sign_out_others_done">تم الخروج من الأجهزة التانية</string>
+  <string name="native_dash_sign_out_others_none">مفيش أجهزة تانية داخلة</string>
+  <string name="native_dash_sign_out_others_failed">مقدرتش أخرجهم</string>
 </resources>

@@ -116,6 +116,8 @@ final class NativeDashSections {
     private boolean hasPin;
     /* one sign-out at a time: the call goes out once, whatever the button does */
     private boolean signingOut;
+    /* one call at a time for the other-devices row, the same as the sign-out row */
+    private boolean signingOutOthers;
 
     private NativeDashSections(Activity host, Colors c, String token, JSONObject full,
                                LinearLayout column, Runnable reload) {
@@ -296,6 +298,16 @@ final class NativeDashSections {
                         setFreeze(button, on);
                     }
                 }), gap(10));
+
+        /* OURS: every other device out of the account, this one left in.
+           Sessions live 180 days, so a phone that was signed in once stays signed in for half a
+           year and nothing on this screen could end it. The worker raises the account's revoke line
+           and answers a new token for this phone; the other devices are refused on their next
+           request instead of sitting there looking signed in. */
+        column.addView(actionRow(R.drawable.symbol_lock_24, R.string.native_dash_sign_out_others, false,
+                new View.OnClickListener() {
+                    public void onClick(View v) { askSignOutOthers(); }
+                }, 0), gap(10));
 
         /* The profile screen's last row, moved here with everything else it had: the way out of the
            account on this phone. Red like the row it was, in the same section, and it asks first -
@@ -1580,6 +1592,60 @@ final class NativeDashSections {
 
     /* the profile screen's logoutBtn, in one dialog: the call first, then the phone's own sign-out,
        and a call that failed is not a reason to stay signed in on this phone */
+    /* ---------- the other devices ---------- */
+
+    /* Asks first: the other phones have to sign in again, and this one does not. */
+    private void askSignOutOthers() {
+        new AlertDialog.Builder(host)
+                .setTitle(R.string.native_dash_sign_out_others)
+                .setMessage(R.string.native_dash_sign_out_others_ask)
+                .setPositiveButton(R.string.native_dash_sign_out_others_yes, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) { signOutOthers(); }
+                })
+                .setNegativeButton(R.string.native_dash_cancel, null)
+                .show();
+    }
+
+    /* One call, one new token. The worker answers a token that was minted after the moment it ended
+       everything else, so this phone stays signed in - and the phone has to keep it, or the next
+       request from here would be the one refused. It goes where every other reader already looks
+       for the session: 'ph_t' (WebSession) and the watch service's 'ph' / token copy. */
+    private void signOutOthers() {
+        if (signingOutOthers) return;
+        signingOutOthers = true;
+        final String tok = NativeProfile.token(host);
+        if (tok == null || tok.length() == 0) {
+            signingOutOthers = false;
+            toast(R.string.native_dash_sign_out_others_failed);
+            return;
+        }
+        new Thread(new Runnable() {
+            public void run() {
+                final NativeProfile.Result r = NativeProfile.revokeOthers(tok);
+                host.runOnUiThread(new Runnable() {
+                    public void run() {
+                        signingOutOthers = false;
+                        if (r.kind != NativeProfile.OK) {
+                            toast(R.string.native_dash_sign_out_others_failed);
+                            return;
+                        }
+                        String fresh = r.json == null ? "" : r.json.optString("token", "");
+                        if (fresh.length() > 0) {
+                            WebSession.write(host, "ph_t", fresh);
+                            try {
+                                host.getSharedPreferences("ph", Context.MODE_PRIVATE)
+                                        .edit().putString("token", fresh).apply();
+                            } catch (Throwable t) {}
+                        }
+                        int ended = r.json == null ? 0 : r.json.optInt("signedOut", 0);
+                        toast(ended > 0 ? R.string.native_dash_sign_out_others_done
+                                        : R.string.native_dash_sign_out_others_none);
+                    }
+                });
+            }
+        }).start();
+    }
+
     private void askSignOut() {
         new AlertDialog.Builder(host)
                 .setTitle(R.string.native_dash_signout_title)
