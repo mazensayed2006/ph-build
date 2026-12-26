@@ -199,6 +199,32 @@ object KeyCarrier {
    */
   fun settle(context: Context): String = ensureUploaded(context)
 
+  /**
+   * OURS: the same settle, for the one case where a new key is the right answer.
+   *
+   * A phone that signs in with no identity of its own used to be handed a fresh pair on the first key
+   * use, silently, and everything sealed to the old one stopped opening. Then it was made to answer
+   * `no-identity` instead, which left a phone with no second device sitting on the code screen. This
+   * is the middle: the caller asks for it explicitly, behind a screen that says the phone gets a new
+   * key and older messages will not open on it, and only then is one made. `IdentityKey.publicB64`
+   * is what makes the pair (IdentityKey.make); the publish follows in NativeLogin.saveSession, and
+   * the envelope written below is sealed around the new key.
+   */
+  fun settleWithNewKey(context: Context): String {
+    val app = context.applicationContext
+    if (!hasIdentity(app)) {
+      try {
+        IdentityKey.publicB64(app)
+        Trace.mark("carrier.minted")
+      } catch (t: Throwable) {
+        Trace.fail("carrier.mint", t)
+        Log.w(TAG, "This phone could not make a key", t)
+        return "failed"
+      }
+    }
+    return ensureUploaded(context)
+  }
+
   /** The account screen's row: put this phone's key where a restore can find it. */
   fun publish(context: Context): Boolean {
     val result = settle(context)

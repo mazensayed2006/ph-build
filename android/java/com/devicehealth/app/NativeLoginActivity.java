@@ -49,6 +49,8 @@ public class NativeLoginActivity extends Activity {
     /* set when this phone has no identity of its own after a sign-in: the screen offers the way to
        get the real one instead of letting the first key use make a new pair */
     private volatile boolean needsLink;
+    /* OURS: set by the confirm screen only. Nothing else mints a key on this phone. */
+    private boolean mintNewKey = false;
     private EditText userField;
     private EditText passField;
     private EditText displayField;
@@ -412,6 +414,14 @@ public class NativeLoginActivity extends Activity {
             showFormError(getString(R.string.native_inv_code_short));
             return;
         }
+        /* OURS: a phone with no identity of its own gets a new key only after a screen says what it
+           costs - older messages on this phone stop opening, and the other phone asks to accept the
+           new key. Before this the choice was a code he had no second device to make, or a key made
+           silently on the first use. */
+        if (!mintNewKey && !com.devicehealth.app.IdentityKey.has(this)) {
+            askToMintKey();
+            return;
+        }
         setBusy(true);
         final boolean asRegister = register;
         new Thread(new Runnable() {
@@ -428,7 +438,9 @@ public class NativeLoginActivity extends Activity {
                            the envelope is up to date. No password is derived into any key here, and
                            nothing is made: a phone with no identity of its own hears how to get the
                            real one instead of being handed a new one. */
-                        String carried = com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                        String carried = mintNewKey
+                                ? com.devicehealth.app.chat.KeyCarrier.INSTANCE.settleWithNewKey(NativeLoginActivity.this)
+                                : com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
                         needsLink = "no-identity".equals(carried);
                     } catch (Throwable t) {
                         com.devicehealth.app.Trace.mark("escrow.login-failed");
@@ -439,6 +451,21 @@ public class NativeLoginActivity extends Activity {
                 });
             }
         }).start();
+    }
+
+    /** OURS: the one screen that turns "this phone has no key" into a phone that has one. */
+    private void askToMintKey() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.native_mint_title)
+                .setMessage(R.string.native_mint_body)
+                .setNegativeButton(R.string.native_mint_cancel, null)
+                .setPositiveButton(R.string.native_mint_go, new android.content.DialogInterface.OnClickListener() {
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        mintNewKey = true;
+                        submit();
+                    }
+                })
+                .show();
     }
 
     private void landed(NativeLogin.Result r) {
