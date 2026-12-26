@@ -818,6 +818,88 @@ if ! vehicle $B b-vehicle; then
   exit 1
 fi
 
+# ---------------------------------------------------------------------------------------------------
+# REGISTER AN ACCOUNT ON THE PHONE ITSELF. A brand-new account made here gets its identity on the spot -
+# no code from another device, no 24 words - which is the only route into this app that needs nothing
+# from anybody else. The username and password come from PH_NEW_USER / PH_NEW_PASS so the caller knows
+# them; the password is never printed.
+register_account() { # serial, prefix, user, pass
+  local s=$1 p=$2 u=$3 pw=$4 pos ue pe de i
+  if ! door "$s" "$p-door"; then
+    fail "register ($s): the sign-in form did not come up; the screen reads: $(head -1 "$W/$p-door-texts.txt" 2>/dev/null | tr -s ' ')"
+    return 1
+  fi
+  dump "$s" "$p-form"
+  if ! tapf "$p-form" "Create new account" "$s"; then
+    fail "register ($s): 'Create new account' is not on the sign-in form (the form is in $p-form-texts.txt)"
+    return 1
+  fi
+  sleep 4; dump "$s" "$p-new"
+  echo "===== the registration form on $s ====="
+  cat "$W/$p-new-texts.txt" 2>/dev/null | head -14
+  if ! has "$p-new" "Create account"; then
+    fail "register ($s): the registration form did not open (the screen is in $p-new-texts.txt)"
+    return 1
+  fi
+  ue=$(python3 "$W/where.py" "$W/$p-new.xml" class 'android.widget.EditText#0')
+  pe=$(python3 "$W/where.py" "$W/$p-new.xml" class 'android.widget.EditText#1')
+  de=$(python3 "$W/where.py" "$W/$p-new.xml" class 'android.widget.EditText#2')
+  if [ "$ue" = "0 0" ] || [ "$pe" = "0 0" ]; then
+    fail "register ($s): the username or password field was not found on the registration form"
+    return 1
+  fi
+  adb -s "$s" shell input tap $ue; sleep 1; sh "$s" input text "$u"; sleep 1
+  adb -s "$s" shell input tap $pe; sleep 1; sh "$s" input text "$pw"; sleep 1
+  if [ "$de" != "0 0" ]; then adb -s "$s" shell input tap $de; sleep 1; sh "$s" input text "$u"; sleep 1; fi
+  sh "$s" input keyevent 4; sleep 2   # put the keyboard away so the button is not under it
+  dump "$s" "$p-filled"
+  if ! tapf "$p-filled" "Create account" "$s"; then
+    # the keyboard can still be covering it: one more back, then tap by class
+    sh "$s" input keyevent 4; sleep 2; dump "$s" "$p-filled2"
+    if ! tapf "$p-filled2" "Create account" "$s"; then
+      fail "register ($s): the 'Create account' button could not be tapped (the screen is in $p-filled2-texts.txt)"
+      return 1
+    fi
+  fi
+  for i in $(seq 1 15); do
+    sleep 6; dump "$s" "$p-after"
+    if has "$p-after" "Only two accounts" || has "$p-after" "account limit"; then
+      fail "register ($s): the app refused a new account: $(grep -m1 -iE 'only two accounts|limit' "$W/$p-after-texts.txt" | cut -d'|' -f2 | tr -s ' ')"
+      return 1
+    fi
+    if chat_open "$p-after" || has "$p-after" "Device care" || has "$p-after" "Create account" == ""; then
+      :
+    fi
+    if ! has "$p-after" "Create account" && ! has "$p-after" "Username"; then
+      pass "register ($s): the account '$u' was created on this phone and the app left the form - the screen is in $p-after-texts.txt"
+      return 0
+    fi
+  done
+  fail "register ($s): after Create account the form is still up after 90s (the screen is in $p-after-texts.txt)"
+  return 1
+}
+
+# REGISTER ON THE PHONE, WHICH IS THE ONLY ROUTE THAT NEEDS NOTHING FROM ANYONE ELSE.
+if want register; then
+  echo "##### REGISTER A FRESH ACCOUNT ON EACH PHONE"
+  if [ -z "${PH_NEW_USER:-}" ] || [ -z "${PH_NEW_PASS:-}" ]; then
+    block "register: PH_NEW_USER / PH_NEW_PASS are not set, so no account was created"
+  else
+    register_account $A a-reg "$PH_NEW_USER" "$PH_NEW_PASS" || true
+    if [ -n "${PH_NEW_USER_2:-}" ]; then register_account $B b-reg "$PH_NEW_USER_2" "$PH_NEW_PASS_2" || true; fi
+  fi
+  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
+    echo
+    echo "SECTIONS: $SECTIONS"
+    D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
+    F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
+    B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+    echo "REGISTER RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL) ($D passed, $F failed, $B blocked) - accounts created on the phones themselves. This is NOT the full pass."
+    ls "$W"
+    exit "$FAIL"
+  fi
+fi
+
 # THE SIGNED-OUT DOOR, WHICH NEEDS NO ACCOUNT AT ALL.
 if want signin; then
   echo "##### THE SIGNED-OUT DOOR - the screens a phone that has never signed in walks through"
