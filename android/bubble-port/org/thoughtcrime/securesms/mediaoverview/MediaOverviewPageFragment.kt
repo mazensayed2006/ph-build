@@ -91,6 +91,8 @@ class MediaOverviewPageFragment : Fragment() {
 
   private var sorting: MediaTable.Sorting = MediaTable.Sorting.Newest
   private var detail: Boolean = false
+  /** The grid's item decoration is added once, on the list, not on every layout pass. */
+  private var gapsAdded: Boolean = false
 
   private lateinit var list: RecyclerView
   private lateinit var empty: TextView
@@ -148,24 +150,29 @@ class MediaOverviewPageFragment : Fragment() {
   }
 
   private fun applyLayout() {
+    /* the grid's gaps are added once, on the list, not on every re-layout: a decoration added twice
+       doubles every gap */
+    if (!gapsAdded) {
+      gapsAdded = true
+      /* the item layout carries an end margin only; the grid supplies the rest so a row of four
+         squares has even gaps on both sides */
+      list.addItemDecoration(object : RecyclerView.ItemDecoration() {
+        override fun getItemOffsets(
+          outRect: android.graphics.Rect,
+          view: View,
+          parent: RecyclerView,
+          state: RecyclerView.State
+        ) {
+          val gap = (4 * resources.displayMetrics.density).toInt()
+          outRect.left = gap
+          outRect.top = gap
+        }
+      })
+    }
     list.layoutManager = if (detail) {
       LinearLayoutManager(requireContext())
     } else {
-      GridLayoutManager(requireContext(), GRID_COLUMNS).apply {
-        /* the item layout carries an end margin only; the grid supplies the rest so a row of four
-           squares has even gaps on both sides */
-        addItemDecoration(object : RecyclerView.ItemDecoration() {
-          override fun getItemOffsets(
-            outRect: android.graphics.Rect,
-            view: View,
-            parent: RecyclerView,
-            state: RecyclerView.State
-          ) {
-            outRect.left = (4 * resources.displayMetrics.density).toInt()
-            outRect.top = (4 * resources.displayMetrics.density).toInt()
-          }
-        })
-      }
+      GridLayoutManager(requireContext(), GRID_COLUMNS)
     }
   }
 
