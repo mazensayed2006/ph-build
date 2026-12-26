@@ -19,6 +19,10 @@
   <string name="native_login_err_credentials">بيانات الدخول غير صحيحة</string>
   <string name="native_login_err_session">انتهت الجلسة</string>
   <string name="native_login_err_network">تعذّر الاتصال</string>
+  <string name="native_mint_title">المفتاح هيبقى جديد</string>
+  <string name="native_mint_body">الموبايل ده هيعمل مفتاح جديد دلوقتي، والرسائل القديمة اللي عليه مش هتفتح بعده. الموبايل التاني هيسألك تقبل المفتاح الجديد.</string>
+  <string name="native_mint_cancel">مش دلوقتي</string>
+  <string name="native_mint_go">اعمل مفتاح جديد</string>
   <string name="native_login_needs_link">الموبايل ده مفيهوش مفتاح. اربطه من الموبايل التاني: الحساب، ربط جهاز جديد، وبعدها سجّل الدخول هنا بالكود.</string>
   <string name="native_login_err_store">تعذّر الحفظ</string>
   <!-- الكود اللي بيتقري من الفون التاني: شاشة الدخول هي المكان اللي الفون المشال بيوصل له -->
