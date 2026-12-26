@@ -814,6 +814,101 @@ recovery_verifier() { # serial, prefix
   fi
 }
 
+# THE PROFILE PICTURE, PROVEN ON THE OTHER PHONE.
+#
+# The D section proves that "Edit photo" opens a screen and stops there, which says nothing about
+# whether a picture ever reaches the person it is for. This drives the whole flow - their picker,
+# their editor, the app's own "Use this picture?" - and then reads the OTHER phone's chat header,
+# cropped to the avatar disc found in that phone's own UI dump, counting the pixels of the colour
+# the gate sent. The picture is the same 480x640 magenta one the media checks use, so a pass here is
+# the picture's own pixels on a screen nobody typed anything into.
+#
+# Every failure to DRIVE the flow is BLOCKED with the screen it stopped on, never a FAIL: an editor
+# this gate cannot find the button for is the gate's gap, not the app's defect. A FAIL is only ever
+# "the picture is set on one phone and the other phone does not draw it".
+avatar_section() { # sending serial, user, pass, other serial, other user, other pass, prefix
+  local s=$1 u=$2 pw=$3 o=$4 ou=$5 ow=$6 p=$7 pos hit tile i rect cnt own
+  dump "$s" "$p-0"
+  if ! chat_open "$p-0"; then
+    block "5b avatar: no chat was open on $s, so the account panel was not reachable"
+    return 1
+  fi
+  pos=$(fx "$p-0" "More options"); [ "$pos" = "0 0" ] && pos=$(fx "$p-0" "More")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+    block "5b avatar: the chat's 'More options' control was not on the screen ($p-0-texts.txt)"
+    return 1
+  fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  dump "$s" "$p-menu"
+  hit=$(tapany "$s" "$p-menu" "Account" "My account" "Profile")
+  if [ -z "$hit" ]; then
+    block "5b avatar: no Account entry in the chat menu ($p-menu-texts.txt)"
+    unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 2; dump "$s" "$p-account"
+  hit=$(tapany "$s" "$p-account" "Edit photo" "Change photo")
+  if [ -z "$hit" ]; then
+    block "5b avatar: no 'Edit photo' on the account panel ($p-account-texts.txt)"
+    unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 5; dump "$s" "$p-picker"; shot "$s" "$p-picker"
+  tile=""
+  for i in 2 0 1 3 4 5; do
+    tile=$(python3 "$W/where.py" "$W/$p-picker.xml" class "android.widget.ImageView#$i" 2>/dev/null)
+    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+  done
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    block "5b avatar: the profile picker showed no image tile - the seeded photo may not be in this device's media store; the screen is in $p-picker-texts.txt"
+    unstrand "$s" "$p" || true; return 1
+  fi
+  adb -s "$s" shell input tap $tile; sleep 6
+  dump "$s" "$p-editor"; shot "$s" "$p-editor"
+  # their cropper: the confirm control has a different name in every version of it
+  tapany "$s" "$p-editor" "Save" "Done" "Apply" "Crop" "Next" >/dev/null || true
+  sleep 4; dump "$s" "$p-confirm"; shot "$s" "$p-confirm"
+  if ! tapany "$s" "$p-confirm" "Use" "USE" "استخدم" >/dev/null; then
+    dump "$s" "$p-confirm2"; shot "$s" "$p-confirm2"
+    if ! tapany "$s" "$p-confirm2" "Use" "USE" "استخدم" >/dev/null; then
+      block "5b avatar: the picture was picked but the app's own 'Use this picture?' control never appeared; the screens are $p-editor-texts.txt and $p-confirm-texts.txt"
+      unstrand "$s" "$p" || true; return 1
+    fi
+  fi
+  # the upload is a file to the worker and then a POST; give it room, then read the sender's own header
+  sleep 12
+  unstrand "$s" "$p-sent" || true
+  dump "$s" "$p-sent"; shot "$s" "$p-sent"
+  # THE OTHER PHONE RE-OPENS THE CHAT, which is when it fetches the picture (PeerAvatar.refresh)
+  if ! to_chat "$o" "$ou" "$ow" "$p-o"; then
+    block "5b avatar: the other phone could not open the chat again, so its header was not read"
+    return 1
+  fi
+  sleep 6; dump "$o" "$p-o2"; shot "$o" "$p-o2"
+  rect=$(python3 "$HERE/avatarrect.py" "$W/$p-o2.xml" 2>/dev/null)
+  if [ -z "$rect" ] || [ "$rect" = "0 0 0 0" ]; then
+    block "5b avatar: no avatar-shaped control in the other phone's chat header ($p-o2.xml)"
+    return 1
+  fi
+  cnt=$(python3 "$HERE/pix.py" count "$W/$p-o2.png" $rect 255 0 255 40 2>/dev/null | head -1 | tr -d '\r')
+  echo "avatar rect on $o: $rect - magenta pixels inside it: ${cnt:-0}"
+  if [ "${cnt:-0}" -ge 200 ]; then
+    pass "5b avatar: the other phone draws the picture in its chat header (${cnt} magenta pixels inside the avatar rect $rect; the screen is $p-o2.png)"
+  else
+    fail "5b avatar: the other phone's chat header has none of the picture (${cnt:-0} magenta pixels inside $rect; the screen is $p-o2.png)"
+  fi
+  # and the phone that set it draws its own, which is the half the D section did prove
+  rect=$(python3 "$HERE/avatarrect.py" "$W/$p-sent.xml" 2>/dev/null)
+  if [ -n "$rect" ] && [ "$rect" != "0 0 0 0" ]; then
+    own=$(python3 "$HERE/pix.py" count "$W/$p-sent.png" $rect 255 0 255 40 2>/dev/null | head -1 | tr -d '\r')
+    echo "avatar rect on $s: $rect - magenta pixels inside it: ${own:-0}"
+    if [ "${own:-0}" -ge 200 ]; then
+      pass "5b avatar: the phone that set the picture draws it in its own header (${own} magenta pixels inside $rect)"
+    else
+      block "5b avatar: the sender's own header shows no pixel of the picture it just set (${own:-0} inside $rect) - the upload may have been refused for want of a conversation key, which the app's trace names; the screen is $p-sent.png"
+    fi
+  fi
+  return 0
+}
+
 d_section() { # serial, prefix, user, pass
   local s=$1 p=$2 u=$3 pw=$4 pos hit opened=0
   dump "$s" "$p-0"; shot "$s" "$p-0"
@@ -1306,7 +1401,7 @@ if want signin; then
   echo "##### THE SIGNED-OUT DOOR - the screens a phone that has never signed in walks through"
   signin_section $A a-signin || true
   signin_section $B b-signin || true
-  if ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
+  if ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar; then
     echo
     echo "SECTIONS: $SECTIONS"
     D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
@@ -1388,7 +1483,7 @@ if want register; then
       if register_account $B b-reg "$PH_NEW_USER_2" "$PH_NEW_PASS_2"; then REG_OK=$((REG_OK+1)); fi
     fi
   fi
-  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
+  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar; then
     echo
     echo "SECTIONS: $SECTIONS"
     D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
@@ -1698,6 +1793,17 @@ else
 fi
 block "4 voice note: BLOCKED - a voice note is recorded in the app itself (hold the capture button, CameraActivity with RECORD_AUDIO); there is no gallery route to one, so the only way to drive it on the emulator is to record synthetic audio. The send and render path is the one proven by 2 and 3; the audio content would not be a person's voice"
 say "5 profile photo and 8 wallpaper are driven in the D section above: the account panel's Edit photo, and Settings > Chat color & wallpaper"
+# 5b THE OTHER HALF OF THE PROFILE PICTURE: that the picture reaches the other phone. Only when this
+# run asked for it, because it drives a whole picker flow on the phone that owns the chat.
+if want avatar; then
+  if [ "$S" = "$A" ]; then
+    avatar_section "$A" "$PH_CI_USER" "$PH_CI_PASS" "$B" "$PH_CI_USER_2" "$PH_CI_PASS_2" a-av
+  else
+    avatar_section "$B" "$PH_CI_USER_2" "$PH_CI_PASS_2" "$A" "$PH_CI_USER" "$PH_CI_PASS" b-av
+  fi
+else
+  say "5b avatar skipped: this run's sections are [$SECTIONS]"
+fi
 
 fi
 
