@@ -58,7 +58,7 @@ awk -F' \\| ' '
     x1=a[1]; y1=a[2]; x2=a[3]; y2=a[4]; cy=int((y1+y2)/2);
     if (cy < 500 || cy > 1450) next;  # clear of the composer: a bubble at the bottom edge is half under it
     t=tolower($2);
-    if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes/) next;
+    if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes|isn.t responding|close app|wait|pixel launcher/) next;
     printf "%d %d %s\n", int((x1+x2)/2), cy, $2;
   }' "$W/before-texts.txt" | tail -1 > $W/target.txt
 cat $W/target.txt
@@ -68,6 +68,19 @@ if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message found to de
 echo "target message: [$TXT] at $XY"
 shot before-delete
 echo "##### 2. long-press, delete, delete for me"
+# A SYSTEM DIALOG IS NOT A MESSAGE: attempt 3 long-pressed "Pixel Launcher isn't responding" and
+# called it the target. Dismiss any ANR first, then take the message again.
+if grep -qi "isn't responding" "$W/before-texts.txt" 2>/dev/null; then
+  echo "ANR on screen before the press - dismissing with Wait"
+  adb shell input tap 540 1339; sleep 4; dump before
+  awk -F' \\| ' '$1 ~ /TextView$/ && length($2) >= 3 && length($2) <= 40 {
+    b=$4; gsub(/[^0-9]/," ",b); n=split(b,a," "); if (n < 4) next;
+    cy=int((a[2]+a[4])/2); if (cy < 500 || cy > 1450) next;
+    t=tolower($2); if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes|isn.t responding|close app|wait|pixel launcher/) next;
+    printf "%d %d %s\n", int((a[1]+a[3])/2), cy, $2; }' "$W/before-texts.txt" | tail -1 > $W/target.txt
+  TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1); XY=$(cut -d' ' -f1,2 $W/target.txt)
+  echo "target message after the ANR: [$TXT] at $XY"
+fi
 adb shell input touchscreen swipe $XY $XY 1300; sleep 4
 step sel 2
 tapf sel "Delete" || { python3 $W/where.py $W/sel.xml buttons | grep -i delete; }
