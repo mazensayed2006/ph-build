@@ -102,7 +102,14 @@ done
 [ "$GEN" = "1" ] || say "GENERATE RESULT: not driven - this account is not the owner, so the app draws no 'Invite someone' and no 'Link a new device' (the worker refuses /api/peer/invite with 403 owner_only for every other account). The generating side needs the owner account."
 
 say "##### B: the accepting side, in its own words"
-tapf "$B" b-chat "I HAVE AN INVITE CODE" || say "no I HAVE AN INVITE CODE control on B"
+# The accepting control is on the Account panel, not on the chat: the chat's menu opens the dashboard,
+# and the dashboard is where "I have an invite code" lives for a non-owner account. The probe tapped the
+# chat directly on the first try and missed a control that was one screen away.
+tapf "$B" b-chat "Account" || say "no Account control on B's chat"
+full b-account
+say "every clickable row on B's Account panel, with bounds:"
+python3 "$W/where.py" "$W/b-account.xml" buttons | sed 's/^/  /'
+tapf "$B" b-account "I HAVE AN INVITE CODE" || say "no I HAVE AN INVITE CODE control on B's Account panel"
 sleep 3; dump "$B" b-field
 say "B's invite screen, in full:"; full b-field
 ACCEPT=0
