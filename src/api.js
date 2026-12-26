@@ -3104,8 +3104,19 @@ async function api(req, env, url, ctx){
         const presence = await peerPresence(env, me.id);
         return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});
       }
-      /* one row per check: is there anything at all for this user? two index lookups, no table scan */
-      const probe = await db(env).prepare('SELECT (SELECT MAX(id) FROM messages) AS m, (SELECT MAX(upd_at) FROM messages) AS u, (SELECT MAX(typing_at) FROM users) AS ty').first();
+      /* one row per check: is there anything at all for THIS CONVERSATION?
+         OURS: the probe used to be global - `SELECT MAX(id) FROM messages`, over every account on the
+         worker - and compared it against this conversation's cursor. So any message from anybody
+         answered the wait at once, with an empty list and timeout:false; the phone ran a pass, re-armed,
+         and was answered again immediately. With other traffic on the worker the long poll never held,
+         and the phone fell back to back-to-back passes, which is the traffic the long poll exists to
+         remove. The three lookups below are scoped to this account and its peer, so a quiet
+         conversation holds the full timeout and only its own traffic releases it. Each one walks an
+         index the schema already has: idx_msg_to and idx_msg_from for the message rows, and the peer's
+         own row for typing. */
+      const peerForProbe = await peerRow(env, me.id);
+      const peerProbeId = Number(peerForProbe && peerForProbe.id) || 0;
+      const probe = await db(env).prepare('SELECT (SELECT MAX(id) FROM messages WHERE to_user = ? OR from_user = ?) AS m, (SELECT MAX(upd_at) FROM messages WHERE upd_at IS NOT NULL AND (to_user = ? OR from_user = ?)) AS u, (SELECT MAX(typing_at) FROM users WHERE id = ?) AS ty').bind(me.id, me.id, me.id, me.id, peerProbeId).first();
       const hasNew = (Number(probe && probe.m) || 0) > since;
       const hasUpd = (Number(probe && probe.u) || 0) > t;
       const hasTyping = (Number(probe && probe.ty) || 0) > t;

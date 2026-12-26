@@ -185,6 +185,7 @@ public final class Ek {
             /* the copy left behind is stale, and a stale copy is only read when the file is empty */
         }
         Trace.mark("ek.moved");
+        try { com.devicehealth.app.attach.MediaDiag.step("ek", "moved", ""); } catch (Throwable ignored) { /* a diagnostic never costs the key */ }
         return plain;
     }
 

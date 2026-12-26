@@ -327,6 +327,10 @@
   <string name="native_dash_passkey_registered">مفعّل</string>
   <string name="native_dash_passkey_none">مش مفعّل</string>
   <string name="native_dash_passkey_unsupported">مش مدعوم</string>
+  <!-- مفتاح محفوظ مش قادر البيلد ده يفتحه: حالة تتقال، وعمرها ما تتجاوب بمفتاح جديد -->
+  <string name="native_key_unreadable_title">مفتاح الجهاز ده مش بيتفتح</string>
+  <string name="native_key_unreadable_body">المفتاح اللي الجهاز حفظه لسه موجود، بس البيلد ده مش قادر يفتحه، فمفيش حاجة اتغيرت. متعملش مفتاح جديد: ده هيستبدل هويتك والـ24 كلمة بتوعك. استرجع بالـ24 كلمة، أو افتح التطبيق على الجهاز اللي لسه فيه المفتاح.</string>
+  <string name="native_key_unreadable_ok">تمام</string>
   <string name="native_dash_close">إغلاق</string>
   <string name="native_dash_cancel">إلغاء</string>
 

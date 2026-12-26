@@ -333,6 +333,10 @@
   <string name="native_dash_passkey_registered">Set up</string>
   <string name="native_dash_passkey_none">Not set up</string>
   <string name="native_dash_passkey_unsupported">Not supported</string>
+  <!-- a stored key this build cannot open: a state to say out loud, never one to answer with a new pair -->
+  <string name="native_key_unreadable_title">This phone\'s key cannot be opened</string>
+  <string name="native_key_unreadable_body">The key this phone saved is still here, but this build cannot open it, so nothing was changed. Do not make a new key: that would replace your identity and your 24 words. Restore with your 24 words, or open the app on the phone that still has the key.</string>
+  <string name="native_key_unreadable_ok">OK</string>
   <string name="native_dash_close">Close</string>
   <string name="native_dash_cancel">Cancel</string>
 

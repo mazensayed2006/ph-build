@@ -214,7 +214,9 @@ object KeyCarrier {
     val app = context.applicationContext
     if (!hasIdentity(app)) {
       try {
-        IdentityKey.publicB64(app)
+        /* THE ONE MINT THAT IS ASKED FOR. publicB64 answers empty when there is no identity, so the
+           screen's MAKE A NEW KEY is the only way a pair is made now. */
+        IdentityKey.mint(app)
         Trace.mark("carrier.minted")
       } catch (t: Throwable) {
         Trace.fail("carrier.mint", t)
