@@ -223,7 +223,15 @@ accept_new_key() { # serial, prefix
 
 to_chat() { # serial, user, pass, prefix
   local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
-  for attempt in 1 2 3; do
+  # A DEADLINE, NOT THREE UNBOUNDED ATTEMPTS. Each attempt could wait six minutes, so a screen the gate
+  # could not pass cost eighteen minutes per call and run 51875181486 spent 43 minutes in its driving
+  # step. Eight minutes total, and the last screen it saw is what gets reported.
+  local DL=$((SECONDS + 480))
+  for attempt in 1 2; do
+    if [ "$SECONDS" -gt "$DL" ]; then
+      fail "$s: gave up reaching the chat after $((SECONDS))s; the last screen read: $(head -1 "$W/$p-state-texts.txt" 2>/dev/null | tr -s ' ')"
+      return 1
+    fi
     dump "$s" "$p-state"
     if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
     # the app may already be sitting on the screen that says why it will not open the chat. Report
@@ -275,6 +283,7 @@ to_chat() { # serial, user, pass, prefix
     # "no door" about a conversation that was already on screen. Wait for the conversation, and only
     # give up when the screen says something that is not a chat and not a wait.
     for w in $(seq 1 60); do
+      [ "$SECONDS" -gt "$DL" ] && break
       sleep 6; dump "$s" "$p-state"
       if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
       accept_new_key "$s" "$p-state-nk" || true
@@ -357,6 +366,18 @@ seed_photo() { # serial
   [ "${rows:-0}" -gt 0 ] || echo "WARNING: the MediaStore does not list gate-photo on $s - a picker with no tile after this is the device, not the app"
 }
 
+# THE SEND CONTROL ON THE MEDIA SCREEN IS NOT CALLED "Send". After a tile is picked the control at the
+# right end of the message row carries the number of picked items ("1") instead of the arrow or the
+# word, which is why run 51875181486 reported "the photo was picked but no 'Send' control followed"
+# with the photo sitting in the composer. So: try the word, then the node to the right of the message
+# field on the same row, which is where the arrow sits in the chat.
+send_control() { # prefix -> "x y"
+  local p=$1 pos
+  pos=$(fx "$p" "Send")
+  if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then echo "$pos"; return 0; fi
+  python3 "$HERE/sendpos.py" "$W/$p.xml"
+}
+
 attach_photo() { # serial, prefix -> 0 when a photo was sent
   local s=$1 p=$2 kind
   seed_photo "$s"
@@ -395,9 +416,13 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   dump "$s" "$p-at3"
   echo "===== after picking a photo on $s ====="
   head -30 "$W/$p-at3-texts.txt"
-  if ! tapf "$p-at3" "Send" "$s"; then
-    fail "attach ($s): the photo was picked but no 'Send' control followed; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; unstrand "$s" "$p" || true; return 1
+  local sc
+  sc=$(send_control "$p-at3")
+  if [ -z "$sc" ] || [ "$sc" = "0 0" ]; then
+    fail "attach ($s): the photo was picked but neither a 'Send' control nor the send position to the right of the message field was on the screen; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; unstrand "$s" "$p" || true; return 1
   fi
+  echo "send control on $s: $sc"
+  adb -s "$s" shell input tap $sc; sleep 4
   sleep 4; dump "$s" "$p-at4"
   if chat_open "$p-at4"; then
     pass "attach ($s): a photo was picked and Send was tapped; the chat is still on screen"
@@ -568,7 +593,7 @@ tap_survey() { # serial, prefix, label, user, pass, max
   printf '%s\n' "${LIST[@]}"
   if [ "${#LIST[@]}" -eq 0 ]; then block "E $label: no clickable node carrying a name was on the screen (the inventory is in $p-texts.txt)"; return 0; fi
   for line in "${LIST[@]}"; do
-    name=${line%%|*}; rest=${line#*|}; desc=${rest%%|*}; pos=${rest#*|}
+    cls=${line%%|*}; rest=${line#*|}; name=${rest%%|*}; rest=${rest#*|}; desc=${rest%%|*}; pos=${rest#*|}
     # A NODE AT 0 0 HAS NO BOUNDS: tapping it taps the top-left corner of the screen, which is how run
     # 51866311014 "tapped" a header that was never there.
     if [ "$pos" = "0 0" ]; then
@@ -581,7 +606,14 @@ tap_survey() { # serial, prefix, label, user, pass, max
     fi
     if [ "$n" -ge "$max" ]; then block "E $label: stopped at $max buttons (the full list is in $p-buttons); the rest of the screen was not driven"; break; fi
     dump "$s" "$p-before"
-    adb -s "$s" shell input tap $pos; sleep 3; n=$((n+1))
+    # A MESSAGE BUBBLE ANSWERS A LONG-PRESS, NOT A TAP. Tapping one did nothing in run 51875181486 and
+    # the gate called that a FAIL twelve times; the app was behaving correctly. A clickable TextView in
+    # the message list is long-pressed, everything else is tapped.
+    case "$cls" in
+      android.widget.TextView) adb -s "$s" shell input swipe $pos $pos 900 ;;
+      *) adb -s "$s" shell input tap $pos ;;
+    esac
+    sleep 3; n=$((n+1))
     if ! alive "$s"; then
       fail "E $label: the app was not up after tapping [$name${desc:+ / $desc}] at $pos"; shot "$s" "$p-dead"; return 1
     fi
