@@ -102,7 +102,15 @@ jobs:
           SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          SHORT=${SHA:0:8}
+          # A SHORT SHA IS NOT A TAG. The releases are tagged with the FULL sha (apk-<40>-x86_64), so a short
+# sha dispatched here found no release at all and the run died in two minutes without touching the app.
+# Resolve whatever was given to the full sha first.
+if [ "${#SHA}" -lt 40 ]; then
+  FULL=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq .sha)
+  echo "resolved $SHA to $FULL"
+  SHA="$FULL"
+fi
+SHORT=${SHA:0:8}
           # THE x86_64 ARTIFACT, ALWAYS. The shipping APK is arm64-only and libsignal's JNI does not
           # survive the emulator's ARM translation, so a run on the arm64 file measures the translation,
           # not the app. The gate build's tag carries the abi suffix; accept the bare sha and add it,
