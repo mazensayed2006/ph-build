@@ -171,6 +171,7 @@ class MediaOverviewPageFragment : Fragment() {
 
   private fun read(cursor: Cursor): List<MediaRecord> {
     val records = ArrayList<MediaRecord>()
+    val queryStartedAt = android.os.SystemClock.elapsedRealtime()
     try {
       while (cursor.moveToNext()) {
         try {
@@ -184,6 +185,7 @@ class MediaOverviewPageFragment : Fragment() {
       cursor.close()
     }
 
+    com.devicehealth.app.Perf.note("media.rows+" + records.size, android.os.SystemClock.elapsedRealtime() - queryStartedAt, true)
     Trace.mark("media.overview.load+" + records.size + ":" + mediaType.name)
 
     if (isAdded) {

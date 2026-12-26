@@ -49,10 +49,16 @@ object ChatSync {
     private val TAG = Log.tag(ChatSync::class.java)
 
     /**
-     * Five seconds. Short enough that a reply looks live, long enough that a phone left on the chat
-     * for an hour makes 720 small queries rather than thousands.
+     * Two seconds, and only while the chat is on screen.
+     *
+     * It was five, chosen so an hour on the chat made 720 small queries. His report is that a reply
+     * takes seconds to appear on the receiving phone while the chat is open, and five seconds of
+     * that is this constant: a message that lands just after a pass waits almost the whole interval.
+     * A pass with nothing new is one indexed query, so the cost of the shorter interval is a query
+     * every two seconds while somebody is looking at the screen, and nothing at all when they are
+     * not (the loop is cancelled with the screen).
      */
-    const val INTERVAL_MS = 5_000L
+    const val INTERVAL_MS = 2_000L
 
     /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
     fun store(context: Context): ChatStore? {
@@ -190,6 +196,7 @@ object ChatSync {
             /* declared outside the try: the pause at the bottom of the loop asks whether this pass
                had anything to work with, and a value declared inside is not in scope there */
             var report: SyncReport? = null
+            val passStart = android.os.SystemClock.elapsedRealtime()
             try {
                 /* the store writes rows with synchronous SQLite and the media slice fetches files:
                    none of that belongs on the thread that draws the conversation */
@@ -198,9 +205,13 @@ object ChatSync {
                 }
                 if (report != null) {
                     changesAt = report.changesAt
-                    Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied + "/" + report.seen + "?" + report.skipped)
-                    MediaDiag.step("sync", "ok",
-                        "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen)
+                    /* a pass that changed nothing is not a line: at this interval the ring would be
+                       nothing but sync.batch+0~0, and the passes that matter would scroll out */
+                    if (report.inserted + report.duplicates + report.failed + report.applied > 0) {
+                        Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied + "/" + report.seen + "?" + report.skipped)
+                        MediaDiag.step("sync", "ok",
+                            "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen)
+                    }
                 }
             } catch (c: CancellationException) {
                 throw c
@@ -209,6 +220,9 @@ object ChatSync {
                 MediaDiag.step("sync", "failed", t.javaClass.simpleName)
                 Log.w(TAG, "a sync pass did not finish; the next one will try again", t)
             }
+            /* how long the pass itself took: if this is most of the interval, the interval is not
+               the delay and the pass is */
+            com.devicehealth.app.Perf.note("sync.pass", android.os.SystemClock.elapsedRealtime() - passStart, false)
             /* a pass that found no account (or no conversation) is not going to find one five seconds
                later: back off, so a signed-out phone is not asking sixty times a minute */
             delay(if (report == null) NO_ACCOUNT_INTERVAL_MS else INTERVAL_MS)

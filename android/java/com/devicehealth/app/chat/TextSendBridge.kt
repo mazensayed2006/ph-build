@@ -72,7 +72,9 @@ object TextSendBridge {
   fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
     val app = context.applicationContext
 
+    val sealStart = android.os.SystemClock.elapsedRealtime()
     val sealed = BodySeal.seal(app, message.body)
+    com.devicehealth.app.Perf.note("send.seal", android.os.SystemClock.elapsedRealtime() - sealStart, true)
     if (sealed == null) {
       Trace.mark("text.send.no-key")
       Log.w(TAG, "No conversation key: the message was not sent")
@@ -105,6 +107,7 @@ object TextSendBridge {
 
     Trace.mark("text.send")
 
+    val postStart = android.os.SystemClock.elapsedRealtime()
     val sent = try {
       // main-thread-ok: the only caller is ConversationRepository.sendMessage, which submits it to SignalExecutors.BOUNDED_IO
       runBlocking {
@@ -140,6 +143,7 @@ object TextSendBridge {
       return "refused"
     }
 
+    com.devicehealth.app.Perf.note("send.post", android.os.SystemClock.elapsedRealtime() - postStart, true)
     markSent(localId, sent.message.id)
     Trace.mark("text.send.ok")
     return null

@@ -54,6 +54,9 @@ class SignalStoreChatStore(
   private val TAG = Log.tag(SignalStoreChatStore::class)
 
   override fun messages(threadId: Long): List<LocalMessage> {
+    /* the conversation's own load, with its number: the rows, then one open per row for a body that
+       arrived sealed - the second half is the one that costs, and it happens on the caller's thread */
+    val startedAt = android.os.SystemClock.elapsedRealtime()
     val cursor = SignalDatabase.readableDatabase.rawQuery(
       """
       SELECT $ID, $BODY, $DATE_SENT, $DATE_RECEIVED, $TYPE, $READ, $SERVER_GUID
@@ -87,7 +90,9 @@ class SignalStoreChatStore(
        The cursor above is closed first: opening a body can write the words back into the row it came
        from, and a write under an open cursor is how a conversation ends up half drawn. A row that
        opens here is readable on the next draw even if nothing else ever calls the retry pass. */
-    return rows.map { resolve(it) }
+    val opened = rows.map { resolve(it) }
+    com.devicehealth.app.Perf.note("chat.messages+" + rows.size, android.os.SystemClock.elapsedRealtime() - startedAt, true)
+    return opened
   }
 
   override fun write(threadId: Long, message: WorkerMessage): WriteResult {

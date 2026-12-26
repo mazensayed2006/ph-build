@@ -116,6 +116,26 @@ object FcmFetchManager {
   private fun fetch(context: Context) {
     val hasHighPriorityContext = highPriority
 
+    /* OURS, AND IT RUNS FIRST: the chat this app actually has.
+
+       The drain below is Signal's envelope queue, and this Worker never feeds it. It waits on a
+       latch that only Signal's own websocket can release, for WEBSOCKET_DRAIN_TIMEOUT - five
+       minutes, two when the network is marked censored - and with no Signal account the latch is
+       never released at all. So the pass that writes the worker's rows used to run only after that
+       wait: a push arrived, and the message appeared minutes later, or whenever the watch service's
+       own long poll happened to fire. That is the delay he reports as "sometimes instant, sometimes
+       many seconds" on the receiving phone.
+
+       The worker's own sync does not depend on that queue, so it goes first and the drain keeps its
+       place after it. `perf.push.sync` carries its number. */
+    val syncStart = android.os.SystemClock.elapsedRealtime()
+    try {
+      com.devicehealth.app.chat.ChatSync.syncNow(context)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the chat sync after a push did not finish", t)
+    }
+    com.devicehealth.app.Perf.note("push.sync", android.os.SystemClock.elapsedRealtime() - syncStart, true)
+
     val metricId = SignalLocalMetrics.PushWebsocketFetch.startFetch()
     val success = retrieveMessages(context)
     if (success) {
@@ -126,15 +146,6 @@ object FcmFetchManager {
       if (hasHighPriorityContext) {
         postMayHaveMessagesNotification(context)
       }
-    }
-
-    /* OURS: the chat this app actually has. The drain above is Signal's envelope queue, which this
-       Worker never feeds; a push therefore has to write the worker's own rows too, or the only thing
-       a push does is nothing. One pass, on this executor, before the services are stopped. */
-    try {
-      com.devicehealth.app.chat.ChatSync.syncNow(context)
-    } catch (t: Throwable) {
-      Log.w(TAG, "the chat sync after a push did not finish", t)
     }
 
     synchronized(this) {

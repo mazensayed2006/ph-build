@@ -49,6 +49,7 @@ object StoreInit {
     val worker = Thread({
       val result = try {
       com.devicehealth.app.Trace.mark("store.init")
+        val storeStart = android.os.SystemClock.elapsedRealtime()
         SqlCipherLibraryLoader.load()
         SignalDatabase.init(
           app,
@@ -56,6 +57,7 @@ object StoreInit {
           AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
         )
         SignalStore.init(app)
+        com.devicehealth.app.Perf.note("store.open", android.os.SystemClock.elapsedRealtime() - storeStart, true)
         /* their "first-launch" step, which nothing in this app ran: the port's AppInitialization is an
            empty no-op, so the once-only seeding every values class does never happened, and a fresh
            install read defaults that were meant to be written once. Their guard is the first-install

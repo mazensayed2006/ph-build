@@ -89,6 +89,7 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
   }
 
   override fun onCreate() {
+    Perf.begin("cold.start")
     /* OURS: their logger, switched on.
 
        `Log` starts on NoopLogger and only `Log.initialize` replaces it - and the one call that does
@@ -281,6 +282,10 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     } catch (t: Throwable) {
       Log.w(TAG, "the activity counter did not start", t)
     }
+
+    /* the launch's own number, always kept: the store opens on its own thread, so this is everything
+       onCreate did before the first screen could draw, not the store itself (that is `perf.store.open`) */
+    Perf.end("cold.start")
   }
 
   override fun onActivityStarted(activity: Activity) {

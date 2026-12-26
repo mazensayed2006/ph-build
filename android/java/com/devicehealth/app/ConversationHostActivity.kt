@@ -212,6 +212,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    Perf.begin("chat.open")
     com.devicehealth.app.Trace.mark("chat.screen")
     alive = true
 
@@ -968,6 +969,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   }
 
   override fun onResume() {
+    Perf.end("chat.open")
     super.onResume()
     Recents.show(this)
     /* OURS: the conversation is open, so the other phone's second tick is earned here - the one
