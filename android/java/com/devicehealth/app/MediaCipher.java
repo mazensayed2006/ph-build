@@ -93,6 +93,13 @@ public final class MediaCipher implements AttachmentCipher {
     }
 
     private static MediaCipher forPeer(android.content.Context c, String peerPublicRawB64, boolean fresh) {
+        /* THE KEY THAT IS ALREADY HERE IS THE FLOOR. If the peer's key cannot be read right now -
+           no network, a session mid-roll, a worker that refuses - a fresh derivation cannot happen,
+           and returning "no cipher" would refuse a picture the phone was able to send a minute ago.
+           That is the regression this guards: dropping the stored key before a replacement exists
+           turns "a stale key" into "no key at all". The stored key is only abandoned when a
+           derivation actually succeeds. */
+        byte[] kept = fresh ? null : storedKeyIn(c.getFilesDir(), null, true);
         try {
             String priv = RecoveryStore.identityPrivateJwk(c);
             if (priv == null || priv.length() == 0) {
@@ -151,6 +158,18 @@ public final class MediaCipher implements AttachmentCipher {
                (`priv`, `peer`, `agree`, `hkdf`), the exception, and the SHAPE of what the worker
                answered - length, decoded size, uncompressed/der/compressed - which is public data,
                not key material. */
+            if (kept != null) {
+                Trace.mark("media.key.stale-kept");
+                MediaDiag.step("key", "ok", "conversation (kept: the peer key could not be read - "
+                        + reasonOf(t, peerPublicRawB64) + ")");
+                MediaCipher cipher = new MediaCipher(kept);
+                for (RingKey r : ring(c)) {
+                    if (java.util.Arrays.equals(r.key, kept)) continue;
+                    cipher.previous.add(r.key);
+                    cipher.previousAt.add(r.at);
+                }
+                return cipher;
+            }
             Trace.mark("media.key.failed");
             MediaDiag.step("key", "failed", reasonOf(t, peerPublicRawB64));
             return null;
