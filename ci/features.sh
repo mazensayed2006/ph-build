@@ -2259,6 +2259,14 @@ shot $A a-final; dump $A a-final
 shot $B b-final; dump $B b-final
 applog $A a; applog $B b
 
+# ---------------------------------------------------------------------------------------------------
+# THE USER GUIDE'S SCREENS. Capture only, last, so the taps below cannot disturb any check above:
+# a screen that cannot be reached on this build says so in the log rather than being stood in for.
+if [ "${PH_GUIDE:-1}" = "1" ]; then
+  echo "##### the guide's screens (g06-g13)"
+  bash "$HERE/guide-shots.sh" "$A" "$B" "$W" || echo "the guide capture stopped early; the screens it did take are in $W"
+fi
+
 # HOW MANY OLD ROWS STAY LOCKED, AND WHY. A body sealed to the previous identity key cannot be opened
 # by the new one; the app says so on each row. He will see this, so the count goes in the report.
 LA=$(grep -c 'Locked for now' "$W/a-final-texts.txt" 2>/dev/null || true)
