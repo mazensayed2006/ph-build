@@ -42,10 +42,15 @@ jobs:
           set -euo pipefail
           SHORT=${SHA:0:8}
           mkdir -p /tmp/shots
-          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" \
-            --pattern "phone-health-$SHORT.apk" --dir /tmp/shots
+          # THE EMULATOR IS x86_64, SO IT OPENS THE x86_64 RELEASE. The build publishes one release
+          # per abi and each carries a single asset named final.apk - the older
+          # phone-health-<short>.apk name this used to ask for is not published any more, so the
+          # download matched nothing and the job failed before the emulator ever booted.
+          gh release download "apk-$SHA-x86_64" --repo "$GITHUB_REPOSITORY" \
+            --pattern "final.apk" --dir /tmp/shots
+          mv /tmp/shots/final.apk "/tmp/shots/phone-health-$SHORT.apk"
           ls -l /tmp/shots
-          sha256sum /tmp/shots/phone-health-$SHORT.apk
+          sha256sum "/tmp/shots/phone-health-$SHORT.apk"
 
       - name: boot the emulator, install, open, screenshot
         uses: ReactiveCircus/android-emulator-runner@v2
