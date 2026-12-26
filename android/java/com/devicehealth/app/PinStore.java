@@ -21,7 +21,10 @@ import javax.crypto.spec.PBEKeySpec;
    which is exactly what is missing when the phone is offline, so the native copy lives in the same
    SharedPreferences file the rest of the native side uses ("ph"), and it is the only copy the app
    reads or writes. */
-final class PinStore {
+/* PUBLIC because the send path (chat/TextSendBridge.kt) asks it whether a record is stale before it
+   sends: a package-private class is invisible to Kotlin in another package, which is what failed the
+   23:35 build. The record itself is unchanged and still has one reader and one writer here. */
+public final class PinStore {
 
     static final String PREFS = "ph";
     /* deliberately the same name the web uses, so the prefs file reads as the same record */
@@ -148,7 +151,7 @@ final class PinStore {
        the server has seen the new PIN - instead of locking him out of his own history. */
     static final String KEY_READONLY = "ph_pin_readonly";
 
-    static boolean readOnly(Context c) {
+    public static boolean readOnly(Context c) {
         try {
             return "1".equals(prefs(c).getString(KEY_READONLY, ""));
         } catch (Throwable t) {

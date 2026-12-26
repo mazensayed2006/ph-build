@@ -50,6 +50,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
 import com.devicehealth.app.R
+import com.devicehealth.app.attach.MediaDiag
 import org.thoughtcrime.securesms.util.SystemWindowInsetsSetter
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
