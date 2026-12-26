@@ -14,6 +14,9 @@ dump() { # prefix
   adb -s "$S" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1
   adb -s "$S" pull /sdcard/d.xml "$W/$1.xml" >/dev/null 2>&1
   python3 "$W/where.py" "$W/$1.xml" texts > "$W/$1-texts.txt" 2>/dev/null
+  # THE SCREEN ITSELF, KEPT. The dumps are for the gate; the PNG is what a person reads, and the guide
+  # is written from these. One file per step, named by the step.
+  adb -s "$S" exec-out screencap -p > "$W/$1.png" 2>/dev/null || true
 }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }

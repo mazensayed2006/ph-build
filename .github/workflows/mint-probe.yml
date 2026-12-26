@@ -96,4 +96,5 @@ jobs:
           path: |
             /tmp/probe/*.txt
             /tmp/probe/*.xml
+            /tmp/probe/*.png
           if-no-files-found: warn

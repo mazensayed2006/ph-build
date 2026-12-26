@@ -6,7 +6,7 @@ set -uo pipefail
 A="${SERIAL_A:-emulator-5554}"; B="${SERIAL_B:-emulator-5556}"
 W=/tmp/probe; mkdir -p "$W"
 say() { echo "$@"; }
-dump() { adb -s "$1" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/d.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
+dump() { adb -s "$1" shell uiautomator dump /sdcard/d.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/d.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; adb -s "$1" exec-out screencap -p > "$W/$2.png" 2>/dev/null || true; }
 full() { python3 - "$W/$1.xml" <<'PY'
 import sys, xml.etree.ElementTree as ET
 try: root=ET.parse(sys.argv[1]).getroot()
