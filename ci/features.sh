@@ -683,6 +683,22 @@ e_section() { # serial, user, pass
 # THE SIGNED-OUT DOOR. This section needs no account, no session and no key: it proves the screens a
 # person walks through on a phone that has never signed in - which is exactly what he does at 08:00.
 # It is its own result and it is NOT the full pass; it says so in its own summary line.
+# THE NEW-KEY CONFIRM. A phone with no identity of its own now asks before it makes one: the screen
+# says the phone gets a new key and older messages will not open on it. The gate taps it, because that
+# is what a person does, and says so in the report. Answers 0 when it tapped, 2 when there was nothing
+# to tap.
+mint_if_asked() { # prefix, serial
+  local p=$1 s=$2
+  if has "$p" "Make a new key" || has "$p" "اعمل مفتاح جديد"; then
+    if tapf "$p" "Make a new key" "$s" >/dev/null 2>&1 || tapf "$p" "اعمل مفتاح جديد" "$s" >/dev/null 2>&1; then
+      echo "  new-key confirm on $s: tapped 'Make a new key' (this phone had no identity of its own)"
+      return 0
+    fi
+    return 1
+  fi
+  return 2
+}
+
 signin_section() { # serial, prefix
   local s=$1 p=$2 pos name
   if ! door "$s" "$p-door"; then
@@ -710,22 +726,28 @@ signin_section() { # serial, prefix
     adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "${PH_CI_PASS}"; sleep 1
     dump "$s" "$p-filled"
     if tapf "$p-filled" "Sign in" "$s"; then sleep 8; dump "$s" "$p-answer"
-      if chat_open "$p-answer"; then
+      local ans="$p-answer"
+      # the confirm, when this build asks before making a key on a phone that has none
+      if mint_if_asked "$p-answer" "$s" >/dev/null 2>&1; then
+        sleep 10; dump "$s" "$p-minted"; ans="$p-minted"
+        pass "signed-out door ($s): the new-key confirm came up on a phone with no identity, and 'Make a new key' moved past it"
+      fi
+      if chat_open "$ans"; then
         pass "signed-out door ($s): the password signed the phone in and the chat opened"
-      elif has "$p-answer" "no key of its own" || has "$p-answer" "Link it from the other phone"; then
+      elif has "$ans" "no key of its own" || has "$ans" "Link it from the other phone"; then
         # THE CLIENT-SIDE WALL, IN THE APP'S OWN WORDS. A phone with no identity cannot finish a
         # password sign-in however good the password is: KeyCarrier.settle answers no-identity and the
         # login screen expands the code field with this sentence. It is the sentence he will read at
         # 08:00 on a phone that has never held an identity, so it is asserted rather than treated as a
         # failure of the form.
-        pass "signed-out door ($s): the app explains the wall in its own words - $(grep -m1 -iE 'no key of its own|Link it from the other phone' "$W/$p-answer-texts.txt" | cut -d'|' -f2 | tr -s ' ' | cut -c1-110)"
+        pass "signed-out door ($s): the app explains the wall in its own words - $(grep -m1 -iE 'no key of its own|Link it from the other phone' "$W/$ans-texts.txt" | cut -d'|' -f2 | tr -s ' ' | cut -c1-110)"
         block "signed-out door ($s): a phone with no identity cannot finish password sign-in - the code from the other phone, or the 24 words then Account > Restore on a new phone, is the way in"
-      elif has "$p-answer" "Code from the other phone"; then
-        block "signed-out door ($s): the account answered by asking for the 8-character code from the other phone, so password-only sign-in is refused for THIS account - the screen is in $p-answer-texts.txt"
-      elif has "$p-answer" "Wrong" || has "$p-answer" "incorrect" || has "$p-answer" "غير صحيح"; then
-        fail "signed-out door ($s): the password was refused: $(grep -m1 -iE 'wrong|incorrect|غير صحيح' "$W/$p-answer-texts.txt" | tr -s ' ')"
+      elif has "$ans" "Code from the other phone"; then
+        block "signed-out door ($s): the account answered by asking for the 8-character code from the other phone, so password-only sign-in is refused for THIS account - the screen is in $ans-texts.txt"
+      elif has "$ans" "Wrong" || has "$ans" "incorrect" || has "$ans" "غير صحيح"; then
+        fail "signed-out door ($s): the password was refused: $(grep -m1 -iE 'wrong|incorrect|غير صحيح' "$W/$ans-texts.txt" | tr -s ' ')"
       else
-        block "signed-out door ($s): after Sign in the screen is neither the chat nor a known answer: $(head -1 "$W/$p-answer-texts.txt" 2>/dev/null | tr -s ' ')"
+        block "signed-out door ($s): after Sign in the screen is neither the chat nor a known answer: $(head -1 "$W/$ans-texts.txt" 2>/dev/null | tr -s ' ')"
       fi
     fi
   else
@@ -863,6 +885,7 @@ register_account() { # serial, prefix, user, pass
   fi
   for i in $(seq 1 15); do
     sleep 6; dump "$s" "$p-after"
+    mint_if_asked "$p-after" "$s" >/dev/null 2>&1 && { sleep 8; dump "$s" "$p-after"; }
     if has "$p-after" "Only two accounts" || has "$p-after" "account limit"; then
       fail "register ($s): the app refused a new account: $(grep -m1 -iE 'only two accounts|limit' "$W/$p-after-texts.txt" | cut -d'|' -f2 | tr -s ' ')"
       return 1
