@@ -49,16 +49,15 @@ object ChatSync {
     private val TAG = Log.tag(ChatSync::class.java)
 
     /**
-     * Two seconds, and only while the chat is on screen.
+     * Five seconds, and only while the chat is on screen - the pause for a pass that could not hold
+     * the worker's long poll open. The loop waits on `/api/wait` instead (see below).
      *
-     * It was five, chosen so an hour on the chat made 720 small queries. His report is that a reply
-     * takes seconds to appear on the receiving phone while the chat is open, and five seconds of
-     * that is this constant: a message that lands just after a pass waits almost the whole interval.
-     * A pass with nothing new is one indexed query, so the cost of the shorter interval is a query
-     * every two seconds while somebody is looking at the screen, and nothing at all when they are
-     * not (the loop is cancelled with the screen).
+     * It is not lower than this because every request is metered: his usage line read 64,762 of
+     * 100,000 worker requests at 15:30 today, and one pass is three requests (`/api/thread`,
+     * `/api/removed`, `/api/updates`). At five seconds that is 2,160 requests an hour with the chat
+     * open; at two it would have been 5,400 and the day's allowance would be gone before evening.
      */
-    const val INTERVAL_MS = 2_000L
+    const val INTERVAL_MS = 5_000L
 
     /** The store, built once per call: cheap (it holds no connection), and it reads the account row. */
     fun store(context: Context): ChatStore? {
@@ -191,6 +190,9 @@ object ChatSync {
            the rows written while the app was closed carry the marks they were written with, and the
            ticks have to catch up before the screen shows them. */
         var changesAt = 0L
+        /* the newest row this phone has read: what the long poll asks from */
+        var lastId = 0L
+        val api = HttpWorkerApi.forApp(context.applicationContext)
 
         while (currentCoroutineContext().isActive) {
             /* declared outside the try: the pause at the bottom of the loop asks whether this pass
@@ -205,6 +207,7 @@ object ChatSync {
                 }
                 if (report != null) {
                     changesAt = report.changesAt
+                    if (report.cursorAfter > 0) lastId = report.cursorAfter
                     /* a pass that changed nothing is not a line: at this interval the ring would be
                        nothing but sync.batch+0~0, and the passes that matter would scroll out */
                     if (report.inserted + report.duplicates + report.failed + report.applied > 0) {
@@ -223,9 +226,34 @@ object ChatSync {
             /* how long the pass itself took: if this is most of the interval, the interval is not
                the delay and the pass is */
             com.devicehealth.app.Perf.note("sync.pass", android.os.SystemClock.elapsedRealtime() - passStart, false)
-            /* a pass that found no account (or no conversation) is not going to find one five seconds
-               later: back off, so a signed-out phone is not asking sixty times a minute */
-            delay(if (report == null) NO_ACCOUNT_INTERVAL_MS else INTERVAL_MS)
+            /* WAIT ON THE WORKER'S OWN LONG POLL, NOT ON THE CLOCK.
+
+               A pass is three requests, and every request is metered against a 100,000-a-day
+               allowance - his usage line (15:30) read 64,762 of it. Sleeping five seconds and asking
+               again is what fills that number. `/api/wait` holds one request open for up to 25
+               seconds and answers the moment something lands, so the same conversation costs about
+               four requests per 25 seconds instead of three every five: less than a third of the
+               traffic, and a reply arrives when it is sent rather than up to five seconds later.
+               The page the wait returns is not used - the next pass reads the rows - because the
+               pass is the thing that writes them and it must stay the only writer. */
+            if (report == null) {
+                /* no account or no conversation: nothing to wait for, and asking again soon is noise */
+                delay(NO_ACCOUNT_INTERVAL_MS)
+            } else {
+                val waited = try {
+                    withContext(Dispatchers.IO) {
+                        api.wait(since = lastId, changesSince = changesAt, timeoutSeconds = 25)
+                    }
+                    true
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (t: Throwable) {
+                    /* the held request is the fast path, not the only path: a network that will not
+                       hold it falls back to the interval */
+                    false
+                }
+                if (!waited) delay(INTERVAL_MS)
+            }
         }
     }
 }
