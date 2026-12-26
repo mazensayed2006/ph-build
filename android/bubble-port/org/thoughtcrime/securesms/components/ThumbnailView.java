@@ -382,6 +382,11 @@ public class ThumbnailView extends FrameLayout {
 
     image.setImageDrawable(drawable);
     blurHash.setImageDrawable(null);
+
+    /* THE ONE PLACE A PICTURE IS ACTUALLY HANDED TO A VIEW. Every "render ok" line in this app was
+       a log about a row, not about a screen; this mark fires only when a real drawable reaches the
+       ImageView, so a bubble that draws nothing cannot look like a success in the trace. */
+    com.devicehealth.app.Trace.mark(drawable == null ? "media.bubble.empty" : "media.bubble.drawn");
   }
 
   @UiThread
