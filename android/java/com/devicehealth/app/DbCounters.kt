@@ -55,7 +55,7 @@ object DbCounters {
     }
   }
 
-  private fun longOf(db: android.database.sqlite.SQLiteDatabase, sql: String): Long =
+  private fun longOf(db: org.thoughtcrime.securesms.database.SQLiteDatabase, sql: String): Long =
     try {
       db.rawQuery(sql, null).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
     } catch (t: Throwable) {
