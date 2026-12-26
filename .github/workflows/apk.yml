@@ -53,9 +53,12 @@ jobs:
       - name: gradle cache
         uses: actions/cache@v4
         with:
+          # the build cache too: this job compiles the same tree the gate compiles, and a hit here is
+          # the difference between an assemble and a full recompile of every module
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
+            ~/.gradle/build-cache
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle', 'android/gradle.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
@@ -71,7 +74,7 @@ jobs:
       - name: assemble
         working-directory: android
         run: |
-          gradle :app:assembleRelease --no-daemon --console=plain
+          gradle :app:assembleRelease --no-daemon --console=plain --build-cache
           ls -l app/build/outputs/apk/release/
 
       - uses: actions/upload-artifact@v4

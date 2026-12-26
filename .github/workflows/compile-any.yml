@@ -22,8 +22,14 @@ on:
         required: true
         type: string
   push:
-    branches-ignore:
-      - main
+    # TREE BRANCHES ONLY. A push to fix/**, integration/** or build/** is already compiled by
+    # gate.yml - the check main's protection requires - so this trigger compiled the same tree a
+    # second time on a second runner, six minutes per push, and told nobody anything gate.yml had not
+    # already said. The tree branches are the case this trigger exists for: they carry their own copy
+    # of the app source, and gate.yml does not run on them. A dispatch with `ref` still compiles any
+    # branch or full sha of the app repo.
+    branches:
+      - 'tree/**'
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
@@ -44,17 +50,33 @@ jobs:
       # THE APP REPO, NOT THIS ONE. The code lives in mazensayed2006/phone-health; this repo holds the
       # CI. Checking out `ref` here was the bug that made every track's attempt fail with a 422 for a
       # sha this repo has never had.
+      # TWO SOURCES, AND THE REF DECIDES WHICH.
+      #
+      # A dispatch names a branch or full sha in the APP repo, and that is what gets compiled.
+      # A push lands on a tree branch in THIS repo, and the tree branch carries its own copy of the
+      # app source - that copy is what the build compiles, so it is what has to be compiled here.
+      # Sending the tree's branch name to the app repo (what this did before) asks phone-health for a
+      # branch it does not have: every tree push since then ended at "A branch or tag with the name
+      # 'tree/...' could not be found" in checkout, so no tree branch was ever compiled and a broken
+      # Kotlin line only showed up when a build was already running.
       - uses: actions/checkout@v4
+        if: ${{ inputs.ref != '' }}
         with:
           repository: mazensayed2006/phone-health
-          ref: ${{ inputs.ref || github.ref_name }}
+          ref: ${{ inputs.ref }}
           token: ${{ secrets.PH_APP_TOKEN }}
+          fetch-depth: 0
+
+      - uses: actions/checkout@v4
+        if: ${{ inputs.ref == '' }}
+        with:
           fetch-depth: 0
 
       - name: what was checked out
         run: |
           set -euo pipefail
-          echo "ref input : ${{ inputs.ref || github.ref_name }}"
+          echo "ref input : ${{ inputs.ref }}"
+          echo "source    : ${{ inputs.ref != '' && 'phone-health' || 'this repo (tree branch)' }}"
           echo "head      : $(git rev-parse HEAD)"
           echo "branch    : $(git rev-parse --abbrev-ref HEAD)"
           echo "tree files: $(git ls-files | wc -l)"
