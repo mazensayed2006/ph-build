@@ -93,6 +93,38 @@ final class NativeAvatars {
         return back;
     }
 
+    /* THE POINTER IS THE OTHER HALF OF THE PICTURE.
+
+       `profile_avatar` is what every avatar reader looks at first: the header, the chat list and the
+       account page draw a picture only when the recipient HAS one (Recipient.getHasAvatar) and the
+       file exists. Bytes with no pointer are invisible, and that state is sticky - nothing clears
+       the remembered key, so a phone that once landed in it kept a picture on disk that no screen
+       would ever show. So the pointer is written and read here as its own fact. */
+    static boolean pointerSet(Context context, RecipientId id) {
+        if (context == null || id == null) return false;
+        try {
+            return Recipient.resolved(id).getHasAvatar();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /* The pointer, from bytes that are already on this phone: no download, no decode, no re-fetch.
+       Answers whether the recipient can draw the picture afterwards. */
+    static boolean repairPointer(Context context, RecipientId id) {
+        if (context == null || id == null) return false;
+        final Context app = context.getApplicationContext();
+        try {
+            if (readBack(app, id) <= 0) return false;
+            SignalDatabase.recipients().setProfileAvatar(id, LOCAL, true);
+            Recipient.live(id).refresh();
+            return pointerSet(app, id);
+        } catch (Throwable t) {
+            Log.w(TAG, "the avatar pointer did not take for " + id, t);
+            return false;
+        }
+    }
+
     /** How many avatar bytes this recipient actually has on disk right now; 0 when none. */
     static int readBack(Context context, RecipientId id) {
         if (context == null || id == null) return -1;
@@ -113,6 +145,8 @@ final class NativeAvatars {
             AvatarHelper.setAvatar(app, self, new ByteArrayInputStream(jpeg));
             SignalDatabase.recipients().setProfileAvatar(self, LOCAL, true);
             Recipient.live(self).refresh();
+            /* a new picture, so the decoded copy held for drawing is stale */
+            org.thoughtcrime.securesms.components.AvatarImageView.forget(self);
         } catch (Throwable t) {
             Log.w(TAG, "the picture did not reach the owner's own avatar row", t);
         }
@@ -124,6 +158,7 @@ final class NativeAvatars {
             AvatarHelper.setAvatar(app, id, new ByteArrayInputStream(jpeg));
             SignalDatabase.recipients().setProfileAvatar(id, LOCAL, true);
             Recipient.live(id).refresh();
+            org.thoughtcrime.securesms.components.AvatarImageView.forget(id);
             return true;
         } catch (Throwable t) {
             Log.w(TAG, "the picture did not reach the avatar store", t);

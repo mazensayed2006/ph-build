@@ -101,9 +101,30 @@ final class PeerAvatar {
            exactly the kind of failure that looks like "the picture does not appear" */
         diag(app, "peer-id", peer == null ? "none" : String.valueOf(peer));
 
-        if (key.equals(lastKey(app)) && NativeAvatars.readBack(app, peer) > 0) {
-            /* the same picture, already on this phone: nothing to do and nothing to say */
-            return;
+        /* THE DEDUPE HAS TO PROVE THE PICTURE IS SHOWABLE, NOT THAT BYTES EXIST.
+
+           This used to return as soon as readBack() found bytes for the same key. A file on disk
+           with no `profile_avatar` pointer draws nothing - the header reads the pointer first - so a
+           phone that had ever ended up with bytes and no pointer stayed that way for good: the key
+           was remembered, so every later open skipped the fetch, and nothing anywhere re-checked
+           that the picture could actually be drawn. Now the skip needs the pointer too; bytes that
+           are already here get the pointer written from themselves, with no download, and a pointer
+           that will not take sends this run back to the fetch instead of trusting a file the phone
+           cannot show. */
+        if (key.equals(lastKey(app))) {
+            int onDisk = NativeAvatars.readBack(app, peer);
+            if (onDisk > 0) {
+                if (NativeAvatars.pointerSet(app, peer)) {
+                    diag(app, "peer-fetch", "skipped:unchanged");
+                    return;
+                }
+                diag(app, "peer-repair", "bytes=" + onDisk + " pointer=missing");
+                if (NativeAvatars.repairPointer(app, peer)) {
+                    diag(app, "peer-repair", "ok");
+                    return;
+                }
+                diag(app, "peer-repair", "failed:fetching-again");
+            }
         }
 
         diag(app, "peer-fetch", "ok");
@@ -124,7 +145,10 @@ final class PeerAvatar {
            land, -1 a read that could not answer. */
         final int wrote = NativeAvatars.applyPeer(app, peer, jpeg);
         diag(app, "peer-set", wrote > 0 ? ("ok:" + wrote) : ("failed:" + wrote));
-        if (wrote > 0) remember(app, key);
+        /* the key is remembered only for a picture this phone can actually draw: the file AND the
+           pointer that makes every screen look at it */
+        if (wrote > 0 && NativeAvatars.pointerSet(app, peer)) remember(app, key);
+        else if (wrote > 0) diag(app, "peer-set", "bytes-only:no-pointer");
     }
 
     /* the key of the picture that is on this phone now, so the next open does not download it again */
