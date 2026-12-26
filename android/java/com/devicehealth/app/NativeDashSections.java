@@ -231,14 +231,7 @@ final class NativeDashSections {
 
             /* the last row of the account screen: what the app recorded when something went wrong.
                It opens the same screen the bridge opens, so there is one place to read it from. */
-            column.addView(actionRow(0, R.string.errors_title, false,
-                    new View.OnClickListener() {
-                        public void onClick(View v) {
-                            try {
-                                host.startActivity(new android.content.Intent(host, ErrorsActivity.class));
-                            } catch (Throwable t) {}
-                        }
-                    }, 0), gap(24));
+            addErrorsRow();
             return;
         }
 
@@ -402,8 +395,25 @@ final class NativeDashSections {
         column.addView(section(R.string.native_dash_usage), gap(24));
         column.addView(usageLine(), gap(10));
 
+        /* THE ERROR LOG BELONGS TO BOTH ACCOUNTS. It was added only on the non-owner side, so the
+           owner's own phone - the one whose traces are the whole feedback loop - had no way to open
+           it while the other phone did. Same row, same screen, one tap from the account panel. */
+        addErrorsRow();
+
         loadPeer();
         loadUsage();
+    }
+
+    /** The row that opens what the app recorded when something went wrong. */
+    private void addErrorsRow() {
+        column.addView(actionRow(0, R.string.errors_title, false,
+                new View.OnClickListener() {
+                    public void onClick(View v) {
+                        try {
+                            host.startActivity(new android.content.Intent(host, ErrorsActivity.class));
+                        } catch (Throwable t) {}
+                    }
+                }, 0), gap(24));
     }
 
     /* ---------- the pieces ---------- */
