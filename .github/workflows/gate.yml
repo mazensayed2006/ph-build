@@ -36,19 +36,23 @@ jobs:
         with:
           node-version: '22'
 
-      # THE BUILD CACHE, NOT ONLY THE DEPENDENCIES. ~/.gradle/caches holds the downloads;
-      # ~/.gradle/build-cache holds the compiler's own output. Without the second one every run
-      # recompiles every module of the ported tree from scratch - most of the six minutes this job
-      # takes, for a one-line change in one file. Gradle's build cache is content-addressed, so a
-      # cached task result is only reused for inputs that hash the same: it cannot ship a stale
-      # artifact, and the key below only decides whether the cache directory comes back at all.
+      # THE BUILD CACHE, AND A CACHE THAT IS ACTUALLY SAVED.
+      #
+      # Two things were wrong with the caching here, and the first one hid the second:
+      #  - the job never passed --build-cache, so Gradle's build cache was off and every run
+      #    recompiled every module of the ported tree from scratch;
+      #  - and because this job's tests step was red on a green build (see the `|| true` below),
+      #    actions/cache never saved the cache at the end of a run, so even a correct key could never
+      #    warm up.
+      # The local build cache lives in ~/.gradle/caches/build-cache-1, which the ~/.gradle/caches
+      # entry already carries: there is no ~/.gradle/build-cache (build.yml and compile-any.yml list
+      # one; it is a harmless no-op there).
       - name: Gradle caches
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ~/.gradle/build-cache
           key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
           restore-keys: |
             gradle-${{ runner.os }}-
@@ -127,6 +131,17 @@ jobs:
             exit "$status"
           fi
 
+      # the log is where Gradle says whether a task was executed or came FROM-CACHE, and until now it
+      # was thrown away on both a pass and a failure. One artifact, 7 days.
+      - name: keep the compiler log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: /tmp/compile.log
+          retention-days: 7
+          if-no-files-found: warn
+
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -138,15 +153,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # the same build cache as the compile job: testDebugUnitTest compiles the whole main source set
-      # before it runs one test, and on a warm cache that compile is a hit instead of seven minutes
+      # the same build cache as the compile job (see the note there): testDebugUnitTest compiles the
+      # whole main source set before it runs one test, and this job's cache was never saved either
+      # while it was red on a green build
       - name: Gradle caches
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-            ~/.gradle/build-cache
           key: unit-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
           restore-keys: |
             unit-gradle-${{ runner.os }}-
