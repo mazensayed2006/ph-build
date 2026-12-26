@@ -33,6 +33,32 @@ object MediaDiag {
     @Volatile
     private var app: Context? = null
 
+    /* ONE THREAD, NOT ONE PER ROW.
+
+       Each row used to start its own thread and post itself, so a media send wrote a dozen POSTs at
+       once and the trace filled with `http POST /api/diag/client ... tot=1000-1088ms` - a second of
+       server time each, one per worker thread, all of them sharing the connection pool with the
+       `/api/send` the person is actually waiting for. That is a diagnostic competing with the thing
+       it was added to diagnose, and it is a large part of why a send took eight seconds.
+
+       Now one thread drains one queue, one row at a time, no faster than MIN_INTERVAL_MS apart, and
+       stops after MAX_ROWS. The ring still has every row - it costs nothing and it is what the crash
+       file keeps - so what is dropped here is only the copy on the server, and a slow phone loses
+       nothing it cannot already show. */
+    private const val MIN_INTERVAL_MS = 2000L
+    private const val MAX_ROWS = 60
+
+    private val queue = java.util.concurrent.ArrayBlockingQueue<Pair<String, org.json.JSONObject>>(64)
+
+    @Volatile
+    private var sender: Thread? = null
+
+    @Volatile
+    private var sent = 0
+
+    @Volatile
+    private var lastSentAt = 0L
+
     @JvmStatic
     fun install(context: Context) {
         app = context.applicationContext
@@ -50,7 +76,12 @@ object MediaDiag {
     ) {
         /* the ring first: it costs nothing and it is what the crash file keeps */
         try {
-            com.devicehealth.app.Trace.mark("media." + step + (if (result == "ok") "" else "." + result))
+            /* THE REASON RIDES IN THE RING TOO. The row itself goes to the worker, which means the one
+               place that cannot read it is the phone in front of you: the gate and his own trace
+               showed `media.row.failed` with no word about why. The mark carries the reason, cut to
+               something a trace line can hold. */
+            val why = if (result == "ok" || reason.isEmpty()) "" else " " + reason.replace('\n', ' ').take(90)
+            com.devicehealth.app.Trace.mark("media." + step + (if (result == "ok") "" else "." + result) + why)
         } catch (t: Throwable) {
             /* the ring is a convenience, not the record */
         }
@@ -68,19 +99,54 @@ object MediaDiag {
             return
         }
 
-        try {
-            Thread({
-                try {
-                    // main-thread-ok: inside the thread started just above, never the UI
-                    kotlinx.coroutines.runBlocking {
-                        com.devicehealth.app.net.HttpWorkerApi.forApp(context).diagClient(RID, step, fields)
+        /* a full queue drops the row rather than blocking the caller: the ring has it already */
+        if (sent >= MAX_ROWS) return
+        val accepted = queue.offer(Pair(step, fields))
+        if (!accepted) return
+        start(context)
+    }
+
+    /** The one sender, started on the first row that needs it and never started twice. */
+    private fun start(context: Context) {
+        if (sender != null) return
+        synchronized(queue) {
+            if (sender != null) return
+            val t = Thread({
+                while (true) {
+                    val row: Pair<String, org.json.JSONObject> = try {
+                        queue.take()
+                    } catch (t: Throwable) {
+                        return@Thread
                     }
-                } catch (t: Throwable) {
-                    /* a diagnostic never costs the send */
+                    val since = System.currentTimeMillis() - lastSentAt
+                    if (since < MIN_INTERVAL_MS) {
+                        try {
+                            Thread.sleep(MIN_INTERVAL_MS - since)
+                        } catch (t: Throwable) {
+                            return@Thread
+                        }
+                    }
+                    lastSentAt = System.currentTimeMillis()
+                    if (sent >= MAX_ROWS) continue
+                    try {
+                        // main-thread-ok: this is the diagnostic's own thread, never the UI
+                        kotlinx.coroutines.runBlocking {
+                            com.devicehealth.app.net.HttpWorkerApi.forApp(context).diagClient(RID, row.first, row.second)
+                        }
+                        sent++
+                    } catch (t: Throwable) {
+                        /* a diagnostic never costs the send */
+                    }
                 }
-            }, "media-diag").start()
-        } catch (t: Throwable) {
-            /* nothing to add */
+            }, "media-diag")
+            t.isDaemon = true
+            t.priority = Thread.MIN_PRIORITY
+            try {
+                t.start()
+                sender = t
+            } catch (t: Throwable) {
+                /* nothing to add */
+            }
         }
     }
 }

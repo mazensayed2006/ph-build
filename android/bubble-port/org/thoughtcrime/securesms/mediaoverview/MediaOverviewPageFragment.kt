@@ -345,7 +345,12 @@ class MediaOverviewPageFragment : Fragment() {
         (holder.itemView as android.widget.TextView).text = rows[position] as String
         return
       }
-      val record = records[position]
+      /* THE ROW LIST IS THE INDEX, NOT THE RECORD LIST. With a heading between the tiles the two
+         stop agreeing at the first heading, and binding read `records[position]` for a position that
+         only exists in `rows` - `Index 7 out of bounds for length 7` on his Xiaomi, on a screen that
+         had loaded fine. In the grid the row at this position *is* the record; in detail mode there
+         are no headings and the two lists are the same order. */
+      val record = if (detail) records[position] else rows[position] as MediaRecord
       when (holder) {
         is Tile -> holder.bind(record)
         is Row -> holder.bind(record)
