@@ -3,6 +3,8 @@ package org.thoughtcrime.securesms.components;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
+import android.view.Gravity;
+import android.widget.FrameLayout;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
@@ -57,10 +59,30 @@ public class ConversationItemThumbnail extends ThumbnailView {
    * The footer line under the picture. Theirs comes from a stub in the layout; ours has no layout,
    * so it makes the footer itself the first time someone asks for it, which keeps every caller's
    * resolved()/get() honest instead of handing back null.
-   */
+   *
+   * AND IT HAS TO BE ADDED, NOT ONLY CREATED. This made the footer object and stopped there, so for
+   * a picture with no caption - where the conversation item asks THIS footer for the time and the
+   * ticks - `getActiveFooter` returned a view with no parent: `setVisibility(VISIBLE)` on a view that
+   * is in no window draws nothing, and the bubble showed a picture with no time, no ticks and no
+   * upload state at all. That is what he saw, and it is why lifting the footer above the picture
+   * changed nothing: there was nothing to lift.
+   *
+   * Added last, so it draws over the picture, at the bubble's bottom-right corner with a small
+   * margin - where Signal puts it, and over the shade the thumbnail already draws there. */
   public Stub<ConversationItemFooter> getFooter() {
     if (footer == null) {
-      footer = new Stub<>(null, ignored -> new ConversationItemFooter(getContext()));
+      footer = new Stub<>(null, ignored -> {
+        ConversationItemFooter f = new ConversationItemFooter(getContext());
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.END);
+        int m = (int) (getResources().getDisplayMetrics().density * 6);
+        lp.setMargins(m, m, m, m);
+        addView(f, lp);
+        com.devicehealth.app.Trace.mark("media.footer.attached");
+        return f;
+      });
     }
     return footer;
   }
