@@ -886,8 +886,17 @@ register_account() { # serial, prefix, user, pass
   for i in $(seq 1 15); do
     sleep 6; dump "$s" "$p-after"
     mint_if_asked "$p-after" "$s" >/dev/null 2>&1 && { sleep 8; dump "$s" "$p-after"; }
-    if has "$p-after" "Only two accounts" || has "$p-after" "account limit"; then
-      fail "register ($s): the app refused a new account: $(grep -m1 -iE 'only two accounts|limit' "$W/$p-after-texts.txt" | cut -d'|' -f2 | tr -s ' ')"
+    # THE FORM'S OWN CAPTION IS NOT A REFUSAL. "Create the sync account. Only two accounts are allowed
+    # on this device." is help text printed on the registration form and it is still on screen when the
+    # app stays there after Create account; matching it failed run 51897366284 twice, on two phones
+    # whose accounts had in fact been created (ids 51 and 52, logins 200). Only the server's own
+    # sentence counts as a refusal, and the code field appearing instead is named as the client wall.
+    if has "$p-after" "اكتمل عدد الحسابات" || has "$p-after" "account limit"; then
+      fail "register ($s): the server refused a new account: $(grep -m1 -iE 'اكتمل|limit' "$W/$p-after-texts.txt" | cut -d'|' -f2 | tr -s ' ')"
+      return 1
+    fi
+    if has "$p-after" "Code from the other phone" && has "$p-after" "Create account"; then
+      fail "register ($s): the account was created but the app stayed on the form and asked for a code from another phone - this build mints no identity on a phone that has none (the screen is in $p-after-texts.txt)"
       return 1
     fi
     if chat_open "$p-after" || has "$p-after" "Device care" || has "$p-after" "Create account" == ""; then
