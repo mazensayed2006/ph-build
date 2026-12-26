@@ -281,6 +281,7 @@ final class NativeDashSections {
            this account's own message states. The truth is written by the worker (`frozen_at`), not
            drawn here, so nothing on the other side can out-run it by re-syncing. */
         final boolean frozen = full.optLong("frozenAt", 0L) > 0L;
+        com.devicehealth.app.Trace.mark("freeze.read frozenAt=" + full.optLong("frozenAt", 0L));
         column.addView(switchRow(R.drawable.symbol_timer_slash_24, R.string.native_dash_freeze,
                 R.string.native_dash_freeze_note, frozen,
                 new android.widget.CompoundButton.OnCheckedChangeListener() {
@@ -773,10 +774,25 @@ final class NativeDashSections {
                     public void run() {
                         button.setEnabled(true);
                         if (r == null || r.kind != NativeProfile.OK) {
+                            /* OURS: WHICH refusal, said out loud. "the toggle does not stick" had three
+                               possible causes - the write never landing, the write landing but the
+                               screen reading something else, or something writing the old value back -
+                               and the screen could not tell them apart because a failure was only a
+                               toast. The kind is the answer: OFFLINE is the request, FAILED is the
+                               worker's own refusal, AUTH is a session that ended. */
+                            com.devicehealth.app.Trace.mark("freeze.set failed kind=" + (r == null ? "null" : r.kind) + " on=" + on);
                             button.setChecked(!on);
                             toast(R.string.native_profile_network);
                             return;
                         }
+                        /* THE WORKER'S OWN ANSWER IS THE STATE. `/api/freeze` answers
+                           `{ok:true, frozenAt:<ms>}` - the value it just wrote - so the switch is set
+                           from that rather than left for the reload to guess. If the reload that
+                           follows puts it back to off, the write landed and the READ is what is
+                           stale, and `freeze.read` below says so in the trace. */
+                        long written = (r.json == null) ? 0L : r.json.optLong("frozenAt", 0L);
+                        com.devicehealth.app.Trace.mark("freeze.set ok frozenAt=" + written);
+                        button.setChecked(written > 0L);
                         reload.run();
                     }
                 });

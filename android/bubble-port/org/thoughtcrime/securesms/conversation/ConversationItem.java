@@ -1570,9 +1570,24 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
          the tick - was hidden behind the picture. For an outgoing message the footer carries the
          state on its own (a pending spinner next to the time), so the overlay is not used there. It
          stays for an incoming file, where it is the download button. */
+      /* OURS: A PICTURE THAT IS STILL MOVING SHOWS IT ON THE PICTURE.
+
+         This used to hide the transfer controls for every outgoing picture, on the reasoning that the
+         footer's spinner would carry the state instead. Two things were wrong with that: the footer
+         is hidden for a picture that is not the last of its cluster (Signal's own rule), and a failed
+         outgoing picture got its retry from these same controls. So a picture in flight, and a
+         picture that failed, both showed a bare bubble - exactly what he reported as "the footer, the
+         processing and the retry are not showing".
+
+         The overlay comes back for an outgoing picture that is pending or failed, and stays hidden
+         for one that has been sent: a delivered picture keeps its clean face, and the state lives
+         where the state is happening. */
+      boolean outgoingState = messageRecord.isOutgoing() &&
+                              (messageRecord.isPending() || messageRecord.isFailed() ||
+                               slideDeck.getSlides().stream().anyMatch(it -> it.getTransferState() == AttachmentTable.TRANSFER_PROGRESS_FAILED));
       mediaThumbnailStub.require().setImageResource(requestManager,
                                                     thumbnailSlides,
-                                                    showControls && !messageRecord.isOutgoing(),
+                                                    showControls && (!messageRecord.isOutgoing() || outgoingState),
                                                     false,
                                                     getDefaultBubbleColor(hasWallpaper));
 

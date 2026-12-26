@@ -56,6 +56,21 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
     return true;
   }
 
+  /* OURS: THE DECODE DOES NOT HAPPEN ON THE THREAD THAT ASKED FOR THE PICTURE.
+
+     `loadInto` is called from the chat and from the combined colour-and-wallpaper screen, both on the
+     main thread. It decoded the wallpaper there - base64 for the picker's `data:` uri, then
+     BitmapFactory for the pixels - so a large stored wallpaper was a main-thread stall of exactly the
+     kind that produced the 98-second freeze earlier today, just smaller. The decode moved to one
+     background thread; the bitmap goes back to the view on the main thread, and the trace says how
+     long it took and how big it was, so the cost is a number rather than a suspicion. */
+  private static final java.util.concurrent.ExecutorService DECODE =
+      java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "wallpaper-decode");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+      });
+
   @Override
   public void loadInto(@NonNull ImageView imageView) {
     Bitmap cached = CACHE.get(uri);
@@ -63,15 +78,38 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
       Log.d(TAG, "Using cached value.");
       imageView.setImageBitmap(cached);
     } else {
-      /* THE PICTURE, WITHOUT THE LOADER. The chat draws its wallpaper through this method, and the
-         loader cannot open a `data:` picture (nor, in this app, a content uri) - so the same bytes
-         that make the preview work are used here, once, and cached. */
-      Bitmap direct = decodeDirectly(imageView.getContext());
-      if (direct != null) {
-        CACHE.put(uri, direct);
-        imageView.setImageBitmap(direct);
-        return;
+      final Context app = imageView.getContext().getApplicationContext();
+      final java.lang.ref.WeakReference<ImageView> target = new java.lang.ref.WeakReference<>(imageView);
+      final Uri key = uri;
+      try {
+        DECODE.execute(() -> {
+          long startedAt = android.os.SystemClock.elapsedRealtime();
+          Bitmap direct = decodeDirectly(app);
+          long took = android.os.SystemClock.elapsedRealtime() - startedAt;
+          com.devicehealth.app.Trace.mark("wallpaper.load.decode " +
+              (direct == null ? "none" : direct.getWidth() + "x" + direct.getHeight()) + " " + took + "ms");
+          if (direct != null) CACHE.put(key, direct);
+          final Bitmap out = direct;
+          new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            ImageView view = target.get();
+            if (view == null) return;
+            if (out != null) {
+              view.setImageBitmap(out);
+              return;
+            }
+            glideInto(view, key);
+          });
+        });
+      } catch (Throwable t) {
+        /* a decode that cannot be scheduled still draws: the loader path is what is left */
+        glideInto(imageView, uri);
       }
+    }
+  }
+
+  /** The loader's own path, on the main thread: it is asynchronous by itself. */
+  private static void glideInto(@NonNull ImageView imageView, @NonNull Uri uri) {
+    {
       Log.d(TAG, "Not in cache or recycled. Fetching using Glide.");
       Glide.with(imageView.getContext().getApplicationContext())
               .asBitmap()

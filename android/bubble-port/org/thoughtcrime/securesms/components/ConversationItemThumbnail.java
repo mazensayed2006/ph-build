@@ -73,6 +73,17 @@ public class ConversationItemThumbnail extends ThumbnailView {
     if (footer == null) {
       footer = new Stub<>(null, ignored -> {
         ConversationItemFooter f = new ConversationItemFooter(getContext());
+        /* THE COLOURS THE LAYOUT'S OWN ATTRIBUTES WOULD HAVE SET.
+           `ConversationItemFooter(context)` takes no AttributeSet, and its whole colour block is
+           inside `if (attrs != null)`: so a footer built in code gets no text colour, no icon colour
+           and no reveal-dot colour at all, and draws in the layout's defaults - on this app's dark
+           bubble that is a timestamp nobody can read. Their own footer is inflated from the thumbnail
+           layout, which carries footer_mode and the white colours as XML attributes; ours had
+           neither. White here is theirs for an outgoing bubble over a picture. */
+        int ink = getResources().getColor(org.signal.core.ui.R.color.core_white);
+        f.setTextColor(ink);
+        f.setIconColor(ink);
+        f.setRevealDotColor(ink);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
