@@ -31,8 +31,29 @@ for path in files:
     except Exception as e:
         print("   could not list tables: %s" % e)
         continue
+    # WHICH CONVERSATION, AND WHICH ROWS ARE IN IT. The question "the row is written but the thread
+    # shows nothing" splits into "the row belongs to another conversation" and "the row belongs here
+    # and is drawn as nothing", and only the thread table answers the first. So threads and
+    # recipients are printed too, with every thread's message count.
     for t in tables:
         low = t.lower()
+        if low in ("thread", "recipient"):
+            try:
+                cols = [r[1] for r in cur.execute("PRAGMA table_info(%s)" % t)]
+                print("   table %s: %s" % (t, ", ".join(cols)))
+                for row in list(cur.execute("SELECT * FROM %s LIMIT 12" % t)):
+                    pairs = []
+                    for c, v in zip(cols, row):
+                        if v is None:
+                            continue
+                        if isinstance(v, bytes):
+                            v = "<%d bytes>" % len(v)
+                        s2 = str(v)
+                        pairs.append("%s=%s" % (c, s2[:40]))
+                    print("      " + "  ".join(pairs))
+            except Exception as e:
+                print("      could not read %s: %s" % (t, e))
+            continue
         if not ("message" in low or "attach" in low or "part" in low):
             continue
         try:
@@ -60,4 +81,14 @@ for path in files:
                     s = s[:57] + "..."
                 pairs.append("%s=%s" % (c, s))
             print("      " + "  ".join(pairs))
+    # how many messages each thread holds, newest thread first: two conversations with the same peer
+    # look identical on the screen and only this count tells them apart
+    try:
+        cols = [r[1] for r in cur.execute("PRAGMA table_info(message)")]
+        if "thread_id" in cols:
+            print("   messages per thread:")
+            for tid, n in list(cur.execute("SELECT thread_id, count(*) FROM message GROUP BY thread_id ORDER BY max(date_sent) DESC LIMIT 8")):
+                print("      thread %s: %s messages" % (tid, n))
+    except Exception as e:
+        print("   could not count messages per thread: %s" % e)
     con.close()
