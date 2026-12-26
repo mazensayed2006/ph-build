@@ -618,6 +618,18 @@ tap_survey() { # serial, prefix, label, user, pass, max
       fail "E $label: the app was not up after tapping [$name${desc:+ / $desc}] at $pos"; shot "$s" "$p-dead"; return 1
     fi
     dump "$s" "$p-after"; shot "$s" "$p-after"
+    # AN OVERLAY THE WALK DID NOT OPEN MUST BE CLOSED BEFORE THE NEXT TAP. In run 51875181486 a
+    # long-press opened a menu and the next iteration tapped a coordinate from the bubble list that
+    # now landed on a menu item - which is how both CI accounts ended up flagged needs_provision and
+    # the run after it could not sign in at all. Any menu carrying a destructive entry is dismissed
+    # here, twice if it survives the first back.
+    if names "$p-after" | grep -qiE "$E_DENY"; then
+      say "E $label: a menu opened after [$name]; dismissing it before the next tap"
+      adb -s "$s" shell input keyevent 4; sleep 2; dump "$s" "$p-after2"
+      if names "$p-after2" | grep -qiE "$E_DENY"; then
+        adb -s "$s" shell input keyevent 4; sleep 2; dump "$s" "$p-after3"
+      fi
+    fi
     # WHAT THE CONTROL DID, BY NAME. "the app stayed up" is not a result: the screen or dialog that
     # appeared is, and "nothing happened" is a FAIL for a control that should do something.
     appeared=$(comm -13 <(names "$p-before") <(names "$p-after") 2>/dev/null | grep -vE '^[0-9: ]+$' | head -4 | paste -sd';' -)
