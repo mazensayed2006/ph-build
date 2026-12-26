@@ -484,11 +484,14 @@ d_section() { # serial, prefix, user, pass
     adb -s "$s" shell input keyevent 4; sleep 2
   done
   adb -s "$s" shell input keyevent 4; sleep 2
-  # 8: the conversation has to survive the trip - wallpaper and theme are re-read when it reopens
+  # 8: the conversation has to survive the trip ACROSS A PROCESS KILL - wallpaper and theme are
+  # re-read when the app starts cold, which is the case a person hits after the system reclaims it.
+  sh "$s" am force-stop com.devicehealth.app
+  sleep 3
   to_chat "$s" "$u" "$pw" "$p-reopen" || true
   dump "$s" "$p-reopen"
   if chat_open "$p-reopen"; then
-    pass "D 8 wallpaper and theme across a reopen: the conversation reopened after the appearance screens and the composer is there"
+    pass "D 8 wallpaper and theme across a process kill: the app was killed and reopened cold after the appearance screens, and the conversation came back with the composer"
   else
     fail "D 8: the conversation did not reopen after the appearance screens; the screen reads: $(refusal "$p-reopen")"
   fi
@@ -850,6 +853,19 @@ if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   fi
 else block "1b text B->A: the chats were not both open"; fi
 
+echo "##### 1c THE SAME TEXT CHECK A SECOND TIME, IN THE SAME RUN"
+# The delivery criterion is that every item is tested twice - the first time is not enough. A message
+# that arrives once can be a warm cache; the second pair is what says the path works.
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  STAMP2="${STAMP}b"
+  if sendtext $A a "$STAMP2-a2b"; then
+    if expect $B b2 "$STAMP2-a2b" 90; then pass "1c text A->B arrived and rendered a SECOND time"; else fail "1c the second text A->B did not arrive on B"; fi
+  fi
+  if sendtext $B b "$STAMP2-b2a"; then
+    if expect $A a2 "$STAMP2-b2a" 90; then pass "1c text B->A arrived and rendered a SECOND time"; else fail "1c the second text B->A did not arrive on A"; fi
+  fi
+else block "1c the second text pair: the chats were not both open"; fi
+
 echo "##### 7 TYPING INDICATOR on B while A types"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   TYPED=0
@@ -895,6 +911,14 @@ if want media && [ "$KEY_OK" = "1" ]; then
 echo "##### 2 PHOTO, 3 VIDEO, 4 VOICE NOTE, 5 PROFILE PHOTO, 8 WALLPAPER+COLOUR"
 # 2 photo is driven above, where the attach control lives: see attach_photo and its expect on B.
 if [ "${PHOTO_SENT:-0}" = "1" ]; then :; else block "2 photo: the attach path did not get as far as a send - the reason is the FAIL above it, with the screen in the artifact"; fi
+# THE PHOTO A SECOND TIME: the same control, the same path, in the same run.
+if [ "${PHOTO_SENT:-0}" = "1" ] && [ "${A_OPEN:-0}" = "1" ] && [ "${B_OPEN:-0}" = "1" ]; then
+  if attach_photo $A a-p2; then
+    if expect $B b-photo2 "photo" 120; then pass "2b photo: a SECOND photo sent from A rendered on B"; else fail "2b photo: the second photo did not render on B within 120s"; fi
+  fi
+else
+  block "2b the second photo: the first photo did not get through, so the repeat was not attempted"
+fi
 block "3 video: same, and the emulator's camera is synthetic - a video here is emulator content, not a person's"
 block "4 voice note: same, and the emulator's microphone is synthetic - a voice note here is emulator audio, not a person's voice"
 block "5 profile photo: not driven yet - the chat menu to the profile has not been measured on this build"
