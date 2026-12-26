@@ -1452,6 +1452,10 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
   dump $B b-photo0
   BASEB=$(imgrows b-photo0)
   echo "picture rows already in B's chat: ${BASEB:-0}"
+  # THE DATABASE IS READ WHETHER OR NOT THE PHOTO WENT OUT. It used to sit inside the "photo sent"
+  # branch, so a run whose pick failed pulled nothing at all - and the question "is the row there"
+  # is answerable on every run, including the ones that fail earlier.
+  db_rows $B b-db-pre "B before the photo"
   if attach_photo $A a; then
     PHOTO_SENT=1
     # THE PASS IS THE DRAWN PICTURE ON BOTH PHONES. The row count below is kept only as a
