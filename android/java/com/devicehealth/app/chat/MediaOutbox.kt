@@ -55,6 +55,18 @@ object MediaOutbox {
    * The row for [uri], before the upload starts. Null when the store refused it, which must not stop
    * the send: the message would then appear from the sync instead, one pass later.
    */
+  /** The picture's size, read from the file itself: no authority, no content provider, no key. */
+  private fun fileDimensions(file: android.net.Uri): Pair<Int, Int> {
+    return try {
+      val options = android.graphics.BitmapFactory.Options()
+      options.inJustDecodeBounds = true
+      android.graphics.BitmapFactory.decodeFile(file.path, options)
+      if (options.outWidth > 0 && options.outHeight > 0) Pair(options.outWidth, options.outHeight) else Pair(0, 0)
+    } catch (t: Throwable) {
+      Pair(0, 0)
+    }
+  }
+
   fun insert(
     context: Context,
     threadId: Long,
@@ -73,10 +85,23 @@ object MediaOutbox {
         return null
       }
       val local = copyToCache(app, uri, name)
+      /* THE PICTURE'S OWN SIZE, OR THE BUBBLE CANNOT DRAW IT. This asked MediaUtil, which reads the
+         picture through PartAuthority - Signal's content-uri authority. Our file is a file:// in the
+         app's cache, so that route answers nothing and the row went in as 0 x 0. A 0 x 0 attachment
+         is what collapsed the caption to one letter per line and left a media bubble with nothing in
+         it. The file itself is right here, so it is decoded directly when the first route is empty. */
       val dimensions: Pair<Int, Int> = try {
-        MediaUtil.getDimensions(app, mime, local) ?: Pair(0, 0)
+        val asked = MediaUtil.getDimensions(app, mime, local)
+        if (asked != null && asked.first > 0 && asked.second > 0) {
+          asked
+        } else {
+          val direct = fileDimensions(local)
+          MediaDiag.step("outbox", "info", "dimensions " + direct.first + "x" + direct.second
+              + (if (asked == null || asked.first <= 0) " (MediaUtil answered " + (asked?.first ?: -1) + "x" + (asked?.second ?: -1) + ")" else ""))
+          direct
+        }
       } catch (t: Throwable) {
-        Pair(0, 0)
+        fileDimensions(local)
       }
       val attachment = UriAttachment(
         dataUri = local,

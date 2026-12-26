@@ -50,7 +50,12 @@ object MediaDiag {
     ) {
         /* the ring first: it costs nothing and it is what the crash file keeps */
         try {
-            com.devicehealth.app.Trace.mark("media." + step + (if (result == "ok") "" else "." + result))
+            /* THE REASON RIDES IN THE RING TOO. The row itself goes to the worker, which means the one
+               place that cannot read it is the phone in front of you: the gate and his own trace
+               showed `media.row.failed` with no word about why. The mark carries the reason, cut to
+               something a trace line can hold. */
+            val why = if (result == "ok" || reason.isEmpty()) "" else " " + reason.replace('\n', ' ').take(90)
+            com.devicehealth.app.Trace.mark("media." + step + (if (result == "ok") "" else "." + result) + why)
         } catch (t: Throwable) {
             /* the ring is a convenience, not the record */
         }
