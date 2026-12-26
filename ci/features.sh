@@ -462,6 +462,7 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
     fail "attach ($s): the chat came back but no picture row appeared in the sender's own thread (picture rows ${base:-?} -> ${n:-?}); the screen is in $p-afterphoto"
     shot "$s" "$p-afterphoto"
   fi
+  media_marks "$s" "$p-trace"
   unstrand "$s" "$p" || true
   return 0
 }
@@ -669,6 +670,7 @@ attach_video() { # serial, prefix -> 0 when a video was sent
     shot "$s" "$p-vsent"
   fi
   shot "$s" "$p-vsent"
+  media_marks "$s" "$p-trace"
   unstrand "$s" "$p" || true
   return 0
 }
@@ -697,6 +699,21 @@ expect_video() { # serial, prefix, baseline-prefix, seconds
 # THE APP'S OWN TRACE. RecoverySync marks "rec.verify ok" the moment the server takes the proof, and
 # Trace keeps the last 60 marks in files/trace.txt. That file is the evidence a signed-out reset would
 # have something to match - it is a check to read, not a feature to build.
+# THE SENDER'S OWN MEDIA MARKS, IN THE REPORT. `media-local` (MediaSendBridge.kt:204-232) is a diag
+# row the app uploads to the worker, so it cannot be read from the phone; what IS on the phone is the
+# trace: `media.send` before anything goes up, `media.send.<state>` for every uploader state
+# (MediaSendBridge.kt:123), and `media.outbox.no-thread` when the local bubble had no thread to land
+# in (MediaOutbox.kt:71). Printing those three in the report is what tells "the row was never written"
+# from "the row was written and the bubble drew nothing" without asking the person to read a log.
+media_marks() { # serial, prefix
+  local s=$1 p=$2 t
+  t=$(tracemarks "$s" "$p")
+  echo "===== the app's own media marks on $s ====="
+  printf '%s\n' "$t" | grep -E "media\.(send|outbox|seal|row|upload|attach)" | tail -20
+  printf '%s\n' "$t" | grep -q "media\.send" || echo "  (no media.send mark at all: the picker's answer never reached MediaSendBridge)"
+  printf '%s\n' "$t" | grep -q "media\.outbox.no-thread" && echo "  media.outbox.no-thread: the local bubble had no thread to land in, so nothing could appear in the sender's own chat"
+}
+
 tracemarks() { # serial, prefix -> the trace on stdout, also saved to $W/<prefix>-trace.txt
   adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true
   tr -d '\r' < "$W/$2-trace.txt" 2>/dev/null || true
