@@ -705,6 +705,24 @@ expect_video() { # serial, prefix, baseline-prefix, seconds
 # (MediaSendBridge.kt:123), and `media.outbox.no-thread` when the local bubble had no thread to land
 # in (MediaOutbox.kt:71). Printing those three in the report is what tells "the row was never written"
 # from "the row was written and the bubble drew nothing" without asking the person to read a log.
+# THE ROW ITSELF, NOT THE APP'S RENDERING OF IT. The diag says the attachment row was inserted; this
+# pulls the phone's own database and prints the message and attachment rows with every column the
+# schema has, so "the bubble is empty" is read as a fact about columns instead of guessed at. The
+# emulator's app is debuggable, so `adb shell cat` reaches the file; the query runs here on python's
+# sqlite3, so the image needs no sqlite binary of its own.
+db_rows() { # serial, prefix, label
+  local s=$1 p=$2 label=$3 db
+  for db in signal.db message_store.db signal-store.db; do
+    if adb -s "$s" shell "ls /data/data/com.devicehealth.app/databases/$db" 2>/dev/null | grep -q "$db"; then
+      adb -s "$s" shell "cat /data/data/com.devicehealth.app/databases/$db" > "$W/$p-$db" 2>/dev/null
+      echo "pulled $db from $s: $(wc -c < "$W/$p-$db") bytes"
+    fi
+  done
+  adb -s "$s" shell "ls /data/data/com.devicehealth.app/databases/" > "$W/$p-dbs.txt" 2>/dev/null
+  echo "the databases on $s: $(tr '\n' ' ' < "$W/$p-dbs.txt" 2>/dev/null)"
+  python3 "$HERE/dbrows.py" "$W" "$p" "$label"
+}
+
 media_marks() { # serial, prefix
   local s=$1 p=$2 t
   t=$(tracemarks "$s" "$p")
@@ -1374,6 +1392,8 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
   if attach_photo $A a; then
     PHOTO_SENT=1
     if expect_rows $B b-photo "${BASEB:-0}" 120; then pass "2 photo: a photo sent from A is a picture row in B's chat"; else fail "2 photo: no picture row appeared in B's chat within 120s (the screen is in the artifact)"; fi
+    db_rows $B b-db "B after the photo"
+    db_rows $A a-db "A after the photo"
   fi
   route_survey $A a-menu "More options"
 else
