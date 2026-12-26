@@ -201,6 +201,14 @@ public class ConversationTitleView extends ConstraintLayout {
     updateVerifiedSubtitleVisibility();
   }
 
+  /* OURS: the other phone's online state and last seen, under the name.
+     It is set from the conversation's presence poll rather than from the recipient, because the
+     worker is the only thing that knows whether that phone is up; null clears it. */
+  public void setPresenceSubtitle(@Nullable String text) {
+    this.subtitle.setText(text);
+    updateSubtitleVisibility();
+  }
+
   public void setGroupRecipientSubtitle(@Nullable String members) {
     this.subtitle.setText(members);
     updateSubtitleVisibility();

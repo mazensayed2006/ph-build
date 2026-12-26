@@ -77,10 +77,7 @@ object MediaPipeline {
            derivation from the identities as they are now is cheap, and if it opens the file it also
            becomes the kept key, with the old one left in the ring for the files already here. */
         val fresh = try {
-            // main-thread-ok: callers are the downloader and the uploader, never the UI
-            val pub = kotlinx.coroutines.runBlocking {
-                com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
-            }
+            val pub = peerPublic(context)
             if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeerFresh(context, pub)
         } catch (t: Throwable) {
             null
@@ -96,14 +93,37 @@ object MediaPipeline {
     /** The conversation key: ECDH between the two identity keys, then HKDF (`MediaCipher`). */
     private fun peerCipher(context: Context): AttachmentCipher? {
         return try {
-            // main-thread-ok: the callers are the uploader and the downloader, both on their own thread
-            val pub = kotlinx.coroutines.runBlocking {
-                com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
-            }
+            val pub = peerPublic(context)
             if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeer(context, pub)
         } catch (t: Throwable) {
             null
         }
+    }
+
+    /* THE OTHER PHONE'S PUBLIC KEY, ASKED FOR ONCE A MINUTE AND NOT ONCE A FILE.
+
+       Opening a file asked `GET /api/keys` every single time, and so did sealing one - a whole round
+       trip per picture, per voice note, in each direction. On a phone with a slow link that is the
+       delay he feels, and it is paid for a value that only changes when the other phone re-mints its
+       identity. One minute is short enough that a re-pair is picked up on the next file and long
+       enough that a burst of media costs one request. */
+    @Volatile private var peerKey: String? = null
+    @Volatile private var peerKeyAt: Long = 0L
+    private const val PEER_KEY_TTL_MS = 60_000L
+
+    private fun peerPublic(context: Context): String? {
+        val now = System.currentTimeMillis()
+        val held = peerKey
+        if (held != null && now - peerKeyAt < PEER_KEY_TTL_MS) return held
+        // main-thread-ok: the callers are the uploader and the downloader, both on their own thread
+        val pub = kotlinx.coroutines.runBlocking {
+            com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
+        }
+        if (!pub.isNullOrEmpty()) {
+            peerKey = pub
+            peerKeyAt = now
+        }
+        return pub
     }
 
     private fun derive(): AttachmentCipher? {
@@ -114,8 +134,7 @@ object MediaPipeline {
         }
         val context = app ?: return null
         return try {
-            // main-thread-ok: refused on the main looper just above; the uploader's own thread calls this
-            val pub = kotlinx.coroutines.runBlocking { com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic() }
+            val pub = peerPublic(context)
             if (pub.isNullOrEmpty()) {
                 com.devicehealth.app.Trace.mark("media.key.no-peer")
                 keyFailure = "no-peer"

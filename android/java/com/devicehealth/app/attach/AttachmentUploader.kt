@@ -78,6 +78,7 @@ class AttachmentUploader(
                 MediaDiag.step("send.size", "failed", "too-big", item.size, item.mime)
                 throw AttachmentException(AttachmentException.Reason.TOO_BIG)
             }
+            Trace.enter("media.send.read")
             val plain = try {
                 item.read()
             } catch (e: AttachmentException) {
@@ -86,6 +87,9 @@ class AttachmentUploader(
             } catch (t: Throwable) {
                 MediaDiag.step("send.read", "failed", "throwable:" + t.javaClass.simpleName, item.size, item.mime)
                 throw t
+            } finally {
+                /* closed on every path: a step left open would mis-time the next one on this thread */
+                Trace.exit("media.send.read")
             }
             if (plain.isEmpty()) {
                 MediaDiag.step("send.read", "failed", "empty", item.size, item.mime)
@@ -94,7 +98,13 @@ class AttachmentUploader(
             MediaDiag.step("send.read", "ok", "", plain.size.toLong(), item.mime)
             /* the reason follows why there was no key: a session that ended is not a phone that was
                never linked, and the sentence he reads has to be the true one */
+            /* ONE MARK PER HOP, WITH ITS DURATION. "The voice note takes ages" could be the read,
+               the seal (which derives the key and may make an HTTP call), the upload, the row or the
+               attach, and the report could not tell them apart - so every hop is a timed step now and
+               the next trace names the slow one in milliseconds. */
+            Trace.enter("media.send.seal")
             val sealed = cipher.seal(plain)
+            Trace.exit("media.send.seal")
             if (sealed == null) {
                 MediaDiag.step("send.seal", "failed",
                     MediaPipeline.lastKeyFailure().ifEmpty { "no-key" }, plain.size.toLong(), item.mime)

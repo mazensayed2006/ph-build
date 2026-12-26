@@ -67,6 +67,11 @@ class WorkerMedia(
         MediaDiag.step("receive", "ok", "row", -1L, message.mediaType ?: "", message.id)
         io.execute {
             try {
+                /* ONE LINE PER HOP, WITH ITS MILLISECONDS. A voice note that "takes ages" to arrive
+                   could be the download, the open, the file write or the row, and the report could not
+                   tell them apart. These are plain marks with a duration rather than enter/exit, so a
+                   hop that throws cannot leave a step open on this thread. */
+                val downloadAt = System.currentTimeMillis()
                 val seal = try {
                     transport.download(key, message.mediaType, { _, _ -> }, { false })
                 } catch (e: AttachmentException) {
@@ -74,11 +79,14 @@ class WorkerMedia(
                         -1L, message.mediaType ?: "", message.id)
                     throw e
                 }
+                Trace.mark("media.receive.download " + (System.currentTimeMillis() - downloadAt) + "ms")
                 MediaDiag.step("receive.download", "ok", seal.algorithm,
                     seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
                 /* the conversation key, the same one every file on the worker was sealed with:
                    ECDH between the two identity keys, then HKDF */
+                val openAt = System.currentTimeMillis()
                 val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
+                Trace.mark("media.receive.open " + (System.currentTimeMillis() - openAt) + "ms")
                 if (plain == null) {
                     MediaDiag.step("receive.open", "failed",
                         /* OURS: this said "no-key", which is the EMPTY default of lastKeyFailure() -

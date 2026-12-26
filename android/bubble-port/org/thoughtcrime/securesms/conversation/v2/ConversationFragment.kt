@@ -2804,6 +2804,17 @@ class ConversationFragment :
       { viewModel.recipientSnapshot },
       { recipient ->
         AppDependencies.typingStatusRepository.onTypingStarted(requireContext(), args.threadId, recipient, 1)
+      },
+      { presence ->
+        /* OURS: online / last seen, under the name, for both phones.
+           It comes on the poll the typing indicator already makes, so the header costs no extra
+           request, and it is written on the main thread because it is a TextView. */
+        val line = com.devicehealth.app.chat.PresenceLine.of(requireContext(), presence)
+        activity?.runOnUiThread {
+          if (isAdded) {
+            binding.conversationTitleView.root.setPresenceSubtitle(line)
+          }
+        }
       }
     )
 

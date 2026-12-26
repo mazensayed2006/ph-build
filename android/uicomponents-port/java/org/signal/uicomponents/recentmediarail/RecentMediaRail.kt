@@ -19,7 +19,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,13 +101,39 @@ private fun RecentMediaRailItem(
       .onGloballyPositioned { coordinates = it }
       .clickable { onClick(coordinates?.boundsInWindow()?.roundToIntRect() ?: IntRect.Zero) }
   ) {
-    GlideImage(
-      model = remember(media) { media.thumbnailUri?.let { DecryptableUri(it, media.thumbnailTimeUs) } },
-      imageSize = DpSize(ITEM_SIZE, ITEM_SIZE),
-      scaleType = GlideImageScaleType.CENTER_CROP,
-      fadeIn = true,
-      modifier = Modifier.fillMaxSize()
-    )
+    /* THE PICTURE, READ FROM ITS OWN BYTES. The loader route draws nothing for this app's pictures
+       (see AlbumRail), so the attachment's stream is read through PartAuthority and decoded here.
+       The loader stays for a tile whose bytes will not open - a video's frame is the usual case. */
+    val context = LocalContext.current
+    val decoded by produceState<android.graphics.Bitmap?>(initialValue = null, media) {
+      value = withContext(Dispatchers.IO) {
+        try {
+          val u = media.thumbnailUri
+          if (u == null) null else org.thoughtcrime.securesms.mms.PartAuthority.getAttachmentStream(context, u)?.use {
+            android.graphics.BitmapFactory.decodeStream(it)
+          }
+        } catch (t: Throwable) {
+          null
+        }
+      }
+    }
+    val picture = decoded
+    if (picture != null) {
+      Image(
+        bitmap = picture.asImageBitmap(),
+        contentScale = ContentScale.Crop,
+        contentDescription = null,
+        modifier = Modifier.fillMaxSize()
+      )
+    } else {
+      GlideImage(
+        model = remember(media) { media.thumbnailUri?.let { DecryptableUri(it, media.thumbnailTimeUs) } },
+        imageSize = DpSize(ITEM_SIZE, ITEM_SIZE),
+        scaleType = GlideImageScaleType.CENTER_CROP,
+        fadeIn = true,
+        modifier = Modifier.fillMaxSize()
+      )
+    }
 
     Box(
       modifier = Modifier
