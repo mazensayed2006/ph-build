@@ -47,6 +47,40 @@ class HttpWorkerApi(
 
   override val baseUrl: String = rawBaseUrl.trimEnd('/')
 
+  /* THE STANDBY, AND WHY IT IS HERE RATHER THAN IN A LAYER ABOVE.
+
+     The day's requests are counted per Cloudflare account, so the only standby that adds anything is
+     a second worker on a second account: same code, same Turso database, its own 100,000 requests a
+     day. Its address arrives two ways - inside the bundle at build time, and from `/api/ping` on the
+     primary (`alt`), so a phone that has never seen it still learns it on the first successful call.
+
+     What it must never do is lose a message. A send that is refused is retried against the standby
+     with the same body and the same clientId, and the worker dedupes by clientId, so the retry can
+     land the row twice at most once. If both refuse, the row stays a failed send with the words in
+     it, which is the honest answer and the one he can retry. */
+  @Volatile private var standby: String? = STANDBY_BASE.takeIf { it.isNotBlank() }
+
+  /** Until this instant the standby answers first; 0 means the primary does. */
+  @Volatile private var standbyUntil: Long = 0L
+
+  /** Takes the standby address the worker hands out. Ignored when it is empty or the same base. */
+  fun adoptStandby(url: String?) {
+    val clean = url?.trim()?.trimEnd('/')?.takeIf { it.startsWith("http") && it != baseUrl }
+    if (clean != null) standby = clean
+  }
+
+  private fun standbyNow(): String? {
+    val s = standby ?: return null
+    return if (System.currentTimeMillis() < standbyUntil) s else null
+  }
+
+  /** An answer that says "not from this base, not now": the day's allowance, the governor, a fault. */
+  private fun isRefusal(t: Throwable): Boolean = when (t) {
+    is WorkerException.Network -> true
+    is WorkerException.Http -> t.status == 429 || t.status == 503 || t.status >= 500
+    else -> false
+  }
+
   override fun adoptToken(token: String) {
     tokens.save(token, baseUrl)
   }
@@ -57,6 +91,8 @@ class HttpWorkerApi(
 
   override suspend fun ping(): ServerInfo = io {
     val o = callJson("GET", "/api/ping", auth = false)
+    /* the primary hands out the standby's address; an empty answer leaves whatever the bundle had */
+    adoptStandby(o.optString("alt", ""))
     ServerInfo(
       ok = o.optBoolean("ok", false),
       time = o.optLong("t", 0L),
@@ -411,14 +447,56 @@ class HttpWorkerApi(
     }
   }
 
-  /** A JSON call: the 401 probe, then the body, then the refusal. */
+  /**
+   * A JSON call against whichever base will serve it.
+   *
+   * The order is: the standby while it is the one answering, otherwise the primary. A primary that
+   * refuses - the day's allowance gone (429), the governor's 503, a 5xx, or no connection - is
+   * retried once against the standby with the identical request, and the standby then answers first
+   * for [STANDBY_HOLD_MS] so the next calls do not spend a request discovering the same refusal.
+   */
   private fun callJson(
     method: String,
     pathAndQuery: String,
     json: JSONObject? = null,
     auth: Boolean = true
   ): JSONObject {
-    val absoluteUrl = url(pathAndQuery)
+    val held = standbyNow()
+    if (held != null) {
+      try {
+        return callJsonOn(held, method, pathAndQuery, json, auth)
+      } catch (t: Throwable) {
+        if (!isRefusal(t)) throw t
+        /* the standby is not serving either: stop preferring it and let the primary answer */
+        standbyUntil = 0L
+        com.devicehealth.app.Trace.mark("net.standby.refused")
+      }
+    }
+
+    try {
+      return callJsonOn(baseUrl, method, pathAndQuery, json, auth)
+    } catch (t: Throwable) {
+      val other = standby
+      if (other != null && isRefusal(t)) {
+        com.devicehealth.app.Trace.mark("net.primary.refused " + pathAndQuery.substringBefore('?'))
+        val answer = callJsonOn(other, method, pathAndQuery, json, auth)
+        standbyUntil = System.currentTimeMillis() + STANDBY_HOLD_MS
+        com.devicehealth.app.Trace.mark("net.standby.answered " + pathAndQuery.substringBefore('?'))
+        return answer
+      }
+      throw t
+    }
+  }
+
+  /** One JSON call against one base: the 401 probe, then the body, then the refusal. */
+  private fun callJsonOn(
+    base: String,
+    method: String,
+    pathAndQuery: String,
+    json: JSONObject? = null,
+    auth: Boolean = true
+  ): JSONObject {
+    val absoluteUrl = base + pathAndQuery
     var answer = raw(method, absoluteUrl, json = json, auth = auth)
 
     if (answer.code == 401 && auth) {
@@ -541,6 +619,16 @@ class HttpWorkerApi(
      * wins over this one.
      */
     const val FALLBACK_BASE_URL = "https://phone-health-preview.studentmailmail28.workers.dev"
+
+    /**
+     * The standby worker's address, baked in at build time (`-PphStandby=...`), empty until the
+     * second account is deployed. Empty is a working state: the phone then uses one base and
+     * `/api/ping` can still hand it an address at runtime.
+     */
+    const val STANDBY_BASE = ""
+
+    /** How long the standby answers first after the primary refused: ten minutes. */
+    private const val STANDBY_HOLD_MS = 10L * 60L * 1000L
 
     /** `/api/thread` defaults to 200 and caps at 400 (`src/api.js` line 1029). */
     const val PAGE_SIZE = 400
