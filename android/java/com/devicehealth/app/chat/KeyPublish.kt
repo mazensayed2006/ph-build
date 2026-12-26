@@ -35,6 +35,16 @@ object KeyPublish {
   /** The preferences the session already lives in, so this needs no store of its own. */
   private const val PREFS = "ph"
   private const val KEY = "key_published"
+  private const val KEY_AT = "key_published_at"
+
+  /* HOW SOON A REPEAT PUBLISH IS POINTLESS.
+
+     The publish itself is what costs: on his trace the same key went up twice inside one second on
+     one chat open (`key.republished` at +749ms and +1071ms), each about 0.7s of server time, and the
+     send that was waiting on the same connection pool paid for both. A key that this phone already
+     sent, unchanged, half an hour ago is still the server's key unless the store was wiped, and half
+     an hour is short enough that a wiped store heals inside one session. */
+  private const val FRESH_MS = 30L * 60L * 1000L
 
   /* OURS: one publish per ACCOUNT, not one per process.
      The identity key is already one per install - it lives in the wrapped blob (`Ek`), which is
@@ -61,6 +71,15 @@ object KeyPublish {
   }
 
   private fun publish(context: Context, account: String) {
+    /* THE GUARD BELONGS INSIDE THE TASK, NOT ONLY IN ensure().
+       `ensure` checks publishedFor and then enqueues, so two callers in the same second - the chat
+       opening and the media pipeline, which is exactly what his trace shows - both see "not yet
+       published", both enqueue, and both post the same key. Re-checking here, on the single worker
+       thread, makes the second one a no-op. */
+    if (publishedFor.get() == account) {
+      Trace.mark("key.publish.skipped")
+      return
+    }
     /* OURS: no session, no publish - and nothing recorded as published.
 
        `ensure` runs at launch (PhoneHealthApp), which is before anyone signs in and therefore before
@@ -117,6 +136,13 @@ object KeyPublish {
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val same = prefs.getString(KEY, "") == wire
 
+    /* unchanged and recently sent: nothing to tell the server */
+    if (same && System.currentTimeMillis() - prefs.getLong(KEY_AT, 0L) < FRESH_MS) {
+      publishedFor.set(account)
+      Trace.mark("key.publish.fresh")
+      return
+    }
+
     /* OURS: published on every launch, not only when the value changes.
 
        The prefs know what this phone sent, not what the worker still holds. A store that was wiped,
@@ -127,7 +153,7 @@ object KeyPublish {
     try {
       // main-thread-ok: publish is submitted to this object's single worker by ensure(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).publishKey(wire) }
-      prefs.edit().putString(KEY, wire).apply()
+      prefs.edit().putString(KEY, wire).putLong(KEY_AT, System.currentTimeMillis()).apply()
       publishedFor.set(account)
       Trace.mark(if (same) "key.republished" else "key.published")
       /* the key may have been what the cipher was missing: drop the held one so the next seal or
