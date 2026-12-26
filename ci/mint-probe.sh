@@ -25,7 +25,10 @@ clear_sys() { # prefix
   if [ "$pos" != "0 0" ] && [ -n "$pos" ]; then adb -s "$S" shell input tap $pos; say "  cleared a system dialog at $pos"; sleep 3; fi
   return 0
 }
-chat_open() { has "$1" "Message composition" || has "$1" "Device Health message" || has "$1" "Type a message"; }
+# THE CONVERSATION IS THE CONVERSATION, LINKED OR NOT. A phone that has just made its key lands in the
+# chat with "No one is linked yet" and a composer that reads "Sending is off until the pairing is done";
+# run 51912281514 called that UNKNOWN even though the tap had worked.
+chat_open() { has "$1" "Message composition" || has "$1" "Device Health message" || has "$1" "Type a message" || has "$1" "No one is linked yet" || has "$1" "Sending is off until" || has "$1" "I HAVE AN INVITE CODE"; }
 
 say "##### the door"
 adb -s "$S" shell am force-stop com.devicehealth.app
