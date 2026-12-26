@@ -44,14 +44,26 @@ object MediaSendBridge {
            Only a result with nothing in it is really not ours. */
         if (result.isPushPreUpload) {
             if (result.nonUploadedMedia.isEmpty()) {
+                /* OURS: this exit used to leave NO trace mark and NO words on the screen - the only
+                   two hops in this file that were invisible from the phone. A picked picture that
+                   vanishes with nothing written anywhere is the worst answer the app can give, so it
+                   is marked here and said out loud below. */
+                Trace.mark("media.send.skipped-pre-upload-empty")
                 MediaDiag.step("send", "skipped", "pre-upload-empty")
+                fail(app0(context), AttachmentException.Reason.STORE)
                 return false
             }
             MediaDiag.step("send", "ok", "pre-upload-taken:" + result.nonUploadedMedia.size)
         }
         val media = result.nonUploadedMedia
         if (media.isEmpty()) {
+            /* OURS: the same silence, and the likelier of the two: a result that carries no media at
+               all (the picker handed back nothing to send) returned here without a mark and without a
+               word, so the picture disappeared with no row, no upload and nothing in any log the
+               person can reach. */
+            Trace.mark("media.send.skipped-no-media")
             MediaDiag.step("send", "skipped", "no-media")
+            fail(app0(context), AttachmentException.Reason.STORE)
             return false
         }
 
@@ -199,6 +211,9 @@ object MediaSendBridge {
         AttachmentKind.VOICE -> "voice.m4a"
         AttachmentKind.FILE -> "file"
     }
+
+    /** the application context, for the two exits that run before the send's own is taken */
+    private fun app0(context: Context): Context = context.applicationContext
 
     /** one row in the worker diag table: did the local bubble get written, and with what */
     private fun noteLocalRow(
