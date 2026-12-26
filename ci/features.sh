@@ -1454,13 +1454,24 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
   echo "picture rows already in B's chat: ${BASEB:-0}"
   if attach_photo $A a; then
     PHOTO_SENT=1
-    # THE PASS IS THE DRAWN PICTURE. The row count below is kept only as a diagnostic: it says the
-    # list grew an image node, which is not the same as the picture being on the screen.
-    if picture_drawn $B b-photo 120; then
-      pass "2 photo: the picture ITSELF is drawn in B's thread - $(python3 "$HERE/pix.py" count "$W/b-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1) magenta pixels of the picture A sent are inside the message band; the band is saved as b-photo-drawn.png and the whole screen as b-photo-screen.png"
+    # THE PASS IS THE DRAWN PICTURE ON BOTH PHONES. The row count below is kept only as a
+    # diagnostic: it says the list grew an image node, which is not the same as the picture being on
+    # the screen. And one side is not a pass - the sender's own thread has to show it too.
+    B_DRAWN=0; A_DRAWN=0
+    if picture_drawn $B b-photo 120; then B_DRAWN=1; fi
+    if picture_drawn $A a-photo 60; then A_DRAWN=1; fi
+    B_PX=$(python3 "$HERE/pix.py" count "$W/b-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1 | tr -d '\r')
+    A_PX=$(python3 "$HERE/pix.py" count "$W/a-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1 | tr -d '\r')
+    ROWS_NOW=$(imgrows b-photo)
+    echo "the picture, by pixels: A=${A_PX:-0} B=${B_PX:-0} (magenta inside the message band; the row count went ${BASEB:-0} -> ${ROWS_NOW:-0}, a diagnostic only)"
+    if [ "$B_DRAWN" = "1" ] && [ "$A_DRAWN" = "1" ]; then
+      pass "2 photo: the picture ITSELF is drawn in the thread on BOTH phones - A ${A_PX:-0} magenta pixels (a-photo-drawn.png), B ${B_PX:-0} (b-photo-drawn.png), whole screens a-photo-screen.png and b-photo-screen.png"
+    elif [ "$B_DRAWN" = "1" ]; then
+      fail "2 photo: UNPROVEN - B shows the picture (${B_PX:-0} pixels, b-photo-drawn.png) and A does NOT (${A_PX:-0} pixels, a-photo-screen.png): the sender's own thread is the side that failed"
+    elif [ "$A_DRAWN" = "1" ]; then
+      fail "2 photo: UNPROVEN - A shows the picture (${A_PX:-0} pixels, a-photo-drawn.png) and B does NOT (${B_PX:-0} pixels, b-photo-screen.png): the receiver is the side that failed"
     else
-      ROWS_NOW=$(imgrows b-photo)
-      fail "2 photo: UNPROVEN - no pixel of the picture A sent appears in B's thread after 120s (magenta count $(python3 "$HERE/pix.py" count "$W/b-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1)); what B's list did grow is ${BASEB:-0} -> ${ROWS_NOW:-0} image nodes, which is not the same thing; the screen is b-photo-screen.png"
+      fail "2 photo: UNPROVEN - neither side shows the picture (A ${A_PX:-0} magenta pixels, B ${B_PX:-0}); the screens are a-photo-screen.png and b-photo-screen.png and the row count went ${BASEB:-0} -> ${ROWS_NOW:-0}, which is not the same thing"
     fi
     db_rows $B b-db "B after the photo"
     db_rows $A a-db "A after the photo"
