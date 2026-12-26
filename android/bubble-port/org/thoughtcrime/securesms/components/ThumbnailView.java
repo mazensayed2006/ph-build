@@ -633,7 +633,9 @@ public class ThumbnailView extends FrameLayout {
     final Uri    uri  = slide.getDisplayUri();
     final String type = slide.getContentType();
     if (uri == null || type == null) return false;
-    if (!type.startsWith("image/")) return false;
+    final boolean picture = type.startsWith("image/");
+    final boolean video   = type.startsWith("video/");
+    if (!picture && !video) return false;
     try {
       DIRECT_IO.execute(new Runnable() {
         public void run() {
@@ -643,7 +645,12 @@ public class ThumbnailView extends FrameLayout {
             if (in != null) {
               byte[] bytes = readAll(in);
               in.close();
-              if (bytes != null && bytes.length > 0) decoded = decodeBounded(bytes);
+              if (bytes != null && bytes.length > 0) {
+                /* A VIDEO'S POSTER IS ITS OWN FRAME, at the frame's own size. Without this the
+                   video bubble was a black box: the poster frame came from a thumbnail row that
+                   these messages do not have. */
+                decoded = video ? firstFrame(bytes, type) : decodeBounded(bytes);
+              }
             }
           } catch (Throwable t) {
             com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
@@ -666,7 +673,15 @@ public class ThumbnailView extends FrameLayout {
                 if (!result.isDone()) result.set(false);
                 return;
               }
+              /* THE BOX IS THE PICTURE'S OWN SHAPE, NOT A FIXED ONE.
+                 His rule (14:49): the thumbnail takes the aspect ratio of the picture or the video
+                 that was sent - a tall picture is tall, a wide one is wide, a video follows its own
+                 frame. The natural size is handed to the measure pass here, from the decoded bitmap
+                 itself, so every bubble is shaped by its media and none by a constant. */
+              dimens[WIDTH]  = bitmap.getWidth();
+              dimens[HEIGHT] = bitmap.getHeight();
               image.setImageDrawable(new BitmapDrawable(getResources(), bitmap));
+              requestLayout();
               com.devicehealth.app.Trace.mark("media.bubble.drawn " + bitmap.getWidth() + "x" + bitmap.getHeight());
               if (!result.isDone()) result.set(true);
             }
@@ -677,6 +692,50 @@ public class ThumbnailView extends FrameLayout {
     } catch (Throwable t) {
       com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
       return false;
+    }
+  }
+
+  /* A frame from the video, at the frame's own size: the poster the bubble draws and the shape the
+     bubble takes. The bytes are written to a cache file because MediaMetadataRetriever reads a
+     source, not a stream. */
+  private Bitmap firstFrame(@NonNull byte[] bytes, @NonNull String type) {
+    java.io.File temp = null;
+    try {
+      temp = java.io.File.createTempFile("bubble-video", ".mp4", getContext().getCacheDir());
+      java.io.FileOutputStream out = new java.io.FileOutputStream(temp);
+      try {
+        out.write(bytes);
+      } finally {
+        out.close();
+      }
+
+      android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+      try {
+        retriever.setDataSource(temp.getAbsolutePath());
+        Bitmap frame = retriever.getFrameAtTime(500000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+        if (frame == null) frame = retriever.getFrameAtTime(0);
+        if (frame == null) return null;
+        int longest = Math.max(frame.getWidth(), frame.getHeight());
+        if (longest > 1600) {
+          float ratio = 1600f / longest;
+          Bitmap scaled = Bitmap.createScaledBitmap(frame,
+              Math.max(1, Math.round(frame.getWidth() * ratio)),
+              Math.max(1, Math.round(frame.getHeight() * ratio)), true);
+          if (scaled != frame) frame.recycle();
+          frame = scaled;
+        }
+        com.devicehealth.app.Trace.mark("media.bubble.video-frame " + frame.getWidth() + "x" + frame.getHeight());
+        return frame;
+      } finally {
+        try { retriever.release(); } catch (Throwable ignored) {}
+      }
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.mark("media.bubble.video-frame-failed " + t.getClass().getSimpleName());
+      return null;
+    } finally {
+      if (temp != null) {
+        try { temp.delete(); } catch (Throwable ignored) {}
+      }
     }
   }
 
