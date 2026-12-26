@@ -200,7 +200,12 @@ jobs:
           gradle --no-daemon --console=plain --build-cache :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
-          grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40
+          # `|| true` IS LOAD-BEARING. GitHub runs this script with bash -e (the default shell is
+          # `bash --noprofile --norc -e -o pipefail`), so a grep that matches nothing exits 1 and
+          # aborts the step - which is what made this job red on every build where the tests PASSED:
+          # UNIT_EXIT=0 and "Process completed with exit code 1" in the same log, on 51863991168 and
+          # 51867540260. The only thing that decides this step is $status, from gradle.
+          grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40 || true
           if [ "$status" -ne 0 ]; then tail -n 60 /tmp/unit.log; fi
           exit "$status"
 
