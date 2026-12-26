@@ -1810,7 +1810,16 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       }
     });
 
-    contactPhoto.setAvatar(requestManager, recipient, false);
+    /* THE SENDER'S OWN PICTURE, FROM THE SAME SOURCE AS THE HEADER. `Recipient.contactPhoto` is null
+       for self in this tree, so a message of his own drew the letter in the chat rows while the
+       header showed his photo - his trace (15:26) carries the line `avatar.draw empty (no picture on
+       this phone for RecipientId::4)` for exactly this row. The profile path is what the header and
+       the profile sheet already read. */
+    if (recipient.isSelf()) {
+      contactPhoto.setAvatarUsingProfile(recipient);
+    } else {
+      contactPhoto.setAvatar(requestManager, recipient, false);
+    }
     badgeImageView.setBadgeFromRecipient(recipient, requestManager);
     badgeImageView.setClickable(false);
   }
