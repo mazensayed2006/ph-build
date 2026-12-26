@@ -288,6 +288,11 @@ class MediaOverviewPageFragment : Fragment() {
       fun bind(record: MediaRecord) {
         val uri = record.attachment?.thumbnailUri ?: record.attachment?.uri
         val t = thumb
+        /* THE WHOLE PICTURE IN THE TILE, NOT THE MIDDLE OF IT. His rule for every thumbnail surface
+           is that it takes the shape of the picture that was sent; in a grid the tile is the fixed
+           shape, so the picture is fitted inside it instead of being cropped to fill it. His All
+           media screen (15:19) showed each screenshot zoomed and cut off at both edges. */
+        t?.setScaleType(ImageView.ScaleType.FIT_CENTER)
         if (t != null) {
           /* A FILE IN THIS APP'S OWN STORAGE IS DECODED HERE, NOT THROUGH GLIDE. Received pictures
              are file:// uris under the app's worker-media directory, and a tile that depends on a
