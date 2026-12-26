@@ -88,14 +88,13 @@ public class ConversationItemThumbnail extends ThumbnailView {
     setConversationColor(missingThumbnailBackgroundColor);
     applyCorners();
 
-    /* THE PICTURE'S OWN SIZE, NOT ZERO. This passed 0, 0, which becomes `dimens` inside
-       ThumbnailView - so every bubble picture was "size unknown" no matter what the row said, and
-       the bubble then measured itself from nothing. The attachment carries the width and height the
-       media path recorded; they are handed over here. */
-    final int pictureWidth  = slide.asAttachment().getWidth();
-    final int pictureHeight = slide.asAttachment().getHeight();
-    super.setImageResource(requestManager, slide, showControls, isPreview,
-                           pictureWidth, pictureHeight, missingThumbnailBackgroundColor);
+    /* STILL 0, 0, AND THE BOX NO LONGER COMES FROM HERE.
+       The attachment's own width and height are not reachable from this tree: `Attachment` is a
+       compiled interface with no pixel dimensions on it, so `asAttachment().getWidth()` does not
+       compile - that is what failed build 51943775291 twice on these two lines. It does not matter,
+       because the bubble's size is decided in ThumbnailView.onMeasure from the parent's measure
+       spec, which is where a picture of unknown size gets its box (media.thumb.no-size-box). */
+    super.setImageResource(requestManager, slide, showControls, isPreview, 0, 0, missingThumbnailBackgroundColor);
   }
 
   public Object setCorners(int topLeft, int topRight, int bottomRight, int bottomLeft) {
