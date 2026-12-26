@@ -1647,6 +1647,14 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     fi
     db_rows $B b-db "B after the photo"
     db_rows $A a-db "A after the photo"
+    # ONE BUBBLE OR TWO. His rule (15:46): a picture and its caption are one bubble, the caption under
+    # the picture inside the same bubble, with the time and the tick on that bubble's bottom row. The
+    # dump's own rectangles answer it: the caption must sit inside the picture's width, directly under
+    # it, and the footer inside the caption's strip.
+    dump $A a-bubble
+    python3 "$HERE/bubblebox.py" "$W/a-bubble.xml" "A caption-in-bubble" || true
+    dump $B b-bubble
+    python3 "$HERE/bubblebox.py" "$W/b-bubble.xml" "B caption-in-bubble" || true
   fi
   route_survey $A a-menu "More options"
 else
