@@ -97,6 +97,19 @@ public class ConversationItemThumbnail extends ThumbnailView {
     super.setImageResource(requestManager, slide, showControls, isPreview, 0, 0, missingThumbnailBackgroundColor);
   }
 
+  /**
+   * OURS: the missing-picture box, and the retry on it. A tap on a placeholder that says "tap to
+   * retry" must actually retry, which is the one thing a placeholder is not allowed to fake.
+   */
+  public void setMissing(@Nullable String label, boolean retryable, @Nullable Runnable onRetry) {
+    showMissing(label, retryable);
+    if (retryable && onRetry != null) {
+      setOnClickListener(v -> onRetry.run());
+    } else {
+      setOnClickListener(null);
+    }
+  }
+
   public Object setCorners(int topLeft, int topRight, int bottomRight, int bottomLeft) {
     corners = new Projection.Corners(topLeft, topRight, bottomRight, bottomLeft);
     applyCorners();

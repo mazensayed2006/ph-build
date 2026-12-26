@@ -1126,6 +1126,11 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
     return MessageRecordUtil.hasAudio(messageRecord);
   }
 
+  /** OURS: the phone's language, for the two words a placeholder says. */
+  private static boolean ar() {
+    return java.util.Locale.getDefault().getLanguage().startsWith("ar");
+  }
+
   private boolean hasThumbnail(MessageRecord messageRecord) {
     return MessageRecordUtil.hasThumbnail(messageRecord);
   }
@@ -1570,6 +1575,37 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
                                                     showControls && !messageRecord.isOutgoing(),
                                                     false,
                                                     getDefaultBubbleColor(hasWallpaper));
+
+      /* OURS: A PICTURE MESSAGE WITH NO PICTURE IS STILL A PICTURE MESSAGE.
+
+         Two of his messages rendered as nothing but a timestamp and a padlock - the row was there,
+         the footer was there, and the picture drew nothing at all. `setImageResource` above turns
+         itself invisible when there are no slides to draw, so a media message whose attachment never
+         landed looks like a text message with no words in it.
+
+         What is drawn instead is the box the picture would have taken, saying what is happening to
+         it: on its way, not sent with a tap to retry, or not downloaded yet. The tap goes through
+         this app's own retry door, so a placeholder that offers a retry actually performs one. */
+      if (thumbnailSlides.isEmpty()) {
+        boolean failed = messageRecord.isFailed() ||
+                         slideDeck.getSlides().stream().anyMatch(it -> it.getTransferState() == AttachmentTable.TRANSFER_PROGRESS_FAILED);
+        boolean outgoing = messageRecord.isOutgoing();
+        String label;
+        if (!outgoing) {
+          label = ar() ? "الصورة لسه ما نزلتش" : "Picture not downloaded yet";
+        } else if (failed) {
+          label = ar() ? "الصورة ما اتبعتتش — اضغط للإعادة" : "Picture not sent - tap to retry";
+        } else {
+          label = ar() ? "الصورة في الطريق" : "Picture on its way";
+        }
+        mediaThumbnailStub.require().setMissing(label, outgoing && failed, () -> {
+          try {
+            com.devicehealth.app.chat.SendRetry.INSTANCE.attempt(getContext(), messageRecord);
+          } catch (Throwable t) {
+            com.devicehealth.app.Trace.mark("media.placeholder.retry-failed");
+          }
+        });
+      }
       mediaThumbnailStub.require().setPlayOverlayForced(inlinePlaybackEnded);
       if (!messageRecord.isOutgoing()) {
         mediaThumbnailStub.require().setConversationColor(getDefaultBubbleColor(hasWallpaper));

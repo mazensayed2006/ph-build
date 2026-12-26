@@ -152,7 +152,7 @@ class MediaEditActivity : ComponentActivity() {
     val recipientName = try { recipient?.getDisplayName(this).orEmpty() } catch (t: Throwable) { "" }
 
     state = MediaEditState(
-      recipientId = recipient?.id ?: org.signal.core.models.recipients.RecipientId.UNKNOWN,
+      recipientId = recipient?.let { org.signal.mediasend.MediaRecipientId(it.id.toLong()) },
       selectedMedia = listOf(media),
       focusedMedia = media,
       editorStateMap = mapOf(sourceUri to EditorState.Image(model)),

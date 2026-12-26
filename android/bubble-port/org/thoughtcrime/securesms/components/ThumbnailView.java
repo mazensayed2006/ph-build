@@ -426,6 +426,19 @@ public class ThumbnailView extends FrameLayout {
     }
   }
 
+  /**
+   * OURS: a picture message with no picture. The box the picture would have taken, with the state
+   * inside it - see [MissingMediaDrawable]. The view is made visible on purpose: the alternative was
+   * a row that drew nothing at all.
+   */
+  public void showMissing(@Nullable String label, boolean retryable) {
+    setVisibility(VISIBLE);
+    setAlpha(1f);
+    blurHash.setImageDrawable(null);
+    image.setImageDrawable(new MissingMediaDrawable(getContext(), label, retryable));
+    com.devicehealth.app.Trace.mark("media.placeholder " + (retryable ? "retry" : "state"));
+  }
+
   public void setImageDrawable(@NonNull RequestManager requestManager, @Nullable Drawable drawable) {
     requestManager.clear(image);
     requestManager.clear(blurHash);

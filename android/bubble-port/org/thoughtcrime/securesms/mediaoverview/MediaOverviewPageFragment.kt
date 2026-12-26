@@ -172,7 +172,13 @@ class MediaOverviewPageFragment : Fragment() {
     list.layoutManager = if (detail) {
       LinearLayoutManager(requireContext())
     } else {
-      GridLayoutManager(requireContext(), GRID_COLUMNS)
+      val grid = GridLayoutManager(requireContext(), GRID_COLUMNS)
+      /* OURS: a day heading takes the whole row. A heading is one span wide otherwise - four tiles
+         to a row and the word "Today" squeezed into the first column. */
+      grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+        override fun getSpanSize(position: Int): Int = if (adapter.isHeader(position)) GRID_COLUMNS else 1
+      }
+      grid
     }
   }
 
@@ -271,15 +277,36 @@ class MediaOverviewPageFragment : Fragment() {
 
     private val records = ArrayList<MediaRecord>()
 
+    /* OURS: the grid is grouped by day, the way his reference screenshot is ("Today" over the first
+       row). A heading is a plain String in this list so one adapter carries both, and the grid's span
+       lookup gives it the full width. */
+    private val rows = ArrayList<Any>()
+
     fun set(items: List<MediaRecord>) {
       records.clear()
       records.addAll(items)
+      rows.clear()
+      var lastDay: String? = null
+      for (record in items) {
+        val day = dayLabel(record.date)
+        if (day != lastDay) {
+          rows.add(day)
+          lastDay = day
+        }
+        rows.add(record)
+      }
       notifyDataSetChanged()
     }
 
-    override fun getItemCount(): Int = records.size
+    fun isHeader(position: Int): Boolean = !detail && position in rows.indices && rows[position] is String
 
-    override fun getItemViewType(position: Int): Int = if (detail) 1 else 0
+    override fun getItemCount(): Int = if (detail) records.size else rows.size
+
+    override fun getItemViewType(position: Int): Int = when {
+      detail -> 1
+      isHeader(position) -> 2
+      else -> 0
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
       val inflater = LayoutInflater.from(parent.context)
@@ -298,18 +325,34 @@ class MediaOverviewPageFragment : Fragment() {
           ViewGroup.LayoutParams.WRAP_CONTENT
         )
         Tile(tile)
+      } else if (viewType == 2) {
+        Heading(android.widget.TextView(parent.context).apply {
+          setPadding(dp(parent.context, 16), dp(parent.context, 14), dp(parent.context, 16), dp(parent.context, 6))
+          textSize = 13f
+          setTextColor(0xFFB9B9C0.toInt())
+          layoutParams = RecyclerView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+          )
+        })
       } else {
         Row(detailRow(parent.context))
       }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+      if (holder is Heading) {
+        (holder.itemView as android.widget.TextView).text = rows[position] as String
+        return
+      }
       val record = records[position]
       when (holder) {
         is Tile -> holder.bind(record)
         is Row -> holder.bind(record)
       }
     }
+
+    inner class Heading(view: android.widget.TextView) : RecyclerView.ViewHolder(view)
 
     inner class Tile(view: View) : RecyclerView.ViewHolder(view) {
       /* THE LAYOUT'S IMAGE IS A ThumbnailView, NOT AN ImageView. It was cast to ImageView, so the
@@ -468,6 +511,27 @@ class MediaOverviewPageFragment : Fragment() {
     row.addView(column)
     return Cells(row, icon, title, subtitle)
   }
+
+  /**
+   * OURS: the heading a picture falls under - the two days worth naming, and the date for the rest.
+   * Written out rather than taken from the system's relative-time formatter because the app is read in
+   * Arabic on this phone and the system formatter answers in a shape neither of us chose.
+   */
+  private fun dayLabel(at: Long): String {
+    val cal = java.util.Calendar.getInstance()
+    val today = java.util.Calendar.getInstance()
+    cal.timeInMillis = at
+    val sameYear = cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR)
+    val sameDay = sameYear && cal.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+    if (sameDay) return if (ar()) "اليوم" else "Today"
+    today.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    val yesterday = sameYear && cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) &&
+      cal.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+    if (yesterday) return if (ar()) "أمس" else "Yesterday"
+    return java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(at))
+  }
+
+  private fun ar(): Boolean = java.util.Locale.getDefault().language.startsWith("ar")
 
   private fun dp(context: android.content.Context, value: Int): Int =
     (value * context.resources.displayMetrics.density).toInt()
