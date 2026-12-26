@@ -199,13 +199,25 @@ accept_new_key() { # serial, prefix
     fail "$s: the app is asking to accept the other phone's new key and the ACCEPT THIS KEY control is not on the screen (the screen is in $p-texts.txt)"
     return 2
   fi
+  # THE SCREEN IS A DELIVERY ITEM IN ITS OWN RIGHT: it is what a person meets the first time they
+  # open the app after the key change, so its words, its control and what follows are each recorded.
+  if has "$p" "not the one this phone saw before"; then
+    pass "$s: the new-key screen explains itself - $(grep -m1 'not the one this phone saw before' "$W/$p-texts.txt" | cut -d'|' -f2 | tr -s ' ' | cut -c1-90)..."
+  else
+    fail "$s: the new-key screen has no explanation text under its title (the screen is in $p-texts.txt)"
+  fi
   adb -s "$s" shell input tap $pos; sleep 5
   dump "$s" "$p-after"
   if has "$p-after" "has a new key"; then
     fail "$s: ACCEPT THIS KEY was tapped at $pos and the new-key screen is still up"
     return 2
   fi
-  pass "$s: the other phone's new key was accepted, which is the key change this build carries"
+  pass "$s: ACCEPT THIS KEY was tapped at $pos and the screen moved on"
+  if chat_open "$p-after"; then
+    pass "$s: the chat is open after accepting the new key"
+  else
+    say "$s: after accepting the new key the screen is: $(head -1 "$W/$p-after-texts.txt" 2>/dev/null | tr -s ' ')"
+  fi
   return 0
 }
 
@@ -1002,6 +1014,12 @@ echo "##### what each side is showing now, and the phones' own logs"
 shot $A a-final; dump $A a-final
 shot $B b-final; dump $B b-final
 applog $A a; applog $B b
+
+# HOW MANY OLD ROWS STAY LOCKED, AND WHY. A body sealed to the previous identity key cannot be opened
+# by the new one; the app says so on each row. He will see this, so the count goes in the report.
+LA=$(grep -c 'Locked for now' "$W/a-final-texts.txt" 2>/dev/null || true)
+LB=$(grep -c 'Locked for now' "$W/b-final-texts.txt" 2>/dev/null || true)
+say "locked rows still on screen: A=${LA:-0}, B=${LB:-0} - each one is a message sealed to the identity key this build replaced; the app prints 'Locked for now - the key on this phone does not open it' on the row. Messages sent after the key change are not affected."
 
 echo "##### 10 RECOVERY CODE SAVED ON THE SERVER"
 block "10 recovery code envelope: BLOCKED - the app does not upload its verifier in any build yet, so a reset can never match; the wire-up exists on a branch and is not in this build. It becomes PASS or FAIL the moment a build carries it"
