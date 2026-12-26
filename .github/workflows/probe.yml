@@ -1,0 +1,76 @@
+name: account probe (owner + provision code)
+
+# Answers two questions about the live worker without ever printing a password:
+#   1. does either CI account come back isOwner:true (the owner is the first user row when cfg/owner
+#      is unset, so a CI account created first IS the owner)
+#   2. if so, can it mint a provision code for the other account
+# The code is written to an artifact, not to the log: it is a credential, one hour, once.
+on:
+  workflow_dispatch:
+    inputs:
+      mint:
+        description: 'mint a provision code when an owner account is found'
+        required: false
+        default: 'yes'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: log in and read isOwner
+        env:
+          U1: ${{ secrets.PH_CI_USER }}
+          P1: ${{ secrets.PH_CI_PASS }}
+          U2: ${{ secrets.PH_CI_USER_2 }}
+          P2: ${{ secrets.PH_CI_PASS_2 }}
+          MINT: ${{ inputs.mint }}
+        run: |
+          set -uo pipefail
+          BASE=https://phone-health-preview.studentmailmail28.workers.dev
+          mkdir -p /tmp/out
+          login() { # user pass label
+            local u=$1 p=$2 l=$3 code body
+            body=$(jq -n --arg u "$u" --arg p "$p" '{username:$u,password:$p}')
+            code=$(curl -sS -o /tmp/login-$l.json -w '%{http_code}' -X POST "$BASE/api/login" -H 'content-type: application/json' --data "$body")
+            echo "login $l -> HTTP $code"
+            echo "  isOwner: $(jq -r '.user.isOwner // "n/a"' /tmp/login-$l.json 2>/dev/null)"
+            echo "  needsCode: $(jq -r '.needsCode // "no"' /tmp/login-$l.json 2>/dev/null)"
+            echo "  error: $(jq -r '.error // "none"' /tmp/login-$l.json 2>/dev/null | cut -c1-60)"
+            jq -r '.token // empty' /tmp/login-$l.json > /tmp/tok-$l.txt 2>/dev/null
+          }
+          login "$U1" "$P1" one
+          login "$U2" "$P2" two
+          for l in one two; do
+            if [ -s /tmp/tok-$l.txt ] && [ "$(jq -r '.user.isOwner // false' /tmp/login-$l.json)" = "true" ]; then
+              echo "$l is the OWNER account"
+              if [ "$MINT" = "yes" ]; then
+                other=$([ "$l" = "one" ] && echo "$U2" || echo "$U1")
+                code=$(curl -sS -o /tmp/prov.json -w '%{http_code}' -X POST "$BASE/api/manage/peer/provision" \
+                  -H "Authorization: Bearer $(cat /tmp/tok-$l.txt)" -H 'content-type: application/json' \
+                  --data "$(jq -n --arg u "$other" '{username:$u}')")
+                echo "provision for $other -> HTTP $code"
+                jq -r '{ok, length, ttlSeconds, expiresAt, error}' /tmp/prov.json 2>/dev/null
+                jq -r '.code // empty' /tmp/prov.json > /tmp/out/provision-code.txt 2>/dev/null
+                if [ -s /tmp/out/provision-code.txt ]; then echo "a code was minted and written to the artifact (not printed here)"; fi
+              fi
+            fi
+          done
+          echo "== what the account can do =="
+          for l in one two; do
+            [ -s /tmp/tok-$l.txt ] || continue
+            for route in /api/me /api/admin/accounts; do
+              c=$(curl -sS -o /tmp/r.json -w '%{http_code}' "$BASE$route" -H "Authorization: Bearer $(cat /tmp/tok-$l.txt)")
+              echo "$l GET $route -> HTTP $c $(jq -c '{error,ok}' /tmp/r.json 2>/dev/null | cut -c1-60)"
+            done
+          done
+      - name: keep the code
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: provision
+          path: /tmp/out/
+          if-no-files-found: warn
