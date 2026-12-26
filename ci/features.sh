@@ -426,12 +426,41 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
     fail "attach ($s): the photo was picked but neither a 'Send' control nor the send position to the right of the message field was on the screen; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; unstrand "$s" "$p" || true; return 1
   fi
   echo "send control on $s: $sc"
-  adb -s "$s" shell input tap $sc; sleep 4
-  sleep 4; dump "$s" "$p-at4"
-  if chat_open "$p-at4"; then
-    pass "attach ($s): a photo was picked and Send was tapped; the chat is still on screen"
+  local base n again
+  base=$(imgrows "$p-at0")
+  echo "picture rows in $s's own chat before the send: ${base:-0}"
+  adb -s "$s" shell input tap $sc; sleep 5
+  dump "$s" "$p-at4"
+  if ! chat_open "$p-at4"; then
+    # THE PREVIEW STAYS UP WHEN THE SEND DOES NOT TAKE. That is what run 51913183728's a-afterphoto.png
+    # shows: "1 Photo", the caption field reading "Message", the arrow still there. Tap the control
+    # again from a fresh dump - its own content-desc on this screen is "Next" - and if it is still up,
+    # say so with the app's trace instead of passing on chrome.
+    again=$(fx "$p-at4" "Next"); [ "$again" = "0 0" ] && again=$(send_control "$p-at4")
+    if [ -n "$again" ] && [ "$again" != "0 0" ]; then
+      echo "the preview was still up on $s; tapping $again again"
+      adb -s "$s" shell input tap $again; sleep 6
+      dump "$s" "$p-at4b"
+    fi
+    if chat_open "$p-at4b" 2>/dev/null; then
+      say "attach ($s): the send took on the second tap"
+    elif chat_open "$p-at4"; then
+      say "attach ($s): the send took"
+    else
+      fail "attach ($s): the send control did not take - the preview screen was still up after two taps; the screen is in $p-afterphoto and the app's trace follows"
+      shot "$s" "$p-afterphoto"
+      tracemarks "$s" "$p-trace" | tail -15
+      unstrand "$s" "$p" || true
+      return 1
+    fi
+  fi
+  # THE SENDER'S OWN ROW: a photo that was sent is a picture in A's own thread.
+  n=$(imgrows "$p-at4b"); [ -z "$n" ] && n=$(imgrows "$p-at4")
+  if [ -n "$base" ] && [ -n "$n" ] && [ "$n" -gt "$base" ]; then
+    pass "attach ($s): the sent photo is a row in the sender's own chat (picture rows $base -> $n)"
   else
-    fail "attach ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-at4-texts.txt" 2>/dev/null | tr -s ' ')"; shot "$s" "$p-afterphoto"
+    fail "attach ($s): the chat came back but no picture row appeared in the sender's own thread (picture rows ${base:-?} -> ${n:-?}); the screen is in $p-afterphoto"
+    shot "$s" "$p-afterphoto"
   fi
   unstrand "$s" "$p" || true
   return 0
@@ -459,6 +488,28 @@ sendtext() { # serial, prefix, text
   dump "$s" "$p-typed"
   if ! tapf "$p-typed" "Send" "$s"; then sh "$s" input keyevent 66; sleep 3; fi
   sleep 3; shot "$s" "$p-sent"; echo "sent [$t] from $s"
+}
+
+imgrows() { # prefix -> how many picture rows are in the message list band
+  python3 "$W/where.py" "$W/$1.xml" imgrows 2>/dev/null | head -1 | tr -d '\r'
+}
+
+# A PHOTO THAT ARRIVED IS A ROW IN THE LIST, NOT THE WORD "photo" SOMEWHERE ON THE SCREEN. Run
+# 51913183728 passed 2 and 2b on the chat header's "Contact Photo Image" while B's screen had no
+# picture on it at all, and A's own thread never carried one either. So the check is the count of
+# picture rows in the list band, before and after, on the receiving phone - and attach_photo asserts
+# the sender's own row the same way.
+expect_rows() { # serial, prefix, baseline-count, seconds
+  local s=$1 p=$2 base=${3:-0} t=${4:-120} i=0 n
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    n=$(imgrows "$p")
+    if [ -n "$n" ] && [ "$n" -gt "$base" ]; then
+      echo "PICTURE ROW ARRIVED on $s: $base -> $n after ${i}s"; shot "$s" "$p-arrived"; return 0
+    fi
+    sleep 2; i=$((i + 2))
+  done
+  echo "NO PICTURE ROW on $s AFTER ${t}s (count stayed at ${n:-0}, baseline $base)"; shot "$s" "$p-missing"; return 1
 }
 
 expect() { # serial(receiving), prefix, needle, seconds
@@ -1272,9 +1323,12 @@ fi
 if ! want media; then
   say "media skipped: this run's sections are [$SECTIONS]"
 elif [ "${A_OPEN:-0}" = "1" ]; then
+  dump $B b-photo0
+  BASEB=$(imgrows b-photo0)
+  echo "picture rows already in B's chat: ${BASEB:-0}"
   if attach_photo $A a; then
     PHOTO_SENT=1
-    if expect $B b-photo "photo" 120; then pass "2 photo: a photo sent from A rendered on B"; else fail "2 photo: the photo did not render on B within 120s"; fi
+    if expect_rows $B b-photo "${BASEB:-0}" 120; then pass "2 photo: a photo sent from A is a picture row in B's chat"; else fail "2 photo: no picture row appeared in B's chat within 120s (the screen is in the artifact)"; fi
   fi
   route_survey $A a-menu "More options"
 else
@@ -1456,8 +1510,10 @@ echo "##### 2 PHOTO, 3 VIDEO, 4 VOICE NOTE, 5 PROFILE PHOTO, 8 WALLPAPER+COLOUR"
 if [ "${PHOTO_SENT:-0}" = "1" ]; then :; else block "2 photo: the attach path did not get as far as a send - the reason is the FAIL above it, with the screen in the artifact"; fi
 # THE PHOTO A SECOND TIME: the same control, the same path, in the same run.
 if [ "${PHOTO_SENT:-0}" = "1" ] && [ "${A_OPEN:-0}" = "1" ] && [ "${B_OPEN:-0}" = "1" ]; then
+  dump $B b-photo2-0
+  BASEB2=$(imgrows b-photo2-0)
   if attach_photo $A a-p2; then
-    if expect $B b-photo2 "photo" 120; then pass "2b photo: a SECOND photo sent from A rendered on B"; else fail "2b photo: the second photo did not render on B within 120s"; fi
+    if expect_rows $B b-photo2 "${BASEB2:-0}" 150; then pass "2b photo: a SECOND photo sent from A is a picture row in B's chat"; else fail "2b photo: no second picture row appeared in B's chat within 150s"; fi
   fi
 else
   block "2b the second photo: the first photo did not get through, so the repeat was not attempted"
