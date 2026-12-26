@@ -63,6 +63,15 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
       Log.d(TAG, "Using cached value.");
       imageView.setImageBitmap(cached);
     } else {
+      /* THE PICTURE, WITHOUT THE LOADER. The chat draws its wallpaper through this method, and the
+         loader cannot open a `data:` picture (nor, in this app, a content uri) - so the same bytes
+         that make the preview work are used here, once, and cached. */
+      Bitmap direct = decodeDirectly(imageView.getContext());
+      if (direct != null) {
+        CACHE.put(uri, direct);
+        imageView.setImageBitmap(direct);
+        return;
+      }
       Log.d(TAG, "Not in cache or recycled. Fetching using Glide.");
       Glide.with(imageView.getContext().getApplicationContext())
               .asBitmap()
@@ -135,6 +144,32 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
        on that uri, and the resolver can open it even when the file path behind it cannot be read -
        which is what the last attempt got wrong: it went straight to the path, the path was refused,
        and every picture was reported unopenable. */
+    /* A PICTURE THAT IS NOT A FILE AT ALL. This app's own picker hands the wallpaper over as a
+       `data:image/jpeg;base64,...` uri (NativeWallpaperPickActivity:102), and neither the resolver
+       nor a file path can open one - so every picture the picker offered came back "this picture
+       could not be opened" (his screenshot, 14:38). The bytes are inside the uri. */
+    String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+    if ("data".equalsIgnoreCase(scheme)) {
+      try {
+        String body = uri.getSchemeSpecificPart();
+        int comma = body == null ? -1 : body.indexOf(',');
+        if (comma > 0 && body.substring(0, comma).contains("base64")) {
+          byte[] bytes = android.util.Base64.decode(body.substring(comma + 1), android.util.Base64.DEFAULT);
+          Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+          if (decoded != null) {
+            com.devicehealth.app.Trace.mark("wallpaper.preview.decoded-data " + decoded.getWidth() + "x" + decoded.getHeight());
+            return decoded;
+          }
+          com.devicehealth.app.Trace.mark("wallpaper.preview.data-undecodable");
+        } else {
+          com.devicehealth.app.Trace.mark("wallpaper.preview.data-not-base64");
+        }
+      } catch (Throwable t) {
+        com.devicehealth.app.Trace.mark("wallpaper.preview.data-failed " + t.getClass().getSimpleName());
+      }
+      return null;
+    }
+
     try {
       java.io.InputStream in = context.getContentResolver().openInputStream(uri);
       if (in != null) {
