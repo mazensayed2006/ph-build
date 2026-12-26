@@ -162,6 +162,9 @@ object ChatSync {
             return null
         }
         return try {
+            /* a send that died mid-flight leaves a row saying "sending" for ever; this is the sweep
+               that turns it into a failed row with a retry, on every pass, off the main thread */
+            runCatching { com.devicehealth.app.chat.MediaOutbox.reconcile(context) }
             // main-thread-ok: both callers are already off the main thread (the watch's own thread, the fetch executor)
             val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
             if (report != null) {

@@ -45,7 +45,14 @@ class HttpWorkerApi(
   private val client: OkHttpClient = defaultClient()
 ) : WorkerApi {
 
-  override val baseUrl: String = rawBaseUrl.trimEnd('/')
+  override val baseUrl: String = rawBaseUrl.trimEnd('/').also {
+    /* WHICH SERVER THIS PHONE IS TALKING TO, SAID OUT LOUD ONCE.
+       Two accounts were refused by a host that allows two while the primary allows thirty, and the
+       trace could not say which host had answered - the failover marks only appear when a switch
+       happens, so "no mark" meant both "never switched" and "switched long ago". One line at session
+       start names the base, so a refusal can be read against the server that produced it. */
+    com.devicehealth.app.Trace.mark("net.base " + it)
+  }
 
   /* THE STANDBY, AND WHY IT IS HERE RATHER THAN IN A LAYER ABOVE.
 

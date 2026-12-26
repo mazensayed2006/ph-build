@@ -248,6 +248,55 @@ object MediaOutbox {
     }
   }
 
+  /**
+   * A PICTURE CANNOT STAY "SENDING" FOR EVER.
+   *
+   * The send path writes its row before a byte goes up, and the row is only moved to sent or failed
+   * by the uploader. If the process dies in between - and it does, the gate caught it dying of an
+   * OutOfMemoryError in the middle of a media send - the row keeps its sending state with nothing
+   * left to move it. His phone showed exactly that: two picture messages with no bubble, no failure
+   * and no way to retry, and the trace stopped between `send.upload ok` and the attach.
+   *
+   * So on every chat open this sweeps the outgoing media rows that are still pending and older than
+   * [STALE_AFTER_MS] and marks them failed. A failed row is a row the bubble can draw with a retry
+   * on it, which is the difference between "a picture that did not arrive" and "two timestamps
+   * floating over the composer".
+   */
+  private const val STALE_AFTER_MS = 3L * 60L * 1000L
+
+  @JvmStatic
+  fun reconcile(context: Context) {
+    try {
+      val db = SignalDatabase.readableDatabase
+      val cutoff = System.currentTimeMillis() - STALE_AFTER_MS
+      val stale = ArrayList<Long>()
+      db.rawQuery(
+        "SELECT m.${MessageTable.ID} FROM ${MessageTable.TABLE_NAME} m " +
+          "WHERE m.${MessageTable.TYPE} & ? != 0 " +          /* outgoing */
+          "AND m.${MessageTable.DATE_SENT} < ? " +
+          "AND EXISTS (SELECT 1 FROM ${AttachmentTable.TABLE_NAME} a " +
+          "WHERE a.${AttachmentTable.MESSAGE_ID} = m.${MessageTable.ID})",
+        arrayOf(MessageTypes.BASE_OUTBOX_TYPE.toString(), cutoff.toString())
+      ).use { c ->
+        while (c.moveToNext()) stale.add(c.getLong(0))
+      }
+      if (stale.isEmpty()) return
+      for (id in stale) {
+        try {
+          SignalDatabase.messages.markAsSentFailed(id)
+          Trace.mark("media.reconcile.failed+" + id)
+        } catch (t: Throwable) {
+          Trace.mark("media.reconcile.error+" + id)
+        }
+      }
+      MediaDiag.step("reconcile", "ok", "stale-pending", stale.size.toLong(), "", -1L)
+      Trace.mark("media.reconcile " + stale.size)
+    } catch (t: Throwable) {
+      /* a sweep that cannot run must not stop the chat from opening */
+      Trace.mark("media.reconcile.failed " + t.javaClass.simpleName)
+    }
+  }
+
   /** The upload or the attach did not go: the row stays, and it says so. */
   fun markFailed(localId: Long) {
     if (localId <= 0L) return
