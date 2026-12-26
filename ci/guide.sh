@@ -29,7 +29,10 @@ step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"
 need(){ if grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; then echo "OK   $1 has [$2]"; else echo "FAIL $1 lacks [$2]"; fi; }
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
-tapf(){ p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
+# THE LABEL'S OWN NODE FIRST. find() is a substring match, so "MAKE A NEW KEY" matched the dialog body
+# ("This phone will make a new key now") and four taps landed on the paragraph while the dialog stayed up
+# and the session expired behind it (run 52001158068). exact() matches the label only, then find is the fallback.
+tapf(){ p=$(python3 $W/where.py "$W/$1.xml" exact "$2" 2>/dev/null); if [ -z "$p" ] || [ "$p" = "0 0" ]; then p=$(fx "$1" "$2"); fi; if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
 start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
 pin(){ for c in "251 750" "539 750" "828 750" "251 982"; do adb shell input tap $c; sleep 2; done; sleep 1
   adb shell input keyevent 66; echo "typed pin + ENTER"; sleep 6
@@ -59,7 +62,7 @@ else
   echo "SKIP sign-in: no form on screen"; sed -n '1,12p' $W/s1-texts.txt
 fi
 
-for i in 1 2 3 4; do
+for i in 1 2 3 4 5 6; do
   dump lp$i
   # A FRESH INSTALL HAS NO IDENTITY, and the account's key lives on the other phone: the sign-in
   # offers to make a new one, which would open nothing already sealed. NOT NOW keeps the sign-in
@@ -71,7 +74,9 @@ for i in 1 2 3 4; do
     # with "Session expired" on the account screen, while MAKE A NEW KEY lets the sign-in finish. The
     # dialog itself is what warns that older messages will not open - the guide's screens are of the
     # app, and the key is this emulator's business.
-    tapf lp$i "MAKE A NEW KEY"; sleep 10; continue
+    tapf lp$i "MAKE A NEW KEY"; sleep 10; dump lp$i-b
+    if has lp$i-b "gets a new key"; then echo "FAIL the new-key dialog is still up after MAKE A NEW KEY (lp$i-b)"; sed -n "1,12p" $W/lp$i-b-texts.txt; fi
+    continue
   fi
   if has lp$i "Choose a PIN"; then step g05 0; need g05 "Choose a PIN"; pin; continue; fi
   if has lp$i "PIN again"; then step g06 0; need g06 "PIN again"; pin; continue; fi
