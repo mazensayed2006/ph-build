@@ -909,6 +909,74 @@ avatar_section() { # sending serial, user, pass, other serial, other user, other
   return 0
 }
 
+# HOW SLOW IS THE APP, IN NUMBERS. "It feels slow" is not something a build can be argued with, so
+# this measures the two things a person actually experiences: the time from tap to a drawn screen
+# (cold start), and the frame times of the screens he uses (Android's own percentiles out of
+# `dumpsys gfxinfo`, which is the same number the system reports as jank).
+#
+# A number above the threshold is BLOCKED, not FAIL: the emulator has no GPU and no phone's thermal
+# budget, so a slow frame here is a lead, not a verdict. The verdict is his phone plus the trace's
+# own stall counter, which every run now prints in the device report.
+perf_section() { # serial, prefix, user, pass
+  local s=$1 p=$2 u=$3 pw=$4 total wait activity list_line jank p50 p90 p99
+  activity=$(adb -s "$s" shell cmd package resolve-activity --brief com.devicehealth.app 2>/dev/null | tr -d '\r' | tail -1)
+  echo "perf: launcher activity on $s is $activity"
+  if [ -z "$activity" ]; then
+    block "perf: the app's launcher activity could not be resolved on $s"
+    return 1
+  fi
+
+  adb -s "$s" shell am force-stop com.devicehealth.app >/dev/null 2>&1; sleep 2
+  start_out=$(adb -s "$s" shell am start -W -n "$activity" 2>/dev/null | tr -d '\r')
+  total=$(printf '%s\n' "$start_out" | awk -F': ' '/TotalTime/ {print $2}' | head -1)
+  wait=$(printf '%s\n' "$start_out" | awk -F': ' '/WaitTime/ {print $2}' | head -1)
+  echo "perf cold start on $s: WaitTime=${wait:-?}ms TotalTime=${total:-?}ms"
+  if [ -n "$total" ] && [ "$total" -le 2500 ] 2>/dev/null; then
+    pass "perf cold start: the app is on screen in ${total} ms (wait ${wait} ms) from a force-stop"
+  elif [ -n "$total" ]; then
+    block "perf cold start: ${total} ms from a force-stop, over the 2,500 ms line - the emulator is not his phone, so this is a lead, not a verdict"
+  else
+    block "perf cold start: am start -W printed no TotalTime; the output was: $(printf '%s' "$start_out" | head -3 | paste -sd' ' -)"
+  fi
+
+  # THE SCREENS HE USES. Reset the frame stats, drive the screen, read Android's own percentiles.
+  for screen in chat settings; do
+    adb -s "$s" shell dumpsys gfxinfo com.devicehealth.app reset >/dev/null 2>&1
+    if [ "$screen" = "chat" ]; then
+      to_chat "$s" "$u" "$pw" "$p-$screen" >/dev/null 2>&1 || true
+      # a scroll is what makes a list produce frames; without one the numbers are one static screen
+      adb -s "$s" shell input swipe 540 1600 540 600 300 >/dev/null 2>&1
+      sleep 1
+      adb -s "$s" shell input swipe 540 600 540 1600 300 >/dev/null 2>&1
+    else
+      dump "$s" "$p-$screen-0"
+      tapany "$s" "$p-$screen-0" "More options" "More" >/dev/null 2>&1 || true
+      sleep 2; dump "$s" "$p-$screen-1"
+      tapany "$s" "$p-$screen-1" "Settings" >/dev/null 2>&1 || true
+      sleep 2
+    fi
+    sleep 1
+    adb -s "$s" shell dumpsys gfxinfo com.devicehealth.app > "$W/$p-$screen-gfx.txt" 2>/dev/null || true
+    jank=$(grep -m1 "Janky frames" "$W/$p-$screen-gfx.txt" | tr -d '\r' | sed 's/^ *//')
+    p50=$(grep -m1 "50th percentile" "$W/$p-$screen-gfx.txt" | tr -d '\r' | sed 's/^ *//')
+    p90=$(grep -m1 "90th percentile" "$W/$p-$screen-gfx.txt" | tr -d '\r' | sed 's/^ *//')
+    p99=$(grep -m1 "99th percentile" "$W/$p-$screen-gfx.txt" | tr -d '\r' | sed 's/^ *//')
+    echo "perf $screen on $s: ${jank:-no frames recorded}"
+    echo "  $p50 | $p90 | $p99"
+    if [ -z "$jank" ]; then
+      block "perf $screen: the frame stats held nothing for this screen, so nothing was measured"
+      continue
+    fi
+    p90ms=$(printf '%s' "$p90" | grep -oE "[0-9]+" | head -1)
+    if [ -n "$p90ms" ] && [ "$p90ms" -le 32 ] 2>/dev/null; then
+      pass "perf $screen: 90% of frames drew in ${p90ms} ms or less ($jank)"
+    else
+      block "perf $screen: 90th percentile ${p90ms:-?} ms ($jank) - a lead for his phone, not a verdict from an emulator"
+    fi
+  done
+  return 0
+}
+
 d_section() { # serial, prefix, user, pass
   local s=$1 p=$2 u=$3 pw=$4 pos hit opened=0
   dump "$s" "$p-0"; shot "$s" "$p-0"
@@ -1401,7 +1469,7 @@ if want signin; then
   echo "##### THE SIGNED-OUT DOOR - the screens a phone that has never signed in walks through"
   signin_section $A a-signin || true
   signin_section $B b-signin || true
-  if ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar; then
+  if ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar && ! want perf; then
     echo
     echo "SECTIONS: $SECTIONS"
     D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
@@ -1483,7 +1551,7 @@ if want register; then
       if register_account $B b-reg "$PH_NEW_USER_2" "$PH_NEW_PASS_2"; then REG_OK=$((REG_OK+1)); fi
     fi
   fi
-  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar; then
+  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e && ! want avatar && ! want perf; then
     echo
     echo "SECTIONS: $SECTIONS"
     D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
@@ -1795,6 +1863,12 @@ block "4 voice note: BLOCKED - a voice note is recorded in the app itself (hold 
 say "5 profile photo and 8 wallpaper are driven in the D section above: the account panel's Edit photo, and Settings > Chat color & wallpaper"
 # 5b THE OTHER HALF OF THE PROFILE PICTURE: that the picture reaches the other phone. Only when this
 # run asked for it, because it drives a whole picker flow on the phone that owns the chat.
+if want perf; then
+  perf_section "$S" "p" "$SU" "$SW"
+else
+  say "perf skipped: this run's sections are [$SECTIONS]"
+fi
+
 if want avatar; then
   if [ "$S" = "$A" ]; then
     avatar_section "$A" "$PH_CI_USER" "$PH_CI_PASS" "$B" "$PH_CI_USER_2" "$PH_CI_PASS_2" a-av
