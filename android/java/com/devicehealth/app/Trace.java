@@ -38,7 +38,11 @@ public final class Trace {
        ring it reads them from has to hold them - at 40 the crash file would have cut the ten lines
        that led up to the crash. The file on disk is still written from this ring, so the only
        change is that trace.txt keeps 20 more lines. */
-    private static final int    KEEP     = 60;
+    /* OURS, 2026-12-26: 400, not 60. The sync loop marks `media.sync` every six seconds, so a ring of
+       60 holds nine minutes of nothing and the marks that matter are pushed out before anyone reads
+       them: tonight's gate trace had no `media.pick.*` line at all for a pick that had just failed.
+       400 lines is roughly twenty kilobytes and covers a whole test run. */
+    private static final int    KEEP     = 400;
     private static final long   SLOW_MAIN  = 1500;
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;
@@ -63,6 +67,24 @@ public final class Trace {
 
     public static void install(Context context) {
         app = context.getApplicationContext();
+
+        /* A NEW BUILD IS A LINE IN THE FILE, NOT A NEW FILE.
+
+           Everything this class wrote lived in memory and in trace.txt, and trace.txt was deleted
+           after the last run's copy was sent - so installing the next build erased the evidence of
+           the run that had just failed, and he had to copy the trace by hand before every install
+           (his phone, 14:43). The rolling log below is appended to and never cleared: the session
+           line is where one process ends and the next begins, and the whole history survives an
+           install, a force-stop and a reboot. */
+        try {
+            String version = "?";
+            try {
+                version = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+            } catch (Throwable ignored) {
+            }
+            write("---- session " + version + " started");
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Starts a step on this thread. */
@@ -312,6 +334,8 @@ public final class Trace {
                            on the ring's monitor, and `write` wakes it. The decision and the wait
                            are taken under the same lock, so a line written between the check and
                            the wait is not missed. */
+                        String[] appended = null;
+
                         synchronized (RING) {
                             flush = FLUSH_PENDING.compareAndSet(true, false);
 
@@ -328,6 +352,7 @@ public final class Trace {
                                 /* consumed here, so the lines are written once. The file holds the
                                    ring's tail and not only the new lines, so the whole tail is
                                    what is written - but only when at least one line is new. */
+                                appended = PENDING.toArray(new String[0]);
                                 PENDING.clear();
                                 snapshot = RING.toArray(new String[0]);
                             }
@@ -338,6 +363,7 @@ public final class Trace {
                                before this run's first line can truncate the file it is reading */
                             if (flush) flushPreviousNow();
                             if (snapshot != null) writeNow(snapshot);
+                            if (appended != null) appendNow(appended);
                         } catch (Throwable ignored) {
                         }
                     }
@@ -348,6 +374,77 @@ public final class Trace {
             writer = thread;
             thread.start();
         }
+    }
+
+    /* THE ROLLING LOG. One file, appended to, rotated by size, never cleared on start.
+
+       `trace.txt` is the last run and is handed to the server once; this is the history a person can
+       read on the phone after several installs. Two files of 256 KB hold a few thousand marks, which
+       is days of use, and rotation drops the older one so it cannot grow without end. */
+    private static final String LOG_DIR       = "trace";
+    private static final String LOG_FILE      = "trace.log";
+    private static final String LOG_FILE_OLD  = "trace.1.log";
+    private static final long   LOG_MAX_BYTES = 256 * 1024;
+
+    private static void appendNow(String[] lines) {
+        Context context = app;
+        if (context == null || lines == null || lines.length == 0) return;
+
+        try {
+            File dir = new File(context.getFilesDir(), LOG_DIR);
+            if (!dir.exists() && !dir.mkdirs()) return;
+
+            File log = new File(dir, LOG_FILE);
+            if (log.exists() && log.length() > LOG_MAX_BYTES) {
+                File old = new File(dir, LOG_FILE_OLD);
+                if (old.exists()) old.delete();
+                log.renameTo(old);
+            }
+
+            FileWriter out = new FileWriter(log, true);
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    out.write(lines[i]);
+                    out.write('\n');
+                }
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The rolling log's last [max] lines, oldest first: this survives a build and a process start. */
+    public static String[] history(Context context, int max) {
+        if (context == null || max <= 0) return new String[0];
+
+        ArrayDeque<String> lines = new ArrayDeque<String>();
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
+            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            for (int f = 0; f < files.length; f++) {
+                if (!files[f].exists()) continue;
+                BufferedReader reader = new BufferedReader(new FileReader(files[f]));
+                try {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        lines.addLast(line);
+                        while (lines.size() > max) lines.removeFirst();
+                    }
+                } finally {
+                    reader.close();
+                }
+            }
+        } catch (Throwable t) {
+            return new String[0];
+        }
+        return lines.toArray(new String[0]);
+    }
+
+    /** Where the rolling log is, for a report that says it rather than describing it. */
+    public static String logPath(Context context) {
+        if (context == null) return "";
+        return new File(new File(context.getApplicationContext().getFilesDir(), LOG_DIR), LOG_FILE).getAbsolutePath();
     }
 
     private static void writeNow(String[] lines) {

@@ -61,6 +61,8 @@ final class DiagReport {
     /* what the screen shows, and what the shared file carries: the same report, longer */
     private static final int TRACE_SCREEN = 25;
     private static final int TRACE_SHARE = 50;
+  private static final int HISTORY_SHARE  = 2000;
+  private static final int HISTORY_SCREEN = 300;
     private static final int LOG_SCREEN = 40;
     private static final int LOG_SHARE = 200;
 
@@ -111,6 +113,23 @@ final class DiagReport {
                 b.append(marks[i]).append('\n');
             }
         }
+        b.append('\n');
+
+        /* THE HISTORY, NOT ONLY THIS RUN. Every build used to start with an empty trace, so the
+           evidence of the run that failed was gone by the time the next one was installed. This
+           section reads the rolling log, which is appended to and never cleared, so the share or
+           copy button carries the previous runs as well as this one. */
+        int historyLines = forShare ? HISTORY_SHARE : HISTORY_SCREEN;
+        b.append("== trace history, this and the previous runs (last ").append(historyLines).append(" lines) ==\n");
+        String[] past = Trace.history(app, historyLines);
+        if (past.length == 0) {
+            b.append("nothing recorded yet\n");
+        } else {
+            for (int i = 0; i < past.length; i++) {
+                b.append(past[i]).append('\n');
+            }
+        }
+        b.append("(the whole file: ").append(Trace.logPath(app)).append(")\n");
         b.append('\n');
 
         b.append("== error log ==\n");
