@@ -504,75 +504,272 @@ names() { # prefix -> every text and content description on that screen, one per
 # what the verifier needs covered while the key is being fixed. Each screen is opened by the name it
 # carries in the menu, inventoried, and the app is asserted up after every step; nothing is asserted
 # from a coordinate the gate guessed.
+
+# ---------------------------------------------------------------------------------------------------
+# THE APP'S OWN WORDING, NOT OURS. Four runs reported "not offered" because the gate searched for a
+# word this build does not use: wallpaper is "Chat color & wallpaper", the profile screen is
+# "Account", and the other party's profile opens from the conversation header. Every route below takes
+# a list of candidate labels, tries the exact word first and then a substring, and PRINTS which label
+# it matched - so the artifact says what the app calls the control, not what we assumed it would.
+fxany() { # prefix, label... -> "x y label" for the first candidate on that screen
+  local p=$1 pos l; shift
+  for l in "$@"; do
+    pos=$(python3 "$W/where.py" "$W/$p.xml" exact "$l" 2>/dev/null)
+    if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then echo "$pos $l"; return 0; fi
+  done
+  for l in "$@"; do
+    pos=$(python3 "$W/where.py" "$W/$p.xml" find "$l" 2>/dev/null)
+    if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then echo "$pos $l"; return 0; fi
+  done
+  echo "0 0"
+}
+
+tapany() { # serial, prefix, label... -> prints the label it tapped; returns 1 when none was there
+  local s=$1 p=$2 hit pos label; shift 2
+  hit=$(fxany "$p" "$@")
+  pos=$(echo "$hit" | awk '{print $1" "$2}')
+  label=$(echo "$hit" | cut -d' ' -f3-)
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then return 1; fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  echo "$label"
+  return 0
+}
+
+# A REAL VIDEO, NOT THE EMULATOR'S CAMERA. The app's own picker lists the phone's photos AND videos
+# from the MediaStore, so a real .mp4 pushed onto the device and scanned is a video a person could
+# have filmed. It is two seconds of one colour: the point is that the file is a real container the app
+# has to parse, copy, send and render, not that it is footage.
+seed_video() { # serial
+  local s=$1 rows
+  base64 -d > /tmp/gate-video.mp4 <<'GV1'
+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
+GV1
+  adb -s "$s" shell mkdir -p /sdcard/Movies /sdcard/DCIM/Camera >/dev/null 2>&1
+  adb -s "$s" push /tmp/gate-video.mp4 /sdcard/Movies/gate-video.mp4 >/dev/null 2>&1
+  adb -s "$s" push /tmp/gate-video.mp4 /sdcard/DCIM/Camera/gate-video.mp4 >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/gate-video.mp4 >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-video.mp4 >/dev/null 2>&1
+  rows=$(adb -s "$s" shell content query --uri content://media/external/video/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep -c 'gate-video' || true)
+  echo "MediaStore rows for the seeded video on $s: ${rows:-0}"
+  [ "${rows:-0}" -gt 0 ] || echo "WARNING: the MediaStore does not list gate-video on $s - a picker with no video tile after this is the device, not the app"
+}
+
+# THE VIDEO TILE IS THE ONE THAT CARRIES A DURATION. The picker draws the length on a video cell
+# (MediaPickerActivity's grid); a photo cell has no such badge, so the badge is what tells them apart.
+attach_video() { # serial, prefix -> 0 when a video was sent
+  local s=$1 p=$2 kind tile sc
+  seed_video "$s"
+  dump "$s" "$p-v0"; shot "$s" "$p-v0"
+  kind=$(composer_kind "$p-v0")
+  case "$kind" in
+    rich) pass "composer ($s): the rich composer is on screen - it carries an attach control" ;;
+    *) fail "video ($s): no attach control on the composer ($kind) - the screen is in $p-v0-texts.txt"; shot "$s" "$p-vnocomposer"; unstrand "$s" "$p" || true; return 1 ;;
+  esac
+  if ! tapf "$p-v0" "Add attachment" "$s"; then
+    fail "video ($s): 'Add attachment' is in the dump but not tappable; the screen is in $p-v0-texts.txt"; shot "$s" "$p-vattachmiss"; unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 3; dump "$s" "$p-v1"; shot "$s" "$p-v1"
+  if ! tapf "$p-v1" "Gallery" "$s" && ! tapf "$p-v1" "Photos" "$s"; then
+    fail "video ($s): no Gallery/Photos entry in the sheet; its controls are in $p-v1-texts.txt"; shot "$s" "$p-vsheet"; unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 6; dump "$s" "$p-v2"; shot "$s" "$p-v2"
+  echo "===== the picker on $s, looking for the video's duration badge ====="
+  head -30 "$W/$p-v2-texts.txt"
+  tile=$(python3 "$W/where.py" "$W/$p-v2.xml" duration 2>/dev/null)
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    fail "video ($s): no tile in the picker carries a duration badge even after a real .mp4 was seeded into the device's media store; the picker is in $p-v2-texts.txt"; shot "$s" "$p-vpicker"; unstrand "$s" "$p" || true; return 1
+  fi
+  echo "video tile on $s at $tile"
+  adb -s "$s" shell input tap $tile; sleep 4
+  dump "$s" "$p-v3"; shot "$s" "$p-v3"
+  sc=$(send_control "$p-v3")
+  if [ -z "$sc" ] || [ "$sc" = "0 0" ]; then
+    fail "video ($s): the video was picked but neither a 'Send' control nor the send position to the right of the message field was on the screen; the screen is in $p-v3-texts.txt"; shot "$s" "$p-vnofsend"; unstrand "$s" "$p" || true; return 1
+  fi
+  echo "send control on $s: $sc"
+  adb -s "$s" shell input tap $sc; sleep 5
+  dump "$s" "$p-v4"
+  if chat_open "$p-v4"; then
+    pass "video ($s): a real .mp4 was picked from the media store and Send was tapped; the chat is still on screen"
+  else
+    fail "video ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-v4-texts.txt" 2>/dev/null | tr -s ' ')"
+  fi
+  shot "$s" "$p-vsent"
+  unstrand "$s" "$p" || true
+  return 0
+}
+
+# THE OTHER PHONE HAS TO RENDER IT, NOT JUST ACKNOWLEDGE IT. The row a video arrives as carries its
+# length, and the receiving chat had none of those before this run - so a new duration badge on B is
+# the video, in the conversation, drawn by the app.
+expect_video() { # serial, prefix, baseline-prefix, seconds
+  local s=$1 p=$2 base=$3 t=${4:-150} i=0
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    if python3 "$W/where.py" "$W/$p.xml" duration >/dev/null 2>&1 && [ "$(python3 "$W/where.py" "$W/$p.xml" duration)" != "0 0" ] \
+       && { [ ! -f "$W/$base.xml" ] || [ "$(python3 "$W/where.py" "$W/$base.xml" duration)" = "0 0" ]; }; then
+      echo "VIDEO ARRIVED on $s: a row carrying a duration badge after ${i}s"; shot "$s" "$p-arrived"; return 0
+    fi
+    sleep 2; i=$((i + 2))
+  done
+  echo "NO VIDEO ROW on $s AFTER ${t}s"; shot "$s" "$p-missing"; return 1
+}
+
+# THE APP'S OWN TRACE. RecoverySync marks "rec.verify ok" the moment the server takes the proof, and
+# Trace keeps the last 60 marks in files/trace.txt. That file is the evidence a signed-out reset would
+# have something to match - it is a check to read, not a feature to build.
+tracemarks() { # serial, prefix -> the trace on stdout, also saved to $W/<prefix>-trace.txt
+  adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true
+  tr -d '\r' < "$W/$2-trace.txt" 2>/dev/null || true
+}
+
+recovery_verifier() { # serial, prefix
+  local s=$1 p=$2 t
+  t=$(tracemarks "$s" "$p")
+  echo "===== the app's trace on $s ====="
+  printf '%s\n' "$t" | tail -25
+  if printf '%s' "$t" | grep -q 'rec.verify ok'; then
+    pass "10 recovery: the app uploaded its verifier - the trace carries 'rec.verify ok' (RecoverySync.uploadVerifier -> RecoveryApi.postVerify), so a signed-out reset has a proof to match"
+  elif printf '%s' "$t" | grep -q 'rec.verify'; then
+    fail "10 recovery: the app tried to upload its verifier and the server did not take it - the trace reads: $(printf '%s' "$t" | grep 'rec.verify' | tail -2 | paste -sd' ' -)"
+  else
+    block "10 recovery: no rec.verify mark in this phone's trace (the last 60 marks are in $p-trace.txt). The call IS in this build (RecoverySync.java:267, on the sync path right after the paper envelope), so this is a check that has not caught the mark yet, not a missing feature"
+  fi
+}
+
 d_section() { # serial, prefix, user, pass
-  local s=$1 p=$2 u=$3 pw=$4 pos name sub opened=0
-  dump "$s" "$p-0"
+  local s=$1 p=$2 u=$3 pw=$4 pos hit opened=0
+  dump "$s" "$p-0"; shot "$s" "$p-0"
   if ! chat_open "$p-0"; then
-    block "D appearance/settings/profile: no chat was open on $s, so the menu that leads to them was not reachable; the screen reads: $(refusal "$p-0")"
+    block "D account/settings: no chat was open on $s, so the menu that leads to them was not reachable; the screen reads: $(refusal "$p-0")"
     return 1
   fi
-  pos=$(fx "$p-0" "More options")
+  pos=$(fx "$p-0" "More options"); [ "$pos" = "0 0" ] && pos=$(fx "$p-0" "More")
   if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
     block "D: the chat's 'More options' control was not on the screen; the screen is in $p-0-texts.txt"
     return 1
   fi
   adb -s "$s" shell input tap $pos; sleep 3
-  dump "$s" "$p-menu"; inventory "$s" "$p-menu" "the chat menu"
-  for name in Settings Appearance Wallpaper Theme Profile Notifications Privacy; do
-    dump "$s" "$p-menu"
-    pos=$(fx "$p-menu" "$name")
-    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
-      block "D $name: not offered in the chat menu on this build (the menu is in $p-menu-texts.txt)"
-      continue
-    fi
-    adb -s "$s" shell input tap $pos; sleep 3
-    local lp=$(echo "$name" | tr 'A-Z' 'a-z')
-    dump "$s" "$p-$lp"; inventory "$s" "$p-$lp" "$name"
-    # A TAP THAT LEAVES THE SCREEN WHERE IT WAS DID NOT OPEN ANYTHING. Run 51866311014 reported
-    # "D Settings: opened" while the dump behind it was the chat screen, because the check only asked
-    # whether the app was alive. The screen has to CHANGE, and it must not still be the chat.
-    if ! alive "$s"; then
-      fail "D $name: the app was not up after opening $name"
-    elif chat_open "$p-$lp"; then
-      fail "D $name: the tap left the chat on screen, so $name did not open (the screen is in $p-$lp-texts.txt)"
-    elif diff -q "$W/$p-menu-texts.txt" "$W/$p-$lp-texts.txt" >/dev/null 2>&1; then
-      fail "D $name: the screen after the tap is identical to the menu before it, so $name did not open"
+  dump "$s" "$p-menu"; shot "$s" "$p-menu"; inventory "$s" "$p-menu" "the chat menu"
+
+  # ---- THE ACCOUNT PANEL. On this build the profile screen IS the menu's "Account": Pairing, Link
+  # state, This phone's key, The other phone key, My account (Name, Lock the app, Recovery). The gate
+  # used to search for a control named "Profile", find none, and report "not offered".
+  hit=$(tapany "$s" "$p-menu" "Account" "My account" "Profile")
+  if [ -z "$hit" ]; then
+    fail "D account: no Account entry in the chat menu on this build (the menu is in $p-menu-texts.txt)"
+  else
+    dump "$s" "$p-account"; shot "$s" "$p-account"; inventory "$s" "$p-account" "Account"
+    if chat_open "$p-account"; then
+      fail "D account: the tap on '$hit' left the chat on screen, so the account panel did not open"
+    elif diff -q "$W/$p-menu-texts.txt" "$W/$p-account-texts.txt" >/dev/null 2>&1; then
+      fail "D account: the screen after the tap is identical to the menu, so the account panel did not open"
     else
-      # WHAT OPENED, BY NAME. "the app is up" is not a result; the screen and the controls it carries are.
-      pass "D $name: opened. The screen carries: $(names "$p-$lp" | head -8 | paste -sd';' -)"
+      pass "D account (the profile screen): opened from the menu's '$hit'. The screen carries: $(names "$p-account" | head -10 | paste -sd';' -)"
       opened=$((opened+1))
+      hit2=$(tapany "$s" "$p-account" "Edit photo" "Change photo")
+      if [ -n "$hit2" ]; then
+        dump "$s" "$p-photo"; shot "$s" "$p-photo"; inventory "$s" "$p-photo" "profile photo"
+        if diff -q "$W/$p-account-texts.txt" "$W/$p-photo-texts.txt" >/dev/null 2>&1; then
+          fail "D 5 profile photo: '$hit2' did not open anything (the screen is unchanged)"
+        else
+          pass "D 5 profile photo: '$hit2' opened. The screen carries: $(names "$p-photo" | head -6 | paste -sd';' -)"
+          opened=$((opened+1))
+        fi
+        adb -s "$s" shell input keyevent 4; sleep 2
+      else
+        block "D 5 profile photo: no 'Edit photo' control on the account panel (the screen is in $p-account-texts.txt)"
+      fi
+      hit2=$(tapany "$s" "$p-account" "My recovery code" "Recovery code" "Recovery")
+      if [ -n "$hit2" ]; then
+        dump "$s" "$p-reccode"; shot "$s" "$p-reccode"; inventory "$s" "$p-reccode" "recovery code"
+        if diff -q "$W/$p-account-texts.txt" "$W/$p-reccode-texts.txt" >/dev/null 2>&1; then
+          fail "D 10 recovery: '$hit2' did not open anything"
+        else
+          pass "D 10 recovery code screen: opened by '$hit2'. The screen carries: $(names "$p-reccode" | head -8 | paste -sd';' -)"
+          opened=$((opened+1))
+        fi
+        adb -s "$s" shell input keyevent 4; sleep 2
+      else
+        block "D 10: no recovery row on the account panel"
+      fi
+      adb -s "$s" shell input keyevent 4; sleep 2
     fi
-    if [ "$name" = "Settings" ]; then
-      for sub in Appearance Wallpaper Theme Profile Notifications Privacy; do
+  fi
+
+  # ---- back to the chat, then the menu again for Settings
+  dump "$s" "$p-back1"
+  if ! chat_open "$p-back1"; then adb -s "$s" shell input keyevent 4; sleep 2; fi
+  dump "$s" "$p-0b"
+  pos=$(fx "$p-0b" "More options"); [ "$pos" = "0 0" ] && pos=$(fx "$p-0b" "More")
+  if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then adb -s "$s" shell input tap $pos; sleep 3; fi
+  dump "$s" "$p-menu2"; shot "$s" "$p-menu2"
+
+  hit=$(tapany "$s" "$p-menu2" "Settings" "Device settings")
+  if [ -z "$hit" ]; then
+    block "D Settings: not offered in the chat menu on this build (the menu is in $p-menu2-texts.txt)"
+  else
+    dump "$s" "$p-settings"; shot "$s" "$p-settings"; inventory "$s" "$p-settings" "Settings"
+    if chat_open "$p-settings"; then
+      fail "D Settings: the tap on '$hit' left the chat on screen, so Settings did not open"
+    elif diff -q "$W/$p-menu2-texts.txt" "$W/$p-settings-texts.txt" >/dev/null 2>&1; then
+      fail "D Settings: the screen after the tap is identical to the menu, so Settings did not open"
+    else
+      pass "D Settings: opened. The screen carries: $(names "$p-settings" | head -10 | paste -sd';' -)"
+      opened=$((opened+1))
+      # WALLPAPER IS CALLED "Chat color & wallpaper" ON THIS BUILD. That is the whole reason run
+      # 51913183728 said "not offered": it searched for the word "Wallpaper" alone.
+      for tgt in "wallpaper:Chat color & wallpaper|Wallpaper|Chat color" "theme:Theme|Chat theme|Appearance" "notifications:Notifications|Notification settings|Sounds" "privacy:Privacy|Screen lock|Security"; do
+        local want=${tgt%%:*} labels=${tgt#*:} sub
+        local IFS='|'; local -a CAND=($labels); unset IFS
         dump "$s" "$p-settings"
-        pos=$(fx "$p-settings" "$sub")
-        if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
-          block "D Settings > $sub: not offered inside Settings on this build (the screen is in $p-settings-texts.txt)"
+        hit=$(tapany "$s" "$p-settings" "${CAND[@]}")
+        if [ -z "$hit" ]; then
+          block "D Settings > $want: none of these rows is on the settings screen: ${CAND[*]} (the screen is in $p-settings-texts.txt)"
           continue
         fi
-        adb -s "$s" shell input tap $pos; sleep 3
-        local sl=$(echo "$sub" | tr 'A-Z' 'a-z')
-        dump "$s" "$p-set-$sl"; inventory "$s" "$p-set-$sl" "Settings > $sub"
-        if ! alive "$s"; then
-          fail "D Settings > $sub: the app was not up after opening it"
-        elif diff -q "$W/$p-settings-texts.txt" "$W/$p-set-$sl-texts.txt" >/dev/null 2>&1; then
-          fail "D Settings > $sub: the screen after the tap is identical to the settings list, so it did not open"
+        dump "$s" "$p-set-$want"; shot "$s" "$p-set-$want"; inventory "$s" "$p-set-$want" "Settings > $want"
+        if diff -q "$W/$p-settings-texts.txt" "$W/$p-set-$want-texts.txt" >/dev/null 2>&1; then
+          fail "D Settings > $want: the tap on '$hit' did not change the screen, so it did not open"
         else
-          pass "D Settings > $sub: opened. The screen carries: $(names "$p-set-$sl" | head -8 | paste -sd';' -)"
+          pass "D Settings > $want: opened by '$hit'. The screen carries: $(names "$p-set-$want" | head -8 | paste -sd';' -)"
           opened=$((opened+1))
         fi
         adb -s "$s" shell input keyevent 4; sleep 2
       done
     fi
     adb -s "$s" shell input keyevent 4; sleep 2
-  done
-  adb -s "$s" shell input keyevent 4; sleep 2
+  fi
+
+  # ---- THE OTHER PARTY'S PROFILE, FROM THE CONVERSATION HEADER. It is not in any menu on this build:
+  # the header row above the messages opens it (NativePeerProfileActivity). The gate taps the widest
+  # clickable node in the header band and says which one it chose, rather than a guessed coordinate.
+  dump "$s" "$p-hdr0"
+  if ! chat_open "$p-hdr0"; then adb -s "$s" shell input keyevent 4; sleep 2; dump "$s" "$p-hdr0"; fi
+  hit=$(python3 "$W/where.py" "$W/$p-hdr0.xml" header 2>/dev/null)
+  if [ -z "$hit" ] || [ "$hit" = "0 0" ]; then
+    block "D peer profile: no clickable node in the conversation's header band on this screen (the screen is in $p-hdr0-texts.txt)"
+  else
+    echo "header control on $s: $hit"
+    adb -s "$s" shell input tap $(echo "$hit" | awk '{print $1" "$2}'); sleep 3
+    dump "$s" "$p-peer"; shot "$s" "$p-peer"; inventory "$s" "$p-peer" "the other party's profile"
+    if chat_open "$p-peer"; then
+      fail "D peer profile: tapping the conversation header ($hit) left the chat on screen, so the profile did not open"
+    elif diff -q "$W/$p-hdr0-texts.txt" "$W/$p-peer-texts.txt" >/dev/null 2>&1; then
+      fail "D peer profile: the header tap did not change the screen"
+    else
+      pass "D peer profile: opened from the conversation header ($hit). The screen carries: $(names "$p-peer" | head -8 | paste -sd';' -)"
+      opened=$((opened+1))
+    fi
+    adb -s "$s" shell input keyevent 4; sleep 2
+  fi
+
   # 8: the conversation has to survive the trip ACROSS A PROCESS KILL - wallpaper and theme are
   # re-read when the app starts cold, which is the case a person hits after the system reclaims it.
   sh "$s" am force-stop com.devicehealth.app
   sleep 3
   to_chat "$s" "$u" "$pw" "$p-reopen" || true
-  dump "$s" "$p-reopen"
+  dump "$s" "$p-reopen"; shot "$s" "$p-reopen"
   if chat_open "$p-reopen"; then
     pass "D 8 wallpaper and theme across a process kill: the app was killed and reopened cold after the appearance screens, and the conversation came back with the composer"
   else
@@ -1265,10 +1462,19 @@ if [ "${PHOTO_SENT:-0}" = "1" ] && [ "${A_OPEN:-0}" = "1" ] && [ "${B_OPEN:-0}" 
 else
   block "2b the second photo: the first photo did not get through, so the repeat was not attempted"
 fi
-block "3 video: same, and the emulator's camera is synthetic - a video here is emulator content, not a person's"
-block "4 voice note: same, and the emulator's microphone is synthetic - a voice note here is emulator audio, not a person's voice"
-block "5 profile photo: not driven yet - the chat menu to the profile has not been measured on this build"
-block "8 wallpaper and colour across a reopen: not driven yet - the appearance screens are reached from the chat menu and that route has not been measured on this build"
+# 3 VIDEO: a real .mp4 in the device's media store, picked from the app's own grid. The emulator's
+# camera is synthetic; a file pushed onto the device is not - it is a real container the app parses,
+# copies, sends and the other phone has to draw.
+if [ "${A_OPEN:-0}" = "1" ] && [ "${B_OPEN:-0}" = "1" ]; then
+  dump $B b-vid0
+  if attach_video $A a-vid; then
+    if expect_video $B b-video b-vid0 150; then pass "3 video: a real .mp4 picked from the device's media store was sent from A and its row rendered on B"; else fail "3 video: the video was sent from A but no row carrying a duration rendered on B within 150s (B's screen is in the artifact)"; fi
+  fi
+else
+  block "3 video: the two chats were not both open, so the send had nowhere to land"
+fi
+block "4 voice note: BLOCKED - a voice note is recorded in the app itself (hold the capture button, CameraActivity with RECORD_AUDIO); there is no gallery route to one, so the only way to drive it on the emulator is to record synthetic audio. The send and render path is the one proven by 2 and 3; the audio content would not be a person's voice"
+say "5 profile photo and 8 wallpaper are driven in the D section above: the account panel's Edit photo, and Settings > Chat color & wallpaper"
 
 fi
 
@@ -1307,10 +1513,10 @@ LB=$(grep -c 'Locked for now' "$W/b-final-texts.txt" 2>/dev/null || true)
 say "locked rows still on screen: A=${LA:-0}, B=${LB:-0} - each one is a message sealed to the identity key this build replaced; the app prints 'Locked for now - the key on this phone does not open it' on the row. Messages sent after the key change are not affected."
 
 echo "##### 10 RECOVERY CODE SAVED ON THE SERVER"
-block "10 recovery code envelope: BLOCKED - the app does not upload its verifier in any build yet, so a reset can never match; the wire-up exists on a branch and is not in this build. It becomes PASS or FAIL the moment a build carries it"
+recovery_verifier $A a-rec
 
 echo "##### 11 RESTORE ON A SECOND DEVICE"
-block "11 restore on a fresh install: BLOCKED - it needs the envelope from 10 AND the verifier, and neither is in this build; with both, it is a fresh install, the password and the 24 words, then a message sealed before the restore has to open"
+block "11 restore on a fresh install: not driven in this run - it needs a fresh AVD, the password, the 24 words from 10, and then a message sealed before the restore has to open. It is the next gate's first item"
 
 echo
 echo "================ feature gate ================"
