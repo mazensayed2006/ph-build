@@ -48,21 +48,19 @@ step chat 8
 if has chat "Opening the chat"; then sleep 10; step chat 8; fi
 echo "##### 1. the message that will be deleted"
 dump before
-python3 - "$W/before.xml" > $W/target.txt <<'PY'
-import sys,re,xml.etree.ElementTree as ET
-root=ET.parse(sys.argv[1]).getroot()
-best=None
-for n in root.iter("node"):
-    t=(n.get("text") or "").strip()
-    if len(t)<3 or len(t)>40: continue
-    m=re.findall(r"-?\d+", n.get("bounds","[0,0][0,0]"))
-    if len(m)!=4: continue
-    x1,y1,x2,y2=map(int,m); cy=(y1+y2)//2
-    if cy<420 or cy>1800: continue
-    if any(k in t.lower() for k in ("device care","charging","storage","memory","processor","network","uptime","security","options","back")): continue
-    if best is None or cy>best[3]: best=((x1+x2)//2,cy,t,n.get("bounds"))
-if best: print("%d %d %s"%(best[0],best[1],best[2]))
-PY
+# THE BOTTOM-MOST MESSAGE BUBBLE, from the dump's own text list: a TextView in the message band whose
+# text is short enough to be a message, skipping the header chrome. awk, not python: the first attempt
+# threw inside the heredoc and the walk stopped before it deleted anything.
+awk -F' \\| ' '
+  $1 ~ /TextView$/ && length($2) >= 3 && length($2) <= 40 {
+    b=$4; gsub(/[^0-9]/," ",b); n=split(b,a," ");
+    if (n < 4) next;
+    x1=a[1]; y1=a[2]; x2=a[3]; y2=a[4]; cy=int((y1+y2)/2);
+    if (cy < 420 || cy > 1800) next;
+    t=tolower($2);
+    if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes/) next;
+    printf "%d %d %s\n", int((x1+x2)/2), cy, $2;
+  }' "$W/before-texts.txt" | tail -1 > $W/target.txt
 cat $W/target.txt
 TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
 XY=$(cut -d' ' -f1,2 $W/target.txt)
