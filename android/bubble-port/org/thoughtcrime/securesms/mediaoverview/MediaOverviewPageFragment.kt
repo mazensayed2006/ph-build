@@ -32,11 +32,17 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.devicehealth.app.R
 import com.devicehealth.app.Trace
 import org.signal.core.util.concurrent.SimpleTask
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.components.ThumbnailView
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MediaTable.MediaRecord
 import org.thoughtcrime.securesms.database.loaders.MediaLoader
@@ -182,8 +188,12 @@ class MediaOverviewPageFragment : Fragment() {
     if (isAdded) {
       requireActivity().runOnUiThread {
         if (isAdded) {
+          /* THE LAYOUT IS SET ONCE PER LAYOUT CHANGE, NOT ON EVERY PAGE LOAD. Calling applyLayout()
+             here replaced the list's layout manager on every set(), which throws away every tile it
+             had measured and re-lays the whole grid on the main thread - the `media.overview SLOW
+             +9573ms` in his trace. applyLayout() still runs when the grid/detail switch flips, which
+             is the only time it is needed. */
           adapter.set(records)
-          applyLayout()
           empty.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
         }
       }
@@ -234,12 +244,38 @@ class MediaOverviewPageFragment : Fragment() {
     }
 
     inner class Tile(view: View) : RecyclerView.ViewHolder(view) {
-      private val image: ImageView = view.findViewById(R.id.attachment_keyboard_item_image)
+      /* THE LAYOUT'S IMAGE IS A ThumbnailView, NOT AN ImageView. It was cast to ImageView, so the
+         media page crashed the moment it opened:
+           ClassCastException: ThumbnailView cannot be cast to android.widget.ImageView
+           at MediaOverviewPageFragment$RecordAdapter$Tile.<init>(:237)
+         Both are looked up and used as what they are; the ThumbnailView takes the picture through
+         its own setImageDrawable, which is the only way it draws one. */
+      private val thumb: ThumbnailView? = view.findViewById<View>(R.id.attachment_keyboard_item_image) as? ThumbnailView
+      private val image: ImageView? = view.findViewById<View>(R.id.attachment_keyboard_item_image) as? ImageView
+      private val videoTime: TextView? = view.findViewById(R.id.attachment_keyboard_item_video_time)
+      private val videoIcon: ImageView? = view.findViewById(R.id.attachment_keyboard_item_video_icon)
 
       fun bind(record: MediaRecord) {
         val uri = record.attachment?.thumbnailUri ?: record.attachment?.uri
-        Glide.with(image).load(uri).centerCrop().into(image)
-        image.setOnClickListener { open(record) }
+        val t = thumb
+        if (t != null) {
+          Glide.with(t).asBitmap().load(uri).centerCrop().into(object : CustomTarget<Bitmap>() {
+            override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+              t.setImageDrawable(Glide.with(t), BitmapDrawable(t.resources, resource))
+            }
+            override fun onLoadCleared(placeholder: Drawable?) {}
+          })
+          t.setOnClickListener { open(record) }
+        } else {
+          image?.let { i ->
+            Glide.with(i).load(uri).centerCrop().into(i)
+            i.setOnClickListener { open(record) }
+          }
+        }
+        /* the tile's own video marks, so a clip in the grid says so instead of looking like a photo */
+        val isVideo = record.attachment?.contentType?.startsWith("video") == true
+        videoIcon?.visibility = if (isVideo) View.VISIBLE else View.GONE
+        videoTime?.visibility = View.GONE
       }
     }
 
