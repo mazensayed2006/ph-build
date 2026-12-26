@@ -228,6 +228,16 @@ object SealedBodyRetry {
         /* a body that turned out not to be sealed at all: the words are the envelope */
         BodySeal.Open.Plain -> if (rewrite(store, row, row.envelope)) opened++
         is BodySeal.Open.Locked -> {
+          /* THE KEY CALL FAILED, SO NOTHING WAS LEARNED ABOUT THIS BODY. Counting it as an attempt
+             pushed the row down the backoff for being offline - the picture then stayed unopened for
+             hours after the network came back (his trace: body.key.call-failed, body.open.no-key,
+             then "1 tried, 0 waiting, 0 opened"). It stays waiting instead, and the next pass tries
+             it again as soon as the cooldown allows. */
+          if (answer.reason == BodySeal.Reason.NO_KEY && BodySeal.keyFetchFailed()) {
+            Trace.mark("sealed.retry.key-unreachable")
+            waiting++
+            continue
+          }
           val state = stateOf(answer.reason)
           if (state == SealedBodyStore.State.PENDING) {
             store.noteAttempt(row.workerId, answer.reason.name.lowercase())

@@ -203,6 +203,18 @@ object BodySeal {
     }
   }
 
+  /* When the peer-key call last failed, 0 when it last worked. Read by the retry pass: a transport
+     failure is a "try again shortly", not an attempt against the row. */
+  @Volatile
+  private var fetchFailedAt = 0L
+
+  /** True when the last attempt to read the peer's key failed for a transport reason. */
+  @JvmStatic
+  fun keyFetchFailed(): Boolean {
+    val at = fetchFailedAt
+    return at > 0L && System.currentTimeMillis() - at < 5 * 60 * 1000L
+  }
+
   /**
    * The conversation key, kept for [TTL_MS]. Both halves are needed: this phone's identity private
    * key (in the sealed blob the recovery code already reads) and the other phone's public key from
@@ -226,12 +238,18 @@ object BodySeal {
       runBlocking { HttpWorkerApi.forApp(context).peerPublic() }
     } catch (t: Throwable) {
       Trace.mark("body.key.call-failed")
+      /* A CALL THAT FAILED IS NOT A KEY THAT DOES NOT EXIST. The retry pass counted this as an
+         attempt against the row, so a body that could not be opened because the phone was offline
+         was pushed down the backoff (a minute, five, half an hour, two hours, six) for a reason that
+         says nothing about the key. Recorded here so the pass can tell the two apart. */
+      fetchFailedAt = System.currentTimeMillis()
       null
     }
     if (peer.isNullOrEmpty()) {
       Trace.mark("body.key.no-peer")
       return null
     }
+    fetchFailedAt = 0L
 
     val made = MediaCipher.forPeer(context, peer)
     if (made != null) {

@@ -76,14 +76,34 @@ public final class JobSchedulerScheduler implements Scheduler {
   public static class SystemService extends JobService {
 
     @Override
-    public boolean onStartJob(JobParameters params) {
-      /* OURS: the system can start this service before the app's dependencies exist, and then
-         getJobManager() is not a queue yet. It was dereferenced straight away, so the process died
-         with "RuntimeException: java.lang.NullPointerException" from
-         JobServiceEngine$JobHandler.handleMessage and no frame of ours to name it. A job that
-         arrives too early is not an error: the in-app scheduler runs it once the app is up. */
-      com.devicehealth.app.Trace.mark("jobservice.start");
+    public boolean onStartJob(final JobParameters params) {
+      /* NOT ON THE MAIN THREAD, AND THAT IS THE WHOLE FIX.
 
+         `AppDependencies.getJobManager()` builds the job manager, and building it asks for the store
+         (`SignalStore.misc` -> `StoreInit.await`), which waits for the store to open on its own
+         thread. Doing that from `onStartJob` blocks the main thread on a wait whose answer is being
+         produced elsewhere - his phone froze on exactly this stack, 1,977 ms once and again inside
+         the 3,314 ms and 25,164 ms stalls (trace, 14:42). A JobService is allowed to work off the
+         main thread: answer the system now, do the work on a worker, and finish the job when the
+         queue is empty. */
+      com.devicehealth.app.Trace.mark("jobservice.start");
+      try {
+        new Thread(new Runnable() {
+          public void run() {
+            if (!runOnWorker(params)) {
+              jobFinished(params, false);
+            }
+          }
+        }, "ph-jobservice").start();
+      } catch (Throwable t) {
+        com.devicehealth.app.Trace.fail("jobservice.start", t);
+        return false;
+      }
+      return true;
+    }
+
+    /* The work itself, off the main thread. False means nothing is running and the job is done. */
+    private boolean runOnWorker(JobParameters params) {
       JobManager jobManager = null;
       try {
         jobManager = AppDependencies.getJobManager();
@@ -109,13 +129,12 @@ public final class JobSchedulerScheduler implements Scheduler {
         });
 
         queue.wakeUp();
+        return true;
       } catch (Throwable t) {
         /* a job that cannot start says so by name, in the report, instead of taking the process */
         com.devicehealth.app.Trace.fail("jobservice.start", t);
         return false;
       }
-
-      return true;
     }
 
     @Override
