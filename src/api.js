@@ -60,6 +60,45 @@ async function mStoreGet(env, key){
   }
   return env.MEDIA.get(key);
 }
+/* THE SAME LOOKUP, AND WHY IT ANSWERED NOTHING.
+
+   `mStoreGetMeta` returns null for two completely different situations: the object is in no tier, and
+   a backend refused to answer (B2 answers 403 for every GET once the day's download allowance is
+   spent, and the S3 signer's own request can fail). The media route flattened both into 404, so a
+   file that was there yesterday looked deleted today - and the phone, which now treats a 404 as
+   permanent, stopped asking for files that were only unreachable for an hour. `fault` carries the
+   reason the store could not answer, so the route can say "ask again" (503) instead of "gone" (404). */
+async function mStoreGetMetaWhy(env, key){
+  const bucket = bucketFor(env, key);
+  let fault = null;
+  if(bucket){
+    try {
+      const o = await bucket.get(key);
+      if(o){
+        const buf = await o.arrayBuffer();
+        return {obj: {value: buf, metadata: {ct: (o.httpMetadata && o.httpMetadata.contentType) || 'application/octet-stream'}}, fault: null};
+      }
+    } catch(e){ fault = String(e && e.message || e).slice(0, 160); }
+    /* the KV fallback runs even after a bucket fault: a pre-move object is in KV, and a store that
+       cannot answer must not hide a copy the worker can still serve */
+    try {
+      const old = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+      if(old && old.value){
+        const ct = (old.metadata && old.metadata.ct) || 'application/octet-stream';
+        try { await mStorePut(env, key, old.value, ct); } catch(e){}
+        return {obj: old, fault: null};
+      }
+    } catch(e){ if(!fault) fault = String(e && e.message || e).slice(0, 160); }
+    return {obj: null, fault: fault};
+  }
+  try {
+    const o = await env.MEDIA.getWithMetadata(key, 'arrayBuffer');
+    return {obj: o || null, fault: null};
+  } catch(e){
+    return {obj: null, fault: String(e && e.message || e).slice(0, 160)};
+  }
+}
+
 async function mStoreGetMeta(env, key){
   const bucket = bucketFor(env, key);
   if(bucket){
@@ -1623,10 +1662,15 @@ async function removedSince(env, meId, t){
      rebuild, a restore, a second device) re-created it from the thread read, because nothing ever
      told it the row was removed. The client deletes by id and ignores ids it does not hold, so
      handing both kinds back is safe. */
-  try {
-    const hid = await hiddenSet(env, meId);
-    for(const id of hid) if(ids.indexOf(id) < 0) ids.push(id);
-  } catch(e){}
+  /* ONCE PER SESSION, NOT ON EVERY POLL. This list is called by /api/thread and by /api/wait, so
+     sending the whole hidden set every few seconds is a read and a payload for nothing: the first
+     pass of a session (t === 0) is where a phone that lost a row needs it. */
+  if(!(t > 0)){
+    try {
+      const hid = await hiddenSet(env, meId);
+      for(const id of hid) if(ids.indexOf(id) < 0) ids.push(id);
+    } catch(e){}
+  }
   return ids;
 }
 
@@ -2994,14 +3038,19 @@ async function api(req, env, url, ctx){
     const limit = Math.min(parseInt(url.searchParams.get('limit') || '200', 10) || 200, 400);
     const t = parseInt(url.searchParams.get('t') || '0', 10) || 0;
     const tq = Date.now();
-    const hid = await hiddenSet(env, me.id);
     /* tail=1 reads the newest messages instead of the oldest: the profile tabs need the
        pictures and files from the recent conversation, not the first 400 ever */
     const tail = url.searchParams.get('tail') === '1';
+    /* THE HIDDEN ROWS ARE FILTERED BY THE QUERY, NOT AFTER THE LIMIT.
+       They used to be dropped in JavaScript after `LIMIT ?`, so a page could come back empty with
+       hidden ids filling it - and the phone reads an empty page as "drained" and keeps its cursor,
+       so every later pass asked for the same block and nothing above it was ever delivered. Deleting
+       the newest couple of hundred for me was enough to freeze sync for good. */
     const rows = await allRows(env,
-      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL ORDER BY id ' + (tail ? 'DESC' : 'ASC') + ' LIMIT ?',
-      [since, me.id, me.id, limit]);
-    rows.results = (rows.results || []).filter(r => !hid.has(r.id));
+      'SELECT ' + MSG_COLS + ' FROM messages INDEXED BY idx_msg_id WHERE id > ? AND (from_user = ? OR to_user = ?) AND deleted_at IS NULL'
+        + ' AND id NOT IN (SELECT msg_id FROM msg_hidden WHERE user_id = ?) ORDER BY id ' + (tail ? 'DESC' : 'ASC') + ' LIMIT ?',
+      [since, me.id, me.id, me.id, limit]);
+    rows.results = rows.results || [];
     if(tail) rows.results = rows.results.slice().reverse();
     const messages = await attachPolls(env, me.id, await attachReactions(env, me.id, await attachReplies(env, me.id, (rows.results || []).map(r => mapMsgRow(r, me.id)))));
     const updates = await updatesSince(env, me.id, t);
@@ -3017,11 +3066,15 @@ async function api(req, env, url, ctx){
     if(!me) return j({error: 'unauthorized'}, 401);
     await backfillIndex(env);
     const att = await db(env).prepare(
-      'SELECT msg_id, from_user, kind, mime, name, size, media_key, created_at FROM attach_index WHERE (from_user = ? OR to_user = ?) ORDER BY created_at ASC LIMIT 4000')
-      .bind(me.id, me.id).all();
+      /* a picture deleted for me is not in the thread, so it is not in All media or Files either:
+         the index row survives the delete, and this read did not ask whether the message was hidden */
+      'SELECT msg_id, from_user, kind, mime, name, size, media_key, created_at FROM attach_index WHERE (from_user = ? OR to_user = ?)'
+        + ' AND msg_id NOT IN (SELECT msg_id FROM msg_hidden WHERE user_id = ?) ORDER BY created_at ASC LIMIT 4000')
+      .bind(me.id, me.id, me.id).all();
     const lnk = await db(env).prepare(
-      'SELECT msg_id, from_user, url, created_at FROM link_index WHERE (from_user = ? OR to_user = ?) ORDER BY created_at ASC LIMIT 4000')
-      .bind(me.id, me.id).all();
+      'SELECT msg_id, from_user, url, created_at FROM link_index WHERE (from_user = ? OR to_user = ?)'
+        + ' AND msg_id NOT IN (SELECT msg_id FROM msg_hidden WHERE user_id = ?) ORDER BY created_at ASC LIMIT 4000')
+      .bind(me.id, me.id, me.id).all();
     const media = [], files = [], links = [];
     for(const r of (att.results || [])){
       const it = {id: r.msg_id, mediaKey: r.media_key, mediaType: r.mime, mediaSize: r.size,
@@ -3841,8 +3894,17 @@ async function api(req, env, url, ctx){
       return new Response(stream, {status: 200, headers: headers});
     }
 
-    const obj = await mStoreGetMeta(env, key);
-    if(!obj || !obj.value) return new Response('Not found', {status: 404});
+    const look = await mStoreGetMetaWhy(env, key);
+    const obj = look.obj;
+    if(!obj || !obj.value){
+      /* A STORE THAT COULD NOT ANSWER IS NOT A MISSING FILE. B2 refuses every GET with 403 while the
+         day's download allowance is spent, and this route used to flatten that into 404. The phone
+         now reads 404 as "gone for good", so a file that was only unreachable for an hour would have
+         been written off - one of his did exactly that (message 937, served at 14:40, "gone" at
+         20:28). 503 is the answer that says "ask again", and no client can mistake it for a delete. */
+      if(look.fault) return j({error: 'store unavailable', code: 'store', retry: 600}, 503);
+      return new Response('Not found', {status: 404});
+    }
     headers['content-type'] = (obj.metadata && obj.metadata.ct) || 'application/octet-stream';
     const buf = obj.value;
     const range = req.headers.get('Range');

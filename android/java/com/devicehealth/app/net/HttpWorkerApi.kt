@@ -45,6 +45,10 @@ class HttpWorkerApi(
   private val client: OkHttpClient = defaultClient()
 ) : WorkerApi {
 
+  /** The removals the last `/api/thread` page carried, so `/api/removed` is not a second request. */
+  @Volatile
+  private var lastRemoved: List<Long> = emptyList()
+
   override val baseUrl: String = rawBaseUrl.trimEnd('/').also {
     /* WHICH SERVER THIS PHONE IS TALKING TO, SAID OUT LOUD ONCE.
        Two accounts were refused by a host that allows two while the primary allows thirty, and the
@@ -189,19 +193,21 @@ class HttpWorkerApi(
   override suspend fun fetchSince(id: Long): List<WorkerMessage> = io {
     /* -1 is "messages only": the worker answers no updates for a negative t, so a page of messages
        does not carry two hundred mark rows the caller will not read. The marks have their own call. */
-    thread(since = id, changesSince = -1L, limit = PAGE_SIZE).messages
+    val page = thread(since = id, changesSince = -1L, limit = PAGE_SIZE)
+    /* THE REMOVALS RIDE IN THIS ANSWER. `/api/thread` returns `removed` on every page, and this client
+       used to throw it away and then ask `/api/removed` for the same list in the same pass - one round
+       trip per five-second poll, and one more in front of a chat open, for something already in hand.
+       The list is kept here and `removedSince()` answers from it. */
+    lastRemoved = page.removed
+    page.messages
   }
 
   override suspend fun updatesSince(changesSince: Long): ThreadPage =
     thread(since = 0L, changesSince = changesSince, limit = 1)
 
-  override suspend fun removedSince(): List<Long> = io {
-    val o = callJson("GET", "/api/removed")
-    val a = o.optJSONArray("ids")
-    val out = ArrayList<Long>()
-    if (a != null) for (i in 0 until a.length()) out.add(a.optLong(i, 0L))
-    out
-  }
+  /* No request: the ids came with the last thread page. A pass with no page yet (a fresh store) has
+     nothing to remove either, because it has no rows. */
+  override suspend fun removedSince(): List<Long> = io { lastRemoved }
 
   override suspend fun markRead(upToId: Long): Unit = io {
     callJson("POST", "/api/read", json = JSONObject().put("id", upToId))

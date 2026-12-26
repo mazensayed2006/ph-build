@@ -53,14 +53,33 @@ final class PinServer {
         return token(c).length() >= 10;
     }
 
+    /* The ceilings every PIN call gets by default: long enough for a slow link, short enough that a
+       call which will never answer is not mistaken for a screen that has stopped working. */
+    private static final int CONNECT_MS = 15000;
+    private static final int READ_MS = 20000;
+
+    /* THE DOOR'S OWN CEILING, and it is short on purpose. A lock screen that waits on the network is a
+       lock screen that hangs: with the network cut, his PIN screen sat on the busy line while the
+       socket took its time to give up. Three seconds is longer than a right answer takes on any link
+       that works, and after it the phone's own record answers, which is the fallback this screen was
+       written around. The two together are the ceiling: three seconds from tap to either an answer or
+       "no answer". */
+    private static final int FAST_CONNECT_MS = 1500;
+    private static final int FAST_READ_MS = 1500;
+
     /* 200 right, 403 wrong, 401 session ended, 0 no answer */
     static int verify(Context c, String pin) {
-        return post(c, "api/pin/verify", body("pin", pin, null));
+        return post(c, "api/pin/verify", body("pin", pin, null), CONNECT_MS, READ_MS);
+    }
+
+    /* The same call for the door: a right answer or a fast "no answer", never a long wait. */
+    static int verifyFast(Context c, String pin) {
+        return post(c, "api/pin/verify", body("pin", pin, null), FAST_CONNECT_MS, FAST_READ_MS);
     }
 
     /* 200 set, 400 the shape was refused, 403 the current PIN is wrong, 401 session ended, 0 no answer */
     static int set(Context c, String pin, String oldPin) {
-        return post(c, "api/pin/set", body("pin", pin, oldPin));
+        return post(c, "api/pin/set", body("pin", pin, oldPin), CONNECT_MS, READ_MS);
     }
 
     /* 200 the lock is gone, 403 wrong account password, 401 session ended, 0 no answer */
@@ -68,7 +87,7 @@ final class PinServer {
         try {
             JSONObject o = new JSONObject();
             o.put("password", password == null ? "" : password);
-            return post(c, "api/pin/clear", o.toString());
+            return post(c, "api/pin/clear", o.toString(), CONNECT_MS, READ_MS);
         } catch (Throwable t) {
             return NETWORK;
         }
@@ -135,7 +154,7 @@ final class PinServer {
         }
     }
 
-    private static int post(Context c, String path, String json) {
+    private static int post(Context c, String path, String json, int connectMs, int readMs) {
         HttpURLConnection conn = null;
         try {
             /* an unauthenticated call can only answer 401, and 401 is what this app reads as "your
@@ -145,8 +164,8 @@ final class PinServer {
             URL url = new URL(base(c) + path);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(20000);
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
             conn.setRequestProperty("Authorization", "Bearer " + token(c));
             conn.setRequestProperty("content-type", "application/json");
             conn.setDoOutput(true);

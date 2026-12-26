@@ -160,6 +160,8 @@ class ChatWallpaperSelectionFragment : Fragment(R.layout.chat_wallpaper_selectio
         WallpaperStorage.save(preparePicture(context, uri))
       } catch (t: Throwable) {
         Log.w(TAG, "the picture could not be read", t)
+        /* the reason the picker's picture could not be prepared, in the row the report reads */
+        MediaDiag.step("wp.prepare.failed", "failed", t.javaClass.simpleName + ": " + (t.message ?: ""))
         null
       }
 

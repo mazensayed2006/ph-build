@@ -324,6 +324,20 @@ class SignalStoreChatStore(
     val guid = guidFor(workerId)
     val threadId = threadOf(guid) ?: return false
 
+    /* THE PICTURE GOES WITH THE ROW. Their attachment table has no foreign key and no trigger on a
+       message delete, so the raw DELETE below left the attachment row behind - and their own
+       `deleteAbandonedAttachmentFiles` only removes files that no row references, so an orphan row
+       kept its bytes on disk for ever. A hidden delete is the path that showed it: the row went, the
+       attachment did not. */
+    try {
+      val rowId = rowIdFor(guid)
+      if (rowId > 0L) {
+        SignalDatabase.attachments.deleteAttachmentsForMessage(rowId)
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not drop the attachments of Worker message $workerId", t)
+    }
+
     val rows = SignalDatabase.writableDatabase.delete(
       MessageTable.TABLE_NAME,
       "$SERVER_GUID = ?",

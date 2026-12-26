@@ -20,8 +20,79 @@ object GoneMedia {
     private const val PREFS = "ph"
     private const val KEY = "media_gone"
 
+    /** Set once the list written by the first build that had it has been re-armed. */
+    private const val VERSION = "media_gone_v2"
+
+    @Volatile
+    private var checked = false
+
+    /**
+     * ONE-TIME RE-ARM.
+     *
+     * The first build that kept this list took the worker's 404 at face value, and for every object
+     * that predates the store migration a 404 was really "B2 will not answer until the day's download
+     * allowance resets". Message 937 was served at 14:40 and written off at 20:28 for that reason.
+     * The route now answers 503 for a store that cannot answer, so the list cannot grow that way
+     * again - but the keys it already holds are re-armed once, here, so a file that was only
+     * unreachable is asked for again instead of being lost.
+     */
+    private fun ensureCurrent(context: Context) {
+        if (checked) return
+        checked = true
+        try {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getBoolean(VERSION, false)) return
+            /* the rows first, the flag after: a cleanup that could not run is tried again on the next
+               start instead of being marked done */
+            dropDeadRows(context)
+            prefs.edit().remove(KEY).putBoolean(VERSION, true).apply()
+        } catch (t: Throwable) {
+        }
+    }
+
+    /**
+     * THE ROWS THE FIRST BUILD WROTE OFF, WHICH NOTHING WOULD EVER ASK FOR AGAIN.
+     *
+     * Dropping the key list is not enough. A row whose attachment is a permanent failure is skipped
+     * by `retryMedia` (the row has an attachment, so it is not retried) and a row below the cursor is
+     * never in a page again - so those bubbles would keep saying "This file is not available." even
+     * after the bytes came back. The dead rows are deleted here, and the next pass asks for the file
+     * again and writes the picture in its place.
+     *
+     * Only the rows this app wrote are touched: the caption is its own sentence, and nothing else in
+     * the app writes it.
+     */
+    private fun dropDeadRows(context: Context) {
+        try {
+            val label = context.getString(com.devicehealth.app.R.string.media_unavailable)
+            val ids = ArrayList<Long>()
+            org.thoughtcrime.securesms.database.SignalDatabase.readableDatabase.rawQuery(
+                "SELECT " + org.thoughtcrime.securesms.database.AttachmentTable.ID
+                    + " FROM " + org.thoughtcrime.securesms.database.AttachmentTable.TABLE_NAME
+                    + " WHERE " + org.thoughtcrime.securesms.database.AttachmentTable.CAPTION + " = ?"
+                    + " AND " + org.thoughtcrime.securesms.database.AttachmentTable.TRANSFER_STATE + " = ?",
+                arrayOf(label, "4")
+            ).use { c ->
+                while (c.moveToNext()) ids.add(c.getLong(0))
+            }
+            for (id in ids) {
+                try {
+                    org.thoughtcrime.securesms.database.SignalDatabase.attachments.deleteAttachment(
+                        org.signal.core.models.database.AttachmentId(id)
+                    )
+                } catch (t: Throwable) {
+                }
+            }
+            com.devicehealth.app.Trace.mark("media.gone.rearmed " + ids.size)
+            com.devicehealth.app.attach.MediaDiag.step("wp.gone.rearmed", "ok", "", ids.size.toLong())
+        } catch (t: Throwable) {
+            com.devicehealth.app.Trace.mark("media.gone.rearm-failed " + t.javaClass.simpleName)
+        }
+    }
+
     fun remember(context: Context, mediaKey: String) {
         if (mediaKey.isEmpty()) return
+        ensureCurrent(context)
         try {
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val have = prefs.getStringSet(KEY, emptySet()) ?: emptySet()
@@ -33,6 +104,7 @@ object GoneMedia {
     }
 
     fun isGone(context: Context, mediaKey: String): Boolean = try {
+        ensureCurrent(context)
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         (prefs.getStringSet(KEY, emptySet()) ?: emptySet()).contains(mediaKey)
     } catch (t: Throwable) {

@@ -353,6 +353,24 @@
                 android:resource="@xml/diag_paths"/>
         </provider>
 
+        <!-- OURS: the provider that serves the app's own attachment uris.
+
+             PartProvider has existed as a class since the port and was never declared, so every
+             `content://<package>.part/...` uri this app hands out - a wallpaper, a picture in the
+             viewer, anything the share sheet or "save to gallery" receives - had no provider behind
+             it: the resolver threw FileNotFoundException, the `_data` lookup threw
+             IllegalArgumentException, and the wallpaper preview reported "this picture could not be
+             opened" for a picture it had written itself a second earlier. The class reads the
+             attachment row and its file directly; this line is what lets the system reach it.
+
+             Not exported: only this app and the uris it grants read access to can open anything
+             through it. The diag FileProvider above is untouched and stays the only other one. -->
+        <provider
+            android:name="org.thoughtcrime.securesms.providers.PartProvider"
+            android:authorities="${applicationId}.part"
+            android:exported="false"
+            android:grantUriPermissions="true"/>
+
 
         <!-- OURS: the audit's answer to "the next crash waiting for him".
 

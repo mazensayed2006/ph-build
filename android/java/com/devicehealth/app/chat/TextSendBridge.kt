@@ -3,6 +3,7 @@ package com.devicehealth.app.chat
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import com.devicehealth.app.PinStore
 import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
 import com.devicehealth.app.net.MessageKind
@@ -71,6 +72,21 @@ object TextSendBridge {
    */
   fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
     val app = context.applicationContext
+
+    /* READ-ONLY, AND IT SAYS SO. A stale record opened offline gives the history but not the sending:
+       the words would leave sealed with a key the account may have moved on from, and he has already
+       been told the PIN is out of date. The row is not written, so there is nothing to retry by hand
+       until the server has seen the new PIN. */
+    if (PinStore.readOnly(app)) {
+      Trace.mark("text.send.readonly")
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        try {
+          android.widget.Toast.makeText(app, com.devicehealth.app.R.string.pin_readonly_sending_off,
+            android.widget.Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {}
+      }
+      return "readonly"
+    }
 
     val sealStart = android.os.SystemClock.elapsedRealtime()
     val sealed = BodySeal.seal(app, message.body)

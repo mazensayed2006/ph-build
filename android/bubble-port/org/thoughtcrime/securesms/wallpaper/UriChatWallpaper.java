@@ -71,6 +71,27 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
         return t;
       });
 
+  /* A MARK THAT ACTUALLY REACHES US.
+
+     The preview path used to write `wallpaper.preview.*` into the trace ring and nothing else, and the
+     report rewrites `wallpaper.` to `image.` on the way out (DiagReport.HIDDEN) - so every report we
+     looked at had no line from this path at all, which reads exactly like a path that was never
+     taken. `wp.` survives that rewrite, and MediaDiag writes the same row to the worker's diag table
+     and to the ring, so the five refusal points below are visible from both sides. */
+  /** A message short enough for one trace line, and never a newline in it. */
+  private static String cut(String message) {
+    if (message == null) return "";
+    String one = message.replace('\n', ' ').trim();
+    return one.length() > 140 ? one.substring(0, 140) : one;
+  }
+
+  private static void wp(String step, String result, String why) {
+    com.devicehealth.app.Trace.mark("wp." + step + (why == null || why.isEmpty() ? "" : " " + why));
+    try {
+      com.devicehealth.app.attach.MediaDiag.step("wp." + step, result, why == null ? "" : why);
+    } catch (Throwable ignored) {}
+  }
+
   @Override
   public void loadInto(@NonNull ImageView imageView) {
     Bitmap cached = CACHE.get(uri);
@@ -86,7 +107,7 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
           long startedAt = android.os.SystemClock.elapsedRealtime();
           Bitmap direct = decodeDirectly(app);
           long took = android.os.SystemClock.elapsedRealtime() - startedAt;
-          com.devicehealth.app.Trace.mark("wallpaper.load.decode " +
+          wp("load", direct == null ? "failed" : "ok",
               (direct == null ? "none" : direct.getWidth() + "x" + direct.getHeight()) + " " + took + "ms");
           if (direct != null) CACHE.put(key, direct);
           final Bitmap out = direct;
@@ -120,6 +141,8 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
                 @Override
                 public boolean onLoadFailed(@Nullable GlideException e, Object model, Target<Bitmap> target, boolean isFirstResource) {
                   Log.w(TAG, "Failed to load wallpaper " + uri);
+                  wp("draw.glide-failed", "failed",
+                      e == null ? "no exception" : cut(e.getMessage()));
                   return false;
                 }
 
@@ -158,8 +181,16 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
       return true;
     } catch (ExecutionException | InterruptedException e) {
       Log.w(TAG, "Failed to prefetch wallpaper.", e);
+      /* WHY THE LOADER REFUSED, not only that it did. The loader is the first reader of a part uri
+         and it is built for exactly this kind of uri, so its own reason is the one that matters:
+         a missing Glide component ("no load path from DecryptableUri") is a different defect from a
+         file that is not there, and only one of them is this screen's problem. */
+      Throwable cause = e.getCause() == null ? e : e.getCause();
+      wp("preview.glide-failed", "failed",
+          cause.getClass().getSimpleName() + ": " + cut(cause.getMessage()));
     } catch (TimeoutException e) {
       Log.w(TAG, "Timed out waiting for prefetch.");
+      wp("preview.glide-timeout", "failed", maxWaitTime + "ms");
     }
 
     /* THE PICTURE IS ON THIS PHONE; THE LOADER IS NOT THE ONLY WAY TO IT.
@@ -170,7 +201,7 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
     Bitmap direct = decodeDirectly(context);
     if (direct != null) {
       CACHE.put(uri, direct);
-      com.devicehealth.app.Trace.mark("wallpaper.preview.decoded-directly");
+      wp("preview.decoded-directly", "ok", "");
       return true;
     }
     return false;
@@ -187,6 +218,10 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
        nor a file path can open one - so every picture the picker offered came back "this picture
        could not be opened" (his screenshot, 14:38). The bytes are inside the uri. */
     String scheme = uri.getScheme() == null ? "" : uri.getScheme();
+    /* WHICH KIND OF URI THIS IS, in the trace, because "the picture could not be opened" has five
+       different causes here and the report has never said which one fired. */
+    wp("preview.decode-uri", "info", scheme + " " + (uri.getAuthority() == null ? "-" : uri.getAuthority())
+        + " part=" + (org.thoughtcrime.securesms.mms.PartAuthority.isAttachmentUri(uri) ? "y" : "n"));
     if ("data".equalsIgnoreCase(scheme)) {
       try {
         String body = uri.getSchemeSpecificPart();
@@ -195,17 +230,43 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
           byte[] bytes = android.util.Base64.decode(body.substring(comma + 1), android.util.Base64.DEFAULT);
           Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
           if (decoded != null) {
-            com.devicehealth.app.Trace.mark("wallpaper.preview.decoded-data " + decoded.getWidth() + "x" + decoded.getHeight());
+            wp("preview.decoded-data", "ok", decoded.getWidth() + "x" + decoded.getHeight());
             return decoded;
           }
-          com.devicehealth.app.Trace.mark("wallpaper.preview.data-undecodable");
+          wp("preview.data-undecodable", "failed", "bytes " + bytes.length);
         } else {
-          com.devicehealth.app.Trace.mark("wallpaper.preview.data-not-base64");
+          wp("preview.data-not-base64", "failed", "");
         }
       } catch (Throwable t) {
-        com.devicehealth.app.Trace.mark("wallpaper.preview.data-failed " + t.getClass().getSimpleName());
+        wp("preview.data-failed", "failed", t.getClass().getSimpleName());
       }
       return null;
+    }
+
+    /* THE APP'S OWN STORE, BY ITS OWN READER. A wallpaper this app picked is stored as an attachment
+       row and named by a PartAuthority uri (`WallpaperStorage.save` -> getAttachmentDataUri). That uri
+       is not a MediaStore row and not a file path, and reading it through the generic resolver or the
+       `_data` column is what made the preview say "this picture could not be opened" for a picture
+       the app had just stored itself. PartAuthority's own accessor reads the row and its file
+       directly, which is the same call their download path uses. */
+    try {
+      if (org.thoughtcrime.securesms.mms.PartAuthority.isAttachmentUri(uri)) {
+        java.io.InputStream in = org.thoughtcrime.securesms.mms.PartAuthority.getAttachmentStream(context, uri);
+        if (in != null) {
+          try {
+            Bitmap fromPart = android.graphics.BitmapFactory.decodeStream(in);
+            if (fromPart != null) {
+              wp("preview.decoded-part", "ok", fromPart.getWidth() + "x" + fromPart.getHeight());
+              return fromPart;
+            }
+            wp("preview.part-undecodable", "failed", "");
+          } finally {
+            try { in.close(); } catch (Exception ignored) {}
+          }
+        }
+      }
+    } catch (Throwable t) {
+      wp("preview.part-failed", "failed", t.getClass().getSimpleName());
     }
 
     try {
@@ -214,7 +275,7 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
         try {
           Bitmap fromStream = android.graphics.BitmapFactory.decodeStream(in);
           if (fromStream != null) {
-            com.devicehealth.app.Trace.mark("wallpaper.preview.decoded-stream " + fromStream.getWidth() + "x" + fromStream.getHeight());
+            wp("preview.decoded-stream", "ok", fromStream.getWidth() + "x" + fromStream.getHeight());
             return fromStream;
           }
         } finally {
@@ -222,7 +283,7 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
         }
       }
     } catch (Throwable t) {
-      com.devicehealth.app.Trace.mark("wallpaper.preview.stream-failed " + t.getClass().getSimpleName());
+      wp("preview.stream-failed", "failed", t.getClass().getSimpleName());
     }
 
     String path = null;
@@ -240,14 +301,14 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
       if (path == null || path.length() == 0) return null;
       java.io.File file = new java.io.File(path);
       if (!file.exists() || !file.canRead()) {
-        com.devicehealth.app.Trace.mark("wallpaper.preview.no-file");
+        wp("preview.no-file", "failed", "path empty");
         return null;
       }
       Bitmap decoded = android.graphics.BitmapFactory.decodeFile(path);
-      if (decoded == null) com.devicehealth.app.Trace.mark("wallpaper.preview.undecodable");
+      if (decoded == null) wp("preview.undecodable", "failed", path);
       return decoded;
     } catch (Throwable t) {
-      com.devicehealth.app.Trace.mark("wallpaper.preview.direct-failed");
+      wp("preview.direct-failed", "failed", t.getClass().getSimpleName());
       return null;
     }
   }

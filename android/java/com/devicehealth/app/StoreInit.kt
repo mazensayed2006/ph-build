@@ -92,6 +92,30 @@ object StoreInit {
           com.devicehealth.app.Trace.fail("blob.init", t)
           try { ErrorLog.record(app, "blob init", t) } catch (ignored: Throwable) {}
         }
+        /* THE IMAGE LOADER'S COMPONENTS, ACTUALLY REGISTERED.
+
+           PhoneHealthApp assigns SignalGlideModule.registerGlideComponents, and the only reader of that
+           field is SignalGlideModule.registerComponents - which Glide calls only when its annotation
+           processor generated a GeneratedAppGlideModule. This build has no processor (no kapt, no ksp,
+           and glide is a plain `implementation`), so nothing ever called it: DecryptableUri had no
+           ModelLoader and every load through one failed at model resolution - the wallpaper preview and
+           the chat's own wallpaper, peer avatars, stickers, chat photo thumbnails. Only the wallpaper
+           had a fallback branch, which is why it was the one that showed up.
+
+           It runs here because the registration asks for the attachment secret, and that needs the
+           store. The generated module would also have applied SignalGlideModule.applyOptions (log
+           level); that is the one thing this call does not do. */
+        try {
+          com.devicehealth.app.Trace.mark("glide.register")
+          val glide = com.bumptech.glide.Glide.get(app)
+          org.thoughtcrime.securesms.glide.SignalGlideComponents()
+            .registerComponents(app, glide, glide.registry)
+          com.devicehealth.app.Trace.mark("glide.registered")
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.fail("glide.register", t)
+          try { ErrorLog.record(app, "glide register", t) } catch (ignored: Throwable) {}
+        }
+
         /* their order again: the store, then the remote config that reads it (ApplicationContext runs
            "signal-store", then "remote-config"). Its dependencies were installed on the main thread in
            PhoneHealthApp.onCreate; this is the read of the values stored in the database, and until it

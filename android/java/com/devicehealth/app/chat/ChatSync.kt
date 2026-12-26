@@ -96,12 +96,23 @@ object ChatSync {
         /* AND THE DELETES THAT COULD NOT REACH THE WORKER. A "delete for me" made with no signal is
            kept on the phone and tried here, before the page is read, so the row it hid cannot be
            written back in the same pass. */
-        MessageDelete.flushPending(context)
+        withContext(Dispatchers.IO) { MessageDelete.flushPendingNow(context) }
 
         val store = store(context) ?: return null
         val api = HttpWorkerApi.forApp(context.applicationContext)
         val source = StoreSource(api)
         val report = MessageSync(source, store).sync(threadId, changesSince)
+
+        /* THE FILES OF THE ROWS A HIDDEN DELETE TOOK OUT. Their own sweep is what removes a deleted
+           picture's bytes, and nothing in this app scheduled it for the deletions the sync makes. */
+        if (report.removed > 0) {
+            try {
+                val swept = org.thoughtcrime.securesms.database.SignalDatabase.attachments.deleteAbandonedAttachmentFiles()
+                com.devicehealth.app.Trace.mark("delete.files+" + swept)
+            } catch (t: Throwable) {
+                com.devicehealth.app.Trace.mark("delete.files-failed")
+            }
+        }
 
         /* OURS: bodies that arrived while the keys disagreed are tried again here.
 

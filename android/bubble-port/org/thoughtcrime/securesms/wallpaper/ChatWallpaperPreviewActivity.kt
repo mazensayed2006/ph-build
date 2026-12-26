@@ -34,6 +34,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import com.devicehealth.app.R
 import com.devicehealth.app.Trace
+import com.devicehealth.app.attach.MediaDiag
 
 class ChatWallpaperPreviewActivity : Activity() {
 
@@ -44,6 +45,9 @@ class ChatWallpaperPreviewActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    /* the diag channel needs the context before the first row: without it a step writes only to the
+       ring, and a ring line is not what the report is read from */
+    MediaDiag.install(applicationContext)
 
     val args = ChatWallpaperPreviewContract.parseArgs(intent)
     if (args == null) {
@@ -117,23 +121,32 @@ class ChatWallpaperPreviewActivity : Activity() {
       val decoded = try {
         selected.prefetch(application, PICTURE_WAIT_MS)
       } catch (t: Throwable) {
-        Trace.fail("wallpaper.preview.decode", t)
+        Trace.fail("wp.preview.decode", t)
+        MediaDiag.step("wp.preview.decode-failed", "failed", t.javaClass.simpleName)
         false
       }
 
       runOnUiThread {
         if (isFinishing || isDestroyed) return@runOnUiThread
 
+        val set = findViewById<Button>(R.id.preview_set_wallpaper)
         if (decoded) {
           /* the picture is in memory now, so this sets it in this frame - and it fills the view */
           selected.loadInto(preview)
-          Trace.mark("wallpaper.preview.drawn")
+          set.isEnabled = true
+          Trace.mark("wp.preview.drawn")
+          MediaDiag.step("wp.preview.drawn", "ok")
         } else {
-          /* there is nothing to dim, and a field that says why instead of one that says nothing */
+          /* there is nothing to dim, and a field that says why instead of one that says nothing.
+             AND THE BUTTON SAYS THE SAME THING: a screen that reports the picture unopenable and
+             still offers to set it is asking him to do something that cannot work. */
           preview.setImageDrawable(null)
           dimmer.visibility = View.GONE
           unavailable.visibility = View.VISIBLE
-          Trace.mark("wallpaper.preview.nothing-to-draw")
+          set.isEnabled = false
+          set.alpha = 0.4f
+          Trace.mark("wp.preview.nothing-to-draw")
+          MediaDiag.step("wp.preview.nothing-to-draw", "failed", "prefetch said no")
         }
       }
     }, "wallpaper-preview").start()

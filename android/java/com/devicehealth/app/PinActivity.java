@@ -466,7 +466,7 @@ public class PinActivity extends Activity {
         refreshBio();
         /* the fingerprint is offered first: the web waits 220ms after the screen appears, and so
            does this one, so the prompt never lands before the screen is drawn */
-        if (MODE_VERIFY.equals(mode) && BioUnlock.canOpen(this)) {
+        if (MODE_VERIFY.equals(mode) && BioUnlock.canOpen(this) && !PinStore.stale(this)) {
             root.postDelayed(new Runnable() {
                 public void run() {
                     askFinger();
@@ -759,7 +759,7 @@ public class PinActivity extends Activity {
         setBusy(true);
         new Thread(new Runnable() {
             public void run() {
-                final int code = PinServer.verify(PinActivity.this, pin);
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
                 final int local = (code == 200 || code == 403 || code == 401)
                         ? PinStore.NONE : PinStore.check(PinActivity.this, pin);
                 runOnUiThread(new Runnable() {
@@ -783,60 +783,148 @@ public class PinActivity extends Activity {
         }).start();
     }
 
-    /* the web's order: the server first, the phone's own record when the server cannot be reached */
+    /* THE PHONE ANSWERS FIRST, AND THE NETWORK NEVER HOLDS THE DOOR.
+
+       The PIN unlocks the store on this device: the record is here (PBKDF2, 120k), the check is here,
+       and it takes about a second. The server's copy used to be checked first, so with the link out the
+       pad sat disabled while a socket gave up. His words: he does not want to retry, he wants to get
+       into what is already on the phone.
+
+       The decision table, because the answers mean different things and folding them together is how a
+       typo turned into "your PIN was changed elsewhere":
+
+         local match, record current   -> open now, ask the server after (a 403 there = genuinely stale)
+         no local match                -> the server decides: 200 in, 403 wrong PIN (record untouched)
+         no record at all              -> the server decides; with no answer it does NOT open
+         record stale                  -> the server decides; with no answer it opens READ-ONLY
+         server 401                    -> a session that ended, not a disagreement: open on the record
+         server 200 {hasPin:false}     -> the account's lock was reset elsewhere: the record goes with it */
     private void verifyPin(final String pin) {
         setBusy(true);
         new Thread(new Runnable() {
             public void run() {
-                final int code = PinServer.verify(PinActivity.this, pin);
-                /* PBKDF2 at 120000 iterations takes a second or two on a mid-range phone: it is
-                   made here, on this thread, and never on the one drawing the screen */
+                final boolean stale = PinStore.stale(PinActivity.this);
+                /* ALWAYS COMPARED, stale or not: the comparison is what tells a typo from a change
+                   made elsewhere. The stale flag decides what a MATCH is worth, not whether to look. */
+                final int local = PinStore.check(PinActivity.this, pin);
+                if (local == PinStore.MATCH && !stale) {
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            setBusy(false);
+                            reArmFinger();
+                            done(RESULT_OK, 0);
+                        }
+                    });
+                    askServerAfterOpening(pin);
+                    return;
+                }
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
                 if (code == 200) {
-                    /* OURS: the server accepted the digits. If it also said the account has no PIN,
-                       there is nothing to keep and nothing to put back: the record goes and the door
-                       opens. Saving here is what re-armed a lock the owner had cleared. */
+                    /* the server accepted the digits: the record is this account's, so it is written
+                       down (and un-staled) here, on this thread */
+                    PinStore.clearStale(PinActivity.this);
+                    PinStore.setReadOnly(PinActivity.this, false);
+                    PinStore.markVerified(PinActivity.this);
                     if (PinStore.accountKnownNoPin(PinActivity.this)) {
+                        Trace.mark("pin.account-no-pin");
                         PinStore.clear(PinActivity.this);
                     } else {
-                        /* the record is rewritten from the PIN he typed, so its account is read first
-                           and written back with it */
                         String owner = PinStore.owner(PinActivity.this);
                         PinStore.save(PinActivity.this, pin, owner);
-                        bindToAccount(pin, owner);
                     }
                 }
-                /* no answer from the server: the phone's own record answers instead, and that
-                   derivation is made here too, not on the thread drawing the screen */
-                final int local = (code == 200 || code == 403 || code == 401)
-                        ? PinStore.NONE : PinStore.check(PinActivity.this, pin);
                 runOnUiThread(new Runnable() {
                     public void run() {
                         setBusy(false);
                         if (code == 200) {
                             reArmFinger();
                             done(RESULT_OK, 0);
+                            /* /api/me is NOT on this path any more: a correct PIN must never wait
+                               for a second round trip. It runs behind the open door. */
+                            bindToAccountLater(pin);
                             return;
                         }
                         if (code == 403) {
-                            wrongPin();
+                            /* 403 IS "THESE DIGITS ARE NOT THIS ACCOUNT'S PIN", which is two shapes:
+                               the record matches them (the PIN really was changed elsewhere) or it
+                               does not (a typo). Only the first marks the record stale. */
+                            if (local == PinStore.MATCH) {
+                                PinStore.markStale(PinActivity.this);
+                                showError(R.string.pin_changed_elsewhere);
+                            } else {
+                                wrongPin();
+                            }
                             return;
                         }
-                        if (code == 401) {
-                            /* the session is gone: there is nothing to verify against */
-                            sessionGone();
-                            return;
-                        }
-                        /* no answer from the server: the answer came back from the phone's copy */
+                        /* NO ANSWER, OR A SESSION THAT ENDED. Neither is a disagreement: a 401 is an
+                           expired session, so the door opens on the phone's record and it is sending
+                           that fails, not the unlock. */
+                        if (code == 401) Trace.mark("pin.verify.session-gone");
                         if (local == PinStore.MATCH) {
                             reArmFinger();
-                            done(RESULT_OK, R.string.pin_offline_ok);
+                            if (stale) {
+                                /* his rule: into what is downloaded, read-only, until the server has
+                                   seen the new PIN */
+                                PinStore.setReadOnly(PinActivity.this, true);
+                                done(RESULT_OK, R.string.pin_readonly_offline);
+                            } else {
+                                done(RESULT_OK, R.string.pin_offline_ok);
+                            }
                             return;
                         }
                         if (local == PinStore.NO_MATCH) {
                             wrongPin();
                             return;
                         }
-                        done(RESULT_OK, R.string.pin_offline_open);
+                        /* NO RECORD AND NO ANSWER: it does not open. Four digits that match nothing
+                           were opening the chat whenever the server could not be reached. */
+                        showError(stale ? R.string.pin_stale_offline : R.string.pin_connect_once);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /* The account binding, behind the door: one /api/me round trip that a correct PIN must not wait
+       for. It only records which account the local record belongs to. */
+    private void bindToAccountLater(final String pin) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    bindToAccount(pin, PinStore.owner(PinActivity.this));
+                } catch (Throwable t) {}
+            }
+        }).start();
+    }
+
+    /* The server's opinion, asked AFTER the door has opened, and acted on only when it disagrees.
+       Anything else - no answer, a session that ended - changes nothing here. */
+    private void askServerAfterOpening(final String pin) {
+        new Thread(new Runnable() {
+            public void run() {
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
+                if (code == 200) {
+                    PinStore.clearStale(PinActivity.this);
+                    return;
+                }
+                if (code != 403) return;
+                /* the PIN was changed on another device: this record is not the account's any more */
+                PinStore.markStale(PinActivity.this);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            Toast.makeText(PinActivity.this, R.string.pin_changed_elsewhere,
+                                    Toast.LENGTH_LONG).show();
+                        } catch (Throwable t) {}
+                        if (isFinishing()) return;
+                        /* ask again over the screen he is on, and this time the server decides */
+                        try {
+                            asking = true;
+                            armed = false;
+                            Intent i = new Intent(PinActivity.this, PinActivity.class);
+                            i.putExtra(EXTRA_MODE, MODE_VERIFY);
+                            startActivity(i);
+                        } catch (Throwable t) {}
                     }
                 });
             }
@@ -1044,6 +1132,13 @@ public class PinActivity extends Activity {
 
     private void askFinger() {
         if (busy || MODE_SETUP.equals(mode)) return;
+        /* THE FINGERPRINT FOLLOWS THE SAME RULE AS THE PIN. It unlocks the same record, so if the
+           server has disowned that record the fingerprint must not open the door either - otherwise
+           "stale" would mean nothing at all. */
+        if (PinStore.stale(this)) {
+            showError(R.string.pin_changed_elsewhere);
+            return;
+        }
         try {
             if (!BioUnlock.canOpen(this)) return;
         } catch (Throwable t) {

@@ -3,6 +3,7 @@ package com.devicehealth.app.chat
 import android.content.Context
 import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
+import com.devicehealth.app.net.WorkerException
 import kotlinx.coroutines.runBlocking
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.database.MessageTable
@@ -94,6 +95,20 @@ object MessageDelete {
     worker.execute { hideNow(app, pending) }
   }
 
+  /**
+   * The same flush, on the caller's own thread.
+   *
+   * The sync pass runs off the main thread and reads the worker's page straight after this, so the
+   * hide has to be IN before that read or the page carries the row back in the same pass. The queued
+   * version returned at once and the comment claiming the row could not come back was not true.
+   */
+  fun flushPendingNow(context: Context) {
+    val app = context.applicationContext
+    val pending = pendingOf(app)
+    if (pending.isEmpty()) return
+    hideNow(app, pending)
+  }
+
   private fun hideNow(context: Context, ids: Collection<Long>) {
     val api = HttpWorkerApi.forApp(context)
     val left = LinkedHashSet(pendingOf(context))
@@ -102,8 +117,18 @@ object MessageDelete {
         // main-thread-ok: submitted to this object's single worker; the UI thread only enqueues
         runBlocking { api.hideMessage(id) }
       } catch (t: Throwable) {
-        Log.w(TAG, "The worker did not take the hide for $id", t)
-        false
+        val status = (t as? WorkerException.Http)?.status ?: 0
+        /* A ROW THE WORKER NO LONGER HAS, OR WILL NOT HIDE, IS NOT COMING BACK. 404 and 403 are
+           answers, not failures: keeping them queued meant one POST per stuck id on every pass, for
+           ever. Network failures and 5xx stay queued. */
+        if (status == 404 || status == 403) {
+          Trace.mark("delete.hide-dropped " + status)
+          left.remove(id)
+          true
+        } else {
+          Log.w(TAG, "The worker did not take the hide for $id", t)
+          false
+        }
       }
       if (hidden) {
         left.remove(id)
