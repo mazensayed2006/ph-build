@@ -47,6 +47,14 @@ public final class Trace {
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;
 
+    private static final java.util.concurrent.atomic.AtomicInteger SLOW_MAIN_COUNT =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
+    /** How many steps have held the main thread for 1.5 s or more in this run. */
+    public static int slowMainCount() {
+        return SLOW_MAIN_COUNT.get();
+    }
+
     private static volatile Context app;
 
     private static final ThreadLocal<long[]> START = new ThreadLocal<long[]>() {
@@ -122,6 +130,11 @@ public final class Trace {
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (started != 0 && took >= limit) {
+                /* COUNTED, NOT ONLY WRITTEN. "The app feels slow" needs a number to argue with:
+                   this is the number of steps that held the main thread for 1.5 s or more in this
+                   run, printed in the report. A run that says stalls=0 with a picture drawn is the
+                   proof; a run that says stalls=3 has the three lines right under it. */
+                if (main) SLOW_MAIN_COUNT.incrementAndGet();
                 write(System.currentTimeMillis() + " " + step + " SLOW " + took + "ms");
                 writeFrames(Thread.currentThread());
             }

@@ -103,6 +103,11 @@ final class DiagReport {
         device(app, b);
         b.append('\n');
 
+        /* THE STALL NUMBER, FIRST, BECAUSE IT IS THE ONE THAT ANSWERS "it feels slow" */
+        b.append("== stalls ==\n");
+        b.append("main-thread steps of 1.5 s or more in this run: ").append(Trace.slowMainCount()).append('\n');
+        b.append('\n');
+
         int traceLines = forShare ? TRACE_SHARE : TRACE_SCREEN;
         b.append("== trace (last ").append(traceLines).append(" lines, this run) ==\n");
         String[] marks = Trace.recent(traceLines);
