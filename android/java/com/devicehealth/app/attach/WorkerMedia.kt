@@ -81,7 +81,11 @@ class WorkerMedia(
                 val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
                 if (plain == null) {
                     MediaDiag.step("receive.open", "failed",
-                        MediaPipeline.lastKeyFailure().ifEmpty { "no-key" },
+                        /* OURS: this said "no-key", which is the EMPTY default of lastKeyFailure() -
+                           it was printed when the pipeline had no reason to give, so it claimed the
+                           key was missing when the real row was the cipher's own
+                           "open failed wrong-key-or-tampered" beside it. Say that instead. */
+                        MediaPipeline.lastKeyFailure().ifEmpty { "pipeline-silent: the cipher's own open row carries the reason" },
                         seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
                     throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
                 }
@@ -116,6 +120,21 @@ class WorkerMedia(
                     transformProperties = null
                 )
 
+                /* ONE ROW PER MESSAGE, HOWEVER MANY TIMES THIS RUNS. The worker re-ran five times
+                   for one message in 27 seconds on his device (`receive.row ok msg:32` five times),
+                   and insertAttachmentsForMessage always INSERTS - so the thread grew a row per run
+                   and would draw the same video five times. The write is idempotent on the message
+                   id now: whatever rows the message already has are replaced by this one. */
+                try {
+                    val already = SignalDatabase.attachments.getAttachmentsForMessage(rowId)
+                    if (already.isNotEmpty()) {
+                        SignalDatabase.attachments.deleteAttachmentsForMessage(rowId)
+                        MediaDiag.step("receive.row", "info", "replaced " + already.size + " existing row(s) for the same message")
+                    }
+                } catch (t: Throwable) {
+                    MediaDiag.step("receive.row", "failed", "replace: " + t.javaClass.simpleName +
+                        (t.message?.let { ": " + it } ?: ""))
+                }
                 SignalDatabase.attachments.insertAttachmentsForMessage(rowId, listOf(attachment), emptyList())
                 MediaDiag.step("receive.row", "ok", "", plain.size.toLong(), mime, rowId)
                 /* the bubble reads its picture from this row; a row that is here and a bubble that
