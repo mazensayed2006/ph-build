@@ -17,8 +17,8 @@ dump() { # prefix
 }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
-exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
-bounds_of() { grep -iF -- "$2" "$W/$1-texts.txt" 2>/dev/null | head -1 | sed 's/.*| \([^|]*\)$/\1/' | tr -d ' '; }
+exact() { python3 "$W/where.py" "$W/$1.xml" exact "$2" 2>/dev/null; }
+bounds_of() { grep -E "\| $2 \|" "$W/$1-texts.txt" 2>/dev/null | head -1 | sed 's/.*| \([^|]*\)$/\1/' | tr -d ' '; }
 chat_open() { has "$1" "Message composition" || has "$1" "Device Health message" || has "$1" "Type a message"; }
 
 say "##### the door"

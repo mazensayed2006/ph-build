@@ -75,7 +75,7 @@ composer() { # prefix -> the composer's coordinates
   printf '%s' "$p"
 }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
-exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
+exact() { python3 "$W/where.py" "$W/$1.xml" exact "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
 clear_dialog() { local s=$1 p=$2; has "$p" "isn't responding" || has "$p" "keeps stopping" || return 0; echo "a system dialog is over the app on $s"; if ! tapf "$p" "Wait" "$s"; then if ! tapf "$p" "Close app" "$s"; then tapf "$p" "OK" "$s" || true; fi; fi; sleep 2; }
 wait_for() { local s=$1 p=$2 n=$3 t=${4:-60} i=0; while [ "$i" -lt "$t" ]; do dump "$s" "$p"; has "$p" "$n" && return 0; clear_dialog "$s" "$p"; sleep 3; i=$((i+3)); done; return 1; }

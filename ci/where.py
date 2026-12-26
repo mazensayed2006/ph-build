@@ -26,6 +26,17 @@ elif mode == "buttons":
         t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
         if not t and not d: continue
         print("%s|%s|%s|%s" % (n.get("class",""), t[:40].replace("|","/"), d[:30].replace("|","/"), center(n)))
+elif mode == "exact":
+    # THE LABEL ITSELF, NOT A SUBSTRING. `find` lowercases and matches inside a sentence, so "make a new
+    # key" matched the dialog's body ("This phone will make a new key now") before the button; the
+    # old `exact()` helper passed its label as argv[2], which made it the MODE, so arg stayed "" and it
+    # returned the centre of the first node with no text at all. Both are fixed here.
+    needle = arg.strip().lower()
+    for n in nodes:
+        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
+        if t.lower() == needle or d.lower() == needle:
+            print(center(n)); raise SystemExit(0)
+    print("0 0")
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:
