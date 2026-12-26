@@ -679,6 +679,77 @@ e_section() { # serial, user, pass
   else fail "E every button: the chat did not come back after the walk; the screen reads: $(refusal "e-end")"; fi
 }
 
+# ---------------------------------------------------------------------------------------------------
+# THE SIGNED-OUT DOOR. This section needs no account, no session and no key: it proves the screens a
+# person walks through on a phone that has never signed in - which is exactly what he does at 08:00.
+# It is its own result and it is NOT the full pass; it says so in its own summary line.
+signin_section() { # serial, prefix
+  local s=$1 p=$2 pos name
+  if ! door "$s" "$p-door"; then
+    dump "$s" "$p-door2"
+    fail "signed-out door ($s): the sign-in form did not come up; the screen reads: $(head -1 "$W/$p-door2-texts.txt" 2>/dev/null | tr -s ' ')"
+    return 1
+  fi
+  dump "$s" "$p-form"
+  echo "===== the sign-in form on $s ====="
+  cat "$W/$p-form-texts.txt" 2>/dev/null | head -20
+  for name in "Username" "Password" "Sign in" "Create new account" "Sign in with a Google passkey" "I have a code from the other phone"; do
+    if has "$p-form" "$name"; then
+      pass "signed-out door ($s): '$name' is on the sign-in form"
+    else
+      fail "signed-out door ($s): '$name' is NOT on the sign-in form (the form is in $p-form-texts.txt)"
+    fi
+  done
+  # the password path, driven for real, with the account the CI holds. A gated account answers with the
+  # code field; that answer is recorded as what it is rather than as a failure of the form.
+  local U P
+  U=$(python3 "$W/where.py" "$W/$p-form.xml" class 'android.widget.EditText#0')
+  P=$(python3 "$W/where.py" "$W/$p-form.xml" class 'android.widget.EditText#1')
+  if [ "$U" != "0 0" ] && [ "$P" != "0 0" ]; then
+    adb -s "$s" shell input tap $U; sleep 1; sh "$s" input text "${PH_CI_USER}"; sleep 1
+    adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "${PH_CI_PASS}"; sleep 1
+    dump "$s" "$p-filled"
+    if tapf "$p-filled" "Sign in" "$s"; then sleep 8; dump "$s" "$p-answer"
+      if chat_open "$p-answer"; then
+        pass "signed-out door ($s): the password signed the phone in and the chat opened"
+      elif has "$p-answer" "Code from the other phone"; then
+        block "signed-out door ($s): the account answered by asking for the 8-character code from the other phone, so password-only sign-in is refused for THIS account - the screen is in $p-answer-texts.txt"
+      elif has "$p-answer" "Wrong" || has "$p-answer" "incorrect" || has "$p-answer" "غير صحيح"; then
+        fail "signed-out door ($s): the password was refused: $(grep -m1 -iE 'wrong|incorrect|غير صحيح' "$W/$p-answer-texts.txt" | tr -s ' ')"
+      else
+        block "signed-out door ($s): after Sign in the screen is neither the chat nor a known answer: $(head -1 "$W/$p-answer-texts.txt" 2>/dev/null | tr -s ' ')"
+      fi
+    fi
+  else
+    block "signed-out door ($s): the form's username/password fields were not found by class"
+  fi
+  # the three other paths, each driven to its own screen and recorded
+  for name in "I have a code from the other phone" "Create new account" "Sign in with a Google passkey"; do
+    dump "$s" "$p-form2"
+    pos=$(fx "$p-form2" "$name")
+    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+      block "signed-out door ($s): '$name' is not tappable on the form"
+      continue
+    fi
+    adb -s "$s" shell input tap $pos; sleep 4
+    dump "$s" "$p-after"
+    if ! alive "$s"; then
+      fail "signed-out door ($s): the app was not up after tapping '$name'"
+    elif has "$p-after" "Code from the other phone" && [ "$name" = "I have a code from the other phone" ]; then
+      pass "signed-out door ($s): '$name' opens the 8-character code field"
+    elif has "$p-after" "Username" && has "$p-after" "Password" && [ "$name" = "Create new account" ]; then
+      pass "signed-out door ($s): 'Create new account' opens a registration form"
+    elif has "$p-after" "passkey" || has "$p-after" "Passkey"; then
+      pass "signed-out door ($s): '$name' opens a passkey screen"
+    else
+      block "signed-out door ($s): '$name' opened a screen the gate does not recognise: $(head -1 "$W/$p-after-texts.txt" 2>/dev/null | tr -s ' ')"
+    fi
+    shot "$s" "$p-after"
+    adb -s "$s" shell input keyevent 4; sleep 2
+  done
+  return 0
+}
+
 echo "##### prepare both phones"
 prep $A; prep $B
 
@@ -737,6 +808,23 @@ if ! vehicle $B b-vehicle; then
   printf '%s\n' "${REPORT[@]}"
   echo "GATE RESULT: FAIL (vehicle) - this is the gate's own criteria, NOT the full pass"
   exit 1
+fi
+
+# THE SIGNED-OUT DOOR, WHICH NEEDS NO ACCOUNT AT ALL.
+if want signin; then
+  echo "##### THE SIGNED-OUT DOOR - the screens a phone that has never signed in walks through"
+  signin_section $A a-signin || true
+  signin_section $B b-signin || true
+  if ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
+    echo
+    echo "SECTIONS: $SECTIONS"
+    D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
+    F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
+    B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+    echo "SIGNED-OUT DOOR RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL) ($D passed, $F failed, $B blocked) - this is the door a fresh install walks through. It is NOT the full pass and it does not cover messaging, media, settings or recovery."
+    ls "$W"
+    exit "$FAIL"
+  fi
 fi
 
 # THE LINK, BEFORE ANY CHAT IS OPENED. A revoked row makes the app say "The chat is closed - the link
