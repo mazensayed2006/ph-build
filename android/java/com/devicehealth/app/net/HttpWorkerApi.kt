@@ -440,7 +440,7 @@ class HttpWorkerApi(
       throw WorkerException.Http(400, "no media key", "no_media_key")
     }
     val headers = if (range != null) mapOf("Range" to range.header()) else emptyMap()
-    val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers)
+    val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers, timeoutSeconds = MEDIA_TIMEOUT_SECONDS)
     if (answer.code != 200 && answer.code != 206) throw httpError(answer)
     val span = parseContentRange(answer.contentRange)
     MediaBytes(
@@ -477,7 +477,8 @@ class HttpWorkerApi(
     contentType: String? = null,
     auth: Boolean = true,
     headers: Map<String, String> = emptyMap(),
-    retry: Boolean = true
+    retry: Boolean = true,
+    timeoutSeconds: Int? = null
   ): Answer {
     var attempt = 0
     while (true) {
@@ -493,7 +494,15 @@ class HttpWorkerApi(
       builder.method(method, body)
 
       try {
-        client.newCall(builder.build()).execute().use { response ->
+        val call = client.newCall(builder.build())
+        /* A MEDIA GET GETS A CEILING OF ITS OWN. The shared client waits three minutes for any call,
+           and a download that never answers then looks exactly like a slow one: fifty-six media GETs
+           sat in flight in his 19:52 trace with no result line for any of them, because they were
+           queued behind each other on one thread and each was allowed 180 seconds. A file is either
+           moving or it is not; sixty seconds is long enough for a photo on a weak link, and it turns
+           a hung request into a failure the row can act on. */
+        if (timeoutSeconds != null) call.timeout().timeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+        call.execute().use { response ->
           return Answer(
             code = response.code,
             bytes = response.body.bytes(),
@@ -703,6 +712,13 @@ class HttpWorkerApi(
     private val JSON: MediaType = "application/json; charset=utf-8".toMediaType()
     private const val OCTET_STREAM = "application/octet-stream"
     private val CONTENT_RANGE = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+)")
+
+    /**
+     * How long one media GET may take, whole. Long enough for a photo on a weak link, short enough
+     * that a request which will never answer stops holding a row - and the single thread the receive
+     * path runs on - for three minutes.
+     */
+    private const val MEDIA_TIMEOUT_SECONDS = 60
 
     /**
      * The client every call uses. The read timeout is longer than the worker's 25-second long-poll

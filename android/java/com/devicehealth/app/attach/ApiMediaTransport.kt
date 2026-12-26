@@ -85,13 +85,22 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         if (isCancelled()) throw AttachmentException(AttachmentException.Reason.CANCELLED)
 
         // main-thread-ok: WorkerMedia calls download() inside its own io.execute block
+        /* ONE LINE FOR THE REQUEST AND ONE FOR ITS RESULT, ALWAYS. Fifty-six media GETs fired in a
+           burst on his phone and not one of them left a result behind - no download, no
+           receive.download, no success and no failure - so "hanging, queued, or failed" could not be
+           answered from the trace at all. `media.get.start` goes in before the call and
+           `media.get.ok` / `media.get.failed` after it, with the bytes or the reason. */
+        Trace.mark("media.get.start " + key)
         val media = try {
             runBlocking { api.download(key, null) }
         } catch (e: Throwable) {
+            Trace.mark("media.get.failed " + key + " " + e.javaClass.simpleName
+                + (e.message?.let { ": " + it } ?: ""))
             Trace.mark("media.download.failed")
             MediaDiag.step("download", "failed", why(e), -1L, mime ?: "")
             throw reasonOf(e)
         }
+        Trace.mark("media.get.ok " + key + " bytes=" + media.data.size)
 
         onProgress(media.data.size.toLong(), media.data.size.toLong())
         com.devicehealth.app.Perf.note("recv.download", android.os.SystemClock.elapsedRealtime() - downloadStartedAt, true)
