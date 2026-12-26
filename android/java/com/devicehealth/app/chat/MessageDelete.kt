@@ -65,6 +65,18 @@ object MessageDelete {
       if (!taken) continue
       if (store.delete(workerId)) Trace.mark("delete.row") else Trace.mark("delete.no-row")
     }
+
+    /* AND THE FILE WITH THE ROW. Their schema deletes the attachment row with the message and leaves
+       the bytes on disk for a sweep (`deleteAbandonedAttachmentFiles`) that their own app schedules
+       as a job - and nothing in this app schedules it, so every deleted picture kept its file
+       forever. It is the same call, on this worker thread, once per delete. */
+    try {
+      val removed = SignalDatabase.attachments.deleteAbandonedAttachmentFiles()
+      Trace.mark("delete.files+" + removed)
+    } catch (t: Throwable) {
+      Trace.mark("delete.files-failed")
+      Log.w(TAG, "The abandoned attachment files were not swept after a delete", t)
+    }
   }
 
   /** The worker id behind a local row, or null when the row is not one of ours. */
