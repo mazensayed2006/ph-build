@@ -236,7 +236,7 @@ class SignalStoreChatStore(
              attachment caption would print that ciphertext as text. His phone showed exactly that
              (14:35): a picture caption rendered as a long base64 line. The placeholder has no words
              of its own; the real row is written with the caption opened. */
-          caption = if (org.devicehealth.app.chat.BodySeal.isSealed(message.body)) null else message.body,
+          caption = if (com.devicehealth.app.chat.BodySeal.isSealed(message.body)) null else message.body,
           stickerLocator = null,
           blurHash = null,
           audioHash = null,

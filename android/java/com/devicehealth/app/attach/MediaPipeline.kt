@@ -66,7 +66,31 @@ object MediaPipeline {
     @JvmStatic
     fun open(seal: AttachmentSeal): ByteArray? {
         val context = app ?: return null
-        return peerCipher(context)?.open(seal)
+        val held = peerCipher(context)?.open(seal)
+        if (held != null) return held
+
+        /* THE KEPT KEY DID NOT OPEN IT, SO DERIVE ONE NOW.
+           The conversation key is derived once and kept, which is right until either phone re-mints
+           its identity: then the kept key is stale, the file downloads, opens nothing and no row is
+           written - the gate's B phone did exactly that (media.download.done, media.key.ready, four
+           media.open.failed, media.row.failed in one second, nothing in the thread). A second
+           derivation from the identities as they are now is cheap, and if it opens the file it also
+           becomes the kept key, with the old one left in the ring for the files already here. */
+        val fresh = try {
+            // main-thread-ok: callers are the downloader and the uploader, never the UI
+            val pub = kotlinx.coroutines.runBlocking {
+                com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
+            }
+            if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeerFresh(context, pub)
+        } catch (t: Throwable) {
+            null
+        }
+        val opened = fresh?.open(seal)
+        if (opened != null) {
+            com.devicehealth.app.Trace.mark("media.key.rederived")
+            installCipher { fresh }
+        }
+        return opened
     }
 
     /** The conversation key: ECDH between the two identity keys, then HKDF (`MediaCipher`). */

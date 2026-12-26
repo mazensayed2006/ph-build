@@ -114,8 +114,8 @@ class WorkerMedia(
                     quote = false,
                     quoteTargetContentType = null,
                     /* the words, opened - not the `E4:` envelope the wire carries */
-                    caption = org.devicehealth.app.chat.BodySeal.open(context, message.body)
-                        ?: message.body.takeIf { !org.devicehealth.app.chat.BodySeal.isSealed(it) },
+                    caption = com.devicehealth.app.chat.BodySeal.open(context, message.body)
+                        ?: message.body.takeIf { !com.devicehealth.app.chat.BodySeal.isSealed(it) },
                     stickerLocator = null,
                     blurHash = null,
                     audioHash = audioHashFor(message, file, mime),
