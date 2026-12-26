@@ -5,6 +5,8 @@
 
 package org.thoughtcrime.securesms.conversation.v2
 
+import com.devicehealth.app.Trace
+
 import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
@@ -278,6 +280,11 @@ class ConversationViewModel(
 
     disposables += chatColors.update(chatColorsDataObservable.toFlowable(BackpressureStrategy.LATEST)) { c, _ -> c }
 
+    /* WHICH CONVERSATION THE SCREEN ITSELF LOADED. The open question - a row is written and the
+       thread shows nothing - cannot be answered without the id the screen asked for: the database
+       holds the row's thread id, and this holds the screen's. Same number means the row is in this
+       conversation; different numbers mean it landed in another one. */
+    Trace.mark("conversation.thread " + threadId)
     disposables += repository.getConversationThreadState(threadId, requestedStartingPosition)
       .subscribeOn(Schedulers.io())
       .subscribeBy(onSuccess = {
