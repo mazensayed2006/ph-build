@@ -692,15 +692,24 @@ e_section() { # serial, user, pass
 # is what a person does, and says so in the report. Answers 0 when it tapped, 2 when there was nothing
 # to tap.
 mint_if_asked() { # prefix, serial
-  local p=$1 s=$2
-  if has "$p" "Make a new key" || has "$p" "اعمل مفتاح جديد"; then
-    if tapf "$p" "Make a new key" "$s" >/dev/null 2>&1 || tapf "$p" "اعمل مفتاح جديد" "$s" >/dev/null 2>&1; then
-      echo "  new-key confirm on $s: tapped 'Make a new key' (this phone had no identity of its own)"
-      return 0
+  local p=$1 s=$2 i pos
+  has "$p" "This phone gets a new key" || has "$p" "المفتاح هيبقى جديد" || return 2
+  for i in 1 2 3; do
+    pos=$(fx "$p" "MAKE A NEW KEY")
+    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(fx "$p" "Make a new key")
+    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(fx "$p" "اعمل مفتاح جديد")
+    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+      echo "  new-key confirm on $s: the screen is up but the MAKE A NEW KEY control was not found (the screen is in $p-texts.txt)"
+      return 1
     fi
-    return 1
-  fi
-  return 2
+    adb -s "$s" shell input tap $pos; sleep 6
+    echo "  new-key confirm on $s: tapped MAKE A NEW KEY at $pos (attempt $i) - this phone had no identity of its own"
+    dump "$s" "$p-mint$i"
+    if ! has "$p-mint$i" "This phone gets a new key"; then return 0; fi
+    p="$p-mint$i"
+  done
+  echo "  new-key confirm on $s: still up after three taps (the screen is in $p-texts.txt)"
+  return 1
 }
 
 signin_section() { # serial, prefix
@@ -906,7 +915,7 @@ register_account() { # serial, prefix, user, pass
     if chat_open "$p-after" || has "$p-after" "Device care" || has "$p-after" "Create account" == ""; then
       :
     fi
-    if ! has "$p-after" "Create account" && ! has "$p-after" "Username"; then
+    if ! has "$p-after" "Create account" && ! has "$p-after" "Username" && ! has "$p-after" "This phone gets a new key"; then
       pass "register ($s): the account '$u' was created on this phone and the app left the form - the screen is in $p-after-texts.txt"
       return 0
     fi
