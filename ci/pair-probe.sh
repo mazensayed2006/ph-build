@@ -58,22 +58,37 @@ say "##### phone B: register and make its key"
 open_chat "$B" b "pairprobeB$(date +%H%M%S)" || exit 1
 say "B after its key:"; full b-chat
 
-say "##### A: what does this phone show to send an invite code"
-# THE ⋮ MENU IS THE DEVICE-HEALTH SETTINGS (Device alerts, Auto optimisation, Appearance, Language,
-# Background service, App lock). The pairing lives behind the "Account" header on the conversation, so
-# that is what gets opened - run 51913294964 proved the ⋮ menu carries no invite at all.
+say "##### A: where does the invite code come from"
+# THE ACCOUNT PANEL IS THE PAIRING SURFACE. Run 51914679710 found it: Account carries "Pairing",
+# "I have an invite code", "Link state: Not linked", "This phone's key: Not uploaded yet". "Pairing" is a
+# header, not a control. So each invite-shaped row is opened in turn and its screen printed, and the code
+# is read from the node TEXTS only - the earlier regex picked the word "android" out of a class name.
 tapf "$A" a-chat "Account" || say "no Account control on A's chat"
 sleep 4; dump "$A" a-account
 say "A's account panel, in full:"; full a-account
-inv=$(grep -iE "invite|pair|link a device|show a code|send a code" "$W/a-account-texts.txt" | head -1)
-say "A's invite-shaped line in the account panel: ${inv:-<none>}"
 CODE=""
-if [ -n "$inv" ]; then
-  lbl=$(printf '%s' "$inv" | awk -F'|' '{print $2}' | sed 's/^ *//;s/ *$//')
-  tapf "$A" a-account "$lbl" && { sleep 4; dump "$A" a-invite; say "A after tapping '$lbl':"; full a-invite; }
-  CODE=$(grep -oE '[A-Za-z0-9][A-Za-z0-9-]{5,13}' "$W/a-invite-texts.txt" 2>/dev/null | grep -viE 'invite|code|account|settings|device|health|back|cancel|pair|link|send' | head -1)
-  say "the code read off A: ${CODE:-<none found>}"
-fi
+code_from_xml() { python3 - "$W/$1.xml" <<'PY2'
+import sys, re, xml.etree.ElementTree as ET
+try: root = ET.parse(sys.argv[1]).getroot()
+except Exception: raise SystemExit(0)
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip()
+    if re.fullmatch(r"[A-Za-z0-9]{8}", t) or re.fullmatch(r"[A-Za-z0-9]{4}-[A-Za-z0-9]{4}", t):
+        print(t); break
+PY2
+}
+for row in "I have an invite code" "Pairing" "This phone's key" "Link state" "The other phone key"; do
+  has a-account "$row" || continue
+  tapf "$A" a-account "$row" || continue
+  sleep 4; dump "$A" "a-row-$(printf '%s' "$row" | tr ' ' '_')"
+  say "A after tapping '$row':"
+  full "a-row-$(printf '%s' "$row" | tr ' ' '_')"
+  CODE=$(code_from_xml "a-row-$(printf '%s' "$row" | tr ' ' '_')")
+  if [ -n "$CODE" ]; then say "the code read off A on '$row': $CODE"; break; fi
+  tapf "$A" "a-row-$(printf '%s' "$row" | tr ' ' '_')" "Back" >/dev/null 2>&1 || true
+  sleep 2; dump "$A" a-account
+done
+say "A's code: ${CODE:-<none found on any invite row>}"
 
 say "##### B: the invite-code field, in its own words"
 tapf "$B" b-chat "I HAVE AN INVITE CODE" || say "no I HAVE AN INVITE CODE control on B"
@@ -90,8 +105,13 @@ if [ -n "$CODE" ]; then
   sleep 10; dump "$B" b-after; dump "$A" a-after
   say "##### after the code, B reads:"; full b-after
   say "##### after the code, A reads:"; full a-after
-  if has b-after "No one is linked yet"; then say "PAIR RESULT: FAIL - B still says 'No one is linked yet'"; exit 1; fi
-  say "PAIR RESULT: PASS - B no longer says 'No one is linked yet'; the composer reads: $(grep -iE 'Sending|message' "$W/b-after-texts.txt" | head -1)"
+  if has b-after "Invite code" || has b-after "The code (8 characters)"; then
+    say "PAIR RESULT: FAIL - B is still on the invite dialog after PAIR; the screen says: $(grep -iE 'code is|not right|wrong|invalid' "$W/b-after-texts.txt" | head -1)"
+    exit 1
+  fi
+  if has b-after "No one is linked yet"; then say "PAIR RESULT: FAIL - B is back in the conversation but still says 'No one is linked yet'"; exit 1; fi
+  if has b-after "Sending is off until"; then say "PAIR RESULT: FAIL - B is in the conversation but the composer still reads 'Sending is off until the pairing is done'"; exit 1; fi
+  say "PAIR RESULT: PASS - B's dialog closed, the conversation is back, and the composer reads: $(grep -iE 'Sending|message|compose' "$W/b-after-texts.txt" | head -1)"
   exit 0
 fi
 say "PAIR RESULT: PARTIAL - the invite screen and the code were not both found; the labels above are what the app shows"
