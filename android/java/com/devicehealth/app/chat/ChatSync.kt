@@ -170,18 +170,44 @@ object ChatSync {
 
     @JvmStatic
     fun syncNow(context: Context): SyncReport? {
-        val threadId = ChatPeer.threadId() ?: run {
+        /* OURS: A THREAD THAT IS NOT READY YET IS NOT A THREAD THAT DOES NOT EXIST.
+         *
+         * ChatPeer.threadId() swallows every throwable and answers null, and StoreInit.start is
+         * asynchronous, so a push that lands while the store is still opening answered null here and
+         * this returned at once - one `sync.now.no-thread` and the message waited for the next pass,
+         * which under a locked screen is the WatchService's own watchdog, up to ten minutes. That is
+         * "he sees nothing", the exact shape he complains about.
+         *
+         * The store opens in a second or two, so the pass waits for it instead of dropping the work:
+         * five attempts, 400 ms apart, off the main thread. If the thread is still not there after
+         * that, the phone really has no conversation and the one line is written as before. */
+        var threadId = ChatPeer.threadId()
+        var attempt = 0
+        while (threadId == null && attempt < 5) {
+            attempt++
+            try {
+                Thread.sleep(400L)
+            } catch (t: Throwable) {
+                break
+            }
+            threadId = ChatPeer.threadId()
+        }
+        if (threadId == null) {
             /* once per process, not once per pass: a phone whose chat has no conversation yet asked
                this on every completed upload, and the ring filled with the same line. */
             if (noThreadNoted.compareAndSet(false, true)) Trace.mark("sync.now.no-thread")
             return null
         }
+        if (attempt > 0) Trace.mark("sync.now.waited" + attempt)
+        /* a val, because the value is used inside a lambda below and a mutable local cannot be
+           smart-cast there */
+        val readyThread = threadId
         return try {
             /* a send that died mid-flight leaves a row saying "sending" for ever; this is the sweep
                that turns it into a failed row with a retry, on every pass, off the main thread */
             runCatching { com.devicehealth.app.chat.MediaOutbox.reconcile(context) }
             // main-thread-ok: both callers are already off the main thread (the watch's own thread, the fetch executor)
-            val report = runBlocking(Dispatchers.IO) { once(context, threadId) }
+            val report = runBlocking(Dispatchers.IO) { once(context, readyThread) }
             if (report != null) {
                 Trace.mark("sync.now+" + report.inserted + "~" + report.duplicates + "!" + report.failed)
             }
@@ -231,7 +257,8 @@ object ChatSync {
                     if (report.inserted + report.duplicates + report.failed + report.applied > 0) {
                         Trace.mark("sync.batch+" + report.inserted + "~" + report.duplicates + "!" + report.failed + "^" + report.applied + "/" + report.seen + "?" + report.skipped)
                         MediaDiag.step("sync", "ok",
-                            "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen)
+                            "in=" + report.inserted + " dup=" + report.duplicates + " fail=" + report.failed + " skip=" + report.skipped + " marks=" + report.applied + "/" + report.seen
+                                + " pass=" + (android.os.SystemClock.elapsedRealtime() - passStart) + "ms")
                     }
                 }
             } catch (c: CancellationException) {

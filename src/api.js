@@ -3100,7 +3100,10 @@ async function api(req, env, url, ctx){
     while(true){
       /* a long-poll is one Worker invocation with a capped number of outbound calls:
          past the cap it answers "nothing yet" instead of dying on a subrequest limit */
-      if(++cycles > 7){
+      /* 20 cycles at the 1200 ms step covers the 25 s a phone asks for. At 7 the handler answered
+         timeout:true after about twelve seconds, so the phone re-armed and paid for two waits where
+         one would do. One D1 call per cycle, so 20 stays well inside the Workers subrequest limit. */
+      if(++cycles > 20){
         const presence = await peerPresence(env, me.id);
         return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});
       }
@@ -3119,14 +3122,17 @@ async function api(req, env, url, ctx){
       const probe = await db(env).prepare('SELECT (SELECT MAX(id) FROM messages WHERE to_user = ? OR from_user = ?) AS m, (SELECT MAX(upd_at) FROM messages WHERE upd_at IS NOT NULL AND (to_user = ? OR from_user = ?)) AS u, (SELECT MAX(typing_at) FROM users WHERE id = ?) AS ty').bind(me.id, me.id, me.id, me.id, peerProbeId).first();
       const hasNew = (Number(probe && probe.m) || 0) > since;
       const hasUpd = (Number(probe && probe.u) || 0) > t;
-      const hasTyping = (Number(probe && probe.ty) || 0) > t;
-      /* someone is typing: that is a presence change, not a message — answer it with one cheap
-         read instead of re-reading the whole thread on every keystroke */
-      if(!hasNew && !hasUpd && hasTyping){
-        const presence = await peerPresence(env, me.id);
-        return j({messages: [], updates: [], removed: [], t: Date.now(), peer: presence, waited: Date.now() - t0, timeout: false, purge: await purgeAt(env)});
-      }
-      if(!hasNew && !hasUpd && !hasTyping){
+      /* OURS: TYPING NO LONGER RELEASES THE WAIT.
+         It used to answer at once when the peer's typing_at was newer than the client's t, which
+         meant one pass (two requests) per burst of typing - and the phone does not read this answer
+         anyway: ChatSync throws the body away and the next pass reads the rows, and the typing
+         indicator has its own poll of /api/presence (chat/TypingPing.kt) that reads the same value.
+         So the branch was a second, redundant path for a signal that already has one, paid for on
+         every keystroke the other phone typed. Typing is still delivered, by the timeout answer
+         below and by TypingPing's own poll.
+         `ty` is still selected: the answer below carries presence, which is where the indicator
+         reads it from. */
+      if(!hasNew && !hasUpd){
         if(Date.now() >= deadline){
           const presence = await peerPresence(env, me.id);
           return j({messages: [], updates: [], removed: [], t: t0, peer: presence, waited: Date.now() - t0, timeout: true, purge: await purgeAt(env)});

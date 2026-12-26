@@ -446,7 +446,10 @@ class HttpWorkerApi(
       throw WorkerException.Http(400, "no media key", "no_media_key")
     }
     val headers = if (range != null) mapOf("Range" to range.header()) else emptyMap()
-    val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers, timeoutSeconds = MEDIA_TIMEOUT_SECONDS)
+    /* no second attempt here: the pass that asked for this row retries it, with a backoff
+       (WorkerMedia), so one stalled download costs one read timeout instead of two */
+    val answer = raw("GET", url("/api/media/$mediaKey"), headers = headers, retry = false,
+      timeoutSeconds = MEDIA_READ_TIMEOUT_SECONDS)
     if (answer.code != 200 && answer.code != 206) throw httpError(answer)
     val span = parseContentRange(answer.contentRange)
     MediaBytes(
@@ -500,14 +503,21 @@ class HttpWorkerApi(
       builder.method(method, body)
 
       try {
-        val call = client.newCall(builder.build())
-        /* A MEDIA GET GETS A CEILING OF ITS OWN. The shared client waits three minutes for any call,
-           and a download that never answers then looks exactly like a slow one: fifty-six media GETs
-           sat in flight in his 19:52 trace with no result line for any of them, because they were
-           queued behind each other on one thread and each was allowed 180 seconds. A file is either
-           moving or it is not; sixty seconds is long enough for a photo on a weak link, and it turns
-           a hung request into a failure the row can act on. */
-        if (timeoutSeconds != null) call.timeout().timeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+        /* A CALL THAT NAMES A CEILING GETS A READ CEILING (see MEDIA_READ_TIMEOUT_SECONDS): the
+           shared client's three-minute callTimeout is what turned a slow file into a dead one. */
+        val call = if (timeoutSeconds != null) {
+          /* A CALL THAT NAMES ITS OWN CEILING GETS A READ CEILING, not a whole-call one: the client's
+             own callTimeout(180) would otherwise still cap the transfer, which is the bug this
+             replaced (a file slower than the cap failed every time). Cloned, so the connection pool and
+             dispatcher are the shared ones. */
+          client.newBuilder()
+            .readTimeout(timeoutSeconds.toLong(), TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.MILLISECONDS)
+            .build()
+            .newCall(builder.build())
+        } else {
+          client.newCall(builder.build())
+        }
         call.execute().use { response ->
           return Answer(
             code = response.code,
@@ -720,11 +730,16 @@ class HttpWorkerApi(
     private val CONTENT_RANGE = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+)")
 
     /**
-     * How long one media GET may take, whole. Long enough for a photo on a weak link, short enough
-     * that a request which will never answer stops holding a row - and the single thread the receive
-     * path runs on - for three minutes.
+     * HOW LONG A MEDIA GET MAY GO QUIET, NOT HOW LONG IT MAY TAKE.
+     *
+     * This was a whole-call ceiling of sixty seconds, and a whole-call ceiling is the wrong shape for
+     * a file: the GET is the entire object with no resume, so the cap is really a speed requirement -
+     * a 24 MB voice note at 3 Mbps needs about 64 seconds and failed every time, then the retry spent
+     * another sixty. What a stuck download actually looks like is silence, so the ceiling is a READ
+     * timeout: no bytes for this long is a failure, and bytes that keep arriving are allowed to take
+     * as long as they take.
      */
-    private const val MEDIA_TIMEOUT_SECONDS = 60
+    private const val MEDIA_READ_TIMEOUT_SECONDS = 45
 
     /**
      * The client every call uses. The read timeout is longer than the worker's 25-second long-poll

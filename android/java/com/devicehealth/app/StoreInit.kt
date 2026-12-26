@@ -44,18 +44,90 @@ object StoreInit {
 
   private val lock = Object()
 
+  /* OURS: the test seam, and the only thing in this object a test can change.
+   *
+   * The component harness runs on the JVM, where the sqlcipher library cannot load at all: its
+   * x86_64 object is a bionic shared object and glibc has no `libdl.so` (run 51843974888). So a unit
+   * test that wants the real store has to open it on framework SQLite, and this is the only way for
+   * it to say so. It is inert unless a test sets it: with nothing set, [start] runs the shipped
+   * three steps in the shipped order and [testEngineInForce] answers "SQLCIPHER".
+   *
+   * [testEngineInForce] is a read-back, not a copy of the request: before the store opens it says
+   * which engine the next open will use, and afterwards it says which engine this store was opened
+   * with. A harness that only proved a flag was set could pass over a store that never opened, which
+   * is the false green this seam exists to end.
+   */
+  const val ENGINE_SQLCIPHER = "SQLCIPHER"
+  const val ENGINE_PLAIN_SQLITE = "PLAIN_SQLITE"
+
+  /** What a test asked for. Null is the shipped path. */
+  @Volatile
+  private var testEngine: String? = null
+
+  /** The engine this store was opened with, or null until [start] takes the branch. */
+  @Volatile
+  private var openedEngine: String? = null
+
+  /* Which open is current. [resetForTest] bumps it, and an open that started under an older number
+     is not allowed to publish its result: the app's own attempt on sqlcipher is usually still in
+     flight when a test takes over, and without this it lands afterwards and overwrites the state
+     with the failure of an open nobody asked for. */
+  @Volatile
+  private var generation = 0
+
+  /** A test's request. `"PLAIN_SQLITE"` selects framework SQLite; anything else, or null, is shipped. */
+  @JvmStatic
+  fun setTestEngine(engine: String?) {
+    testEngine = if (engine == ENGINE_PLAIN_SQLITE) ENGINE_PLAIN_SQLITE else null
+  }
+
+  /** The engine in force: the one this store was opened with, else the one the next open will use. */
+  @JvmStatic
+  fun testEngineInForce(): String = openedEngine ?: requestedEngine()
+
+  private fun requestedEngine(): String =
+    if (testEngine == ENGINE_PLAIN_SQLITE) ENGINE_PLAIN_SQLITE else ENGINE_SQLCIPHER
+
+  /* Puts the bootstrap back to "not started" so a test can open the store itself.
+   *
+   * Robolectric builds the Application before the test body runs, and PhoneHealthApp.onCreate calls
+   * [start]: by the time a test gets control the store has already been attempted on sqlcipher, its
+   * library has failed to load, and the state is Failed for good. Without this the seam would be set
+   * too late to matter, and [testEngineInForce] would keep answering with the engine of an open that
+   * never worked. A test calls this after setting its engine and before [start].
+   */
+  @JvmStatic
+  fun resetForTest() {
+    synchronized(lock) {
+      generation++
+      state = State.Pending
+      openedEngine = null
+      storeThread = null
+    }
+  }
+
   @JvmStatic
   fun start(app: Application) {
     val worker = Thread({
+      val myGeneration = generation
       val result = try {
       com.devicehealth.app.Trace.mark("store.init")
         val storeStart = android.os.SystemClock.elapsedRealtime()
-        SqlCipherLibraryLoader.load()
-        SignalDatabase.init(
-          app,
-          DatabaseSecretProvider.getOrCreateDatabaseSecret(app),
-          AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
-        )
+        val engine = requestedEngine()
+        openedEngine = engine
+        if (engine == ENGINE_SQLCIPHER) {
+          SqlCipherLibraryLoader.load()
+          SignalDatabase.init(
+            app,
+            DatabaseSecretProvider.getOrCreateDatabaseSecret(app),
+            AttachmentSecretProvider.getInstance(app, AppAttachmentSecretStore).getOrCreateAttachmentSecret()
+          )
+        }
+        /* Under the seam the store is the test's: it installs a framework-SQLite one before calling
+           start, and the sqlcipher init above would replace it with a store whose library cannot load
+           off an Android device. Every step after this one is unchanged and runs against that store -
+           including the first-launch seeding, so a test sees the app's own defaults rather than a
+           bare schema. */
         SignalStore.init(app)
         com.devicehealth.app.Perf.note("store.open", android.os.SystemClock.elapsedRealtime() - storeStart, true)
         /* their "first-launch" step, which nothing in this app ran: the port's AppInitialization is an
@@ -152,8 +224,10 @@ object StoreInit {
          * it. It still runs on this thread immediately after, so the panel's first tap still finds
          * the data there; it just no longer holds the answer everyone else is waiting for. */
         synchronized(lock) {
-          state = State.Ready
-          lock.notifyAll()
+          if (myGeneration == generation) {
+            state = State.Ready
+            lock.notifyAll()
+          }
         }
         /* the emoji data, loaded here rather than on the screen that draws it. `EmojiSource.latest`
            parks the calling thread until the startup load opens its latch, and the first caller is
@@ -179,8 +253,10 @@ object StoreInit {
         State.Failed(describe(t))
       }
       synchronized(lock) {
-        state = result
-        lock.notifyAll()
+        if (myGeneration == generation) {
+          state = result
+          lock.notifyAll()
+        }
       }
     }, "store-init")
     worker.isDaemon = true

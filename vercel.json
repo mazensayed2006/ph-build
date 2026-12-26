@@ -4,6 +4,10 @@
     "api/[...path].mjs": {
       "memory": 1024,
       "maxDuration": 60
+    },
+    "api/index.mjs": {
+      "memory": 1024,
+      "maxDuration": 60
     }
   },
   "rewrites": [

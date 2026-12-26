@@ -57,10 +57,38 @@ class WorkerMedia(
 
     private val dir = File(context.filesDir, "worker-media").apply { mkdirs() }
 
+    /* ONE ATTEMPT PER KEY AT A TIME, AND A FAILING KEY WAITS.
+     *
+     * The sync pass hands every row it reads to write() every five seconds, and every download runs on
+     * this object's single thread. A row that fails slowly therefore queued a fresh copy of itself on
+     * every pass: at the sixty-second ceiling that is twelve tasks a minute arriving against a thread
+     * that drains less than one, and the queue grows for as long as the failure lasts - which is the
+     * shape behind "the pictures never arrive" even after the network comes back. The in-flight set
+     * makes the pass a no-op while an attempt is running, and the backoff makes a failing key wait 5,
+     * 10, 20, then 30 seconds, so a dead file costs one attempt per half minute instead of one per pass.
+     */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val failures = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val notBefore = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
         val key = message.mediaKey?.takeIf { it.isNotEmpty() }
         if (key == null) {
             MediaDiag.step("receive", "skipped", "no-key", -1L, message.mediaType ?: "", message.id)
+            return
+        }
+
+        /* the key is in a page the phone just read, so the worker holds it: this is where a file that
+           came back stops being written off */
+        com.devicehealth.app.attach.GoneMedia.alive(context, key)
+        if (inFlight.putIfAbsent(key, true) != null) {
+            MediaDiag.step("receive", "skipped", "in-flight", -1L, message.mediaType ?: "", message.id)
+            return
+        }
+        val waitUntil = notBefore[key] ?: 0L
+        if (System.currentTimeMillis() < waitUntil) {
+            inFlight.remove(key)
+            MediaDiag.step("receive", "skipped", "backoff", -1L, message.mediaType ?: "", message.id)
             return
         }
 
@@ -79,10 +107,18 @@ class WorkerMedia(
                     MediaDiag.step("receive.download", "failed", e.reason.name.lowercase(),
                         -1L, message.mediaType ?: "", message.id)
                     if (e.reason == AttachmentException.Reason.GONE) {
-                        /* THE FILE IS NOT THERE AND WILL NOT BE. A 404 is the worker saying so; a row
-                           retried on every pass for ever is what that used to look like. The key is
-                           remembered so it is never asked for again, and a dead row is written so the
-                           bubble reads as a file that is not available instead of an empty box. */
+                        /* THE SECOND 404 IS THE ONE THAT WRITES THE FILE OFF. One 404 used to be final,
+                           and a file the worker merely could not serve that minute - a store fault, a
+                           routing 404 after a deploy - was lost for good. The first one counts a
+                           strike and fails this attempt (the backoff above keeps it from being asked
+                           again immediately); the next 404, on a later pass, remembers the key and
+                           writes the dead row. */
+                        val strikes = GoneMedia.strike(context, key)
+                        if (strikes < 2) {
+                            MediaDiag.step("receive.download", "info", "gone, strike " + strikes,
+                                -1L, message.mediaType ?: "", message.id)
+                            throw e
+                        }
                         GoneMedia.remember(context, key)
                         writeGone(context, threadId, rowId, message, key)
                         return@execute
@@ -192,14 +228,23 @@ class WorkerMedia(
                 }
 
                 Trace.mark("media.row.done")
+                failures.remove(key)
+                notBefore.remove(key)
             } catch (t: Throwable) {
                 /* a picture that did not arrive must not take the message with it: the row is already
                    in the thread, and the reason is in the report */
                 Log.w(TAG, "Could not attach the media of Worker message ${message.id} to row $rowId", t)
                 Trace.mark("media.row.failed")
+                val n = (failures[key] ?: 0) + 1
+                failures[key] = n
+                val waitMs = minOf(30_000L, 5_000L * (1L shl minOf(n - 1, 3)))
+                notBefore[key] = System.currentTimeMillis() + waitMs
                 MediaDiag.step("receive", "failed",
-                    (t as? AttachmentException)?.reason?.name?.lowercase() ?: ("throwable:" + t.javaClass.simpleName),
+                    ((t as? AttachmentException)?.reason?.name?.lowercase() ?: ("throwable:" + t.javaClass.simpleName))
+                        + " retry-in " + (waitMs / 1000) + "s",
                     -1L, message.mediaType ?: "", message.id)
+            } finally {
+                inFlight.remove(key)
             }
         }
     }

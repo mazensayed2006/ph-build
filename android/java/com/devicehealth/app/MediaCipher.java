@@ -325,11 +325,23 @@ public final class MediaCipher implements AttachmentCipher {
 
     /** Adds the key this install just derived, unless it is already there. */
     static void remember(android.content.Context c, byte[] k) {
+        rememberIn(c.getFilesDir(), k);
+    }
+
+    /**
+     * OURS. The ring, written into a directory.
+     *
+     * The device is only a way to find the directory, and the harness has none: `ConversationKeyTest`
+     * derives real keys and checks that a file sealed before a rotation still opens, which is a
+     * property worth testing without an emulator in the loop. `remember` is this method with
+     * `getFilesDir()`, so what the test exercises is the code the phone runs, not a copy of it.
+     */
+    public static void rememberIn(java.io.File dir, byte[] k) {
         synchronized (RING_LOCK) {
             try {
-                java.util.List<RingKey> have = ring(c);
+                java.util.List<RingKey> have = ringIn(dir);
                 for (RingKey r : have) if (java.util.Arrays.equals(r.key, k)) return;
-                java.io.File f = new java.io.File(c.getFilesDir(), RING_FILE);
+                java.io.File f = new java.io.File(dir, RING_FILE);
                 /* rewrite pruned rather than grow for ever: only the keys still inside the age window */
                 java.io.PrintWriter w = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.FileWriter(f, false)));
                 w.println(System.currentTimeMillis() + " " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP));

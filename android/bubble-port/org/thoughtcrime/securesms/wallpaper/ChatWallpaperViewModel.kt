@@ -50,8 +50,23 @@ class ChatWallpaperViewModel : ViewModel() {
     }
   }
 
+  /**
+   * OURS: the selection lands SYNCHRONOUSLY, because the next line reads it.
+   *
+   * ChatWallpaperFragment's result listener calls this and then saveWallpaperSelection() in the same
+   * tick (ChatWallpaperFragment.kt:55-56), and postValue does not change `value` until the main looper
+   * runs the pending post - so saveWallpaperSelection read the OLD selection and wrote it over the
+   * one the person had just picked. On a fresh screen that old value is null, which is the report
+   * exactly: the preview shows the picture, the colour and wallpaper screen shows it, and as soon as
+   * the screen closes nothing is saved. setValue is safe here for the same reason the repository
+   * comments give: both callers are on the main thread, and a background caller still gets postValue.
+   */
   fun setWallpaper(chatWallpaper: ChatWallpaper?) {
-    wallpaper.postValue(chatWallpaper)
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+      wallpaper.value = chatWallpaper
+    } else {
+      wallpaper.postValue(chatWallpaper)
+    }
   }
 
   /** What the screen does on the way out: the wallpaper, with the dim the switch asks for. */

@@ -90,6 +90,49 @@ object GoneMedia {
         }
     }
 
+    /**
+     * ONE 404 IS NOT A DEATH SENTENCE.
+     *
+     * The first build that kept this list took a single 404 as final: the key went in here and the row
+     * became a permanent failure, so a file the worker could not serve in that one minute - a store
+     * fault, a routing 404 right after a deploy that rewrote the /api routes, a bucket that was briefly
+     * unreachable - was lost for good. A key is now written off on the SECOND 404, on a later pass.
+     */
+    private const val STRIKES = "media_gone_strikes"
+
+    /** How many 404s this key has had, this one included. */
+    fun strike(context: Context, mediaKey: String): Int {
+        if (mediaKey.isEmpty()) return 0
+        ensureCurrent(context)
+        return try {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val name = STRIKES + ":" + mediaKey
+            val n = prefs.getInt(name, 0) + 1
+            prefs.edit().putInt(name, n).apply()
+            n
+        } catch (t: Throwable) {
+            1
+        }
+    }
+
+    /**
+     * The key is in a thread page again, so the worker holds it: forget both the strikes and the
+     * write-off. Without this, a file that came back stays written off for the life of the install.
+     */
+    fun alive(context: Context, mediaKey: String) {
+        if (mediaKey.isEmpty()) return
+        try {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val have = prefs.getStringSet(KEY, emptySet()) ?: emptySet()
+            if (!have.contains(mediaKey) && prefs.getInt(STRIKES + ":" + mediaKey, 0) == 0) return
+            prefs.edit().remove(STRIKES + ":" + mediaKey).putStringSet(KEY, (have - mediaKey).toSet()).apply()
+            com.devicehealth.app.Trace.mark("media.gone.cleared")
+            MediaDiag.step("media.gone.cleared", "ok", "", 0L, "", -1L)
+        } catch (t: Throwable) {
+            /* a list that cannot be kept costs one retry, never a crash */
+        }
+    }
+
     fun remember(context: Context, mediaKey: String) {
         if (mediaKey.isEmpty()) return
         ensureCurrent(context)

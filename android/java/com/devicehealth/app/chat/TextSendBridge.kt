@@ -159,7 +159,17 @@ object TextSendBridge {
       return "refused"
     }
 
-    com.devicehealth.app.Perf.note("send.post", android.os.SystemClock.elapsedRealtime() - postStart, true)
+    val postMs = android.os.SystemClock.elapsedRealtime() - postStart
+    com.devicehealth.app.Perf.note("send.post", postMs, true)
+    /* OURS: THE SENDER'S HALF OF THE DELAY, IN THE TABLE THE WORKER KEEPS.
+     *
+     * "It takes eight seconds" could be the key publish, the seal, the POST or the pass that carries
+     * the reply, and the diag table had no text-send row at all - the Perf ring is on the phone and
+     * nobody can read it from outside. This row carries the one number the sender owns: how long the
+     * worker took to accept the message. Paired with the receiver's sync row below, the two halves of
+     * the delay are both in the table. */
+    com.devicehealth.app.attach.MediaDiag.step("send", "ok", "post=" + postMs + "ms",
+      sealed.length.toLong(), "", localId)
     markSent(localId, sent.message.id)
     Trace.mark("text.send.ok")
     return null
