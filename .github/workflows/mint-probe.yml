@@ -66,6 +66,11 @@ jobs:
             sleep 4
           done
           adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
+          # THE SYSTEM'S OWN "isn't responding" DIALOG IS NOT THE APP. Run 51911294967 died on
+          # "Pixel Launcher isn't responding" over the launcher before the app was ever opened, so the
+          # probe never got to ask its question. The gate hides these; the probe must too.
+          adb -s emulator-5554 shell settings put global hide_error_dialogs 1 || true
+          sleep 15
           adb -s emulator-5554 shell input keyevent 82 || true
 
       - name: the apk and the probe

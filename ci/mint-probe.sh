@@ -19,13 +19,19 @@ has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 exact() { python3 "$W/where.py" "$W/$1.xml" exact "$2" 2>/dev/null; }
 bounds_of() { grep -E "\| $2 \|" "$W/$1-texts.txt" 2>/dev/null | head -1 | sed 's/.*| \([^|]*\)$/\1/' | tr -d ' '; }
+clear_sys() { # prefix
+  has "$1" "isn't responding" || has "$1" "keeps stopping" || has "$1" "not responding" || return 0
+  local pos; pos=$(fx "$1" "Wait"); [ "$pos" = "0 0" ] && pos=$(fx "$1" "Close app"); [ "$pos" = "0 0" ] && pos=$(fx "$1" "OK")
+  if [ "$pos" != "0 0" ] && [ -n "$pos" ]; then adb -s "$S" shell input tap $pos; say "  cleared a system dialog at $pos"; sleep 3; fi
+  return 0
+}
 chat_open() { has "$1" "Message composition" || has "$1" "Device Health message" || has "$1" "Type a message"; }
 
 say "##### the door"
 adb -s "$S" shell am force-stop com.devicehealth.app
 sleep 2
 adb -s "$S" shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
-for i in $(seq 1 15); do sleep 3; dump home; has home "Device care" && break; done
+for i in $(seq 1 20); do sleep 3; dump home; clear_sys home; has home "Device care" && break; done
 if ! has home "Device care"; then say "PROBE RESULT: no health screen - $(head -1 "$W/home-texts.txt")"; exit 1; fi
 card=$(fx home "Charging"); [ -z "$card" ] || [ "$card" = "0 0" ] && card=$(fx home "Overall status")
 if [ -z "$card" ] || [ "$card" = "0 0" ]; then say "PROBE RESULT: no battery card to tap - $(head -3 "$W/home-texts.txt" | tr '\n' ' ')"; exit 1; fi
