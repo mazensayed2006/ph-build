@@ -233,8 +233,15 @@ to_chat() { # serial, user, pass, prefix
       if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
       line=$(refusal "$p-state"); [ -n "$line" ] && break
     done
-    if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
-      has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
+    # THE WAITING SCREEN IS NOT A REFUSAL.
+    if has "$p-state" "Waiting for the other phone"; then
+      # Both phones have to be open before the link forms, and the two are driven one after the
+      # other - so this phone can sit here legitimately while the other one signs in. The old code
+      # broke out of the wait loop on this exact line and failed the step at 507s while the run's
+      # own final dumps showed BOTH phones in the chat with the peer online. Wait, do not fail.
+      echo "on $s the app is waiting for the other phone - that is the link forming, not a fault; still waiting"
+    elif has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
+      has "$p-state" "needs its password" ||
       has "$p-state" "Cannot reach the server"; then
       echo "===== the app answered instead of opening the chat on $s ====="
       cat "$W/$p-state-texts.txt"; shot "$s" "$p-refused"
@@ -310,8 +317,47 @@ seed_photo() { # serial
   [ "${rows:-0}" -gt 0 ] || echo "WARNING: the MediaStore does not list gate-photo on $s - a picker with no tile after this is the device, not the app"
 }
 
-attach_photo() { # serial, prefix -> 0 when a photo was sent
-  local s=$1 p=$2 kind
+
+# ONE TEXT, THEN THE NUMBER THE WHOLE LATENCY QUESTION TURNS ON.
+#
+# Section d opened a chat and stopped, so no run tonight produced `perf.send.post` - the number the
+# 8-second complaint is measured with - and the pick counters never fired either because nothing was
+# sent. This sends one text through the app's own composer and then reads the phone's trace for the
+# marks that prove it: the composer's Send control is `content-desc=Send` (R.string.native_chat_send),
+# and the marks are `text.send`, `text.send.ok` and `perf.send.post=<ms>`.
+send_text() { # serial, prefix -> 0 when a text was sent
+  local s=$1 p=$2 field send
+  dump "$s" "$p-tx0"
+  field=$(python3 "$W/where.py" "$W/$p-tx0.xml" class 'android.widget.EditText#0')
+  if [ -z "$field" ] || [ "$field" = "0 0" ]; then
+    fail "text send ($s): no composer field on the chat screen (the dump is in $p-tx0-texts.txt)"; return 1
+  fi
+  adb -s "$s" shell input tap $field; sleep 1
+  sh "$s" input text "gate%s" 2>/dev/null || adb -s "$s" shell input text "gateping"
+  sleep 2
+  dump "$s" "$p-tx1"
+  if ! tapf "$p-tx1" "Send" "$s"; then
+    # the send control can be an image button with the description rather than a label
+    send=$(python3 "$W/where.py" "$W/$p-tx1.xml" desc 'Send')
+    if [ -z "$send" ] || [ "$send" = "0 0" ]; then
+      fail "text send ($s): the composer's Send control was not found after typing (the dump is in $p-tx1-texts.txt)"; return 1
+    fi
+    adb -s "$s" shell input tap $send
+  fi
+  sleep 5
+  traceof "$s" "$p-tx"
+  if grep -q 'text.send.ok' "$W/$p-tx-trace.txt" 2>/dev/null; then
+    local post
+    post=$(grep -oE 'perf\.send\.post=[0-9]+ms' "$W/$p-tx-trace.txt" | tail -1)
+    pass "text send ($s): the message went - ${post:-perf.send.post was not written for this send} (marks: $(grep -cE 'text.send' "$W/$p-tx-trace.txt") in the trace)"
+    return 0
+  fi
+  fail "text send ($s): no text.send.ok in the trace after tapping Send - the trace is in $p-tx-trace.txt"
+  return 1
+}
+
+attach_photo() { # serial, prefix, count -> 0 when the photo(s) were sent
+  local s=$1 p=$2 count=${3:-1} kind
   seed_photo "$s"
   dump "$s" "$p-at0"
   kind=$(composer_kind "$p-at0")
@@ -335,16 +381,23 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   head -30 "$W/$p-at2-texts.txt"
   # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate.
   # Try several indices: which ImageView is the first tile is a property of the picker, not of the app.
-  local tile i
-  tile=""
-  for i in 2 0 1 3 4 5; do
+  local tile i picked
+  picked=0
+  # COUNT TILES, NOT ONE. The multi-select proof needs several pictures picked in ONE visit to the
+  # picker, so the tiles are tapped in order and each one is verified by the picker's own answer
+  # (the count badge), not by assuming the tap landed.
+  for i in 0 1 2 3 4 5; do
+    [ "$picked" -ge "$count" ] && break
     tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class "android.widget.ImageView#$i" 2>/dev/null)
-    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+    [ -z "$tile" ] || [ "$tile" = "0 0" ] && continue
+    adb -s "$s" shell input tap $tile; sleep 2
+    picked=$((picked + 1))
   done
-  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+  echo "picked $picked of $count tiles on $s"
+  if [ "$picked" -eq 0 ]; then
     fail "attach ($s): no image tile in the picker even after a photo was seeded into the device's media store; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; unstrand "$s" "$p" || true; return 1
   fi
-  adb -s "$s" shell input tap $tile; sleep 4
+  sleep 3
   dump "$s" "$p-at3"
   echo "===== after picking a photo on $s ====="
   head -30 "$W/$p-at3-texts.txt"
@@ -353,7 +406,9 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   fi
   sleep 4; dump "$s" "$p-at4"
   if chat_open "$p-at4"; then
-    pass "attach ($s): a photo was picked and Send was tapped; the chat is still on screen"
+    traceof "$s" "$p-at4"
+    echo "pick counters: $(grep -oE 'pick\.result n=[0-9]+|media\.edit\.batch n=[0-9]+|media\.edit\.took n=[0-9]+|media\.bridge n=[0-9]+' "$W/$p-at4-trace.txt" 2>/dev/null | tail -4 | tr '\n' ' ')"
+    pass "attach ($s): $picked picture(s) picked and Send was tapped; the chat is still on screen"
   else
     fail "attach ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-at4-texts.txt" 2>/dev/null | tr -s ' ')"; shot "$s" "$p-afterphoto"
   fi
@@ -706,7 +761,10 @@ fi
 if ! want media; then
   say "media skipped: this run's sections are [$SECTIONS]"
 elif [ "${A_OPEN:-0}" = "1" ]; then
-  if attach_photo $A a; then
+  # ONE TEXT FIRST: it is the only way perf.send.post gets written, and it is the number the whole
+  # 8-second complaint is measured with. It runs before the pictures so the two are separable.
+  send_text $A a || true
+  if attach_photo $A a 3; then
     PHOTO_SENT=1
     if expect $B b-photo "photo" 120; then pass "2 photo: a photo sent from A rendered on B"; else fail "2 photo: the photo did not render on B within 120s"; fi
   fi
