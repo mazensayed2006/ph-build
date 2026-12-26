@@ -97,7 +97,10 @@ public class ErrorsActivity extends Activity {
         clear.setText(R.string.errors_clear);
         clear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                /* THE TRACE TOO. This screen shows the trace, and Clear only deleted the error log -
+                   so the file kept every line and the ring repainted it on the spot. */
                 ErrorLog.clear(ErrorsActivity.this);
+                com.devicehealth.app.Trace.clear(ErrorsActivity.this);
                 paint();
             }
         });

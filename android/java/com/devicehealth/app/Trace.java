@@ -155,6 +155,37 @@ public final class Trace {
      * For the entry points of a subsystem: a mark cannot unbalance a brace or swallow a return, so
      * every path can carry one without the code around it changing shape.
      */
+    /**
+     * Empties everything a dump would read, from the screen that shows it.
+     *
+     * The Clear button called `ErrorLog.clear` only - it deleted the error log while the screen it
+     * sits on shows the TRACE, and the trace has no clear at all: the file kept every line and the
+     * in-memory ring repainted them the moment the screen refreshed. So the button looked like it
+     * worked and did nothing, which is worse than no button - he believed the log was gone.
+     *
+     * What is cleared: the file on disk, the ring the screen paints from, and anything still queued to
+     * be written. One line is then written saying it was cleared, so the next dump is empty and
+     * obviously empty rather than empty by accident.
+     */
+    public static void clear(android.content.Context context) {
+        synchronized (RING) {
+            RING.clear();
+        }
+        synchronized (WRITER) {
+            PENDING.clear();
+        }
+        try {
+            java.io.File f = new java.io.File(context.getApplicationContext().getFilesDir(), FILE);
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
+            out.write(("" + System.currentTimeMillis() + " trace.cleared " + Thread.currentThread().getName() + " +0ms\n")
+                .getBytes("UTF-8"));
+            out.flush();
+            out.close();
+        } catch (Throwable t) {
+            /* nothing to say to the caller: the ring is already empty, which is what the screen shows */
+        }
+    }
+
     public static void mark(String step) {
         try {
             long[] last = LAST.get();
