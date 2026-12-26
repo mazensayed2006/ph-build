@@ -59,19 +59,19 @@ open_chat "$B" b "pairprobeB$(date +%H%M%S)" || exit 1
 say "B after its key:"; full b-chat
 
 say "##### A: what does this phone show to send an invite code"
-tapf "$A" a-chat "Settings" || say "no Settings control on A's chat"
-sleep 3; dump "$A" a-menu
-say "A's menu:"; full a-menu
-for label in "Account" "Invite" "Send an invite code" "Invite code" "Link a device"; do
-  if has a-menu "$label"; then say "A's menu carries '$label'"; fi
-done
-inv=$(grep -iE "invite|link a device|pair" "$W/a-menu-texts.txt" | head -1)
-say "A's invite-shaped line: ${inv:-<none>}"
+# THE ⋮ MENU IS THE DEVICE-HEALTH SETTINGS (Device alerts, Auto optimisation, Appearance, Language,
+# Background service, App lock). The pairing lives behind the "Account" header on the conversation, so
+# that is what gets opened - run 51913294964 proved the ⋮ menu carries no invite at all.
+tapf "$A" a-chat "Account" || say "no Account control on A's chat"
+sleep 4; dump "$A" a-account
+say "A's account panel, in full:"; full a-account
+inv=$(grep -iE "invite|pair|link a device|show a code|send a code" "$W/a-account-texts.txt" | head -1)
+say "A's invite-shaped line in the account panel: ${inv:-<none>}"
 CODE=""
 if [ -n "$inv" ]; then
   lbl=$(printf '%s' "$inv" | awk -F'|' '{print $2}' | sed 's/^ *//;s/ *$//')
-  tapf "$A" a-menu "$lbl" && { sleep 4; dump "$A" a-invite; say "A after tapping '$lbl':"; full a-invite; }
-  CODE=$(grep -oE '\b[A-Z0-9]{6,12}\b' "$W/a-invite-texts.txt" 2>/dev/null | grep -viE 'ACCOUNT|SETTINGS|INVITE|CODE' | head -1)
+  tapf "$A" a-account "$lbl" && { sleep 4; dump "$A" a-invite; say "A after tapping '$lbl':"; full a-invite; }
+  CODE=$(grep -oE '[A-Za-z0-9][A-Za-z0-9-]{5,13}' "$W/a-invite-texts.txt" 2>/dev/null | grep -viE 'invite|code|account|settings|device|health|back|cancel|pair|link|send' | head -1)
   say "the code read off A: ${CODE:-<none found>}"
 fi
 
