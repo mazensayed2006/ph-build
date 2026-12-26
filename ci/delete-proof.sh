@@ -56,7 +56,7 @@ awk -F' \\| ' '
     b=$4; gsub(/[^0-9]/," ",b); n=split(b,a," ");
     if (n < 4) next;
     x1=a[1]; y1=a[2]; x2=a[3]; y2=a[4]; cy=int((y1+y2)/2);
-    if (cy < 420 || cy > 1800) next;
+    if (cy < 500 || cy > 1450) next;  # clear of the composer: a bubble at the bottom edge is half under it
     t=tolower($2);
     if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes/) next;
     printf "%d %d %s\n", int((x1+x2)/2), cy, $2;
@@ -68,7 +68,7 @@ if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message found to de
 echo "target message: [$TXT] at $XY"
 shot before-delete
 echo "##### 2. long-press, delete, delete for me"
-adb shell input swipe $XY $XY 900; sleep 3
+adb shell input touchscreen swipe $XY $XY 1300; sleep 4
 step sel 2
 tapf sel "Delete" || { python3 $W/where.py $W/sel.xml buttons | grep -i delete; }
 step dlg 3
