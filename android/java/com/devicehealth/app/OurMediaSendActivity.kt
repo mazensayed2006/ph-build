@@ -308,25 +308,41 @@ class OurMediaSendActivity : Activity() {
       return
     }
 
-    /* The editor's answer: the edited file if it came back, the picked one if he backed out.
-       This branch does not depend on the batch still being in memory. A recreation between opening
-       the editor and this answer used to leave the batch null, the answer fell through to the cancel
-       below, and the picture he had just confirmed went nowhere without a word. */
+    /* The editor's answer. BACK IS NOT SEND.
+
+       His report (15:55): he tapped a picture, it opened in the editor, he pressed the return arrow
+       instead of the send arrow, and the picture was sent. This branch used to add the *picked* file
+       when the editor answered with anything other than OK - which is exactly a back press - and then
+       carry on to the send. The intent was to survive a recreation that lost the batch, but the
+       result was that leaving the editor sent what he had just declined to send.
+
+       So: only RESULT_OK with a file adds anything. A back press drops that picture from the batch,
+       and when nothing else is queued the whole send is cancelled - the conversation gets
+       RESULT_CANCELED, so there is no message row, no attachment row and nothing to resurrect. A
+       recreation between the editor opening and this answer no longer matters, because a cancelled
+       answer is now the same as no answer: nothing is sent. */
     if (requestCode == REQ_EDIT) {
       Trace.mark(if (resultCode == RESULT_OK) "media.edit.ok" else "media.edit.back")
 
       val waiting = batch ?: Batch(ArrayList(), "", ArrayDeque()).also { batch = it }
       val photo = waiting.editing ?: pendingPhoto
-      val edited = if (resultCode == RESULT_OK && data != null) data.getStringExtra("path") else null
 
-      data?.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
-
-      if (!edited.isNullOrBlank()) {
-        waiting.media.add(media(File(edited), photo?.second ?: "image/jpeg", null))
-      } else if (photo != null) {
-        waiting.media.add(media(File(photo.first), photo.second, null))
+      if (resultCode == RESULT_OK && data != null) {
+        val edited = data.getStringExtra("path")
+        data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
+        val source = if (!edited.isNullOrBlank()) File(edited) else photo?.let { File(it.first) }
+        if (source != null) {
+          waiting.media.add(media(source, photo?.second ?: "image/jpeg", null))
+        } else {
+          Trace.mark("media.edit.ok-no-file")
+        }
+      } else {
+        /* he backed out of this picture: it leaves the batch, and it is not queued again */
+        Trace.mark("media.edit.dropped")
       }
 
+      waiting.editing = null
+      pendingPhoto = null
       editNextPhoto()
       return
     }
