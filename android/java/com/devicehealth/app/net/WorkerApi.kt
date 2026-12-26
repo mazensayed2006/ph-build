@@ -227,7 +227,16 @@ interface WorkerApi {
    * skips the pieces the worker already holds. `onProgress` is called after each piece with the
    * bytes sent so far and the whole size.
    */
-  suspend fun upload(file: File, mimeType: String, onProgress: ((sent: Long, total: Long) -> Unit)? = null): UploadRef
+  /**
+   * Uploads a file piece by piece. [resumeKey] is the message's own id: when it is given, a retry
+   * asks the worker which pieces it already holds (`/api/up/state`) and sends only the rest.
+   */
+  suspend fun upload(
+    file: File,
+    mimeType: String,
+    onProgress: ((sent: Long, total: Long) -> Unit)? = null,
+    resumeKey: String? = null
+  ): UploadRef
 
   /**
    * `GET /api/media/<key>` -> the stored bytes. `range` asks for a slice (the worker answers 206

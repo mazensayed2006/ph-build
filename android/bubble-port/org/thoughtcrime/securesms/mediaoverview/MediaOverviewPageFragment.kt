@@ -60,7 +60,9 @@ class MediaOverviewPageFragment : Fragment() {
     private const val ARG_TYPE = "media_type"
     private const val ARG_MODE = "grid_mode"
 
-    private const val GRID_COLUMNS = 3
+    /* FOUR ACROSS, the way his own app draws the same screen: small squares, four to a row. Three
+       left them noticeably larger than the reference he sent. */
+    private const val GRID_COLUMNS = 4
 
     @JvmStatic
     fun newInstance(threadId: Long, mediaType: MediaLoader.MediaType, gridMode: MediaOverviewPageFragment.GridMode): Fragment {
@@ -149,7 +151,21 @@ class MediaOverviewPageFragment : Fragment() {
     list.layoutManager = if (detail) {
       LinearLayoutManager(requireContext())
     } else {
-      GridLayoutManager(requireContext(), GRID_COLUMNS)
+      GridLayoutManager(requireContext(), GRID_COLUMNS).apply {
+        /* the item layout carries an end margin only; the grid supplies the rest so a row of four
+           squares has even gaps on both sides */
+        addItemDecoration(object : RecyclerView.ItemDecoration() {
+          override fun getItemOffsets(
+            outRect: android.graphics.Rect,
+            view: View,
+            parent: RecyclerView,
+            state: RecyclerView.State
+          ) {
+            outRect.left = (4 * resources.displayMetrics.density).toInt()
+            outRect.top = (4 * resources.displayMetrics.density).toInt()
+          }
+        })
+      }
     }
   }
 
@@ -261,7 +277,20 @@ class MediaOverviewPageFragment : Fragment() {
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
       val inflater = LayoutInflater.from(parent.context)
       return if (viewType == 0) {
-        Tile(inflater.inflate(R.layout.attachment_keyboad_media_item, parent, false))
+        val tile = inflater.inflate(R.layout.attachment_keyboad_media_item, parent, false)
+        /* THE TILE'S HEIGHT IS NOT THE SCREEN'S HEIGHT. The item layout is a SquareFrameLayout
+           declared `layout_height="match_parent"`, which is right in the attachment keyboard (where
+           a 96dp height pins the square's side) and wrong in a vertical grid: a grid hands a
+           match_parent child an EXACTLY spec equal to the whole list's height, and SquareFrameLayout
+           turns an EXACTLY height into its side - so every tile measured as tall as the screen and
+           as wide as that height, overflowing its column. That is why one picture filled the width
+           of his All media screen. Here the tile is given a wrap_content height so the square is
+           taken from the column width, which is what a grid tile is. */
+        tile.layoutParams = RecyclerView.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        Tile(tile)
       } else {
         Row(detailRow(parent.context))
       }

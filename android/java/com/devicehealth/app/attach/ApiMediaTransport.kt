@@ -32,7 +32,8 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         mime: String,
         name: String,
         onProgress: (Long, Long) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        resumeKey: String?
     ): String {
         Trace.mark("media.upload")
         val bytes = seal.bytes
@@ -52,7 +53,7 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
                     val temp = java.io.File.createTempFile("ph-upload-", ".bin", null)
                     try {
                         temp.writeBytes(bytes)
-                        api.upload(temp, mime) { sent, total -> onProgress(sent, total) }
+                        api.upload(temp, mime, { sent, total -> onProgress(sent, total) }, resumeKey)
                     } finally {
                         temp.delete()
                     }

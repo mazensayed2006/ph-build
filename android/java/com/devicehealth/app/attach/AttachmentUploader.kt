@@ -185,7 +185,7 @@ class AttachmentUploader(
         return try {
             val key = transport.upload(sealed, item.mime, item.name, { sent, total ->
                 emit(job, UploadState.State.UPLOADING, sent, total)
-            }, { job.cancelled })
+            }, { job.cancelled }, item.clientId)
             MediaDiag.step("send.upload", "ok", "", sealed.bytes.size.toLong(), item.mime, job.messageId)
             key
         } catch (e: AttachmentException) {

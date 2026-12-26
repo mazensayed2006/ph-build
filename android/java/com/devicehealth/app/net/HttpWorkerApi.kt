@@ -306,7 +306,16 @@ class HttpWorkerApi(
   }
 
   override suspend fun upload(bytes: ByteArray, mimeType: String): UploadRef = io {
+    /* ONE MARK BEFORE, ONE AFTER, WITH THE BYTES AND THE STATUS. His trace could not say whether an
+       upload ever left the phone: the send path recorded the seal and then nothing, because this
+       request had no mark of its own. Now a send either shows `upload.single.ok` with the byte count
+       or `upload.single.failed` with the worker's status, and "it stopped somewhere" stops being a
+       guess. */
+    com.devicehealth.app.Trace.mark("upload.single.begin " + bytes.size + " " + mimeType)
     val answer = raw("POST", url("/api/upload"), bytes = bytes, contentType = mimeType)
+    com.devicehealth.app.Trace.mark(
+      "upload.single." + (if (answer.code in 200..299) "ok" else "failed") + " http=" + answer.code + " " + bytes.size
+    )
     if (answer.code !in 200..299) throw httpError(answer)
     val o = parseObject(answer)
     UploadRef(
@@ -319,21 +328,38 @@ class HttpWorkerApi(
   override suspend fun upload(
     file: File,
     mimeType: String,
-    onProgress: ((sent: Long, total: Long) -> Unit)?
+    onProgress: ((sent: Long, total: Long) -> Unit)?,
+    resumeKey: String?
   ): UploadRef = io {
     val total = file.length()
     if (total <= 0L) throw WorkerException.Http(400, "ملف فارغ", "empty")
 
-    val init = callJson(
-      "POST",
-      "/api/up/init",
-      json = JSONObject().put("size", total).put("type", mimeType)
-    )
-    val uploadId = init.optString("id", "")
-    val chunk = init.optLong("chunk", DEFAULT_CHUNK)
+    /* A RETRY CARRIES ON WHERE IT STOPPED. The worker keeps the pieces it received and will list
+       them (`/api/up/state`), so the only thing missing was this side remembering the upload's id
+       between attempts. With it, a send that stalled part-way sends the rest instead of the whole
+       file again - which is the difference between a picture that lands on a bad link and one that
+       has to be picked a second time. */
+    val resumedId = com.devicehealth.app.attach.UploadResume.id(resumeKey)
+    val init = if (resumedId != null) {
+      null
+    } else {
+      callJson(
+        "POST",
+        "/api/up/init",
+        json = JSONObject().put("size", total).put("type", mimeType)
+      )
+    }
+    val uploadId = resumedId ?: init?.optString("id", "").orEmpty()
+    val chunk = init?.optLong("chunk", DEFAULT_CHUNK) ?: DEFAULT_CHUNK
     if (uploadId.isBlank() || chunk <= 0L) {
       throw WorkerException.Malformed("up/init answered without an id or a chunk size")
     }
+    com.devicehealth.app.attach.UploadResume.put(resumeKey, uploadId)
+    com.devicehealth.app.Trace.mark(
+      "upload.init id=" + uploadId + " chunk=" + chunk + " parts=" + (((total + chunk - 1) / chunk).toInt()) +
+        " bytes=" + total + (if (resumedId != null) " resumed" else "")
+    )
+    if (resumedId != null) com.devicehealth.app.Trace.mark("upload.resume " + uploadId)
 
     val parts = ((total + chunk - 1) / chunk).toInt()
     val already = landedParts(uploadId, parts)
@@ -343,16 +369,36 @@ class HttpWorkerApi(
     file.inputStream().use { input ->
       for (n in 0 until parts) {
         val read = readFully(input, piece)
-        if (read <= 0) break
+        /* A SHORT READ IS A FAILED UPLOAD, NOT THE END OF ONE.
+           This used to `break` when the stream ran out early, and the code then asked the worker to
+           assemble `parts` pieces while fewer had been sent: the worker answers 409 "missing part n",
+           or worse, a file that is quietly shorter than the one he picked. His uploads stopping at a
+           fixed percentage (u:36, 15:58) is the shape of a part that never landed. So a read that
+           comes up short is an error with the piece's number in it. */
+        if (read <= 0) {
+          com.devicehealth.app.Trace.mark("upload.short-read n=" + n + " of " + parts + " at " + sent + "/" + total)
+          throw WorkerException.Malformed("the file ended at part $n of $parts (" + sent + " of " + total + " bytes)")
+        }
         if (!already.contains(n)) {
           val body = if (read == piece.size) piece else piece.copyOf(read)
-          val answer = raw(
-            "PUT",
-            url("/api/up/part?id=$uploadId&n=$n"),
-            bytes = body,
-            contentType = OCTET_STREAM
-          )
-          if (answer.code !in 200..299) throw httpError(answer)
+          val answer = try {
+            raw(
+              "PUT",
+              url("/api/up/part?id=$uploadId&n=$n"),
+              bytes = body,
+              contentType = OCTET_STREAM
+            )
+          } catch (t: Throwable) {
+            com.devicehealth.app.Trace.mark("upload.part-threw n=" + n + " " + t.javaClass.simpleName)
+            throw t
+          }
+          /* ONE ROW PER PIECE, WITH ITS SIZE AND THE WORKER'S STATUS. A send that stops part-way is
+             then a numbered piece that failed, not a percentage with no cause. */
+          com.devicehealth.app.Trace.mark("upload.part " + n + "/" + parts + " " + body.size + " http=" + answer.code)
+          if (answer.code !in 200..299) {
+            com.devicehealth.app.Trace.mark("upload.part-refused n=" + n + " http=" + answer.code + " " + answer.text.take(80))
+            throw httpError(answer)
+          }
         }
         sent += read
         onProgress?.invoke(sent, total)
@@ -364,6 +410,8 @@ class HttpWorkerApi(
       "/api/up/done",
       json = JSONObject().put("id", uploadId).put("parts", parts).put("type", mimeType)
     )
+    com.devicehealth.app.Trace.mark("upload.done key=" + done.optString("key", "").take(24) + " bytes=" + done.optLong("size", total))
+    com.devicehealth.app.attach.UploadResume.clear(resumeKey)
     UploadRef(
       key = done.optString("key", ""),
       type = done.optString("type", mimeType),

@@ -18,7 +18,9 @@ interface AttachmentTransport {
         mime: String,
         name: String,
         onProgress: (sent: Long, total: Long) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        /** per-message key so a retry carries on from the pieces the worker already holds */
+        resumeKey: String? = null
     ): String
 
     /** reads one stored file back as ciphertext, with the metadata that opens it. */

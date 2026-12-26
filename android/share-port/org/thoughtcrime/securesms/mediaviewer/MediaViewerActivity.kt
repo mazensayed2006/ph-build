@@ -162,7 +162,9 @@ class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNot
     WindowUtil.setLightNavigationBarFromTheme(this)
 
     findViewById<ComposeView>(R.id.compose_view).setContent {
-      SignalTheme {
+      /* their viewer is a black screen; the theme is pinned dark for the same reason the editor's is
+         - the phone's night mode must not decide the colour of text on black */
+      SignalTheme(isDarkMode = true) {
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CollectActions(viewModel.actions) { handleAction(it) }
