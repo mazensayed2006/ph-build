@@ -138,6 +138,7 @@ door() { # serial, prefix
         has "$p-home" "Device care" && break
       done
     fi
+    accept_new_key "$s" "$p-nkdoor" || true
     if ! wait_for "$s" "$p-home" "Device care" 60; then
       echo "the health screen did not come up on $s (attempt $attempt); the screen reads: $(head -1 "$W/$p-home-texts.txt" 2>/dev/null | tr -s ' ')"
       shot "$s" "$p-nothealth"
@@ -179,6 +180,35 @@ refusal() { # prefix
   grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|Waiting for the other phone|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
 }
 
+# THE NEW-KEY SCREEN. When the other phone publishes a new identity key the app stops at
+#   The other phone has a new key
+#   Its key is not the one this phone saw before. That happens w...
+#   [NOT NOW] [ACCEPT THIS KEY]
+# and no door gesture applies from there - that is exactly what run 51868418216 hit: text had already
+# arrived both ways, and the gate reported "no door" because it did not know this screen. Accepting is
+# the correct action for a CI pair: the key change is the fix, and it is the screen a person meets the
+# first time they open the app after it. Returns 0 when it accepted one.
+accept_new_key() { # serial, prefix
+  local s=$1 p=$2 pos
+  dump "$s" "$p"
+  has "$p" "has a new key" || return 1
+  echo "===== the new-key screen on $s ====="
+  cat "$W/$p-texts.txt" 2>/dev/null
+  pos=$(fx "$p" "ACCEPT THIS KEY")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+    fail "$s: the app is asking to accept the other phone's new key and the ACCEPT THIS KEY control is not on the screen (the screen is in $p-texts.txt)"
+    return 2
+  fi
+  adb -s "$s" shell input tap $pos; sleep 5
+  dump "$s" "$p-after"
+  if has "$p-after" "has a new key"; then
+    fail "$s: ACCEPT THIS KEY was tapped at $pos and the new-key screen is still up"
+    return 2
+  fi
+  pass "$s: the other phone's new key was accepted, which is the key change this build carries"
+  return 0
+}
+
 to_chat() { # serial, user, pass, prefix
   local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
   for attempt in 1 2 3; do
@@ -194,6 +224,10 @@ to_chat() { # serial, user, pass, prefix
       return 1
     fi
     if ! door "$s" "$p"; then
+      # THE NEW-KEY SCREEN IS NOT A MISSING DOOR. Accept it and try once more before failing.
+      accept_new_key "$s" "$p-nk" || true
+      if accept_new_key "$s" "$p-nk2"; then :; fi
+      door "$s" "$p-nk3" || true
       dump "$s" "$p-nodoor"
       line=$(refusal "$p-nodoor")
       echo "===== the door did not come up on $s; the screen reads ====="
@@ -231,6 +265,7 @@ to_chat() { # serial, user, pass, prefix
     for w in $(seq 1 60); do
       sleep 6; dump "$s" "$p-state"
       if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
+      accept_new_key "$s" "$p-state-nk" || true
       line=$(refusal "$p-state"); [ -n "$line" ] && break
     done
     if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
