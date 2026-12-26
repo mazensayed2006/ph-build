@@ -1,0 +1,106 @@
+name: one test
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch or sha to test'
+        required: true
+        type: string
+      filter:
+        description: 'gradle --tests filter'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      # THE APP REPO, NOT THIS ONE. `ref` names a branch or sha in mazensayed2006/phone-health; this
+      # repo holds the CI and has never had that sha, so checking out `ref` here failed at the first
+      # step with a 422 - the same bug compile-any.yml documents fixing. The app repo's own Actions
+      # are dead on billing, so this is the only place a unit test can run.
+      - uses: actions/checkout@v4
+        with:
+          repository: mazensayed2006/phone-health
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PH_APP_TOKEN }}
+          fetch-depth: 0
+
+      - name: what was checked out
+        run: |
+          set -euo pipefail
+          echo "ref input : ${{ inputs.ref }}"
+          echo "head      : $(git rev-parse HEAD)"
+          echo "branch    : $(git rev-parse --abbrev-ref HEAD)"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Gradle 9.6.1 (AGP 9.4 needs 9.6)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.6.1-bin.zip
+          unzip -q /tmp/gradle.zip -d "$HOME"
+          echo "$HOME/gradle-9.6.1/bin" >> "$GITHUB_PATH"
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+          unzip -q /tmp/tools.zip -d /tmp/cmdline
+          mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "ndk;27.0.12077973" > /dev/null
+
+      - name: google-services.json from the secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          python3 -c "import json;json.load(open('android/app/google-services.json'));print('google-services.json ok')"
+
+      - name: run the one test and print why it failed
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g
+        run: |
+          set -uo pipefail
+          set +e
+          cd android
+          gradle :app:testDebugUnitTest --tests "${{ inputs.filter }}" --no-daemon --console=plain \
+            -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' > /tmp/t.log 2>&1
+          status=$?
+          echo "=== gradle status $status"
+          echo "=== harness report"
+          cat app/build/harness/report.txt 2>/dev/null | head -60 || echo "no harness report"
+          echo "=== test xml"
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            [ -f "$f" ] || continue
+            echo "--- $f"
+            grep -o '<failure[^>]*message="[^"]*"' "$f" | head -5
+            sed -n '/<failure/,/<\/failure>/p' "$f" | head -40
+          done
+          echo "=== gradle tail"
+          tail -40 /tmp/t.log
+          exit 0

@@ -1,0 +1,931 @@
+#!/usr/bin/env bash
+# The feature gate: two emulators, the x86_64 build, and nine things that have to ARRIVE AND RENDER
+# on the other phone before this build is called tested.
+#
+# The rule, in his words and the one this script enforces: "sent" is not evidence. The bubble on the
+# other phone is. Every check below therefore asserts on the RECEIVING screen, and a check that
+# cannot be driven is reported BLOCKED with the reason - never as a pass, and never as a fail that
+# blames the app for something the gate could not reach.
+#
+# THE ABI. The shipping APK is arm64-v8a only and the emulators are x86_64, where libsignal's JNI
+# does not survive ARM translation (toServiceIdString NPE, ECPublicKey.<init> crash). This gate runs
+# the `-x86_64` gate artifact, which was measured clean: SignalDatabase opens, the incoming observer
+# runs, sign-in and the PIN keypad render, errors.log stays empty.
+#
+# WHAT IS SYNTHETIC, AND WILL BE SAID IN THE RESULT RATHER THAN HIDDEN. The emulator's camera and
+# microphone are simulated. A photo, a video and a voice note below travel the app's real path and
+# render as real bubbles, but the bytes come from a file this script pushes or from the emulator's
+# own capture - they are not a person's photo, video or voice.
+#
+# THE CHAT IS REACHED THE WAY A PERSON REACHES IT: five taps on the battery card, the sign-in form,
+# the PIN, and the chat (the loop ci/delivery.sh uses). No force-stop before an internal screen: the
+# app covers an injected screen with the health page when it thinks it came back from the background.
+set -uo pipefail
+W=/tmp/feat
+mkdir -p "$W"
+HERE=$(cd "$(dirname "$0")" && pwd)
+cp "$HERE/where.py" "$W/where.py" 2>/dev/null || true
+APK=$(ls "$W"/*.apk 2>/dev/null | head -1); echo "apk: $APK"; [ -n "$APK" ] && sha256sum "$APK"
+
+A=emulator-5554
+B=emulator-5556
+FAIL=0
+declare -a REPORT
+
+say() { echo "$*"; REPORT+=("$*"); }
+pass() { echo "PASS: $*"; REPORT+=("PASS $*"); }
+fail() { echo "FAIL: $*"; REPORT+=("FAIL $*"); FAIL=1; }
+block() { echo "BLOCKED: $*"; REPORT+=("BLOCKED $*"); }
+# NOT TESTABLE IS NOT A FAILURE. When the thing a check needs has genuinely failed before it (the key
+# did not publish), the dependent checks were never run - so they are recorded as NOT TESTABLE with the
+# reason, never as FAIL. A check that was attempted always gets its full window before any verdict.
+nt() { echo "NOT TESTABLE - blocked by the key: $*"; REPORT+=("NOT TESTABLE $*"); }
+
+# SECTIONS. A run can execute a subset, so a key failure costs the key section and not the night:
+#   PH_SECTIONS=d,e   the screens that do not depend on the message key at all
+#   PH_SECTIONS=all   everything (the default)
+# Opening a chat still needs the door, the pin and the link, so those run in every subset.
+SECTIONS=${PH_SECTIONS:-all}
+want() { # section id
+  local x
+  case " ${SECTIONS//,/ } " in *" all "*) return 0 ;; esac
+  for x in ${SECTIONS//,/ }; do
+    [ "$(printf '%s' "$x" | tr 'A-Z' 'a-z')" = "$1" ] && return 0
+  done
+  return 1
+}
+
+sh() { adb -s "$1" shell "${@:2}"; }
+shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
+dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
+has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+# IS THE CONVERSATION ON SCREEN? The composer is the honest test, and its hint is NOT one string:
+# this build's reads "Device Health message" with "Message composition" in the content description,
+# older ones read "Type a message". The gate spent a whole run reporting "the chat did not open"
+# while the dump held the peer name, "Name not verified", a message bubble, "Message read" and the
+# composer - because it only ever looked for one of the three. All three now, plus the bubble.
+chat_open() { # prefix
+  has "$1" "Message composition" || has "$1" "Device Health message" ||
+    has "$1" "Type a message" || has "$1" "Name not verified"
+}
+composer() { # prefix -> the composer's coordinates
+  local p
+  p=$(fx "$1" "Message composition"); [ "$p" = "0 0" ] && p=$(fx "$1" "Device Health message")
+  [ "$p" = "0 0" ] && p=$(fx "$1" "Type a message")
+  printf '%s' "$p"
+}
+fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
+exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
+tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
+clear_dialog() { local s=$1 p=$2; has "$p" "isn't responding" || has "$p" "keeps stopping" || return 0; echo "a system dialog is over the app on $s"; if ! tapf "$p" "Wait" "$s"; then if ! tapf "$p" "Close app" "$s"; then tapf "$p" "OK" "$s" || true; fi; fi; sleep 2; }
+wait_for() { local s=$1 p=$2 n=$3 t=${4:-60} i=0; while [ "$i" -lt "$t" ]; do dump "$s" "$p"; has "$p" "$n" && return 0; clear_dialog "$s" "$p"; sleep 3; i=$((i+3)); done; return 1; }
+applog() { local s=$1 p=$2; adb -s "$s" shell 'cat /data/data/com.devicehealth.app/files/errors.log' > "$W/$p-errors.log" 2>/dev/null || true; adb -s "$s" logcat -d > "$W/$p-logcat.txt" 2>/dev/null || true; tail -20 "$W/$p-errors.log" 2>/dev/null || true; }
+
+# ---------------------------------------------------------------------------------------------------
+# THE PIN. The app's chat lock is an ACCOUNT pin, checked on the server (POST /api/pin/verify), and it
+# is not the password. Every run tonight reached this screen and stopped on it: four taps of 1234, a
+# confirm, and the lock still up - because the CI account already HAS a pin and 1234 is not it.
+#
+# The gate clears it first, over HTTP with the account's own credentials, so the digits the keypad
+# types are the digits the account will hold. POST /api/pin/clear {password} with the session token
+# sets pin_hash NULL (src/api.js:2668); /api/pin/verify then answers {ok:true, hasPin:false} and the
+# app's first entry becomes the pin. Reversible: the same account can set one again with
+# POST /api/pin/set. Said plainly because it changes shared CI state: the two CI accounts run with
+# their pin cleared while this gate is driving them.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+pin_clear() { # username, password
+  local tok
+  export U="$1" P="$2"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  if [ -z "$tok" ]; then echo "pin_clear: could not sign in as $U - the pin was not cleared"; return 1; fi
+  jq -n '{password: env.P}' \
+    | curl -fsS -X POST "$BASE/api/pin/clear" -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null \
+    | jq -c . 2>/dev/null || { echo "pin_clear: the call failed for $U"; return 1; }
+}
+
+prep() { # serial
+  local s=$1
+  adb -s "$s" root >/dev/null 2>&1 || true
+  adb -s "$s" wait-for-device; sleep 2
+  sh "$s" settings put global hide_error_dialogs 1
+  sh "$s" settings put global window_animation_scale 0
+  sh "$s" settings put global transition_animation_scale 0
+  sh "$s" settings put global animator_duration_scale 0
+  sh "$s" svc power stayon true
+  sh "$s" input keyevent 224
+  sh "$s" wm dismiss-keyguard
+  seed_photo "$s"
+  echo "prepared $s uid=$(adb -s "$s" shell id -u 2>/dev/null | tr -d '\r')"
+}
+
+door() { # serial, prefix
+  local s=$1 p=$2 attempt i pct
+  for attempt in 1 2 3 4; do
+    sh "$s" am force-stop com.devicehealth.app
+    sleep 2
+    sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+    # THE DOOR IS ON THE HEALTH SCREEN, AND THE APP CAN RESUME PAST IT. A device left inside sits on
+    # an internal screen whose only text may be the account name ("CI Test One"), where the five taps
+    # land on nothing - so `no door` is a true observation of a wrong precondition. Walk back to the
+    # health screen first, then require it: the battery card has to be there before anything is tapped.
+    if ! wait_for "$s" "$p-home" "Device care" 15; then
+      for i in 1 2 3; do
+        adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+        dump "$s" "$p-home"
+        has "$p-home" "Device care" && break
+      done
+    fi
+    if ! wait_for "$s" "$p-home" "Device care" 60; then
+      echo "the health screen did not come up on $s (attempt $attempt); the screen reads: $(head -1 "$W/$p-home-texts.txt" 2>/dev/null | tr -s ' ')"
+      shot "$s" "$p-nothealth"
+      continue
+    fi
+    clear_dialog "$s" "$p-home"
+    dump "$s" "$p-home"
+    pct=$(fx "$p-home" "Charging")
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then pct=$(fx "$p-home" "Overall status"); fi
+    if [ -z "$pct" ] || [ "$pct" = "0 0" ]; then
+      # NO BLIND TAP. This fallback used to tap 500,420 into whatever was on screen, which is how a
+      # gate reports on a gesture it never really made. Say which screen this is instead.
+      echo "no battery card on $s, so this is not the health screen; the screen reads:"
+      head -14 "$W/$p-home-texts.txt" 2>/dev/null; shot "$s" "$p-nothealth"
+      continue
+    fi
+    echo "battery card at $pct on $s"
+    for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
+    for i in $(seq 1 12); do
+      dump "$s" "$p-door"
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || chat_open "$p-door" ||
+        has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
+        has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
+        has "$p-door" "Cannot reach the server"; then
+        echo "the door on $s answered with:"; head -14 "$W/$p-door-texts.txt"; return 0
+      fi
+      clear_dialog "$s" "$p-door"; sleep 2
+    done
+    echo "the door did not open on $s (attempt $attempt)"
+  done
+  return 1
+}
+
+# THE SCREEN'S OWN ANSWER, in one line. When the app will not open the chat it says why on the
+# screen ("The chat is closed - the link ... was revoked", "Waiting for the other phone", "Session
+# ended"). That sentence is the finding; a door gesture replayed on a device that is already past the
+# door only buries it. Empty when the screen says none of these.
+refusal() { # prefix
+  grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|Waiting for the other phone|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
+}
+
+to_chat() { # serial, user, pass, prefix
+  local s=$1 u=$2 pw=$3 p=$4 attempt U P k c line
+  for attempt in 1 2 3; do
+    dump "$s" "$p-state"
+    if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
+    # the app may already be sitting on the screen that says why it will not open the chat. Report
+    # that once and stop: it is the finding, and a door gesture cannot apply from inside.
+    line=$(refusal "$p-state")
+    if [ -n "$line" ]; then
+      echo "===== $s is not showing the chat; the screen reads: $line ====="
+      cat "$W/$p-state-texts.txt" 2>/dev/null; shot "$s" "$p-refused"
+      fail "$s: the chat is not open - $line"
+      return 1
+    fi
+    if ! door "$s" "$p"; then
+      dump "$s" "$p-nodoor"
+      line=$(refusal "$p-nodoor")
+      echo "===== the door did not come up on $s; the screen reads ====="
+      head -14 "$W/$p-nodoor-texts.txt" 2>/dev/null; shot "$s" "$p-nodoor"
+      fail "$s: no door - the screen reads: ${line:-$(head -1 "$W/$p-nodoor-texts.txt" 2>/dev/null | tr -s ' ')}"
+      return 1
+    fi
+    if has "$p-door" "Sign in"; then
+      dump "$s" "$p-door"
+      U=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#0')
+      P=$(python3 "$W/where.py" "$W/$p-door.xml" class 'android.widget.EditText#1')
+      echo "sign-in form on $s: user=$U pass=$P"
+      if [ "$U" = "0 0" ] || [ "$P" = "0 0" ]; then fail "sign-in form on $s has no fields"; return 1; fi
+      adb -s "$s" shell input tap $U; sleep 1; sh "$s" input text "$u"; sleep 1
+      adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "$pw"; sleep 1
+      sh "$s" input keyevent 66; sleep 8
+    fi
+    for k in 1 2 3; do
+      dump "$s" "$p-pin"
+      if has "$p-pin" "PIN"; then
+        echo "PIN screen on $s (round $k)"
+        for c in "251 750" "539 750" "828 750" "251 982"; do adb -s "$s" shell input tap $c; sleep 1; done
+        # the pad's own confirm cell: bottom row, right - the same place the delete key mirrors on
+        # the left. ENTER is not wired on this screen, which is why the earlier runs sat here.
+        adb -s "$s" shell input tap 828 1355; sleep 4
+        dump "$s" "$p-pin"
+        if has "$p-pin" "PIN"; then adb -s "$s" shell input tap 826 1377; sleep 4; fi
+      else break; fi
+    done
+    # THE OPEN CAN TAKE MINUTES, AND THE OLD CODE KILLED IT WHILE IT WAS OPENING. Register #10
+    # measured ~98s; run 51851454907 took about four and a half minutes on a cold emulator, and the
+    # gate looked for 3 seconds, then retried the door - which force-stops the app - so it reported
+    # "no door" about a conversation that was already on screen. Wait for the conversation, and only
+    # give up when the screen says something that is not a chat and not a wait.
+    for w in $(seq 1 60); do
+      sleep 6; dump "$s" "$p-state"
+      if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
+      line=$(refusal "$p-state"); [ -n "$line" ] && break
+    done
+    if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
+      has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
+      has "$p-state" "Cannot reach the server"; then
+      echo "===== the app answered instead of opening the chat on $s ====="
+      cat "$W/$p-state-texts.txt"; shot "$s" "$p-refused"
+      fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|linked yet|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
+      return 1
+    fi
+    echo "still not in the chat on $s (attempt $attempt)"
+  done
+  fail "$s: never reached the chat"; shot "$s" "$p-stuck"; applog "$s" "$p"; return 1
+}
+
+# THE ATTACH PATH, MEASURED RATHER THAN ASSUMED. Nothing in any run tonight drove a picture: the
+# attach control had never been looked for, so every media item came back BLOCKED and no image has
+# passed on any build. This walks it in the open, printing the screen at every step, so a run either
+# sends a photo and proves it on the other phone or says exactly which control it could not find.
+#
+# The chat's own dump on this build carries: "Add attachment" [931,2136][1041,2246], "Toggle quick
+# camera attachment", "Record and send audio attachment", "Device Health message" (the composer).
+# WHICH COMPOSER IS ON SCREEN, asserted before anything tries to attach a file. The native composer
+# (ConversationHostActivity) carries only native_chat_settings and native_chat_send - no attach
+# control at all - so a build that shows it cannot send a photo and no picker check can pass. That is
+# a defect to report with the screen, not a BLOCKED on a control that was never there.
+composer_kind() { # prefix
+  if has "$1" "Add attachment" || grep -q 'attach_button' "$W/$1.xml" 2>/dev/null; then
+    echo rich
+  elif grep -q 'native_chat_send' "$W/$1.xml" 2>/dev/null; then
+    echo native
+  else
+    echo unknown
+  fi
+}
+
+# THE ATTACH PATH, DRIVEN BY THE CONTROL'S OWN NAME. `Add attachment` on @id/attach_button in
+# conversation_input_panel.xml, and `Send` to send - never a coordinate. Each step that cannot find
+# its control is a FAIL with the screen, because a BLOCKED with no reason is what kept every media
+# item untested for a whole night.
+# A FAILED ATTACH MUST NOT STRAND THE RUN. The picker is a screen away from the chat, and leaving the
+# app there made every later check in run 51865599694 report against the picker instead of the
+# conversation: "no composer", "1b did not arrive", "'More options' not on the screen" and "the old
+# message did not open" were all that one stranded screen. Every failure path now walks back.
+unstrand() { # serial, prefix
+  local s=$1 p=$2 i
+  for i in 1 2 3 4; do
+    dump "$s" "$p-un"
+    chat_open "$p-un" && { echo "back in the chat on $s"; return 0; }
+    adb -s "$s" shell input keyevent 4 >/dev/null 2>&1; sleep 2
+  done
+  to_chat "$s" "${PH_CI_USER}" "${PH_CI_PASS}" "$p-un2" || true
+  dump "$s" "$p-un2"
+  chat_open "$p-un2" && { echo "back in the chat on $s after the door"; return 0; }
+  echo "could not get back to the chat on $s; the screen reads: $(refusal "$p-un2")"
+  return 1
+}
+
+# A FRESH AVD HAS AN EMPTY MEDIA STORE, so a picker with no tile in it is not an app defect - it is the
+# gate asking the app to send a photo that does not exist on the device. One 1x1 JPEG, pushed and
+# scanned, makes the picker's own grid have something in it.
+seed_photo() { # serial
+  local s=$1
+  printf '%s' '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' | base64 -d > /tmp/gate-photo.jpg 2>/dev/null
+  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell mkdir -p /sdcard/DCIM/Camera >/dev/null 2>&1
+  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
+  echo "seeded a photo on $s: $(adb -s "$s" shell ls -l /sdcard/Pictures/gate-photo.jpg 2>/dev/null | tr -d '\r')"
+  # THE SEED IS VERIFIED WHERE THE PICKER READS IT. A file on the filesystem is not a row in the
+  # MediaStore, and the picker reads the MediaStore. Ask it, print the answer, and let the attach check
+  # say "the MediaStore does not list the seeded file" instead of blaming the app for an empty grid.
+  local rows
+  rows=$(adb -s "$s" shell content query --uri content://media/external/images/media --projection _id:_display_name 2>/dev/null | tr -d '\r' | grep -c 'gate-photo' || true)
+  echo "MediaStore rows for the seeded photo on $s: ${rows:-0}"
+  [ "${rows:-0}" -gt 0 ] || echo "WARNING: the MediaStore does not list gate-photo on $s - a picker with no tile after this is the device, not the app"
+}
+
+attach_photo() { # serial, prefix -> 0 when a photo was sent
+  local s=$1 p=$2 kind
+  seed_photo "$s"
+  dump "$s" "$p-at0"
+  kind=$(composer_kind "$p-at0")
+  echo "composer on $s: $kind"
+  case "$kind" in
+    rich) pass "composer ($s): the rich composer is on screen - it carries an attach control" ;;
+    native) fail "composer ($s): the NATIVE composer is on screen and has no attach control, so a photo cannot be sent at all - the screen is in $p-at0-texts.txt"; shot "$s" "$p-native"; unstrand "$s" "$p" || true; return 1 ;;
+    *) fail "composer ($s): neither composer's controls were found - the screen is in $p-at0-texts.txt"; shot "$s" "$p-nocomposer"; unstrand "$s" "$p" || true; return 1 ;;
+  esac
+  if ! tapf "$p-at0" "Add attachment" "$s"; then
+    fail "attach ($s): 'Add attachment' is in the dump but not tappable; the screen is in $p-at0-texts.txt"; shot "$s" "$p-attachmiss"; unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 3; dump "$s" "$p-at1"
+  echo "===== what the attach control opened on $s ====="
+  head -30 "$W/$p-at1-texts.txt"
+  if ! tapf "$p-at1" "Gallery" "$s" && ! tapf "$p-at1" "Photos" "$s"; then
+    fail "attach ($s): no Gallery/Photos entry in the sheet; its controls are in $p-at1-texts.txt"; shot "$s" "$p-attachsheet"; unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 5; dump "$s" "$p-at2"
+  echo "===== the picker on $s ====="
+  head -30 "$W/$p-at2-texts.txt"
+  # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate.
+  # Try several indices: which ImageView is the first tile is a property of the picker, not of the app.
+  local tile i
+  tile=""
+  for i in 2 0 1 3 4 5; do
+    tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class "android.widget.ImageView#$i" 2>/dev/null)
+    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+  done
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    fail "attach ($s): no image tile in the picker even after a photo was seeded into the device's media store; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; unstrand "$s" "$p" || true; return 1
+  fi
+  adb -s "$s" shell input tap $tile; sleep 4
+  dump "$s" "$p-at3"
+  echo "===== after picking a photo on $s ====="
+  head -30 "$W/$p-at3-texts.txt"
+  if ! tapf "$p-at3" "Send" "$s"; then
+    fail "attach ($s): the photo was picked but no 'Send' control followed; the screen is in $p-at3-texts.txt"; shot "$s" "$p-picknofsend"; unstrand "$s" "$p" || true; return 1
+  fi
+  sleep 4; dump "$s" "$p-at4"
+  if chat_open "$p-at4"; then
+    pass "attach ($s): a photo was picked and Send was tapped; the chat is still on screen"
+  else
+    fail "attach ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-at4-texts.txt" 2>/dev/null | tr -s ' ')"; shot "$s" "$p-afterphoto"
+  fi
+  unstrand "$s" "$p" || true
+  return 0
+}
+
+# THE SETTINGS ROUTES to wallpaper and profile, measured the same way: find the control that opens
+# them and say what it shows. No guessing at coordinates.
+route_survey() { # serial, prefix, label
+  local s=$1 p=$2 label=$3
+  dump "$s" "$p-rt0"
+  if has "$p-rt0" "$label"; then
+    pass "route ($s): '$label' is on the screen and its position is in $p-rt0-texts.txt"
+  else
+    block "route ($s): '$label' was not on the screen; the screen is in $p-rt0-texts.txt"
+  fi
+}
+
+sendtext() { # serial, prefix, text
+  local s=$1 p=$2 t=$3 box
+  dump "$s" "$p-chat"
+  box=$(composer "$p-chat")
+  if [ -z "$box" ] || [ "$box" = "0 0" ]; then fail "no composer on $s"; return 1; fi
+  adb -s "$s" shell input tap $box; sleep 1
+  sh "$s" input text "$t"; sleep 2
+  dump "$s" "$p-typed"
+  if ! tapf "$p-typed" "Send" "$s"; then sh "$s" input keyevent 66; sleep 3; fi
+  sleep 3; shot "$s" "$p-sent"; echo "sent [$t] from $s"
+}
+
+expect() { # serial(receiving), prefix, needle, seconds
+  local s=$1 p=$2 n=$3 t=${4:-90} i=0
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    if has "$p" "$n"; then echo "ARRIVED AND RENDERED on $s: [$n] after ${i}s"; shot "$s" "$p-arrived"; return 0; fi
+    sleep 2; i=$((i + 2))
+  done
+  echo "NOT ON $s AFTER ${t}s: [$n]"; shot "$s" "$p-missing"; return 1
+}
+
+# the full node inventory of a screen, kept in the artifact: this is what pins a selector when a
+# check has to be driven and no one has measured the control yet
+inventory() { # serial, prefix, label
+  dump "$1" "$2"
+  echo "===== inventory: $3 on $1 ====="
+  cat "$W/$2-texts.txt"
+}
+
+
+# IS THE APP UP, WITH NO SYSTEM DIALOG OVER IT? The one assertion every driven tap needs.
+alive() { # serial
+  local s=$1 f
+  [ -n "$(adb -s "$s" shell pidof com.devicehealth.app 2>/dev/null | tr -d '\r')" ] || return 1
+  f=$(adb -s "$s" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r')
+  case "$f" in *"isn't responding"*|*"keeps stopping"*|*"Application Not Responding"*) return 1 ;; esac
+  return 0
+}
+
+buttons() { # prefix -> text|desc|x y for every clickable node on that screen
+  python3 "$W/where.py" "$W/$1.xml" buttons 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------------------------------
+# SECTION D: THE SCREENS THAT DO NOT NEED THE MESSAGE KEY.
+# Wallpaper, theme, settings, profile and notifications are local UI. They were BLOCKED in every run
+# tonight for the wrong reason - the run died on the key before reaching them - and they are exactly
+# what the verifier needs covered while the key is being fixed. Each screen is opened by the name it
+# carries in the menu, inventoried, and the app is asserted up after every step; nothing is asserted
+# from a coordinate the gate guessed.
+d_section() { # serial, prefix, user, pass
+  local s=$1 p=$2 u=$3 pw=$4 pos name sub opened=0
+  dump "$s" "$p-0"
+  if ! chat_open "$p-0"; then
+    block "D appearance/settings/profile: no chat was open on $s, so the menu that leads to them was not reachable; the screen reads: $(refusal "$p-0")"
+    return 1
+  fi
+  pos=$(fx "$p-0" "More options")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+    block "D: the chat's 'More options' control was not on the screen; the screen is in $p-0-texts.txt"
+    return 1
+  fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  dump "$s" "$p-menu"; inventory "$s" "$p-menu" "the chat menu"
+  for name in Settings Appearance Wallpaper Theme Profile Notifications Privacy; do
+    dump "$s" "$p-menu"
+    pos=$(fx "$p-menu" "$name")
+    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+      block "D $name: not offered in the chat menu on this build (the menu is in $p-menu-texts.txt)"
+      continue
+    fi
+    adb -s "$s" shell input tap $pos; sleep 3
+    local lp=$(echo "$name" | tr 'A-Z' 'a-z')
+    dump "$s" "$p-$lp"; inventory "$s" "$p-$lp" "$name"
+    if alive "$s"; then
+      pass "D $name: opened from the chat menu and the app is up (the screen is in $p-$lp-texts.txt)"
+      opened=$((opened+1))
+    else
+      fail "D $name: the app was not up after opening $name"
+    fi
+    if [ "$name" = "Settings" ]; then
+      for sub in Appearance Wallpaper Theme Profile Notifications Privacy; do
+        dump "$s" "$p-settings"
+        pos=$(fx "$p-settings" "$sub")
+        if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
+          block "D Settings > $sub: not offered inside Settings on this build (the screen is in $p-settings-texts.txt)"
+          continue
+        fi
+        adb -s "$s" shell input tap $pos; sleep 3
+        local sl=$(echo "$sub" | tr 'A-Z' 'a-z')
+        dump "$s" "$p-set-$sl"; inventory "$s" "$p-set-$sl" "Settings > $sub"
+        if alive "$s"; then
+          pass "D Settings > $sub: opened and the app is up (the screen is in $p-set-$sl-texts.txt)"
+          opened=$((opened+1))
+        else
+          fail "D Settings > $sub: the app was not up after opening it"
+        fi
+        adb -s "$s" shell input keyevent 4; sleep 2
+      done
+    fi
+    adb -s "$s" shell input keyevent 4; sleep 2
+  done
+  adb -s "$s" shell input keyevent 4; sleep 2
+  # 8: the conversation has to survive the trip - wallpaper and theme are re-read when it reopens
+  to_chat "$s" "$u" "$pw" "$p-reopen" || true
+  dump "$s" "$p-reopen"
+  if chat_open "$p-reopen"; then
+    pass "D 8 wallpaper and theme across a reopen: the conversation reopened after the appearance screens and the composer is there"
+  else
+    fail "D 8: the conversation did not reopen after the appearance screens; the screen reads: $(refusal "$p-reopen")"
+  fi
+  [ "$opened" -gt 0 ] || block "D: no appearance, settings or profile screen was reachable on this build"
+}
+
+# ---------------------------------------------------------------------------------------------------
+# SECTION E: EVERY BUTTON THE GATE CAN REACH, TAPPED, WITH THE APP ASSERTED UP AFTER EACH ONE.
+# Enumerated from the screen's own clickable nodes (where.py buttons), never from a coordinate list.
+# A control whose name is on the do-not-touch list is skipped and said so: this runs on the CI
+# accounts and a walk that signs itself out or deletes the conversation would destroy the evidence
+# the sections after it need.
+E_DENY='sign out|log out|logout|delete|remove|clear|reset|block|report|unlink|revoke|call|emergency|wipe|unpair|leave|disable|uninstall|send'
+tap_survey() { # serial, prefix, label, user, pass, max
+  local s=$1 p=$2 label=$3 u=$4 pw=$5 max=${6:-12} n=0 line name desc pos
+  local -a LIST
+  dump "$s" "$p"; inventory "$s" "$p" "$label"
+  mapfile -t LIST < <(buttons "$p")
+  echo "===== buttons on $label ($s): ${#LIST[@]} ====="
+  printf '%s\n' "${LIST[@]}"
+  if [ "${#LIST[@]}" -eq 0 ]; then block "E $label: no clickable node carrying a name was on the screen (the inventory is in $p-texts.txt)"; return 0; fi
+  for line in "${LIST[@]}"; do
+    name=${line%%|*}; rest=${line#*|}; desc=${rest%%|*}; pos=${rest#*|}
+    if printf '%s %s' "$name" "$desc" | grep -qiE "$E_DENY"; then
+      say "E $label: skipped [$name${desc:+ / $desc}] - on the do-not-touch list"
+      continue
+    fi
+    if [ "$n" -ge "$max" ]; then block "E $label: stopped at $max buttons (the full list is in $p-buttons); the rest of the screen was not driven"; break; fi
+    adb -s "$s" shell input tap $pos; sleep 3; n=$((n+1))
+    if alive "$s"; then
+      pass "E $label: [$name${desc:+ / $desc}] at $pos opened or answered and the app stayed up"
+    else
+      fail "E $label: the app was not up after tapping [$name${desc:+ / $desc}] at $pos"; shot "$s" "$p-dead"; return 1
+    fi
+    dump "$s" "$p-after"; shot "$s" "$p-after"
+    adb -s "$s" shell input keyevent 4; sleep 2
+    dump "$s" "$p-back"
+    if ! chat_open "$p-back"; then
+      to_chat "$s" "$u" "$pw" "$p-back2" || true
+      dump "$s" "$p-back2"
+      chat_open "$p-back2" || { block "E $label: could not get back to the chat after [$name], so the rest of this screen was not driven (the screen is in $p-back2-texts.txt)"; return 0; }
+    fi
+  done
+  return 0
+}
+
+e_section() { # serial, user, pass
+  local s=$1 u=$2 pw=$3 pos
+  dump "$s" "e-0"
+  if ! chat_open "e-0"; then
+    block "E every button: no chat was open on $s, so the screens were not reachable; the screen reads: $(refusal "e-0")"
+    return 1
+  fi
+  tap_survey "$s" e-chat "the chat screen" "$u" "$pw" 12
+  dump "$s" "e-menu0"
+  pos=$(fx "e-menu0" "More options")
+  if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then
+    adb -s "$s" shell input tap $pos; sleep 3
+    tap_survey "$s" e-menu "the chat menu" "$u" "$pw" 10
+    adb -s "$s" shell input keyevent 4; sleep 2
+  else
+    block "E every button: the chat menu was not reachable from the chat screen"
+  fi
+  to_chat "$s" "$u" "$pw" e-end || true
+  dump "$s" "e-end"
+  if chat_open "e-end"; then pass "E every button: the chat was reachable again after the walk"
+  else fail "E every button: the chat did not come back after the walk; the screen reads: $(refusal "e-end")"; fi
+}
+
+echo "##### prepare both phones"
+prep $A; prep $B
+
+# THE VEHICLE, BEFORE ANYTHING IS DRIVEN. An emulator running the app's arm64 libraries under
+# translation produces verdicts about translated code - that is what every verdict tonight was, and
+# the logcat that proves it was in the artifacts the whole time:
+#   nativeloader: ... library_path=.../lib/arm64:...base.apk!/lib/arm64-v8a
+# on an x86_64 emulator, 25 ms before `ECPublicKey.<init>` threw. So the artifact must carry x86_64
+# and the app must have loaded x86_64, checked here, before the link, the door or the exchange.
+vehicle() { # serial, prefix
+  local s=$1 p=$2 abis libs
+  abis=$(unzip -l "$APK" 2>/dev/null | awk '/lib\//{print $4}' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+  echo "apk abis: ${abis:-<none>}"
+  case " $abis " in
+    *" x86_64 "*) : ;;
+    *) fail "vehicle ($s): the gate artifact carries [${abis:-none}], not x86_64 - every verdict from this run would be about translated code, so the run is void"; return 1 ;;
+  esac
+  sh "$s" am force-stop com.devicehealth.app
+  sleep 2
+  sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  # MEASURE THE APP, NOT THE TIMING. Two ways this check lied before: the grep ran before the process
+  # existed (empty buffer), and `library_path=[^ ]*` happily matched `library_path=,` from an
+  # unrelated line, which is exactly what run 51845799563 blocked on while the real line was in the
+  # buffer the whole time. So: wait for the process, then retry the grep over a short window, and
+  # only accept a value that actually carries a library path.
+  local i
+  for i in $(seq 1 10); do
+    [ -n "$(sh "$s" pidof com.devicehealth.app 2>/dev/null | tr -d '\r')" ] && break
+    sleep 2
+  done
+  libs=""
+  for i in $(seq 1 8); do
+    libs=$(adb -s "$s" logcat -d 2>/dev/null | grep -o 'library_path=[^ ]*' | grep 'lib/' | tail -1 | tr -d '\r')
+    case "$libs" in *lib/x86_64*|*lib/arm64*) break ;; esac
+    sleep 3
+  done
+  echo "library_path on $s: ${libs:-<not in logcat>}"
+  case "$libs" in
+    *lib/x86_64*) pass "vehicle ($s): the app loaded x86_64 libraries, so this run is about native code" ;;
+    *lib/arm64*) fail "vehicle ($s): the app loaded ARM libraries on an x86_64 emulator ($libs) - the run is void, and no UI is driven"; return 1 ;;
+    *) block "vehicle ($s): the app's library_path was not in logcat, so what ran is unproven" ;;
+  esac
+  return 0
+}
+
+if ! vehicle $A a-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $A a-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+if ! vehicle $B b-vehicle; then
+  echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
+  applog $B b-vehicle
+  printf '%s\n' "${REPORT[@]}"
+  echo "RESULT: FAIL"
+  exit 1
+fi
+
+# THE LINK, BEFORE ANY CHAT IS OPENED. A revoked row makes the app say "The chat is closed - the link
+# between your account and this device was revoked", and no amount of tapping LINK IT AGAIN clears it:
+# the row lives on the server. POST /api/bridge/link-reset clears it for the account's own session, and
+# GET /api/bridge/identity is then asked to say identity_not_linked rather than identity_link_revoked.
+#
+# If it still answers revoked after the reset, the row is in the bridge's own store rather than this
+# worker's D1 - the gate says that in those words instead of dying at a screen, because the difference
+# decides who fixes it.
+link_reset() { # username, password, label
+  local tok code icode body ident detail state peer
+  export U="$1" P="$2"
+  # THE ROW IS IN THE BRIDGE WORKER'S DATABASE, NOT THE PREVIEW WORKER'S. The preview worker's
+  # identity read joins a bridge_accounts table it has never had, so it answers 503 for every
+  # account; the app's 409 came from the bridge server, a different deployment. That is why the gate
+  # and the app disagreed for an hour. Both calls below go to the bridge worker.
+  local bridge="${PH_BRIDGE_BASE:-https://phone-health-bridge.studentmailmail28.workers.dev}"
+  tok=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+        | jq -r '.token // empty')
+  if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
+  # `curl -f` DISCARDS the body of every 4xx, and both routes answer 4xx as their normal answer, so
+  # status and body are kept and printed rather than thrown away.
+  code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X POST "$bridge/api/bridge/link-reset" \
+        -H "Authorization: Bearer $tok" 2>"$W/link-reset-$3.err") || code="000"
+  body=$(cat "$W/link-reset-$3.json" 2>/dev/null)
+  echo "link-reset ($3): POST $bridge/api/bridge/link-reset -> HTTP $code ${body:-<empty body>}"
+  icode=$(curl -sS -o "$W/identity-$3.json" -w '%{http_code}' "$bridge/v1/identity/session" \
+        -H "Authorization: Bearer $tok" 2>>"$W/link-reset-$3.err") || icode="000"
+  ident=$(cat "$W/identity-$3.json" 2>/dev/null)
+  echo "identity ($3): GET $bridge/v1/identity/session -> HTTP $icode ${ident:-<empty body>}"
+  # the session the app is handed by the preview worker has to be accepted by the bridge worker. If
+  # it is not, that changes the shape of the fix and must be said in those words, not filed as a
+  # missing link.
+  if [ "$code" = "401" ] || [ "$icode" = "401" ]; then
+    fail "link-reset ($3): the bridge worker REFUSED the session /api/login just issued (reset HTTP $code ${body:-<empty body>}; identity HTTP $icode ${ident:-<empty body>}) - the two workers do not share the session, which is a different fix"
+    return 1
+  fi
+  # THE READ ANSWERS TWO SHAPES AND BOTH CAN BE GOOD. After a reset it is `409 identity_not_linked`;
+  # for an account that already holds a link it is `200 {"state":"active","revokedAt":null,...}`,
+  # which the gate used to report as an unknown answer. Print the shape on every classification so
+  # the next surprise is legible without another run.
+  state=$(printf '%s' "$ident" | jq -r '.state // .code // .error // empty' 2>/dev/null)
+  peer=$(printf '%s' "$ident" | jq -r '.peerState // empty' 2>/dev/null)
+  echo "identity ($3): state=${state:-<none>} peerState=${peer:-<none>}"
+  case "$ident" in
+    *identity_not_linked*) pass "link-reset ($3): the link reads identity_not_linked, which is the state the gate needs (state=${state:-<none>})" ;;
+    *identity_link_revoked*) fail "link-reset ($3): the row still reads identity_link_revoked AFTER the reset - the bridge worker did not clear it (reset answered HTTP $code ${body:-<empty body>})" ;;
+    *'"state":"active"'*) pass "link-reset ($3): the link is ACTIVE and ready (state=active, peerState=${peer:-<none>}) - an active link is what the gate needs to open a chat, not only a cleared one" ;;
+    *)
+      detail=$(printf '%s' "$ident" | jq -r '.detail // empty' 2>/dev/null)
+      block "link-reset ($3): /v1/identity/session answered HTTP $icode and the gate does not know it: ${ident:-<empty body>}${detail:+ (detail: $detail)} (reset HTTP $code ${body:-<empty body>}; stderr: $(tr -d '\n' < "$W/link-reset-$3.err" 2>/dev/null))" ;;
+  esac
+}
+
+echo "##### the link, before anything tries to open a chat"
+if [ -n "${PH_CI_USER:-}" ]; then link_reset "$PH_CI_USER" "$PH_CI_PASS" "first account"; fi
+if [ -n "${PH_CI_USER_2:-}" ]; then link_reset "$PH_CI_USER_2" "$PH_CI_PASS_2" "second account"; fi
+
+echo "##### clear the account pins so the keypad's digits are the account's"
+if [ -n "${PH_CI_USER:-}" ]; then pin_clear "$PH_CI_USER" "$PH_CI_PASS" || fail "the pin was not cleared for the first account"; fi
+if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" || fail "the pin was not cleared for the second account"; fi
+
+echo "##### both chats"
+to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a || true
+to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b || true
+
+# the attach and settings routes are measured on A while both chats are open
+
+inventory $A a-chat-inv "A's chat"
+inventory $B b-chat-inv "B's chat"
+A_OPEN=0; B_OPEN=0
+chat_open a-chat-inv && A_OPEN=1
+chat_open b-chat-inv && B_OPEN=1
+say "chat open: A=$A_OPEN B=$B_OPEN"
+
+# WHICH PHONE AND WHICH ACCOUNT THE LOCAL-ONLY SECTIONS DRIVE
+if [ "${A_OPEN:-0}" = "1" ]; then S=$A; SU="$PH_CI_USER"; SW="$PH_CI_PASS"
+else S=$B; SU="$PH_CI_USER_2"; SW="$PH_CI_PASS_2"; fi
+
+if want d; then
+  echo "##### D APPEARANCE, SETTINGS, PROFILE - the screens that do not need the message key"
+  d_section "$S" "d" "$SU" "$SW" || true
+else
+  say "D skipped: this run's sections are [$SECTIONS]"
+fi
+if want e; then
+  echo "##### E EVERY BUTTON ON THE SCREENS THIS GATE CAN REACH"
+  e_section "$S" "$SU" "$SW" || true
+else
+  say "E skipped: this run's sections are [$SECTIONS]"
+fi
+
+if ! want media; then
+  say "media skipped: this run's sections are [$SECTIONS]"
+elif [ "${A_OPEN:-0}" = "1" ]; then
+  if attach_photo $A a; then
+    PHOTO_SENT=1
+    if expect $B b-photo "photo" 120; then pass "2 photo: a photo sent from A rendered on B"; else fail "2 photo: the photo did not render on B within 120s"; fi
+  fi
+  route_survey $A a-menu "More options"
+else
+  block "attach: A's chat was not open, so the attach path could not be measured"
+fi
+
+if want key || want text || want nine; then
+  [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ] || fail "the two chats did not both open, so no check below can be driven"
+fi
+
+STAMP="gate$(date +%H%M%S)"
+
+# ---------------------------------------------------------------------------------------------------
+# 0 THE KEY PUBLISH. Everything below depends on it: if this phone never published its key, or
+# published something the server will not store, the peer has nothing to seal to and every message
+# check after this one fails for a reason that has nothing to do with messages.
+#
+# This is the check that would have caught tonight's `Http 400 bad key` before he found it on his own
+# phone. Three assertions, reported separately:
+#   (a) the DEVICE says it published - its own trace ring, /data/data/.../files/trace.txt, which
+#       KeyPublish marks `key.published` / `key.republished` / `key.publish.failed`
+#   (b) the SERVER holds it - read back over HTTP exactly as the app's own code does: POST
+#       /api/login, then GET /api/keys as the PEER, which is what that route answers (`peerRow`,
+#       src/api.js:3022). The value must be an 88-character standard-base64 string that decodes to a
+#       65-byte uncompressed point, first byte 0x04.
+#   (c) the PEER's copy can see it - the on-device row `key.peer.shape`. That row is written by the
+#       media pipeline (MediaPipeline.kt:145-174) on the SENDING phone and posted to the worker's diag
+#       table, whose read-back route needs DIAG_KEY, which this gate does not hold. So (c) is BLOCKED
+#       until media is driven, and the HTTP read in (b) is the equivalent the gate can assert today -
+#       said here so a BLOCKED (c) is never read as a pass.
+traceof() { adb -s "$1" shell 'cat /data/data/com.devicehealth.app/files/trace.txt' > "$W/$2-trace.txt" 2>/dev/null || true; }
+
+if want key; then
+echo "##### 0 KEY PUBLISH, ON BOTH PHONES"
+# ONE SIDE FAILING TO PUBLISH BREAKS BOTH DIRECTIONS: the worker keeps an older point for that account,
+# and every body in both directions answers wrong-key. So the check is per phone and both must pass.
+# The signature of the failure this was written for is `pub:89c/not-base64` - a stored point with junk
+# after it that the app refused to publish - and the signature of the repair is `key.published` or
+# `identity.pub.repaired` in the trace.
+publish_side() { # serial, prefix, label
+  local s=$1 p=$2 label=$3 last bad
+  traceof "$s" "$p-trace"
+  applog "$s" "$p" >/dev/null 2>&1 || true
+  # the ring rolls; the logcat does not. A refusal is a refusal in either place.
+  bad=$(cat "$W/$p-trace.txt" "$W/$p-logcat.txt" 2>/dev/null | grep -c 'pub:89c/not-base64\|key.publish.failed' || true)
+  last=$(cat "$W/$p-trace.txt" "$W/$p-logcat.txt" 2>/dev/null | grep -E 'key\.publish|key\.published|key\.republished|identity\.pub\.repaired' | tail -1)
+  if [ -n "$bad" ] && [ "$bad" != "0" ]; then
+    fail "0a key publish ($label): the trace carries $bad refusal/failure rows - ${last:-<no key row>}"
+    return 1
+  fi
+  if [ -z "$last" ]; then
+    block "0a key publish ($label): no key row in the trace ring yet (the ring holds the most recent steps; a publish older than the ring is not visible)"
+    return 1
+  fi
+  pass "0a key publish ($label): $last"
+  return 0
+}
+if [ "$A_OPEN" = "1" ]; then publish_side $A a "A"; else block "0a key publish (A): A's chat was not open, so there was no session to publish from"; fi
+if [ "$B_OPEN" = "1" ]; then publish_side $B b "B"; else block "0a key publish (B): B's chat was not open, so there was no session to publish from"; fi
+
+if [ -n "${PH_CI_USER_2:-}" ]; then
+  export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"
+  TOKEN=$(jq -n '{username: env.U, password: env.P}' | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
+  if [ -z "$TOKEN" ]; then
+    block "0b key publish, server side: could not sign in over HTTP as the peer account, so the server was not asked"
+  else
+    PUB=$(curl -fsS "$BASE/api/keys" -H "Authorization: Bearer $TOKEN" 2>/dev/null | jq -r '.pub // empty')
+    if [ -z "$PUB" ]; then
+      fail "0b key publish, server side: /api/keys answered no pub for this account - the server holds no key"
+    else
+      LEN=${#PUB}
+      BYTES=$(printf '%s' "$PUB" | base64 -d 2>/dev/null | wc -c | tr -d ' ')
+      FIRST=$(printf '%s' "$PUB" | base64 -d 2>/dev/null | xxd -p 2>/dev/null | head -c 2)
+      if [ "$LEN" = "88" ] && [ "$BYTES" = "65" ] && [ "$FIRST" = "04" ]; then
+        pass "0b key publish, server side: 88 chars, $BYTES bytes, leading 0x$FIRST - an uncompressed point, read back as the peer"
+      else
+        fail "0b key publish, server side: pub is $LEN chars / $BYTES bytes / leading 0x$FIRST - not a 65-byte uncompressed point (88 chars, 0x04)"
+      fi
+    fi
+  fi
+else
+  block "0b key publish, server side: no second CI account in the environment"
+fi
+
+traceof $B b-trace
+if grep -q 'media.key.peer.shape' "$W/b-trace.txt" 2>/dev/null; then
+  ROW=$(grep 'media.key.peer.shape' "$W/b-trace.txt" | tail -1)
+  if echo "$ROW" | grep -q 'media.key.peer.shape.none'; then
+    fail "0c key publish, peer side: B's row says no key on the account - $ROW"
+  else
+    pass "0c key publish, peer side: $ROW"
+  fi
+else
+  block "0c key publish, peer side: the row key.peer.shape is written by the media pipeline, which this gate does not drive yet; its read-back route needs DIAG_KEY, which the gate does not hold. 0b is the equivalent assertion for today"
+fi
+
+fi
+# FAIL FAST. A key that did not publish makes every message check below fail for a reason that has
+# nothing to do with messages, and two 90-second waits only bury that. One line says it instead, and
+# the sections that do not depend on the key have already run above.
+KEY_OK=1
+printf '%s\n' "${REPORT[@]}" | grep -qE '^FAIL (0a|0b) ' && KEY_OK=0
+if [ "$KEY_OK" = "0" ]; then
+  nt "text (1a/1b/7/6), media (2/3/4/5) and nine (9/9b) were not run: the key did not publish on both phones (the FAIL lines above name the phone and the row). They are NOT TESTABLE in this run, not failed - nothing was attempted, so nothing is written as FAIL. The D and E sections above do not depend on the key and are reported on their own."
+fi
+
+if want text && [ "$KEY_OK" = "1" ]; then
+echo "##### 1a TEXT A -> B"
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  if sendtext $A a "$STAMP-a2b"; then
+    if expect $B b "$STAMP-a2b" 90; then pass "1a text A->B arrived and rendered on B"; else fail "1a text A->B did not arrive on B"; fi
+  fi
+else block "1a text A->B: the chats were not both open"; fi
+
+echo "##### 1b TEXT B -> A"
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  if sendtext $B b "$STAMP-b2a"; then
+    if expect $A a "$STAMP-b2a" 90; then pass "1b text B->A arrived and rendered on A"; else fail "1b text B->A did not arrive on A"; fi
+  fi
+else block "1b text B->A: the chats were not both open"; fi
+
+echo "##### 7 TYPING INDICATOR on B while A types"
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  TYPED=0
+  box=$(composer a-chat-inv)
+  if [ -n "$box" ] && [ "$box" != "0 0" ]; then
+    adb -s $A shell input tap $box; sleep 1
+    sh $A input text "typing"; sleep 1
+    for i in $(seq 1 10); do
+      dump $B b-typing
+      if has b-typing "typing" || has b-typing "is typing"; then TYPED=1; break; fi
+      sleep 2
+    done
+    if [ "$TYPED" = "1" ]; then pass "7 the typing indicator rendered on B while A typed"
+    else
+      echo "B's screen while A typed:"; cat "$W/b-typing-texts.txt"
+      block "7 the typing indicator was not found on B; the marker is not known on this build (B's screen is in the artifact)"
+    fi
+    # clear A's composer so the unsent word cannot pollute later checks
+    sh $A input keyevent 67; sh $A input keyevent 67; sh $A input keyevent 67; sh $A input keyevent 67
+    sh $A input keyevent 67; sh $A input keyevent 67; sleep 2
+  else
+    block "7 no composer on A"
+  fi
+else block "7 typing indicator: the chats were not both open"; fi
+
+echo "##### 6 READ TICKS on A's own copy of the text it sent"
+if [ "$A_OPEN" = "1" ]; then
+  inventory $A a-ticks "A's chat after B received"
+  pass_marker=""
+  for m in "Read" "read" "Delivered" "delivered" "Seen" "seen"; do
+    has a-ticks "$m" && { pass_marker="$m"; break; }
+  done
+  if [ -n "$pass_marker" ]; then
+    pass "6 a tick state is readable on A ('$pass_marker' found in the dump)"
+  else
+    block "6 read ticks: the dump carries no text for the tick state, so one-tick-to-two cannot be asserted from uiautomator alone; A's chat is in the artifact for a screenshot-diff approach"
+  fi
+else block "6 read ticks: A's chat was not open"; fi
+
+fi
+
+if want media && [ "$KEY_OK" = "1" ]; then
+echo "##### 2 PHOTO, 3 VIDEO, 4 VOICE NOTE, 5 PROFILE PHOTO, 8 WALLPAPER+COLOUR"
+# 2 photo is driven above, where the attach control lives: see attach_photo and its expect on B.
+if [ "${PHOTO_SENT:-0}" = "1" ]; then :; else block "2 photo: the attach path did not get as far as a send - the reason is the FAIL above it, with the screen in the artifact"; fi
+block "3 video: same, and the emulator's camera is synthetic - a video here is emulator content, not a person's"
+block "4 voice note: same, and the emulator's microphone is synthetic - a voice note here is emulator audio, not a person's voice"
+block "5 profile photo: not driven yet - the chat menu to the profile has not been measured on this build"
+block "8 wallpaper and colour across a reopen: not driven yet - the appearance screens are reached from the chat menu and that route has not been measured on this build"
+
+fi
+
+if want nine && [ "$KEY_OK" = "1" ]; then
+echo "##### 9 SIGN OUT, SIGN IN, SAME KEY, AN OLD MESSAGE STILL OPENS"
+# the identity half is ci/stage0.sh's assertion and is not duplicated here; this half is the part he
+# would see: the conversation he already had is still there and still opens
+if [ "$A_OPEN" = "1" ] && [ -n "${STAMP:-}" ]; then
+  to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a9 || true
+  if expect $A a9 "$STAMP-a2b" 60; then pass "9 the old message is still in A's chat after reopening"
+  else fail "9 the old message did not open in A's chat after reopening"; fi
+else block "9 the old message: the chat was not open to begin with"; fi
+
+# 9b THE ROW THE OTHER PHONE ALREADY HOLDS. A body that was refused for want of the key stays in B's
+# store as ciphertext; a fix that repairs the key has to open it WITHOUT a new message being sent. That
+# is the difference between "the next message will work" and "the message he already lost is back".
+if [ "$B_OPEN" = "1" ]; then
+  to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b9 || true
+  # THE MARKER IS THE MESSAGE THIS GATE SENT, NOT THE WORD "gate": the literal "gate" matched a UI
+  # string in run 51865599694 and reported a pass while the key was still refusing.
+  if expect $B b9 "$STAMP-a2b" 60; then pass "9b the message A sent in this run is in B's chat, so B holds a row it can open"
+  else block "9b the stored-row check: no earlier gate message is in B's chat to open (a fresh install has none) - this check needs a run that follows a failed one on the same AVD"; fi
+else block "9b the stored row: B's chat was not open"; fi
+
+fi
+
+echo "##### what each side is showing now, and the phones' own logs"
+shot $A a-final; dump $A a-final
+shot $B b-final; dump $B b-final
+applog $A a; applog $B b
+
+echo "##### 10 RECOVERY CODE SAVED ON THE SERVER"
+block "10 recovery code envelope: BLOCKED - the app does not upload its verifier in any build yet, so a reset can never match; the wire-up exists on a branch and is not in this build. It becomes PASS or FAIL the moment a build carries it"
+
+echo "##### 11 RESTORE ON A SECOND DEVICE"
+block "11 restore on a fresh install: BLOCKED - it needs the envelope from 10 AND the verifier, and neither is in this build; with both, it is a fresh install, the password and the 24 words, then a message sealed before the restore has to open"
+
+echo
+echo "================ feature gate ================"
+printf '%s\n' "${REPORT[@]}"
+D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
+F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
+B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+N=$(printf '%s\n' "${REPORT[@]}" | grep -c '^NOT TESTABLE' || true)
+echo
+echo "SECTIONS: $SECTIONS"
+echo "SUMMARY: $D passed, $F failed, $B blocked, $N not testable - a partial gate is not a full one; the blocked lines above say what was not driven and why"
+echo "RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL)"
+ls "$W"
+exit "$FAIL"

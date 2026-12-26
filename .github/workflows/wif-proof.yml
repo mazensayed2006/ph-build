@@ -1,0 +1,64 @@
+name: wif-proof
+
+# Throwaway proof that GitHub Actions in this repository can authenticate to
+# Google Cloud with Workload Identity Federation (no service-account key) and
+# that the federated identity is accepted by Firebase Test Lab.
+#
+# Nothing here is a secret. The values are the whole point:
+#   project number  : 930531499557
+#   project id      : phone-health-app
+#   pool id         : github-actions
+#   provider id     : github-oidc
+#   service account : firebase-adminsdk-fbsvc@phone-health-app.iam.gserviceaccount.com
+#
+# The provider only accepts tokens whose repository claim is
+# mazensayed2006/ph-build and whose ref is refs/heads/main or a tag under
+# refs/tags/. A run started from a pull request or another branch is rejected
+# by design.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: GitHub side of the identity
+        run: |
+          echo "repo=$GITHUB_REPOSITORY"
+          echo "ref=$GITHUB_REF"
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/930531499557/locations/global/workloadIdentityPools/github-actions/providers/github-oidc'
+          service_account: 'firebase-adminsdk-fbsvc@phone-health-app.iam.gserviceaccount.com'
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Which identity is this
+        run: |
+          gcloud auth list --format='value(account)'
+          gcloud config get-value project
+          gcloud projects describe phone-health-app --format='value(projectNumber)'
+
+      - name: Small APK to test with
+        run: |
+          curl -fsSL -o /tmp/proof.apk 'https://phone-health-preview.studentmailmail28.workers.dev/dl/cfd64873136c60b0420bcf4e232af982/phone-health.apk'
+          ls -l /tmp/proof.apk
+          sha256sum /tmp/proof.apk
+
+      - name: Robo run through the federated identity
+        run: |
+          gcloud firebase test android run \
+            --type robo \
+            --app /tmp/proof.apk \
+            --device model=a14xm,version=34,locale=en,orientation=portrait \
+            --timeout 5m \
+            --project phone-health-app \
+            --results-dir "wif-proof-${GITHUB_RUN_ID}"

@@ -34,15 +34,6 @@ APK="$REPO/android/app/build/outputs/apk/release/app-release.apk"
 rm -f "$OK" "$FAIL"
 : > "$LOG"
 
-# --- a download that fails is not a test that fails -------------------------------------------
-# Maven Central drops a connection often enough that it has cost two runs tonight: the build dies
-# with "Could not download ...nativeruntime-dist-compat... / Received status code", which says
-# nothing about this tree. A run whose log shows a fetch failure is retried once, and only then is
-# it reported.
-network_flake() {
-  grep -qE 'Could not (download|GET|HEAD)|Received status code (4[0-9][0-9]|5[0-9][0-9])' "$LOG"
-}
-
 fail() {
   {
     echo "$*"
@@ -134,47 +125,33 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
 # path built with fakes - on the JVM, before an APK exists. A failure here is a crash that would
 # have reached the phone, found in two minutes instead of after a build, an install and a tap.
 # android/HARNESS.md is the why; android/harness.sh is the runner.
+# A GATE BUILD SKIPS IT, A DELIVERY BUILD NEVER DOES. Measured in run 51863991193: the harness is
+# 5.5 of the build step's 12.5 minutes, and the gate build exists only to hand the emulator an
+# artifact - the same source is harnessed on the delivery build before anything ships, and the
+# compile gate has already run on it. PH_HARNESS=off is set by build.yml for the x86_64 gate matrix
+# entry only; the arm64 entry that ships keeps it on. The skip is printed, never silent.
 echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
 # debug, not release: this module has no :app:testReleaseUnitTest task at all, and the harness tests
 # are the same sources in every variant. The APK this script then builds is still the release one.
-harness_run() {
-  bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1
-}
-if ! harness_run; then
-  if network_flake; then
-    echo "== harness: a dependency download failed, not a test - retrying once" >> "$LOG"
-    if ! harness_run; then
-      fail "the JVM harness failed after a retry: $REPO/android/app/build/harness/report.txt"
-    fi
-  else
+if [ "${PH_HARNESS:-on}" = "off" ]; then
+  echo "harness: SKIPPED for this gate build (PH_HARNESS=off) - the delivery build of this source runs it before anything ships" | tee -a "$LOG"
+else
+  if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
     fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
-  fi
-fi
-
-# What the harness excused, on a green run too. An excused case is a screen this APK ships that the
-# harness did not exercise, so it is printed here where a person reads it, not left in the report
-# file: "10 checked, 0 failed" and "10 checked, 0 failed, 64 excused" are different builds.
-REPORT="$REPO/android/app/build/harness/report.txt"
-if [ -f "$REPORT" ]; then
-  # everything the report says about coverage, minus the stack dumps: the per-section counts, the
-  # EXCUSED block with its reasons, and the STALE and SKIPPED lines, which were invisible before
-  SUMMARY="$(awk '/^STACKS$/{skip=1;next} /^harness /{skip=0} !skip' "$REPORT" || true)"
-  if [ -n "$SUMMARY" ]; then
-    printf '%s\n' "$SUMMARY" | tee -a "$LOG"
   fi
 fi
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
-gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
+# The ABI is a parameter, and the default is what ships. The emulators run x86_64; an arm64-only
+# APK there is executed through the image's ARM translation, and libsignal's JNI answers null through
+# it (that is the NPE the delivery gate hit in SignalDatabase.onCreate). A gate build sets
+# PH_ABI=x86_64 so the emulator runs real native code; a delivery build leaves it alone.
+ABI=${PH_ABI:-arm64-v8a}
+echo "abi: $ABI"
+gradle :app:assembleRelease -Pabi=$ABI --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
-if [ "$status" -ne 0 ] && network_flake; then
-  echo "== assembleRelease: a dependency download failed, not the code - retrying once" >> "$LOG"
-  gradle :app:assembleRelease -Pabi=arm64-v8a --no-daemon --console=plain \
-    -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
-  status=${PIPESTATUS[0]}
-fi
 
 if [ "$status" -ne 0 ]; then
   fail "gradle exited $status"
@@ -182,6 +159,22 @@ fi
 if [ ! -f "$APK" ]; then
   fail "gradle exited 0 but there is no APK at $APK"
 fi
+
+# THE ABI IN THE APK IS THE ABI THAT WAS ASKED FOR. -Pabi is a request, not a promise: the tree that
+# ran on 25 Dec carried a build-release.sh whose gradle line was hardcoded to arm64-v8a, so the
+# x86_64 job built an arm64-only APK, the two artifacts came out the same size to the byte, and the
+# emulator gate spent the night reporting on ARM code under translation. This asserts the artifact
+# instead of trusting the invocation.
+got_abis=$(unzip -l "$APK" 2>/dev/null | awk '/lib\//{print $4}' | cut -d/ -f2 | sort -u | tr '\n' ' ')
+got_abis=$(echo "$got_abis" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+echo "abi asked for: $ABI"
+echo "abi in the apk: ${got_abis:-<none>}"
+case " $got_abis " in
+  *" $ABI "*) : ;;
+  *) fail "the apk carries [${got_abis:-none}] but the build asked for $ABI - -Pabi did not reach gradle" ;;
+esac
+other=$(echo " $got_abis " | sed "s/ $ABI / /" | tr -s ' ' | sed 's/^ *//; s/ *$//')
+if [ -n "$other" ]; then fail "the apk carries more than one abi: [$got_abis]"; fi
 
 {
   echo "$APK"

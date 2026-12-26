@@ -1,0 +1,74 @@
+name: guide
+
+# Screenshots of a built APK, on a real Android emulator, before it is handed over.
+# The APK comes from the release the build job published; nothing is rebuilt here.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'full source sha whose release apk-<sha> should be opened'
+        required: true
+        type: string
+      activity:
+        description: 'activity to open, as pkg/.Class'
+        required: false
+        default: 'com.devicehealth.app/.NativeHealthActivity'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: fetch the apk from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          SHORT=${SHA:0:8}
+          mkdir -p /tmp/shots
+          gh release download "apk-$SHA" --repo "$GITHUB_REPOSITORY" \
+            --pattern "phone-health-$SHORT.apk" --dir /tmp/shots
+          ls -l /tmp/shots
+          sha256sum /tmp/shots/phone-health-$SHORT.apk
+
+      - name: boot the emulator, install, open, screenshot
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          TARGET_ACTIVITY: ${{ inputs.activity }}
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/guide.sh
+
+      - name: upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guide
+          path: |
+            /tmp/shots/*.png
+            /tmp/shots/*.txt
+            /tmp/shots/*.xml
+          if-no-files-found: warn
