@@ -39,8 +39,13 @@ for i in 1 2 3 4; do
   if has lp$i "gets a new key"; then tapf lp$i "MAKE A NEW KEY"; sleep 10; continue; fi
   break
 done
+# THE DOOR, NOT THE HEALTH SCREEN: signing in lands on the dashboard, and the conversation opens
+# from the five taps on the battery card (the same path the guide walks at its step 2b).
 start
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+sleep 12
 step chat 8
+if has chat "Opening the chat"; then sleep 10; step chat 8; fi
 echo "##### 1. the message that will be deleted"
 dump before
 python3 - "$W/before.xml" > $W/target.txt <<'PY'
