@@ -520,7 +520,11 @@ class SignalStoreChatStore(
     /* written before the open: whatever the open answers, the bytes are on the phone */
     store.put(message.id, null, body, com.devicehealth.app.chat.SealedBodyStore.State.PENDING, null)
 
-    return when (val answer = com.devicehealth.app.chat.BodySeal.inspect(app, body)) {
+    /* THE KEY IS NEVER FETCHED HERE. This runs inside the write, on the sync thread: a `/api/keys`
+       round trip in this spot is a network call in front of every message row, which his trace
+       measured at 12.7 s. A body whose key is not already in hand is stored as waiting and opened by
+       the retry pass, which runs on its own after the rows are written. */
+    return when (val answer = com.devicehealth.app.chat.BodySeal.inspectHeld(app, body)) {
       is com.devicehealth.app.chat.BodySeal.Open.Opened -> {
         store.markOpened(message.id)
         answer.text

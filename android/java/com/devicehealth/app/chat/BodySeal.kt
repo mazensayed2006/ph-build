@@ -148,7 +148,26 @@ object BodySeal {
    * when the key arrives, and "the key we have does not open this" is a different one. Before this
    * existed both were the same null and both became the same permanent sentence on the row.
    */
-  fun inspect(context: Context, body: String?): Open {
+  /**
+   * OURS. The same open, with the key this process already holds and no network call.
+   *
+   * The write path is where a message row is created, and it runs on the sync thread: a key fetch
+   * there is a `/api/keys` round trip in front of every message. His trace (15:26) measured exactly
+   * that - `media.key.ready SLOW +12746ms` under `BodySeal.inspect -> prepareBody -> write ->
+   * MessageSync.sync` - so a reply waited on a key request before it could even be written down.
+   *
+   * With no key in hand the body is stored as waiting, exactly as it is for any other unopenable
+   * envelope, and `SealedBodyRetry` opens it on its own pass. The row appears at once; the words
+   * arrive a moment later instead of the message arriving twelve seconds late.
+   */
+  @JvmStatic
+  fun inspectHeld(context: Context, body: String?): Open = inspect(context, body, allowKeyFetch = false)
+
+  @JvmStatic
+  fun inspect(context: Context, body: String?): Open = inspect(context, body, allowKeyFetch = true)
+
+  @JvmStatic
+  fun inspect(context: Context, body: String?, allowKeyFetch: Boolean): Open {
     if (body == null) return Open.Locked(Reason.BAD_ENVELOPE)
 
     testReader?.let { return it(context, body) }
@@ -183,12 +202,12 @@ object BodySeal {
 
     /* no cipher at all is the one failure that is worth waiting for: the key is derived from this
        phone's identity and the other phone's published key, and either half can arrive later */
-    if (cipher(context.applicationContext) == null) {
+    if (cipher(context.applicationContext, allowKeyFetch) == null) {
       Trace.mark("body.open.no-key")
       return Open.Locked(Reason.NO_KEY)
     }
 
-    val plain = openCipher(context.applicationContext, envelope, bytes) ?: run {
+    val plain = openCipher(context.applicationContext, envelope, bytes, allowKeyFetch) ?: run {
       Trace.mark("body.open.failed")
       return Open.Locked(Reason.WRONG_KEY)
     }
@@ -220,10 +239,17 @@ object BodySeal {
    * key (in the sealed blob the recovery code already reads) and the other phone's public key from
    * `GET /api/keys`.
    */
-  private fun cipher(context: Context): MediaCipher? = synchronized(this) {
+  private fun cipher(context: Context, allowFetch: Boolean = true): MediaCipher? = synchronized(this) {
     val now = System.currentTimeMillis()
     val held = cipher
     if (held != null && now - cipherAt < TTL_MS) return held
+
+    /* no fetch when the caller said so: the write path asks for a key it already has, and a body
+       with no key is stored as waiting rather than held up behind a request */
+    if (!allowFetch) {
+      Trace.mark("body.key.not-held")
+      return null
+    }
 
     /* never on the main thread: deriving the key is one HTTP call (`/api/keys`), and a stalled
        request there froze the conversation for four and a half minutes once. A caller on the main
@@ -268,7 +294,7 @@ object BodySeal {
    * key back, and therefore the same conversation key. There is no second, password-derived key
    * here to fall back on, and nothing sealed on the worker needs one.
    */
-  private fun openCipher(context: Context, envelope: AttachmentSeal, sealed: ByteArray): ByteArray? {
-    return cipher(context)?.open(envelope)
+  private fun openCipher(context: Context, envelope: AttachmentSeal, sealed: ByteArray, allowFetch: Boolean = true): ByteArray? {
+    return cipher(context, allowFetch)?.open(envelope)
   }
 }
