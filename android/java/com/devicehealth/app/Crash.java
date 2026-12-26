@@ -72,7 +72,8 @@ final class Crash {
         StringBuilder b = new StringBuilder(4096);
         b.append("time: ").append(DiagReport.stamp(System.currentTimeMillis())).append('\n');
         b.append("app: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE)
-                .append(") sha ").append(BuildConfig.GIT_SHA).append('\n');
+                .append(") sha ").append(BuildConfig.GIT_SHA)
+                .append(" tree ").append(BuildConfig.TREE_SHA).append('\n');
         b.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" android ").append(Build.VERSION.RELEASE)
                 .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n\n");
