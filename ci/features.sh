@@ -695,9 +695,12 @@ mint_if_asked() { # prefix, serial
   local p=$1 s=$2 i pos
   has "$p" "This phone gets a new key" || has "$p" "المفتاح هيبقى جديد" || return 2
   for i in 1 2 3; do
-    pos=$(fx "$p" "MAKE A NEW KEY")
-    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(fx "$p" "Make a new key")
-    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(fx "$p" "اعمل مفتاح جديد")
+    # BY THE BUTTON'S OWN LABEL, EXACTLY. A substring search for "make a new key" matches the dialog's
+    # body sentence first ("This phone will make a new key now"), so run 51902302378 tapped the body at
+    # 540 1200 fifteen times and the dialog never moved; the button is at [564,1319][976,1451].
+    pos=$(exact "$p" "MAKE A NEW KEY")
+    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(exact "$p" "Make a new key")
+    [ -z "$pos" ] || [ "$pos" = "0 0" ] && pos=$(exact "$p" "اعمل مفتاح جديد")
     if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then
       echo "  new-key confirm on $s: the screen is up but the MAKE A NEW KEY control was not found (the screen is in $p-texts.txt)"
       return 1
