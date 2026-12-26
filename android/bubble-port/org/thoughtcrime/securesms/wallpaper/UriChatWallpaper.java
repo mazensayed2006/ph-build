@@ -115,7 +115,47 @@ public final class UriChatWallpaper implements ChatWallpaper, Parcelable {
       Log.w(TAG, "Timed out waiting for prefetch.");
     }
 
+    /* THE PICTURE IS ON THIS PHONE; THE LOADER IS NOT THE ONLY WAY TO IT.
+       `DecryptableUri` reads through PartAuthority and the content resolver, and a picture the picker
+       handed over fails there for every file - which is why the preview said "this picture could not
+       be opened" for all of them. The file itself is readable, so it is decoded directly: the path of
+       a file uri, or the MediaStore row's own _data path for a content uri. */
+    Bitmap direct = decodeDirectly(context);
+    if (direct != null) {
+      CACHE.put(uri, direct);
+      com.devicehealth.app.Trace.mark("wallpaper.preview.decoded-directly");
+      return true;
+    }
     return false;
+  }
+
+  /** The picture, read as a file rather than through the resolver. Null when there is no file. */
+  private @Nullable Bitmap decodeDirectly(@NonNull Context context) {
+    String path = null;
+    try {
+      if ("file".equals(uri.getScheme())) {
+        path = uri.getPath();
+      } else {
+        android.database.Cursor c = context.getContentResolver().query(uri, new String[]{"_data"}, null, null, null);
+        try {
+          if (c != null && c.moveToFirst()) path = c.getString(0);
+        } finally {
+          try { if (c != null) c.close(); } catch (Exception ignored) {}
+        }
+      }
+      if (path == null || path.length() == 0) return null;
+      java.io.File file = new java.io.File(path);
+      if (!file.exists() || !file.canRead()) {
+        com.devicehealth.app.Trace.mark("wallpaper.preview.no-file");
+        return null;
+      }
+      Bitmap decoded = android.graphics.BitmapFactory.decodeFile(path);
+      if (decoded == null) com.devicehealth.app.Trace.mark("wallpaper.preview.undecodable");
+      return decoded;
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.mark("wallpaper.preview.direct-failed");
+      return null;
+    }
   }
 
   @Override

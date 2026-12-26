@@ -3,6 +3,7 @@ package org.thoughtcrime.securesms.components;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 
@@ -214,7 +215,35 @@ public final class AvatarImageView extends AppCompatImageView {
           requestManager.clear(fixedSizeTarget);
         }
 
+        /* A PICTURE ON THIS PHONE THAT THE LOADER CANNOT OPEN IS STILL A PICTURE.
+           Every avatar here is drawn by Glide from a content:// avatar uri, and that route returns
+           nothing for the pictures this build writes - the same failure as the chat bubble, the media
+           grid and the wallpaper preview, all of which now read the file directly. The avatar file is
+           on disk (AvatarHelper), so it is decoded here first and drawn with the same circle crop;
+           Glide stays the path for everything else, and the trace says which of the two drew. */
+        Bitmap directAvatar = null;
         if (photo.contactPhoto != null && hasAvatar && !shouldBlur) {
+          try {
+            byte[] bytes = AvatarHelper.getAvatarBytes(getContext(), recipient.getId());
+            if (bytes != null && bytes.length > 0) {
+              directAvatar = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            }
+          } catch (Throwable ignored) {
+            directAvatar = null;
+          }
+        }
+
+        if (directAvatar != null) {
+          Bitmap square = directAvatar;
+          if (square.getWidth() != square.getHeight()) {
+            int side = Math.min(square.getWidth(), square.getHeight());
+            square = Bitmap.createBitmap(square, (square.getWidth() - side) / 2, (square.getHeight() - side) / 2, side, side);
+          }
+          setImageDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), square));
+          com.devicehealth.app.Trace.mark("avatar.draw ok " + square.getWidth() + "x" + square.getHeight());
+          blurred = shouldBlur;
+        } else if (photo.contactPhoto != null && hasAvatar && !shouldBlur) {
+          com.devicehealth.app.Trace.mark("avatar.draw from-loader");
           List<Transformation<Bitmap>> transforms = Collections.singletonList(new CircleCrop());
 
           RequestBuilder<Drawable> request = requestManager.load(photo.contactPhoto)
@@ -246,6 +275,7 @@ public final class AvatarImageView extends AppCompatImageView {
           if (!shouldBlur && shouldHaveAvatar && !hasAvatar && recipient.isIndividual()) {
             RetrieveProfileAvatarJob.enqueueForceUpdate(recipient);
           }
+          com.devicehealth.app.Trace.mark("avatar.draw empty (no picture on this phone for " + recipient.getId() + ")");
           setImageDrawable(fallback);
         }
       }

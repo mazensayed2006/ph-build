@@ -124,15 +124,21 @@ class ChatWallpaperPreviewActivity : Activity() {
       runOnUiThread {
         if (isFinishing || isDestroyed) return@runOnUiThread
 
+        val set = findViewById<Button>(R.id.preview_set_wallpaper)
         if (decoded) {
           /* the picture is in memory now, so this sets it in this frame - and it fills the view */
           selected.loadInto(preview)
+          set.isEnabled = true
           Trace.mark("wallpaper.preview.drawn")
         } else {
-          /* there is nothing to dim, and a field that says why instead of one that says nothing */
+          /* there is nothing to dim, and a field that says why instead of one that says nothing.
+             AND THE BUTTON SAYS THE SAME THING: a screen that reports the picture unopenable and
+             still offers to set it is asking him to do something that cannot work. */
           preview.setImageDrawable(null)
           dimmer.visibility = View.GONE
           unavailable.visibility = View.VISIBLE
+          set.isEnabled = false
+          set.alpha = 0.4f
           Trace.mark("wallpaper.preview.nothing-to-draw")
         }
       }

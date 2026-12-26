@@ -55,6 +55,44 @@ object MediaOutbox {
    * The row for [uri], before the upload starts. Null when the store refused it, which must not stop
    * the send: the message would then appear from the sync instead, one pass later.
    */
+  /**
+   * The picture's or the clip's size, read from the file itself: no authority, no content provider,
+   * no key.
+   *
+   * A video is a different route from an image - the metadata extractor, not a bitmap header - and
+   * asking the image route about a video answers nothing, which is how a clip ended up as a 0 x 0
+   * row and therefore as an invisible rectangle in the bubble and in the grid.
+   */
+  private fun fileDimensions(file: android.net.Uri, mime: String): Pair<Int, Int> {
+    val path = file.path ?: return Pair(0, 0)
+    return try {
+      if (mime.startsWith("video/")) {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+          retriever.setDataSource(path)
+          val w = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+          val h = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+          if (w > 0 && h > 0) {
+            MediaDiag.step("outbox", "info", "video dimensions " + w + "x" + h + " from the file's own metadata")
+          } else {
+            MediaDiag.step("outbox", "info", "video dimensions unreadable from the file - the bubble and the grid fall back to a box")
+          }
+          Pair(w, h)
+        } finally {
+          retriever.release()
+        }
+      } else {
+        val options = android.graphics.BitmapFactory.Options()
+        options.inJustDecodeBounds = true
+        android.graphics.BitmapFactory.decodeFile(path, options)
+        if (options.outWidth > 0 && options.outHeight > 0) Pair(options.outWidth, options.outHeight) else Pair(0, 0)
+      }
+    } catch (t: Throwable) {
+      MediaDiag.step("outbox", "failed", "dimensions: " + t.javaClass.simpleName + (t.message?.let { ": " + it } ?: ""))
+      Pair(0, 0)
+    }
+  }
+
   fun insert(
     context: Context,
     threadId: Long,
@@ -73,10 +111,23 @@ object MediaOutbox {
         return null
       }
       val local = copyToCache(app, uri, name)
+      /* THE PICTURE'S OWN SIZE, OR THE BUBBLE CANNOT DRAW IT. This asked MediaUtil, which reads the
+         picture through PartAuthority - Signal's content-uri authority. Our file is a file:// in the
+         app's cache, so that route answers nothing and the row went in as 0 x 0. A 0 x 0 attachment
+         is what collapsed the caption to one letter per line and left a media bubble with nothing in
+         it. The file itself is right here, so it is decoded directly when the first route is empty. */
       val dimensions: Pair<Int, Int> = try {
-        MediaUtil.getDimensions(app, mime, local) ?: Pair(0, 0)
+        val asked = MediaUtil.getDimensions(app, mime, local)
+        if (asked != null && asked.first > 0 && asked.second > 0) {
+          asked
+        } else {
+          val direct = fileDimensions(local, mime)
+          MediaDiag.step("outbox", "info", "dimensions " + direct.first + "x" + direct.second
+              + (if (asked == null || asked.first <= 0) " (MediaUtil answered " + (asked?.first ?: -1) + "x" + (asked?.second ?: -1) + ")" else ""))
+          direct
+        }
       } catch (t: Throwable) {
-        Pair(0, 0)
+        fileDimensions(local, mime)
       }
       val attachment = UriAttachment(
         dataUri = local,

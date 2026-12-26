@@ -228,6 +228,20 @@ public class ThumbnailView extends FrameLayout {
       Log.w(TAG, String.format(Locale.ENGLISH, "Width or height has been specified, but not both. Dimens: %d x %d", dimens[WIDTH], dimens[HEIGHT]));
     }
 
+    /* A PICTURE WITH NO KNOWN SIZE IS NOT A ZERO-WIDE PICTURE. When the attachment row carries no
+       width or height, this used to measure 0 x 0 - and the caption took its width from the
+       thumbnail, so the bubble collapsed to one character per line (his screenshot), and a picture
+       with no caption drew nothing at all. When bounds are known, the unknown picture gets the
+       widest box those bounds allow, at four by three. */
+    if (dimensFilledCount == 0 && boundsFilledCount == bounds.length) {
+      int fallbackWidth  = bounds[MAX_WIDTH];
+      int fallbackHeight = Math.min(bounds[MAX_HEIGHT], Math.max(bounds[MIN_HEIGHT], (fallbackWidth * 3) / 4));
+      targetDimens[WIDTH]  = fallbackWidth;
+      targetDimens[HEIGHT] = fallbackHeight;
+      com.devicehealth.app.Trace.mark("media.thumb.size-unknown " + fallbackWidth + "x" + fallbackHeight);
+      return;
+    }
+
     if (dimensAreInvalid || dimensFilledCount == 0 || boundsFilledCount == 0) {
       targetDimens[WIDTH]  = 0;
       targetDimens[HEIGHT] = 0;
@@ -382,6 +396,11 @@ public class ThumbnailView extends FrameLayout {
 
     image.setImageDrawable(drawable);
     blurHash.setImageDrawable(null);
+
+    /* THE ONE PLACE A PICTURE IS ACTUALLY HANDED TO A VIEW. Every "render ok" line in this app was
+       a log about a row, not about a screen; this mark fires only when a real drawable reaches the
+       ImageView, so a bubble that draws nothing cannot look like a success in the trace. */
+    com.devicehealth.app.Trace.mark(drawable == null ? "media.bubble.empty" : "media.bubble.drawn");
   }
 
   @UiThread

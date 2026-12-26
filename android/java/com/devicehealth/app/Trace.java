@@ -38,7 +38,11 @@ public final class Trace {
        ring it reads them from has to hold them - at 40 the crash file would have cut the ten lines
        that led up to the crash. The file on disk is still written from this ring, so the only
        change is that trace.txt keeps 20 more lines. */
-    private static final int    KEEP     = 60;
+    /* OURS, 2026-12-26: 400, not 60. The sync loop marks `media.sync` every six seconds, so a ring of
+       60 holds nine minutes of nothing and the marks that matter are pushed out before anyone reads
+       them: tonight's gate trace had no `media.pick.*` line at all for a pick that had just failed.
+       400 lines is roughly twenty kilobytes and covers a whole test run. */
+    private static final int    KEEP     = 400;
     private static final long   SLOW_MAIN  = 1500;
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;

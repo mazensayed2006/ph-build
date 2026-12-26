@@ -26,6 +26,14 @@ object AvatarDiag {
   @JvmStatic
   fun mark(context: Context, step: String, detail: String) {
     val app = context.applicationContext
+    /* THE PHONE'S OWN RING TOO. Every row went to the worker, which means the one place that could
+       not show it was the log button on the phone that has the problem - the profile picture that
+       never arrives left no line at all. The ring line carries the step and the worker's answer. */
+    try {
+      com.devicehealth.app.Trace.mark("avatar." + step + (if (detail.isEmpty()) "" else " " + detail.take(80)))
+    } catch (t: Throwable) {
+      /* the ring is a convenience, not the record */
+    }
     Thread({
       try {
         // main-thread-ok: this is the thread started just above, never the UI
