@@ -1,0 +1,88 @@
+name: admin accounts
+
+# ONE SHOT, RUN BY HAND, AND ONLY WITH THE KEY IN A SECRET. Two read/cleanup calls the worker already
+# has, nothing else:
+#   GET  /api/admin/accounts              -> ids, usernames, created_at, and which name is the owner
+#   POST /api/admin/cleanup-test-accounts -> deletes ONLY the fixed list of test accounts written into
+#                                            the worker (src/api.js:2130-2320); it refuses outright if
+#                                            any of them is the owner, is paired, or is in use outside
+#                                            the list (409 cleanup_blocked), and then deletes nothing.
+#
+# The key is never printed. It is read from the ADMIN_KEY secret into the environment and passed in a
+# header; every output below is ids, names and counts.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'list (read only) or cleanup (delete the fixed test list)'
+        required: true
+        default: 'list'
+        type: choice
+        options:
+          - list
+          - cleanup
+
+permissions:
+  contents: read
+
+jobs:
+  admin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: check the key is there
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_KEY:-}" ]; then
+            echo "ADMIN_KEY is not set on this repo, so nothing was called. Add the secret and run this again."
+            exit 1
+          fi
+          echo "the key is present in the environment (not printed)"
+
+      - name: the account list
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -uo pipefail
+          URL="https://phone-health-bridge.studentmailmail28.workers.dev/api/admin/accounts"
+          CODE=$(curl -sS -o /tmp/accounts.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$URL")
+          echo "GET /api/admin/accounts -> HTTP $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "the key was refused or the route failed. Nothing was deleted."
+            if [ "$CODE" = "401" ]; then
+              echo "401: this ADMIN_KEY is not the one the worker holds (ADMIN_KEY_NEXT is the rotated-but-inactive key)."
+            fi
+            head -c 400 /tmp/accounts.json; echo
+            exit 1
+          fi
+          echo "the owner on this deployment: $(jq -r '.owner // "—"' /tmp/accounts.json)"
+          echo "every account, by id:"
+          jq -r '.users[] | "  id \(.id)  \(.username)  \(.created_at // "")  \(.display_name // "")"' /tmp/accounts.json
+
+      - name: cleanup the fixed test list
+        if: ${{ inputs.mode == 'cleanup' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          URL="https://phone-health-bridge.studentmailmail28.workers.dev/api/admin/cleanup-test-accounts"
+          CODE=$(curl -sS -o /tmp/cleanup.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' -d '{}' "$URL")
+          echo "POST /api/admin/cleanup-test-accounts -> HTTP $CODE"
+          if [ "$CODE" = "409" ]; then
+            echo "the worker refused the whole run and deleted nothing. Blocked rows, by id:"
+            jq -r '.blocked[]? | "  \(.kind) id \(.id) - \(.reason)"' /tmp/cleanup.json
+            exit 1
+          fi
+          if [ "$CODE" != "200" ]; then
+            head -c 400 /tmp/cleanup.json; echo
+            exit 1
+          fi
+          echo "counts, nothing else:"
+          jq -r '.deleted | to_entries[] | "  \(.key): \(.value)"' /tmp/cleanup.json
+          echo "the accounts that went:"
+          jq -r '.accounts[]? | "  \(.kind) id \(.id)  \(.username // .e164 // "")"' /tmp/cleanup.json
+          echo "skipped:"
+          jq -r '.skipped // [] | .[]? | "  \(.)"' /tmp/cleanup.json
