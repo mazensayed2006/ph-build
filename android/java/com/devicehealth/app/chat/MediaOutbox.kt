@@ -11,6 +11,7 @@ import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.database.SignalDatabase
 import org.thoughtcrime.securesms.mms.OutgoingMessage
 import org.thoughtcrime.securesms.recipients.Recipient
@@ -270,13 +271,22 @@ object MediaOutbox {
       val db = SignalDatabase.readableDatabase
       val cutoff = System.currentTimeMillis() - STALE_AFTER_MS
       val stale = ArrayList<Long>()
+      /* The type column is a bitfield, not a set of flags to OR: the base type lives in the low five
+         bits (BASE_TYPE_MASK) and everything above it is attributes. `type & 21 != 0` would have
+         matched any row with bit 0, 2 or 4 set - other people's delivered messages included - and
+         marked them failed. Mask first, then ask for the two states a live send can be stuck in. */
       db.rawQuery(
         "SELECT m.${MessageTable.ID} FROM ${MessageTable.TABLE_NAME} m " +
-          "WHERE m.${MessageTable.TYPE} & ? != 0 " +          /* outgoing */
+          "WHERE (m.${MessageTable.TYPE} & ?) IN (?, ?) " +
           "AND m.${MessageTable.DATE_SENT} < ? " +
           "AND EXISTS (SELECT 1 FROM ${AttachmentTable.TABLE_NAME} a " +
           "WHERE a.${AttachmentTable.MESSAGE_ID} = m.${MessageTable.ID})",
-        arrayOf(MessageTypes.BASE_OUTBOX_TYPE.toString(), cutoff.toString())
+        arrayOf(
+          MessageTypes.BASE_TYPE_MASK.toString(),
+          MessageTypes.BASE_OUTBOX_TYPE.toString(),
+          MessageTypes.BASE_SENDING_TYPE.toString(),
+          cutoff.toString()
+        )
       ).use { c ->
         while (c.moveToNext()) stale.add(c.getLong(0))
       }

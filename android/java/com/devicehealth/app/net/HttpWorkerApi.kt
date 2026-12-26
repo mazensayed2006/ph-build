@@ -496,6 +496,8 @@ class HttpWorkerApi(
           )
         }
       } catch (e: IOException) {
+        /* the retry is a second round trip and belongs in the count, not hidden inside one number */
+        Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?') + " attempt=" + (attempt + 1))
         if (!retry || attempt >= 1) throw WorkerException.Network(e)
         attempt++
       }
@@ -557,6 +559,7 @@ class HttpWorkerApi(
     if (answer.code == 401 && auth) {
       /* a live token means the call raced a token roll: the page retries once for the same reason */
       if (sessionAlive()) {
+        Trace.mark("http.probe401 " + pathAndQuery.substringBefore('?'))
         answer = raw(method, absoluteUrl, json = json, auth = auth)
       }
       if (answer.code == 401) {
@@ -705,6 +708,9 @@ class HttpWorkerApi(
       .writeTimeout(90, TimeUnit.SECONDS)
       .callTimeout(180, TimeUnit.SECONDS)
       .retryOnConnectionFailure(false)
+      /* OURS: every call says where its time went - dns, tcp, tls, the server's own wait, the body.
+         One line per attempt, because "the send took eight seconds" is three different bugs. */
+      .eventListenerFactory(HttpTiming.FACTORY)
       .build()
 
     /**

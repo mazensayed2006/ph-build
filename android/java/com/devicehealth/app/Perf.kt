@@ -22,11 +22,13 @@ object Perf {
 
   private val starts = HashMap<String, Long>()
 
+  @JvmStatic
   fun begin(label: String) {
     synchronized(starts) { starts[label] = SystemClock.elapsedRealtime() }
   }
 
   /** Ends the step [label] began, in milliseconds. Nothing is written when it was never begun. */
+  @JvmStatic
   fun end(label: String, always: Boolean = true) {
     val t0 = synchronized(starts) { starts.remove(label) } ?: return
     note(label, SystemClock.elapsedRealtime() - t0, always)
@@ -41,11 +43,44 @@ object Perf {
     }
   }
 
+  @JvmStatic
   fun note(label: String, ms: Long, always: Boolean = false) {
     if (!always && ms < SLOW_MS) return
     try {
       val main = Looper.myLooper() === Looper.getMainLooper()
       Trace.mark("perf." + label + "=" + ms + "ms" + if (main) " MAIN" else "")
+    } catch (t: Throwable) {
+      /* a measurement never breaks the thing it measures */
+    }
+  }
+
+  /**
+   * OURS: one screen, from the moment it is created to the moment it first draws.
+   *
+   * He reports navigation as a delay, and the trace could only name the chat: `chat.open` ends in
+   * onResume, which runs before anything is on the glass, so the number it printed was the work done
+   * and not the wait he feels. A screen's cost is its first frame, so this ends there - on the decor
+   * view's first pre-draw, once - and every screen uses the same pair of points, which is what makes
+   * the five numbers comparable at all.
+   *
+   * Called first thing in onCreate. A screen that never draws (an early finish) writes nothing,
+   * which is honest: it was not a screen he waited for.
+   */
+  @JvmStatic
+  fun screen(activity: android.app.Activity, label: String) {
+    begin(label)
+    try {
+      val decor = activity.window.decorView
+      decor.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+        override fun onPreDraw(): Boolean {
+          try {
+            decor.viewTreeObserver.removeOnPreDrawListener(this)
+          } catch (t: Throwable) {
+          }
+          end(label)
+          return true
+        }
+      })
     } catch (t: Throwable) {
       /* a measurement never breaks the thing it measures */
     }

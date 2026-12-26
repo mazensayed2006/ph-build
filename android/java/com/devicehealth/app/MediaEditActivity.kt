@@ -40,9 +40,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.SolidColor
 import org.signal.core.models.media.Media
+import org.signal.core.ui.compose.LocalChatColorProvider
+import org.signal.core.ui.compose.LocalDisplayNameProvider
 import org.signal.core.ui.compose.theme.SignalTheme
 import org.signal.imageeditor.core.RendererContext
 import org.signal.imageeditor.core.model.EditorModel
@@ -71,6 +75,20 @@ class MediaEditActivity : ComponentActivity() {
     /* Their maxAttachmentCount, which their flow hands the picker as maxSelection. */
     private const val MAX_SELECTION = 10
   }
+
+  /* OURS: which conversation this editor is for.
+
+     Their screen tints the send button with the chat's colour and puts the recipient's name on the
+     first line of the pill above the picture - both read from `state.recipientId`. This host built
+     the state without one, so the button fell back to their unbound placeholder colour
+     (0xFF315FF4, ultramarine) and the pill lost its first line. One cause, two of the four things he
+     reported about this screen. */
+  private fun recipientNow(): org.thoughtcrime.securesms.recipients.Recipient? =
+    try {
+      com.devicehealth.app.chat.ChatPeer.recipientId()?.let { org.thoughtcrime.securesms.recipients.Recipient.resolved(it) }
+    } catch (t: Throwable) {
+      null
+    }
 
   private lateinit var model: EditorModel
   private lateinit var media: Media
@@ -124,7 +142,17 @@ class MediaEditActivity : ComponentActivity() {
     controllers = ImageController.Container()
     models[sourceUri] = model
 
+    val recipient = recipientNow()
+    val chatColor = try {
+      val argb = recipient?.chatColors?.asSingleColor() ?: 0
+      if (argb != 0) ComposeColor(argb) else ComposeColor(getColor(R.color.native_accent))
+    } catch (t: Throwable) {
+      ComposeColor(getColor(R.color.native_accent))
+    }
+    val recipientName = try { recipient?.getDisplayName(this).orEmpty() } catch (t: Throwable) { "" }
+
     state = MediaEditState(
+      recipientId = recipient?.id ?: org.signal.core.models.recipients.RecipientId.UNKNOWN,
       selectedMedia = listOf(media),
       focusedMedia = media,
       editorStateMap = mapOf(sourceUri to EditorState.Image(model)),
@@ -134,6 +162,7 @@ class MediaEditActivity : ComponentActivity() {
 
     setContent {
       val current = state ?: return@setContent
+      val captionFocus = remember { FocusRequester() }
 
       /* Their app wraps every screen in their theme; so does the host, so their colours resolve. */
       /* OURS: their dark scheme, explicitly. This screen is a dark editor, and their theme's default
@@ -146,12 +175,19 @@ class MediaEditActivity : ComponentActivity() {
          out with the picture. Everything around the field - the pill, its emoji button, the shape and
          the colours - stays theirs. */
       CompositionLocalProvider(
+        /* OURS: their screen asks the app for these two; nothing bound them, so the button took the
+           preview colour and the name line had nothing to draw. */
+        LocalChatColorProvider provides { _: Long -> remember { mutableStateOf(chatColor) } },
+        LocalDisplayNameProvider provides { _: Long -> remember { mutableStateOf(recipientName) } },
         LocalAddAMessageRowTextField provides { placeholder, modifier ->
           val typed = state?.message?.toString().orEmpty()
           BasicTextField(
             value = typed,
             onValueChange = { typedNow -> state = (state ?: current).copy(message = typedNow) },
-            modifier = modifier,
+            /* OURS: the smiley in their row asks the host to open the keyboard on the caption, and
+               that is the whole of what their emoji button does in this port - the field's own emoji
+               key is the picker. Without a focus requester the request went nowhere. */
+            modifier = modifier.focusRequester(captionFocus),
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -181,6 +217,11 @@ class MediaEditActivity : ComponentActivity() {
               MediaEditScreenEvents.NavigateBack -> {
                 setResult(RESULT_CANCELED)
                 finish()
+              }
+
+              is MediaEditScreenEvents.AddMessageClick -> {
+                /* their smiley (and the row itself) asks for the caption field: give it the caret */
+                try { captionFocus.requestFocus() } catch (t: Throwable) { }
               }
 
               MediaEditScreenEvents.NextClick -> renderAndReturn(saveToGallery = false)

@@ -533,6 +533,10 @@ public final class MediaCipher implements AttachmentCipher {
      * this file" and the body path's "locked".
      */
     private byte[] openWrapped(byte[] tryKey, byte[] bytes) {
+        /* OURS: the second half of "a picture took ages" - the bytes are here, and this is what it
+           costs to open them. Its own number, because a slow open is ours and a slow download is the
+           link, and the two were being reported as one. */
+        long openStartedAt = android.os.SystemClock.elapsedRealtime();
         try {
             if (bytes.length <= AttachmentSeal.WRAPPED_HEADER + TAG_BYTES) {
                 Trace.mark("media.open.short");
@@ -560,6 +564,7 @@ public final class MediaCipher implements AttachmentCipher {
             byte[] plain = c.doFinal(java.util.Arrays.copyOfRange(bytes, AttachmentSeal.WRAPPED_HEADER, bytes.length));
 
             Trace.mark("media.open");
+            Perf.note("recv.open", android.os.SystemClock.elapsedRealtime() - openStartedAt, true);
             MediaDiag.step("open", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, plain.length);
             return plain;
         } catch (Throwable t) {

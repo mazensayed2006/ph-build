@@ -62,6 +62,7 @@ public class NativePeerProfileActivity extends Activity {
     private TextView disappearingValue;
 
     @Override protected void onCreate(Bundle b) {
+        com.devicehealth.app.Perf.screen(this, "nav.account");
         super.onCreate(b);
         Recents.on(this);
         readPalette();

@@ -95,6 +95,8 @@ public final class MediaOverviewActivity extends androidx.appcompat.app.AppCompa
      a plain activity with the same body. */
   @Override
   protected void onCreate(Bundle bundle) {
+    /* OURS: the wait he feels is tap to first frame, measured the same way on every screen. */
+    com.devicehealth.app.Perf.screen(this, "nav.allmedia");
     com.devicehealth.app.Trace.mark("media.overview");
     dynamicTheme.onCreate(this);
     super.onCreate(bundle);

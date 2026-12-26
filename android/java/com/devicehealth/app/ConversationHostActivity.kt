@@ -213,6 +213,7 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   override fun onCreate(savedInstanceState: Bundle?) {
     Perf.begin("chat.open")
+    Perf.screen(this, "nav.chat")
     com.devicehealth.app.Trace.mark("chat.screen")
     alive = true
 

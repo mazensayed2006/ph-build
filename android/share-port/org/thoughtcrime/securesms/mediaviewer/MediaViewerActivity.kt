@@ -107,6 +107,7 @@ class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNot
      screen instead. This app has a PIN, not a passphrase, and its chat screen does not sit on that
      base class either. So the viewer is a plain activity: same screen, same arguments, no gate. */
   override fun onCreate(savedInstanceState: Bundle?) {
+    com.devicehealth.app.Perf.screen(this, "nav.viewer")
     com.devicehealth.app.Trace.mark("media.viewer")
 
     /* no arguments, no screen: finish before the view model or the window touches `args` */

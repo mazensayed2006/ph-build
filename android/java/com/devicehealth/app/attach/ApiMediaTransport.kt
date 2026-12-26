@@ -79,6 +79,9 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         isCancelled: () -> Boolean
     ): AttachmentSeal {
         Trace.mark("media.download")
+        /* OURS: the receive side's own number - how long the bytes took to arrive. The bubble cannot
+           show a picture before they are here, so this is the first half of "a picture took ages". */
+        val downloadStartedAt = android.os.SystemClock.elapsedRealtime()
         if (isCancelled()) throw AttachmentException(AttachmentException.Reason.CANCELLED)
 
         // main-thread-ok: WorkerMedia calls download() inside its own io.execute block
@@ -91,6 +94,7 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
         }
 
         onProgress(media.data.size.toLong(), media.data.size.toLong())
+        com.devicehealth.app.Perf.note("recv.download", android.os.SystemClock.elapsedRealtime() - downloadStartedAt, true)
         Trace.mark("media.download.done")
         MediaDiag.step("download", "ok", "", media.data.size.toLong(), mime ?: "")
 
