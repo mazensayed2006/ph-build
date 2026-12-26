@@ -61,11 +61,30 @@ fi
 
 for i in 1 2 3 4; do
   dump lp$i
+  # A FRESH INSTALL HAS NO IDENTITY, and the account's key lives on the other phone: the sign-in
+  # offers to make a new one, which would open nothing already sealed. NOT NOW keeps the sign-in
+  # going without minting. Without this branch the walk stopped here and never reached a PIN or the
+  # account screen.
+  if has lp$i "gets a new key"; then
+    tapf lp$i "NOT NOW"; sleep 8; continue
+  fi
   if has lp$i "Choose a PIN"; then step g05 0; need g05 "Choose a PIN"; pin; continue; fi
   if has lp$i "PIN again"; then step g06 0; need g06 "PIN again"; pin; continue; fi
   if has lp$i "Enter your PIN"; then step g05 0; pin; continue; fi
   echo "no pin screen at lp$i"; break
 done
+
+echo "##### 2b. the door again, for the PIN pad itself"
+# The PIN screen belongs to the door, and the door opens from the five taps on the health card. After
+# the sign-in above the app is on the health screen, so the door is walked once more and its screen
+# captured whether it asks to set a PIN or to enter one.
+start
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+sleep 6; dump door
+if has door "Choose a PIN"; then step g05 1; need g05 "Choose a PIN"; pin; sleep 6; fi
+if has door "PIN again"; then step g06 1; need g06 "PIN again"; pin; sleep 6; fi
+if has door "Enter your PIN"; then step g05 1; need g05 "Enter your PIN"; fi
+if has door "Device lock"; then step g05 1; need g05 "Device lock"; fi
 
 echo "##### 3. after the lock"
 step g07 6
