@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Proof for "delete for me": a message deleted on this phone must still be gone after the worker's
+# own sync passes have run. Capture only: every step screenshots and dumps, and the text that was
+# deleted is compared against the screen afterwards.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=/tmp/shots; mkdir -p $W
+cp "$HERE/where.py" $W/where.py 2>/dev/null || true
+APK=$(ls $W/*.apk | head -1); echo "apk: $APK"; sha256sum "$APK"
+adb wait-for-device
+for i in $(seq 1 40); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'); echo "boot=$b ($i)"; [ "$b" = "1" ] && break; sleep 5; done
+sleep 12
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device; sleep 4
+adb shell settings put global window_animation_scale 0.0 || true
+adb shell settings put global transition_animation_scale 0.0 || true
+adb install -r -g "$APK"
+shot(){ adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $W/$1.png >/dev/null 2>&1; adb shell rm -f /sdcard/$1.png >/dev/null 2>&1; }
+dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $W/$1.xml >/dev/null 2>&1; python3 $W/where.py $W/$1.xml texts > $W/$1-texts.txt 2>/dev/null; }
+step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"; if grep -qi "isn't responding" "$W/$n-texts.txt" 2>/dev/null; then adb shell input tap 540 1339; sleep 4; dump "$n"; fi; shot "$n"; echo "===== $n"; sed -n '1,40p' "$W/$n-texts.txt"; }
+has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
+tapf(){ p=$(python3 $W/where.py "$W/$1.xml" exact "$2" 2>/dev/null); [ -z "$p" ] || [ "$p" = "0 0" ] && p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
+start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
+
+echo "##### 0. launch, the door, sign-in (the same path the guide walks)"
+start
+step g01 3
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+step g02 8
+dump s1
+if has s1 "Username" || has s1 "Sign in"; then
+  U=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#1')
+  adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
+  adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
+  adb shell input keyevent 66; sleep 10
+fi
+for i in 1 2 3 4; do
+  dump lp$i
+  if has lp$i "gets a new key"; then tapf lp$i "MAKE A NEW KEY"; sleep 10; continue; fi
+  break
+done
+start
+step chat 8
+echo "##### 1. the message that will be deleted"
+dump before
+python3 - "$W/before.xml" > $W/target.txt <<'PY'
+import sys,re,xml.etree.ElementTree as ET
+root=ET.parse(sys.argv[1]).getroot()
+best=None
+for n in root.iter("node"):
+    t=(n.get("text") or "").strip()
+    if len(t)<3 or len(t)>40: continue
+    m=re.findall(r"-?\d+", n.get("bounds","[0,0][0,0]"))
+    if len(m)!=4: continue
+    x1,y1,x2,y2=map(int,m); cy=(y1+y2)//2
+    if cy<420 or cy>1800: continue
+    if any(k in t.lower() for k in ("device care","charging","storage","memory","processor","network","uptime","security","options","back")): continue
+    if best is None or cy>best[3]: best=((x1+x2)//2,cy,t,n.get("bounds"))
+if best: print("%d %d %s"%(best[0],best[1],best[2]))
+PY
+cat $W/target.txt
+TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
+XY=$(cut -d' ' -f1,2 $W/target.txt)
+if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message found to delete"; exit 0; fi
+echo "target message: [$TXT] at $XY"
+shot before-delete
+echo "##### 2. long-press, delete, delete for me"
+adb shell input swipe $XY $XY 900; sleep 3
+step sel 2
+tapf sel "Delete" || { python3 $W/where.py $W/sel.xml buttons | grep -i delete; }
+step dlg 3
+tapf dlg "Delete for me" || tapf dlg "Delete for me."
+step d1 4
+echo "##### 3. two sync passes (5 s each) and the screen again"
+sleep 14
+step d2 2
+if has d2 "$TXT"; then echo "FAIL the deleted message is BACK on screen after two passes: [$TXT]"; else echo "PASS the deleted message is still gone after two passes: [$TXT]"; fi
+adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
+grep -iE "delete|hide|removed|MessageDelete|forMe" $W/logcat-full.txt | tail -40 > $W/delete-log.txt || true
+cat $W/delete-log.txt | tail -20
+ls $W
+exit 0
