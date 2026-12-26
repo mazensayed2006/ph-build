@@ -417,6 +417,10 @@ buttons() { # prefix -> text|desc|x y for every clickable node on that screen
   python3 "$W/where.py" "$W/$1.xml" buttons 2>/dev/null
 }
 
+names() { # prefix -> every text and content description on that screen, one per line, sorted
+  awk -F'|' '{t=$2; d=$3; gsub(/^[ \t]+|[ \t]+$/,"",t); gsub(/^[ \t]+|[ \t]+$/,"",d); if (t != "") print t; if (d != "") print d}' "$W/$1-texts.txt" 2>/dev/null | sort -u
+}
+
 # ---------------------------------------------------------------------------------------------------
 # SECTION D: THE SCREENS THAT DO NOT NEED THE MESSAGE KEY.
 # Wallpaper, theme, settings, profile and notifications are local UI. They were BLOCKED in every run
@@ -458,7 +462,8 @@ d_section() { # serial, prefix, user, pass
     elif diff -q "$W/$p-menu-texts.txt" "$W/$p-$lp-texts.txt" >/dev/null 2>&1; then
       fail "D $name: the screen after the tap is identical to the menu before it, so $name did not open"
     else
-      pass "D $name: opened from the chat menu, the screen changed, and the app is up (the screen is in $p-$lp-texts.txt)"
+      # WHAT OPENED, BY NAME. "the app is up" is not a result; the screen and the controls it carries are.
+      pass "D $name: opened. The screen carries: $(names "$p-$lp" | head -8 | paste -sd';' -)"
       opened=$((opened+1))
     fi
     if [ "$name" = "Settings" ]; then
@@ -472,11 +477,13 @@ d_section() { # serial, prefix, user, pass
         adb -s "$s" shell input tap $pos; sleep 3
         local sl=$(echo "$sub" | tr 'A-Z' 'a-z')
         dump "$s" "$p-set-$sl"; inventory "$s" "$p-set-$sl" "Settings > $sub"
-        if alive "$s"; then
-          pass "D Settings > $sub: opened and the app is up (the screen is in $p-set-$sl-texts.txt)"
-          opened=$((opened+1))
-        else
+        if ! alive "$s"; then
           fail "D Settings > $sub: the app was not up after opening it"
+        elif diff -q "$W/$p-settings-texts.txt" "$W/$p-set-$sl-texts.txt" >/dev/null 2>&1; then
+          fail "D Settings > $sub: the screen after the tap is identical to the settings list, so it did not open"
+        else
+          pass "D Settings > $sub: opened. The screen carries: $(names "$p-set-$sl" | head -8 | paste -sd';' -)"
+          opened=$((opened+1))
         fi
         adb -s "$s" shell input keyevent 4; sleep 2
       done
@@ -526,13 +533,20 @@ tap_survey() { # serial, prefix, label, user, pass, max
       continue
     fi
     if [ "$n" -ge "$max" ]; then block "E $label: stopped at $max buttons (the full list is in $p-buttons); the rest of the screen was not driven"; break; fi
+    dump "$s" "$p-before"
     adb -s "$s" shell input tap $pos; sleep 3; n=$((n+1))
-    if alive "$s"; then
-      pass "E $label: [$name${desc:+ / $desc}] at $pos opened or answered and the app stayed up"
-    else
+    if ! alive "$s"; then
       fail "E $label: the app was not up after tapping [$name${desc:+ / $desc}] at $pos"; shot "$s" "$p-dead"; return 1
     fi
     dump "$s" "$p-after"; shot "$s" "$p-after"
+    # WHAT THE CONTROL DID, BY NAME. "the app stayed up" is not a result: the screen or dialog that
+    # appeared is, and "nothing happened" is a FAIL for a control that should do something.
+    appeared=$(comm -13 <(names "$p-before") <(names "$p-after") 2>/dev/null | grep -vE '^[0-9: ]+$' | head -4 | paste -sd';' -)
+    if [ -n "$appeared" ]; then
+      pass "E $label: [$name${desc:+ / $desc}] -> $appeared"
+    else
+      fail "E $label: [$name${desc:+ / $desc}] at $pos did nothing - the screen is unchanged and no dialog appeared"
+    fi
     adb -s "$s" shell input keyevent 4; sleep 2
     dump "$s" "$p-back"
     if ! chat_open "$p-back"; then
@@ -623,14 +637,14 @@ if ! vehicle $A a-vehicle; then
   echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
   applog $A a-vehicle
   printf '%s\n' "${REPORT[@]}"
-  echo "RESULT: FAIL"
+  echo "GATE RESULT: FAIL (vehicle) - this is the gate's own criteria, NOT the full pass"
   exit 1
 fi
 if ! vehicle $B b-vehicle; then
   echo "===== THE VEHICLE IS WRONG - stopping here rather than driving a UI that cannot generate a key ====="
   applog $B b-vehicle
   printf '%s\n' "${REPORT[@]}"
-  echo "RESULT: FAIL"
+  echo "GATE RESULT: FAIL (vehicle) - this is the gate's own criteria, NOT the full pass"
   exit 1
 fi
 
@@ -970,6 +984,6 @@ N=$(printf '%s\n' "${REPORT[@]}" | grep -c '^NOT TESTABLE' || true)
 echo
 echo "SECTIONS: $SECTIONS"
 echo "SUMMARY: $D passed, $F failed, $B blocked, $N not testable - a partial gate is not a full one; the blocked lines above say what was not driven and why"
-echo "RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL)"
+echo "GATE RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL) ($D passed, $F failed, $B blocked, $N not testable) - this is the gate's own criteria, NOT the full pass. The full pass exists only when every item on the delivery list has a recorded result."
 ls "$W"
 exit "$FAIL"
