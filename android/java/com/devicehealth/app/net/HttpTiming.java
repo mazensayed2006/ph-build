@@ -60,6 +60,7 @@ public class HttpTiming extends EventListener {
   private long wroteAt;
   private long answeredAt;
   private long bodyDoneAt;
+  private int code = -1;
   private boolean reused;
   private String path = "?";
 
@@ -105,6 +106,11 @@ public class HttpTiming extends EventListener {
     answeredAt = SystemClock.elapsedRealtime();
   }
 
+  @Override public void responseHeadersEnd(Call call, okhttp3.Response response) {
+    /* THE NUMBER ITSELF, not just the fact that something answered. */
+    try { code = response.code(); } catch (Throwable t) { code = -1; }
+  }
+
   @Override public void responseBodyEnd(Call call, long byteCount) {
     bodyDoneAt = SystemClock.elapsedRealtime();
   }
@@ -118,7 +124,12 @@ public class HttpTiming extends EventListener {
 
     StringBuilder sb = new StringBuilder("http ");
     sb.append(call.request().method()).append(' ').append(path);
-    sb.append(answeredAt > 0L ? " ok" : " no-answer");
+    /* THE STATUS, ALWAYS. This used to print " ok" for any answer whose headers had arrived, so a
+       404 and a 200 read the same in every trace: a missing media file looked like "the route
+       answered 200 with an empty body" for an hour tonight, and the fix was chased in the worker
+       instead of in the client. `ok` only when the code could not be read at all. */
+    if (answeredAt > 0L) sb.append(code > 0 ? " " + code : " ok");
+    else sb.append(" no-answer");
     if (dns >= 0) sb.append(" dns=").append(dns).append("ms");
     if (connect >= 0) sb.append(" tcp=").append(connect - Math.max(tls, 0L)).append("ms");
     if (tls >= 0) sb.append(" tls=").append(tls).append("ms");

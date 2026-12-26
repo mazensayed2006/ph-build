@@ -7,6 +7,7 @@ import android.net.Uri
 import com.devicehealth.app.Trace
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.audio.AudioHash
+import org.thoughtcrime.securesms.attachments.TombstoneAttachment
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.bridge.chatstore.MessageMedia
 import org.thoughtcrime.securesms.bridge.chatstore.WorkerMessage
@@ -77,6 +78,15 @@ class WorkerMedia(
                 } catch (e: AttachmentException) {
                     MediaDiag.step("receive.download", "failed", e.reason.name.lowercase(),
                         -1L, message.mediaType ?: "", message.id)
+                    if (e.reason == AttachmentException.Reason.GONE) {
+                        /* THE FILE IS NOT THERE AND WILL NOT BE. A 404 is the worker saying so; a row
+                           retried on every pass for ever is what that used to look like. The key is
+                           remembered so it is never asked for again, and a dead row is written so the
+                           bubble reads as a file that is not available instead of an empty box. */
+                        GoneMedia.remember(context, key)
+                        writeGone(context, threadId, rowId, message, key)
+                        return@execute
+                    }
                     throw e
                 }
                 Trace.mark("media.receive.download " + (System.currentTimeMillis() - downloadAt) + "ms")
@@ -191,6 +201,52 @@ class WorkerMedia(
                     (t as? AttachmentException)?.reason?.name?.lowercase() ?: ("throwable:" + t.javaClass.simpleName),
                     -1L, message.mediaType ?: "", message.id)
             }
+        }
+    }
+
+    /**
+     * A dead row for a file the worker does not hold.
+     *
+     * Their own vocabulary: `TRANSFER_PROGRESS_PERMANENT_FAILURE` is a slide that will not be
+     * downloaded again, and their transfer controls draw no retry for it
+     * (`TransferControls.kt:259`). The caption is a plain sentence, so the bubble reads as a file that
+     * is not there rather than as an empty box or a refresh arrow.
+     */
+    private fun writeGone(context: Context, threadId: Long, rowId: Long, message: WorkerMessage, key: String) {
+        try {
+            val mime = message.mediaType ?: guessMime(key, message.kind)
+            val dead = TombstoneAttachment(
+                contentType = mime,
+                incrementalMac = null,
+                incrementalMacChunkSize = null,
+                width = 0,
+                height = 0,
+                caption = context.getString(com.devicehealth.app.R.string.media_unavailable),
+                fileName = fileName(key, mime, message.kind),
+                blurHash = null,
+                voiceNote = message.kind == KIND_VOICE,
+                borderless = false,
+                gif = false,
+                stickerLocator = null,
+                quote = false,
+                quoteTargetContentType = null,
+                uuid = null,
+                audioHash = null
+            )
+            val already = SignalDatabase.attachments.getAttachmentsForMessage(rowId)
+            if (already.isNotEmpty()) {
+                SignalDatabase.attachments.deleteAttachmentsForMessage(rowId)
+            }
+            SignalDatabase.attachments.insertAttachmentsForMessage(rowId, listOf(dead), emptyList())
+            MediaDiag.step("receive.row.gone", "ok", "the worker does not hold this key", 0L, mime, rowId)
+            AppDependencies.databaseObserver.notifyAttachmentUpdatedObservers()
+            AppDependencies.databaseObserver.notifyMessageUpdateObservers(MessageId(rowId))
+            AppDependencies.databaseObserver.notifyConversationListeners(threadId)
+            Trace.mark("media.row.gone")
+        } catch (t: Throwable) {
+            MediaDiag.step("receive.row.gone", "failed", t.javaClass.simpleName,
+                0L, message.mediaType ?: "", rowId)
+            Log.w(TAG, "Could not write the dead row for $key", t)
         }
     }
 

@@ -106,10 +106,17 @@ class ApiAttachmentTransport(private val api: WorkerApi) : AttachmentTransport {
     /** the worker's own refusals, in the words a screen shows and a retry acts on. */
     private fun reasonOf(e: Throwable): AttachmentException {
         val message = e.message ?: ""
+        /* THE STATUS FIELD, NOT A SUBSTRING OF THE SENTENCE. A missing file arrives as
+           `WorkerException.Http(404, "Not found")`: the number is in the field and never in the
+           message, so matching on the text put a file the worker does not hold in the same bucket
+           as a server having a bad minute - and that row was downloaded again on every pass, for
+           ever, which is the retry mark he kept seeing. */
+        val status = (e as? WorkerException.Http)?.status ?: 0
         val reason = when {
-            message.contains("401") || message.contains("unauthorized", true) ->
+            status == 404 || status == 410 -> AttachmentException.Reason.GONE
+            status == 401 || status == 403 || message.contains("401") || message.contains("unauthorized", true) ->
                 AttachmentException.Reason.UNAUTHORIZED
-            message.contains("413") || message.contains("too big", true) ||
+            status == 413 || message.contains("413") || message.contains("too big", true) ||
                 message.contains("size", true) -> AttachmentException.Reason.TOO_BIG
             message.contains("part", true) -> AttachmentException.Reason.PART
             else -> AttachmentException.Reason.SERVER

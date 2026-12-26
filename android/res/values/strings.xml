@@ -283,6 +283,8 @@
   <string name="errors_reload">Reload</string>
   <string name="errors_copy">Copy</string>
   <string name="errors_clear">Clear</string>
+  <string name="errors_nothing_to_clear">Nothing to clear.</string>
+  <string name="media_unavailable">This file is not available.</string>
   <string name="errors_copied">Copied</string>
   <string name="errors_empty">Nothing recorded yet.</string>
 

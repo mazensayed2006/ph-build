@@ -3730,6 +3730,16 @@ class ConversationFragment :
   private fun handleDeleteMessages(messageParts: Set<MultiselectPart>) {
     val records = messageParts.map(MultiselectPart::getMessageRecord).toSet()
 
+    /* THE WORKER IDS, TAKEN BEFORE THE DIALOG RUNS. "delete for me" deletes the row here, and that
+       was the whole of it: the worker kept the row, the next sync wrote it back, and the bubbles he
+       deleted came back on their own - text and pictures alike. The row is gone once the dialog has
+       deleted it, so its worker id is read while the row is still there. */
+    val workerIds = try {
+      com.devicehealth.app.chat.MessageDelete.workerIds(requireContext(), records)
+    } catch (t: Throwable) {
+      emptyMap<Long, Long>()
+    }
+
     disposables += DeleteDialog.show(
       context = requireContext(),
       messageRecords = records,
@@ -3746,6 +3756,8 @@ class ConversationFragment :
 
         if (result is DeleteDialog.DeleteResult.DeletedForMe) {
           maybeShowDeletedForMeSnackbar(records)
+          /* and the worker is told, so the row cannot come back on the next pass */
+          com.devicehealth.app.chat.MessageDelete.forMe(requireContext(), workerIds.values)
         }
 
         /* OURS: "for everyone" is the worker's call in this app - there is no Signal server to carry

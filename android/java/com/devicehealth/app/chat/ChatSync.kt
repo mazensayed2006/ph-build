@@ -93,6 +93,10 @@ object ChatSync {
         /* once per process: rows a killed process left "sending" are marked failed, so the bubble
            shows a retry instead of spinning for the life of the install */
         StaleSends.sweep(context)
+        /* AND THE DELETES THAT COULD NOT REACH THE WORKER. A "delete for me" made with no signal is
+           kept on the phone and tried here, before the page is read, so the row it hid cannot be
+           written back in the same pass. */
+        MessageDelete.flushPending(context)
 
         val store = store(context) ?: return null
         val api = HttpWorkerApi.forApp(context.applicationContext)

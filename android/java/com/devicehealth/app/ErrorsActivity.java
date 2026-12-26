@@ -25,6 +25,7 @@ import android.widget.Toast;
 public class ErrorsActivity extends Activity {
 
     private TextView body;
+    private Button clearButton;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -93,9 +94,9 @@ public class ErrorsActivity extends Activity {
         });
         buttons.addView(copy);
 
-        Button clear = new Button(this);
-        clear.setText(R.string.errors_clear);
-        clear.setOnClickListener(new View.OnClickListener() {
+        clearButton = new Button(this);
+        clearButton.setText(R.string.errors_clear);
+        clearButton.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 /* THE TRACE TOO. This screen shows the trace, and Clear only deleted the error log -
                    so the file kept every line and the ring repainted it on the spot. */
@@ -104,7 +105,7 @@ public class ErrorsActivity extends Activity {
                 paint();
             }
         });
-        buttons.addView(clear);
+        buttons.addView(clearButton);
 
         root.addView(buttons);
         setContentView(root);
@@ -137,7 +138,14 @@ public class ErrorsActivity extends Activity {
         }
         text.append("(the whole file: ").append(Trace.logPath(this)).append(")\n");
 
+        /* AND THE BUTTON SAYS WHEN THERE IS NOTHING LEFT. A clear that silently does nothing is the
+           same shape as a clear that does not work, which is what he reported. */
+        boolean anything = ErrorLog.has(this) || Trace.hasAnything(this);
+        if (!anything) text.append(getString(R.string.errors_nothing_to_clear)).append('\n');
+
         body.setText(text.toString());
+        clearButton.setEnabled(anything);
+        clearButton.setText(anything ? R.string.errors_clear : R.string.errors_nothing_to_clear);
     }
 
     private static final int HISTORY_LINES = 3000;

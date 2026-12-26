@@ -164,6 +164,16 @@ interface WorkerApi {
   suspend fun removedSince(): List<Long>
 
   /**
+   * `POST /api/msg/delete {id, scope:'me'}`: hides one row for THIS account only.
+   *
+   * "delete for everyone" has its own route and sets `deleted_at`; this is the other choice in the
+   * dialog, and until now it never reached the worker at all: the row was deleted here, the worker
+   * kept it, and the next sync wrote it back. The worker records it in `msg_hidden`, filters it out
+   * of every thread read for this account, and hands the id back in `/api/removed`.
+   */
+  suspend fun hideMessage(id: Long): Boolean
+
+  /**
    * `POST /api/read {id}`: marks everything up to `upToId` as read for this account. The peer reads
    * those marks out of its own `updates`, which is where the second tick comes from.
    */

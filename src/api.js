@@ -1562,11 +1562,25 @@ async function allRows(env, sql, binds){
   }
 }
 
+/* EVERY id this account has hidden, in pages rather than one capped read.
+
+   It used to be a single `LIMIT 500` with no ORDER BY, which is the worst shape a cap can take: past
+   five hundred deletes the filter silently stopped carrying some of them, those rows came back in
+   the thread, and nothing in any log said why. The read walks the table in id order and stops when a
+   page comes back short, so the cap is the table's size and not a number picked here. */
 async function hiddenSet(env, meId){
+  const out = new Set();
   try {
-    const r = await db(env).prepare('SELECT msg_id FROM msg_hidden WHERE user_id = ? LIMIT 500').bind(meId).all();
-    return new Set((r.results || []).map(x => x.msg_id));
-  } catch(e){ return new Set(); }
+    let last = 0;
+    for(let page = 0; page < 40; page++){
+      const r = await db(env).prepare('SELECT msg_id FROM msg_hidden WHERE user_id = ? AND msg_id > ? ORDER BY msg_id LIMIT 1000').bind(meId, last).all();
+      const rows = r.results || [];
+      for(const x of rows) out.add(x.msg_id);
+      if(rows.length < 1000) break;
+      last = rows[rows.length - 1].msg_id;
+    }
+  } catch(e){}
+  return out;
 }
 
 async function updatesSince(env, meId, t){
@@ -1603,7 +1617,17 @@ async function removedSince(env, meId, t){
       ? 'SELECT id FROM messages INDEXED BY idx_msg_del WHERE deleted_at > ? AND (from_user = ? OR to_user = ?) ORDER BY deleted_at ASC LIMIT 200'
       : 'SELECT id FROM messages INDEXED BY idx_msg_del WHERE deleted_at IS NOT NULL AND (from_user = ? OR to_user = ?) ORDER BY deleted_at DESC LIMIT 200',
     (t > 0) ? [t, meId, meId] : [meId, meId]);
-  return (r.results || []).map(x => x.id);
+  const ids = (r.results || []).map(x => x.id);
+  /* AND THE ROWS HIDDEN FOR THIS ACCOUNT ALONE. "delete for me" writes msg_hidden and never sets
+     deleted_at, so this list carried "delete for everyone" only: a phone that lost the row (a
+     rebuild, a restore, a second device) re-created it from the thread read, because nothing ever
+     told it the row was removed. The client deletes by id and ignores ids it does not hold, so
+     handing both kinds back is safe. */
+  try {
+    const hid = await hiddenSet(env, meId);
+    for(const id of hid) if(ids.indexOf(id) < 0) ids.push(id);
+  } catch(e){}
+  return ids;
 }
 
 /* ---------- API ---------- */

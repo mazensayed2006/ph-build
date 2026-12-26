@@ -184,6 +184,63 @@ public final class Trace {
         } catch (Throwable t) {
             /* nothing to say to the caller: the ring is already empty, which is what the screen shows */
         }
+        clearRolling(context.getApplicationContext());
+    }
+
+    /* THE ROLLING LOG IS WHAT THE SCREEN SHOWS, AND NOTHING CLEARED IT.
+
+       `clear` truncated `trace.txt` - the last run's report, a file the errors screen never reads -
+       and left `trace/trace.log` and `trace/trace.1.log` untouched, while the screen paints from
+       `history()`, which reads exactly those two. So each tap emptied the error log, which held a
+       few lines, and the trace section kept all three thousand: his own description was "a few
+       attempts clear a few lines each, and after that it does nothing at all". One line is written
+       into the rolling log afterwards, so the next dump is empty and says why it is empty. */
+    private static void clearRolling(Context context) {
+        if (context == null) return;
+        try {
+            File dir = new File(context.getFilesDir(), LOG_DIR);
+            if (!dir.exists() && !dir.mkdirs()) return;
+            File old = new File(dir, LOG_FILE_OLD);
+            if (old.exists()) old.delete();
+            File log = new File(dir, LOG_FILE);
+            FileWriter out = new FileWriter(log, false);
+            try {
+                out.write(System.currentTimeMillis() + " trace.cleared "
+                    + Thread.currentThread().getName() + " +0ms\n");
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** True when a dump would show a line that is not the clear's own. */
+    public static boolean hasAnything(Context context) {
+        if (context == null) return false;
+        synchronized (RING) {
+            if (!RING.isEmpty()) return true;
+        }
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
+            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            for (int f = 0; f < files.length; f++) {
+                if (!files[f].exists() || files[f].length() == 0) continue;
+                BufferedReader reader = new BufferedReader(new FileReader(files[f]));
+                try {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (line.trim().isEmpty()) continue;
+                        if (line.indexOf(" trace.cleared ") >= 0) continue;
+                        return true;
+                    }
+                } finally {
+                    reader.close();
+                }
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        return false;
     }
 
     public static void mark(String step) {

@@ -213,6 +213,12 @@ class HttpWorkerApi(
     o.optBoolean("ok", false)
   }
 
+  /** `scope:'me'` - the row is hidden for this account and comes back in no thread read. */
+  override suspend fun hideMessage(id: Long): Boolean = io {
+    val o = callJson("POST", "/api/msg/delete", json = JSONObject().put("id", id).put("scope", "me"))
+    o.optBoolean("ok", false)
+  }
+
   override suspend fun typing(): Unit = io {
     callJson("POST", "/api/typing", json = JSONObject())
     Unit

@@ -461,7 +461,13 @@ class SignalStoreChatStore(
   private fun retryMedia(threadId: Long, message: WorkerMessage, guid: String): Boolean {
     return try {
       val rowId = rowIdFor(guid)
-      if (rowId <= 0L || hasAttachment(rowId)) {
+      /* AND NOT WHEN THE WORKER HAS ALREADY SAID IT DOES NOT HOLD THE FILE. A 404 is permanent, and
+         this line used to ask again on every pass for ever: one request every five seconds per
+         missing file, and the refresh mark he kept seeing on a picture that was never coming. */
+      val key = message.mediaKey
+      if (rowId <= 0L || hasAttachment(rowId) ||
+        (key != null && com.devicehealth.app.attach.GoneMedia.isGone(AppDependencies.application, key))
+      ) {
         false
       } else {
         com.devicehealth.app.Trace.mark("sync.media.retry")

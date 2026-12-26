@@ -42,6 +42,7 @@ class AttachmentException(val reason: Reason, message: String? = null, cause: Th
         OFFLINE,         // no answer at all
         UNAUTHORIZED,    // 401: the session is gone
         SERVER,          // any other non-2xx
+        GONE,            // 404: the worker does not hold this file and never will
         PART,            // a piece of a chunked upload never landed
         CANCELLED,       // the person stopped it
         STORE            // the phone could not write or read the local copy
@@ -50,6 +51,7 @@ class AttachmentException(val reason: Reason, message: String? = null, cause: Th
 
 internal fun reasonFor(status: Int): AttachmentException.Reason = when (status) {
     401, 403 -> AttachmentException.Reason.UNAUTHORIZED
+    404, 410 -> AttachmentException.Reason.GONE
     413 -> AttachmentException.Reason.TOO_BIG
     else -> AttachmentException.Reason.SERVER
 }
