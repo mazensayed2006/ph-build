@@ -110,7 +110,7 @@ public final class MediaCipher implements AttachmentCipher {
                the trace shows that happening far more often than a re-pair, so a file is only openable
                in the minutes between arrival and the next rotation. A conversation has one key; this
                derives it the first time and uses the stored one from then on. */
-            byte[] k = fresh ? null : storedKey(c);
+            byte[] k = fresh ? null : storedKey(c, peerPublicRawB64);
             String how;
             if (k != null) {
                 how = "stored";
@@ -121,11 +121,16 @@ public final class MediaCipher implements AttachmentCipher {
                 } catch (Throwable t) {
                     throw new Derive("hkdf", t);
                 }
-                storeKey(c, k);
+                storeKey(c, k, peerPublicRawB64);
                 how = "derived-once";
             }
             Trace.mark("media.key.ready");
-            MediaDiag.step("key", "ok", "conversation (" + how + ")");
+            /* THE FINGERPRINT IS THE ONE THING THAT SETTLES "wrong key" FROM THE OUTSIDE: two phones
+               that disagree print two different values, and the row also says whether the key came
+               from the file or was derived now, which is what names the stale side. A fingerprint of
+               a public key is public data; the key itself is never printed. */
+            MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64));
+            Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how);
             remember(c, k);
             MediaCipher cipher = new MediaCipher(k);
             /* every key this install has ever derived, newest first, current one excluded: a file
@@ -174,11 +179,21 @@ public final class MediaCipher implements AttachmentCipher {
        conversation started, and then kept - so a reconnect, a re-mint or a re-pair does not move it. */
     private static final String KEY_FILE = "ph_conv_key.txt";
 
-    static byte[] storedKey(android.content.Context c) {
-        return storedKeyIn(c.getFilesDir());
+    static byte[] storedKey(android.content.Context c, String peerPublicRawB64) {
+        return storedKeyIn(c.getFilesDir(), peerPublicRawB64);
     }
 
+    /** The stored key, whatever peer key it was derived from: tests and the ring only. */
     public static byte[] storedKeyIn(java.io.File dir) {
+        return storedKeyIn(dir, null, true);
+    }
+
+    /** The stored key if it was derived from [peerPublicRawB64] as it is now, otherwise null. */
+    public static byte[] storedKeyIn(java.io.File dir, String peerPublicRawB64) {
+        return storedKeyIn(dir, peerPublicRawB64, false);
+    }
+
+    private static byte[] storedKeyIn(java.io.File dir, String peerPublicRawB64, boolean anyPeer) {
         try {
             java.io.File f = new java.io.File(dir, KEY_FILE);
             if (!f.exists()) return null;
@@ -187,7 +202,16 @@ public final class MediaCipher implements AttachmentCipher {
             r.close();
             if (line == null) return null;
             String[] parts = line.trim().split(" ");
-            if (parts.length != 2) return null;
+            if (parts.length < 2) return null;
+            if (!anyPeer) {
+                /* no fingerprint (the old format) or a different peer key: this key is not the one
+                   this conversation uses now */
+                if (parts.length < 3 || !parts[2].equals(fingerprint(peerPublicRawB64))) {
+                    Trace.mark("media.key.stale");
+                    MediaDiag.step("key", "info", "the stored key was derived from another peer key; deriving again");
+                    return null;
+                }
+            }
             return android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP);
         } catch (Throwable t) {
             MediaDiag.step("key", "failed", "stored: " + t.getClass().getSimpleName()
@@ -196,16 +220,36 @@ public final class MediaCipher implements AttachmentCipher {
         }
     }
 
-    static void storeKey(android.content.Context c, byte[] k) {
-        storeKeyIn(c.getFilesDir(), k);
+    static void storeKey(android.content.Context c, byte[] k, String peerPublicRawB64) {
+        storeKeyIn(c.getFilesDir(), k, peerPublicRawB64);
     }
 
     public static void storeKeyIn(java.io.File dir, byte[] k) {
+        storeKeyIn(dir, k, null);
+    }
+
+    /* THE KEY IS KEPT ONLY FOR THE PAIR IT WAS DERIVED FROM.
+
+       `ph_conv_key.txt` used to hold the key and nothing else, and the stored key always won over a
+       fresh derivation. So when either phone re-minted its identity or re-paired, the phone kept
+       sealing with a key derived from the OTHER phone's old public key while that phone derived from
+       the new one: both sides held a "stored" key, the two differed, every envelope failed the GCM
+       check, and nothing ever healed it because the stored key was never re-examined. That is the
+       gate's B phone: 33 rows, all of them "wrong key", pass after pass, and `forPeerFresh` could not
+       recover them because the SENDER was still sealing with its own stale key.
+
+       The fingerprint of the peer key the key was derived from is written beside it. A record whose
+       peer key is not the one this phone sees now is stale: it is dropped from the "current" slot (the
+       ring keeps it, so files already here still open) and the key is derived again from the two
+       identities as they are. A record from the old format has no fingerprint at all and is treated
+       the same way, which is what heals a phone that updates into this build. */
+    public static void storeKeyIn(java.io.File dir, byte[] k, String peerPublicRawB64) {
         synchronized (RING_LOCK) {
             try {
                 java.io.File f = new java.io.File(dir, KEY_FILE);
                 java.io.PrintWriter w = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.FileWriter(f, false)));
-                w.println(System.currentTimeMillis() + " " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP));
+                w.println(System.currentTimeMillis() + " " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP)
+                        + " " + fingerprint(peerPublicRawB64));
                 w.flush();
                 w.close();
                 MediaDiag.step("key", "info", "the conversation key is now stored for this thread");
@@ -280,6 +324,23 @@ public final class MediaCipher implements AttachmentCipher {
                 MediaDiag.step("key", "failed", "remember: " + t.getClass().getSimpleName()
                         + (t.getMessage() == null ? "" : ": " + t.getMessage()));
             }
+        }
+    }
+
+    /**
+     * A short, one-way fingerprint of a public key: enough to tell one peer key from another in a
+     * report, and useless as a key. `none` for an absent value.
+     */
+    static String fingerprint(String raw) {
+        if (raw == null || raw.isEmpty()) return "none";
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(raw.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 6; i++) sb.append(String.format("%02x", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "unknown";
         }
     }
 
