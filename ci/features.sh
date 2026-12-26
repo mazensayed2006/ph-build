@@ -354,13 +354,41 @@ unstrand() { # serial, prefix
 # scanned, makes the picker's own grid have something in it.
 seed_photo() { # serial
   local s=$1
-  printf '%s' '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==' | base64 -d > /tmp/gate-photo.jpg 2>/dev/null
-  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
-  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/gate-photo.jpg >/dev/null 2>&1
+  # A REAL PICTURE, AND ONE THE GATE CAN RECOGNISE ON THE OTHER PHONE. Until now the gate seeded a
+  # 1x1 JPEG: a single pixel cannot be seen in a bubble however right the pipeline is, so a "no
+  # picture" reading could have been the gate's own test image and not the app. This writes a
+  # 480x640 solid magenta PNG (a colour this app's own screens do not use) and pushes it into both
+  # places the picker reads. Magenta is the marker: if the picture is drawn on the other phone, its
+  # pixels are there, and pix.py counts them.
+  python3 - > /tmp/gate-photo.png <<'PYPNG'
+import zlib, struct
+w, h = 480, 640
+rows = []
+for y in range(h):
+    row = bytearray()
+    for x in range(w):
+        # solid magenta with a white cross, so the image is unmistakable to a person too
+        if abs(x - w // 2) < 40 or abs(y - h // 2) < 40:
+            row += b"\xff\xff\xff"
+        else:
+            row += b"\xff\x00\xff"
+    rows.append(bytes(row))
+raw = b"".join(b"\x00" + r for r in rows)
+def chunk(t, b):
+    return struct.pack(">I", len(b)) + t + b + struct.pack(">I", zlib.crc32(t + b) & 0xFFFFFFFF)
+open("/tmp/gate-photo.png", "wb").write(
+    b"\x89PNG\r\n\x1a\n"
+    + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+    + chunk(b"IDAT", zlib.compress(raw, 6))
+    + chunk(b"IEND", b""))
+PYPNG
+  echo "the gate's test picture: $(wc -c < /tmp/gate-photo.png) bytes, 480x640, magenta with a white cross"
+  adb -s "$s" push /tmp/gate-photo.png /sdcard/Pictures/gate-photo.png >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/gate-photo.png >/dev/null 2>&1
   adb -s "$s" shell mkdir -p /sdcard/DCIM/Camera >/dev/null 2>&1
-  adb -s "$s" push /tmp/gate-photo.jpg /sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
-  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-photo.jpg >/dev/null 2>&1
-  echo "seeded a photo on $s: $(adb -s "$s" shell ls -l /sdcard/Pictures/gate-photo.jpg 2>/dev/null | tr -d '\r')"
+  adb -s "$s" push /tmp/gate-photo.png /sdcard/DCIM/Camera/gate-photo.png >/dev/null 2>&1
+  adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/DCIM/Camera/gate-photo.png >/dev/null 2>&1
+  echo "seeded a photo on $s: $(adb -s "$s" shell ls -l /sdcard/Pictures/gate-photo.png 2>/dev/null | tr -d '\r')"
   # THE SEED IS VERIFIED WHERE THE PICKER READS IT. A file on the filesystem is not a row in the
   # MediaStore, and the picker reads the MediaStore. Ask it, print the answer, and let the attach check
   # say "the MediaStore does not list the seeded file" instead of blaming the app for an empty grid.
@@ -489,6 +517,41 @@ sendtext() { # serial, prefix, text
   dump "$s" "$p-typed"
   if ! tapf "$p-typed" "Send" "$s"; then sh "$s" input keyevent 66; sleep 3; fi
   sleep 3; shot "$s" "$p-sent"; echo "sent [$t] from $s"
+}
+
+# A TEXT THAT COUNTS IS A TEXT IN THE THREAD. The words being somewhere on the screen is not the
+# same as the message being drawn: a banner, a toast or the composer's own text all contain them.
+seen_band() { # prefix, token -> 0 when the token's own node sits in the message-list band
+  local p=$1 t=$2 pos y
+  pos=$(exact "$p" "$t" 2>/dev/null | head -1 | tr -d '\r')
+  [ -n "$pos" ] || pos=$(fx "$p" "$t" 2>/dev/null | head -1 | tr -d '\r')
+  y=$(printf '%s' "$pos" | awk '{print $2}')
+  [ -n "$y" ] || return 1
+  [ "$y" -ge 380 ] && [ "$y" -le 1330 ]
+}
+
+# THE PICTURE ITSELF ON THE OTHER PHONE, WHICH IS THE ONLY THING THAT COUNTS AS WORKING.
+# A row in the database, a send_ok and a decoded byte count are all compatible with an empty bubble,
+# and the user has disproved green lines like that on his own phone twice. So: the gate sends a
+# magenta test picture, then counts magenta pixels inside B's message-list band. No magenta means the
+# image is not drawn, whatever the logs say. The band is saved as its own PNG so a person can look.
+picture_drawn() { # serial, prefix, seconds -> 0 when pixels of the sent picture are in the thread
+  local s=$1 p=$2 t=${3:-120} i=0 n
+  while [ "$i" -lt "$t" ]; do
+    dump "$s" "$p"
+    adb -s "$s" exec-out screencap -p > "$W/$p-screen.png" 2>/dev/null
+    if [ -s "$W/$p-screen.png" ]; then
+      n=$(python3 "$HERE/pix.py" count "$W/$p-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1 | tr -d '\r')
+      echo "magenta pixels of the sent picture in $s's thread after ${i}s: ${n:-0}"
+      if [ -n "$n" ] && [ "$n" -ge 1500 ] 2>/dev/null; then
+        python3 "$HERE/pix.py" crop "$W/$p-screen.png" 0 380 1080 1330 "$W/$p-drawn.png" >/dev/null 2>&1 || true
+        echo "the band that shows it is $p-drawn.png"
+        return 0
+      fi
+    fi
+    sleep 5; i=$((i+5))
+  done
+  return 1
 }
 
 imgrows() { # prefix -> how many picture rows are in the message list band
@@ -1391,7 +1454,14 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
   echo "picture rows already in B's chat: ${BASEB:-0}"
   if attach_photo $A a; then
     PHOTO_SENT=1
-    if expect_rows $B b-photo "${BASEB:-0}" 120; then pass "2 photo: a photo sent from A is a picture row in B's chat"; else fail "2 photo: no picture row appeared in B's chat within 120s (the screen is in the artifact)"; fi
+    # THE PASS IS THE DRAWN PICTURE. The row count below is kept only as a diagnostic: it says the
+    # list grew an image node, which is not the same as the picture being on the screen.
+    if picture_drawn $B b-photo 120; then
+      pass "2 photo: the picture ITSELF is drawn in B's thread - $(python3 "$HERE/pix.py" count "$W/b-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1) magenta pixels of the picture A sent are inside the message band; the band is saved as b-photo-drawn.png and the whole screen as b-photo-screen.png"
+    else
+      ROWS_NOW=$(imgrows b-photo)
+      fail "2 photo: UNPROVEN - no pixel of the picture A sent appears in B's thread after 120s (magenta count $(python3 "$HERE/pix.py" count "$W/b-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1)); what B's list did grow is ${BASEB:-0} -> ${ROWS_NOW:-0} image nodes, which is not the same thing; the screen is b-photo-screen.png"
+    fi
     db_rows $B b-db "B after the photo"
     db_rows $A a-db "A after the photo"
   fi
@@ -1504,14 +1574,26 @@ if want text && [ "$KEY_OK" = "1" ]; then
 echo "##### 1a TEXT A -> B"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   if sendtext $A a "$STAMP-a2b"; then
-    if expect $B b "$STAMP-a2b" 90; then pass "1a text A->B arrived and rendered on B"; else fail "1a text A->B did not arrive on B"; fi
+    if expect $B b "$STAMP-a2b" 90; then
+      if seen_band b "$STAMP-a2b"; then
+        pass "1a text A->B: the words are drawn inside B's own thread (node in the message band, on B's screen in b.png)"
+      else
+        fail "1a text A->B: the words are on B's screen but not in the thread band (they are in chrome or a banner); B's screen is b.png"
+      fi
+    else fail "1a text A->B did not arrive on B"; fi
   fi
 else block "1a text A->B: the chats were not both open"; fi
 
 echo "##### 1b TEXT B -> A"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   if sendtext $B b "$STAMP-b2a"; then
-    if expect $A a "$STAMP-b2a" 90; then pass "1b text B->A arrived and rendered on A"; else fail "1b text B->A did not arrive on A"; fi
+    if expect $A a "$STAMP-b2a" 90; then
+      if seen_band a "$STAMP-b2a"; then
+        pass "1b text B->A: the words are drawn inside A's own thread (node in the message band, on A's screen in a.png)"
+      else
+        fail "1b text B->A: the words are on A's screen but not in the thread band; A's screen is a.png"
+      fi
+    else fail "1b text B->A did not arrive on A"; fi
   fi
 else block "1b text B->A: the chats were not both open"; fi
 
