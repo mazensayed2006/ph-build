@@ -134,10 +134,13 @@ object ComposerSend {
       if (!address.isNullOrBlank()) put("a", address)
     }
 
+    /* sealed before it leaves the phone, so the row says so: see MediaOutbox for why this bit is
+       set rather than left at the port's default of false */
     val message = OutgoingMessage(
       threadRecipient = recipient,
       sentTimeMillis = System.currentTimeMillis(),
-      body = payload.toString()
+      body = payload.toString(),
+      isSecure = true
     )
 
     val localId = insertOutbox(app, threadId, message) ?: return "insert-failed"

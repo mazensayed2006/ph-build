@@ -150,11 +150,22 @@ object MediaOutbox {
         audioHash = null,
         transformProperties = null
       )
+      /* SECURE BY THE ROW'S OWN TYPE, BECAUSE IT IS.
+
+         The footer draws an open padlock on any row whose type lacks the secure/push bits
+         (ConversationItemFooter: isSecure() is `TYPE & (SECURE_MESSAGE_BIT|PUSH_MESSAGE_BIT)`), and
+         the port's OutgoingMessage defaults isSecure to false - so every picture he sent carried an
+         open padlock. That icon is Signal's "this did not travel sealed" marker, and it was true to
+         the column while being false to the facts: this app seals the words and the file with the
+         conversation key before either leaves the phone. The bit is set here so the indicator tells
+         the truth and disappears for that reason - not because the view stopped drawing. A row that
+         really did travel unsealed keeps its padlock. */
       val message = OutgoingMessage(
         threadRecipient = Recipient.resolved(recipientId),
         sentTimeMillis = System.currentTimeMillis(),
         body = body ?: "",
-        attachments = listOf(attachment)
+        attachments = listOf(attachment),
+        isSecure = true
       )
       val localId = SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
       Trace.mark("media.outbox+" + localId)
