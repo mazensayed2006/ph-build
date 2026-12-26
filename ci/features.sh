@@ -712,6 +712,14 @@ signin_section() { # serial, prefix
     if tapf "$p-filled" "Sign in" "$s"; then sleep 8; dump "$s" "$p-answer"
       if chat_open "$p-answer"; then
         pass "signed-out door ($s): the password signed the phone in and the chat opened"
+      elif has "$p-answer" "no key of its own" || has "$p-answer" "Link it from the other phone"; then
+        # THE CLIENT-SIDE WALL, IN THE APP'S OWN WORDS. A phone with no identity cannot finish a
+        # password sign-in however good the password is: KeyCarrier.settle answers no-identity and the
+        # login screen expands the code field with this sentence. It is the sentence he will read at
+        # 08:00 on a phone that has never held an identity, so it is asserted rather than treated as a
+        # failure of the form.
+        pass "signed-out door ($s): the app explains the wall in its own words - $(grep -m1 -iE 'no key of its own|Link it from the other phone' "$W/$p-answer-texts.txt" | cut -d'|' -f2 | tr -s ' ' | cut -c1-110)"
+        block "signed-out door ($s): a phone with no identity cannot finish password sign-in - the code from the other phone, or the 24 words then Account > Restore on a new phone, is the way in"
       elif has "$p-answer" "Code from the other phone"; then
         block "signed-out door ($s): the account answered by asking for the 8-character code from the other phone, so password-only sign-in is refused for THIS account - the screen is in $p-answer-texts.txt"
       elif has "$p-answer" "Wrong" || has "$p-answer" "incorrect" || has "$p-answer" "غير صحيح"; then
