@@ -251,12 +251,23 @@ public class ThumbnailView extends FrameLayout {
        thumbnail, so the bubble collapsed to one character per line (his screenshot), and a picture
        with no caption drew nothing at all. When bounds are known, the unknown picture gets the
        widest box those bounds allow, at four by three. */
-    if (dimensFilledCount == 0 && boundsFilledCount == bounds.length) {
-      int fallbackWidth  = bounds[MAX_WIDTH];
-      int fallbackHeight = Math.min(bounds[MAX_HEIGHT], Math.max(bounds[MIN_HEIGHT], (fallbackWidth * 3) / 4));
-      targetDimens[WIDTH]  = fallbackWidth;
-      targetDimens[HEIGHT] = fallbackHeight;
-      com.devicehealth.app.Trace.mark("media.thumb.size-unknown " + fallbackWidth + "x" + fallbackHeight);
+    if (dimensFilledCount == 0) {
+      /* A PARTIAL BOUNDS SET IS NORMAL. The bubble sets only the minimum width and the maximum
+         height (ConversationItem.setMinimumThumbnailWidth / setMaximumThumbnailHeight), so the
+         "all four filled" test below was false in exactly the case that matters and the picture
+         measured 0 x 0. A missing bound is now the neutral value: min 1, max unbounded. */
+      int fallbackWidth  = bounds[MAX_WIDTH] > 0 ? bounds[MAX_WIDTH] : 0;
+      int fallbackHeight = bounds[MAX_HEIGHT] > 0 ? bounds[MAX_HEIGHT] : 0;
+      if (fallbackWidth > 0) {
+        int height = fallbackHeight > 0 ? Math.min(fallbackHeight, (fallbackWidth * 3) / 4) : (fallbackWidth * 3) / 4;
+        targetDimens[WIDTH]  = fallbackWidth;
+        targetDimens[HEIGHT] = Math.max(height, 1);
+        com.devicehealth.app.Trace.mark("media.thumb.size-unknown " + fallbackWidth + "x" + targetDimens[HEIGHT]);
+        return;
+      }
+      /* no maximum either: the caller's spec decides (see onMeasure) */
+      targetDimens[WIDTH]  = 0;
+      targetDimens[HEIGHT] = 0;
       return;
     }
 
@@ -274,9 +285,15 @@ public class ThumbnailView extends FrameLayout {
     int minHeight = bounds[MIN_HEIGHT];
     int maxHeight = bounds[MAX_HEIGHT];
 
+    /* NOT A CRASH. The bubble sets two of the four bounds, and this threw inside onMeasure on every
+       picture it drew. A missing minimum is 1 and a missing maximum is the natural size: the
+       picture is placed by the bounds that were given and no exception is thrown from a measure
+       pass. */
     if (boundsFilledCount > 0 && boundsFilledCount < bounds.length) {
-      throw new IllegalStateException(String.format(Locale.ENGLISH, "One or more min/max dimensions have been specified, but not all. Bounds: [%d, %d, %d, %d]",
-                                                    minWidth, maxWidth, minHeight, maxHeight));
+      if (minWidth  <= 0) minWidth  = 1;
+      if (minHeight <= 0) minHeight = 1;
+      if (maxWidth  <= 0) maxWidth  = (int) Math.max(naturalWidth, 1);
+      if (maxHeight <= 0) maxHeight = (int) Math.max(naturalHeight, 1);
     }
 
     double measuredWidth  = naturalWidth;

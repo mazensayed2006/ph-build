@@ -88,7 +88,14 @@ public class ConversationItemThumbnail extends ThumbnailView {
     setConversationColor(missingThumbnailBackgroundColor);
     applyCorners();
 
-    super.setImageResource(requestManager, slide, showControls, isPreview, 0, 0, missingThumbnailBackgroundColor);
+    /* THE PICTURE'S OWN SIZE, NOT ZERO. This passed 0, 0, which becomes `dimens` inside
+       ThumbnailView - so every bubble picture was "size unknown" no matter what the row said, and
+       the bubble then measured itself from nothing. The attachment carries the width and height the
+       media path recorded; they are handed over here. */
+    final int pictureWidth  = slide.asAttachment().getWidth();
+    final int pictureHeight = slide.asAttachment().getHeight();
+    super.setImageResource(requestManager, slide, showControls, isPreview,
+                           pictureWidth, pictureHeight, missingThumbnailBackgroundColor);
   }
 
   public Object setCorners(int topLeft, int topRight, int bottomRight, int bottomLeft) {

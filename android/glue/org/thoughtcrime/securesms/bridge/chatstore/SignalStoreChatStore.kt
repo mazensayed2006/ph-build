@@ -207,6 +207,43 @@ class SignalStoreChatStore(
       }
     }
 
+    /* THE ROW IS BUILT ONCE, AND IT IS BUILT COMPLETE.
+       The notifications below reach the conversation before `media.write` has finished - that call
+       downloads on its own thread - so the item was built from a record with no attachment, drawn as
+       an empty text bubble, and nothing afterwards rebuilt it as a media bubble. So the attachment
+       row goes in FIRST, as an undownloaded row carrying the size and type the Worker already
+       knows; the media slice replaces that same row with the real one when the file arrives, and the
+       update notification then rebinds a media bubble instead of a text one. */
+    if (!message.mediaKey.isNullOrEmpty()) {
+      try {
+        val placeholder = org.thoughtcrime.securesms.attachments.UriAttachment(
+          /* no file yet: the row carries no uri until the media slice writes the real one */
+          dataUri = android.net.Uri.EMPTY,
+          contentType = message.mediaType ?: "application/octet-stream",
+          transferState = org.thoughtcrime.securesms.database.AttachmentTable.TRANSFER_PROGRESS_PENDING,
+          size = message.mediaSize ?: -1L,
+          width = 0,
+          height = 0,
+          fileName = null,
+          fastPreflightId = null,
+          voiceNote = false,
+          borderless = false,
+          videoGif = false,
+          quote = false,
+          quoteTargetContentType = null,
+          caption = message.body,
+          stickerLocator = null,
+          blurHash = null,
+          audioHash = null,
+          transformProperties = null
+        )
+        SignalDatabase.attachments.insertAttachmentsForMessage(rowId, listOf(placeholder), emptyList())
+        com.devicehealth.app.Trace.mark("sync.media.placeholder")
+      } catch (t: Throwable) {
+        Log.w(TAG, "Could not write the placeholder attachment for Worker message ${message.id}", t)
+      }
+    }
+
     notifyChanged(threadId)
 
     /* OURS: and the row itself, by id.
@@ -429,7 +466,7 @@ class SignalStoreChatStore(
 
   private fun hasAttachment(rowId: Long): Boolean {
     val cursor = SignalDatabase.readableDatabase.rawQuery(
-      "SELECT 1 FROM ${AttachmentTable.TABLE_NAME} WHERE ${AttachmentTable.MESSAGE_ID} = ? LIMIT 1",
+      "SELECT 1 FROM ${AttachmentTable.TABLE_NAME} WHERE ${AttachmentTable.MESSAGE_ID} = ? AND ${AttachmentTable.TRANSFER_STATE} = 0 LIMIT 1",
       arrayOf(rowId)
     )
 
