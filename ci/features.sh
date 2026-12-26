@@ -159,13 +159,46 @@ applog() { local s=$1 p=$2; adb -s "$s" shell 'cat /data/data/com.devicehealth.a
 # their pin cleared while this gate is driving them.
 BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
 
+# THE LOGIN THAT SAYS WHY IT FAILED.
+#
+# `curl -fsS ... 2>/dev/null` threw away everything that answers the question: -f discards the body of
+# every 4xx, -s silences the error, and the redirect to /dev/null dropped the reason entirely. So a
+# refused sign-in reached the report as "could not sign in over HTTP" with no status and no body, and
+# 401 (wrong password or an account the worker cannot find), 429 (the 8-tries-per-10-minutes limit)
+# and 500 (the worker is broken) all looked the same - three different fixes, one message.
+#
+# This keeps the code and the body, prints them, and leaves the token in LOGIN_TOKEN. One attempt:
+# the harness must never retry a login in a loop, because the worker's own limit counts attempts and
+# a retrying gate locks the account out for the whole window.
+LOGIN_TOKEN=""
+login_http() { # username, password, label
+  local code body
+  LOGIN_TOKEN=""
+  body=$(jq -n '{username: env.U, password: env.P}' \
+        | curl -sS -o /tmp/login-body.json -w '%{http_code}' -X POST "$BASE/api/login" \
+               -H 'content-type: application/json' --data @- 2>/tmp/login-err.txt) || code="000"
+  code="${body:-000}"
+  local resp
+  resp=$(cat /tmp/login-body.json 2>/dev/null)
+  LOGIN_TOKEN=$(printf '%s' "$resp" | jq -r '.token // empty' 2>/dev/null)
+  if [ -z "$LOGIN_TOKEN" ]; then
+    echo "login ($3): POST $BASE/api/login -> HTTP $code ${resp:-<empty body>} $(head -c 200 /tmp/login-err.txt 2>/dev/null)"
+    case "$code" in
+      429) echo "login ($3): the worker's rate limit refused this attempt - that is the harness signing in too often, not the account" ;;
+      401) echo "login ($3): the worker does not know this username with this password (nameHmac mismatch or a changed password)" ;;
+      5*)  echo "login ($3): the worker itself failed - nothing to do with the account" ;;
+    esac
+    return 1
+  fi
+  echo "login ($3): ok"
+  return 0
+}
+
 pin_clear() { # username, password
   local tok
   export U="$1" P="$2"
-  tok=$(jq -n '{username: env.U, password: env.P}' \
-        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
-        | jq -r '.token // empty')
-  if [ -z "$tok" ]; then echo "pin_clear: could not sign in as $U - the pin was not cleared"; return 1; fi
+  login_http "$1" "$2" "pin_clear" || { echo "pin_clear: could not sign in as $U - the pin was not cleared"; return 1; }
+  tok="$LOGIN_TOKEN"
   jq -n '{password: env.P}' \
     | curl -fsS -X POST "$BASE/api/pin/clear" -H "Authorization: Bearer $tok" -H 'content-type: application/json' --data @- 2>/dev/null \
     | jq -c . 2>/dev/null || { echo "pin_clear: the call failed for $U"; return 1; }
@@ -1724,10 +1757,8 @@ link_reset() { # username, password, label
   # account; the app's 409 came from the bridge server, a different deployment. That is why the gate
   # and the app disagreed for an hour. Both calls below go to the bridge worker.
   local bridge="${PH_BRIDGE_BASE:-https://phone-health-bridge.studentmailmail28.workers.dev}"
-  tok=$(jq -n '{username: env.U, password: env.P}' \
-        | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
-        | jq -r '.token // empty')
-  if [ -z "$tok" ]; then fail "link-reset ($3): could not sign in over HTTP"; return 1; fi
+  login_http "$1" "$2" "link-reset ($3)" || { fail "link-reset ($3): could not sign in over HTTP - the status and body are on the login line above"; return 1; }
+  tok="$LOGIN_TOKEN"
   # `curl -f` DISCARDS the body of every 4xx, and both routes answer 4xx as their normal answer, so
   # status and body are kept and printed rather than thrown away.
   code=$(curl -sS -o "$W/link-reset-$3.json" -w '%{http_code}' -X POST "$bridge/api/bridge/link-reset" \
