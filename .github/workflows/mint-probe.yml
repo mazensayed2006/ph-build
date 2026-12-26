@@ -1,0 +1,94 @@
+name: mint probe (one phone, one question)
+
+# EIGHT MINUTES, ONE QUESTION: on a phone with no identity, does tapping the button labelled
+# MAKE A NEW KEY get into the chat? No second device, no sections, no wait longer than 30s.
+# Every future fix should be proved by a probe like this before a full pass is spent on it.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the -x86_64 release of it is installed'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  mint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: SDK and the one emulator image
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+
+      - name: boot one phone
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n mint -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          nohup "$SDK/emulator/emulator" -avd mint -port 5554 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/mint.log 2>&1 &
+          adb -s emulator-5554 wait-for-device
+          for i in $(seq 1 30); do
+            b=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            [ "$b" = "1" ] && { echo "up after $((i*4))s"; break; }
+            sleep 4
+          done
+          adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
+          adb -s emulator-5554 shell input keyevent 82 || true
+
+      - name: the apk and the probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          case "$SHA" in *-x86_64) TAG="apk-$SHA" ;; *) TAG="apk-$SHA-x86_64" ;; esac
+          echo "release: $TAG"
+          mkdir -p /tmp/feat
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/feat
+          sha256sum /tmp/feat/*.apk
+          adb -s emulator-5554 install -r -g /tmp/feat/*.apk
+          mkdir -p /tmp/probe && cp ci/where.py /tmp/probe/where.py
+          SERIAL=emulator-5554 bash ci/mint-probe.sh
+
+      - name: keep the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mint-probe
+          path: |
+            /tmp/probe/*.txt
+            /tmp/probe/*.xml
+          if-no-files-found: warn
