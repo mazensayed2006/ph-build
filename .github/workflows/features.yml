@@ -131,6 +131,11 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # the two accounts this run registers on the phones themselves, when the server has room
+          PH_NEW_USER: ${{ secrets.PH_NEW_USER }}
+          PH_NEW_PASS: ${{ secrets.PH_NEW_PASS }}
+          PH_NEW_USER_2: ${{ secrets.PH_NEW_USER_2 }}
+          PH_NEW_PASS_2: ${{ secrets.PH_NEW_PASS_2 }}
         run: bash ci/features.sh
 
       - name: keep the screens

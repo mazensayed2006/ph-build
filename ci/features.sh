@@ -879,27 +879,6 @@ register_account() { # serial, prefix, user, pass
   return 1
 }
 
-# REGISTER ON THE PHONE, WHICH IS THE ONLY ROUTE THAT NEEDS NOTHING FROM ANYONE ELSE.
-if want register; then
-  echo "##### REGISTER A FRESH ACCOUNT ON EACH PHONE"
-  if [ -z "${PH_NEW_USER:-}" ] || [ -z "${PH_NEW_PASS:-}" ]; then
-    block "register: PH_NEW_USER / PH_NEW_PASS are not set, so no account was created"
-  else
-    register_account $A a-reg "$PH_NEW_USER" "$PH_NEW_PASS" || true
-    if [ -n "${PH_NEW_USER_2:-}" ]; then register_account $B b-reg "$PH_NEW_USER_2" "$PH_NEW_PASS_2" || true; fi
-  fi
-  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
-    echo
-    echo "SECTIONS: $SECTIONS"
-    D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
-    F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
-    B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
-    echo "REGISTER RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL) ($D passed, $F failed, $B blocked) - accounts created on the phones themselves. This is NOT the full pass."
-    ls "$W"
-    exit "$FAIL"
-  fi
-fi
-
 # THE SIGNED-OUT DOOR, WHICH NEEDS NO ACCOUNT AT ALL.
 if want signin; then
   echo "##### THE SIGNED-OUT DOOR - the screens a phone that has never signed in walks through"
@@ -972,6 +951,42 @@ link_reset() { # username, password, label
 }
 
 echo "##### the link, before anything tries to open a chat"
+# REGISTER ON THE PHONE, WHICH IS THE ONLY ROUTE THAT NEEDS NOTHING FROM ANYONE ELSE.
+# This runs BEFORE the chats are opened: a phone that has never signed in has no identity, so a
+# password sign-in on it stops at the code wall. Two accounts made here hold identities this run
+# created, and the rest of the pass signs in with them.
+REG_OK=0
+if want register; then
+  echo "##### REGISTER A FRESH ACCOUNT ON EACH PHONE"
+  if [ -z "${PH_NEW_USER:-}" ] || [ -z "${PH_NEW_PASS:-}" ]; then
+    block "register: PH_NEW_USER / PH_NEW_PASS are not set, so no account was created"
+  else
+    if register_account $A a-reg "$PH_NEW_USER" "$PH_NEW_PASS"; then REG_OK=$((REG_OK+1)); fi
+    if [ -n "${PH_NEW_USER_2:-}" ]; then
+      if register_account $B b-reg "$PH_NEW_USER_2" "$PH_NEW_PASS_2"; then REG_OK=$((REG_OK+1)); fi
+    fi
+  fi
+  if ! want signin && ! want key && ! want text && ! want media && ! want nine && ! want d && ! want e; then
+    echo
+    echo "SECTIONS: $SECTIONS"
+    D=$(printf '%s\n' "${REPORT[@]}" | grep -c '^PASS' || true)
+    F=$(printf '%s\n' "${REPORT[@]}" | grep -c '^FAIL' || true)
+    B=$(printf '%s\n' "${REPORT[@]}" | grep -c '^BLOCKED' || true)
+    echo "REGISTER RESULT: $([ "$FAIL" = "0" ] && echo PASS || echo FAIL) ($D passed, $F failed, $B blocked) - accounts created on the phones themselves. This is NOT the full pass."
+    ls "$W"
+    exit "$FAIL"
+  fi
+fi
+
+# THE ACCOUNTS THE REST OF THE PASS SIGNS IN WITH. When this run made two accounts on the phones, every
+# later section uses those and not the CI pair: the CI accounts have no identity on a fresh emulator,
+# which is the wall that stopped the pass. The CI accounts stay untouched on the server.
+if [ "${REG_OK:-0}" -ge 2 ]; then
+  PH_CI_USER="$PH_NEW_USER"; PH_CI_PASS="$PH_NEW_PASS"
+  PH_CI_USER_2="$PH_NEW_USER_2"; PH_CI_PASS_2="$PH_NEW_PASS_2"
+  echo "##### the pass signs in with the accounts registered in this run: $PH_CI_USER on A, $PH_CI_USER_2 on B"
+fi
+
 if [ -n "${PH_CI_USER:-}" ]; then link_reset "$PH_CI_USER" "$PH_CI_PASS" "first account"; fi
 if [ -n "${PH_CI_USER_2:-}" ]; then link_reset "$PH_CI_USER_2" "$PH_CI_PASS_2" "second account"; fi
 
