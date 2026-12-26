@@ -57,6 +57,47 @@ want() { # section id
 
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
+# WHAT THE APP IS HOLDING, IN BYTES, AT A NAMED MOMENT. A crash with no stack is one problem; a
+# crash that says "OutOfMemoryError, 192 MB, 98 KB free" is a budget problem, and the only way to tell
+# a leak from a budget that is simply too small is to measure the same screen twice. Every call
+# appends one line to meminfo-series.txt so the numbers sit side by side in the artifact.
+meminfo() {
+  [ $# -ge 2 ] || { echo "meminfo needs <serial> <label>, got $#"; return 1; }
+  adb -s "$1" shell dumpsys meminfo com.devicehealth.app > "$W/$2-meminfo.txt" 2>/dev/null || true
+  local total java native
+  total=$(sed -n 's/.*TOTAL PSS:[[:space:]]*\([0-9]*\).*/\1/p' "$W/$2-meminfo.txt" | head -1)
+  java=$(sed -n 's/.*Java Heap:[[:space:]]*\([0-9]*\).*/\1/p' "$W/$2-meminfo.txt" | head -1)
+  native=$(sed -n 's/.*Native Heap:[[:space:]]*\([0-9]*\).*/\1/p' "$W/$2-meminfo.txt" | head -1)
+  printf '%s %s total=%s java=%s native=%s\n' "$(date +%H:%M:%S)" "$2" "${total:-?}" "${java:-?}" "${native:-?}" >> "$W/meminfo-series.txt"
+  echo "meminfo $2: total PSS ${total:-?} kB, java heap ${java:-?} kB, native heap ${native:-?} kB"
+}
+
+# THE WHOLE CRASH, NOT THE PART THAT FIT ON THE SCREEN. The app writes the record to its own file and
+# shows it; a UI text dump cuts a long body off ("..."), which is how a run reported "the app stopped"
+# with no stack at all. The dump's XML keeps the full attribute, so the stack is taken from there.
+crashtext() {
+  [ $# -ge 2 ] || { echo "crashtext needs <serial> <prefix>, got $#"; return 1; }
+  python3 - "$W/$2.xml" "$W/$2-crash.txt" <<'PYCRASH' || true
+import html, re, sys
+src, out = sys.argv[1], sys.argv[2]
+try:
+    s = open(src, encoding="utf-8", errors="replace").read()
+except OSError:
+    sys.exit(0)
+best = ""
+for m in re.finditer(r'text="([^"]{120,})"', s):
+    t = html.unescape(m.group(1))
+    if len(t) > len(best):
+        best = t
+if not best:
+    sys.exit(0)
+open(out, "w", encoding="utf-8").write(best + "\n")
+print("crash record: " + out)
+for line in best.splitlines()[:24]:
+    print("  " + line)
+PYCRASH
+}
+
 dump() { [ $# -ge 2 ] || { echo "dump needs <serial> <prefix>, got $#"; return 1; }; adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1; python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null; }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 # IS THE CONVERSATION ON SCREEN? The composer is the honest test, and its hint is NOT one string:
@@ -1703,6 +1744,8 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     else
       fail "2 photo: UNPROVEN - neither side shows the picture (A ${A_PX:-0} magenta pixels, B ${B_PX:-0}); the screens are a-photo-screen.png and b-photo-screen.png and the row count went ${BASEB:-0} -> ${ROWS_NOW:-0}, which is not the same thing"
     fi
+    meminfo $B b-mem-photo
+    meminfo $A a-mem-photo
     db_rows $B b-db "B after the photo"
     db_rows $A a-db "A after the photo"
     # ONE BUBBLE OR TWO. His rule (15:46): a picture and its caption are one bubble, the caption under
@@ -2007,6 +2050,28 @@ recovery_verifier $A a-rec
 
 echo "##### 11 RESTORE ON A SECOND DEVICE"
 block "11 restore on a fresh install: not driven in this run - it needs a fresh AVD, the password, the 24 words from 10, and then a message sealed before the restore has to open. It is the next gate's first item"
+
+echo "##### MEMORY: what the app was holding at the end, and whether a crash took it"
+meminfo $A a-mem-final
+meminfo $B b-mem-final
+if [ -f "$W/meminfo-series.txt" ]; then
+  echo "meminfo series (time label totalPSS javaHeap nativeHeap, kB):"
+  sed 's/^/  /' "$W/meminfo-series.txt"
+fi
+
+# A CRASH HIDES EVERY STEP AFTER IT, so the run says so explicitly and prints the record the app kept.
+# The screen text is not enough: a long body is cut to "..." by the text dump, which is exactly how a
+# previous run reported "the app stopped" with no stack at all.
+for pair in "$A a-crash" "$B b-crash"; do
+  set -- $pair
+  dump "$1" "$2"
+  if grep -q "The app stopped last time" "$W/$2-texts.txt" 2>/dev/null; then
+    fail "crash ($1): the app died and its own report screen is up - every result after that point on this phone is worthless"
+    crashtext "$1" "$2"
+  else
+    say "crash ($1): no crash report on screen at the end of the run"
+  fi
+done
 
 echo
 echo "================ feature gate ================"
