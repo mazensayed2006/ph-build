@@ -68,6 +68,18 @@ class MediaEditActivity : ComponentActivity() {
   companion object {
     const val EXTRA_PATH = "path"
 
+    /* OURS: THE WHOLE PICK IN ONE EDITOR, NOT ONE EDITOR PER PICTURE.
+
+       He put it exactly: «هو بيفتحلي كذا تاب محرر» - picking three pictures opened three editor
+       screens, one after another, and each had to be confirmed on its own. Their screen already shows
+       a batch: the pager pages through the selection and the summary pill counts "2 of 3". The host
+       was the thing that opened it once per file.
+
+       So the batch arrives here as a list, and the screen shows all of them with the first one
+       focused. Their own "Add media" already appends to the same selection, which is the proof the
+       screen carries more than one. */
+    const val EXTRA_PATHS = "paths"
+
     /* The same bound our editor host uses (OurEditorModelBuilder.MAX_EDIT_DIMENSION), which is their
        own high-quality level for a photo. */
     private const val MAX_EDIT_DIMENSION = 4096
@@ -128,19 +140,47 @@ class MediaEditActivity : ComponentActivity() {
     OurCameraWiring.install(application)
     org.signal.mediasend.MediaSendDependencies.install(application)
 
-    val path = intent.getStringExtra(EXTRA_PATH)
-    if (path == null || !File(path).exists()) {
+    val fromList = intent.getStringArrayListExtra(EXTRA_PATHS).orEmpty()
+    val paths = (if (fromList.isNotEmpty()) fromList else listOfNotNull(intent.getStringExtra(EXTRA_PATH)))
+      .filter { it.isNotBlank() && File(it).exists() }
+    if (paths.isEmpty()) {
       setResult(RESULT_CANCELED)
       finish()
       return
     }
 
-    val sourceUri = Uri.fromFile(File(path))
-    val built = OurEditorModelBuilder.forImage(sourceUri, Color.BLACK)
-    model = built.model
-    media = readMedia(sourceUri)
     controllers = ImageController.Container()
-    models[sourceUri] = model
+    val batchMedia = ArrayList<Media>()
+    val batchEditors = HashMap<Uri, EditorState>()
+    var firstModel: EditorModel? = null
+    var firstUri: Uri? = null
+    for (each in paths) {
+      try {
+        val uri = Uri.fromFile(File(each))
+        val built = OurEditorModelBuilder.forImage(uri, Color.BLACK)
+        val m = readMedia(uri)
+        models[uri] = built.model
+        batchEditors[uri] = EditorState.Image(built.model)
+        batchMedia.add(m)
+        if (firstModel == null) {
+          firstModel = built.model
+          firstUri = uri
+        }
+      } catch (t: Throwable) {
+        /* one unreadable file must not lose the rest of the batch */
+        MediaDiag.step("edit.batch", "failed", "unreadable", -1L, "image/jpeg")
+      }
+    }
+    val first = firstModel
+    val firstAt = firstUri
+    if (first == null || firstAt == null || batchMedia.isEmpty()) {
+      setResult(RESULT_CANCELED)
+      finish()
+      return
+    }
+    model = first
+    media = batchMedia.first()
+    Trace.mark("edit.batch n=" + batchMedia.size)
 
     val recipient = recipientNow()
     val chatColor = try {
@@ -153,9 +193,9 @@ class MediaEditActivity : ComponentActivity() {
 
     state = MediaEditState(
       recipientId = recipient?.let { org.signal.mediasend.MediaRecipientId(it.id.toLong()) },
-      selectedMedia = listOf(media),
-      focusedMedia = media,
-      editorStateMap = mapOf(sourceUri to EditorState.Image(model)),
+      selectedMedia = batchMedia,
+      focusedMedia = batchMedia.first(),
+      editorStateMap = batchEditors,
       sentMediaQuality = org.signal.core.models.media.SentMediaQuality.STANDARD,
       videoTranscodingTiers = emptyList()
     )
@@ -338,40 +378,66 @@ class MediaEditActivity : ComponentActivity() {
 
   /** Their model renders the picture with every edit in it; ours only chooses where it lands. */
   private fun renderAndReturn(saveToGallery: Boolean) {
-    val rendered: Bitmap = model.render(this, RendererTypeface) ?: run {
-      MediaDiag.step("edit.render", "failed", "no-model")
-      setResult(RESULT_CANCELED)
-      finish()
-      return
-    }
+    /* EVERY PICTURE OF THE BATCH, RENDERED. The screen holds the whole selection, so Next has to hand
+       back the whole selection: returning the focused page alone is what made a three-picture pick
+       send one picture. A picture the screen has no model for goes as it was picked rather than
+       disappearing. */
+    val selection: List<Media> = state?.selectedMedia?.takeIf { it.isNotEmpty() } ?: listOf(media)
+    val renderedPaths = ArrayList<String>()
 
     if (saveToGallery) {
-      val uri = writeToGallery(rendered)
+      var saved = 0
+      for (each in selection) {
+        val m = models[each.uri] ?: model
+        val bmp = try { m.render(this, RendererTypeface) } catch (t: Throwable) { null } ?: continue
+        if (writeToGallery(bmp) != null) saved++
+      }
       Toast.makeText(
         this,
-        if (uri != null) ar("تم الحفظ في المعرض", "Saved to the gallery") else ar("تعذر الحفظ", "Could not save"),
+        if (saved > 0) ar("تم الحفظ في المعرض", "Saved to the gallery") else ar("تعذر الحفظ", "Could not save"),
         Toast.LENGTH_SHORT
       ).show()
       return
     }
 
-    val out = File(cacheDir, "edited-" + System.currentTimeMillis() + ".jpg")
-    try {
-      FileOutputStream(out).use { rendered.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-    } catch (e: Exception) {
-      MediaDiag.step("edit.render", "failed", "write:" + e.javaClass.simpleName)
+    for ((index, each) in selection.withIndex()) {
+      val m = models[each.uri] ?: model
+      val bmp = try { m.render(this, RendererTypeface) } catch (t: Throwable) { null }
+      if (bmp == null) {
+        /* the file as it was picked: better an unedited picture than a missing one */
+        val path = each.uri.path
+        if (path != null && File(path).exists()) renderedPaths.add(path)
+        MediaDiag.step("edit.render", "failed", "no-model", -1L, "image/jpeg")
+        continue
+      }
+      val out = File(cacheDir, "edited-" + System.currentTimeMillis() + "-" + index + ".jpg")
+      try {
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        renderedPaths.add(out.absolutePath)
+      } catch (e: Exception) {
+        MediaDiag.step("edit.render", "failed", "write:" + e.javaClass.simpleName, -1L, "image/jpeg")
+        val path = each.uri.path
+        if (path != null && File(path).exists()) renderedPaths.add(path)
+      }
+    }
+
+    if (renderedPaths.isEmpty()) {
+      MediaDiag.step("edit.render", "failed", "nothing-rendered")
       setResult(RESULT_CANCELED)
       finish()
       return
     }
-    MediaDiag.step("edit.render", "ok", "", out.length(), "image/jpeg")
+    MediaDiag.step("edit.render", "ok", "", renderedPaths.size.toLong(), "image/jpeg")
+    Trace.mark("edit.result n=" + renderedPaths.size)
 
     setResult(
       RESULT_OK,
       Intent()
-        .putExtra("path", out.absolutePath)
+        .putStringArrayListExtra(EXTRA_PATHS, renderedPaths)
+        /* the single path stays for any caller that still reads one */
+        .putExtra("path", renderedPaths.first())
         .putExtra("kind", "photo")
-        /* the caption he typed in their pill, which our chat sends with the picture */
+        /* the caption he typed in their pill, which our chat sends with the pictures */
         .putExtra("caption", state?.message?.toString().orEmpty())
     )
     finish()

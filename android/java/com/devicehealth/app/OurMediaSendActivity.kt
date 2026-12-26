@@ -328,13 +328,27 @@ class OurMediaSendActivity : Activity() {
       val photo = waiting.editing ?: pendingPhoto
 
       if (resultCode == RESULT_OK && data != null) {
-        val edited = data.getStringExtra("path")
         data.getStringExtra("caption")?.takeIf { it.isNotEmpty() }?.let { waiting.caption = it }
-        val source = if (!edited.isNullOrBlank()) File(edited) else photo?.let { File(it.first) }
-        if (source != null) {
-          waiting.media.add(media(source, photo?.second ?: "image/jpeg", null))
+        /* the editor answers with the whole batch; the single path is only the fallback */
+        val editedList = data.getStringArrayListExtra(MediaEditActivity.EXTRA_PATHS)
+        if (editedList != null && editedList.isNotEmpty()) {
+          for (each in editedList) {
+            val f = File(each)
+            if (f.exists() && f.length() > 0L) {
+              waiting.media.add(media(f, "image/jpeg", null))
+            } else {
+              Trace.mark("media.edit.ok-no-file")
+            }
+          }
+          Trace.mark("media.edit.took n=" + editedList.size)
         } else {
-          Trace.mark("media.edit.ok-no-file")
+          val edited = data.getStringExtra("path")
+          val source = if (!edited.isNullOrBlank()) File(edited) else photo?.let { File(it.first) }
+          if (source != null) {
+            waiting.media.add(media(source, photo?.second ?: "image/jpeg", null))
+          } else {
+            Trace.mark("media.edit.ok-no-file")
+          }
         }
       } else {
         /* he backed out of this picture: it leaves the batch, and it is not queued again */
@@ -437,6 +451,7 @@ class OurMediaSendActivity : Activity() {
     }
 
     batch = waiting
+    com.devicehealth.app.Trace.mark("media.batch photos=" + waiting.photos.size + " clips=" + waiting.clips.size)
     if (waiting.photos.isNotEmpty()) editNextPhoto() else trimNextClip()
   }
 
@@ -448,19 +463,57 @@ class OurMediaSendActivity : Activity() {
    * does not lose the pick - the file goes as it was picked, which is what the trim screen does for a
    * clip that cannot open.
    */
+  /**
+   * OURS: ONE EDITOR FOR THE WHOLE PICK, NOT ONE PER PICTURE.
+   *
+   * He put it exactly: «هو بيفتحلي كذا تاب محرر... مع ان المحرر في خيار ان يفتح كذا صورة ف المرة».
+   * Three pictures meant three editor screens, each confirmed on its own, and the rail that their
+   * screen already has - the one that counts "2 of 3" - never appeared. The picker was never the
+   * problem; this loop was: it took one photo out of the queue and opened a session for it.
+   *
+   * Now the whole queue goes to the editor at once and the screen shows the batch. The name stays
+   * because the callers are the pick's own flow and they mean "the editing step".
+   */
   private fun editNextPhoto() {
     val waiting = batch ?: return
 
-    val next = waiting.photos.removeFirstOrNull()
-    if (next == null) {
+    if (waiting.photos.isEmpty()) {
       waiting.editing = null
       trimNextClip()
       return
     }
 
-    waiting.editing = next
-    pendingPhoto = next
-    openEditor(next.first)
+    val all = ArrayList(waiting.photos)
+    waiting.photos.clear()
+    waiting.editing = all.firstOrNull()
+    pendingPhoto = all.firstOrNull()
+    Trace.mark("media.edit.batch n=" + all.size)
+    openEditorFor(all.map { it.first })
+  }
+
+  private fun openEditorFor(paths: List<String>) {
+    try {
+      startActivityForResult(
+        Intent(this, MediaEditActivity::class.java)
+          .putStringArrayListExtra(MediaEditActivity.EXTRA_PATHS, ArrayList(paths))
+          .putExtra(MediaEditActivity.EXTRA_PATH, paths.first()),
+        REQ_EDIT
+      )
+    } catch (t: Throwable) {
+      Log.w(TAG, "the editor did not open; the pictures go as they were picked", t)
+      val waiting = batch
+      if (waiting != null) {
+        for (each in paths) {
+          val f = File(each)
+          if (f.exists() && f.length() > 0L) waiting.media.add(media(f, "image/jpeg", null))
+        }
+        waiting.editing = null
+        pendingPhoto = null
+        trimNextClip()
+      } else {
+        cancelled()
+      }
+    }
   }
 
   private fun openEditor(path: String) {
@@ -584,6 +637,10 @@ class OurMediaSendActivity : Activity() {
 
   /** The answer the conversation reads: one list of files, one body, one send type. */
   private fun deliver(media: List<Media>, body: String) {
+    /* OURS: the other half of "multi-select does not work" - the picker returned N and the send path
+       is about to carry M. When N and M disagree, the loss is here, in the per-picture editor turn,
+       and not in the picker. */
+    com.devicehealth.app.Trace.mark("media.deliver n=" + media.size)
     batch = null
 
     if (media.isEmpty()) {
