@@ -1,0 +1,101 @@
+name: pair probe (two phones, one question)
+
+# TWO PHONES, ONE QUESTION: how does a pair get linked in the app's own words, and does sending turn on
+# when it is? No sections and no exchange. It prints the literal labels on each side at each step, so
+# the guide's pairing page is written from screens rather than from a paraphrase.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the -x86_64 release of it is installed on both phones'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  pair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulators
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: SDK and the image
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+
+      - name: boot two phones side by side
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          for n in a b; do
+            echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "ph$n" -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          done
+          nohup "$SDK/emulator/emulator" -avd pha -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/a.log 2>&1 &
+          nohup "$SDK/emulator/emulator" -avd phb -port 5556 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/b.log 2>&1 &
+          for port in 5554 5556; do
+            adb -s "emulator-$port" wait-for-device
+            for i in $(seq 1 40); do
+              v=$(adb -s "emulator-$port" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+              [ "$v" = "1" ] && { echo "emulator-$port up after $((i*4))s"; break; }
+              sleep 4
+            done
+            adb -s "emulator-$port" shell settings put global window_animation_scale 0.0 || true
+            adb -s "emulator-$port" shell settings put global hide_error_dialogs 1 || true
+            adb -s "emulator-$port" shell input keyevent 82 || true
+          done
+          sleep 15
+          adb devices
+
+      - name: the apk on both, then the pairing probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          case "$SHA" in *-x86_64) TAG="apk-$SHA" ;; *) TAG="apk-$SHA-x86_64" ;; esac
+          mkdir -p /tmp/feat
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/feat
+          sha256sum /tmp/feat/*.apk
+          adb -s emulator-5554 install -r -g /tmp/feat/*.apk
+          adb -s emulator-5556 install -r -g /tmp/feat/*.apk
+          mkdir -p /tmp/probe && cp ci/where.py /tmp/probe/where.py
+          SERIAL_A=emulator-5554 SERIAL_B=emulator-5556 bash ci/pair-probe.sh
+
+      - name: keep the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pair-probe
+          path: |
+            /tmp/probe/*.txt
+            /tmp/probe/*.xml
+          if-no-files-found: warn
