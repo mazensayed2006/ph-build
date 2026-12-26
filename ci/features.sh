@@ -885,6 +885,33 @@ db_rows() { # serial, prefix, label
   python3 "$HERE/dbrows.py" "$W" "$p" "$label"
 }
 
+# THE DUPLICATE-ROW COUNTERS, FROM THE ONLY READER THAT CAN SEE THEM.
+#
+# The gate pulled signal.db and opened it with plain sqlite, which answered "file is not a database" -
+# the phone's database is encrypted - so these numbers were never measured on any run. The app can
+# read its own database, so it writes the counts into its trace (DbCounters.kt, one `db.attach` line)
+# and this reads them back. A message with more than one attachment row is the duplicate-tile defect;
+# a file under more than one message is the write path that leaves extra rows.
+dbcounters() { # serial, prefix, what
+  local s=$1 p=$2 what=$3 t line dup shared rows msgs
+  t=$(tracemarks "$s" "$p")
+  line=$(printf '%s\n' "$t" | grep -o 'db\.attach [^|]*' | tail -1)
+  if [ -z "$line" ]; then
+    say "duplicate rows ($what, $s): the app wrote no db.attach line in this run - not measured"
+    return 0
+  fi
+  echo "duplicate-row counters ($what, $s): $line"
+  dup=$(printf '%s' "$line" | sed -n 's/.*dup-messages=\([0-9]*\).*/\1/p')
+  shared=$(printf '%s' "$line" | sed -n 's/.*shared-files=\([0-9]*\).*/\1/p')
+  rows=$(printf '%s' "$line" | sed -n 's/.* rows=\([0-9]*\).*/\1/p')
+  msgs=$(printf '%s' "$line" | sed -n 's/.* messages=\([0-9]*\).*/\1/p')
+  if [ "${dup:-0}" = "0" ] && [ "${shared:-0}" = "0" ]; then
+    pass "duplicate rows ($what): none - $rows attachment row(s) over $msgs message(s), no message with more than one row, no file under more than one message ($s)"
+  else
+    fail "duplicate rows ($what): ${dup:-?} message(s) carry more than one attachment row and ${shared:-?} file(s) sit under more than one message, out of $rows row(s) over $msgs message(s) ($s) - the screen draws a picture once per row"
+  fi
+}
+
 media_marks() { # serial, prefix
   local s=$1 p=$2 t
   t=$(tracemarks "$s" "$p")
@@ -1748,6 +1775,10 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     meminfo $A a-mem-photo
     db_rows $B b-db "B after the photo"
     db_rows $A a-db "A after the photo"
+    # the database above cannot be opened off the phone (it is encrypted); these two lines are the
+    # numbers, written by the app itself
+    dbcounters $A a-dbcount "the sender's own thread"
+    dbcounters $B b-dbcount "the receiver's thread"
     # ONE BUBBLE OR TWO. His rule (15:46): a picture and its caption are one bubble, the caption under
     # the picture inside the same bubble, with the time and the tick on that bubble's bottom row. The
     # dump's own rectangles answer it: the caption must sit inside the picture's width, directly under
