@@ -434,6 +434,40 @@ send_control() { # prefix -> "x y"
   python3 "$HERE/sendpos.py" "$W/$p.xml"
 }
 
+# PICK A PICTURE, LET THE EDITOR OPEN, PRESS BACK. True when the app came back to the chat; the
+# caller compares the conversation's own attachment count before and after.
+# His report (15:55): the picture opened in the editor, he pressed the return arrow instead of the
+# send arrow, and it was sent. The proof of the fix has to be the conversation after the back press,
+# so this stops before any send control is touched.
+pick_and_back_out() { # serial, prefix
+  local s=$1 p=$2 tile i
+  if ! tapf "$p-bk0" "Add attachment" "$s"; then return 1; fi
+  sleep 3; dump "$s" "$p-bk1"
+  if ! tapf "$p-bk1" "Gallery" "$s" && ! tapf "$p-bk1" "Photos" "$s"; then return 1; fi
+  sleep 5; dump "$s" "$p-bk2"
+  tile=""
+  for i in 2 0 1 3 4 5; do
+    tile=$(python3 "$W/where.py" "$W/$p-bk2.xml" class "android.widget.ImageView#$i" 2>/dev/null)
+    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+  done
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then echo "  no image tile in the picker"; return 1; fi
+  adb -s "$s" shell input tap $tile; sleep 5
+  dump "$s" "$p-bk3"
+  echo "===== the screen the picked photo opened on $s ====="
+  head -20 "$W/$p-bk3-texts.txt"
+  shot "$s" "$p-bk-editor"
+  # THE BACK PRESS. The hardware key is the same path as the on-screen return arrow on this screen,
+  # and it is the one a person reaches for.
+  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1
+  sleep 3; dump "$s" "$p-bk4"
+  if ! chat_open "$p-bk4"; then
+    adb -s "$s" shell input keyevent 4 >/dev/null 2>&1
+    sleep 2; dump "$s" "$p-bk5"
+  fi
+  shot "$s" "$p-bk-after"
+  chat_open "$p-bk5" 2>/dev/null || chat_open "$p-bk4"
+}
+
 attach_photo() { # serial, prefix -> 0 when a photo was sent
   local s=$1 p=$2 kind
   seed_photo "$s"
@@ -1679,6 +1713,23 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     python3 "$HERE/bubblebox.py" "$W/a-bubble.xml" "A caption-in-bubble" || true
     dump $B b-bubble
     python3 "$HERE/bubblebox.py" "$W/b-bubble.xml" "B caption-in-bubble" || true
+    # BACK IS NOT SEND. Counted on the phone itself: the conversation's attachment rows before the
+    # editor is opened and after it is backed out of. Equal means nothing was sent.
+    if [ -n "${ROWS_NOW:-}" ]; then
+      BACK_BEFORE=$(db_rows $A a-bk-pre "A before the back press" 2>/dev/null | sed -n 's/.*attachment rows: \([0-9]*\),.*/\1/p' | head -1)
+      if pick_and_back_out $A a-bk; then
+        BACK_AFTER=$(db_rows $A a-bk-post "A after the back press" 2>/dev/null | sed -n 's/.*attachment rows: \([0-9]*\),.*/\1/p' | head -1)
+        echo "attachment rows before the back press: ${BACK_BEFORE:-?}, after: ${BACK_AFTER:-?}"
+        if [ -n "$BACK_BEFORE" ] && [ "$BACK_BEFORE" = "$BACK_AFTER" ]; then
+          pass "6 back press: leaving the editor sent nothing (${BACK_AFTER} attachment rows before and after; a-bk-after.png)"
+        else
+          fail "6 back press: the attachment count went ${BACK_BEFORE:-?} -> ${BACK_AFTER:-?}, so a picture left the editor without a send (a-bk-after.png)"
+        fi
+      else
+        say "6 back press: the editor was not reached, so backing out of it could not be measured"
+      fi
+    fi
+
     # AND THE INK HE ACTUALLY LOOKS AT: the time and the tick inside his own bubble. The footer's
     # rectangle comes from the dump; the pixels come from the screencap. White ink leaves near-white
     # pixels inside that box, a colour that belongs on the app's surface leaves none.
