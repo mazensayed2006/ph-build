@@ -659,6 +659,42 @@ send_media_and_shot() { # serial, prefix, what(photo|video), caption, shot-name
   echo "bubble shot ($what): $name.png"
 }
 
+# A CRASH THAT COSTS HIM THE PICTURE IS WORSE THAN THE CRASH. Kill the app in the middle of a
+# picture upload, bring it back, and check the queued picture is still in the thread and that the
+# upload continues from the pieces the worker holds instead of starting again or vanishing.
+kill_mid_send() { # serial, prefix
+  local s=$1 p=$2 before after resumed tile
+  seed_photo "$s"
+  dump "$s" "$p-k0"
+  if ! tapf "$p-k0" "Add attachment" "$s"; then block "kill-mid-send ($s): no attach control, so the send could not be started"; return 0; fi
+  sleep 3; dump "$s" "$p-k1"
+  if ! tapf "$p-k1" "Gallery" "$s" && ! tapf "$p-k1" "Photos" "$s"; then block "kill-mid-send ($s): no Gallery entry"; return 0; fi
+  sleep 5; dump "$s" "$p-k2"
+  tile=$(python3 "$W/where.py" "$W/$p-k2.xml" class "android.widget.ImageView#2" 2>/dev/null)
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then block "kill-mid-send ($s): no tile in the picker"; return 0; fi
+  adb -s "$s" shell input tap $tile; sleep 3
+  dump "$s" "$p-k3"
+  tapf "$p-k3" "Send" "$s" >/dev/null 2>&1 || true
+  sleep 2
+  sh "$s" am force-stop com.devicehealth.app >/dev/null 2>&1
+  echo "killed the app on $s during the upload"
+  sleep 3
+  sh "$s" am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  sleep 12
+  dump "$s" "$p-k4"
+  before=$(imgrows "$p-k0" 2>/dev/null)
+  after=$(imgrows "$p-k4" 2>/dev/null)
+  resumed=$(tracemarks "$s" "$p-k5" | grep -c 'upload.resume' || true)
+  echo "kill-mid-send: picture rows before ${before:-0}, after the relaunch ${after:-0}, upload.resume marks ${resumed:-0}"
+  if [ "${after:-0}" -gt "${before:-0}" ] && [ "${resumed:-0}" -gt 0 ]; then
+    pass "kill-mid-send ($s): the queued picture survived the kill and the retry resumed from the pieces the worker holds (rows ${before:-0} -> ${after:-0}, ${resumed} upload.resume mark(s))"
+  elif [ "${after:-0}" -gt "${before:-0}" ]; then
+    fail "kill-mid-send ($s): the queued picture survived (rows ${before:-0} -> ${after:-0}) but nothing resumed - no upload.resume mark, so the retry started the file again"
+  else
+    fail "kill-mid-send ($s): the queued picture did not survive the kill (rows ${before:-0} -> ${after:-0})"
+  fi
+}
+
 # THE SETTINGS ROUTES to wallpaper and profile, measured the same way: find the control that opens
 # them and say what it shows. No guessing at coordinates.
 route_survey() { # serial, prefix, label
@@ -1845,6 +1881,7 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     dbcounters $A a-dbcount "the sender's own thread"
     dbcounters $B b-dbcount "the receiver's thread"
     # THE THREE BUBBLES, captured on the sender's phone: uncaptioned, captioned, video
+    kill_mid_send $A a-kill
     if want bubbles; then
       send_media_and_shot $A a-bub1 photo "" bubble-uncaptioned
       send_media_and_shot $A a-bub2 photo "caption" bubble-captioned
