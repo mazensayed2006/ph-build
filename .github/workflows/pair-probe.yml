@@ -88,6 +88,12 @@ jobs:
           adb -s emulator-5554 install -r -g /tmp/feat/*.apk
           adb -s emulator-5556 install -r -g /tmp/feat/*.apk
           mkdir -p /tmp/probe && cp ci/where.py /tmp/probe/where.py
+          # THE ACCOUNTS ALREADY ON THE SERVER. The server's account cap is full, so a probe that
+          # registers cannot get a second phone past the form; these two sign in instead.
+          PROBE_A_USER: ${{ secrets.PH_NEW_USER }}
+          PROBE_A_PASS: ${{ secrets.PH_NEW_PASS }}
+          PROBE_B_USER: ${{ secrets.PH_NEW_USER_2 }}
+          PROBE_B_PASS: ${{ secrets.PH_NEW_PASS_2 }}
           SERIAL_A=emulator-5554 SERIAL_B=emulator-5556 bash ci/pair-probe.sh
 
       - name: keep the dumps
