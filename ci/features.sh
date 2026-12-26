@@ -275,7 +275,11 @@ door() { # serial, prefix
 # ended"). That sentence is the finding; a door gesture replayed on a device that is already past the
 # door only buries it. Empty when the screen says none of these.
 refusal() { # prefix
-  grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|Waiting for the other phone|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
+  # "Waiting for the other phone" is deliberately NOT here. Both phones have to be open before the
+  # link forms, and they are driven one after the other, so this phone can sit on that screen while
+  # the other signs in. Treating it as a refusal failed the step at 507s in run 51980408783 while
+  # that same run's final dumps showed BOTH phones in the chat with the peer online.
+  grep -m1 -iE 'the chat is closed|revoked|not ready|Session ended|linked yet|needs its password|Cannot reach the server' "$W/$1-texts.txt" 2>/dev/null | tr -s ' '
 }
 
 # THE NEW-KEY SCREEN. When the other phone publishes a new identity key the app stops at
@@ -391,8 +395,12 @@ to_chat() { # serial, user, pass, prefix
       if mint_if_asked "$p-state" "$s"; then sleep 10; continue; fi
       line=$(refusal "$p-state"); [ -n "$line" ] && break
     done
-    if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
-      has "$p-state" "Waiting for the other phone" || has "$p-state" "needs its password" ||
+    if has "$p-state" "Waiting for the other phone"; then
+      # the link is forming: this phone is legitimately waiting for the other one, which the run
+      # drives next. Keep waiting rather than calling it a fault.
+      echo "on $s the app is waiting for the other phone - that is the link forming, not a fault"
+    elif has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
+      has "$p-state" "needs its password" ||
       has "$p-state" "Cannot reach the server"; then
       echo "===== the app answered instead of opening the chat on $s ====="
       cat "$W/$p-state-texts.txt"; shot "$s" "$p-refused"
@@ -542,8 +550,38 @@ pick_and_back_out() { # serial, prefix
   chat_open "$p-bk5" 2>/dev/null || chat_open "$p-bk4"
 }
 
-attach_photo() { # serial, prefix -> 0 when a photo was sent
-  local s=$1 p=$2 kind
+# ONE TEXT, THEN THE NUMBER THE LATENCY QUESTION TURNS ON.
+#
+# The composer's Send control is `content-desc=Send` (R.string.native_chat_send). The marks this
+# reads back are `text.send`, `text.send.ok` and `perf.send.post=<ms>`; a send that leaves no
+# `text.send.ok` is reported as a failure with the trace beside it, not as "probably fine".
+send_text() { # serial, prefix -> 0 when a text was sent
+  local s=$1 p=$2 field sc post
+  dump "$s" "$p-tx0"
+  field=$(python3 "$W/where.py" "$W/$p-tx0.xml" class 'android.widget.EditText#0')
+  if [ -z "$field" ] || [ "$field" = "0 0" ]; then
+    fail "text send ($s): no composer field on the chat screen (the dump is in $p-tx0-texts.txt)"; return 1
+  fi
+  adb -s "$s" shell input tap $field; sleep 1
+  adb -s "$s" shell input text "gateping"; sleep 2
+  dump "$s" "$p-tx1"
+  sc=$(send_control "$p-tx1")
+  if [ -z "$sc" ] || [ "$sc" = "0 0" ]; then
+    fail "text send ($s): no Send control after typing (the dump is in $p-tx1-texts.txt)"; return 1
+  fi
+  adb -s "$s" shell input tap $sc; sleep 5
+  traceof "$s" "$p-tx"
+  if grep -q 'text.send.ok' "$W/$p-tx-trace.txt" 2>/dev/null; then
+    post=$(grep -oE 'perf\.send\.post=[0-9]+ms' "$W/$p-tx-trace.txt" | tail -1)
+    pass "text send ($s): the message went - ${post:-perf.send.post was not written for this send}"
+    return 0
+  fi
+  fail "text send ($s): no text.send.ok in the trace after tapping Send - the trace is in $p-tx-trace.txt"
+  return 1
+}
+
+attach_photo() { # serial, prefix, count -> 0 when the photo(s) were sent
+  local s=$1 p=$2 count=${3:-1} kind
   seed_photo "$s"
   dump "$s" "$p-at0"
   kind=$(composer_kind "$p-at0")
@@ -567,16 +605,22 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   head -30 "$W/$p-at2-texts.txt"
   # the first image tile: the picker's own grid, found by class rather than by a guessed coordinate.
   # Try several indices: which ImageView is the first tile is a property of the picker, not of the app.
-  local tile i
-  tile=""
-  for i in 2 0 1 3 4 5; do
+  local tile i picked
+  # COUNT TILES, NOT ONE. The multi-select proof needs several pictures picked in ONE visit to the
+  # picker; each tap is confirmed by the picker's own badge in the next dump rather than assumed.
+  picked=0
+  for i in 0 1 2 3 4 5; do
+    [ "$picked" -ge "$count" ] && break
     tile=$(python3 "$W/where.py" "$W/$p-at2.xml" class "android.widget.ImageView#$i" 2>/dev/null)
-    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+    if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then continue; fi
+    adb -s "$s" shell input tap $tile; sleep 2
+    picked=$((picked + 1))
   done
-  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+  echo "picked $picked of $count tiles on $s"
+  if [ "$picked" -eq 0 ]; then
     fail "attach ($s): no image tile in the picker even after a photo was seeded into the device's media store; the screen is in $p-at2-texts.txt"; shot "$s" "$p-picker"; unstrand "$s" "$p" || true; return 1
   fi
-  adb -s "$s" shell input tap $tile; sleep 4
+  sleep 3
   dump "$s" "$p-at3"
   echo "===== after picking a photo on $s ====="
   head -30 "$W/$p-at3-texts.txt"
@@ -1877,7 +1921,11 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
   # branch, so a run whose pick failed pulled nothing at all - and the question "is the row there"
   # is answerable on every run, including the ones that fail earlier.
   db_rows $B b-db-pre "B before the photo"
-  if attach_photo $A a; then
+  # ONE TEXT FIRST, THEN THE PICTURES. No run tonight produced `perf.send.post` - the number the
+  # whole 8-second complaint is measured with - because every run opened a chat and stopped. The text
+  # goes first so the send number and the picture path stay separable in the trace.
+  send_text $A a || true
+  if attach_photo $A a 3; then
     PHOTO_SENT=1
     # THE PASS IS THE DRAWN PICTURE ON BOTH PHONES. The row count below is kept only as a
     # diagnostic: it says the list grew an image node, which is not the same as the picture being on
