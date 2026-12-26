@@ -48,6 +48,13 @@ public final class MediaCipher implements AttachmentCipher {
 
     private final byte[] key;
     private final SecureRandom random;
+    /* THE KEYS THIS INSTALL DERIVED BEFORE. A re-pair mints a new identity, ECDH derives a different
+       conversation key, and every file sealed before the re-pair stops opening - the blob downloads,
+       the AEAD refuses it, and the bubble stays empty for good. The old keys are kept in this app's
+       own store (never on the wire) and tried in turn when a file does not open with the current
+       one, so a re-pair cannot orphan the thread. */
+    private final java.util.List<byte[]> previous = new java.util.ArrayList<byte[]>();
+    private final java.util.List<Long> previousAt = new java.util.ArrayList<Long>();
 
     public MediaCipher(byte[] key) {
         this(key, new SecureRandom());
@@ -79,16 +86,38 @@ public final class MediaCipher implements AttachmentCipher {
             MediaDiag.step("key", "failed", "no-peer");
                 return null;
             }
-            byte[] shared = shared(priv, peerPublicRawB64);
-            byte[] k;
-            try {
-                k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
-            } catch (Throwable t) {
-                throw new Derive("hkdf", t);
+            /* THE CONVERSATION KEY IS DERIVED ONCE AND THEN KEPT.
+               Deriving it on every call means it changes whenever either identity is re-minted - and
+               the trace shows that happening far more often than a re-pair, so a file is only openable
+               in the minutes between arrival and the next rotation. A conversation has one key; this
+               derives it the first time and uses the stored one from then on. */
+            byte[] k = storedKey(c);
+            String how;
+            if (k != null) {
+                how = "stored";
+            } else {
+                byte[] shared = shared(priv, peerPublicRawB64);
+                try {
+                    k = Recovery.hkdfSha256(shared, new byte[32], INFO.getBytes("UTF-8"), 32);
+                } catch (Throwable t) {
+                    throw new Derive("hkdf", t);
+                }
+                storeKey(c, k);
+                how = "derived-once";
             }
             Trace.mark("media.key.ready");
-            MediaDiag.step("key", "ok", "conversation");
-            return new MediaCipher(k);
+            MediaDiag.step("key", "ok", "conversation (" + how + ")");
+            remember(c, k);
+            MediaCipher cipher = new MediaCipher(k);
+            /* every key this install has ever derived, newest first, current one excluded: a file
+               sealed before a re-pair still opens, and two re-pairs no longer lose the first key */
+            for (RingKey r : ring(c)) {
+                if (java.util.Arrays.equals(r.key, k)) continue;
+                cipher.previous.add(r.key);
+                cipher.previousAt.add(r.at);
+            }
+            MediaDiag.step("key", "info", "ring: " + (cipher.previous.size() + 1) + " key(s) can open this thread's files");
+            return cipher;
         } catch (Throwable t) {
             /* OURS: the reason is in the report, the key is not.
 
@@ -101,6 +130,137 @@ public final class MediaCipher implements AttachmentCipher {
             Trace.mark("media.key.failed");
             MediaDiag.step("key", "failed", reasonOf(t, peerPublicRawB64));
             return null;
+        }
+    }
+
+    /**
+     * THE KEY RING: every conversation key this install has ever derived, newest first, kept in a
+     * file of its own.
+     *
+     * The conversation key is ECDH(this phone's identity key, the other phone's), so it changes
+     * whenever either side re-pairs. A blob can only be opened by the key it was sealed with, and a
+     * ring that holds one "previous" slot loses the older ones the moment two re-pairs happen - which
+     * is exactly what happened on his phone: msg:923 opened at 10:44 and could not be opened later
+     * because the key that opened it had fallen out.
+     *
+     * So: keep them all, bounded by AGE (90 days) and not by count, and try them newest first. A file
+     * rather than preferences, because the receive path runs on a worker thread and a second process
+     * can read this; a line per key, `<epoch millis> <base64>`, appended under a lock.
+     */
+    private static final String RING_FILE = "ph_conv_keys.txt";
+    private static final long RING_MAX_AGE_MS = 90L * 24L * 3600L * 1000L;
+    private static final Object RING_LOCK = new Object();
+
+    /* THE ONE KEY THIS CONVERSATION USES. Derived once, from the two identities as they were when the
+       conversation started, and then kept - so a reconnect, a re-mint or a re-pair does not move it. */
+    private static final String KEY_FILE = "ph_conv_key.txt";
+
+    static byte[] storedKey(android.content.Context c) {
+        return storedKeyIn(c.getFilesDir());
+    }
+
+    public static byte[] storedKeyIn(java.io.File dir) {
+        try {
+            java.io.File f = new java.io.File(dir, KEY_FILE);
+            if (!f.exists()) return null;
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+            String line = r.readLine();
+            r.close();
+            if (line == null) return null;
+            String[] parts = line.trim().split(" ");
+            if (parts.length != 2) return null;
+            return android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP);
+        } catch (Throwable t) {
+            MediaDiag.step("key", "failed", "stored: " + t.getClass().getSimpleName()
+                    + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            return null;
+        }
+    }
+
+    static void storeKey(android.content.Context c, byte[] k) {
+        storeKeyIn(c.getFilesDir(), k);
+    }
+
+    public static void storeKeyIn(java.io.File dir, byte[] k) {
+        synchronized (RING_LOCK) {
+            try {
+                java.io.File f = new java.io.File(dir, KEY_FILE);
+                java.io.PrintWriter w = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.FileWriter(f, false)));
+                w.println(System.currentTimeMillis() + " " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP));
+                w.flush();
+                w.close();
+                MediaDiag.step("key", "info", "the conversation key is now stored for this thread");
+            } catch (Throwable t) {
+                MediaDiag.step("key", "failed", "store: " + t.getClass().getSimpleName()
+                        + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            }
+        }
+    }
+
+    /** One key and when this install derived it. */
+    public static final class RingKey {
+        public final byte[] key;
+        public final long at;
+
+        RingKey(byte[] key, long at) {
+            this.key = key;
+            this.at = at;
+        }
+    }
+
+    /** Every key still in the ring, newest first. */
+    static java.util.List<RingKey> ring(android.content.Context c) {
+        return ringIn(c.getFilesDir());
+    }
+
+    /** The ring, from a directory: the Android context is only a way to find it. */
+    public static java.util.List<RingKey> ringIn(java.io.File dir) {
+        java.util.List<RingKey> out = new java.util.ArrayList<RingKey>();
+        synchronized (RING_LOCK) {
+            try {
+                java.io.File f = new java.io.File(dir, RING_FILE);
+                if (!f.exists()) return out;
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader(f));
+                String line;
+                long now = System.currentTimeMillis();
+                while ((line = r.readLine()) != null) {
+                    String[] parts = line.trim().split(" ");
+                    if (parts.length != 2) continue;
+                    long at;
+                    try { at = Long.parseLong(parts[0]); } catch (Throwable ignored) { continue; }
+                    if (now - at > RING_MAX_AGE_MS) continue;
+                    try { out.add(new RingKey(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP), at)); }
+                    catch (Throwable ignored) {}
+                }
+                r.close();
+            } catch (Throwable t) {
+                MediaDiag.step("key", "failed", "ring: " + t.getClass().getSimpleName()
+                        + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            }
+        }
+        return out;
+    }
+
+    /** Adds the key this install just derived, unless it is already there. */
+    static void remember(android.content.Context c, byte[] k) {
+        synchronized (RING_LOCK) {
+            try {
+                java.util.List<RingKey> have = ring(c);
+                for (RingKey r : have) if (java.util.Arrays.equals(r.key, k)) return;
+                java.io.File f = new java.io.File(c.getFilesDir(), RING_FILE);
+                /* rewrite pruned rather than grow for ever: only the keys still inside the age window */
+                java.io.PrintWriter w = new java.io.PrintWriter(new java.io.BufferedWriter(new java.io.FileWriter(f, false)));
+                w.println(System.currentTimeMillis() + " " + android.util.Base64.encodeToString(k, android.util.Base64.NO_WRAP));
+                for (RingKey r : have) {
+                    w.println(r.at + " " + android.util.Base64.encodeToString(r.key, android.util.Base64.NO_WRAP));
+                }
+                w.flush();
+                w.close();
+                MediaDiag.step("key", "info", "ring holds " + (have.size() + 1) + " key(s)");
+            } catch (Throwable t) {
+                MediaDiag.step("key", "failed", "remember: " + t.getClass().getSimpleName()
+                        + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+            }
         }
     }
 
@@ -273,7 +433,7 @@ public final class MediaCipher implements AttachmentCipher {
      * match what the AADs were built with - comes back as null, which is the pipeline's "cannot read
      * this file" and the body path's "locked".
      */
-    private byte[] openWrapped(byte[] bytes) {
+    private byte[] openWrapped(byte[] tryKey, byte[] bytes) {
         try {
             if (bytes.length <= AttachmentSeal.WRAPPED_HEADER + TAG_BYTES) {
                 Trace.mark("media.open.short");
@@ -291,7 +451,7 @@ public final class MediaCipher implements AttachmentCipher {
             System.arraycopy(bytes, wrappedFrom, wrapped, 0, wrapped.length);
 
             Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
-            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
+            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(tryKey, "AES"), new GCMParameterSpec(128, wrapNonce));
             wrap.updateAAD(wrapAad(kind, payloadNonce));
             byte[] dek = wrap.doFinal(wrapped);
 
@@ -304,9 +464,34 @@ public final class MediaCipher implements AttachmentCipher {
             MediaDiag.step("open", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, plain.length);
             return plain;
         } catch (Throwable t) {
-            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
-            Trace.mark("media.open.failed");
-            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
+            /* a wrong key and a tampered file look the same here; neither is shown as a picture.
+               The caller decides whether this was the last key to try, so no row is written here. */
+            return null;
+        }
+    }
+
+    /** Adds a key to the "try these too" list. Used when a caller knows an older key of this thread. */
+    public void addOlderKey(byte[] k) {
+        if (k == null) return;
+        for (byte[] b : previous) if (java.util.Arrays.equals(b, k)) return;
+        previous.add(k);
+        previousAt.add(0L);
+    }
+
+    /** The simple envelope, with one key. Null on any failure; the caller writes the row. */
+    private byte[] openSimple(byte[] tryKey, byte[] bytes) {
+        try {
+            byte[] iv = new byte[AttachmentSeal.IV];
+            System.arraycopy(bytes, 2, iv, 0, AttachmentSeal.IV);
+            int ctFrom = 2 + AttachmentSeal.IV;
+            int ctLength = bytes.length - ctFrom;
+            if (ctLength <= TAG_BYTES) return null;
+            byte[] ct = new byte[ctLength];
+            System.arraycopy(bytes, ctFrom, ct, 0, ctLength);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(tryKey, "AES"), new GCMParameterSpec(128, iv));
+            return c.doFinal(ct);
+        } catch (Throwable t) {
             return null;
         }
     }
@@ -329,10 +514,6 @@ public final class MediaCipher implements AttachmentCipher {
             return bytes;
         }
 
-        if ((bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED) {
-            return openWrapped(bytes);
-        }
-
         if ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE) {
             /* sealed with the passphrase key, which lives in the page, not here */
             Trace.mark("media.open.ek");
@@ -340,30 +521,28 @@ public final class MediaCipher implements AttachmentCipher {
             return null;
         }
 
-        try {
-            byte[] iv = new byte[AttachmentSeal.IV];
-            System.arraycopy(bytes, 2, iv, 0, AttachmentSeal.IV);
-            int ctFrom = 2 + AttachmentSeal.IV;
-            int ctLength = bytes.length - ctFrom;
-            if (ctLength <= TAG_BYTES) {
-                Trace.mark("media.open.short");
-            MediaDiag.step("open", "failed", "short");
-                return null;
-            }
-            byte[] ct = new byte[ctLength];
-            System.arraycopy(bytes, ctFrom, ct, 0, ctLength);
-
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
-            byte[] plain = c.doFinal(ct);
+        boolean wrapped = (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED;
+        byte[] plain = wrapped ? openWrapped(key, bytes) : openSimple(key, bytes);
+        if (plain != null) {
             Trace.mark("media.open");
-            MediaDiag.step("open", "ok", "conversation", plain.length);
+            MediaDiag.step("open", "ok", wrapped ? AttachmentSeal.ALG_CONVERSATION_WRAPPED : "conversation", plain.length);
             return plain;
-        } catch (Throwable t) {
-            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
-            Trace.mark("media.open.failed");
-            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
-            return null;
         }
+        /* THE FILE MAY HAVE BEEN SEALED BEFORE A RE-PAIR. Try every key this install derived before
+           the current one: a re-pair mints a new identity, so the derived key changes, and without
+           this the thread's older pictures can never open again. */
+        for (int i = 0; i < previous.size(); i++) {
+            byte[] p = wrapped ? openWrapped(previous.get(i), bytes) : openSimple(previous.get(i), bytes);
+            if (p != null) {
+                Trace.mark("media.open");
+                long at = i < previousAt.size() ? previousAt.get(i) : 0L;
+                MediaDiag.step("open", "ok", "conversation-ring-" + (i + 1) + " (key derived "
+                        + (at == 0 ? "at an unknown time" : "on " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date(at))), p.length);
+                return p;
+            }
+        }
+        Trace.mark("media.open.failed");
+        MediaDiag.step("open", "failed", "wrong-key-or-tampered (tried " + (previous.size() + 1) + " keys: the current one and " + previous.size() + " kept from before)");
+        return null;
     }
 }
