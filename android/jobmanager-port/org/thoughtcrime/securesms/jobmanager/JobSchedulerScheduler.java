@@ -86,7 +86,10 @@ public final class JobSchedulerScheduler implements Scheduler {
          the 3,314 ms and 25,164 ms stalls (trace, 14:42). A JobService is allowed to work off the
          main thread: answer the system now, do the work on a worker, and finish the job when the
          queue is empty. */
-      com.devicehealth.app.Trace.mark("jobservice.start");
+      /* WHICH JOB, NOT JUST "A JOB". His trace has this line twenty-odd times in six minutes and the
+         mark alone cannot say what is being woken or who asked for it. The job id is the system's own
+         identifier for the schedule, so one line now names the culprit instead of counting it. */
+      com.devicehealth.app.Trace.mark("jobservice.start job=" + params.getJobId());
       try {
         new Thread(new Runnable() {
           public void run() {
