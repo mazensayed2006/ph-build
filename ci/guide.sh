@@ -117,23 +117,31 @@ for k in 1 2 3 4 5; do
 done
 need g07 "My recovery code"
 
-echo "##### 6. Restore on a new phone, and its 24-word field"
-if ! has g07 "Restore on a new phone"; then adb shell input swipe 540 1700 540 1200 400; sleep 2; step g07 1; fi
-if tapf g07 "Restore on a new phone"; then
-  step g11 5; need g11 "24 words"
-  if tapf g11 "The 24 words"; then step g12 4; need g12 ""; adb shell input keyevent 4; sleep 2; fi
+echo "##### 5. My recovery code: the sheet that SHOWS the 24 words"
+# THE SHOW ROW FIRST. "My recovery code" opens showWords(): title "My recovery code", the PIN field
+# ("Enter the PIN to show the code") when the account has one, then the words as numbered cells with
+# Copy the words / Share / Print. "Restore on a new phone" is the other dialog - title "Recovery code",
+# one empty field "The 24 words" that TAKES them - and it was the one captured on run 52002028476
+# because this block came second, which made an input look like a display with nothing on it.
+if tapf g07 "My recovery code"; then
+  step g09 4; need g09 "My recovery code"
+  if has g09 "Enter the PIN to show the code"; then
+    need g09 "Enter the PIN to show the code"
+    E=$(python3 $W/where.py $W/g09.xml class 'android.widget.EditText#0')
+    if [ "$E" != "0 0" ]; then adb shell input tap $E; sleep 1; adb shell input text "1234"; sleep 1; fi
+    tapf g09 "Confirm"; sleep 5; step g10 1
+    if ! has g10 "Copy the words"; then pin; tapf g10 "Confirm"; sleep 5; step g10 1; fi
+  else
+    need g09 "Copy the words"
+  fi
   adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
-echo "##### 5. My recovery code: the PIN prompt, then the 24 words"
-if tapf g07 "My recovery code"; then
-  step g09 4; need g09 "PIN"
-  # the dialog has no visible field: type into it if one exists, then CONFIRM, then look again
-  E=$(python3 $W/where.py $W/g09.xml class 'android.widget.EditText#0')
-  if [ "$E" != "0 0" ]; then adb shell input tap $E; sleep 1; adb shell input text "1234"; sleep 1; fi
-  tapf g09 "CONFIRM"; sleep 3; step g09b 1
-  if ! has g09b "words"; then pin; tapf g09b "CONFIRM"; sleep 3; step g09c 1; fi
-  step g10 7; need g10 "words"
+echo "##### 6. Restore on a new phone, and its 24-word field"
+if ! has g07 "Restore on a new phone"; then adb shell input swipe 540 1700 540 1200 400; sleep 2; step g07 1; fi
+if tapf g07 "Restore on a new phone"; then
+  step g11 5; need g11 "The 24 words"
+  if tapf g11 "The 24 words"; then step g12 4; adb shell input keyevent 4; sleep 2; fi
   adb shell input keyevent 4; sleep 3; step g07 1
 fi
 
