@@ -448,11 +448,18 @@ d_section() { # serial, prefix, user, pass
     adb -s "$s" shell input tap $pos; sleep 3
     local lp=$(echo "$name" | tr 'A-Z' 'a-z')
     dump "$s" "$p-$lp"; inventory "$s" "$p-$lp" "$name"
-    if alive "$s"; then
-      pass "D $name: opened from the chat menu and the app is up (the screen is in $p-$lp-texts.txt)"
-      opened=$((opened+1))
-    else
+    # A TAP THAT LEAVES THE SCREEN WHERE IT WAS DID NOT OPEN ANYTHING. Run 51866311014 reported
+    # "D Settings: opened" while the dump behind it was the chat screen, because the check only asked
+    # whether the app was alive. The screen has to CHANGE, and it must not still be the chat.
+    if ! alive "$s"; then
       fail "D $name: the app was not up after opening $name"
+    elif chat_open "$p-$lp"; then
+      fail "D $name: the tap left the chat on screen, so $name did not open (the screen is in $p-$lp-texts.txt)"
+    elif diff -q "$W/$p-menu-texts.txt" "$W/$p-$lp-texts.txt" >/dev/null 2>&1; then
+      fail "D $name: the screen after the tap is identical to the menu before it, so $name did not open"
+    else
+      pass "D $name: opened from the chat menu, the screen changed, and the app is up (the screen is in $p-$lp-texts.txt)"
+      opened=$((opened+1))
     fi
     if [ "$name" = "Settings" ]; then
       for sub in Appearance Wallpaper Theme Profile Notifications Privacy; do
@@ -505,6 +512,12 @@ tap_survey() { # serial, prefix, label, user, pass, max
   if [ "${#LIST[@]}" -eq 0 ]; then block "E $label: no clickable node carrying a name was on the screen (the inventory is in $p-texts.txt)"; return 0; fi
   for line in "${LIST[@]}"; do
     name=${line%%|*}; rest=${line#*|}; desc=${rest%%|*}; pos=${rest#*|}
+    # A NODE AT 0 0 HAS NO BOUNDS: tapping it taps the top-left corner of the screen, which is how run
+    # 51866311014 "tapped" a header that was never there.
+    if [ "$pos" = "0 0" ]; then
+      say "E $label: skipped [$name${desc:+ / $desc}] - the node carries no bounds"
+      continue
+    fi
     if printf '%s %s' "$name" "$desc" | grep -qiE "$E_DENY"; then
       say "E $label: skipped [$name${desc:+ / $desc}] - on the do-not-touch list"
       continue
@@ -540,7 +553,14 @@ e_section() { # serial, user, pass
   pos=$(fx "e-menu0" "More options")
   if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then
     adb -s "$s" shell input tap $pos; sleep 3
-    tap_survey "$s" e-menu "the chat menu" "$u" "$pw" 10
+    dump "$s" "e-menu1"
+    # THE MENU IS THE APP'S, NOT THE LAUNCHER'S. Run 51866311014 walked the Android home screen
+    # (Gmail, Photos, YouTube, Chrome) and called it the chat menu; a launcher dump is not a menu.
+    if has "e-menu1" "Gmail" && has "e-menu1" "YouTube" && has "e-menu1" "Chrome"; then
+      block "E the chat menu: the screen after 'More options' is the Android launcher, not the app's menu - nothing was tapped there"
+    else
+      tap_survey "$s" e-menu "the chat menu" "$u" "$pw" 10
+    fi
     adb -s "$s" shell input keyevent 4; sleep 2
   else
     block "E every button: the chat menu was not reachable from the chat screen"
