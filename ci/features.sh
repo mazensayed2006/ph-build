@@ -1464,8 +1464,13 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     A_PX=$(python3 "$HERE/pix.py" count "$W/a-photo-screen.png" 0 380 1080 1330 255 0 255 60 2>/dev/null | head -1 | tr -d '\r')
     ROWS_NOW=$(imgrows b-photo)
     echo "the picture, by pixels: A=${A_PX:-0} B=${B_PX:-0} (magenta inside the message band; the row count went ${BASEB:-0} -> ${ROWS_NOW:-0}, a diagnostic only)"
-    if [ "$B_DRAWN" = "1" ] && [ "$A_DRAWN" = "1" ]; then
-      pass "2 photo: the picture ITSELF is drawn in the thread on BOTH phones - A ${A_PX:-0} magenta pixels (a-photo-drawn.png), B ${B_PX:-0} (b-photo-drawn.png), whole screens a-photo-screen.png and b-photo-screen.png"
+    if [ "$B_DRAWN" = "1" ] && [ "$A_DRAWN" = "1" ] && [ "${ROWS_NOW:-0}" -gt "$(( ${BASEB:-0} + 1 ))" ]; then
+      # ONE PICTURE IS ONE BUBBLE. His device wrote the attachment row five times for one message in
+      # 27 seconds, so the question "did the thread draw it once or five times" has to be answered on
+      # the screen, not in the log.
+      fail "2 photo: the picture arrived ${ROWS_NOW} times in B's thread for one message (band rows ${BASEB:-0} -> ${ROWS_NOW:-0}); more than one copy is drawn - see b-photo-drawn.png and b-photo-screen.png"
+    elif [ "$B_DRAWN" = "1" ] && [ "$A_DRAWN" = "1" ]; then
+      pass "2 photo: the picture ITSELF is drawn in the thread on BOTH phones, once - A ${A_PX:-0} magenta pixels (a-photo-drawn.png), B ${B_PX:-0} (b-photo-drawn.png), whole screens a-photo-screen.png and b-photo-screen.png, band rows ${BASEB:-0} -> ${ROWS_NOW:-0}"
     elif [ "$B_DRAWN" = "1" ]; then
       fail "2 photo: UNPROVEN - B shows the picture (${B_PX:-0} pixels, b-photo-drawn.png) and A does NOT (${A_PX:-0} pixels, a-photo-screen.png): the sender's own thread is the side that failed"
     elif [ "$A_DRAWN" = "1" ]; then
