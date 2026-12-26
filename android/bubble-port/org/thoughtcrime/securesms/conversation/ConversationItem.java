@@ -1559,9 +1559,15 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       mediaThumbnailStub.require().setOnLongClickListener(passthroughClickListener);
       mediaThumbnailStub.require().setOnClickListener(passthroughClickListener);
       mediaThumbnailStub.require().showShade(messageRecord.isDisplayBodyEmpty(getContext()) && !hasExtraText(messageRecord) && !hasCondensedContent(messageRecord));
+      /* NO FLOATING PILL OVER OUR OWN PICTURE. The transfer-controls overlay is Signal's "this file
+         is still moving" panel and it draws on the picture's top-left; on our screen it sat over the
+         image as a "Processing..." pill while the footer underneath - where Signal puts the time and
+         the tick - was hidden behind the picture. For an outgoing message the footer carries the
+         state on its own (a pending spinner next to the time), so the overlay is not used there. It
+         stays for an incoming file, where it is the download button. */
       mediaThumbnailStub.require().setImageResource(requestManager,
                                                     thumbnailSlides,
-                                                    showControls,
+                                                    showControls && !messageRecord.isOutgoing(),
                                                     false,
                                                     getDefaultBubbleColor(hasWallpaper));
       mediaThumbnailStub.require().setPlayOverlayForced(inlinePlaybackEnded);
@@ -1585,6 +1591,17 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       ViewUtil.updateLayoutParamsIfNonNull(groupSenderHolder, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
       footer.setVisibility(VISIBLE);
+
+      /* THE TIME AND THE TICK GO ABOVE THE PICTURE, NOT BEHIND IT.
+
+         A picture with no caption puts the footer on the picture's own bottom edge - the thumbnail
+         carries a 5dp bottom margin and the footer is pulled back up over it by 5dp - and the
+         thumbnail is declared with an 8dp elevation while the footer had none. So wherever they
+         overlap the picture was drawn on top of the footer, which is why a captioned picture showed
+         a time and an uncaptioned one showed nothing at all. The footer is lifted above the thumbnail
+         here, and the thumbnail's own shade (the black gradient it draws at its bottom) stays under
+         the footer as the scrim that keeps white text readable on a pale photo. */
+      footer.setElevation(ViewUtil.dpToPx(10));
 
       if (thumbnailSlides.size() == 1 &&
           thumbnailSlides.get(0).isVideoGif() &&
