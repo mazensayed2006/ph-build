@@ -81,7 +81,11 @@ class WorkerMedia(
                 val plain = MediaPipeline.open(seal) ?: cipher().open(seal)
                 if (plain == null) {
                     MediaDiag.step("receive.open", "failed",
-                        MediaPipeline.lastKeyFailure().ifEmpty { "no-key" },
+                        /* OURS: this said "no-key", which is the EMPTY default of lastKeyFailure() -
+                           it was printed when the pipeline had no reason to give, so it claimed the
+                           key was missing when the real row was the cipher's own
+                           "open failed wrong-key-or-tampered" beside it. Say that instead. */
+                        MediaPipeline.lastKeyFailure().ifEmpty { "pipeline-silent: the cipher's own open row carries the reason" },
                         seal.bytes.size.toLong(), message.mediaType ?: "", message.id)
                     throw AttachmentException(AttachmentException.Reason.NO_KEY, "the file did not open")
                 }

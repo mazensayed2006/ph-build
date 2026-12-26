@@ -48,6 +48,12 @@ public final class MediaCipher implements AttachmentCipher {
 
     private final byte[] key;
     private final SecureRandom random;
+    /* THE KEYS THIS INSTALL DERIVED BEFORE. A re-pair mints a new identity, ECDH derives a different
+       conversation key, and every file sealed before the re-pair stops opening - the blob downloads,
+       the AEAD refuses it, and the bubble stays empty for good. The old keys are kept in this app's
+       own store (never on the wire) and tried in turn when a file does not open with the current
+       one, so a re-pair cannot orphan the thread. */
+    private final java.util.List<byte[]> previous = new java.util.ArrayList<byte[]>();
 
     public MediaCipher(byte[] key) {
         this(key, new SecureRandom());
@@ -88,7 +94,19 @@ public final class MediaCipher implements AttachmentCipher {
             }
             Trace.mark("media.key.ready");
             MediaDiag.step("key", "ok", "conversation");
-            return new MediaCipher(k);
+            remember(c, k);
+            MediaCipher cipher = new MediaCipher(k);
+            cipher.previous.addAll(history(c));
+            /* the current key first, then every key this install derived before it, so a file sealed
+               before a re-pair still opens */
+            java.util.List<byte[]> kept = new java.util.ArrayList<byte[]>();
+            for (byte[] b : cipher.previous) if (!java.util.Arrays.equals(b, k)) kept.add(b);
+            cipher.previous.clear();
+            cipher.previous.addAll(kept);
+            if (!cipher.previous.isEmpty()) {
+                MediaDiag.step("key", "info", "historic conversation keys kept: " + cipher.previous.size());
+            }
+            return cipher;
         } catch (Throwable t) {
             /* OURS: the reason is in the report, the key is not.
 
@@ -101,6 +119,43 @@ public final class MediaCipher implements AttachmentCipher {
             Trace.mark("media.key.failed");
             MediaDiag.step("key", "failed", reasonOf(t, peerPublicRawB64));
             return null;
+        }
+    }
+
+    /** The keys this install has derived, newest first, from its own private preferences. */
+    static java.util.List<byte[]> history(android.content.Context c) {
+        java.util.List<byte[]> out = new java.util.ArrayList<byte[]>();
+        try {
+            android.content.SharedPreferences p = c.getSharedPreferences("ph_conv_keys", 0);
+            int n = p.getInt("n", 0);
+            for (int i = 0; i < n; i++) {
+                String v = p.getString("k" + i, null);
+                if (v == null || v.length() == 0) continue;
+                try { out.add(android.util.Base64.decode(v, android.util.Base64.NO_WRAP)); } catch (Throwable ignored) {}
+            }
+        } catch (Throwable t) {
+            MediaDiag.step("key", "failed", "history: " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()));
+        }
+        return out;
+    }
+
+    /** Keeps the key this install just derived, newest first, a handful of them. */
+    static void remember(android.content.Context c, byte[] k) {
+        try {
+            android.content.SharedPreferences p = c.getSharedPreferences("ph_conv_keys", 0);
+            java.util.List<byte[]> all = history(c);
+            for (byte[] b : all) if (java.util.Arrays.equals(b, k)) return;
+            java.util.List<byte[]> next = new java.util.ArrayList<byte[]>();
+            next.add(k);
+            for (byte[] b : all) { if (next.size() >= 8) break; next.add(b); }
+            android.content.SharedPreferences.Editor e = p.edit().clear();
+            e.putInt("n", next.size());
+            for (int i = 0; i < next.size(); i++) {
+                e.putString("k" + i, android.util.Base64.encodeToString(next.get(i), android.util.Base64.NO_WRAP));
+            }
+            e.apply();
+        } catch (Throwable t) {
+            MediaDiag.step("key", "failed", "remember: " + t.getClass().getSimpleName() + (t.getMessage() == null ? "" : ": " + t.getMessage()));
         }
     }
 
@@ -273,7 +328,7 @@ public final class MediaCipher implements AttachmentCipher {
      * match what the AADs were built with - comes back as null, which is the pipeline's "cannot read
      * this file" and the body path's "locked".
      */
-    private byte[] openWrapped(byte[] bytes) {
+    private byte[] openWrapped(byte[] tryKey, byte[] bytes) {
         try {
             if (bytes.length <= AttachmentSeal.WRAPPED_HEADER + TAG_BYTES) {
                 Trace.mark("media.open.short");
@@ -291,7 +346,7 @@ public final class MediaCipher implements AttachmentCipher {
             System.arraycopy(bytes, wrappedFrom, wrapped, 0, wrapped.length);
 
             Cipher wrap = Cipher.getInstance("AES/GCM/NoPadding");
-            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, wrapNonce));
+            wrap.init(Cipher.DECRYPT_MODE, new SecretKeySpec(tryKey, "AES"), new GCMParameterSpec(128, wrapNonce));
             wrap.updateAAD(wrapAad(kind, payloadNonce));
             byte[] dek = wrap.doFinal(wrapped);
 
@@ -304,9 +359,26 @@ public final class MediaCipher implements AttachmentCipher {
             MediaDiag.step("open", "ok", AttachmentSeal.ALG_CONVERSATION_WRAPPED, plain.length);
             return plain;
         } catch (Throwable t) {
-            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
-            Trace.mark("media.open.failed");
-            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
+            /* a wrong key and a tampered file look the same here; neither is shown as a picture.
+               The caller decides whether this was the last key to try, so no row is written here. */
+            return null;
+        }
+    }
+
+    /** The simple envelope, with one key. Null on any failure; the caller writes the row. */
+    private byte[] openSimple(byte[] tryKey, byte[] bytes) {
+        try {
+            byte[] iv = new byte[AttachmentSeal.IV];
+            System.arraycopy(bytes, 2, iv, 0, AttachmentSeal.IV);
+            int ctFrom = 2 + AttachmentSeal.IV;
+            int ctLength = bytes.length - ctFrom;
+            if (ctLength <= TAG_BYTES) return null;
+            byte[] ct = new byte[ctLength];
+            System.arraycopy(bytes, ctFrom, ct, 0, ctLength);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(tryKey, "AES"), new GCMParameterSpec(128, iv));
+            return c.doFinal(ct);
+        } catch (Throwable t) {
             return null;
         }
     }
@@ -329,10 +401,6 @@ public final class MediaCipher implements AttachmentCipher {
             return bytes;
         }
 
-        if ((bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED) {
-            return openWrapped(bytes);
-        }
-
         if ((bytes[1] & 0xff) == AttachmentSeal.TAG_PASSPHRASE) {
             /* sealed with the passphrase key, which lives in the page, not here */
             Trace.mark("media.open.ek");
@@ -340,30 +408,26 @@ public final class MediaCipher implements AttachmentCipher {
             return null;
         }
 
-        try {
-            byte[] iv = new byte[AttachmentSeal.IV];
-            System.arraycopy(bytes, 2, iv, 0, AttachmentSeal.IV);
-            int ctFrom = 2 + AttachmentSeal.IV;
-            int ctLength = bytes.length - ctFrom;
-            if (ctLength <= TAG_BYTES) {
-                Trace.mark("media.open.short");
-            MediaDiag.step("open", "failed", "short");
-                return null;
-            }
-            byte[] ct = new byte[ctLength];
-            System.arraycopy(bytes, ctFrom, ct, 0, ctLength);
-
-            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
-            byte[] plain = c.doFinal(ct);
+        boolean wrapped = (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED;
+        byte[] plain = wrapped ? openWrapped(key, bytes) : openSimple(key, bytes);
+        if (plain != null) {
             Trace.mark("media.open");
-            MediaDiag.step("open", "ok", "conversation", plain.length);
+            MediaDiag.step("open", "ok", wrapped ? AttachmentSeal.ALG_CONVERSATION_WRAPPED : "conversation", plain.length);
             return plain;
-        } catch (Throwable t) {
-            /* a wrong key and a tampered file look the same here; neither is shown as a picture */
-            Trace.mark("media.open.failed");
-            MediaDiag.step("open", "failed", "wrong-key-or-tampered");
-            return null;
         }
+        /* THE FILE MAY HAVE BEEN SEALED BEFORE A RE-PAIR. Try every key this install derived before
+           the current one: a re-pair mints a new identity, so the derived key changes, and without
+           this the thread's older pictures can never open again. */
+        for (int i = 0; i < previous.size(); i++) {
+            byte[] p = wrapped ? openWrapped(previous.get(i), bytes) : openSimple(previous.get(i), bytes);
+            if (p != null) {
+                Trace.mark("media.open");
+                MediaDiag.step("open", "ok", "conversation-historic-" + (i + 1), p.length);
+                return p;
+            }
+        }
+        Trace.mark("media.open.failed");
+        MediaDiag.step("open", "failed", "wrong-key-or-tampered (tried " + (previous.size() + 1) + " keys: the current one and " + previous.size() + " kept from before)");
+        return null;
     }
 }
