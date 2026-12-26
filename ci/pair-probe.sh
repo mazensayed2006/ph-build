@@ -77,12 +77,20 @@ for n in root.iter("node"):
         print(t); break
 PY2
 }
-for row in "I have an invite code" "Pairing" "This phone's key" "Link state" "The other phone key"; do
-  has a-account "$row" || continue
+say "every clickable row on A's account panel, with bounds:"
+python3 "$W/where.py" "$W/a-account.xml" buttons | sed 's/^/  /'
+# THE GENERATING SIDE, PER THE APP'S OWN CODE: Account -> "Link a new device" (POST
+# /api/manage/peer/provision, 8 characters, one hour, once) and "Invite someone" (POST
+# /api/peer/invite). Those are the labels to look for, including inside "My account" - so every row that
+# could carry them is opened, and each screen is printed in full before anything is typed anywhere.
+for row in "Link a new device" "Invite someone" "My account" "I have an invite code" "Pairing"; do
+  has a-account "$row" || { say "A's panel has no '$row'"; continue; }
   tapf "$A" a-account "$row" || continue
   sleep 4; dump "$A" "a-row-$(printf '%s' "$row" | tr ' ' '_')"
   say "A after tapping '$row':"
   full "a-row-$(printf '%s' "$row" | tr ' ' '_')"
+  say "clickable on that screen:"
+  python3 "$W/where.py" "$W/a-row-$(printf '%s' "$row" | tr ' ' '_').xml" buttons | sed 's/^/  /'
   CODE=$(code_from_xml "a-row-$(printf '%s' "$row" | tr ' ' '_')")
   if [ -n "$CODE" ]; then say "the code read off A on '$row': $CODE"; break; fi
   tapf "$A" "a-row-$(printf '%s' "$row" | tr ' ' '_')" "Back" >/dev/null 2>&1 || true
