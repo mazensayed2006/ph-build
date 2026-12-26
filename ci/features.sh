@@ -64,6 +64,30 @@ has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 # older ones read "Type a message". The gate spent a whole run reporting "the chat did not open"
 # while the dump held the peer name, "Name not verified", a message bubble, "Message read" and the
 # composer - because it only ever looked for one of the three. All three now, plus the bubble.
+# THE INK INSIDE A BUBBLE, MEASURED. His rule (15:45, 15:49): in an outgoing bubble the words, the
+# caption and the voice-note label are white, and the time and the tick are white at 80%. A colour
+# that belongs on the app's surface instead of the bubble comes out dark on the bubble's blue. This
+# takes the rectangle the view itself occupies from the dump, then counts near-white pixels inside it
+# on the screencap: white ink leaves them, dark ink does not. It prints the number either way, so a
+# verdict can be read later even when the run is judged by hand.
+bubble_ink() { # serial, prefix, text-or-desc substring, label
+  local s=$1 p=$2 want=$3 label=$4 line rect n
+  dump "$s" "$p-ink"
+  # A TIME IS ONLY A TIME INSIDE THE THREAD. ":" also appears in the header and in settings, so a
+  # clock is taken from the message band (y > 300) and from the last match, which is the newest row.
+  if [ "$want" = ":" ]; then
+    line=$(grep -F -- ":" "$W/$p-ink-texts.txt" 2>/dev/null | awk -F'[][]' 'NF>3 { split($2, a, ","); if (a[2]+0 > 300) l=$0 } END { print l }')
+  else
+    line=$(grep -iF -- "$want" "$W/$p-ink-texts.txt" 2>/dev/null | head -1)
+  fi
+  if [ -z "$line" ]; then echo "  $label: '$want' is not in the dump, so the ink could not be measured"; return 0; fi
+  rect=$(printf '%s' "$line" | sed -n 's/.*\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\].*/\1 \2 \3 \4/p')
+  if [ -z "$rect" ]; then echo "  $label: the dump line for '$want' has no rectangle: $line"; return 0; fi
+  shot "$s" "$p-ink"
+  n=$(python3 "$HERE/ink.py" "$W/$p-ink.png" $rect 200 2>/dev/null)
+  echo "  $label: near-white pixels $n inside [$rect] ('$want'), screen $p-ink.png"
+}
+
 chat_open() { # prefix
   has "$1" "Message composition" || has "$1" "Device Health message" ||
     has "$1" "Type a message" || has "$1" "Name not verified"
@@ -1655,6 +1679,10 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     python3 "$HERE/bubblebox.py" "$W/a-bubble.xml" "A caption-in-bubble" || true
     dump $B b-bubble
     python3 "$HERE/bubblebox.py" "$W/b-bubble.xml" "B caption-in-bubble" || true
+    # AND THE INK HE ACTUALLY LOOKS AT: the time and the tick inside his own bubble. The footer's
+    # rectangle comes from the dump; the pixels come from the screencap. White ink leaves near-white
+    # pixels inside that box, a colour that belongs on the app's surface leaves none.
+    bubble_ink $A a-footer-date ":" "A time inside the outgoing bubble"
   fi
   route_survey $A a-menu "More options"
 else
