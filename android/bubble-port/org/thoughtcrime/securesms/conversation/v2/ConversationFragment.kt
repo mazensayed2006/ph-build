@@ -343,6 +343,7 @@ import org.thoughtcrime.securesms.ratelimit.RecaptchaRequiredEvent
 import org.thoughtcrime.securesms.reactions.ReactionsBottomSheetDialogFragment
 import org.thoughtcrime.securesms.reactions.any.ReactWithAnyEmojiBottomSheetDialogFragment
 import org.thoughtcrime.securesms.recipients.Recipient
+import org.thoughtcrime.securesms.recipients.RecipientId
 import org.thoughtcrime.securesms.recipients.RecipientExporter
 import org.thoughtcrime.securesms.recipients.ui.about.AboutSheet
 import org.thoughtcrime.securesms.recipients.ui.bottomsheet.RecipientBottomSheetDialogFragment
@@ -5256,7 +5257,17 @@ class ConversationFragment :
       }
 
       val recipientSnapshot = viewModel.recipientSnapshot
-      if (result.recipientId != recipientSnapshot?.id) {
+      /* OURS: an UNKNOWN recipient is not a mismatch. Three launch sites open the media screen with
+         no recipient at all - MediaSendLauncher.camera(context), cameraForQuickRestore(context) and
+         editor(context, media) - and OurMediaSendActivity answers with RecipientId.UNKNOWN for them
+         (OurMediaSendActivity.kt:587-598). This check then refused the answer as "not mine", toasted
+         "error sending media" and returned BEFORE MediaSendBridge: nothing was written, nothing was
+         sealed, nothing was uploaded, so the picture appeared in neither phone's chat and the only
+         evidence was this mark. This app has exactly one conversation, so an answer that names no
+         recipient is still this conversation's. */
+      if (result.recipientId == RecipientId.UNKNOWN) {
+        com.devicehealth.app.Trace.mark("media.send.recipient-unknown-accepted")
+      } else if (result.recipientId != recipientSnapshot?.id) {
         Log.w(TAG, "Result's recipientId did not match ours! Result: " + result.recipientId + ", Ours: " + recipientSnapshot?.id)
         com.devicehealth.app.Trace.mark("media.send.recipient-mismatch")
         toast(R.string.ConversationActivity_error_sending_media)

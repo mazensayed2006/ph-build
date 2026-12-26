@@ -4,6 +4,7 @@ import android.app.Application;
 
 import androidx.annotation.NonNull;
 
+import org.thoughtcrime.securesms.bridge.chatstore.HistoryFlushJob;
 import org.thoughtcrime.securesms.database.SignalDatabase;
 import org.thoughtcrime.securesms.jobmanager.Constraint;
 import org.thoughtcrime.securesms.jobmanager.ConstraintObserver;
@@ -515,6 +516,12 @@ public final class JobManagerFactories {
       put("BackfillDigestJob",                           new FailingJob.Factory());
       put("ResumableUploadSpecJob",                      new FailingJob.Factory());
       put("PaymentNotificationSendJob",                  new FailingJob.Factory());
+      /* OURS: the sixty-second history timer the chat store arms (HistoryFlushJob.enqueue, called by
+         RecoveryHistoryWiring.install). Its Factory exists and MESSAGE-STORE.md:124 says it is
+         registered here, but it never was: every time the job runner pulled the key, JobInstantiator
+         threw "no matching factory was found", the runner thread died, and the flush never ran - so
+         the history a restore reads was never written on this build. One line, additive. */
+      put(HistoryFlushJob.KEY,                          new HistoryFlushJob.Factory());
     }};
 
     /* OURS: after every real factory is registered, the ones that can only throw are replaced, so a
