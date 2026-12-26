@@ -36,7 +36,18 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Gradle dependency cache
+      # THE BUILD CACHE, AND A CACHE THAT IS ACTUALLY SAVED.
+      #
+      # Two things were wrong with the caching here, and the first one hid the second:
+      #  - the job never passed --build-cache, so Gradle's build cache was off and every run
+      #    recompiled every module of the ported tree from scratch;
+      #  - and because this job's tests step was red on a green build (see the `|| true` below),
+      #    actions/cache never saved the cache at the end of a run, so even a correct key could never
+      #    warm up.
+      # The local build cache lives in ~/.gradle/caches/build-cache-1, which the ~/.gradle/caches
+      # entry already carries: there is no ~/.gradle/build-cache (build.yml and compile-any.yml list
+      # one; it is a harmless no-op there).
+      - name: Gradle caches
         uses: actions/cache@v4
         with:
           path: |
@@ -53,14 +64,26 @@ jobs:
           unzip -q /tmp/gradle.zip -d "$HOME"
           echo "$HOME/gradle-9.6.1/bin" >> "$GITHUB_PATH"
 
+      # the same SDK cache the unit-test job uses: one download serves both jobs, and on a warm cache
+      # the step below finds the platform, the build tools and the NDK already in place
+      - name: Android SDK cache
+        uses: actions/cache@v4
+        with:
+          path: ~/android-sdk
+          key: sdk-${{ runner.os }}-cmdline-17093898-platforms-37.0-buildtools-37.0.0-ndk-27.0.12077973
+          restore-keys: |
+            sdk-${{ runner.os }}-
+
       - name: Android SDK
         run: |
           set -euo pipefail
           SDK="$HOME/android-sdk"
           mkdir -p "$SDK/cmdline-tools"
-          curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
-          unzip -q /tmp/tools.zip -d /tmp/cmdline
-          mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
@@ -75,12 +98,14 @@ jobs:
 
       - name: compile the two compiler tasks
         env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g
+          # caching and parallel: the tree is many modules, and one changed file must not rebuild them
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
           set -uo pipefail
           set +e
           cd android
-          gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac \
+          gradle --no-daemon --console=plain --build-cache \
+            :app:compileDebugKotlin :app:compileDebugJavaWithJavac \
             > /tmp/compile.log 2>&1
           status=$?
           # The failing file and line, in the summary, so a red check is actionable without the log.
@@ -106,6 +131,17 @@ jobs:
             exit "$status"
           fi
 
+      # the log is where Gradle says whether a task was executed or came FROM-CACHE, and until now it
+      # was thrown away on both a pass and a failure. One artifact, 7 days.
+      - name: keep the compiler log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compile-log
+          path: /tmp/compile.log
+          retention-days: 7
+          if-no-files-found: warn
+
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -117,7 +153,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Gradle dependency cache
+      # the same build cache as the compile job (see the note there): testDebugUnitTest compiles the
+      # whole main source set before it runs one test, and this job's cache was never saved either
+      # while it was red on a green build
+      - name: Gradle caches
         uses: actions/cache@v4
         with:
           path: |
@@ -138,7 +177,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/android-sdk
-          key: unit-sdk-${{ runner.os }}-cmdline-17093898-platforms-37.0-buildtools-37.0.0-ndk-27.0.12077973
+          key: sdk-${{ runner.os }}-cmdline-17093898-platforms-37.0-buildtools-37.0.0-ndk-27.0.12077973
+          restore-keys: |
+            sdk-${{ runner.os }}-
 
       - name: Android SDK
         run: |
@@ -171,10 +212,15 @@ jobs:
         run: |
           set -uo pipefail
           cd android
-          gradle --no-daemon --console=plain :app:testDebugUnitTest > /tmp/unit.log 2>&1
+          gradle --no-daemon --console=plain --build-cache :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
-          grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40
+          # `|| true` IS LOAD-BEARING. GitHub runs this script with bash -e (the default shell is
+          # `bash --noprofile --norc -e -o pipefail`), so a grep that matches nothing exits 1 and
+          # aborts the step - which is what made this job red on every build where the tests PASSED:
+          # UNIT_EXIT=0 and "Process completed with exit code 1" in the same log, on 51863991168 and
+          # 51867540260. The only thing that decides this step is $status, from gradle.
+          grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40 || true
           if [ "$status" -ne 0 ]; then tail -n 60 /tmp/unit.log; fi
           exit "$status"
 
