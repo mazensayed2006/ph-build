@@ -88,7 +88,7 @@ public final class IdentityKey {
                    that X is the value, not a guess (PeerPublic.repairByX). */
                 String recovered = PeerPublic.repairByX(pub, publicX(Recovery.field(id, "priv")));
                 if (recovered.length() > 0) {
-                    mark("identity.pub.recovered", PeerPublic.describe(pub));
+                    Trace.mark("identity.pub.recovered " + PeerPublic.describe(pub));
                     repair(app, blob, recovered);
                     return recovered;
                 }
@@ -96,75 +96,7 @@ public final class IdentityKey {
                 throw t;
             }
         }
-        /* NEVER MINT HERE.
-         *
-         * This line used to be `return canonical(make(app, blob))`, and every caller of publicB64 could
-         * therefore create a new identity without a screen: the media path, the recovery bridge, the
-         * peer profile, the sync. When the wrapped blob cannot be opened - a Keystore alias that is
-         * gone, a key the platform will not unwrap - Ek.load answers "" and this method could not tell
-         * that apart from a fresh install, so it made a new pair, saved it over the blob (taking the 24
-         * words with it) and published it. Both phones then derived a new conversation key and every
-         * file sealed with the old one stopped opening, with nothing said to the person holding the
-         * phone.
-         *
-         * A phone with no identity is a state a screen answers (MAKE A NEW KEY, or the code from the
-         * other phone). A phone whose stored key cannot be opened is a state only the person can
-         * answer. Neither is this method's to decide, so it answers empty and says which one it is.
-         */
-        if (Ek.wrapped(app).length() > 0) {
-            mark("identity.blob-unreadable", PeerPublic.describe(pub));
-        } else {
-            mark("identity.absent", "");
-        }
-        return "";
-    }
-
-    /**
-     * OURS: the one place a pair is made on purpose, behind a screen that says what it costs.
-     *
-     * Only KeyCarrier.settleWithNewKey calls this, and only after the person tapped MAKE A NEW KEY.
-     */
-    public static synchronized String mint(Context c) {
-        if (c == null) return "";
-        Context app = c.getApplicationContext();
-        return canonical(make(app, Ek.load(app)));
-    }
-
-    /**
-     * True when this phone holds a stored key that this build cannot open.
-     *
-     * A state to say out loud, never one to answer with a new pair: the screen offers the way back
-     * (the 24 words, or the phone that still has the key) and the person decides.
-     */
-    public static boolean unreadable(Context c) {
-        if (c == null) return false;
-        try {
-            Context app = c.getApplicationContext();
-            return Ek.wrapped(app).length() > 0 && Ek.load(app).length() == 0;
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    /**
-     * One line in the trace AND one row in the report.
-     *
-     * The trace ring is sixty lines on the phone and, since the errors route answers 403, nobody can
-     * read it from outside. The identity's own events are the ones that decide whether a phone can
-     * still open its history, so they go to the worker's diag table as well, where the report screen
-     * and this side both read them.
-     */
-    static void mark(String name, String detail) {
-        try {
-            Trace.mark(detail == null || detail.length() == 0 ? name : name + " " + detail);
-        } catch (Throwable ignored) {
-            /* a trace that refuses is not a reason to lose the row */
-        }
-        try {
-            com.devicehealth.app.attach.MediaDiag.step("identity", name, detail == null ? "" : detail);
-        } catch (Throwable ignored) {
-            /* a diagnostic never costs the key */
-        }
+        return canonical(make(app, blob));
     }
 
     /**
@@ -173,7 +105,7 @@ public final class IdentityKey {
      */
     private static String pointInJwk(String privJwk, String storedPub) {
         if (privJwk == null || privJwk.length() == 0) {
-            mark("identity.jwk.absent", PeerPublic.describe(storedPub));
+            Trace.mark("identity.jwk.absent " + PeerPublic.describe(storedPub));
             return "";
         }
         try {
@@ -232,7 +164,7 @@ public final class IdentityKey {
             if (id == null) return;
             id.put("pub", pub);
             if (Ek.save(app, root.toString())) {
-                mark("identity.pub.repaired", "");
+                Trace.mark("identity.pub.repaired");
             } else {
                 Trace.mark("identity.pub.repair-failed");
             }
@@ -342,10 +274,10 @@ public final class IdentityKey {
                 return "";
             }
 
-            mark("identity.made", "");
+            Trace.mark("identity.made");
             return pubB64;
         } catch (Throwable t) {
-            mark("identity.failed", "");
+            Trace.mark("identity.failed");
             android.util.Log.w(TAG, "the identity key could not be made", t);
             return "";
         }

@@ -419,13 +419,6 @@ public class NativeLoginActivity extends Activity {
            new key. Before this the choice was a code he had no second device to make, or a key made
            silently on the first use. */
         if (!mintNewKey && !com.devicehealth.app.IdentityKey.has(this)) {
-            /* OURS: a stored key this build cannot open is NOT a phone without a key, and it must never
-               be answered with MAKE A NEW KEY - that replaces the identity, the conversation key and the
-               24 words. Say it plainly and leave the decision to the person. */
-            if (com.devicehealth.app.IdentityKey.unreadable(this)) {
-                askAboutUnreadableKey();
-                return;
-            }
             askToMintKey();
             return;
         }
@@ -458,18 +451,6 @@ public class NativeLoginActivity extends Activity {
                 });
             }
         }).start();
-    }
-
-    /**
-     * OURS: the stored key is here and cannot be opened. Nothing is minted and nothing is changed; the
-     * way back is the 24 words or the phone that still has the key.
-     */
-    private void askAboutUnreadableKey() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.native_key_unreadable_title)
-                .setMessage(R.string.native_key_unreadable_body)
-                .setPositiveButton(R.string.native_key_unreadable_ok, null)
-                .show();
     }
 
     /** OURS: the one screen that turns "this phone has no key" into a phone that has one. */
