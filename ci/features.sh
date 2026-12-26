@@ -287,6 +287,10 @@ to_chat() { # serial, user, pass, prefix
       sleep 6; dump "$s" "$p-state"
       if chat_open "$p-state"; then echo "chat is open on $s after $((w * 6))s"; return 0; fi
       accept_new_key "$s" "$p-state-nk" || true
+      # THE PHONE'S OWN NEW-KEY CONFIRM. A phone with no identity asks once before it makes a pair, and
+      # that screen sat in front of the chat for 759s in run 51898862405 because only the door and the
+      # register loop knew to tap it. Here it is tapped wherever it appears on the way to the chat.
+      if mint_if_asked "$p-state" "$s"; then sleep 10; continue; fi
       line=$(refusal "$p-state"); [ -n "$line" ] && break
     done
     if has "$p-state" "not ready" || has "$p-state" "Session ended" || has "$p-state" "linked yet" ||
@@ -885,7 +889,7 @@ register_account() { # serial, prefix, user, pass
   fi
   for i in $(seq 1 15); do
     sleep 6; dump "$s" "$p-after"
-    mint_if_asked "$p-after" "$s" >/dev/null 2>&1 && { sleep 8; dump "$s" "$p-after"; }
+    if mint_if_asked "$p-after" "$s"; then sleep 8; dump "$s" "$p-after"; fi
     # THE FORM'S OWN CAPTION IS NOT A REFUSAL. "Create the sync account. Only two accounts are allowed
     # on this device." is help text printed on the registration form and it is still on screen when the
     # app stays there after Create account; matching it failed run 51897366284 twice, on two phones
