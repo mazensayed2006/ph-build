@@ -638,12 +638,35 @@ attach_video() { # serial, prefix -> 0 when a video was sent
     fail "video ($s): the video was picked but neither a 'Send' control nor the send position to the right of the message field was on the screen; the screen is in $p-v3-texts.txt"; shot "$s" "$p-vnofsend"; unstrand "$s" "$p" || true; return 1
   fi
   echo "send control on $s: $sc"
-  adb -s "$s" shell input tap $sc; sleep 5
+  local base n again
+  base=$(imgrows "$p-v0")
+  echo "picture rows in $s's own chat before the video send: ${base:-0}"
+  adb -s "$s" shell input tap $sc; sleep 6
   dump "$s" "$p-v4"
-  if chat_open "$p-v4"; then
-    pass "video ($s): a real .mp4 was picked from the media store and Send was tapped; the chat is still on screen"
+  if ! chat_open "$p-v4"; then
+    # the same preview screen the photo path stops on: tap its own send control again from a fresh
+    # dump, and if it still will not take, that is the defect - say so with the trace
+    again=$(fx "$p-v4" "Next"); [ "$again" = "0 0" ] && again=$(send_control "$p-v4")
+    if [ -n "$again" ] && [ "$again" != "0 0" ]; then
+      echo "the preview was still up on $s after the video send; tapping $again again"
+      adb -s "$s" shell input tap $again; sleep 6
+      dump "$s" "$p-v4b"
+    fi
+    if ! chat_open "$p-v4b" 2>/dev/null && ! chat_open "$p-v4"; then
+      fail "video ($s): the preview's send control did not take - the preview was still up after two taps; the screen is in $p-vsent and the app's trace follows"
+      shot "$s" "$p-vsent"
+      tracemarks "$s" "$p-trace" | tail -15
+      unstrand "$s" "$p" || true
+      return 1
+    fi
+    say "video ($s): the send took on the second tap"
+  fi
+  n=$(imgrows "$p-v4b"); [ -z "$n" ] && n=$(imgrows "$p-v4")
+  if [ -n "$base" ] && [ -n "$n" ] && [ "$n" -gt "$base" ]; then
+    pass "video ($s): the sent video is a row in the sender's own chat (picture rows $base -> $n)"
   else
-    fail "video ($s): after Send the screen is not the chat; it reads: $(head -1 "$W/$p-v4-texts.txt" 2>/dev/null | tr -s ' ')"
+    fail "video ($s): the chat came back but no row appeared in the sender's own thread (picture rows ${base:-?} -> ${n:-?})"
+    shot "$s" "$p-vsent"
   fi
   shot "$s" "$p-vsent"
   unstrand "$s" "$p" || true
@@ -653,17 +676,22 @@ attach_video() { # serial, prefix -> 0 when a video was sent
 # THE OTHER PHONE HAS TO RENDER IT, NOT JUST ACKNOWLEDGE IT. The row a video arrives as carries its
 # length, and the receiving chat had none of those before this run - so a new duration badge on B is
 # the video, in the conversation, drawn by the app.
+# A VIDEO THAT ARRIVED IS A ROW, EXACTLY LIKE A PHOTO - the duration badge is recorded as supporting
+# evidence, never as the assertion, because a badge can only ever be matched by a word the way the
+# photo check was.
 expect_video() { # serial, prefix, baseline-prefix, seconds
-  local s=$1 p=$2 base=$3 t=${4:-150} i=0
+  local s=$1 p=$2 base=$3 t=${4:-150} i=0 n b d
+  b=$(imgrows "$base"); [ -z "$b" ] && b=0
   while [ "$i" -lt "$t" ]; do
     dump "$s" "$p"
-    if python3 "$W/where.py" "$W/$p.xml" duration >/dev/null 2>&1 && [ "$(python3 "$W/where.py" "$W/$p.xml" duration)" != "0 0" ] \
-       && { [ ! -f "$W/$base.xml" ] || [ "$(python3 "$W/where.py" "$W/$base.xml" duration)" = "0 0" ]; }; then
-      echo "VIDEO ARRIVED on $s: a row carrying a duration badge after ${i}s"; shot "$s" "$p-arrived"; return 0
+    n=$(imgrows "$p"); d=$(python3 "$W/where.py" "$W/$p.xml" duration 2>/dev/null)
+    if [ -n "$n" ] && [ "$n" -gt "$b" ]; then
+      echo "VIDEO ROW ARRIVED on $s: picture rows $b -> $n after ${i}s (duration badge: ${d:-none})"
+      shot "$s" "$p-arrived"; return 0
     fi
     sleep 2; i=$((i + 2))
   done
-  echo "NO VIDEO ROW on $s AFTER ${t}s"; shot "$s" "$p-missing"; return 1
+  echo "NO VIDEO ROW on $s AFTER ${t}s (picture rows stayed at ${n:-0}, baseline $b)"; shot "$s" "$p-missing"; return 1
 }
 
 # THE APP'S OWN TRACE. RecoverySync marks "rec.verify ok" the moment the server takes the proof, and
@@ -1524,7 +1552,7 @@ fi
 if [ "${A_OPEN:-0}" = "1" ] && [ "${B_OPEN:-0}" = "1" ]; then
   dump $B b-vid0
   if attach_video $A a-vid; then
-    if expect_video $B b-video b-vid0 150; then pass "3 video: a real .mp4 picked from the device's media store was sent from A and its row rendered on B"; else fail "3 video: the video was sent from A but no row carrying a duration rendered on B within 150s (B's screen is in the artifact)"; fi
+    if expect_video $B b-video b-vid0 150; then pass "3 video: a real .mp4 picked from the device's media store is a picture row in B's chat"; else fail "3 video: no new picture row appeared in B's chat within 150s (B's screen is in the artifact)"; fi
   fi
 else
   block "3 video: the two chats were not both open, so the send had nowhere to land"
