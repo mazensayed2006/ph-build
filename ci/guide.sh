@@ -66,7 +66,12 @@ for i in 1 2 3 4; do
   # going without minting. Without this branch the walk stopped here and never reached a PIN or the
   # account screen.
   if has lp$i "gets a new key"; then
-    tapf lp$i "NOT NOW"; sleep 8; continue
+    # THE SAME CHOICE THE GATE MAKES, and for the same reason (features.sh:1532-1540): a fresh
+    # install has no identity, NOT NOW drops the session and the walk lands back on the sign-in form
+    # with "Session expired" on the account screen, while MAKE A NEW KEY lets the sign-in finish. The
+    # dialog itself is what warns that older messages will not open - the guide's screens are of the
+    # app, and the key is this emulator's business.
+    tapf lp$i "MAKE A NEW KEY"; sleep 10; continue
   fi
   if has lp$i "Choose a PIN"; then step g05 0; need g05 "Choose a PIN"; pin; continue; fi
   if has lp$i "PIN again"; then step g06 0; need g06 "PIN again"; pin; continue; fi
