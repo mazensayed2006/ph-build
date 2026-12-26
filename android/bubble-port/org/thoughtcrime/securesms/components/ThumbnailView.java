@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.util.AttributeSet;
@@ -589,7 +590,17 @@ public class ThumbnailView extends FrameLayout {
       GlideDrawableListeningTarget target = slide.hasSticker() ? new StickerDrawableListeningTarget(image, result)
                                                                : new GlideDrawableListeningTarget(image, result);
 
-      buildThumbnailRequestBuilder(requestManager, slide).into(target);
+      /* THE PICTURE IS DRAWN FROM ITS OWN BYTES, NOT ASKED OF GLIDE.
+         This is the fourth place the same defect showed up: the bubble's picture went to Glide as a
+         DecryptableUri and Glide draws nothing for it in this app - the bubble is sized (its
+         attachment row is there) and its image area stays empty (his screenshot, 14:34, on
+         43fca218). The media grid, the wallpaper preview and the avatar were moved to reading the
+         bytes themselves; the bubble was not. So it does too: the stream comes from PartAuthority,
+         in-process, and BitmapFactory decodes it off the UI thread. Glide stays the path for what
+         this cannot read - a sticker, a video's poster frame, a thumbnail row. */
+      if (!tryDirectPicture(requestManager, slide, result)) {
+        buildThumbnailRequestBuilder(requestManager, slide).into(target);
+      }
 
       resultHandled = true;
     } else {
@@ -609,6 +620,99 @@ public class ThumbnailView extends FrameLayout {
 
     return result;
   }
+
+  /* A PICTURE THIS PHONE ALREADY HOLDS, READ AND DECODED HERE.
+     Answers true when this took the job over (the decode is running), false when the caller should
+     fall back to the loader. The stream is PartAuthority's, which reads the attachment row and its
+     file in-process - no content provider, no resolver - and the decode runs on one background
+     thread so a list that rebinds does not decode on the UI thread. */
+  private boolean tryDirectPicture(@NonNull final RequestManager requestManager,
+                                   @NonNull final Slide slide,
+                                   @NonNull final SettableFuture<Boolean> result) {
+    if (slide.hasSticker()) return false;
+    final Uri    uri  = slide.getDisplayUri();
+    final String type = slide.getContentType();
+    if (uri == null || type == null) return false;
+    if (!type.startsWith("image/")) return false;
+    try {
+      DIRECT_IO.execute(new Runnable() {
+        public void run() {
+          Bitmap decoded = null;
+          try {
+            java.io.InputStream in = PartAuthority.getAttachmentStream(getContext(), uri);
+            if (in != null) {
+              byte[] bytes = readAll(in);
+              in.close();
+              if (bytes != null && bytes.length > 0) decoded = decodeBounded(bytes);
+            }
+          } catch (Throwable t) {
+            com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
+            decoded = null;
+          }
+          final Bitmap bitmap = decoded;
+          post(new Runnable() {
+            public void run() {
+              if (bitmap == null) {
+                /* the bytes would not open: hand the job back to the loader rather than leave an
+                   empty box that nobody can explain */
+                if (ThumbnailView.this.slide == slide) {
+                  buildThumbnailRequestBuilder(requestManager, slide).into(new GlideDrawableListeningTarget(image, result));
+                } else if (!result.isDone()) {
+                  result.set(false);
+                }
+                return;
+              }
+              if (ThumbnailView.this.slide != slide) {
+                if (!result.isDone()) result.set(false);
+                return;
+              }
+              image.setImageDrawable(new BitmapDrawable(getResources(), bitmap));
+              com.devicehealth.app.Trace.mark("media.bubble.drawn " + bitmap.getWidth() + "x" + bitmap.getHeight());
+              if (!result.isDone()) result.set(true);
+            }
+          });
+        }
+      });
+      return true;
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
+      return false;
+    }
+  }
+
+  private static byte[] readAll(@NonNull java.io.InputStream in) throws java.io.IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] buffer = new byte[16 * 1024];
+    int read;
+    while ((read = in.read(buffer)) > 0) {
+      out.write(buffer, 0, read);
+    }
+    return out.toByteArray();
+  }
+
+  /* decoded at a size the bubble can show, so a 12-megapixel photo is not a 48 MB bitmap in a list */
+  private static Bitmap decodeBounded(@NonNull byte[] bytes) {
+    android.graphics.BitmapFactory.Options probe = new android.graphics.BitmapFactory.Options();
+    probe.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, probe);
+    int sample = 1;
+    int longest = Math.max(probe.outWidth, probe.outHeight);
+    while (longest / sample > 1600) {
+      sample *= 2;
+    }
+    android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+    options.inSampleSize = sample;
+    return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+  }
+
+  private static final java.util.concurrent.ExecutorService DIRECT_IO =
+      java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        @Override public Thread newThread(@NonNull Runnable r) {
+          Thread t = new Thread(r, "bubble-picture");
+          t.setDaemon(true);
+          return t;
+        }
+      });
 
   public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Uri uri) {
     return setImageResource(requestManager, uri, 0, 0);
