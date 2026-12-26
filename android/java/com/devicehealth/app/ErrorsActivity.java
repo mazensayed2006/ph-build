@@ -86,7 +86,7 @@ public class ErrorsActivity extends Activity {
             public void onClick(View v) {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(ClipData.newPlainText("errors", ErrorLog.text(ErrorsActivity.this)));
+                    cm.setPrimaryClip(ClipData.newPlainText("errors", body.getText()));
                     Toast.makeText(ErrorsActivity.this, R.string.errors_copied, Toast.LENGTH_SHORT).show();
                 } catch (Throwable t) {}
             }
@@ -108,8 +108,34 @@ public class ErrorsActivity extends Activity {
         paint();
     }
 
+    /* THE TRACE, AND NOT ONLY THE ERROR LOG.
+
+       This screen is the one row he reaches for after something goes wrong, and it used to show the
+       error log alone - so the marks that say where a run stopped were never on it, and the file
+       they lived in was erased by the next install. It now shows the rolling trace as well, which is
+       appended to and never cleared, so the previous run is still readable after a build, a
+       force-stop or a reboot. Copy takes both. */
     private void paint() {
-        String text = ErrorLog.text(this);
-        body.setText(text.length() == 0 ? getString(R.string.errors_empty) : text);
+        String errors = ErrorLog.text(this);
+        String[] trace = Trace.history(this, HISTORY_LINES);
+
+        StringBuilder text = new StringBuilder();
+        text.append("== error log ==\n");
+        text.append(errors.length() == 0 ? getString(R.string.errors_empty) : errors);
+        if (!text.toString().endsWith("\n")) text.append('\n');
+        text.append('\n');
+        text.append("== trace, this and the previous runs (last ").append(HISTORY_LINES).append(" lines) ==\n");
+        if (trace.length == 0) {
+            text.append("nothing recorded yet\n");
+        } else {
+            for (int i = 0; i < trace.length; i++) {
+                text.append(trace[i]).append('\n');
+            }
+        }
+        text.append("(the whole file: ").append(Trace.logPath(this)).append(")\n");
+
+        body.setText(text.toString());
     }
+
+    private static final int HISTORY_LINES = 3000;
 }
