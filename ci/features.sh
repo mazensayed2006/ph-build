@@ -594,6 +594,71 @@ attach_photo() { # serial, prefix -> 0 when a photo was sent
   return 0
 }
 
+# THE THREE BUBBLES HE ASKED TO SEE. A picture with no caption, a picture with a caption, and a
+# video - each captured on the sender's own phone straight after it is sent, so the footer, the scrim
+# and the tick are read from the screen rather than argued about. The photo has a white bottom edge on
+# purpose: that is the case where a white footer disappears, and it is the one he named.
+seed_whitebottom() { # serial
+  local s=$1
+  [ -f "$HERE/gate-photo-whitebottom.png" ] || { echo "no white-bottom photo in ci/"; return 1; }
+  for d in /sdcard/Pictures /sdcard/DCIM/Camera; do
+    adb -s "$s" shell mkdir -p "$d" >/dev/null 2>&1
+    adb -s "$s" push "$HERE/gate-photo-whitebottom.png" "$d/gate-whitebottom.png" >/dev/null 2>&1
+    adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$d/gate-whitebottom.png" >/dev/null 2>&1
+  done
+  echo "seeded the white-bottom photo on $s"
+}
+
+seed_video() { # serial
+  local s=$1
+  [ -f "$HERE/gate-video.mp4" ] || { echo "no video in ci/"; return 1; }
+  for d in /sdcard/Movies /sdcard/DCIM/Camera; do
+    adb -s "$s" shell mkdir -p "$d" >/dev/null 2>&1
+    adb -s "$s" push "$HERE/gate-video.mp4" "$d/gate-video.mp4" >/dev/null 2>&1
+    adb -s "$s" shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$d/gate-video.mp4" >/dev/null 2>&1
+  done
+  echo "seeded the video on $s"
+}
+
+# Sends the seeded media through the app and captures the bubble. `caption` is typed into the editor's
+# own message field before Send, which is how a captioned picture is made.
+send_media_and_shot() { # serial, prefix, what(photo|video), caption, shot-name
+  local s=$1 p=$2 what=$3 caption=$4 name=$5 tile box
+  case "$what" in
+    photo) seed_whitebottom "$s" ;;
+    video) seed_video "$s" ;;
+  esac
+  dump "$s" "$p-m0"
+  if ! tapf "$p-m0" "Add attachment" "$s"; then echo "bubble shot ($what): no attach control on $s"; return 1; fi
+  sleep 3; dump "$s" "$p-m1"
+  if ! tapf "$p-m1" "Gallery" "$s" && ! tapf "$p-m1" "Photos" "$s"; then echo "bubble shot ($what): no Gallery/Photos entry"; return 1; fi
+  sleep 5; dump "$s" "$p-m2"
+  # the seeded file's own tile, by its name in the picker rather than by index: with more than one
+  # photo seeded the first ImageView is not necessarily the one just pushed
+  tile=$(python3 "$W/where.py" "$W/$p-m2.xml" find "$( [ "$what" = video ] && echo gate-video || echo gate-whitebottom )" 2>/dev/null)
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    tile=$(python3 "$W/where.py" "$W/$p-m2.xml" class "android.widget.ImageView#2" 2>/dev/null)
+  fi
+  [ -n "$tile" ] && [ "$tile" != "0 0" ] || { echo "bubble shot ($what): no tile in the picker"; return 1; }
+  adb -s "$s" shell input tap $tile; sleep 4
+  dump "$s" "$p-m3"
+  if [ -n "$caption" ]; then
+    box=$(composer "$p-m3")
+    if [ -n "$box" ] && [ "$box" != "0 0" ]; then
+      adb -s "$s" shell input tap $box; sleep 1
+      sh "$s" input text "$caption"; sleep 2
+      dump "$s" "$p-m4"
+    else
+      echo "bubble shot ($what): no message field in the editor, so the caption was not typed"
+    fi
+  fi
+  if ! tapf "$p-m4" "Send" "$s" && ! tapf "$p-m3" "Send" "$s"; then echo "bubble shot ($what): no Send control"; return 1; fi
+  sleep 6
+  shot "$s" "$name"
+  dump "$s" "$name"
+  echo "bubble shot ($what): $name.png"
+}
+
 # THE SETTINGS ROUTES to wallpaper and profile, measured the same way: find the control that opens
 # them and say what it shows. No guessing at coordinates.
 route_survey() { # serial, prefix, label
@@ -1779,6 +1844,14 @@ elif [ "${A_OPEN:-0}" = "1" ]; then
     # numbers, written by the app itself
     dbcounters $A a-dbcount "the sender's own thread"
     dbcounters $B b-dbcount "the receiver's thread"
+    # THE THREE BUBBLES, captured on the sender's phone: uncaptioned, captioned, video
+    if want bubbles; then
+      send_media_and_shot $A a-bub1 photo "" bubble-uncaptioned
+      send_media_and_shot $A a-bub2 photo "caption" bubble-captioned
+      send_media_and_shot $A a-bub3 video "" bubble-video
+    else
+      say "bubble screenshots skipped: this run's sections are [$SECTIONS]"
+    fi
     # ONE BUBBLE OR TWO. His rule (15:46): a picture and its caption are one bubble, the caption under
     # the picture inside the same bubble, with the time and the tick on that bubble's bottom row. The
     # dump's own rectangles answer it: the caption must sit inside the picture's width, directly under
