@@ -91,4 +91,42 @@ for path in files:
                 print("      thread %s: %s messages" % (tid, n))
     except Exception as e:
         print("   could not count messages per thread: %s" % e)
+    # ONE PICTURE, ONE ROW. His report (15:14) is that the viewer's strip and the all-media grid show
+    # the same picture over and over while the conversation shows it once. Two different faults look
+    # identical on the screen: the same picture stored under several messages (a placeholder row and
+    # the real row both kept), or one message carrying several attachment rows. This counts both, so
+    # the verdict names the fault instead of guessing at it.
+    try:
+        cols = [r[1] for r in cur.execute("PRAGMA table_info(attachment)")]
+        if "message_id" in cols:
+            total = cur.execute("SELECT count(*) FROM attachment").fetchone()[0]
+            withmsg = cur.execute("SELECT count(DISTINCT message_id) FROM attachment WHERE message_id IS NOT NULL").fetchone()[0]
+            print("   attachment rows: %d, over %d distinct messages" % (total, withmsg))
+            dupes = list(cur.execute(
+                "SELECT message_id, count(*) AS n FROM attachment WHERE message_id IS NOT NULL "
+                "GROUP BY message_id HAVING n > 1 ORDER BY n DESC LIMIT 10"))
+            if dupes:
+                print("   MESSAGES WITH MORE THAN ONE ATTACHMENT ROW: %d" % len(dupes))
+                for mid, n in dupes:
+                    try:
+                        row = cur.execute("SELECT thread_id, date_sent, substr(coalesce(body,''),1,30) FROM message WHERE _id=?", (mid,)).fetchone()
+                    except Exception:
+                        row = None
+                    print("      message %s: %s attachment rows%s" % (mid, n, (" (thread %s: %r)" % (row[0], row[2]) if row else "")))
+            else:
+                print("   MESSAGES WITH MORE THAN ONE ATTACHMENT ROW: none")
+            # the same picture held under more than one message: compare the stored file identity
+            key = next((c for c in ("unique_id", "data_hash", "remote_key") if c in cols), None)
+            if key:
+                same = list(cur.execute(
+                    "SELECT %s, count(DISTINCT message_id) AS n, count(*) AS rows FROM attachment "
+                    "WHERE %s IS NOT NULL AND message_id IS NOT NULL GROUP BY %s HAVING n > 1 ORDER BY rows DESC LIMIT 10" % (key, key, key)))
+                if same:
+                    print("   ONE FILE UNDER SEVERAL MESSAGES: %d" % len(same))
+                    for uid, nmsg, rows in same:
+                        print("      file %s: %s messages, %s rows" % (str(uid)[:40], nmsg, rows))
+                else:
+                    print("   ONE FILE UNDER SEVERAL MESSAGES: none")
+    except Exception as e:
+        print("   could not count attachment rows: %s" % e)
     con.close()
