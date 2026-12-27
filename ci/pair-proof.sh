@@ -64,46 +64,23 @@ tochat(){ # serial prefix
 
 account(){ # serial prefix
   local s=$1 pre=$2 hit
-  # THE SHORT ROAD: the health page's own Options menu opens the account screen. The long road (chat
-  # -> header -> conversation sheet -> Account) needs three screens to agree and it did not.
-  # THE SCREEN BY NAME, NOT BY TAPS. The app resumes into the chat, the health page is not behind it
-  # (back from the chat reaches the launcher), and the Options menu therefore never appeared. The
-  # owner dashboard is an activity in this app, and the emulator is rooted, so it is started directly.
+  # A FRESH START LANDS ON THE HEALTH PAGE, and its own Options menu opens the account screen. The
+  # dashboard activity cannot be started directly: it reads /api/me and, started outside the app's
+  # normal startup, it answers "Cannot reach the server" with no session. Back from the chat reaches
+  # the launcher, so there is nothing to press back to.
   adb -s $s shell am force-stop com.devicehealth.app
-  adb -s $s shell am start -n com.devicehealth.app/.NativeOwnerDashActivity 2>&1 | head -2
-  sleep 10; dump $s $pre 4; shot $s $pre
-  if has $pre "Link a new phone"; then
-    echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
-    return 0
-  fi
-  echo "--- the direct activity did not draw the row; falling back to the screens"
-  start $s
-  for i in 1 2 3 4; do
-    adb -s $s shell input keyevent 4; sleep 3; dump $s $pre-hp 3
-    has $pre-hp "Device care" && break
-  done
-  if ! has $pre-hp "Device care"; then
-    for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-    sleep 6; dump $s $pre-hp 4
-  fi
-  keydialog $s $pre-hp
+  adb -s $s shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
+  sleep 10; dump $s $pre-hp 4
+  echo "--- the health page reads:"; sed -n '1,6p' $W/$pre-hp-texts.txt
   if has $pre-hp "Options"; then
     tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
-    if has $pre-menu "Account"; then tapf $s "Account" $pre-menu || true; sleep 8; fi
+    echo "--- the menu reads:"; sed -n '1,8p' $W/$pre-menu-texts.txt
+    if has $pre-menu "Account"; then tapf $s "Account" $pre-menu || true; sleep 9; fi
   fi
   dump $s $pre 4; shot $s $pre
-  if ! has $pre "Link a new phone"; then
-    # second try: back out, then the chat header and the sheet's Account row
-    adb -s $s shell input keyevent 4; sleep 2
-    tochat $s $pre-hdr
-    hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
-    if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 5; dump $s $pre 3; fi
-    if ! has $pre "Link a new phone" && has $pre "Account"; then
-      tapf $s "Account" $pre || true; sleep 9; dump $s $pre 4; shot $s $pre
-    fi
-  fi
   echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
 }
+
 
 
 
