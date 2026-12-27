@@ -66,7 +66,8 @@ jobs:
             echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph1 -k "system-images;android-34;google_apis;x86_64" -d pixel_6
           fi
           nohup "$SDK/emulator/emulator" -avd ph1 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
-          adb wait-for-device
+          booted() { adb -s "$1" wait-for-device; for i in $(seq 1 90); do [ "$(adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done; adb -s "$1" shell input keyevent 82 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true; }
+          booted emulator-5554
           adb devices
 
       - name: fetch the apk from its release
