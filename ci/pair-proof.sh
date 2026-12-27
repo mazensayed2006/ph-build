@@ -48,6 +48,8 @@ openchat(){ # serial prefix
   if has $pre-chat "Review requests carefully" || has $pre-chat "Continue your chat"; then
     tapf $s "Continue" $pre-chat || true; sleep 4; dump $s $pre-conf 2
     if has $pre-conf "Accept"; then tapf $s "Accept" $pre-conf || true; sleep 4; fi
+    # the accept changes the screen: the composer exists only after it, and the caller reads this dump
+    dump $s $pre-chat 4
   fi
 }
 
@@ -65,6 +67,24 @@ settle(){ # serial prefix [tries]
     return 0
   done
   dump $s $pre 2
+}
+
+
+# THE ACCOUNT SCREEN IS THE CONVERSATION HEADER. A relaunch lands back in the chat, which is why
+# "Link a new phone" was never found there. The header band opens it (the dumps name the avatar
+# "Contact Photo Image"), same route the feature gate uses for the other party's profile.
+account(){ # serial prefix
+  local s=$1 pre=$2 hit
+  start $s
+  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  sleep 8; dump $s $pre-hdr 6
+  hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
+  if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; fi
+  dump $s $pre 3; shot $s $pre
+  if ! has $pre "Link a new phone"; then
+    hit=$(fx $pre-hdr "Contact Photo Image")
+    if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; dump $s $pre 3; shot $s $pre; fi
+  fi
 }
 
 echo "##### 0. install on both, sign in A and B"
@@ -87,9 +107,7 @@ if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on A, so no pr
 fi
 
 echo "##### 2. A is the NEW phone: open the account screen and the hand-over row"
-start $A
-for i in 1 2 3 4 5; do adb -s $A shell input tap 500 400; sleep 1; done
-dump $A a-dash 6
+account $A a-dash
 tapf $A "Link a new phone" a-dash || echo "MISS the hand-over row on the account screen"
 sleep 3; dump $A a-choose 3
 tapf $A "NEW phone" a-choose || tapf $A "ده التليفون الجديد" a-choose || true
@@ -99,9 +117,7 @@ echo "the six digits on A: ${CODE:-none}"
 [ -n "${CODE:-}" ] || echo "FAIL the new phone shows no six digits"
 
 echo "##### 3. B is the OLD phone: take the code"
-start $B
-for i in 1 2 3 4 5; do adb -s $B shell input tap 500 400; sleep 1; done
-dump $B b-dash 6
+account $B b-dash
 tapf $B "Link a new phone" b-dash || echo "MISS the hand-over row on B"
 sleep 3; dump $B b-choose 3
 tapf $B "OLD phone" b-choose || tapf $B "ده التليفون القديم" b-choose || true
