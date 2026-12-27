@@ -151,8 +151,16 @@ public final class MediaCipher implements AttachmentCipher {
             } catch (Throwable t) {
                 selfFp = "unreadable";
             }
-            MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64) + " self=" + selfFp);
-            Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how + " self=" + selfFp);
+            /* AND THE KEY ITSELF, AS A FINGERPRINT. peer= and self= prove which publics each phone
+               holds; they do NOT prove the two phones derived the same key - a private half that is
+               not the counterpart of its published public produces complementary fingerprints and
+               two different keys. This is the only value that can be compared across the two phones
+               to say whether the seal and the open used one key or two. A fingerprint of a derived
+               key, never the key. */
+            String keyFp = keyFingerprint(k);
+            MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64)
+                + " self=" + selfFp + " key=" + keyFp);
+            Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how + " self=" + selfFp + " key=" + keyFp);
             remember(c, k);
             MediaCipher cipher = new MediaCipher(k);
             /* every key this install has ever derived, newest first, current one excluded: a file
@@ -453,6 +461,22 @@ public final class MediaCipher implements AttachmentCipher {
      * this install that carries no key material. Diag rows put it on every line so two phones
      * reporting from opposite ends cannot be read as one phone contradicting itself.
      */
+<<<<<<< HEAD
+    /** The first twelve hex characters of a derived key's SHA-256. Never the key itself. */
+    public static String keyFingerprint(byte[] k) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(k);
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 6; i++) sb.append(String.format("%02x", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return "unreadable";
+        }
+    }
+
+=======
+>>>>>>> 84b034f0 (every diag row says which phone wrote it, as the first six of its own identity fingerprint)
     public static String selfDevId(android.content.Context c) {
         try {
             String fp = fingerprint(identityPublicB64(c));
