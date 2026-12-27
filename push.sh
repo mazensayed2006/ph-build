@@ -1,4 +1,17 @@
 #!/bin/bash
+# REFUSED BY DEFAULT: this tree's src/api.js is a drifted copy of the worker that runs on
+# phone-health-preview. It has no /api/freeze route and no frozen_at at all, so a deploy from here
+# would 404 the freeze switch and leave the read tick writing while a person believes presence is off.
+# The single source of truth for the worker is the artifact that is actually serving, kept in the
+# phone-health repo under server/deployed/ (api.js + webauthn.mjs). Deploy from there, or copy that
+# file over src/api.js here first. PH_ALLOW_DRIFTED_DEPLOY=1 overrides, and only after one of those.
+if [ "${PH_ALLOW_DRIFTED_DEPLOY:-0}" != "1" ]; then
+  echo "== refused: this tree's worker source is not the deployed worker =="
+  echo "   source of truth: phone-health repo, server/deployed/api.js (+ webauthn.mjs)"
+  echo "   this tree: $(wc -c < src/api.js) bytes, freeze route matches: $(grep -c 'api/freeze' src/api.js 2>/dev/null || true)"
+  echo "   set PH_ALLOW_DRIFTED_DEPLOY=1 to override"
+  exit 3
+fi
 set -uo pipefail
 cd /downloads/phone-health
 NAME="${1:-phone-health-preview}"
