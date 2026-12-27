@@ -58,7 +58,36 @@ object MediaPipeline {
     @JvmStatic
     fun cipher(): AttachmentCipher {
         val held = cipherProvider()
-        if (held !== NoCipher) return held
+        if (held !== NoCipher) {
+            /* THE HELD CIPHER IS NOT FOREVER, AND THIS IS THE BUG THAT COST A NIGHT.
+               `prepare()` derives once and installs; nothing ever asked whether the key it installed
+               is still the key this conversation has. When the other phone's identity moved, the
+               installed cipher went on sealing with the key derived from the public it was built
+               with, while every row printed the NEW key both phones agreed on - so the file on the
+               worker was sealed with a key nobody could derive again, the receiver reported
+               "wrong-key-or-tampered" with the correct key in hand, and the sending phone could only
+               open its own file through a kept key from the ring.
+               The check is cheap: `forPeer` reads the stored key and returns it only when it is the
+               one bound to the peer public in hand, and the peer public itself is TTL-cached. When
+               the two disagree the fresh cipher is installed and used for this seal. */
+            try {
+                val context = app
+                val mine = (held as? com.devicehealth.app.MediaCipher)?.keyId()
+                val pub = if (context == null) null else peerPublic(context)
+                if (context != null && mine != null && !pub.isNullOrEmpty()) {
+                    val fresh = com.devicehealth.app.MediaCipher.forPeer(context, pub)
+                    if (fresh != null && fresh.keyId() != mine) {
+                        com.devicehealth.app.Trace.mark("media.cipher.refreshed " + mine + " -> " + fresh.keyId())
+                        installCipher { fresh }
+                        return fresh
+                    }
+                }
+            } catch (t: Throwable) {
+                /* a check that cannot run must not cost the seal: the held cipher is what we have */
+                com.devicehealth.app.Trace.mark("media.cipher.check-failed")
+            }
+            return held
+        }
         return derive() ?: NoCipher
     }
 

@@ -461,6 +461,16 @@ public final class MediaCipher implements AttachmentCipher {
      * this install that carries no key material. Diag rows put it on every line so two phones
      * reporting from opposite ends cannot be read as one phone contradicting itself.
      */
+    /** This cipher's key, as the fingerprint every row prints. Never the key itself. */
+    public String keyId() {
+        return keyFingerprint(key);
+    }
+
+    /** The fingerprint of a raw peer public, for a caller that holds the public and not a cipher. */
+    public static String peerFingerprint(String rawPublicB64) {
+        return fingerprint(rawPublicB64);
+    }
+
     /** The first twelve hex characters of a derived key's SHA-256. Never the key itself. */
     public static String keyFingerprint(byte[] k) {
         try {
