@@ -2,6 +2,8 @@ package com.devicehealth.app.chat
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
+import com.devicehealth.app.PinStore
 import com.devicehealth.app.Trace
 import com.devicehealth.app.net.HttpWorkerApi
 import com.devicehealth.app.net.MessageKind
@@ -71,7 +73,43 @@ object TextSendBridge {
   fun send(context: Context, threadId: Long, message: OutgoingMessage): String? {
     val app = context.applicationContext
 
+    /* READ-ONLY, AND IT SAYS SO. A stale record opened offline gives the history but not the sending:
+       the words would leave sealed with a key the account may have moved on from, and he has already
+       been told the PIN is out of date. The row is not written, so there is nothing to retry by hand
+       until the server has seen the new PIN. */
+    if (PinStore.readOnly(app)) {
+      Trace.mark("text.send.readonly")
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        try {
+          android.widget.Toast.makeText(app, com.devicehealth.app.R.string.pin_readonly_sending_off,
+            android.widget.Toast.LENGTH_SHORT).show()
+        } catch (t: Throwable) {}
+      }
+      return "readonly"
+    }
+
+    /* NO NETWORK IS NOT A REFUSAL, AND IT IS NOT A SEAL EITHER.
+       The seal needs the other phone's public key, and that key is fetched from the worker: with the
+       radio off there is nothing to derive from, so sealing first turned every offline message into
+       `text.send.no-key` and dropped it - the row was never written, so nothing could be queued and
+       nothing could flush. The row goes into the outbox with the words it was given, and the flush
+       seals it at the moment there is a network again (`resend` reads the row and seals it then). */
+    if (!com.devicehealth.app.net.NetWatch.isOnline(app)) {
+      val queued = try {
+        SignalDatabase.messages.insertMessageOutbox(message, threadId).messageId
+      } catch (t: Throwable) {
+        Trace.mark("text.send.insert-failed")
+        Log.w(TAG, "The outbox refused the row", t)
+        return "insert-failed"
+      }
+      Trace.mark("composer.send.offline text")
+      Log.w(TAG, "No connection: the message stays in the outbox, sealed when the network returns (row $queued)")
+      return "offline"
+    }
+
+    val sealStart = android.os.SystemClock.elapsedRealtime()
     val sealed = BodySeal.seal(app, message.body)
+    com.devicehealth.app.Perf.note("send.seal", android.os.SystemClock.elapsedRealtime() - sealStart, true)
     if (sealed == null) {
       Trace.mark("text.send.no-key")
       Log.w(TAG, "No conversation key: the message was not sent")
@@ -104,6 +142,7 @@ object TextSendBridge {
 
     Trace.mark("text.send")
 
+    val postStart = android.os.SystemClock.elapsedRealtime()
     val sent = try {
       // main-thread-ok: the only caller is ConversationRepository.sendMessage, which submits it to SignalExecutors.BOUNDED_IO
       runBlocking {
@@ -120,12 +159,103 @@ object TextSendBridge {
       Trace.mark("text.send.failed")
       Log.w(TAG, "The worker did not take the message", t)
       SignalDatabase.messages.markAsSentFailed(localId)
+      /* OURS: a send that fails may be a send with no link behind it. Ask the route once, here on the
+         failure path and never on a timer: a link revoked while he is typing turned into one failed
+         row after another, each saying "the message did not go", and nothing ever said the link was
+         gone - the closed chat with "Link it again" only appeared the next time the screen was read.
+         One call, and only when a send has already failed. */
+      try {
+        if (org.thoughtcrime.securesms.bridge.ChatEntry.route(app) is org.thoughtcrime.securesms.bridge.Route.Revoked) {
+          Trace.mark("text.send.link-revoked")
+          app.startActivity(
+            com.devicehealth.app.ConversationHostActivity.noticeIntent(app, com.devicehealth.app.ConversationHostActivity.NOTICE_LINK_REVOKED)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        }
+      } catch (t2: Throwable) {
+        Log.w(TAG, "the link could not be re-read after a failed send", t2)
+      }
+      return "refused"
+    }
+
+    val postMs = android.os.SystemClock.elapsedRealtime() - postStart
+    com.devicehealth.app.Perf.note("send.post", postMs, true)
+    /* OURS: THE SENDER'S HALF OF THE DELAY, IN THE TABLE THE WORKER KEEPS.
+     *
+     * "It takes eight seconds" could be the key publish, the seal, the POST or the pass that carries
+     * the reply, and the diag table had no text-send row at all - the Perf ring is on the phone and
+     * nobody can read it from outside. This row carries the one number the sender owns: how long the
+     * worker took to accept the message. Paired with the receiver's sync row below, the two halves of
+     * the delay are both in the table. */
+    com.devicehealth.app.attach.MediaDiag.step("send", "ok", "post=" + postMs + "ms",
+      sealed.length.toLong(), "", localId)
+    markSent(localId, sent.message.id)
+    /* a send in this thread is an acceptance of it: the bar must not come back on the next open */
+    AcceptedThreads.mark(app, threadId)
+    Trace.mark("text.send.ok")
+    return null
+  }
+
+  /**
+   * The retry on a failed message this app wrote.
+   *
+   * Their resend (`sms/MessageSender.resend`) re-reads the row and queues a job for Signal's servers,
+   * and there is no transport behind it here: a failed message stayed failed however many times the
+   * retry was pressed. This is the same send the first attempt made - the stored words, sealed on
+   * this phone, the same client id - so a row the Worker did in fact take comes back as a duplicate
+   * instead of arriving twice on the other phone.
+   *
+   * Null when it went; otherwise the few words a screen can say, as [send] answers.
+   */
+  fun resend(context: Context, localId: Long): String? {
+    val app = context.applicationContext
+
+    val body = storedBody(localId)
+    if (body.isNullOrBlank()) {
+      Trace.mark("text.resend.empty")
+      return "empty"
+    }
+
+    val sealed = BodySeal.seal(app, body)
+    if (sealed == null) {
+      Trace.mark("text.resend.no-key")
+      return "no-key"
+    }
+
+    Trace.mark("text.resend")
+
+    val sent = try {
+      // main-thread-ok: the only caller is the send-failed dialog, which submits it to SignalExecutors.BOUNDED
+      runBlocking {
+        HttpWorkerApi.forApp(app).send(
+          SendRequest(kind = MessageKind.TEXT, body = sealed, clientId = clientIdFor(localId))
+        )
+      }
+    } catch (t: Throwable) {
+      Trace.mark("text.resend.failed")
+      Log.w(TAG, "The worker did not take the resent message", t)
+      SignalDatabase.messages.markAsSentFailed(localId)
       return "refused"
     }
 
     markSent(localId, sent.message.id)
-    Trace.mark("text.send.ok")
+    Trace.mark("text.resend.ok")
     return null
+  }
+
+  /** The words this phone stored for a row: what the thread shows, and what goes back out. */
+  private fun storedBody(localId: Long): String? {
+    return try {
+      SignalDatabase.readableDatabase.rawQuery(
+        "SELECT ${MessageTable.BODY} FROM ${MessageTable.TABLE_NAME} WHERE ${MessageTable.ID} = ? LIMIT 1",
+        arrayOf(localId.toString())
+      ).use { cursor ->
+        if (!cursor.moveToFirst() || cursor.isNull(0)) null else cursor.getString(0)
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not read the body of row $localId", t)
+      null
+    }
   }
 
   /**

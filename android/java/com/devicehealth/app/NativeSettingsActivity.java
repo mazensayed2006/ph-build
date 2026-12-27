@@ -57,6 +57,7 @@ public class NativeSettingsActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle b) {
+        com.devicehealth.app.Perf.screen(this, "nav.settings");
         super.onCreate(b);
         /* a switched-off area closes before it builds anything (android/FEATURE-FLAGS.md) */
         if (FeatureFlags.guard(this, FeatureFlags.SETTINGS)) {
@@ -145,7 +146,23 @@ public class NativeSettingsActivity extends Activity {
         card.addView(valueRow(getString(R.string.native_settings_language), getString(R.string.native_settings_language_sub), languageValue), rowGap(0));
 
         serviceValue = new TextView(this);
-        card.addView(valueRow(getString(R.string.native_settings_service), getString(R.string.native_settings_service_sub), serviceValue), rowGap(0));
+        /* The row is a tap target, not a label. What it opens is what the setup card below it
+           opens - the notification settings when notifications are the problem, the battery
+           exemption when the battery is - and when nothing is wrong it opens this app's own
+           notification settings, so the row is never a dead tap. */
+        LinearLayout serviceRow = valueRow(getString(R.string.native_settings_service),
+                getString(R.string.native_settings_service_sub), serviceValue);
+        serviceRow.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                if (NativeSettings.issue(NativeSettings.health(NativeSettingsActivity.this))
+                        == NativeSettings.ISSUE_NONE) {
+                    openNotificationSettings();
+                    return;
+                }
+                fix();
+            }
+        });
+        card.addView(serviceRow, rowGap(0));
 
         /* the app's own lock: the same PIN the hidden entry asks for, set or changed from here.
            One record, one writer: PinStore, on this phone. */
@@ -211,27 +228,9 @@ public class NativeSettingsActivity extends Activity {
         });
         card2.addView(verRow, rowGap(0));
 
-        /* The report row: one more row on this screen, which is all it is meant to look like. What
-           it opens is the whole record of a run - build, device, trace, errors, the last crash -
-           with one button that writes it to a file and hands it to the share sheet, so a failure
-           stops being something a person copies off the screen by hand. */
-        TextView reportValue = new TextView(this);
-        reportValue.setText(R.string.native_settings_report_value);
-        LinearLayout reportRow = valueRow(getString(R.string.native_settings_report),
-                getString(R.string.native_settings_report_sub), reportValue);
-        reportRow.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                try {
-                    startActivity(new Intent(NativeSettingsActivity.this, DiagActivity.class));
-                    overridePendingTransition(0, 0);
-                } catch (Throwable t) {
-                    /* a row that opens nothing has to say so in the log, or it is a dead tap */
-                    android.util.Log.e("NativeSettings", "the report screen did not start", t);
-                    Toast.makeText(NativeSettingsActivity.this, R.string.diag_failed, Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
-        card2.addView(reportRow, rowGap(0));
+        /* The device-report row used to sit here and open a second screen with the same report.
+           There is one Diagnostics screen now, reached from the account page, so this screen has
+           no second door to it. */
 
         TextView dbValue = new TextView(this);
         dbValue.setText(R.string.native_settings_db_val);
@@ -443,12 +442,7 @@ public class NativeSettingsActivity extends Activity {
             return;
         }
         if (issue == NativeSettings.ISSUE_NOTIF) {
-            try {
-                Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
-            } catch (Exception e) {}
+            openNotificationSettings();
             return;
         }
         if (issue == NativeSettings.ISSUE_BATTERY) {
@@ -465,6 +459,26 @@ public class NativeSettingsActivity extends Activity {
                 startActivity(i2);
             } catch (Exception e) {}
         }
+    }
+
+    /* This app's notification settings in the system: the screen the setup card's button opens,
+       and the one the service row opens when nothing is wrong. If the system will not resolve it,
+       the app's own page in the system settings is the same place one step out, so the tap still
+       lands somewhere. */
+    private void openNotificationSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            return;
+        } catch (Exception e) {}
+        try {
+            Intent i2 = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            i2.setData(Uri.parse("package:" + getPackageName()));
+            i2.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i2);
+        } catch (Exception e) {}
     }
 
     private void toast(int res) {

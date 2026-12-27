@@ -28,12 +28,14 @@ Missing on the native path, and added here in `android/java/com/devicehealth/app
 
 - `POST /api/send` `{kind, body, mediaKey | pending, mediaType, mediaSize, durationMs, clientId, replyTo}`
   - `image` and `video` accept `pending: true` with no key, and refuse a message with neither.
-  - `file` requires `mediaKey` at send time.
+  - `file` requires `mediaKey` at send time - it cannot be sent pending, so it takes the voice
+    order (upload first, then the row carrying the key). `AttachmentKind.attachesAfterSend` is what
+    says so, and it is the two kinds the worker accepts `pending` for, not "everything but voice".
   - `voice` has no media rule at all: the row is stored with whatever key it carries.
 - `POST /api/attach` `{id, mediaKey, mediaType, mediaSize}` fills the key into an existing row, and
   **answers 400 unless the row is `image`, `video` or `file`**. That is why an audio clip is
-  uploaded before its row is sent and everything else is sent first: the same order the page uses
-  for pictures, and the opposite of the one it uses for voice.
+  uploaded before its row is sent and a picture or a clip is sent first: the same order the page
+  uses. A file is uploaded first too, for the reason above.
 - `POST /api/upload` (one body) or `up/init` + `up/part` + `up/done` (pieces). `MAX_MEDIA` is 24 MB;
   the page switches to pieces above 8 MB because a 2.6 MB file took 1.07 s in one request and 3.4 s
   in two pieces.

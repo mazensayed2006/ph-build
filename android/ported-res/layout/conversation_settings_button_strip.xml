@@ -36,6 +36,8 @@
             <TextView
                 android:id="@+id/add_to_story_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__story"
                 android:maxLines="4"
@@ -62,6 +64,8 @@
             <TextView
                 android:id="@+id/message_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__message"
                 android:maxLines="4"
@@ -88,6 +92,8 @@
             <TextView
                 android:id="@+id/start_video_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__video"
                 android:maxLines="4"
@@ -114,6 +120,8 @@
             <TextView
                 android:id="@+id/start_audio_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__audio"
                 android:maxLines="4"
@@ -140,6 +148,8 @@
             <TextView
                 android:id="@+id/mute_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__mute"
                 android:maxLines="4"
@@ -166,6 +176,8 @@
             <TextView
                 android:id="@+id/search_label"
                 style="@style/Signal.Widget.TextView.ActionButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:hyphenationFrequency="normal"
                 android:text="@string/ConversationSettingsFragment__search"
                 android:maxLines="4"

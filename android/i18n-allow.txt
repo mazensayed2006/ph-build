@@ -13,3 +13,19 @@ java/com/devicehealth/app/net/HttpWorkerApi.kt
 # the two sentences of the media failure toast: the same text is written twice, once per
 # language, and each half is a plain literal chosen by Locale.getDefault()
 java/com/devicehealth/app/attach/MediaSendBridge.kt
+
+# The health dashboard's placeholder and number formats: no words to translate.
+# a dash where a reading is missing, the same character in both languages
+native_health_dash
+# a bare number format ("%1$d"), digits only
+native_health_number
+# the Celsius unit symbol that follows the reading; a unit, not a word
+native_health_temp_value
+# the network type the dashboard prints, "WIFI" and "4G" in every language
+native_health_net_wifi
+native_health_net_cell
+# The Arabic for these two is already in res/values-ar/strings_media_ar.xml, the file the ported
+# camera strings were merged into. Repeating them in res/values-ar/strings.xml would be a duplicate
+# resource and aapt2 refuses the build, so the key lives there and the guard reads this line.
+camera_error_capture
+camera_error_processing

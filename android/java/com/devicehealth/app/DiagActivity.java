@@ -22,24 +22,34 @@ import androidx.core.content.FileProvider;
 import java.io.File;
 
 /**
- * OURS: the report screen, and the one tap that hands it over.
+ * OURS: Diagnostics - the error log and the device report on one screen, reached from one row.
  *
- * The app is tested on a phone that has no log to read: the only record of a failure was what he
- * could copy off the screen by hand, one screen at a time. This screen puts the same report in one
- * place - the build, the device, the trace of this run, the error log and the last crash - and the
- * button that shares it writes all of it to one file and opens the system share sheet with it.
+ * There used to be two doors to the same thing: an error-log screen off the account page and a
+ * device-report screen off Settings. Two doors meant two answers to "where do I look", and the one
+ * on Settings shared a report that named the app's own parts to whoever it was sent to.
  *
- * It sits behind one row on the settings screen, and it reads as one more row there: the app
- * presents as a device-care app, so nothing here is labelled as diagnostics on the way in.
+ * So there is one screen now. It shows the neutral report - build, device, storage, battery,
+ * network, one word for the account, failure counts by kind - and under it the error log's own
+ * lines, which are for this phone and not for sending.
  *
- * Nothing on this screen is built on the main thread. The report is read from files and from the
- * trace's ring, so it is assembled on a worker and painted when it arrives; the share button does
- * the same and then opens the chooser from the main thread.
+ * Share hands over the neutral report and nothing else. The full record - trace, error text,
+ * logcat - is one deliberate action below the buttons, labelled as what it is, and it is never
+ * what Share builds. The eight characters of the build are in the header, so any line pasted from
+ * this phone names its own build.
+ *
+ * Nothing here is built on the main thread. The report is read from files and samples the CPU, so
+ * it is assembled on a worker and painted when it arrives; Share does the same and opens the
+ * chooser from the main thread.
  */
 public class DiagActivity extends Activity {
 
+    private static final String NEUTRAL_FILE = "device-report.txt";
+    private static final String FULL_FILE = "full-diagnostic.txt";
+
     private TextView body;
-    private String report = "";
+    /* what the screen is showing: Copy copies this, Share builds the neutral report again */
+    private String shown = "";
+    private String neutral = "";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -52,7 +62,7 @@ public class DiagActivity extends Activity {
         int pad = dp(16);
         root.setPaddingRelative(pad, pad, pad, pad);
 
-        /* the header every screen of ours has: back, then the screen's name */
+        /* the header every screen of ours has: back, the screen's name, and this build's number */
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -70,12 +80,21 @@ public class DiagActivity extends Activity {
         });
 
         TextView title = new TextView(this);
-        title.setText(R.string.diag_title);
+        title.setText(R.string.diag_screen_title);
         title.setTextSize(20);
         title.setTextColor(getColor(R.color.native_dash_text));
 
+        /* THE BUILD, WHERE HE CAN SEE IT. He was told to look for it here and it was not here: a
+           trace pasted from this phone now names its own build without anyone having to ask. */
+        TextView build = new TextView(this);
+        build.setText(DiagReport.sha8());
+        build.setTextSize(11);
+        build.setTextColor(getColor(R.color.native_dash_sub));
+        build.setTextIsSelectable(true);
+
         head.addView(back);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(build);
         root.addView(head);
 
         body = new TextView(this);
@@ -105,7 +124,7 @@ public class DiagActivity extends Activity {
         share.setText(R.string.diag_share);
         share.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                share();
+                shareNeutral();
             }
         });
         buttons.addView(share);
@@ -129,6 +148,38 @@ public class DiagActivity extends Activity {
         buttons.addView(reload);
 
         root.addView(buttons);
+
+        /* BELOW THE BUTTONS, ON PURPOSE. The full record is the thing that names the app's parts,
+           so it is not on the row a person reaches for to send something: it is one line, it says
+           what it is, and it is the only way to it. */
+        TextView full = new TextView(this);
+        full.setText(R.string.diag_full);
+        full.setTextSize(12);
+        full.setTextColor(getColor(R.color.native_dash_sub));
+        full.setPaddingRelative(0, dp(14), 0, dp(6));
+        full.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                fullFrom(DiagActivity.this);
+            }
+        });
+        root.addView(full);
+
+        TextView clear = new TextView(this);
+        clear.setText(R.string.diag_clear);
+        clear.setTextSize(12);
+        clear.setTextColor(getColor(R.color.native_dash_sub));
+        clear.setPaddingRelative(0, dp(6), 0, 0);
+        clear.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                /* the log AND the trace: clearing one left the ring to repaint the other */
+                ErrorLog.clear(DiagActivity.this);
+                Trace.clear(DiagActivity.this);
+                Toast.makeText(DiagActivity.this, R.string.diag_cleared, Toast.LENGTH_SHORT).show();
+                load();
+            }
+        });
+        root.addView(clear);
+
         setContentView(root);
 
         load();
@@ -140,11 +191,18 @@ public class DiagActivity extends Activity {
         body.setText(R.string.diag_loading);
         new Thread(new Runnable() {
             public void run() {
-                final String text = DiagReport.text(DiagActivity.this, false);
+                final String n = DiagReport.neutral(DiagActivity.this);
+                final String log = ErrorLog.text(DiagActivity.this);
                 runOnUiThread(new Runnable() {
                     public void run() {
-                        report = text == null ? "" : text;
-                        body.setText(report.length() == 0 ? getString(R.string.diag_empty) : report);
+                        neutral = n == null ? "" : n;
+                        String tail = DiagReport.tail(log, 200);
+                        StringBuilder all = new StringBuilder(neutral);
+                        all.append('\n');
+                        all.append("== error log ==\n");
+                        all.append(tail.length() == 0 ? getString(R.string.diag_empty) : tail);
+                        shown = all.toString();
+                        body.setText(shown);
                     }
                 });
             }
@@ -153,20 +211,20 @@ public class DiagActivity extends Activity {
 
     /* ---------- handing it over ---------- */
 
-    private void share() {
+    /** The one tap on this screen: the neutral report, written to one file, in the share sheet. */
+    private void shareNeutral() {
         shareFrom(this);
     }
 
     /**
-     * The one tap, from any screen: build the wide report, write it to one file, open the share
-     * sheet with that file.
+     * The neutral report, from any screen that shares one.
      *
      * Static because the crash screen uses the same tap: a crash is the case this exists for, and
      * the person who has to send it should not have to find another screen first.
      *
      * The file is what is shared, not the text: a chat app that receives a 30 KB paste truncates
-     * it, and the part that gets cut is the end, which is where the crash is. Building it reads
-     * files and logcat, so it happens on a worker; the chooser opens back on the main thread.
+     * it, and the part that gets cut is the end. Building it reads files, so it happens on a
+     * worker; the chooser opens back on the main thread.
      */
     static void shareFrom(final Activity from) {
         if (from == null) return;
@@ -175,18 +233,42 @@ public class DiagActivity extends Activity {
         final Context app = from.getApplicationContext();
         new Thread(new Runnable() {
             public void run() {
-                final String text = DiagReport.text(app, true);
-                final File file = DiagReport.write(app, text);
+                final String text = DiagReport.neutral(app);
+                final File file = DiagReport.write(app, text, NEUTRAL_FILE);
                 from.runOnUiThread(new Runnable() {
                     public void run() {
-                        chooser(from, file);
+                        chooser(from, file, from.getString(R.string.diag_share_title));
                     }
                 });
             }
         }, "diag-share").start();
     }
 
-    private static void chooser(Activity from, File file) {
+    /**
+     * The full record, on purpose: trace, error text, logcat, under its own name.
+     *
+     * The crash screen is the one place that calls this without the line on the diagnostics screen:
+     * a person looking at a crash is already sending the crash.
+     */
+    static void fullFrom(final Activity from) {
+        if (from == null) return;
+        Toast.makeText(from, R.string.diag_building, Toast.LENGTH_SHORT).show();
+
+        final Context app = from.getApplicationContext();
+        new Thread(new Runnable() {
+            public void run() {
+                final String text = DiagReport.text(app, true);
+                final File file = DiagReport.write(app, text, FULL_FILE);
+                from.runOnUiThread(new Runnable() {
+                    public void run() {
+                        chooser(from, file, from.getString(R.string.diag_full_share));
+                    }
+                });
+            }
+        }, "diag-full").start();
+    }
+
+    private static void chooser(Activity from, File file, String title) {
         if (file == null) {
             Toast.makeText(from, R.string.diag_failed, Toast.LENGTH_SHORT).show();
             return;
@@ -200,10 +282,10 @@ public class DiagActivity extends Activity {
             send.putExtra(Intent.EXTRA_STREAM, uri);
             /* the grant travels with the intent, and the clip data is what carries it to a target
                that reads the stream through the chooser rather than the intent */
-            send.setClipData(ClipData.newRawUri(from.getString(R.string.diag_title), uri));
+            send.setClipData(ClipData.newRawUri(from.getString(R.string.diag_subject), uri));
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
-            from.startActivity(Intent.createChooser(send, from.getString(R.string.diag_share_title)));
+            from.startActivity(Intent.createChooser(send, title));
         } catch (Throwable t) {
             Trace.fail("diag.share", t);
             Toast.makeText(from, R.string.diag_failed, Toast.LENGTH_SHORT).show();
@@ -212,7 +294,7 @@ public class DiagActivity extends Activity {
 
     private void copy() {
         try {
-            String text = report;
+            String text = shown;
             if (text == null || text.length() == 0) {
                 /* the report is read off the disk, so it is never read here on the main thread: the
                    screen has nothing to copy until the worker that reads it has answered */
@@ -224,7 +306,7 @@ public class DiagActivity extends Activity {
                 toast(R.string.diag_failed);
                 return;
             }
-            cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.diag_title), text));
+            cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.diag_subject), text));
             toast(R.string.diag_copied);
         } catch (Throwable t) {
             toast(R.string.diag_failed);
