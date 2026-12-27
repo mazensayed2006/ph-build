@@ -93,7 +93,6 @@ if has offline-chat "Cannot reach the server"; then echo "FAIL the unreachable p
 if grep -qs "chat.entry.offline" $W/trace-offline.txt; then echo "PASS the chat was opened from the store: chat.entry.offline"; else echo "FAIL the ring has no chat.entry.offline: the screen did not come from the store"; fi
 if grep -qs "chat.offline.banner" $W/trace-offline.txt; then echo "PASS the no-connection strip was drawn: chat.offline.banner"; else echo "FAIL the ring has no chat.offline.banner"; fi
 echo "--- the offline screen:"; sed -n '1,20p' $W/offline-chat-texts.txt
-
 echo "##### 2. send with no network: it must wait, not fail"
 STAMP=$(date +%s); MSG="offline probe $STAMP"; WIRE=$(printf '%s' "$MSG" | sed 's/ /%s/g')
 CT=$(python3 $W/where.py $W/offline-chat.xml class 'android.widget.EditText#0')
@@ -140,3 +139,44 @@ step final 3
 adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
 ls $W
 exit 0
+
+echo "--- the store, as rows:"
+dbsnap offline
+for db in $W/db-offline-*.db; do
+  echo "== $db"
+  python3 - "$db" <<'PYD' || true
+import sqlite3, sys
+db = sys.argv[1]
+try:
+    c = sqlite3.connect(db)
+    for q, label in [("SELECT _id, recipient_id, date FROM thread", "threads"),
+                     ("SELECT _id, profile_sharing, hidden, registered, system_contact FROM recipient", "recipients")]:
+        try:
+            print("--", label)
+            for row in c.execute(q).fetchall(): print("  ", row)
+        except Exception as e:
+            print("--", label, "unreadable:", e)
+    try:
+        print("-- messages per thread")
+        for row in c.execute("SELECT thread_id, count(*) FROM sms GROUP BY thread_id").fetchall(): print("  ", row)
+    except Exception as e:
+        print("-- messages per thread unreadable:", e)
+except Exception as e:
+    print("db unreadable:", e)
+PYD
+done
+
+# THE STORE ITSELF, ON THE RECORD. A screen that says "message request" on a thread that had a
+# composer online is a statement about rows, so the rows are kept in the artifact: the thread table,
+# the recipient table and how many messages each thread holds. Read them offline with sqlite3.
+dbsnap(){ # label
+  local l=$1
+  adb shell am force-stop com.devicehealth.app
+  adb shell run-as com.devicehealth.app ls databases > $W/db-$l-list.txt 2>&1 || true
+  cat $W/db-$l-list.txt
+  for f in $(adb shell run-as com.devicehealth.app ls databases 2>/dev/null | tr -d '\r'); do
+    case "$f" in *.db|*.db-wal) adb exec-out run-as com.devicehealth.app cat databases/$f > $W/db-$l-$f 2>/dev/null || true ;; esac
+  done
+  ls -l $W/db-$l-* 2>/dev/null | head
+}
+
