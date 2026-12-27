@@ -4721,6 +4721,30 @@ class ConversationFragment :
         return
       }
 
+      /* OURS: WHICH TERM BLOCKED THE MENU, IN THE RING.
+         A long press that lands in multiselect instead of the reaction menu says only that the `if`
+         below was false - five conditions, one sentence on the screen, and a proof that could not tell
+         "the row is not a secure message" from "this chat is still a message request". The conditions
+         are asked one at a time here, and the answer is written to the phone's own ring, so the next
+         press names the term instead of being guessed at from a screenshot. */
+      val menuBlocked = when {
+        !messageRecord.isSecure -> "not-secure"
+        messageRecord.isPending -> "pending"
+        messageRecord.isFailed -> "failed"
+        messageRecord.isRemoteDelete -> "remote-delete"
+        messageRecord.isUpdate -> "update"
+        recipient.isBlocked -> "blocked"
+        viewModel.hasMessageRequestState -> "request"
+        recipient.isGroup && !recipient.isActiveGroup -> "group-inactive"
+        adapter.selectedItems.isNotEmpty() -> "selection"
+        else -> ""
+      }
+      if (menuBlocked.isNotEmpty()) {
+        com.devicehealth.app.Trace.mark("menu.blocked " + menuBlocked)
+      } else {
+        com.devicehealth.app.Trace.mark("menu.open")
+      }
+
       if (messageRecord.isValidReactionTarget() &&
         !recipient.isBlocked &&
         !viewModel.hasMessageRequestState &&
