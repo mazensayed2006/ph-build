@@ -38,47 +38,34 @@ signin(){ # serial user pass prefix
   if has $pre-mint "This phone gets a new key"; then tapf $s "MAKE A NEW KEY" $pre-mint || true; sleep 8; fi
 }
 
-openchat(){ # serial prefix
-  local s=$1 pre=$2
+# GET TO THE CHAT, AND STAY THERE. The app opens on the health page; a tap on it opens the chat; the
+# peer's key-change dialog then covers the chat and, when accepted, drops back to the health page. So
+# "open the chat" is a loop with the dialog handled inside it, not one tap and a hope.
+tochat(){ # serial prefix
+  local s=$1 pre=$2 i=0
   start $s
-  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-  sleep 10
-  dump $s $pre-chat 8
-  keydialog $s $pre-chat
-  if has $pre-chat "Opening the chat"; then sleep 10; dump $s $pre-chat 8; fi
-  if has $pre-chat "Review requests carefully" || has $pre-chat "Continue your chat"; then
-    tapf $s "Continue" $pre-chat || true; sleep 4; dump $s $pre-conf 2
+  for j in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  sleep 8; dump $s $pre 6
+  keydialog $s $pre
+  while [ $i -lt 4 ]; do
+    if has $pre "Message composition" || has $pre "Review requests" || has $pre "Continue your chat"; then break; fi
+    for j in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+    sleep 8; dump $s $pre 6
+    keydialog $s $pre
+    i=$((i+1))
+  done
+  if has $pre "Opening the chat"; then sleep 10; dump $s $pre 6; keydialog $s $pre; fi
+  if has $pre "Review requests carefully" || has $pre "Continue your chat"; then
+    tapf $s "Continue" $pre || true; sleep 4; dump $s $pre-conf 2
     if has $pre-conf "Accept"; then tapf $s "Accept" $pre-conf || true; sleep 4; fi
-    # the accept changes the screen: the composer exists only after it, and the caller reads this dump
-    dump $s $pre-chat 4
+    dump $s $pre 4
   fi
 }
 
-
-# the emulator is a small machine and the launcher does give up while a run is loading it: an ANR
-# dialog over the app is not an app result, so it is dismissed and the screen read again.
-settle(){ # serial prefix [tries]
-  local s=$1 pre=$2 n=${3:-3} i=0
-  while [ $i -lt $n ]; do
-    dump $s $pre 2
-    if has $pre "isn't responding" || has $pre "Not responding"; then
-      tapf $s "Wait" $pre >/dev/null 2>&1 || adb -s $s shell input keyevent 4
-      sleep 5; i=$((i+1)); continue
-    fi
-    return 0
-  done
-  dump $s $pre 2
-}
-
-
-# THE ACCOUNT SCREEN IS THE CONVERSATION HEADER. A relaunch lands back in the chat, which is why
-# "Link a new phone" was never found there. The header band opens it (the dumps name the avatar
-# "Contact Photo Image"), same route the feature gate uses for the other party's profile.
 account(){ # serial prefix
   local s=$1 pre=$2 hit
-  start $s
-  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-  sleep 8; dump $s $pre-hdr 6; keydialog $s $pre-hdr
+  tochat $s $pre-hdr
+  dump $s $pre-hdr 3
   hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
   if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; fi
   dump $s $pre 3; shot $s $pre
@@ -104,8 +91,8 @@ echo "##### 0. install on both, sign in A and B"
 adb -s $A install -r -g "$APK" >/dev/null; adb -s $B install -r -g "$APK" >/dev/null
 signin $A "$PH_CI_USER" "$PH_CI_PASS" a
 signin $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b
-openchat $A a
-openchat $B b
+tochat $A a-chat
+tochat $B b-chat
 
 echo "##### 1. a message that will be sealed under the PRE-switch key"
 STAMP=$(date +%s); MSG="before handover $STAMP"
@@ -177,7 +164,7 @@ ringdump $A adopt
 ringdump $B adopt
 
 echo "##### 5. the old body on B must still open after the switch"
-openchat $B b2
+tochat $B b-chat2
 sleep 6; dump $B b-after 6; shot $B b-after
 ring $B after
 if has b-after "$MSG"; then echo "PASS the pre-switch message still opens on B after the hand-over: [$MSG]"; else echo "FAIL the pre-switch message did not open on B after the hand-over"; fi
