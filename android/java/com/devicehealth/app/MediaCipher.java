@@ -461,7 +461,6 @@ public final class MediaCipher implements AttachmentCipher {
      * this install that carries no key material. Diag rows put it on every line so two phones
      * reporting from opposite ends cannot be read as one phone contradicting itself.
      */
-<<<<<<< HEAD
     /** The first twelve hex characters of a derived key's SHA-256. Never the key itself. */
     public static String keyFingerprint(byte[] k) {
         try {
@@ -475,8 +474,6 @@ public final class MediaCipher implements AttachmentCipher {
         }
     }
 
-=======
->>>>>>> 84b034f0 (every diag row says which phone wrote it, as the first six of its own identity fingerprint)
     public static String selfDevId(android.content.Context c) {
         try {
             String fp = fingerprint(identityPublicB64(c));
