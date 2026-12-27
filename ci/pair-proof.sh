@@ -44,6 +44,7 @@ openchat(){ # serial prefix
   for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
   sleep 10
   dump $s $pre-chat 8
+  keydialog $s $pre-chat
   if has $pre-chat "Opening the chat"; then sleep 10; dump $s $pre-chat 8; fi
   if has $pre-chat "Review requests carefully" || has $pre-chat "Continue your chat"; then
     tapf $s "Continue" $pre-chat || true; sleep 4; dump $s $pre-conf 2
@@ -77,13 +78,25 @@ account(){ # serial prefix
   local s=$1 pre=$2 hit
   start $s
   for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-  sleep 8; dump $s $pre-hdr 6
+  sleep 8; dump $s $pre-hdr 6; keydialog $s $pre-hdr
   hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
   if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; fi
   dump $s $pre 3; shot $s $pre
   if ! has $pre "Link a new phone"; then
     hit=$(fx $pre-hdr "Contact Photo Image")
     if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; dump $s $pre 3; shot $s $pre; fi
+  fi
+}
+
+
+# THE KEY-CHANGE DIALOG COVERS THE SCREEN. "The other phone has a new key ... ACCEPT THIS KEY" is the
+# app doing its job: the peer's identity moved (every gate run mints one), and it asks before it
+# trusts the new key. On these CI accounts the harness accepts it, then reads the screen again.
+keydialog(){ # serial dump-prefix
+  local s=$1 p=$2 xy
+  if has $p "ACCEPT THIS KEY"; then
+    xy=$(press $p "ACCEPT THIS KEY"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx $p "ACCEPT THIS KEY")
+    if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb -s $s shell input tap $xy; echo "TAP [ACCEPT THIS KEY] at $xy on $s"; sleep 4; dump $s $p 3; fi
   fi
 }
 

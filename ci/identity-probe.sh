@@ -105,6 +105,18 @@ sendmsg(){ # dump-prefix text
   return 0
 }
 
+
+# THE KEY-CHANGE DIALOG COVERS THE SCREEN. "The other phone has a new key ... ACCEPT THIS KEY" is the
+# app doing its job: the peer's identity moved (every gate run mints one), and it asks before it
+# trusts the new key. On these CI accounts the harness accepts it, then reads the screen again.
+keydialog(){ # serial dump-prefix
+  local s=$1 p=$2 xy
+  if has $p "ACCEPT THIS KEY"; then
+    xy=$(press $p "ACCEPT THIS KEY"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx $p "ACCEPT THIS KEY")
+    if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb -s $s shell input tap $xy; echo "TAP [ACCEPT THIS KEY] at $xy on $s"; sleep 4; dump $s $p 3; fi
+  fi
+}
+
 echo "##### 1. install, sign in, first launch"
 signin "$PH_CI_USER" "$PH_CI_PASS"
 openchat
