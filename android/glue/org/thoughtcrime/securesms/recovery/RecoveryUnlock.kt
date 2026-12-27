@@ -31,7 +31,10 @@ object RecoveryUnlock {
   }
 
   fun keyFromPaperCodeWithSalt(code: String, salt: ByteArray, params: KdfParams, aci: String): ByteArray {
-    require(PaperCode.isValid(code)) { "recovery code fails its checksum" }
+    /* well formed, not checksum-valid: a code written on paper before the BIP-39 generator landed has
+       no checksum, and it still has to open its envelope (register #5). A mistyped word fails when the
+       envelope does not open, which is the check that actually decides. */
+    require(PaperCode.isWellFormed(code)) { "recovery code is not ${PaperCode.WORDS} words from the list" }
     val stretched = RecoveryKdf.stretchCode(PaperCode.normalize(code), salt, params)
     return RecoveryKdf.hkdf(stretched, salt, info("paper", aci), 32)
   }
