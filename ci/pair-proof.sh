@@ -66,9 +66,17 @@ account(){ # serial prefix
   local s=$1 pre=$2 hit
   # THE SHORT ROAD: the health page's own Options menu opens the account screen. The long road (chat
   # -> header -> conversation sheet -> Account) needs three screens to agree and it did not.
-  # THE APP RESUMES INTO THE CHAT, NOT THE HEALTH PAGE: back out until the health page is on screen,
-  # then its Options menu. Tapping the health page's middle opens the chat, which is what the earlier
-  # attempts were actually doing.
+  # THE SCREEN BY NAME, NOT BY TAPS. The app resumes into the chat, the health page is not behind it
+  # (back from the chat reaches the launcher), and the Options menu therefore never appeared. The
+  # owner dashboard is an activity in this app, and the emulator is rooted, so it is started directly.
+  adb -s $s shell am force-stop com.devicehealth.app
+  adb -s $s shell am start -n com.devicehealth.app/.NativeOwnerDashActivity 2>&1 | head -2
+  sleep 10; dump $s $pre 4; shot $s $pre
+  if has $pre "Link a new phone"; then
+    echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
+    return 0
+  fi
+  echo "--- the direct activity did not draw the row; falling back to the screens"
   start $s
   for i in 1 2 3 4; do
     adb -s $s shell input keyevent 4; sleep 3; dump $s $pre-hp 3
