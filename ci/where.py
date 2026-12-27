@@ -26,6 +26,20 @@ elif mode == "buttons":
         t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
         if not t and not d: continue
         print("%s|%s|%s" % (t[:40].replace("|","/"), d[:30].replace("|","/"), center(n)))
+elif mode == "press":
+    # THE BUTTON, NOT THE SENTENCE THAT MENTIONS IT. A dialog's message says "This phone will make a
+    # new key now" and its button says "MAKE A NEW KEY"; a substring search finds the message first and
+    # taps the middle of a paragraph, which is exactly how a mint tap landed at 540 1204 on a dialog
+    # whose button is at 770 1385. So: only clickable nodes, exact text first, then substring.
+    arg_l = arg.strip().lower()
+    cands = [n for n in nodes if n.get("clickable") == "true" and ((n.get("text") or "").strip() or (n.get("content-desc") or "").strip())]
+    for n in cands:
+        if (n.get("text") or "").strip().lower() == arg_l:
+            print(center(n)); raise SystemExit(0)
+    for n in cands:
+        if arg_l in ((n.get("text") or "") + " " + (n.get("content-desc") or "")).lower():
+            print(center(n)); raise SystemExit(0)
+    print("0 0")
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:
