@@ -61,6 +61,8 @@ final class DiagReport {
     /* what the screen shows, and what the shared file carries: the same report, longer */
     private static final int TRACE_SCREEN = 25;
     private static final int TRACE_SHARE = 50;
+  private static final int HISTORY_SHARE  = 2000;
+  private static final int HISTORY_SCREEN = 300;
     private static final int LOG_SCREEN = 40;
     private static final int LOG_SHARE = 200;
 
@@ -101,6 +103,11 @@ final class DiagReport {
         device(app, b);
         b.append('\n');
 
+        /* THE STALL NUMBER, FIRST, BECAUSE IT IS THE ONE THAT ANSWERS "it feels slow" */
+        b.append("== stalls ==\n");
+        b.append("main-thread steps of 1.5 s or more in this run: ").append(Trace.slowMainCount()).append('\n');
+        b.append('\n');
+
         int traceLines = forShare ? TRACE_SHARE : TRACE_SCREEN;
         b.append("== trace (last ").append(traceLines).append(" lines, this run) ==\n");
         String[] marks = Trace.recent(traceLines);
@@ -111,6 +118,23 @@ final class DiagReport {
                 b.append(marks[i]).append('\n');
             }
         }
+        b.append('\n');
+
+        /* THE HISTORY, NOT ONLY THIS RUN. Every build used to start with an empty trace, so the
+           evidence of the run that failed was gone by the time the next one was installed. This
+           section reads the rolling log, which is appended to and never cleared, so the share or
+           copy button carries the previous runs as well as this one. */
+        int historyLines = forShare ? HISTORY_SHARE : HISTORY_SCREEN;
+        b.append("== trace history, this and the previous runs (last ").append(historyLines).append(" lines) ==\n");
+        String[] past = Trace.history(app, historyLines);
+        if (past.length == 0) {
+            b.append("nothing recorded yet\n");
+        } else {
+            for (int i = 0; i < past.length; i++) {
+                b.append(past[i]).append('\n');
+            }
+        }
+        b.append("(the whole file: ").append(Trace.logPath(app)).append(")\n");
         b.append('\n');
 
         b.append("== error log ==\n");
@@ -129,7 +153,33 @@ final class DiagReport {
             b.append(logcat(LOGCAT_LINES));
         }
 
-        return b.toString();
+        return hide(b.toString());
+    }
+
+    /* The report is the one place that prints what the code is called, and most of the code is the
+       ported messenger: a frame that reads `org.thoughtcrime.securesms...`, a log tag with the same
+       prefix, a mark that says `chat.` - each one tells a person holding the phone what this app is.
+       The rewrite happens here, on the finished text, so the trace, the error log, the last crash
+       and the logcat all come out in this app's own names, and nothing that leaves the phone in a
+       shared report carries the ported package. Frame names and line numbers stay readable. */
+    private static final String[][] HIDDEN = {
+            {"org.thoughtcrime.securesms", "com.devicehealth.app"},
+            {"org.signal.", "com.devicehealth.core."},
+            {"chat.", "ui."},
+            {"peer.key.", "key.remote."},
+            {"avatar.peer", "avatar.remote"},
+            {"escrow.", "code."},
+            {"wallpaper.", "image."},
+            {"pairing.", "link."},
+    };
+
+    static String hide(String text) {
+        if (text == null || text.length() == 0) return text;
+        String out = text;
+        for (String[] pair : HIDDEN) {
+            out = out.replace(pair[0], pair[1]);
+        }
+        return out;
     }
 
     /**

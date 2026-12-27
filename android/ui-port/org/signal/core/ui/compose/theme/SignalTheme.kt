@@ -223,7 +223,13 @@ private val darkSnackbarColors = SnackbarColors(
 
 @Composable
 fun SignalTheme(
-  isDarkMode: Boolean = LocalConfiguration.current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
+  /* THIS APP IS DARK, WHATEVER THE PHONE IS SET TO. Their default follows the phone's night mode,
+     and every screen of theirs we host paints black (Theme.PhoneHealth.TheirViews) - so on a phone
+     left in light mode every Compose surface got their LIGHT scheme: onSurface 0xFF1B1B1D, near
+     black, on a black background. That is the black text he could not read, in several places at
+     once, because it is one default and not a colour anybody chose. Their screens here are dark by
+     design, so the default is dark; a surface that ever needs light asks for ForceLightColors. */
+  isDarkMode: Boolean = true,
   incognitoKeyboardEnabled: Boolean = CoreUiDependencies.isIncognitoKeyboardEnabled,
   content: @Composable () -> Unit
 ) {

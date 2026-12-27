@@ -1126,6 +1126,11 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
     return MessageRecordUtil.hasAudio(messageRecord);
   }
 
+  /** OURS: the phone's language, for the two words a placeholder says. */
+  private static boolean ar() {
+    return java.util.Locale.getDefault().getLanguage().startsWith("ar");
+  }
+
   private boolean hasThumbnail(MessageRecord messageRecord) {
     return MessageRecordUtil.hasThumbnail(messageRecord);
   }
@@ -1559,11 +1564,63 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       mediaThumbnailStub.require().setOnLongClickListener(passthroughClickListener);
       mediaThumbnailStub.require().setOnClickListener(passthroughClickListener);
       mediaThumbnailStub.require().showShade(messageRecord.isDisplayBodyEmpty(getContext()) && !hasExtraText(messageRecord) && !hasCondensedContent(messageRecord));
+      /* NO FLOATING PILL OVER OUR OWN PICTURE. The transfer-controls overlay is Signal's "this file
+         is still moving" panel and it draws on the picture's top-left; on our screen it sat over the
+         image as a "Processing..." pill while the footer underneath - where Signal puts the time and
+         the tick - was hidden behind the picture. For an outgoing message the footer carries the
+         state on its own (a pending spinner next to the time), so the overlay is not used there. It
+         stays for an incoming file, where it is the download button. */
+      /* OURS: A PICTURE THAT IS STILL MOVING SHOWS IT ON THE PICTURE.
+
+         This used to hide the transfer controls for every outgoing picture, on the reasoning that the
+         footer's spinner would carry the state instead. Two things were wrong with that: the footer
+         is hidden for a picture that is not the last of its cluster (Signal's own rule), and a failed
+         outgoing picture got its retry from these same controls. So a picture in flight, and a
+         picture that failed, both showed a bare bubble - exactly what he reported as "the footer, the
+         processing and the retry are not showing".
+
+         The overlay comes back for an outgoing picture that is pending or failed, and stays hidden
+         for one that has been sent: a delivered picture keeps its clean face, and the state lives
+         where the state is happening. */
+      boolean outgoingState = messageRecord.isOutgoing() &&
+                              (messageRecord.isPending() || messageRecord.isFailed() ||
+                               slideDeck.getSlides().stream().anyMatch(it -> it.getTransferState() == AttachmentTable.TRANSFER_PROGRESS_FAILED));
       mediaThumbnailStub.require().setImageResource(requestManager,
                                                     thumbnailSlides,
-                                                    showControls,
+                                                    showControls && (!messageRecord.isOutgoing() || outgoingState),
                                                     false,
                                                     getDefaultBubbleColor(hasWallpaper));
+
+      /* OURS: A PICTURE MESSAGE WITH NO PICTURE IS STILL A PICTURE MESSAGE.
+
+         Two of his messages rendered as nothing but a timestamp and a padlock - the row was there,
+         the footer was there, and the picture drew nothing at all. `setImageResource` above turns
+         itself invisible when there are no slides to draw, so a media message whose attachment never
+         landed looks like a text message with no words in it.
+
+         What is drawn instead is the box the picture would have taken, saying what is happening to
+         it: on its way, not sent with a tap to retry, or not downloaded yet. The tap goes through
+         this app's own retry door, so a placeholder that offers a retry actually performs one. */
+      if (thumbnailSlides.isEmpty()) {
+        boolean failed = messageRecord.isFailed() ||
+                         slideDeck.getSlides().stream().anyMatch(it -> it.getTransferState() == AttachmentTable.TRANSFER_PROGRESS_FAILED);
+        boolean outgoing = messageRecord.isOutgoing();
+        String label;
+        if (!outgoing) {
+          label = ar() ? "الصورة لسه ما نزلتش" : "Picture not downloaded yet";
+        } else if (failed) {
+          label = ar() ? "الصورة ما اتبعتتش — اضغط للإعادة" : "Picture not sent - tap to retry";
+        } else {
+          label = ar() ? "الصورة في الطريق" : "Picture on its way";
+        }
+        mediaThumbnailStub.require().setMissing(label, outgoing && failed, () -> {
+          try {
+            com.devicehealth.app.chat.SendRetry.INSTANCE.attempt(getContext(), messageRecord);
+          } catch (Throwable t) {
+            com.devicehealth.app.Trace.mark("media.placeholder.retry-failed");
+          }
+        });
+      }
       mediaThumbnailStub.require().setPlayOverlayForced(inlinePlaybackEnded);
       if (!messageRecord.isOutgoing()) {
         mediaThumbnailStub.require().setConversationColor(getDefaultBubbleColor(hasWallpaper));
@@ -1585,6 +1642,17 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       ViewUtil.updateLayoutParamsIfNonNull(groupSenderHolder, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
       footer.setVisibility(VISIBLE);
+
+      /* THE TIME AND THE TICK GO ABOVE THE PICTURE, NOT BEHIND IT.
+
+         A picture with no caption puts the footer on the picture's own bottom edge - the thumbnail
+         carries a 5dp bottom margin and the footer is pulled back up over it by 5dp - and the
+         thumbnail is declared with an 8dp elevation while the footer had none. So wherever they
+         overlap the picture was drawn on top of the footer, which is why a captioned picture showed
+         a time and an uncaptioned one showed nothing at all. The footer is lifted above the thumbnail
+         here, and the thumbnail's own shade (the black gradient it draws at its bottom) stays under
+         the footer as the scrim that keeps white text readable on a pale photo. */
+      footer.setElevation(ViewUtil.dpToPx(10));
 
       if (thumbnailSlides.size() == 1 &&
           thumbnailSlides.get(0).isVideoGif() &&
@@ -1810,7 +1878,16 @@ public final class ConversationItem extends RelativeLayout implements BindableCo
       }
     });
 
-    contactPhoto.setAvatar(requestManager, recipient, false);
+    /* THE SENDER'S OWN PICTURE, FROM THE SAME SOURCE AS THE HEADER. `Recipient.contactPhoto` is null
+       for self in this tree, so a message of his own drew the letter in the chat rows while the
+       header showed his photo - his trace (15:26) carries the line `avatar.draw empty (no picture on
+       this phone for RecipientId::4)` for exactly this row. The profile path is what the header and
+       the profile sheet already read. */
+    if (recipient.isSelf()) {
+      contactPhoto.setAvatarUsingProfile(recipient);
+    } else {
+      contactPhoto.setAvatar(requestManager, recipient, false);
+    }
     badgeImageView.setBadgeFromRecipient(recipient, requestManager);
     badgeImageView.setClickable(false);
   }
