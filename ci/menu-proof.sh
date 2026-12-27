@@ -34,8 +34,9 @@ mint_answer(){ # prefix -> 0 when the prompt was on screen and has been dealt wi
   has "$p" "This phone gets a new key" || return 1
   blob=$(adb shell 'ls -l /data/user/0/com.devicehealth.app/no_backup/ph_ek.blob 2>/dev/null' | tr -d '\r')
   echo "MINT PROMPT: the app asks only when this phone has none; key blob before the tap: ${blob:-absent}"
-  xy=$(python3 $W/where.py "$W/$p.xml" "MAKE A NEW KEY" 2>/dev/null)
-  [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx "$p" "MAKE A NEW KEY")
+  # the CLICKABLE node, so the tap lands on the button and not on the sentence that mentions it
+  xy=$(python3 $W/where.py "$W/$p.xml" press "MAKE A NEW KEY" 2>/dev/null)
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx "$p" "MAKE A NEW KEY"); fi
   if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then
     echo "FAIL the mint prompt is on screen and MAKE A NEW KEY is not in the dump; the screen reads:"
     head -14 "$W/$p-texts.txt" 2>/dev/null; shot "$p-mintmiss"
