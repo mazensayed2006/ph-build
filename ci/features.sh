@@ -77,6 +77,45 @@ composer() { # prefix -> the composer's coordinates
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 exact() { python3 "$W/where.py" "$W/$1.xml" "$2" 2>/dev/null; }
 tapf() { local p; p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb -s "$3" shell input tap $p; echo "TAP [$2] at $p on $3"; sleep 2; return 0; }
+# THE MINT PROMPT, ANSWERED FROM THE DUMP AND ASSERTED AFTERWARDS.
+#
+# The app asks "This phone gets a new key" when it has none - NativeLoginActivity.java:420-425, behind
+# IdentityKey.has(). The gate had no handler for it at all, so every run today stopped with this dialog
+# on screen and reported "never reached the chat" twenty checks later: the dialog was never tapped, and
+# nothing said so. Here the label is read off the dump, the tap lands on the centre of the bounds the
+# dump gives, and the dialog's absence is asserted afterwards. A miss is a FAIL with the dump kept, not
+# a BLOCKED line at the end of the run.
+#
+# The prompt is evidence as well as an obstacle: it appears only when this phone has no key, so whether
+# one was there before the tap is written down, and the blob on disk is checked too - the report says
+# what the disk said, not only what the screen implied.
+mint_prompt() { # serial, prefix -> 0 when the prompt was on screen and has been dealt with
+  local s=$1 p=$2 blob xy
+  has "$p" "This phone gets a new key" || return 1
+  blob=$(adb -s "$s" shell 'ls -l /data/user/0/com.devicehealth.app/no_backup/ph_ek.blob 2>/dev/null' | tr -d '\r')
+  echo "MINT PROMPT on $s: the app asks for a new key only when this phone has none; key blob before the tap: ${blob:-absent}"
+  xy=$(exact "$p" "MAKE A NEW KEY")
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx "$p" "MAKE A NEW KEY"); fi
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then
+    echo "===== the mint prompt is on screen and MAKE A NEW KEY is not in the dump; the screen reads ====="
+    head -14 "$W/$p-texts.txt" 2>/dev/null; shot "$s" "$p-mintmiss"
+    fail "mint prompt ($s): MAKE A NEW KEY was on screen and could not be located in the dump, so no chat could open (dump: $p-mintmiss)"
+    return 0
+  fi
+  adb -s "$s" shell input tap $xy; echo "TAP [MAKE A NEW KEY] at $xy on $s"
+  sleep 8
+  dump "$s" "$p-aftermint"; shot "$s" "$p-aftermint"
+  if has "$p-aftermint" "This phone gets a new key"; then
+    echo "===== the mint prompt is still on screen after the tap; the dump is $p-aftermint ====="
+    head -14 "$W/$p-aftermint-texts.txt" 2>/dev/null
+    fail "mint prompt ($s): still on screen after MAKE A NEW KEY was tapped at $xy, so the phone did not get a key (dump: $p-aftermint)"
+  else
+    echo "mint prompt answered on $s and the dialog is gone"
+    pass "mint prompt ($s): the phone had no key, was asked, and the prompt cleared after MAKE A NEW KEY"
+  fi
+  return 0
+}
+
 clear_dialog() { local s=$1 p=$2; has "$p" "isn't responding" || has "$p" "keeps stopping" || return 0; echo "a system dialog is over the app on $s"; if ! tapf "$p" "Wait" "$s"; then if ! tapf "$p" "Close app" "$s"; then tapf "$p" "OK" "$s" || true; fi; fi; sleep 2; }
 wait_for() { local s=$1 p=$2 n=$3 t=${4:-60} i=0; while [ "$i" -lt "$t" ]; do dump "$s" "$p"; has "$p" "$n" && return 0; clear_dialog "$s" "$p"; sleep 3; i=$((i+3)); done; return 1; }
 applog() { local s=$1 p=$2; adb -s "$s" shell 'cat /data/data/com.devicehealth.app/files/errors.log' > "$W/$p-errors.log" 2>/dev/null || true; adb -s "$s" logcat -d > "$W/$p-logcat.txt" 2>/dev/null || true; tail -20 "$W/$p-errors.log" 2>/dev/null || true; }
@@ -158,6 +197,8 @@ door() { # serial, prefix
     for i in 1 2 3 4 5; do adb -s "$s" shell input tap $pct; sleep 0.4; done
     for i in $(seq 1 12); do
       dump "$s" "$p-door"
+      # the mint prompt is answered here, from the dump, and asserted gone before anything else is read
+      if mint_prompt "$s" "$p-door"; then sleep 2; continue; fi
       if has "$p-door" "Sign in" || has "$p-door" "PIN" || chat_open "$p-door" ||
         has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
         has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||

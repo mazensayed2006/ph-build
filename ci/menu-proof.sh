@@ -26,6 +26,33 @@ step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"; if grep -qi "isn't responding" "
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
 tapf(){ p=$(python3 $W/where.py "$W/$1.xml" exact "$2" 2>/dev/null); [ -z "$p" ] || [ "$p" = "0 0" ] && p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
+# THE MINT PROMPT, answered from the dump and asserted afterwards. The app asks "This phone gets a new
+# key" when it has none; a selector that reads the label off the dump cannot silently miss, and the
+# dialog's absence is checked so a miss is a FAIL with the dump kept rather than a wall later on.
+mint_answer(){ # prefix -> 0 when the prompt was on screen and has been dealt with
+  local p=$1 blob xy
+  has "$p" "This phone gets a new key" || return 1
+  blob=$(adb shell 'ls -l /data/user/0/com.devicehealth.app/no_backup/ph_ek.blob 2>/dev/null' | tr -d '\r')
+  echo "MINT PROMPT: the app asks only when this phone has none; key blob before the tap: ${blob:-absent}"
+  xy=$(python3 $W/where.py "$W/$p.xml" "MAKE A NEW KEY" 2>/dev/null)
+  [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx "$p" "MAKE A NEW KEY")
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then
+    echo "FAIL the mint prompt is on screen and MAKE A NEW KEY is not in the dump; the screen reads:"
+    head -14 "$W/$p-texts.txt" 2>/dev/null; shot "$p-mintmiss"
+    return 0
+  fi
+  adb shell input tap $xy; echo "TAP [MAKE A NEW KEY] at $xy"
+  sleep 8
+  dump "$p-aftermint"; shot "$p-aftermint"
+  if has "$p-aftermint" "This phone gets a new key"; then
+    echo "FAIL the mint prompt is still on screen after the tap; the dump is $p-aftermint"
+    head -14 "$W/$p-aftermint-texts.txt" 2>/dev/null
+  else
+    echo "PASS mint prompt answered and gone"
+  fi
+  return 0
+}
+
 start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
 
 echo "##### 0. launch, the door, sign-in (the same path the guide walks)"
@@ -42,7 +69,7 @@ if has s1 "Username" || has s1 "Sign in"; then
 fi
 for i in 1 2 3 4; do
   dump lp$i
-  if has lp$i "gets a new key"; then tapf lp$i "MAKE A NEW KEY"; sleep 10; continue; fi
+  if mint_answer lp$i; then sleep 2; continue; fi
   break
 done
 start
@@ -50,6 +77,8 @@ for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 sleep 12
 step chat 8
 if has chat "Opening the chat"; then sleep 10; step chat 8; fi
+# the prompt can come up here instead of at sign-in: answer it from the dump and go on
+if mint_answer chat; then sleep 6; step chat 8; fi
 
 echo "##### 1. the bubble the press will land on"
 dump before
