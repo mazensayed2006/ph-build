@@ -66,9 +66,18 @@ account(){ # serial prefix
   local s=$1 pre=$2 hit
   # THE SHORT ROAD: the health page's own Options menu opens the account screen. The long road (chat
   # -> header -> conversation sheet -> Account) needs three screens to agree and it did not.
+  # THE APP RESUMES INTO THE CHAT, NOT THE HEALTH PAGE: back out until the health page is on screen,
+  # then its Options menu. Tapping the health page's middle opens the chat, which is what the earlier
+  # attempts were actually doing.
   start $s
-  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-  sleep 8; dump $s $pre-hp 5
+  for i in 1 2 3 4; do
+    adb -s $s shell input keyevent 4; sleep 3; dump $s $pre-hp 3
+    has $pre-hp "Device care" && break
+  done
+  if ! has $pre-hp "Device care"; then
+    for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+    sleep 6; dump $s $pre-hp 4
+  fi
   keydialog $s $pre-hp
   if has $pre-hp "Options"; then
     tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
