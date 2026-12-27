@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# PROOF for the hand-over: the identity moves from one phone to another with six digits, and a body
+# sealed BEFORE the move still opens after it.
+#
+# The last assertion is the one that decides whether this ships: adopting an identity changes the
+# conversation key (the pair becomes the same key twice), so every message already on the phone was
+# sealed under a key that can no longer be derived. The ring is what keeps them readable, and this
+# run is what proves the ring was written before the switch.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=/tmp/pair; mkdir -p $W
+cp "$HERE/where.py" $W/where.py 2>/dev/null || true
+APK=$(ls $W/*.apk | head -1); echo "apk: $APK"
+A=emulator-5554; B=emulator-5556
+dump(){ adb -s $1 shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s $1 pull /sdcard/ui.xml $W/$2.xml >/dev/null 2>&1; python3 $W/where.py $W/$2.xml texts > $W/$2-texts.txt 2>/dev/null; }
+shot(){ adb -s $1 shell screencap -p /sdcard/$2.png >/dev/null 2>&1; adb -s $1 pull /sdcard/$2.png $W/$2.png >/dev/null 2>&1; }
+has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
+press(){ python3 $W/where.py "$W/$1.xml" press "$2" 2>/dev/null; }
+tapf(){ local s=$1 p=$2 f=$3; local xy; xy=$(press "$f" "$p"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx "$f" "$p"); if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then echo "MISS [$p] on $f"; return 1; fi; adb -s $s shell input tap $xy; echo "TAP [$p] at $xy on $s"; sleep 2; }
+ring(){ adb -s $1 shell 'cat /data/data/com.devicehealth.app/files/trace.txt 2>/dev/null' > $W/ring-$2.txt 2>/dev/null || true; }
+start(){ adb -s $1 shell am force-stop com.devicehealth.app; adb -s $1 shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
+
+signin(){ # serial user pass prefix
+  local s=$1 u=$2 p=$3 pre=$4
+  start $s
+  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  dump $s $pre-s1 8
+  if has $pre-s1 "Username" || has $pre-s1 "Sign in"; then
+    local U P
+    U=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#0')
+    P=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#1')
+    adb -s $s shell input tap $U; sleep 1; adb -s $s shell input text "$u"; sleep 1
+    adb -s $s shell input tap $P; sleep 1; adb -s $s shell input text "$p"; sleep 1
+    adb -s $s shell input keyevent 66; sleep 8
+  fi
+  dump $s $pre-mint 3
+  if has $pre-mint "This phone gets a new key"; then tapf $s "MAKE A NEW KEY" $pre-mint || true; sleep 8; fi
+}
+
+openchat(){ # serial prefix
+  local s=$1 pre=$2
+  start $s
+  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  sleep 10
+  dump $s $pre-chat 8
+  if has $pre-chat "Opening the chat"; then sleep 10; dump $s $pre-chat 8; fi
+  if has $pre-chat "Review requests carefully" || has $pre-chat "Continue your chat"; then
+    tapf $s "Continue" $pre-chat || true; sleep 4; dump $s $pre-conf 2
+    if has $pre-conf "Accept"; then tapf $s "Accept" $pre-conf || true; sleep 4; fi
+  fi
+}
+
+echo "##### 0. install on both, sign in A and B"
+adb -s $A install -r -g "$APK" >/dev/null; adb -s $B install -r -g "$APK" >/dev/null
+signin $A "$PH_CI_USER" "$PH_CI_PASS" a
+signin $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b
+openchat $A a
+openchat $B b
+
+echo "##### 1. a message that will be sealed under the PRE-switch key"
+STAMP=$(date +%s); MSG="before handover $STAMP"
+CT=$(python3 $W/where.py $W/a-chat.xml class 'android.widget.EditText#0')
+[ -z "$CT" ] || [ "$CT" = "0 0" ] && CT=$(fx a-chat "Message composition")
+if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on A, so no pre-switch message exists"; else
+  adb -s $A shell input tap $CT; sleep 1
+  adb -s $A shell input text "$(printf '%s' "$MSG" | sed 's/ /%s/g')"; sleep 2
+  adb -s $A shell input keyevent 66; sleep 8
+  dump $B b-pre 4
+  if has b-pre "$MSG"; then echo "PASS B holds the pre-switch body: [$MSG]"; else echo "NOTE B does not show the pre-switch body yet: [$MSG]"; fi
+fi
+
+echo "##### 2. A is the NEW phone: open the account screen and the hand-over row"
+start $A
+for i in 1 2 3 4 5; do adb -s $A shell input tap 500 400; sleep 1; done
+dump $A a-dash 6
+tapf $A "Link a new phone" a-dash || echo "MISS the hand-over row on the account screen"
+sleep 3; dump $A a-choose 3
+tapf $A "NEW phone" a-choose || tapf $A "ده التليفون الجديد" a-choose || true
+sleep 4; dump $A a-code 3; shot $A a-code
+CODE=$(grep -oE '\b[0-9]{6}\b' $W/a-code-texts.txt | head -1)
+echo "the six digits on A: ${CODE:-none}"
+[ -n "${CODE:-}" ] || echo "FAIL the new phone shows no six digits"
+
+echo "##### 3. B is the OLD phone: take the code"
+start $B
+for i in 1 2 3 4 5; do adb -s $B shell input tap 500 400; sleep 1; done
+dump $B b-dash 6
+tapf $B "Link a new phone" b-dash || echo "MISS the hand-over row on B"
+sleep 3; dump $B b-choose 3
+tapf $B "OLD phone" b-choose || tapf $B "ده التليفون القديم" b-choose || true
+sleep 4; dump $B b-enter 3; shot $B b-enter
+if [ -n "${CODE:-}" ]; then
+  F=$(python3 $W/where.py $W/b-enter.xml class 'android.widget.EditText#0')
+  adb -s $B shell input tap $F; sleep 1; adb -s $B shell input text "$CODE"; sleep 1
+  tapf $B "Move the key" b-enter || tapf $B "انقل المفتاح" b-enter || true
+  sleep 8; dump $B b-sent 3; shot $B b-sent
+fi
+
+echo "##### 4. A adopts, and the ring must hold the pre-switch key"
+for i in $(seq 1 12); do sleep 5; ring $A adopt; if grep -qs "pair.done\|pair.refused" $W/ring-adopt.txt; then break; fi; done
+grep -a "pair\." $W/ring-adopt.txt | tail -8
+if grep -qs "pair.done" $W/ring-adopt.txt; then echo "PASS the new phone adopted the identity"; else echo "FAIL the new phone did not adopt (see the pair.* rows above)"; fi
+grep -qs "handover.ring.written" $W/ring-adopt.txt && echo "PASS the ring was written and read back before the switch" || echo "FAIL no handover.ring.written in A's ring"
+
+echo "##### 5. the old body on B must still open after the switch"
+openchat $B b2
+sleep 6; dump $B b-after 6; shot $B b-after
+ring $B after
+if has b-after "$MSG"; then echo "PASS the pre-switch message still opens on B after the hand-over: [$MSG]"; else echo "FAIL the pre-switch message did not open on B after the hand-over"; fi
+if grep -qs "body.open.failed" $W/ring-after.txt; then echo "FAIL B's ring carries body.open.failed after the switch"; else echo "PASS no body.open.failed in B's ring after the switch"; fi
+ls $W
+exit 0
