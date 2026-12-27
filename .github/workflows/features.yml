@@ -106,10 +106,10 @@ jobs:
           # short sha dispatched here found no release at all and the run died in two minutes without
           # touching the app. Resolve whatever was given to the full sha first.
           if [ "${#SHA}" -lt 40 ]; then
-            # THE SOURCE REPO, NOT THIS ONE. The sha is a phone-health commit and ph-build has never had
-  # it: resolving it here answered "No commit found for SHA" (HTTP 422) and the run died in two
-  # minutes with the app never installed.
-  FULL=$(gh api "repos/mazensayed2006/phone-health/commits/$SHA" --jq .sha)
+            # THE SOURCE REPO, NOT THIS ONE. The sha is a phone-health commit and ph-build has never
+            # had it: resolving it here answered "No commit found for SHA" (HTTP 422) and the run died
+            # in two minutes with the app never installed.
+            FULL=$(gh api "repos/mazensayed2006/phone-health/commits/$SHA" --jq .sha)
             echo "resolved $SHA to $FULL"
             SHA="$FULL"
           fi
