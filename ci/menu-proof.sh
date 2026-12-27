@@ -131,7 +131,13 @@ if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message bubble foun
 echo "target bubble: [$TXT] at $XY"
 
 echo "##### 2. long press, and what opens"
-adb shell input touchscreen swipe $XY $XY 1300; sleep 3
+# A LONG PRESS, NOT A SWIPE THAT HAPPENS TO END WHERE IT STARTED. `input swipe x y x y 1300` was
+# used here first and the dump afterwards showed no menu and no multiselect - the press left no trace
+# at all. `input motionevent` sends the DOWN, waits, then the UP, which is the gesture a finger makes.
+adb shell input motionevent DOWN $(echo $XY | cut -d' ' -f1) $(echo $XY | cut -d' ' -f2)
+sleep 1
+adb shell input motionevent UP $(echo $XY | cut -d' ' -f1) $(echo $XY | cut -d' ' -f2)
+sleep 3
 step menu 2
 shot menu-press
 
