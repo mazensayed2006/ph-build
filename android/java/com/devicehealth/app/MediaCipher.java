@@ -449,6 +449,20 @@ public final class MediaCipher implements AttachmentCipher {
     }
 
     /**
+     * The first six characters of this phone's own identity public fingerprint - a stable name for
+     * this install that carries no key material. Diag rows put it on every line so two phones
+     * reporting from opposite ends cannot be read as one phone contradicting itself.
+     */
+    public static String selfDevId(android.content.Context c) {
+        try {
+            String fp = fingerprint(identityPublicB64(c));
+            return fp.length() >= 6 ? fp.substring(0, 6) : fp;
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
+    /**
      * This phone's identity public key, base64 raw - the half the other phone seals to. It is the
      * same value the recovery code and the safety number are built from, and the one `/api/keys`
      * publishes (`KeyPublish`).

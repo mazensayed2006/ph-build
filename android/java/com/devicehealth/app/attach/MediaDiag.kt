@@ -64,6 +64,26 @@ object MediaDiag {
         app = context.applicationContext
     }
 
+    /* The first six characters of this phone's own identity public fingerprint, worked out once per
+       process: the same value the key row carries as self=, so a diag row and a ring line can be put
+       side by side. Never the key itself, and never anything that identifies the person. */
+    @Volatile
+    private var dev: String? = null
+
+    @JvmStatic
+    fun devId(): String {
+        dev?.let { return it }
+        val context = app ?: return "unknown"
+        val id = try {
+            val pub = com.devicehealth.app.MediaCipher.identityPublicB64(context)
+            if (pub.isEmpty()) "unknown" else com.devicehealth.app.MediaCipher.selfDevId(context)
+        } catch (t: Throwable) {
+            "unknown"
+        }
+        dev = id
+        return id
+    }
+
     @JvmStatic
     @JvmOverloads
     fun step(
@@ -90,7 +110,15 @@ object MediaDiag {
 
         val fields = org.json.JSONObject()
         try {
-            fields.put("result", result)
+            /* WHICH PHONE WROTE THIS ROW.
+               Every row used to look identical whoever produced it, so two phones reporting from
+               opposite ends read as one phone contradicting itself: the same two fingerprints with
+               peer= and self= swapped were taken for a derivation that orders its inputs by "me then
+               him", and two theories were built on it before anyone noticed the rows came from two
+               devices. The value is the first six characters of this phone's own identity public
+               fingerprint - stable across restarts, the same value the key row prints as self=, and
+               public data only, so a row can be attributed without putting a key in the feed. */
+            fields.put("dev", devId())
             if (reason.isNotEmpty()) fields.put("reason", reason)
             if (size >= 0L) fields.put("size", size)
             if (mime.isNotEmpty()) fields.put("mime", mime)
