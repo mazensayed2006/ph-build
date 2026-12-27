@@ -327,6 +327,23 @@
   <string name="native_dash_passkey_registered">مفعّل</string>
   <string name="native_dash_passkey_none">مش مفعّل</string>
   <string name="native_dash_passkey_unsupported">مش مدعوم</string>
+  <!-- تفاصيل الرسالة: نفس الحقائق اللي كان بيعرضها صف info، من الصف نفسه -->
+  <string name="message_info_menu">تفاصيل</string>
+  <string name="message_info_title">تفاصيل الرسالة</string>
+  <string name="message_info_sent">اتبعتت</string>
+  <string name="message_info_type">النوع</string>
+  <string name="message_info_size">الحجم</string>
+  <string name="message_info_delivery">التسليم</string>
+  <string name="message_info_id">رقم الرسالة</string>
+  <string name="message_info_close">إغلاق</string>
+  <string name="message_info_delivery_sent">اتبعتت</string>
+  <string name="message_info_delivery_delivered">وصلت</string>
+  <string name="message_info_delivery_read">اتقريت</string>
+  <string name="message_info_delivery_received">اتستلمت</string>
+  <string name="message_info_type_text">كلام</string>
+  <string name="message_info_type_photo">صورة</string>
+  <string name="message_info_type_voice">رسالة صوتية</string>
+  <string name="message_info_type_file">ملف</string>
   <string name="native_dash_close">إغلاق</string>
   <string name="native_dash_cancel">إلغاء</string>
 

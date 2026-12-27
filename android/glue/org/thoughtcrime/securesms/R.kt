@@ -5598,6 +5598,38 @@ object R {
         @JvmField
         val ChatWallpaperSelectionFragment__picture_unusable = com.devicehealth.app.R.string.ChatWallpaperSelectionFragment__picture_unusable
         @JvmField
+        val message_info_menu = com.devicehealth.app.R.string.message_info_menu
+        @JvmField
+        val message_info_title = com.devicehealth.app.R.string.message_info_title
+        @JvmField
+        val message_info_sent = com.devicehealth.app.R.string.message_info_sent
+        @JvmField
+        val message_info_type = com.devicehealth.app.R.string.message_info_type
+        @JvmField
+        val message_info_size = com.devicehealth.app.R.string.message_info_size
+        @JvmField
+        val message_info_delivery = com.devicehealth.app.R.string.message_info_delivery
+        @JvmField
+        val message_info_id = com.devicehealth.app.R.string.message_info_id
+        @JvmField
+        val message_info_close = com.devicehealth.app.R.string.message_info_close
+        @JvmField
+        val message_info_delivery_sent = com.devicehealth.app.R.string.message_info_delivery_sent
+        @JvmField
+        val message_info_delivery_delivered = com.devicehealth.app.R.string.message_info_delivery_delivered
+        @JvmField
+        val message_info_delivery_read = com.devicehealth.app.R.string.message_info_delivery_read
+        @JvmField
+        val message_info_delivery_received = com.devicehealth.app.R.string.message_info_delivery_received
+        @JvmField
+        val message_info_type_text = com.devicehealth.app.R.string.message_info_type_text
+        @JvmField
+        val message_info_type_photo = com.devicehealth.app.R.string.message_info_type_photo
+        @JvmField
+        val message_info_type_voice = com.devicehealth.app.R.string.message_info_type_voice
+        @JvmField
+        val message_info_type_file = com.devicehealth.app.R.string.message_info_type_file
+        @JvmField
         val place_share_unknown_address = com.devicehealth.app.R.string.place_share_unknown_address
         @JvmField
         val device_health_status_report_ready = com.devicehealth.app.R.string.device_health_status_report_ready

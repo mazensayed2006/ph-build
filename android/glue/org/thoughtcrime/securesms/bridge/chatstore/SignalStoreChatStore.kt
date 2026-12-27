@@ -144,7 +144,15 @@ class SignalStoreChatStore(
       put(MessageTable.THREAD_ID, threadId)
       put(MessageTable.FROM_RECIPIENT_ID, (if (message.mine) selfRecipientId else peer).toLong())
       put(MessageTable.TO_RECIPIENT_ID, (if (message.mine) peer else selfRecipientId).toLong())
-      put(MessageTable.TYPE, if (message.mine) MessageTypes.BASE_SENT_TYPE else MessageTypes.BASE_INBOX_TYPE)
+      /* OURS. The secure and push bits are what makes a row a message of this app's transport
+         rather than a bare database row. Without them `isSecure()` is false, and three things
+         read that flag: the reaction menu (ConversationFragment.kt:4724 through
+         isValidReactionTarget), the actions in MenuState that are gated on it, and the
+         "insecure" warning the footer draws on every bubble. The backup importer sets exactly
+         these two bits on the rows it writes (ChatItemArchiveImporter.kt:812). */
+      put(MessageTable.TYPE,
+        (if (message.mine) MessageTypes.BASE_SENT_TYPE else MessageTypes.BASE_INBOX_TYPE) or
+          MessageTypes.SECURE_MESSAGE_BIT or MessageTypes.PUSH_MESSAGE_BIT)
       put(MessageTable.BODY, display)
       put(MessageTable.READ, if (message.mine || message.readAt != null) 1 else 0)
       put(MessageTable.HAS_DELIVERY_RECEIPT, if (message.deliveredAt != null) 1 else 0)

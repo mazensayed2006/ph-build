@@ -90,6 +90,10 @@ object ChatSync {
      *   all of them, which is what the first pass of a screen - and every background pass - wants.
      */
     suspend fun once(context: Context, threadId: Long, changesSince: Long = 0L): SyncReport? {
+        /* BEFORE THE PAGE IS READ: rows written before the write site set the secure and push bits
+           are fixed here, so the menu is not gated off on old messages and the bubbles do not carry
+           the "insecure" warning they were given by a missing flag. */
+        SecureBits.repair(context)
         /* once per process: rows a killed process left "sending" are marked failed, so the bubble
            shows a retry instead of spinning for the life of the install */
         StaleSends.sweep(context)

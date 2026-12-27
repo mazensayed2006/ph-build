@@ -333,6 +333,23 @@
   <string name="native_dash_passkey_registered">Set up</string>
   <string name="native_dash_passkey_none">Not set up</string>
   <string name="native_dash_passkey_unsupported">Not supported</string>
+  <!-- the message details sheet: the same facts their "info" row showed, from the row itself -->
+  <string name="message_info_menu">Info</string>
+  <string name="message_info_title">Message info</string>
+  <string name="message_info_sent">Sent</string>
+  <string name="message_info_type">Type</string>
+  <string name="message_info_size">Size</string>
+  <string name="message_info_delivery">Delivery</string>
+  <string name="message_info_id">Message id</string>
+  <string name="message_info_close">Close</string>
+  <string name="message_info_delivery_sent">Sent</string>
+  <string name="message_info_delivery_delivered">Delivered</string>
+  <string name="message_info_delivery_read">Read</string>
+  <string name="message_info_delivery_received">Received</string>
+  <string name="message_info_type_text">Text</string>
+  <string name="message_info_type_photo">Photo</string>
+  <string name="message_info_type_voice">Voice note</string>
+  <string name="message_info_type_file">File</string>
   <string name="native_dash_close">Close</string>
   <string name="native_dash_cancel">Cancel</string>
 
