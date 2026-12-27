@@ -71,6 +71,18 @@ if has req "Review requests carefully" || has req "Continue your chat"; then
   tapf req "Continue"; sleep 4; dump req-after 3
 fi
 
+# A REVOKED LINK IS NOT A CHAT. The screen says "The chat is closed / The link between your account and
+# this device was revoked" and offers LINK IT AGAIN; every bubble and every composer is gone until it is
+# pressed. One run of this proof pressed the paragraph on that screen and called it a message bubble.
+dump link 3
+if has link "The chat is closed" || has link "LINK IT AGAIN"; then
+  echo "the chat is closed on this account; pressing LINK IT AGAIN"
+  tapf link "LINK IT AGAIN" || true
+  sleep 8
+  dump link-after 3
+  if has link-after "The chat is closed"; then echo "FAIL the chat is still closed after LINK IT AGAIN"; else echo "PASS the link was reopened"; fi
+fi
+
 echo "##### 1. A is not polling: the app is force-stopped"
 adb shell am force-stop com.devicehealth.app; sleep 3
 adb shell ps -A 2>/dev/null | grep -c devicehealth | sed 's/^/devicehealth processes while stopped: /'

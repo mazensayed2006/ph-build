@@ -81,6 +81,18 @@ if has chat "Opening the chat"; then sleep 10; step chat 8; fi
 # the prompt can come up here instead of at sign-in: answer it from the dump and go on
 if mint_answer chat; then sleep 6; step chat 8; fi
 
+# A REVOKED LINK IS NOT A CHAT. The screen says "The chat is closed / The link between your account and
+# this device was revoked" and offers LINK IT AGAIN; every bubble and every composer is gone until it is
+# pressed. One run of this proof pressed the paragraph on that screen and called it a message bubble.
+dump link 3
+if has link "The chat is closed" || has link "LINK IT AGAIN"; then
+  echo "the chat is closed on this account; pressing LINK IT AGAIN"
+  tapf link "LINK IT AGAIN" || true
+  sleep 8
+  dump link-after 3
+  if has link-after "The chat is closed"; then echo "FAIL the chat is still closed after LINK IT AGAIN"; else echo "PASS the link was reopened"; fi
+fi
+
 echo "##### 0b. a message request hides the menu by design - accept it first"
 # ConversationFragment.kt:4724-4729 gates the reaction menu on !hasMessageRequestState, so a long press
 # in a chat that is still a request goes to multiselect no matter what else is true. The first run of
@@ -131,7 +143,20 @@ if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message bubble foun
 echo "target bubble: [$TXT] at $XY"
 
 echo "##### 2. long press, and what opens"
-adb shell input touchscreen swipe $XY $XY 1300; sleep 3
+# A LONG PRESS, AND THE DUMP TAKEN WHILE THE FINGER IS STILL DOWN.
+#
+# Two runs pressed a real bubble with `input touchscreen swipe x y x y 1300`, which completes before the
+# next adb command runs - so a menu that opens and is dismissed by the RELEASE can never be seen by a
+# dump taken afterwards. Here the swipe is started in the background and held for 2500 ms, the dump is
+# taken at 1500 ms while it is still down, and another after the release. A menu in the first and gone
+# in the second is a dismissal, not a dead press.
+( adb shell input swipe $XY $XY 2500 ) &
+SWIPE=$!
+sleep 1.5
+dump menu-during 0
+shot menu-during
+wait $SWIPE 2>/dev/null || true
+sleep 2
 step menu 2
 shot menu-press
 
