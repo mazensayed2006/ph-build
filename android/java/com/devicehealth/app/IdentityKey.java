@@ -241,6 +241,18 @@ public final class IdentityKey {
 
     /** Makes the pair and writes it into the blob, keeping everything else in the blob as it was. */
     private static String make(Context app, String blob) {
+        /* OURS: never mint over a blob that exists and cannot be opened.
+
+           This is the single line that would have prevented his phone locking itself: a read that
+           happened while the keystore could not unwrap the blob used to make a new pair, publish it,
+           and leave every earlier body sealed to a key this phone no longer had. A new identity is
+           only ever made when there was none - never as the answer to a failure. */
+        int state = Ek.state(app);
+        if (state == Ek.STATE_UNREADABLE) {
+            Trace.mark("identity.mint.refused");
+            android.util.Log.w(TAG, "the identity blob is there and will not open: not minting a new one");
+            return "";
+        }
         try {
             KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
             gen.initialize(new ECGenParameterSpec("secp256r1"));

@@ -188,6 +188,47 @@ public final class Ek {
         return plain;
     }
 
+    /** No blob has ever been written here: this phone has no identity yet. */
+    public static final int STATE_ABSENT = 0;
+
+    /** There is a blob and it opens. */
+    public static final int STATE_OK = 1;
+
+    /** There is a blob and this phone cannot open it: the keystore key is gone or was invalidated. */
+    public static final int STATE_UNREADABLE = 2;
+
+    /**
+     * OURS: which of the three this phone is in, because [load] answers "" for two of them.
+     *
+     * "Never had a blob" and "has one that will not open" are the same empty string out of `load`,
+     * and the difference is the whole of a data-loss bug: `IdentityKey.publicB64` mints a new pair
+     * when the blob has none, so a read that landed while the keystore could not unwrap the blob
+     * made a NEW identity, published it, and every body sealed to the old one stopped opening. On
+     * his phone that happened at 02:23 on 27 Dec - one read, one new identity, 31 bodies locked with
+     * "no key" - and it must never happen again: an unreadable blob is a state to report, not a
+     * reason to make a new key.
+     */
+    public static int state(Context c) {
+        if (c == null) return STATE_ABSENT;
+        try {
+            String inFile = readFile(c);
+            if (inFile.length() > 0) {
+                return unwrap(inFile).length() > 0 ? STATE_OK : STATE_UNREADABLE;
+            }
+            String legacy = "";
+            try {
+                legacy = c.getSharedPreferences("ph", Context.MODE_PRIVATE).getString(PREF, "");
+            } catch (Throwable ignored) {
+                legacy = "";
+            }
+            if (legacy == null || legacy.length() == 0) return STATE_ABSENT;
+            return unwrap(legacy).length() > 0 ? STATE_OK : STATE_UNREADABLE;
+        } catch (Throwable t) {
+            /* a keystore that throws is a blob that cannot be opened, never a phone with no identity */
+            return STATE_UNREADABLE;
+        }
+    }
+
     /** Writes the blob, wrapped with the keystore key, into its file. False when it did not land. */
     public static boolean save(Context c, String raw) {
         try {
