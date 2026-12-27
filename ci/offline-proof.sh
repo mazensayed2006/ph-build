@@ -79,8 +79,12 @@ step offline-chat 8
 if has offline-chat "Opening the chat"; then sleep 10; step offline-chat 8; fi
 for i in 1 2 3; do
   if grep -qi "responding" $W/offline-chat-texts.txt 2>/dev/null; then
-    echo "--- the launcher gave up over the app; dismissing it (attempt $i)"
-    adb shell input tap 540 1359; sleep 6; step offline-chat 4
+    echo "--- a dialog is over the app; dismissing it (attempt $i)"
+    tapf offline-chat "Wait" || adb shell input keyevent 4
+    sleep 6
+    start
+    for j in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+    sleep 12; step offline-chat 6
   fi
 done
 shot offline-chat
