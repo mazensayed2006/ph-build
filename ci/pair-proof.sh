@@ -64,27 +64,30 @@ tochat(){ # serial prefix
 
 account(){ # serial prefix
   local s=$1 pre=$2 hit
-  tochat $s $pre-hdr
-  dump $s $pre-hdr 3
-  hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
-  if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; fi
-  dump $s $pre 3; shot $s $pre
-  # the header opens the conversation sheet (Mute, Search, Account, Disappearing messages ...);
-  # the account screen - and the hand-over row - is behind "Account" in it.
-  if ! has $pre "Link a new phone" && has $pre "Account"; then
-    # the owner dashboard reads /api/me before it draws, so it is not up in four seconds
-    tapf $s "Account" $pre || true; sleep 8; dump $s $pre 4; shot $s $pre
-    if has $pre "View safety number"; then
-      echo "--- still on the conversation sheet after Account; tapping it again"
-      tapf $s "Account" $pre || true; sleep 10; dump $s $pre 4; shot $s $pre
-    fi
-    echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
+  # THE SHORT ROAD: the health page's own Options menu opens the account screen. The long road (chat
+  # -> header -> conversation sheet -> Account) needs three screens to agree and it did not.
+  start $s
+  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  sleep 8; dump $s $pre-hp 5
+  keydialog $s $pre-hp
+  if has $pre-hp "Options"; then
+    tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
+    if has $pre-menu "Account"; then tapf $s "Account" $pre-menu || true; sleep 8; fi
   fi
+  dump $s $pre 4; shot $s $pre
   if ! has $pre "Link a new phone"; then
-    hit=$(fx $pre-hdr "Contact Photo Image")
-    if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; dump $s $pre 3; shot $s $pre; fi
+    # second try: back out, then the chat header and the sheet's Account row
+    adb -s $s shell input keyevent 4; sleep 2
+    tochat $s $pre-hdr
+    hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
+    if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 5; dump $s $pre 3; fi
+    if ! has $pre "Link a new phone" && has $pre "Account"; then
+      tapf $s "Account" $pre || true; sleep 9; dump $s $pre 4; shot $s $pre
+    fi
   fi
+  echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
 }
+
 
 
 # THE KEY-CHANGE DIALOG COVERS THE SCREEN. "The other phone has a new key ... ACCEPT THIS KEY" is the
