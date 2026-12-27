@@ -42,6 +42,12 @@ jobs:
             ~/.android/avd
           key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
 
+      - name: AVD cache (a booted, empty device)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-api34-googleapis-x86_64-v1
+
       - name: Android SDK and the emulator image
         run: |
           set -euo pipefail
@@ -67,12 +73,33 @@ jobs:
               echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $n -k "system-images;android-34;google_apis;x86_64" -d pixel_6
             fi
           done
-          nohup "$SDK/emulator/emulator" -avd ph1 -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu1.log 2>&1 &
+          # one booted, EMPTY snapshot per device: restoring is what makes a pair run cheap, and it
+          # is still empty of the app, so the run's install is a fresh one.
+          for n in ph1 ph2; do
+            if [ -f "$HOME/.android/avd/$n.avd/snapshots/booted/snapshot.pb" ]; then echo "$n: snapshot present"; else echo "$n: cold boot"; fi
+          done
+          if [ -f "$HOME/.android/avd/ph1.avd/snapshots/booted/snapshot.pb" ]; then
+            nohup "$SDK/emulator/emulator" -avd ph1 -port 5554 -snapshot booted -no-snapshot-save -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu1.log 2>&1 &
+            R1=1
+          else
+            nohup "$SDK/emulator/emulator" -avd ph1 -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu1.log 2>&1 &
+            R1=0
+          fi
           sleep 15
-          nohup "$SDK/emulator/emulator" -avd ph2 -port 5556 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu2.log 2>&1 &
+          if [ -f "$HOME/.android/avd/ph2.avd/snapshots/booted/snapshot.pb" ]; then
+            nohup "$SDK/emulator/emulator" -avd ph2 -port 5556 -snapshot booted -no-snapshot-save -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu2.log 2>&1 &
+            R2=1
+          else
+            nohup "$SDK/emulator/emulator" -avd ph2 -port 5556 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu2.log 2>&1 &
+            R2=0
+          fi
           booted() { adb -s "$1" wait-for-device; for i in $(seq 1 90); do [ "$(adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done; adb -s "$1" shell input keyevent 82 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true; sleep 45; adb -s "$1" shell input keyevent 3 >/dev/null 2>&1 || true; sleep 5; }
+          BOOT_START=$(date +%s)
           booted emulator-5554
           booted emulator-5556
+          echo "boot took $(( $(date +%s) - BOOT_START ))s (snapshot: ph1=$R1 ph2=$R2)"
+          [ "$R1" = "0" ] && adb -s emulator-5554 emu avd snapshot save booted || true
+          [ "$R2" = "0" ] && adb -s emulator-5556 emu avd snapshot save booted || true
           adb devices
 
       - name: fetch the apk from its release

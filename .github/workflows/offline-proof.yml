@@ -42,6 +42,12 @@ jobs:
             ~/.android/avd
           key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
 
+      - name: AVD cache (a booted, empty device)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/avd
+          key: avd-api34-googleapis-x86_64-v1
+
       - name: Android SDK and the emulator image
         run: |
           set -euo pipefail
@@ -65,9 +71,23 @@ jobs:
           if [ ! -f "$HOME/.android/avd/ph1.avd/config.ini" ]; then
             echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph1 -k "system-images;android-34;google_apis;x86_64" -d pixel_6
           fi
-          nohup "$SDK/emulator/emulator" -avd ph1 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu.log 2>&1 &
+          # A BOOTED, EMPTY DEVICE IS THE UNIT THAT IS WORTH KEEPING: the snapshot is taken before
+          # anything is installed, so every run still starts from a fresh install - a snapshot with
+          # the app on it would hand a proof the previous run's key ring and its acceptance rows.
+          SNAP="$HOME/.android/avd/ph1.avd/snapshots/booted/snapshot.pb"
+          if [ -f "$SNAP" ]; then
+            echo "restoring the booted snapshot"
+            nohup "$SDK/emulator/emulator" -avd ph1 -snapshot booted -no-snapshot-save -no-window -no-audio -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu.log 2>&1 &
+            RESTORED=1
+          else
+            nohup "$SDK/emulator/emulator" -avd ph1 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu.log 2>&1 &
+            RESTORED=0
+          fi
           booted() { adb -s "$1" wait-for-device; for i in $(seq 1 90); do [ "$(adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done; adb -s "$1" shell input keyevent 82 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true; sleep 45; adb -s "$1" shell input keyevent 3 >/dev/null 2>&1 || true; sleep 5; }
+          BOOT_START=$(date +%s)
           booted emulator-5554
+          echo "boot took $(( $(date +%s) - BOOT_START ))s (snapshot=$RESTORED)"
+          if [ "$RESTORED" = "0" ]; then adb -s emulator-5554 emu avd snapshot save booted || true; fi
           adb devices
 
       - name: fetch the apk from its release
