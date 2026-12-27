@@ -188,6 +188,31 @@ else
   echo "FAIL no menu and no multiselect: the press did nothing the dump can see"
 fi
 
+echo "##### 2b. what the store says about the row that was pressed"
+# THE BIT, NOT THE SENTENCE. The reaction menu is gated on isValidReactionTarget(), whose first term is
+# isSecure() - the SECURE_MESSAGE_BIT of the row's type. A long press that lands in multiselect can mean
+# the bit is missing or that another term is false, and the screen cannot tell them apart. So the type
+# column is read out of the store itself: the bit is 0x800000 and the push bit 0x200000.
+adb shell 'ls /data/data/com.devicehealth.app/databases/ 2>/dev/null' > $W/db-list.txt 2>/dev/null
+cat $W/db-list.txt
+for dbf in $(adb shell 'ls /data/data/com.devicehealth.app/databases/ 2>/dev/null' | tr -d '\r' | grep -E '\.db$'); do
+  adb pull "/data/data/com.devicehealth.app/databases/$dbf" "$W/$dbf" >/dev/null 2>&1 || continue
+  python3 - "$W/$dbf" <<'PYEOF' 2>/dev/null || true
+import sqlite3, sys
+db = sys.argv[1]
+con = sqlite3.connect(db)
+try:
+    rows = con.execute("SELECT id, type, substr(body,1,28) FROM message ORDER BY id DESC LIMIT 6").fetchall()
+except Exception as e:
+    print("no message table in", db, e); raise SystemExit(0)
+print("db:", db)
+for r in rows:
+    t = r[1] or 0
+    print("  row %-5s type=%-9s secure=%-1s push=%-1s base=%-3s body=%r" % (
+        r[0], t, 1 if (t & 0x800000) else 0, 1 if (t & 0x200000) else 0, t & 0x1F, r[2]))
+PYEOF
+done
+
 echo "##### 3. back out, then the warning on the bubbles and the repair line"
 adb shell input keyevent 4; sleep 2
 step after 3
