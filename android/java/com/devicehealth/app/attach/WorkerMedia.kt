@@ -82,8 +82,10 @@ class WorkerMedia(
                whose attach never landed. Voice travels with its key on the row itself
                (AttachmentUploader's sendWithMedia path), so an empty key there is equally a real gap.
             */
-            if (message.kind == WorkerMessage.KIND_IMAGE || message.kind == WorkerMessage.KIND_VIDEO ||
-                message.kind == WorkerMessage.KIND_FILE || message.kind == WorkerMessage.KIND_VOICE) {
+            /* the wire names, spelled here: this file holds the bridge's WorkerMessage, not the
+               network one, and the bridge model has no kind constants */
+            val k = message.kind
+            if (k == "image" || k == "video" || k == "file" || k == "voice") {
                 MediaDiag.step("receive", "skipped", "no-key", -1L, message.mediaType ?: "", message.id)
             }
             return
