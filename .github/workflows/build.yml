@@ -139,7 +139,10 @@ jobs:
       # to build a release that is not the source it names.
       - name: the tree is the source it names
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # PH_APP_TOKEN, NOT GITHUB_TOKEN. The default token is scoped to this repository, and the
+          # source lives in another one: the first version of this step answered "Repository not
+          # found" and failed the build before the compiler ever ran.
+          GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
           SHA: ${{ env.SOURCE_SHA }}
         run: |
           set -euo pipefail
