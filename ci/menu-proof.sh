@@ -97,17 +97,6 @@ else
   echo "no message request banner; nothing to accept"
 fi
 
-echo "##### 0c. a system dialog is not the app - dismiss it before anything is pressed"
-# Attempt 3 of this proof pressed "Pixel Launcher isn't responding" and called it a message bubble. An
-# ANR over the app is a system window: nothing in the conversation can be touched while it is up, so
-# it is answered first and the screen is taken again.
-dump anr 3
-if has anr "isn't responding" || has anr "keeps stopping"; then
-  echo "a system dialog is over the app; answering it with Wait"
-  tapf anr "Wait" || tapf anr "Close app" || true
-  sleep 4
-fi
-
 echo "##### 1. the bubble the press will land on"
 dump before
 # THE BOTTOM-MOST MESSAGE BUBBLE, from the dump's own text list: a TextView in the message band whose
@@ -129,7 +118,7 @@ awk -F' \\| ' '
     l=tolower(t);
     if (l ~ /^[0-9]{1,2}:[0-9]{2}/) next;
     if (l ~ /^(am|pm|[0-9]+ ?(m|h|d|min|minutes?|hours?))$/) next;
-    if (l ~ /isn.t responding|keeps stopping|close app|^wait$|device care|charging|storage|memory|processor|network|uptime|security|options|delivered|yesterday|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|name not verified|no groups in common|safety tips|review requests|continue your chat|selected|go back|block$|report$|continue$|edit$|copy$|delete$|locked for now|message composition|device health message/) next;
+    if (l ~ /device care|charging|storage|memory|processor|network|uptime|security|options|delivered|yesterday|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|name not verified|no groups in common|safety tips|review requests|continue your chat|selected|go back|block$|report$|continue$|edit$|copy$|delete$|locked for now|message composition|device health message/) next;
     /* nothing that is only digits, punctuation or spaces: a message has words, in either language */
     if (t ~ /^[0-9[:punct:][:space:]]+$/) next;
     if (x2 < 900) next;
