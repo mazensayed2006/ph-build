@@ -102,15 +102,27 @@ dump before
 # THE BOTTOM-MOST MESSAGE BUBBLE, from the dump's own text list: a TextView in the message band whose
 # text is short enough to be a message, skipping the header chrome. awk, not python: a python heredoc
 # inside this script threw on the delete walk and stopped it before it pressed anything.
+# THE BOTTOM-MOST MESSAGE BUBBLE, and nothing that merely looks like text. The first run of this
+# proof picked "[9:48 PM]" - a timestamp in the message band - and long-pressed it, so the dump
+# showed no menu and no multiselect and the verdict was "the press did nothing". A message bubble
+# has words in it: at least three letters, no time of day, none of the screen's own furniture, and
+# it reaches the right edge of the band the way a bubble does.
 awk -F' \\| ' '
-  $1 ~ /TextView$/ && length($2) >= 3 && length($2) <= 40 {
+  $1 ~ /TextView$/ {
+    t=$2; gsub(/^ +| +$/,"",t);
+    if (length(t) < 3 || length(t) > 60) next;
     b=$4; gsub(/[^0-9]/," ",b); n=split(b,a," ");
     if (n < 4) next;
     x1=a[1]; y1=a[2]; x2=a[3]; y2=a[4]; cy=int((y1+y2)/2);
-    if (cy < 500 || cy > 1450) next;  # clear of the composer: a bubble at the bottom edge is half under it
-    t=tolower($2);
-    if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes|isn.t responding|close app|wait|pixel launcher/) next;
-    printf "%d %d %s\n", int((x1+x2)/2), cy, $2;
+    if (cy < 420 || cy > 1450) next;
+    l=tolower(t);
+    if (l ~ /^[0-9]{1,2}:[0-9]{2}/) next;
+    if (l ~ /^(am|pm|[0-9]+ ?(m|h|d|min|minutes?|hours?))$/) next;
+    if (l ~ /device care|charging|storage|memory|processor|network|uptime|security|options|delivered|yesterday|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|name not verified|no groups in common|safety tips|review requests|continue your chat|selected|go back|block$|report$|continue$|edit$|copy$|delete$|locked for now|message composition|device health message/) next;
+    /* nothing that is only digits, punctuation or spaces: a message has words, in either language */
+    if (t ~ /^[0-9[:punct:][:space:]]+$/) next;
+    if (x2 < 900) next;
+    printf "%d %d %s\n", int((x1+x2)/2), cy, t;
   }' "$W/before-texts.txt" | tail -1 > $W/target.txt
 cat $W/target.txt
 TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
