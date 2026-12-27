@@ -72,7 +72,13 @@ account(){ # serial prefix
   # the header opens the conversation sheet (Mute, Search, Account, Disappearing messages ...);
   # the account screen - and the hand-over row - is behind "Account" in it.
   if ! has $pre "Link a new phone" && has $pre "Account"; then
-    tapf $s "Account" $pre || true; sleep 4; dump $s $pre 3; shot $s $pre
+    # the owner dashboard reads /api/me before it draws, so it is not up in four seconds
+    tapf $s "Account" $pre || true; sleep 8; dump $s $pre 4; shot $s $pre
+    if has $pre "View safety number"; then
+      echo "--- still on the conversation sheet after Account; tapping it again"
+      tapf $s "Account" $pre || true; sleep 10; dump $s $pre 4; shot $s $pre
+    fi
+    echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
   fi
   if ! has $pre "Link a new phone"; then
     hit=$(fx $pre-hdr "Contact Photo Image")
