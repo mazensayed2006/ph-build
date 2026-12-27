@@ -251,6 +251,19 @@ to_chat() { # serial, user, pass, prefix
       adb -s "$s" shell input tap $U; sleep 1; sh "$s" input text "$u"; sleep 1
       adb -s "$s" shell input tap $P; sleep 1; sh "$s" input text "$pw"; sleep 1
       sh "$s" input keyevent 66; sleep 8
+      # THE MINT PROMPT COMES UP HERE, between the password and the token. submit() asks before it
+      # signs in at all (NativeLoginActivity.java:420-425: no key on this phone, so it offers to make
+      # one and returns), so a run that does not answer it never gets a session - and then the door
+      # asks for the sign-in form again on every attempt, which is exactly how twenty runs reported
+      # "never reached the chat" with the prompt sitting in the final dump.
+      dump "$s" "$p-mint"
+      mint_prompt "$s" "$p-mint"
+      sleep 6
+      dump "$s" "$p-mint-after"
+      if has "$p-mint-after" "Sign in" && ! has "$p-mint-after" "This phone gets a new key"; then
+        echo "the sign-in form is back on $s after the password was submitted; the screen reads:"
+        head -14 "$W/$p-mint-after-texts.txt" 2>/dev/null
+      fi
     fi
     for k in 1 2 3; do
       dump "$s" "$p-pin"
