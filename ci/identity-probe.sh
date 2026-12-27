@@ -66,21 +66,43 @@ openchat(){
   settle chat
 }
 
-send(){ # text
-  local msg=$1 ct
-  ct=$(python3 $W/where.py $W/chat.xml class 'android.widget.EditText#0')
-  [ -z "$ct" ] || [ "$ct" = "0 0" ] && ct=$(fx chat "Message composition")
-  if [ -z "$ct" ] || [ "$ct" = "0 0" ]; then echo "FAIL no composer, so no send (the key row needs a send to exist)"; return 1; fi
-  adb shell input tap $ct; sleep 1
-  adb shell input text "$(printf '%s' "$msg" | sed 's/ /%s/g')"; sleep 2
-  adb shell input keyevent 66; sleep 8
-}
+send(){ sendmsg chat "$1"; }
 
 selfrow(){ # label
   local l=$1 line
   ring $l
   line=$(grep -h "media.key.fp" $W/trace-$l.txt 2>/dev/null | tail -1)
   echo "== $l: ${line:-no media.key.fp row}"
+}
+
+
+# A SEND THAT IS VERIFIED, NOT ASSUMED. `input keyevent 66` was accepted by the composer as a newline
+# in one run: the text stayed in the EditText, the "message is on the screen" check found it there and
+# passed, and the offline path was never exercised. So the send is done twice over - Enter, then the
+# send control if the words are still in the field - and the check is that they LEFT the field.
+sendmsg(){ # dump-prefix text
+  local p=$1 msg=$2 ct xy
+  ct=$(python3 $W/where.py $W/$p.xml class 'android.widget.EditText#0')
+  [ -z "$ct" ] || [ "$ct" = "0 0" ] && ct=$(fx $p "Message composition")
+  if [ -z "$ct" ] || [ "$ct" = "0 0" ]; then echo "FAIL no composer on $p"; return 1; fi
+  adb shell input tap $ct; sleep 1
+  adb shell input text "$(printf '%s' "$msg" | sed 's/ /%s/g')"; sleep 2
+  adb shell input keyevent 66; sleep 4
+  dump $p-sent
+  if grep -qF -- "$msg" $W/$p-sent-texts.txt 2>/dev/null && grep -q "EditText.*$msg" $W/$p-sent-texts.txt 2>/dev/null; then
+    xy=$(press $p-sent "Send"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx $p-sent "Send")
+    if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb shell input tap $xy; echo "TAP [Send] at $xy"; else
+      xy=$(python3 $W/where.py $W/$p-sent.xml rightbutton 2>/dev/null)
+      [ -n "$xy" ] && [ "$xy" != "0 0" ] && { adb shell input tap $xy; echo "TAP [composer right control] at $xy"; }
+    fi
+    sleep 5; dump $p-sent
+  fi
+  if grep -q "EditText.*$msg" $W/$p-sent-texts.txt 2>/dev/null; then
+    echo "FAIL the words are still in the composer: [$msg]"
+    return 1
+  fi
+  echo "PASS the words left the composer: [$msg]"
+  return 0
 }
 
 echo "##### 1. install, sign in, first launch"

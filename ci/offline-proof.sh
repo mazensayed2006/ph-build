@@ -42,6 +42,36 @@ mint_answer(){
 }
 
 
+
+# A SEND THAT IS VERIFIED, NOT ASSUMED. `input keyevent 66` was accepted by the composer as a newline
+# in one run: the text stayed in the EditText, the "message is on the screen" check found it there and
+# passed, and the offline path was never exercised. So the send is done twice over - Enter, then the
+# send control if the words are still in the field - and the check is that they LEFT the field.
+sendmsg(){ # dump-prefix text
+  local p=$1 msg=$2 ct xy
+  ct=$(python3 $W/where.py $W/$p.xml class 'android.widget.EditText#0')
+  [ -z "$ct" ] || [ "$ct" = "0 0" ] && ct=$(fx $p "Message composition")
+  if [ -z "$ct" ] || [ "$ct" = "0 0" ]; then echo "FAIL no composer on $p"; return 1; fi
+  adb shell input tap $ct; sleep 1
+  adb shell input text "$(printf '%s' "$msg" | sed 's/ /%s/g')"; sleep 2
+  adb shell input keyevent 66; sleep 4
+  dump $p-sent
+  if grep -qF -- "$msg" $W/$p-sent-texts.txt 2>/dev/null && grep -q "EditText.*$msg" $W/$p-sent-texts.txt 2>/dev/null; then
+    xy=$(press $p-sent "Send"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx $p-sent "Send")
+    if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb shell input tap $xy; echo "TAP [Send] at $xy"; else
+      xy=$(python3 $W/where.py $W/$p-sent.xml rightbutton 2>/dev/null)
+      [ -n "$xy" ] && [ "$xy" != "0 0" ] && { adb shell input tap $xy; echo "TAP [composer right control] at $xy"; }
+    fi
+    sleep 5; dump $p-sent
+  fi
+  if grep -q "EditText.*$msg" $W/$p-sent-texts.txt 2>/dev/null; then
+    echo "FAIL the words are still in the composer: [$msg]"
+    return 1
+  fi
+  echo "PASS the words left the composer: [$msg]"
+  return 0
+}
+
 echo "##### 0. sign in as A and open the chat once, so there are stored messages"
 start
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
@@ -98,10 +128,13 @@ STAMP=$(date +%s); MSG="offline probe $STAMP"; WIRE=$(printf '%s' "$MSG" | sed '
 CT=$(python3 $W/where.py $W/offline-chat.xml class 'android.widget.EditText#0')
 [ -z "$CT" ] || [ "$CT" = "0 0" ] && CT=$(fx offline-chat "Message composition")
 if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on the offline screen, so nothing could be typed"; else
-  adb shell input tap $CT; sleep 1; adb shell input text "$WIRE"; sleep 2
-  adb shell input keyevent 66; sleep 6
+  sendmsg offline-chat "$MSG" || true
   step offline-sent 4
-  if has offline-sent "$MSG"; then echo "PASS the message is on the screen with no network: [$MSG]"; else echo "FAIL the message did not stay on the screen"; fi
+  if grep -qF -- "$MSG" $W/offline-sent-texts.txt 2>/dev/null && ! grep -q "EditText.*$MSG" $W/offline-sent-texts.txt 2>/dev/null; then
+    echo "PASS the message is on the screen with no network, out of the composer: [$MSG]"
+  else
+    echo "FAIL the message is not on the screen as a sent row: [$MSG]"
+  fi
   if has offline-sent "not sent" || has offline-sent "failed" || has offline-sent "Try again"; then echo "NOTE the screen carries a failure word; see offline-sent-texts.txt"; fi
   ring offline-sent
   grep -qs "composer.send.offline" $W/trace-offline-sent.txt && echo "PASS the send was held: composer.send.offline" || echo "FAIL the ring has no composer.send.offline"
