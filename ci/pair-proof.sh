@@ -51,6 +51,22 @@ openchat(){ # serial prefix
   fi
 }
 
+
+# the emulator is a small machine and the launcher does give up while a run is loading it: an ANR
+# dialog over the app is not an app result, so it is dismissed and the screen read again.
+settle(){ # serial prefix [tries]
+  local s=$1 pre=$2 n=${3:-3} i=0
+  while [ $i -lt $n ]; do
+    dump $s $pre 2
+    if has $pre "isn't responding" || has $pre "Not responding"; then
+      tapf $s "Wait" $pre >/dev/null 2>&1 || adb -s $s shell input keyevent 4
+      sleep 5; i=$((i+1)); continue
+    fi
+    return 0
+  done
+  dump $s $pre 2
+}
+
 echo "##### 0. install on both, sign in A and B"
 adb -s $A install -r -g "$APK" >/dev/null; adb -s $B install -r -g "$APK" >/dev/null
 signin $A "$PH_CI_USER" "$PH_CI_PASS" a
