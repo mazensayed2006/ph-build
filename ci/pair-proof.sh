@@ -119,6 +119,34 @@ grep -a "pair\." $W/ring-adopt.txt | tail -8
 if grep -qs "pair.done" $W/ring-adopt.txt; then echo "PASS the new phone adopted the identity"; else echo "FAIL the new phone did not adopt (see the pair.* rows above)"; fi
 grep -qs "handover.ring.written" $W/ring-adopt.txt && echo "PASS the ring was written and read back before the switch" || echo "FAIL no handover.ring.written in A's ring"
 
+echo "##### 4b. the ring, as fingerprints: what it holds now that the identity moved"
+# never a key: each line is a sha256 of it, first eight characters. A ring of one before the move and
+# a ring of two after is the whole point - the pre-switch key has to survive the adoption.
+ringdump(){ # serial label
+  local s=$1 l=$2
+  adb -s $s shell run-as com.devicehealth.app cat files/ph_conv_keys.txt > $W/keys-$l.txt 2>/dev/null || true
+  adb -s $s shell run-as com.devicehealth.app cat files/ph_conv_key.txt > $W/current-$l.txt 2>/dev/null || true
+  local n; n=$(grep -c . $W/keys-$l.txt 2>/dev/null || echo 0)
+  echo "ring on $s after the move: $n key(s)"
+  python3 - "$W/keys-$l.txt" "$l" <<'PYR'
+import sys, hashlib, base64
+path, label = sys.argv[1], sys.argv[2]
+try:
+    lines = [l.split() for l in open(path).read().splitlines() if l.strip()]
+except Exception:
+    lines = []
+for parts in lines:
+    if len(parts) != 2: continue
+    try:
+        k = base64.b64decode(parts[1])
+        print("  %s fp=%s at=%s" % (label, hashlib.sha256(k).hexdigest()[:12], parts[0]))
+    except Exception:
+        print("  %s unreadable line" % label)
+PYR
+}
+ringdump $A adopt
+ringdump $B adopt
+
 echo "##### 5. the old body on B must still open after the switch"
 openchat $B b2
 sleep 6; dump $B b-after 6; shot $B b-after
