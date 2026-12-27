@@ -1,0 +1,110 @@
+name: offline proof (airplane mode, one phone)
+
+# The no-network item, proved rather than described: the chat opens from the store with a
+# no-connection strip, a message typed with no network waits in the outbox, and it leaves by itself
+# when the network returns. The other side is the worker's API, so "it left" is the server's answer
+# and not a bubble on the sending phone.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  one-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: Android SDK and the emulator image
+        run: |
+          set -euo pipefail
+          SDK=$HOME/android-sdk
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$SDK/cmdline-tools"
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK/emulator" >> "$GITHUB_PATH"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" > /dev/null
+          if [ ! -f "$HOME/.android/avd/ph1.avd/config.ini" ]; then
+            echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph1 -k "system-images;android-34;googleapis;x86_64" -d pixel_6
+          fi
+
+      - name: boot the emulator
+        run: |
+          set -euo pipefail
+          SDK=$HOME/android-sdk
+          nohup "$SDK/emulator/emulator" -avd ph1 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          adb devices
+
+      - name: fetch the apk from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${#SHA}" -lt 40 ]; then
+            FULL=$(gh api "repos/mazensayed2006/phone-health/commits/$SHA" --jq .sha)
+            echo "resolved $SHA to $FULL"
+            SHA="$FULL"
+          fi
+          case "$SHA" in
+            *-x86_64) TAG="apk-$SHA" ;;
+            *)        TAG="apk-$SHA-x86_64" ;;
+          esac
+          echo "release: $TAG"
+          mkdir -p /tmp/shots
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/shots
+          ls -l /tmp/shots
+
+      - name: airplane mode on, open cold, send, airplane off
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/offline-proof.sh
+
+      - name: keep the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: offline-proof
+          path: |
+            /tmp/shots/*.png
+            /tmp/shots/*.txt
+            /tmp/shots/*.xml
+          if-no-files-found: warn
