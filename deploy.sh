@@ -30,6 +30,17 @@ curl -s -X PUT -H "$H" $API/accounts/$ACC/r2/buckets/phone-health-media | jq -c 
 echo "== meta =="
 node make_meta.mjs "$ACC" "$D1" phone-health-media
 
+echo "== the worker about to be uploaded says what it must =="
+# OURS: this tree carries a drifted copy of the worker source (src/api.js here has no freeze route at
+# all, while the app source does), so a deploy run from it would replace the live worker with an older
+# one and silently drop freeze. The artifact is what is checked, not the source: if the built worker
+# does not answer /api/freeze, nothing is uploaded.
+if ! grep -q '/api/freeze' dist/worker.js 2>/dev/null; then
+  echo "REFUSING: dist/worker.js has no /api/freeze - this is not the worker that is live. Nothing uploaded."
+  exit 6
+fi
+echo "freeze route present in dist/worker.js"
+
 echo "== upload worker =="
 curl -s -X PUT -H "$H" \
   -F "metadata=@dist/meta.json;type=application/json" \
