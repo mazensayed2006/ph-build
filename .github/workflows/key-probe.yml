@@ -1,0 +1,24 @@
+name: key probe (what the worker hands each phone)
+
+# GET /api/keys as each gate account and print the peer public each one is handed, then the phones'
+# own diag rows. No emulator, no app, nothing written: this answers whether the worker is handing the
+# two phones inconsistent identity keys, which is the one question the fingerprint pair cannot.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: ask the worker, as each account
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/key-probe.sh

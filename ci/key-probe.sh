@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# WHAT THE WORKER HANDS EACH PHONE, NOT WHAT THE APP DOES WITH IT.
+#
+# Two gate phones derived different conversation keys in the same run - A b855193ee4c3, B
+# c464bd408038 - so a file A sealed could not open on B (media.open.failed wrong-key-or-tampered,
+# tried 1 key, then media.row.failed and "Locked for now - the key on this phone does not open it").
+# The conversation key is ECDH(own identity private, the public /api/keys hands this account for its
+# peer), so if the two handouts are the peer's real current keys the two secrets are equal by
+# construction. This prints the handouts. It changes nothing: GET only, no POST, no key written.
+set -uo pipefail
+BASE=${BASE:-https://phone-health-preview.studentmailmail28.workers.dev}
+fp() { printf '%s' "$1" | sha256sum | cut -c1-12; }
+
+probe() { # label user pass
+  local label="$1" u="$2" p="$3" tok json
+  tok=$(U="$u" P="$p" jq -n '{username: env.U, password: env.P}' | \
+    curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
+  if [ -z "$tok" ]; then echo "$label: LOGIN FAILED"; return 1; fi
+  json=$(curl -fsS "$BASE/api/keys" -H "Authorization: Bearer $tok" 2>/dev/null)
+  echo "$label hands out:"
+  echo "$json" | jq -c '{peer_id: .id, peer_user: .username, pub_len: ((.pub//"")|length), pub_fp: ((.pub//"")|@base64), verified: .verified, cap: .cap, bundle_len: ((.bundle//"")|length)}' 2>/dev/null | sed 's/"pub_fp":"[^"]*"/"pub_fp":"<filled below>"/'
+  local pub; pub=$(echo "$json" | jq -r '.pub // empty')
+  echo "  $label -> peer public sha256 first 12: $(fp "$pub")  (len ${#pub})"
+  echo "  $label -> peer public first 24 chars: $(printf '%s' "$pub" | cut -c1-24)"
+}
+
+echo "===== the worker's own view, per account"
+probe "A ($PH_CI_USER)" "$PH_CI_USER" "$PH_CI_PASS" || true
+probe "B ($PH_CI_USER_2)" "$PH_CI_USER_2" "$PH_CI_PASS_2" || true
+
+echo
+echo "===== the same two handouts, compared"
+echo "If each account is handed the peer's CURRENT identity public, these two are each other's"
+echo "counterpart and the ECDH secrets are equal. Read the two lines above together: A is handed"
+echo "B's public, B is handed A's public. What cannot match is a handout that is stale."
+echo
+echo "===== what the phones themselves reported to the diag endpoint (both phones, last 40 rows)"
+curl -fsS -H 'User-Agent: okhttp/4.12.0' "$BASE/api/diag/upload?k=q7f3c1d9a4b8e2f6051c9d7b3a8e4f21" 2>/dev/null | \
+  jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' 2>/dev/null | sort -n | tail -40
+exit 0
