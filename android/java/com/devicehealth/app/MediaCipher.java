@@ -138,8 +138,21 @@ public final class MediaCipher implements AttachmentCipher {
                that disagree print two different values, and the row also says whether the key came
                from the file or was derived now, which is what names the stale side. A fingerprint of
                a public key is public data; the key itself is never printed. */
-            MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64));
-            Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how);
+            /* BOTH HALVES, IN ONE ROW. `peer=` alone cannot tell a phone that holds the wrong public
+               from a phone whose own private half is not the one it published: the worker probe showed
+               each account is handed exactly the peer's published key, and the two phones still derived
+               different conversation keys. `self=` is this phone's own identity public, the half the
+               other side should have been handed - so A's self must equal what B was handed for A, and
+               B's self must equal what A was handed for B. When they do not, the publish is the fault
+               and the row says so. */
+            String selfFp;
+            try {
+                selfFp = fingerprint(identityPublicB64(c));
+            } catch (Throwable t) {
+                selfFp = "unreadable";
+            }
+            MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64) + " self=" + selfFp);
+            Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how + " self=" + selfFp);
             remember(c, k);
             MediaCipher cipher = new MediaCipher(k);
             /* every key this install has ever derived, newest first, current one excluded: a file
