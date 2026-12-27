@@ -141,7 +141,11 @@ awk -F' \\| ' '
     if (t ~ /^[0-9[:punct:][:space:]]+$/) next;
     if (x2 < 900) next;
     printf "%d %d %s\n", int((x1+x2)/2), cy, t;
-  }' "$W/before-texts.txt" | tail -1 > $W/target.txt
+  }' "$W/before-texts.txt" > $W/candidates.txt
+# THE TOP-MOST BUBBLE, NOT THE BOTTOM-MOST. New messages append at the bottom, so the bottom row moves
+# under the finger while the walk runs; the first candidate in the visible band does not.
+head -1 $W/candidates.txt > $W/target.txt
+echo "candidate bubbles: $(wc -l < $W/candidates.txt)"; head -5 $W/candidates.txt
 cat $W/target.txt
 TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
 XY=$(cut -d' ' -f1,2 $W/target.txt)
