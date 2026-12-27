@@ -81,6 +81,22 @@ if has chat "Opening the chat"; then sleep 10; step chat 8; fi
 # the prompt can come up here instead of at sign-in: answer it from the dump and go on
 if mint_answer chat; then sleep 6; step chat 8; fi
 
+echo "##### 0b. a message request hides the menu by design - accept it first"
+# ConversationFragment.kt:4724-4729 gates the reaction menu on !hasMessageRequestState, so a long press
+# in a chat that is still a request goes to multiselect no matter what else is true. The first run of
+# this proof landed exactly there: "1 selected" with the "Review requests carefully" banner on screen.
+# So the request is accepted first, from the dump's own button, and the press happens after it.
+dump req 3
+if has req "Review requests carefully" || has req "Continue your chat"; then
+  xy=$(python3 $W/where.py "$W/req.xml" press "Continue")
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx req "Continue"); fi
+  echo "message request on screen; tapping Continue at ${xy:-none}"
+  adb shell input tap $xy; sleep 4; dump req-after 3
+  if has req-after "Review requests carefully"; then echo "FAIL the message request banner is still there after Continue"; else echo "PASS the message request was accepted"; fi
+else
+  echo "no message request banner; nothing to accept"
+fi
+
 echo "##### 1. the bubble the press will land on"
 dump before
 # THE BOTTOM-MOST MESSAGE BUBBLE, from the dump's own text list: a TextView in the message band whose
