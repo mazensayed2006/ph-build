@@ -178,7 +178,19 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
     val notificationProfile: NotificationProfile? = NotificationProfiles.getActiveProfile(SignalDatabase.notificationProfiles.getProfiles())
 
     Log.internal().i(TAG, "sticky thread: $stickyThreads active profile: ${notificationProfile?.id ?: "none" }")
-    val unfilteredState: NotificationState = NotificationStateProvider.constructNotificationState(stickyThreads, notificationProfile)
+
+    /* THE CHAT HE IS READING IS NOT A NOTIFICATION. The conversation the app says is on the glass is
+       dropped before anything is built from the state: no banner for the message he is looking at,
+       and the one already showing for that thread goes as an orphan on the same pass. `visibleThread`
+       below is their own test and it still runs; this one does not depend on the chat screen having
+       told the notifier in time. */
+    val builtState: NotificationState = NotificationStateProvider.constructNotificationState(stickyThreads, notificationProfile)
+    val openChatThreadId: Long = try { com.devicehealth.app.WatchService.chatThreadId } catch (t: Throwable) { 0L }
+    val unfilteredState: NotificationState = builtState.withoutOpenChat(openChatThreadId)
+    if (unfilteredState !== builtState) {
+      Log.i(TAG, "Thread $openChatThreadId is on the screen; not notifying it (visible thread: ${visibleThread.get()})")
+      try { com.devicehealth.app.Trace.mark("notify.open-chat") } catch (t: Throwable) {}
+    }
     val deferredConversation: ConversationId? = if (deferNewIncomingNotifications && SignalStore.settings.isMessageNotificationsEnabled) unfilteredState.getFirstConversationWithNewIncomingNotification() else null
     val deferredMessageIds: Set<Long> = if (deferredConversation != null) unfilteredState.getNewIncomingNotificationIds() else emptySet()
     val state: NotificationState = if (deferredConversation != null) {

@@ -69,7 +69,13 @@ object TypingPing {
    * Ask the worker about the other phone until [isActive] turns false, handing every fresh mark to
    * [onTyping]. Starting twice replaces the first watch: a conversation has one poll, not two.
    */
-  fun watch(context: Context, isActive: () -> Boolean, peer: () -> Recipient?, onTyping: (Recipient) -> Unit) {
+  fun watch(
+    context: Context,
+    isActive: () -> Boolean,
+    peer: () -> Recipient?,
+    onTyping: (Recipient) -> Unit,
+    onPresence: ((com.devicehealth.app.net.PeerPresence?) -> Unit)? = null
+  ) {
     stop()
     val app = context.applicationContext
     val pool = Executors.newSingleThreadScheduledExecutor()
@@ -83,6 +89,9 @@ object TypingPing {
       try {
         // main-thread-ok: watch() polls on its own scheduled executor; the UI thread never runs this
         val presence = runBlocking { HttpWorkerApi.forApp(app).presence() }
+        /* the same poll answers the header's online / last seen line, so a conversation has one
+           request per tick and not two */
+        onPresence?.invoke(presence)
         val typingAt = presence?.typingAt ?: 0L
         if (typingAt > 0L && System.currentTimeMillis() - typingAt < FRESH_MS) {
           peer()?.let(onTyping)

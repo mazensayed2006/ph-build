@@ -125,9 +125,15 @@ object BridgeAccountSeeder {
 
   fun seed(account: IdentityAccount, password: String?, target: AccountSeedTarget): SeedResult {
     if (target.isRegistered()) {
+      /* OURS: an account created without a number has no e164 to compare, and the two sides spell
+         "no number" differently - the identity endpoint answers "", the store holds nothing at all
+         (the seeder refuses to write a blank one). `null == ""` is false, so a phone whose account
+         was seeded correctly answered IdentityMismatch on every launch: nothing written, nothing
+         cleared, and the account stuck against itself. Both sides are normalised first. */
+      val sameE164 = (target.e164() ?: "").trim() == account.e164.trim()
       val same = target.aci() == account.aci &&
         target.pni() == account.pni &&
-        target.e164() == account.e164
+        sameE164
 
       if (same) {
         Log.i(TAG, "The store already holds the linked account")

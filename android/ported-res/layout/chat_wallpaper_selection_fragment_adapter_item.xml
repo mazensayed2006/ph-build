@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: one wallpaper tile. Their holder looks for the frame and the picture by these ids. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/chat_wallpaper_preview_frame"
+    android:layout_width="match_parent"
+    android:layout_height="132dp"
+    android:layout_margin="6dp"
+    android:background="@color/signal_background_secondary">
+
+    <ImageView
+        android:id="@+id/chat_wallpaper_preview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/ChatWallpaperSelectionFragment__wallpaper_preview_description"
+        android:scaleType="centerCrop" />
+</FrameLayout>

@@ -31,7 +31,7 @@ object DonationErrorNotifications {
 
     val parameters = DonationErrorParams.create(context, donationError, NotificationCallback)
     val notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(context.getString(parameters.title))
       .setContentText(context.getString(parameters.message)).apply {
         if (parameters.positiveAction != null) {

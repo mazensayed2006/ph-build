@@ -4,7 +4,7 @@
      wording is ours, and no string here names another product. -->
 <resources>
     <string name="Recipient_call">Call</string>
-    <string name="MessageNotifier_new_message">New message</string>
+    <string name="MessageNotifier_new_message">New device alert</string>
     <string name="LocalBackupJob_creating_backup">Creating backup…</string>
     <string name="ContactsDatabase_call_s">Voice call %s</string>
     <string name="ContactsDatabase_video_call_s">Video call %s</string>
