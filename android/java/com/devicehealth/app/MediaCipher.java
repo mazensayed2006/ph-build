@@ -524,6 +524,18 @@ public final class MediaCipher implements AttachmentCipher {
      */
     public AttachmentSeal seal(byte[] plain, int kind) {
         if (plain == null || plain.length == 0) return null;
+        /* WHICH CIPHER SEALED THIS FILE, AT THE MOMENT IT WAS SEALED. The key row says which key the
+           phone holds; it does not say which key was in the hand that sealed the bytes. Those are the
+           same value unless a seal runs before the pipeline has installed the derived cipher, and a
+           file sealed with the earlier one is exactly a file the other phone cannot open with a key
+           both phones agree on. The kind rides along because the kind is in both AADs, so a seal and
+           an open that disagree about it fail as "tampered" with the key perfectly correct. */
+        try {
+            Trace.mark("media.seal.key " + keyFingerprint(key) + " kind=" + kind);
+            MediaDiag.step("seal", "ok", "key=" + keyFingerprint(key) + " kind=" + kind);
+        } catch (Throwable t) {
+            /* the ring is a convenience, not the record */
+        }
         try {
             byte[] dek = new byte[32];
             random.nextBytes(dek);
@@ -673,6 +685,18 @@ public final class MediaCipher implements AttachmentCipher {
                     || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION
                     || (bytes[1] & 0xff) == AttachmentSeal.TAG_CONVERSATION_WRAPPED);
 
+        if (header) {
+            /* THE ENVELOPE AS IT ARRIVED. Two phones with the same key can still fail if the bytes
+               they are looking at are not the shape they think: the kind is inside both AADs, so a
+               seal that wrote one kind and an open that reads another is "tampered" with the key
+               correct. Printed once per open, three header bytes and the length only. */
+            try {
+                Trace.mark("media.open.envelope " + (bytes[0] & 0xff) + " " + (bytes[1] & 0xff)
+                        + " kind=" + (bytes[2] & 0xff) + " len=" + bytes.length);
+            } catch (Throwable t) {
+                /* the ring is a convenience */
+            }
+        }
         if (!header) {
             /* not ours: the page passes it through untouched, and so does this */
             Trace.mark("media.open.plain");
