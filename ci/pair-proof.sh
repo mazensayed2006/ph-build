@@ -69,6 +69,11 @@ account(){ # serial prefix
   hit=$(python3 $W/where.py $W/$pre-hdr.xml header 2>/dev/null)
   if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; fi
   dump $s $pre 3; shot $s $pre
+  # the header opens the conversation sheet (Mute, Search, Account, Disappearing messages ...);
+  # the account screen - and the hand-over row - is behind "Account" in it.
+  if ! has $pre "Link a new phone" && has $pre "Account"; then
+    tapf $s "Account" $pre || true; sleep 4; dump $s $pre 3; shot $s $pre
+  fi
   if ! has $pre "Link a new phone"; then
     hit=$(fx $pre-hdr "Contact Photo Image")
     if [ -n "$hit" ] && [ "$hit" != "0 0" ]; then adb -s $s shell input tap $hit; sleep 4; dump $s $pre 3; shot $s $pre; fi
@@ -102,7 +107,10 @@ if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on A, so no pr
   adb -s $A shell input tap $CT; sleep 1
   adb -s $A shell input text "$(printf '%s' "$MSG" | sed 's/ /%s/g')"; sleep 2
   adb -s $A shell input keyevent 66; sleep 8
-  dump $B b-pre 4
+  for w in 1 2 3; do
+    dump $B b-pre 6
+    has b-pre "$MSG" && break
+  done
   if has b-pre "$MSG"; then echo "PASS B holds the pre-switch body: [$MSG]"; else echo "NOTE B does not show the pre-switch body yet: [$MSG]"; fi
 fi
 
