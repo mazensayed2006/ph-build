@@ -146,6 +146,13 @@ cat $W/target.txt
 TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
 XY=$(cut -d' ' -f1,2 $W/target.txt)
 if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message bubble found to press"; exit 0; fi
+# THE LIST MOVES. With the receive fix in, messages arrive while this walk runs, and the bubble the
+# dump named a second ago can be a row higher or lower by the time the finger lands - one run pressed
+# empty space that way and the ring had no menu line at all. So the coordinates are taken again from a
+# fresh dump, by the same text, immediately before the press.
+dump press-now 1
+FRESH=$(python3 $W/where.py "$W/press-now.xml" "$TXT" 2>/dev/null)
+if [ -n "$FRESH" ] && [ "$FRESH" != "0 0" ]; then XY=$FRESH; fi
 echo "target bubble: [$TXT] at $XY"
 
 echo "##### 2. long press, and what opens"
