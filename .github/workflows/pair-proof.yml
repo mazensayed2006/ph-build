@@ -62,9 +62,11 @@ jobs:
         run: |
           set -euo pipefail
           SDK=$HOME/android-sdk
-          if [ ! -f "$HOME/.android/avd/ph2.avd/config.ini" ]; then
-            echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph2 -k "system-images;android-34;google_apis;x86_64" -d pixel_6
-          fi
+          for n in ph1 ph2; do
+            if [ ! -f "$HOME/.android/avd/$n.avd/config.ini" ]; then
+              echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n $n -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+            fi
+          done
           nohup "$SDK/emulator/emulator" -avd ph1 -port 5554 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu1.log 2>&1 &
           sleep 20
           nohup "$SDK/emulator/emulator" -avd ph2 -port 5556 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > /tmp/emu2.log 2>&1 &
