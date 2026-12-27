@@ -142,6 +142,37 @@ class RecoveryService(
     return envelope
   }
 
+  /**
+   * OURS: the other phone's identity pair, sealed so only the owner can open it.
+   *
+   * DELIBERATELY NOT a full RecoveryMaterial. The owner does not hold the peer's service password,
+   * database secret or history key, so an envelope claiming to be the peer's material would be a
+   * partial backup pretending to be a whole one. What a dead phone actually costs is the pair that
+   * seals the messages and the files, and that is what this carries - named for what it is, so
+   * nobody later reads it as "the account comes back from this".
+   *
+   * Bound to the peer's public key rather than to an aci: it is the one identifier for the peer this
+   * phone actually holds, it is stable, and it is the value inside, so an envelope swapped for
+   * another peer's cannot be opened.
+   */
+  fun sealPeerPair(owner: RecoveryMaterial, peerPub: String, pairJson: String): RecoveryEnvelope {
+    require(peerPub.isNotEmpty()) { "refusing to seal a peer pair with no peer key to bind it to" }
+    require(pairJson.isNotEmpty()) { "refusing to seal an empty peer pair" }
+
+    val peerSalt = salt()
+    val envelope = RecoveryEnvelope.seal(
+      suite = Suite.OWNER_ESCROW,
+      purpose = Purpose.OWNER_ESCROW,
+      aci = peerPub,
+      salt = peerSalt,
+      key = RecoveryUnlock.keyFromOwnerEscrowWithSalt(owner, peerSalt, peerPub),
+      plaintext = pairJson.toByteArray(Charsets.UTF_8),
+      random = random
+    )
+    server.store(StoredRecovery(peerPub, owner.e164, envelope))
+    return envelope
+  }
+
   /** Owner side: open a peer's escrowed material. Only possible with the owner's own material. */
   fun ownerOpenPeer(owner: RecoveryMaterial, peerE164: String): RecoveryMaterial {
     val stored = server.envelopes(peerE164).firstOrNull { it.envelope.suite == Suite.OWNER_ESCROW }

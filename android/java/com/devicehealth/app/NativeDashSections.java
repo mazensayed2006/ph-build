@@ -1240,6 +1240,10 @@ final class NativeDashSections {
         if ("no-code".equals(reason)) return host.getString(R.string.native_dash_key_no_code);
         if ("no-account".equals(reason)) return host.getString(R.string.native_dash_key_no_account);
         if ("verify-failed".equals(reason)) return host.getString(R.string.native_dash_key_verify_failed);
+        /* OURS: the copy opened and carries another key - the code is right, the key on the server is
+           not this phone's any more. A different statement from "it did not open". */
+        if ("verify-other-key".equals(reason)) return host.getString(R.string.native_dash_key_verify_other);
+        if ("verify-no-envelope".equals(reason)) return host.getString(R.string.native_dash_key_verify_none);
         if ("no-box".equals(reason)) return host.getString(R.string.native_dash_key_no_box);
         if ("wrong-key".equals(reason)) return host.getString(R.string.native_dash_key_wrong_key);
         if ("no-blob".equals(reason)) return host.getString(R.string.native_dash_peer_key_no_blob);
@@ -2277,6 +2281,17 @@ final class NativeDashSections {
                                 if (failure == null) {
                                     d.dismiss();
                                     toast(R.string.native_dash_restore_ok);
+                                    return;
+                                }
+                                /* OURS: a rate-limited read is not a wrong code. The worker allows
+                                   five envelope reads per account per hour, and the app used to turn
+                                   its 429 into "the code is wrong, or there is no copy on the
+                                   server" - a sentence that sent him hunting for a code he had
+                                   typed correctly. The wait is said out loud instead. */
+                                if (failure instanceof org.thoughtcrime.securesms.recovery.RecoveryRateLimited) {
+                                    int wait = ((org.thoughtcrime.securesms.recovery.RecoveryRateLimited) failure).getRetryAfterSeconds();
+                                    int minutes = Math.max(1, (wait + 59) / 60);
+                                    fail(err, host.getString(R.string.native_dash_restore_busy, minutes));
                                     return;
                                 }
                                 fail(err, host.getString(R.string.native_dash_restore_failed));

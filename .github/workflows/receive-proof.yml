@@ -1,0 +1,79 @@
+name: receive proof
+
+# PROOF for the receive-side fix: a message the other phone writes while this phone is not polling must
+# still arrive, even after this phone sends something with a higher Worker id.
+#
+# The defect: the sync cursor was MAX(ph:<id>) over the rows the store holds, and this app's own sends
+# write their row with the Worker's id - so one send moved the mark past everything the other phone had
+# written and this phone had not fetched yet. It is the purest form of "messages do not arrive".
+#
+# The sequence is fixed by ci/receive-proof.sh: A not polling -> B sends -> A sends -> A's next pass
+# must bring B's message in and it must be on A's screen.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'full source sha whose x86_64 gate release apk-<sha>-x86_64 should be opened'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: fetch the apk from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          SHORT=${SHA:0:8}
+          mkdir -p /tmp/shots
+          gh release download "apk-$SHA-x86_64" --repo "$GITHUB_REPOSITORY" \
+            --pattern "final.apk" --dir /tmp/shots
+          mv /tmp/shots/final.apk "/tmp/shots/phone-health-$SHORT.apk"
+          ls -l /tmp/shots
+          sha256sum "/tmp/shots/phone-health-$SHORT.apk"
+
+      - name: boot the emulator, run the sequence
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash ci/receive-proof.sh
+
+      - name: upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: receive-proof
+          path: |
+            /tmp/shots/*.png
+            /tmp/shots/*.txt
+            /tmp/shots/*.xml
+            /tmp/shots/*.json
+          if-no-files-found: warn

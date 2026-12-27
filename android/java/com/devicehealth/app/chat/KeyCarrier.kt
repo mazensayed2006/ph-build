@@ -97,30 +97,90 @@ object KeyCarrier {
       return "no-identity"
     }
 
-    /* seal and upload: the same envelope the restore reads, now carrying the app's key too */
+    /* seal and upload: the same envelope the restore reads, now carrying the app's key too. The
+       material is the one read above, passed in, so the copy that is sealed and the key it is
+       compared with below cannot be two different reads of a value that is allowed to change. */
     try {
-      RecoveryInstaller.enrollPaper(app, code)
+      RecoveryInstaller.enrollPaper(app, code, material)
     } catch (t: Throwable) {
       return failed(app, "enroll", t)
     }
 
     /* and prove it before anything else trusts it: read it back, open it with the code, compare the
-       key inside with the one on this phone. An upload nobody checked is not a backup. */
-    val verified = try {
-      RecoveryInstaller.verifyPaper(app, code, material.appIdentityPub)
+       key inside with the one on this phone. An upload nobody checked is not a backup.
+       The answer is a reason, not a boolean: "it would not open" is about the code, "it opened with
+       another key" is about the key, and the two need different sentences and different next steps. */
+    val reason = try {
+      RecoveryInstaller.verifyPaperReason(app, code, material.appIdentityPub)
     } catch (t: Throwable) {
       return failed(app, "verify", t)
     }
-    if (!verified) {
-      Trace.mark("carrier.verify-failed")
-      report(app, "verify-mismatch", "readback")
-      return "verify-failed"
+    if (reason != "ok") {
+      Trace.mark("carrier.verify " + reason)
+      report(app, "verify-" + reason.substringBefore(':'), reason)
+      return when {
+        reason.startsWith("no-envelope") -> "verify-no-envelope"
+        reason.startsWith("pub-mismatch") || reason.startsWith("pub-empty") -> "verify-other-key"
+        else -> "verify-failed"
+      }
     }
 
     prefs(app).edit().putBoolean(CARRIED_BY_CODE, true).apply()
+    /* OURS: and the other phone's pair, under purpose 2, so a dead phone does not end the
+       conversation. Written here - at the settle - because pairing is rare and a screen is easy to
+       miss. It is the identity pair only, deliberately not the peer's whole account material:
+       nothing here holds the peer's password or database secret. */
+    escrowPeerPair(app, material)
     Trace.mark("carrier.uploaded")
     report(app, "uploaded", "")
     return "ok"
+  }
+
+  /**
+   * OURS: leaves the other phone's pair on the worker so the owner can get it back after that phone
+   * dies. Nothing is written when an envelope is already there and carries the peer's current key.
+   *
+   * The pair comes from the sealed box the other phone left for this one (`RecoveryApi.idBox`), opened
+   * with this phone's private key - the same box the "use its key" row takes its pair from. A box that
+   * does not open is not an error here: it means the two phones are not on the same key yet, and the
+   * settle still succeeded at what it was asked to do.
+   */
+  private fun escrowPeerPair(context: Context, owner: org.thoughtcrime.securesms.recovery.RecoveryMaterial) {
+    try {
+      val box = RecoveryApi.idBox(context)
+      if (box.isEmpty()) {
+        Trace.mark("carrier.peer-pair.no-box")
+        return
+      }
+      val priv = RecoveryStore.identityPrivateJwk(context).orEmpty()
+      if (priv.isEmpty()) {
+        Trace.mark("carrier.peer-pair.no-identity")
+        return
+      }
+      val opened = IdentityKey.openSealedBox(box, priv)
+      if (opened.isEmpty()) {
+        Trace.mark("carrier.peer-pair.wrong-key")
+        return
+      }
+      val pair = try {
+        org.json.JSONObject(opened)
+      } catch (t: Throwable) {
+        Trace.mark("carrier.peer-pair.unreadable")
+        return
+      }
+      val peerPub = pair.optString("pub", "")
+      val privJwk = pair.optJSONObject("priv")
+      if (peerPub.isEmpty() || privJwk == null) {
+        Trace.mark("carrier.peer-pair.incomplete")
+        return
+      }
+      val pairJson = org.json.JSONObject().put("priv", privJwk).put("pub", peerPub).toString()
+      val answer = org.thoughtcrime.securesms.recovery.RecoveryInstaller.writePeerPair(context, owner, peerPub, pairJson)
+      Trace.mark("carrier.peer-pair." + answer.substringBefore(':'))
+      if (answer != "present") report(context, "peer-pair-" + answer.substringBefore(':'), answer)
+    } catch (t: Throwable) {
+      Trace.mark("carrier.peer-pair.failed " + t.javaClass.simpleName)
+    }
   }
 
   /**

@@ -303,7 +303,7 @@ public class NativeOwnerDashActivity extends Activity {
                         own == null ? "none" : String.valueOf(own.length));
                 /* the key the account answered with, from /api/me, so a fetch failure can be read
                    against the exact string that was asked for */
-                com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint-key",
+                com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "own-picture-key",
                         key.length() == 0 ? "none" : key);
                 if (local != null) {
                     runOnUiThread(new Runnable() {
@@ -312,7 +312,7 @@ public class NativeOwnerDashActivity extends Activity {
                     return;
                 }
                 if (key.length() == 0) {
-                    com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint", "no-key-on-account");
+                    com.devicehealth.app.chat.AvatarDiag.mark(NativeOwnerDashActivity.this, "paint", "no-picture-on-account");
                     runOnUiThread(new Runnable() {
                         public void run() {
                             avImage.setVisibility(View.GONE);

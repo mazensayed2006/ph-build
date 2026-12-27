@@ -146,7 +146,14 @@ class RecoveryHttpServer(
       ?.bufferedReader()?.use { it.readText() }.orEmpty()
 
     when {
-      status == 429 -> throw RecoveryRateLimited(connection.getHeaderField("Retry-After")?.toIntOrNull() ?: 3600)
+      /* OURS: the worker answers 429 with {error:"too many reads", retryAfterSeconds:N} and no
+         Retry-After header, so the header alone always read as one hour. The body's own number is
+         what the screen counts down from. */
+      status == 429 -> throw RecoveryRateLimited(
+        connection.getHeaderField("Retry-After")?.toIntOrNull()
+          ?: Regex("\"retryAfterSeconds\"\\s*:\\s*(\\d+)").find(text)?.groupValues?.get(1)?.toIntOrNull()
+          ?: 3600
+      )
       status == 413 -> throw RecoveryTooLarge("recovery payload", body?.length ?: 0, MAX_ENVELOPE)
       status !in 200..299 -> throw RecoveryHttpException(status, text)
     }

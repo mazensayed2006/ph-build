@@ -361,6 +361,7 @@
   <string name="native_dash_restore_empty">Enter the code first</string>
   <string name="native_dash_restore_ok">Keys restored. Close the app and open it again.</string>
   <string name="native_dash_restore_failed">The code is wrong, or there is no copy on the server.</string>
+  <string name="native_dash_restore_busy">The server is only letting this account check its copy a few times an hour. Nothing is wrong with the code - try again in %1$d minutes.</string>
 
   <!-- OURS: the link-state row on the account screen. Plain sentences only: the state a file's
        send depends on, one line of why, and when it was read. No codes, no stack traces. -->
@@ -403,7 +404,9 @@
   <string name="native_dash_key_no_identity">This phone has no key of its own yet, so there is nothing to upload or to compare</string>
   <string name="native_dash_key_no_code">The 24-word code is not on this phone yet</string>
   <string name="native_dash_key_no_account">The account is not set up on this phone yet</string>
-  <string name="native_dash_key_verify_failed">The key was uploaded but did not read back with this code. Nothing was changed</string>
+  <string name="native_dash_key_verify_failed">The copy on the server is there and did not open with this code. Nothing was changed.</string>
+  <string name="native_dash_key_verify_other">The copy on the server opens, but it carries a different key from the one this phone has now. Your code is right; the key on the server is not this phone\'s any more.</string>
+  <string name="native_dash_key_verify_none">There is no copy on the server for this account yet.</string>
   <string name="native_dash_key_no_box">The other phone has not left its key yet. Open the app on that phone once, then try again</string>
   <string name="native_dash_key_wrong_key">The key left for this phone does not open with this phone\'s key</string>
   <!-- the other half of «The other phone key»: the key has to be left on the worker before any

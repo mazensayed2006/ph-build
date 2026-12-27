@@ -104,12 +104,14 @@ public final class MediaCipher implements AttachmentCipher {
             String priv = RecoveryStore.identityPrivateJwk(c);
             if (priv == null || priv.length() == 0) {
                 Trace.mark("media.key.none");
-            MediaDiag.step("key", "failed", "no-identity");
+                MediaDiag.step("key", "failed", "no-identity");
+                com.devicehealth.app.chat.KeyDiag.missing(c, com.devicehealth.app.RecoveryStore.hasIdentity(c) ? "identity-unavailable" : "no-identity");
                 return null;
             }
             if (peerPublicRawB64 == null || peerPublicRawB64.length() == 0) {
                 Trace.mark("media.key.no-peer");
-            MediaDiag.step("key", "failed", "no-peer");
+                MediaDiag.step("key", "failed", "no-peer");
+                com.devicehealth.app.chat.KeyDiag.missing(c, "no-peer-key");
                 return null;
             }
             /* THE CONVERSATION KEY IS DERIVED ONCE AND THEN KEPT.

@@ -149,7 +149,7 @@ final class NativePicture {
            says why, and unifying the keys makes it work. */
         final AvatarSeal.Sealed sealed = AvatarSeal.sealForPeer(host, jpeg);
         if (sealed == null) {
-            diag(host, "seal", "no-key-on-account:" + com.devicehealth.app.attach.MediaPipeline.lastKeyFailure());
+            diag(host, "seal", "no-picture-on-account:" + com.devicehealth.app.attach.MediaPipeline.lastKeyFailure());
             toast(host, R.string.native_profile_picture_no_key);
             return;
         }

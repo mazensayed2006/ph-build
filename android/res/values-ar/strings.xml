@@ -355,6 +355,7 @@
   <string name="native_dash_restore_empty">اكتب الكود الأول</string>
   <string name="native_dash_restore_ok">اترجعت المفاتيح. اقفل التطبيق وافتحه تاني.</string>
   <string name="native_dash_restore_failed">الكود مش صح، أو مفيش نسخة على السيرفر.</string>
+  <string name="native_dash_restore_busy">السيرفر بيسمح للحساب يتأكد من النسخة كام مرة في الساعة بس. الكود مش غلط - جرب تاني بعد %1$d دقيقة.</string>
 
   <string name="native_dash_link_state_row">حالة الربط</string>
   <string name="native_dash_link_present">المفتاح موجود وكل حاجة شغالة</string>
@@ -394,7 +395,9 @@
   <string name="native_dash_key_no_identity">التليفون ده لسه مفيش معاه مفتاح بتاعه، فمفيش حاجة تترفع ولا تتقارن</string>
   <string name="native_dash_key_no_code">كود الـ٢٤ كلمة لسه مش على التليفون ده</string>
   <string name="native_dash_key_no_account">الحساب لسه مش متظبط على التليفون ده</string>
-  <string name="native_dash_key_verify_failed">المفتاح اترفع بس ماتقراش تاني بالكود ده. مفيش حاجة اتغيرت</string>
+  <string name="native_dash_key_verify_failed">النسخة على السيرفر موجودة وما اتفتحتش بالكود ده. مفيش حاجة اتغيرت.</string>
+  <string name="native_dash_key_verify_other">النسخة على السيرفر بتتفتح، بس فيها مفتاح تاني غير اللي على الفون ده دلوقتي. الكود صح؛ المفتاح اللي على السيرفر مش بتاع الفون ده خلاص.</string>
+  <string name="native_dash_key_verify_none">لسه مفيش نسخة على السيرفر للحساب ده.</string>
   <string name="native_dash_key_no_box">التليفون التاني لسه ماسابش مفتاحه. افتح التطبيق على التليفون ده مرة، وبعدها جرّب تاني</string>
   <string name="native_dash_key_wrong_key">المفتاح المتروك للتليفون ده مابيفتحش بمفتاح التليفون ده</string>
   <!-- النص التاني لـ«مفتاح التليفون التاني»: المفتاح لازم يترفع الأول، والصف ده مكان الرفع -->

@@ -83,7 +83,9 @@ class MessageSync(
    * swallowed it would look like "nothing new" for as long as the network stayed down.
    */
   suspend fun sync(threadId: Long, changesSince: Long = 0L): SyncReport = gate.withLock {
-    val cursorBefore = store.lastWorkerId()
+    /* OURS: the cursor is what was FETCHED, not what the store holds - our own sends write their row
+       with the Worker's id and would otherwise move the mark past messages nobody has read yet. */
+    val cursorBefore = store.lastFetchedId()
     var cursor = cursorBefore
     var inserted = 0
     var duplicates = 0
@@ -122,6 +124,10 @@ class MessageSync(
            hole would leave the message out of the conversation for good, because every later pass
            starts above it. So the pass stops here and the next one asks for this row again. */
         if (result is WriteResult.Failed) { blocked = true; break }
+
+        /* fetched and dealt with: the mark may pass it. A failed row above never reaches this line,
+           so a hole stops the mark instead of being skipped over. */
+        store.noteFetched(message.id)
 
         if (message.id > cursor) {
           cursor = message.id

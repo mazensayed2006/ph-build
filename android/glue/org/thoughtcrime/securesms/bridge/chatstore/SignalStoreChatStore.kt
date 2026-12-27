@@ -17,6 +17,7 @@
 package org.thoughtcrime.securesms.bridge.chatstore
 
 import android.content.ContentValues
+import android.content.Context
 import org.signal.core.database.withinTransaction
 import org.signal.core.models.recipients.RecipientId
 import org.signal.core.util.logging.Log
@@ -327,6 +328,28 @@ class SignalStoreChatStore(
 
     return cursor.use { if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else 0L }
   }
+
+  /**
+   * OURS: the fetched-through mark, per account, in its own preferences file.
+   *
+   * Zero when this install has none - the first pass of a new build therefore reads the thread from
+   * the beginning once, which is the repair for whatever the old cursor skipped. Re-reading is
+   * harmless: `write` answers Duplicate for a row that is already there.
+   */
+  override fun lastFetchedId(): Long =
+    syncPrefs().getLong(fetchedKey(), 0L)
+
+  override fun noteFetched(id: Long) {
+    if (id <= 0) return
+    val prefs = syncPrefs()
+    if (prefs.getLong(fetchedKey(), 0L) >= id) return
+    prefs.edit().putLong(fetchedKey(), id).apply()
+  }
+
+  private fun fetchedKey(): String = "fetched_" + selfRecipientId.serialize()
+
+  private fun syncPrefs() =
+    AppDependencies.application.getSharedPreferences("ph_sync", Context.MODE_PRIVATE)
 
   override fun delete(workerId: Long): Boolean {
     val guid = guidFor(workerId)

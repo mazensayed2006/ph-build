@@ -57,8 +57,19 @@ object RecoveryInstaller {
    * screen and the envelope on the server are the same code - two codes would be an account nobody
    * can recover.
    */
-  fun enrollPaper(context: Context, paperCode: String): RecoveryEnvelope {
-    val material = RecoveryStoreBridge(context).read()
+  fun enrollPaper(context: Context, paperCode: String): RecoveryEnvelope = enrollPaper(context, paperCode, null)
+
+  /**
+   * OURS: the same enrolment, over a material the caller already read.
+   *
+   * The read-back that follows compares the key inside the sealed copy with the key this phone holds.
+   * When the two came from two separate reads they could be two different keys: `IdentityKey.publicB64`
+   * makes a fresh pair when the blob will not open (IdentityKey.java:60-105 -> make():243), so a single
+   * failed unwrap between the reads sealed one key and compared another, and the screen said the
+   * upload had failed while the upload was fine. One read, one material, nothing to disagree.
+   */
+  fun enrollPaper(context: Context, paperCode: String, held: RecoveryMaterial?): RecoveryEnvelope {
+    val material = held ?: RecoveryStoreBridge(context).read()
     val server = server(context, material.e164)
     val envelope = RecoveryInstallFlow.enrollPaper(material, server, paperCode, SecureRandom())
     // the words also leave the value that proves them on a phone with no session, for a reset
@@ -171,16 +182,74 @@ object RecoveryInstaller {
    * worker that answered 200 and stored nothing, or a code that is not the one on this phone all look
    * the same from the sending side.
    */
-  fun verifyPaper(context: Context, paperCode: String, expectAppPub: String): Boolean {
-    if (paperCode.isEmpty() || expectAppPub.isEmpty()) return false
+  fun verifyPaper(context: Context, paperCode: String, expectAppPub: String): Boolean =
+    verifyPaperReason(context, paperCode, expectAppPub) == "ok"
+
+  /**
+   * OURS: the same check, answering WHY instead of false.
+   *
+   * The bare false covered four different states and the screen turned all of them into "did not read
+   * back with this code": no envelope at all, an envelope that would not open, an envelope that opened
+   * but carries no app key (a v1 material), and an envelope that opened and carries a different key.
+   * Only the second is about the code. The reason goes to the diag row, so the next attempt says
+   * which one it was instead of being guessed at from a sentence.
+   */
+  fun verifyPaperReason(context: Context, paperCode: String, expectAppPub: String): String {
+    if (paperCode.isEmpty()) return "no-code"
+    if (expectAppPub.isEmpty()) return "no-expected-key"
     return try {
-      val envelope = paperEnvelope(context) ?: return false
+      val envelope = paperEnvelope(context) ?: return "no-envelope"
       val key = RecoveryUnlock.keyFromPaperCode(paperCode, envelope)
       val material = RecoveryMaterial.parse(RecoveryEnvelope.open(envelope, key))
-      material.appIdentityPub.isNotEmpty() && material.appIdentityPub == expectAppPub
+      when {
+        material.appIdentityPub.isEmpty() -> "pub-empty"
+        material.appIdentityPub == expectAppPub -> "ok"
+        else -> "pub-mismatch"
+      }
     } catch (t: Throwable) {
-      false
+      "open-failed:" + t.javaClass.simpleName
     }
+  }
+
+  /**
+   * OURS: the other phone's pair, left on the worker under purpose 2 so a dead phone is not the end
+   * of the conversation.
+   *
+   * Written at the settle, not at pairing and not from a screen: pairing is rare and a screen is easy
+   * to miss, and the point is that the envelope exists before it is needed. Skipped when an envelope
+   * is already there and carries the peer's current key, so a settle that changes nothing writes
+   * nothing.
+   *
+   * What it is NOT: the peer's account material. See RecoveryService.sealPeerPair - it is the identity
+   * pair only, which is what seals messages and files.
+   */
+  fun writePeerPair(context: Context, owner: RecoveryMaterial, peerPub: String, pairJson: String): String {
+    if (peerPub.isEmpty()) return "no-peer-key"
+    if (pairJson.isEmpty()) return "no-pair"
+    return try {
+      val held = peerPairEnvelope(context)
+      if (held != null) {
+        val opened = try {
+          String(RecoveryEnvelope.open(held, RecoveryUnlock.keyFromOwnerEscrow(owner, held)), Charsets.UTF_8)
+        } catch (t: Throwable) {
+          ""
+        }
+        if (opened.contains("\"" + peerPub + "\"")) return "present"
+      }
+      val server = server(context, owner.e164)
+      RecoveryService(server, SecureRandom()).sealPeerPair(owner, peerPub, pairJson)
+      "written"
+    } catch (t: Throwable) {
+      "failed:" + t.javaClass.simpleName
+    }
+  }
+
+  /** The purpose-2 envelope on the worker for this account, or null. */
+  fun peerPairEnvelope(context: Context): RecoveryEnvelope? {
+    val e164 = SignalStore.account.requireE164()
+    return server(context, e164).envelopes(e164)
+      .firstOrNull { it.envelope.suite == Suite.OWNER_ESCROW && it.envelope.purpose == Purpose.OWNER_ESCROW }
+      ?.envelope
   }
 
   /** After a restore: pull the history the old phone left behind. */

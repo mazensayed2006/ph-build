@@ -29,7 +29,12 @@ public final class RecoveryStore {
      * screen that offers to make one anyway can only ever fail - so it is asked before anything is
      * made, and the screen says "not set up yet" instead of blaming the network.
      */
-    static boolean hasIdentity(Context c) {
+    /**
+     * Public because the key paths outside this package ask it before they look for a key: the
+     * question "does this phone have an identity at all" must be answerable without minting one, and
+     * `IdentityKey.publicB64` - the other way to ask - makes a pair when the answer is no.
+     */
+    public static boolean hasIdentity(Context c) {
         String blob = Ek.load(c);
         if (blob.length() == 0) return false;
         if (RecoveryBlob.objectIn(blob, "id").length() == 0) return false;

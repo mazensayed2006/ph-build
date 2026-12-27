@@ -248,6 +248,7 @@ object BodySeal {
        with no key is stored as waiting rather than held up behind a request */
     if (!allowFetch) {
       Trace.mark("body.key.not-held")
+      KeyDiag.missing(context, "not-fetched")
       return null
     }
 
@@ -256,6 +257,7 @@ object BodySeal {
        thread gets "no key yet" and the next pass, off the UI, derives it. */
     if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
       Trace.mark("body.key.main-thread")
+      KeyDiag.missing(context, "main-thread")
       return null
     }
 
@@ -269,10 +271,13 @@ object BodySeal {
          was pushed down the backoff (a minute, five, half an hour, two hours, six) for a reason that
          says nothing about the key. Recorded here so the pass can tell the two apart. */
       fetchFailedAt = System.currentTimeMillis()
+      KeyDiag.missing(context, "call-failed")
       null
     }
     if (peer.isNullOrEmpty()) {
       Trace.mark("body.key.no-peer")
+      /* the other phone has published nothing: nothing to derive from, and no cipher call is made */
+      KeyDiag.missing(context, "no-peer-key")
       return null
     }
     fetchFailedAt = 0L
@@ -281,6 +286,14 @@ object BodySeal {
     if (made != null) {
       cipher = made
       cipherAt = now
+    } else {
+      /* a peer key was there and the derivation still produced nothing: say which half was missing */
+      val reason = when {
+        !com.devicehealth.app.RecoveryStore.hasIdentity(context) -> "no-identity"
+        com.devicehealth.app.RecoveryStore.identityPrivateJwk(context).orEmpty().isEmpty() -> "identity-unavailable"
+        else -> "no-cipher"
+      }
+      KeyDiag.missing(context, reason)
     }
     made
   }

@@ -64,10 +64,31 @@ interface ChatStore {
   fun write(threadId: Long, message: WorkerMessage): WriteResult
 
   /**
-   * The highest Worker id this store holds, or 0 when it holds none. It is the sync's cursor: the
-   * next call asks the Worker for what came after it.
+   * The highest Worker id this store holds, or 0 when it holds none.
+   *
+   * OURS: this is NOT the sync's cursor any more. It counts the app's own sends, because a send
+   * writes its row with the id the Worker gave it - so one send moves this to the top of the thread's
+   * id space. See [lastFetchedId] for why that lost the other phone's messages.
    */
   fun lastWorkerId(): Long
+
+  /**
+   * OURS: the highest Worker id this phone has actually FETCHED, which is the sync's cursor now.
+   *
+   * What went wrong with [lastWorkerId] as the cursor: it is a high-water mark over ids this store
+   * holds, and the store holds rows it never fetched - our own sends. The Worker hands out ids in
+   * insert order, so a message the other phone wrote while this one was not polling sits BELOW the id
+   * our next send gave itself. `fetchSince(cursor)` then asks for `id > cursor` and never asks for it
+   * again: that message is lost for good, every later pass answers `+0`, and sends keep working - the
+   * receive side dies quietly, which is exactly the report (`sync in=0` on every row).
+   *
+   * So the cursor is advanced only by pages that were actually fetched, and never by a row this phone
+   * wrote itself.
+   */
+  fun lastFetchedId(): Long
+
+  /** Records that the row with this Worker id has been fetched and written (or found already there). */
+  fun noteFetched(id: Long)
 
   /** Removes the row written for [workerId]. True when a row was removed. */
   fun delete(workerId: Long): Boolean

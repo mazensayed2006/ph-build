@@ -43,6 +43,11 @@ class MediaUpdateRetryTest {
 
         override fun lastWorkerId(): Long = known.maxOrNull() ?: 0L
 
+        /* the fetched-through mark: this fake holds every row it knows, so the two are the same */
+        override fun lastFetchedId(): Long = known.maxOrNull() ?: 0L
+
+        override fun noteFetched(id: Long) = Unit
+
         override fun delete(workerId: Long): Boolean = false
 
         override fun applyStatus(workerId: Long, deliveredAt: Long?, readAt: Long?): Boolean {
