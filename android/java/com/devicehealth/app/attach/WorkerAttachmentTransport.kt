@@ -39,7 +39,10 @@ class WorkerAttachmentTransport(
         mime: String,
         name: String,
         onProgress: (Long, Long) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        /* this transport pieces the file itself and does not go through /api/up, so there is nothing
+           to resume against; the parameter is here so both transports answer the same interface */
+        resumeKey: String?
     ): String {
         com.devicehealth.app.Trace.mark("media.upload")
         val bytes = seal.bytes

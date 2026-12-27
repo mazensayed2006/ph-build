@@ -72,7 +72,23 @@ class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNot
 
   override lateinit var voiceNoteMediaController: VoiceNoteMediaController
 
-  private val args by lazy { MediaIntentFactory.requireArguments(intent.extras!!) }
+  /**
+   * The one extra this screen reads: [MediaIntentFactory]'s `args` (`MediaPreviewArgs`), written by
+   * `MediaIntentFactory.create`. Null when it is absent or unreadable, and then the screen closes
+   * instead of throwing: an activity that dies at create takes the whole app with it, and a viewer
+   * with nothing to show is not a crash worth having.
+   */
+  private val argsOrNull: MediaIntentFactory.MediaPreviewArgs? by lazy {
+    try {
+      intent.extras?.let { MediaIntentFactory.requireArguments(it) }
+    } catch (t: Throwable) {
+      Log.w(TAG, "no MediaIntentFactory \"args\" extra; the viewer has nothing to open", t)
+      null
+    }
+  }
+
+  private val args: MediaIntentFactory.MediaPreviewArgs
+    get() = requireNotNull(argsOrNull) { "the viewer was opened without its args" }
   private val viewModel: MediaViewerViewModel by viewModels { MediaViewerViewModel.Factory(args, hasSharedElementTransition) }
   private val dismissState = DragToDismissState()
 
@@ -91,7 +107,16 @@ class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNot
      screen instead. This app has a PIN, not a passphrase, and its chat screen does not sit on that
      base class either. So the viewer is a plain activity: same screen, same arguments, no gate. */
   override fun onCreate(savedInstanceState: Bundle?) {
+    com.devicehealth.app.Perf.screen(this, "nav.viewer")
     com.devicehealth.app.Trace.mark("media.viewer")
+
+    /* no arguments, no screen: finish before the view model or the window touches `args` */
+    if (argsOrNull == null) {
+      com.devicehealth.app.Trace.mark("media.viewer.no-args")
+      finish()
+      return
+    }
+
     hasSharedElementTransition = MediaPreviewCache.drawable != null && !args.skipSharedElementTransition
     if (hasSharedElementTransition) {
       val originalCorners = ShapeAppearanceModel.Builder()
@@ -138,7 +163,9 @@ class MediaViewerActivity : androidx.appcompat.app.AppCompatActivity(), VoiceNot
     WindowUtil.setLightNavigationBarFromTheme(this)
 
     findViewById<ComposeView>(R.id.compose_view).setContent {
-      SignalTheme {
+      /* their viewer is a black screen; the theme is pinned dark for the same reason the editor's is
+         - the phone's night mode must not decide the colour of text on black */
+      SignalTheme(isDarkMode = true) {
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         CollectActions(viewModel.actions) { handleAction(it) }

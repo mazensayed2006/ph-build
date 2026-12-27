@@ -70,17 +70,11 @@ class NewLinkedDeviceNotificationJob private constructor(
       return Result.failure()
     }
 
-    if (NotificationChannels.getInstance().areNotificationsEnabled()) {
-      val pendingIntent = PendingIntent.getActivity(context, 0, AppSettingsActivity.linkedDevices(context), cancelCurrent())
-      val builder = NotificationCompat.Builder(context, NotificationChannels.getInstance().NEW_LINKED_DEVICE)
-        .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(context.getString(R.string.NewLinkedDeviceNotification__you_linked_new_device))
-        .setContentText(context.getString(R.string.NewLinkedDeviceNotification__a_new_device_was_linked, DateUtils.getDateTimeString(context, Locale.getDefault(), data.deviceCreatedAt)))
-        .setContentIntent(pendingIntent)
-        .setAutoCancel(true)
+    /* "You linked a new device" / "A new device was linked to your account" is a messenger
+       sentence, and a device-health app has no accounts with devices in them. The fact is kept
+       where this app already keeps it, in the two values below; nothing is posted. */
+    Log.i(TAG, "A device was linked; nothing is posted for it.")
 
-      ServiceUtil.getNotificationManager(context).notify(NotificationIds.NEW_LINKED_DEVICE, builder.build())
-    }
     SignalStore.misc.newLinkedDeviceId = data.deviceId
     SignalStore.misc.newLinkedDeviceCreatedTime = data.deviceCreatedAt
     return Result.success()

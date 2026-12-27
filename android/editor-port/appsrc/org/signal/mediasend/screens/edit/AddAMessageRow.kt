@@ -50,8 +50,10 @@ private val NextButtonSize = 40.dp
  */
 private val InputBarHeight = 44.dp
 
-/* OURS: their emoji picker is not ported, so their smiley is not drawn. */
-private const val SHOW_EMOJI_BUTTON = false
+/* OURS: their emoji *sheet* is not ported, but the button is not a dead control without it: it asks
+   the host to put the caret in the caption field, and the phone's own keyboard (with its emoji key)
+   is the picker he already knows. He asked for the smiley back; this is what it can honestly do. */
+private const val SHOW_EMOJI_BUTTON = true
 
 /**
  * Because we need to be able to support stuff like mentions, styled text, and custom emoji, we need to allow

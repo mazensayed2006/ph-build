@@ -225,7 +225,10 @@ public class ApplicationContext extends Application implements AppForegroundObse
               .addNonBlocking(this::initializeScheduledMessageManager)
               .addNonBlocking(this::initializeFcmCheck)
               .addNonBlocking(this::recordProcessExits)
-              .addNonBlocking(PreKeysSyncJob::enqueueIfNeeded)
+              /* OURS: the prekey job is not enqueued at startup. It is a Signal server call
+                 (`KeysApiV2.getPreKeyCounts`), this build has no Signal server, and it threw on
+                 every launch; `JobManagerFactories` now registers it as a job that does nothing,
+                 so enqueueing it would only write a row that completes without work. */
               .addNonBlocking(this::initializePeriodicTasks)
               .addNonBlocking(this::initializeCircumvention)
               .addNonBlocking(this::initializeCleanup)
