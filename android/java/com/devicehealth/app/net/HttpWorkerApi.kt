@@ -263,6 +263,23 @@ class HttpWorkerApi(
     Unit
   }
 
+  override suspend fun pairPut(id: String, blobB64: String): Unit = io {
+    callJson("POST", "/api/pair/put", json = JSONObject().put("id", id).put("blob", blobB64))
+    Unit
+  }
+
+  override suspend fun pairTake(id: String): String? = io {
+    /* a take that answers nothing is not an error the screen has to shout about: it is the normal
+       answer for a box that was already read, expired, or was never written. The exception is
+       caught here so the poll loop can simply ask again. */
+    try {
+      val o = callJson("POST", "/api/pair/take", json = JSONObject().put("id", id))
+      o.stringOrNull("blob")
+    } catch (t: com.devicehealth.app.net.WorkerException.Http) {
+      null
+    }
+  }
+
   override suspend fun peerPublic(): String? = io {
     val o = callJson("GET", "/api/keys")
     /* OURS: `optString` does not fall back for a JSON null - it stringifies it, so an account whose

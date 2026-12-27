@@ -348,6 +348,52 @@ public final class MediaCipher implements AttachmentCipher {
     }
 
     /** Adds the key this install just derived, unless it is already there. */
+    /**
+     * KEEP THE CONVERSATION KEY THIS PHONE USES NOW, AND PROVE IT IS KEPT.
+     *
+     * The one thing a hand-over must do before it replaces an identity: every message and file on
+     * this phone is sealed under the key the CURRENT pair derives, and the moment the identity
+     * changes the pair changes with it, so that key can never be derived again. The ring is where it
+     * has to be first - and "written" is not the same as "there", so this reads the ring back and
+     * answers with the fingerprint it found, or with null when it did not find it. The hand-over
+     * treats null as "do not switch" and says so on the screen: a switch that loses the history is
+     * the fault of 02:23 with a different cause.
+     *
+     * Returns the key's fingerprint (the same twelve characters every row prints), never the key.
+     */
+    public static String keepForHandover(android.content.Context c, String peerPublicRawB64) {
+        if (c == null || peerPublicRawB64 == null || peerPublicRawB64.length() == 0) {
+            Trace.mark("handover.ring.no-peer");
+            return null;
+        }
+        try {
+            MediaCipher now = forPeer(c, peerPublicRawB64);
+            if (now == null) {
+                Trace.mark("handover.ring.no-cipher");
+                return null;
+            }
+            String fp = now.keyId();
+            remember(c, now.key);
+            /* READ IT BACK. A write that threw, a directory that is full, a file this process may
+               not write - all of them answer "kept" to a caller that does not look. */
+            java.util.List<RingKey> have = ringIn(c.getFilesDir());
+            for (RingKey k : have) {
+                if (fp.equals(keyFingerprint(k.key))) {
+                    Trace.mark("handover.ring.written " + fp);
+                    MediaDiag.step("handover.ring", "ok", "key=" + fp);
+                    return fp;
+                }
+            }
+            Trace.mark("handover.ring.failed " + fp);
+            MediaDiag.step("handover.ring", "failed", "key=" + fp);
+            return null;
+        } catch (Throwable t) {
+            Trace.mark("handover.ring.error " + t.getClass().getSimpleName());
+            MediaDiag.step("handover.ring", "failed", t.getClass().getSimpleName());
+            return null;
+        }
+    }
+
     static void remember(android.content.Context c, byte[] k) {
         rememberIn(c.getFilesDir(), k);
     }

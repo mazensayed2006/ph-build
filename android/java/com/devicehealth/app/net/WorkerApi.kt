@@ -75,6 +75,12 @@ interface WorkerApi {
    */
   suspend fun publishKey(pub: String)
 
+  /** The hand-over's one-way box: leave a sealed blob under an id only the two phones can name. */
+  suspend fun pairPut(id: String, blobB64: String)
+
+  /** Read that blob once. Null when it was already read, expired, or was never there. */
+  suspend fun pairTake(id: String): String?
+
   /**
    * `GET /api/key/escrow` -> the wrapped key this account left for its other phones, or null.
    *

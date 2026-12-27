@@ -343,6 +343,14 @@ final class NativeDashSections {
         /* THE SAME RULE ON THE OWNER'S SIDE: no key rows, one line when something is wrong. */
         addKeyTroubleLine();
 
+        /* ONE ROW FOR MOVING THE KEY, and it is an action rather than a status: his decision was
+           that the 24 words stop being the normal way onto a new phone. The row opens the two
+           halves of the hand-over; nothing here shows a key or a fingerprint. */
+        column.addView(actionRow(R.drawable.symbol_qrcode_24, R.string.pair_row, false,
+                new View.OnClickListener() {
+                    public void onClick(View v) { pairChooser(); }
+                }, R.string.pair_row_info), gap(10));
+
         if (paired) {
             peerUserValue = value();
             peerUserValue.setTextDirection(View.TEXT_DIRECTION_LTR);
@@ -1100,6 +1108,24 @@ final class NativeDashSections {
      * it when the other phone's key is waiting to be accepted, or when this phone has no key to
      * publish. It is the same condition the chat asks about, so the two never disagree.
      */
+    /** Which half of the hand-over this phone is: the new one showing digits, or the old one taking them. */
+    private void pairChooser() {
+        new android.app.AlertDialog.Builder(host)
+            .setTitle(R.string.pair_row)
+            .setItems(new CharSequence[] {
+                host.getString(R.string.pair_new_title),
+                host.getString(R.string.pair_old_title)
+            }, new android.content.DialogInterface.OnClickListener() {
+                public void onClick(android.content.DialogInterface d, int which) {
+                    String mode = which == 0
+                            ? com.devicehealth.app.pair.PairActivity.MODE_NEW
+                            : com.devicehealth.app.pair.PairActivity.MODE_OLD;
+                    host.startActivity(com.devicehealth.app.pair.PairActivity.intent(host, mode));
+                }
+            })
+            .show();
+    }
+
     private void addKeyTroubleLine() {
         final String pending = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
         final boolean waiting = pending != null && pending.length() > 0;

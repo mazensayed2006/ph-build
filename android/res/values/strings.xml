@@ -446,4 +446,19 @@
   <string name="presence_last_seen">last seen %1$s</string>
   <string name="native_dash_key_no_answer">The server did not answer, so this is not known yet. Tap to check again.</string>
   <string name="native_dash_key_unknown_state">This phone could not work out the key state. Tap to try again.</string>
+  <string name="pair_new_title">Link a new phone - this is the NEW phone</string>
+  <string name="pair_old_title">Link a new phone - this is the OLD phone</string>
+  <string name="pair_shared_key_sentence">The two phones will share one key: the new phone becomes the same account, not a second one. Messages already on it stay readable.</string>
+  <string name="pair_new_body">Type these six digits on the other phone. They work for ten minutes, and three wrong tries end it.</string>
+  <string name="pair_old_body">Enter the six digits shown on the new phone.</string>
+  <string name="pair_old_send">Move the key</string>
+  <string name="pair_old_sent">The key is on its way. Keep both phones open for a moment.</string>
+  <string name="pair_done">Done. This phone now has the key, and the messages it already had still open.</string>
+  <string name="pair_wrong_code">That code did not open it. Check the six digits and try again.</string>
+  <string name="pair_attempts_exhausted">Three wrong codes. Start again on the new phone for a fresh code.</string>
+  <string name="pair_expired">Ten minutes passed. Start again on the new phone for a fresh code.</string>
+  <string name="pair_refused">It did not work, and nothing was changed.</string>
+  <string name="pair_no_target">The new phone has not put its half in the box yet. Wait for its screen, then try again.</string>
+  <string name="pair_row">Link a new phone</string>
+  <string name="pair_row_info">Move this phone key to another phone with six digits - no 24 words</string>
 </resources>
