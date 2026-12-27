@@ -129,16 +129,29 @@ public class PinActivity extends Activity {
     private static void openForChat(Activity a) {
         if (!ENABLED || a == null) return;
         if (asking) return;
-        if (!PinStore.has(a)) {
-            if (PinServer.hasSession(a)) {
-                /* the door's own first-time step: a PIN made here ends at the chat, not at the app
-                   closing itself */
-                startSetupForChat(a);
-            } else {
-                NativeLogin.startIfEnabled(a);
-            }
+
+        /* OURS: a lock with no account behind it can never be opened, so it is not shown. A record
+           left on the phone (an account signed out, or one whose session is gone) used to hold the
+           door and refuse every PIN, because there was no session to verify against and the phone's
+           own copy was the only answer. No session is no lock: the way in is the sign-in. */
+        if (!PinServer.hasSession(a)) {
+            NativeLogin.startIfEnabled(a);
             return;
         }
+
+        /* the one question: does this phone ask for a PIN at all? The account answers it when the
+           server has said (a cleared PIN asks for nothing), the phone's own record when it has not */
+        if (!PinStore.asksForPin(a, PinStore.accountHasPin(a))) {
+            openChatDoor(a);
+            return;
+        }
+        if (!PinStore.has(a)) {
+            /* the door's own first-time step: a PIN made here ends at the chat, not at the app
+               closing itself */
+            startSetupForChat(a);
+            return;
+        }
+
         asking = true;
         armed = false;
         try {
@@ -151,6 +164,58 @@ public class PinActivity extends Activity {
             armed = true;
             android.util.Log.e(TAG, "the lock screen did not open", t);
         }
+    }
+
+    /* The chat, opened by the door itself when there is nothing to unlock: the same place done()
+       ends at, minus the lock. If the conversation is already in this task nothing is started and
+       the health screen that made the door closes. */
+    private static void openChatDoor(final Activity a) {
+        if (!NativeDoor.ENABLED) return;
+        if (ConversationHostActivity.isAlive()) {
+            try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
+            return;
+        }
+        /* OURS: the door says it heard him.
+         *
+         * Opening the conversation asks the server for the link and then opens the store, and on a
+         * cold start that is minutes, not seconds (register #10 measured ~98 s, the gate measured
+         * four and a half). A health screen with nothing happening on it is the same picture as a
+         * hang - the gate read it as "the door did not open" and tapped the card again. This sheet
+         * is the only thing that tells slow from broken, and it goes the moment a screen is up. */
+        final AlertDialog opening = openingSheet(a);
+        try {
+            org.thoughtcrime.securesms.bridge.ChatEntry.open(a, new kotlin.jvm.functions.Function1<Boolean, kotlin.Unit>() {
+                public kotlin.Unit invoke(Boolean started) { closeSheet(a, opening); return kotlin.Unit.INSTANCE; }
+            });
+        } catch (Throwable t) {
+            closeSheet(a, opening);
+            android.util.Log.e(TAG, "the chat did not open from the door", t);
+        }
+    }
+
+    /* The sheet while the chat opens. Not cancellable: the work behind it is already running, and a
+       tap that closed it would leave the screen looking exactly like the failure it is not. */
+    private static AlertDialog openingSheet(Activity a) {
+        if (a == null || a.isFinishing()) return null;
+        try {
+            AlertDialog d = new AlertDialog.Builder(a)
+                    .setMessage(R.string.native_door_opening)
+                    .setCancelable(false)
+                    .create();
+            d.show();
+            return d;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void closeSheet(final Activity a, final AlertDialog d) {
+        if (d == null || a == null) return;
+        a.runOnUiThread(new Runnable() {
+            public void run() {
+                try { d.dismiss(); } catch (Throwable t) {}
+            }
+        });
     }
 
     /* The settings screen's own row: the same screen, in its setup mode. The page has set and
@@ -401,7 +466,7 @@ public class PinActivity extends Activity {
         refreshBio();
         /* the fingerprint is offered first: the web waits 220ms after the screen appears, and so
            does this one, so the prompt never lands before the screen is drawn */
-        if (MODE_VERIFY.equals(mode) && BioUnlock.canOpen(this)) {
+        if (MODE_VERIFY.equals(mode) && BioUnlock.canOpen(this) && !PinStore.stale(this)) {
             root.postDelayed(new Runnable() {
                 public void run() {
                     askFinger();
@@ -694,7 +759,7 @@ public class PinActivity extends Activity {
         setBusy(true);
         new Thread(new Runnable() {
             public void run() {
-                final int code = PinServer.verify(PinActivity.this, pin);
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
                 final int local = (code == 200 || code == 403 || code == 401)
                         ? PinStore.NONE : PinStore.check(PinActivity.this, pin);
                 runOnUiThread(new Runnable() {
@@ -718,53 +783,148 @@ public class PinActivity extends Activity {
         }).start();
     }
 
-    /* the web's order: the server first, the phone's own record when the server cannot be reached */
+    /* THE PHONE ANSWERS FIRST, AND THE NETWORK NEVER HOLDS THE DOOR.
+
+       The PIN unlocks the store on this device: the record is here (PBKDF2, 120k), the check is here,
+       and it takes about a second. The server's copy used to be checked first, so with the link out the
+       pad sat disabled while a socket gave up. His words: he does not want to retry, he wants to get
+       into what is already on the phone.
+
+       The decision table, because the answers mean different things and folding them together is how a
+       typo turned into "your PIN was changed elsewhere":
+
+         local match, record current   -> open now, ask the server after (a 403 there = genuinely stale)
+         no local match                -> the server decides: 200 in, 403 wrong PIN (record untouched)
+         no record at all              -> the server decides; with no answer it does NOT open
+         record stale                  -> the server decides; with no answer it opens READ-ONLY
+         server 401                    -> a session that ended, not a disagreement: open on the record
+         server 200 {hasPin:false}     -> the account's lock was reset elsewhere: the record goes with it */
     private void verifyPin(final String pin) {
         setBusy(true);
         new Thread(new Runnable() {
             public void run() {
-                final int code = PinServer.verify(PinActivity.this, pin);
-                /* PBKDF2 at 120000 iterations takes a second or two on a mid-range phone: it is
-                   made here, on this thread, and never on the one drawing the screen */
-                if (code == 200) {
-                    /* the record is rewritten from the PIN he typed, so its account is read first
-                       and written back with it */
-                    String owner = PinStore.owner(PinActivity.this);
-                    PinStore.save(PinActivity.this, pin, owner);
-                    bindToAccount(pin, owner);
+                final boolean stale = PinStore.stale(PinActivity.this);
+                /* ALWAYS COMPARED, stale or not: the comparison is what tells a typo from a change
+                   made elsewhere. The stale flag decides what a MATCH is worth, not whether to look. */
+                final int local = PinStore.check(PinActivity.this, pin);
+                if (local == PinStore.MATCH && !stale) {
+                    runOnUiThread(new Runnable() {
+                        public void run() {
+                            setBusy(false);
+                            reArmFinger();
+                            done(RESULT_OK, 0);
+                        }
+                    });
+                    askServerAfterOpening(pin);
+                    return;
                 }
-                /* no answer from the server: the phone's own record answers instead, and that
-                   derivation is made here too, not on the thread drawing the screen */
-                final int local = (code == 200 || code == 403 || code == 401)
-                        ? PinStore.NONE : PinStore.check(PinActivity.this, pin);
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
+                if (code == 200) {
+                    /* the server accepted the digits: the record is this account's, so it is written
+                       down (and un-staled) here, on this thread */
+                    PinStore.clearStale(PinActivity.this);
+                    PinStore.setReadOnly(PinActivity.this, false);
+                    PinStore.markVerified(PinActivity.this);
+                    if (PinStore.accountKnownNoPin(PinActivity.this)) {
+                        Trace.mark("pin.account-no-pin");
+                        PinStore.clear(PinActivity.this);
+                    } else {
+                        String owner = PinStore.owner(PinActivity.this);
+                        PinStore.save(PinActivity.this, pin, owner);
+                    }
+                }
                 runOnUiThread(new Runnable() {
                     public void run() {
                         setBusy(false);
                         if (code == 200) {
                             reArmFinger();
                             done(RESULT_OK, 0);
+                            /* /api/me is NOT on this path any more: a correct PIN must never wait
+                               for a second round trip. It runs behind the open door. */
+                            bindToAccountLater(pin);
                             return;
                         }
                         if (code == 403) {
-                            wrongPin();
+                            /* 403 IS "THESE DIGITS ARE NOT THIS ACCOUNT'S PIN", which is two shapes:
+                               the record matches them (the PIN really was changed elsewhere) or it
+                               does not (a typo). Only the first marks the record stale. */
+                            if (local == PinStore.MATCH) {
+                                PinStore.markStale(PinActivity.this);
+                                showError(R.string.pin_changed_elsewhere);
+                            } else {
+                                wrongPin();
+                            }
                             return;
                         }
-                        if (code == 401) {
-                            /* the session is gone: there is nothing to verify against */
-                            sessionGone();
-                            return;
-                        }
-                        /* no answer from the server: the answer came back from the phone's copy */
+                        /* NO ANSWER, OR A SESSION THAT ENDED. Neither is a disagreement: a 401 is an
+                           expired session, so the door opens on the phone's record and it is sending
+                           that fails, not the unlock. */
+                        if (code == 401) Trace.mark("pin.verify.session-gone");
                         if (local == PinStore.MATCH) {
                             reArmFinger();
-                            done(RESULT_OK, R.string.pin_offline_ok);
+                            if (stale) {
+                                /* his rule: into what is downloaded, read-only, until the server has
+                                   seen the new PIN */
+                                PinStore.setReadOnly(PinActivity.this, true);
+                                done(RESULT_OK, R.string.pin_readonly_offline);
+                            } else {
+                                done(RESULT_OK, R.string.pin_offline_ok);
+                            }
                             return;
                         }
                         if (local == PinStore.NO_MATCH) {
                             wrongPin();
                             return;
                         }
-                        done(RESULT_OK, R.string.pin_offline_open);
+                        /* NO RECORD AND NO ANSWER: it does not open. Four digits that match nothing
+                           were opening the chat whenever the server could not be reached. */
+                        showError(stale ? R.string.pin_stale_offline : R.string.pin_connect_once);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    /* The account binding, behind the door: one /api/me round trip that a correct PIN must not wait
+       for. It only records which account the local record belongs to. */
+    private void bindToAccountLater(final String pin) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    bindToAccount(pin, PinStore.owner(PinActivity.this));
+                } catch (Throwable t) {}
+            }
+        }).start();
+    }
+
+    /* The server's opinion, asked AFTER the door has opened, and acted on only when it disagrees.
+       Anything else - no answer, a session that ended - changes nothing here. */
+    private void askServerAfterOpening(final String pin) {
+        new Thread(new Runnable() {
+            public void run() {
+                final int code = PinServer.verifyFast(PinActivity.this, pin);
+                if (code == 200) {
+                    PinStore.clearStale(PinActivity.this);
+                    return;
+                }
+                if (code != 403) return;
+                /* the PIN was changed on another device: this record is not the account's any more */
+                PinStore.markStale(PinActivity.this);
+                runOnUiThread(new Runnable() {
+                    public void run() {
+                        try {
+                            Toast.makeText(PinActivity.this, R.string.pin_changed_elsewhere,
+                                    Toast.LENGTH_LONG).show();
+                        } catch (Throwable t) {}
+                        if (isFinishing()) return;
+                        /* ask again over the screen he is on, and this time the server decides */
+                        try {
+                            asking = true;
+                            armed = false;
+                            Intent i = new Intent(PinActivity.this, PinActivity.class);
+                            i.putExtra(EXTRA_MODE, MODE_VERIFY);
+                            startActivity(i);
+                        } catch (Throwable t) {}
                     }
                 });
             }
@@ -806,12 +966,11 @@ public class PinActivity extends Activity {
             public void run() {
                 final Boolean has = PinServer.hasPinOnAccount(PinActivity.this);
                 if (has == null || has.booleanValue()) return;
-                /* the record goes only when it was made for a different account. An account with no
-                   PIN that owns this record is not a reason to throw his lock away and ask for a
-                   new one: the next unlock puts the PIN back on the account (bindToAccount). */
-                final String owner = PinStore.owner(PinActivity.this);
-                final String uid = PinServer.accountId(PinActivity.this);
-                if (owner.length() == 0 || uid.length() == 0 || owner.equals(uid)) return;
+                /* OURS: the account has no PIN, so this phone has no lock either. The record used to
+                   survive when it had been made for this same account, on the argument that the next
+                   unlock would put the PIN back - and that is what made a cleared PIN keep asking
+                   for digits nobody could verify. The account is the truth: the record goes, the
+                   door opens, and nothing puts it back. */
                 runOnUiThread(new Runnable() {
                     public void run() {
                         try { PinStore.clear(PinActivity.this); } catch (Throwable t) {}
@@ -901,7 +1060,14 @@ public class PinActivity extends Activity {
 
             /* the hidden door: this lock was opened by the five taps, and what it opens is the native
                conversation. The page's own door is untouched - it asks with gate(), not here. */
-            if (doorForChat && NativeDoor.ENABLED) {
+            if (doorForChat && NativeDoor.ENABLED && ConversationHostActivity.isAlive()) {
+                /* THE CHAT IS ALREADY IN THIS TASK: nothing is opened. Starting a second conversation
+                   here is what threw his draft, his place in the thread and a half-finished edit
+                   away - the new screen began from nothing while the real one sat underneath,
+                   abandoned. The health screen that made the door closes instead, and the task comes
+                   back to where he was: the chat, or the editor he had open above it. */
+                try { NativeHealth.closeIfOpen(); } catch (Throwable t) {}
+            } else if (doorForChat && NativeDoor.ENABLED) {
                 /* the chat opens off this thread, so finishing here first put the health page back
                    in front and the chat behind it: the lock now stays until ChatEntry says a screen
                    was started (or that the page took it), and only then closes */
@@ -966,6 +1132,13 @@ public class PinActivity extends Activity {
 
     private void askFinger() {
         if (busy || MODE_SETUP.equals(mode)) return;
+        /* THE FINGERPRINT FOLLOWS THE SAME RULE AS THE PIN. It unlocks the same record, so if the
+           server has disowned that record the fingerprint must not open the door either - otherwise
+           "stale" would mean nothing at all. */
+        if (PinStore.stale(this)) {
+            showError(R.string.pin_changed_elsewhere);
+            return;
+        }
         try {
             if (!BioUnlock.canOpen(this)) return;
         } catch (Throwable t) {

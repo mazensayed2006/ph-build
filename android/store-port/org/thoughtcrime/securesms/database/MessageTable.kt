@@ -4702,7 +4702,9 @@ open class MessageTable(context: Context?, databaseHelper: SignalDatabase) : Dat
     for ((messageId, threadId, details) in calls) {
       val scrubbed = details.copy(
         startedCallUuid = if (details.startedCallUuid.matchesAny(identifiers)) {
-          ACI.DELETED_CONTACT.toString()
+          /* OURS: the constant, not its libsignal toString() - that call can answer null and the
+             scrubbed row is then written with nothing. See ACI.DELETED_CONTACT_STRING. */
+          ACI.DELETED_CONTACT_STRING
         } else {
           details.startedCallUuid
         },
