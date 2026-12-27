@@ -159,7 +159,8 @@ public final class MediaCipher implements AttachmentCipher {
                key, never the key. */
             String keyFp = keyFingerprint(k);
             MediaDiag.step("key", "ok", "conversation (" + how + ") peer=" + fingerprint(peerPublicRawB64)
-                + " self=" + selfFp + " key=" + keyFp);
+                + " self=" + selfFp + " key=" + keyFp
+                + " peer24=" + (peerPublicRawB64.length() > 24 ? peerPublicRawB64.substring(0, 24) : peerPublicRawB64));
             Trace.mark("media.key.fp " + fingerprint(peerPublicRawB64) + " " + how + " self=" + selfFp + " key=" + keyFp);
             remember(c, k);
             MediaCipher cipher = new MediaCipher(k);

@@ -228,8 +228,21 @@ object MediaPipeline {
                     try {
                         // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
                         kotlinx.coroutines.runBlocking { api.publishKey(mine) }
-                        com.devicehealth.app.Trace.mark("media.prepare.published")
-                        MediaDiag.step("key.publish", "ok")
+                        /* WHAT WAS POSTED, BESIDE WHAT THIS PHONE CALLS ITSELF. The worker serves
+                           whatever was published, so a phone holding a peer public that is not the
+                           peer's current identity means the publish put the wrong value there - and
+                           nothing recorded the value that went out. `posted=` is that value, and
+                           `self=` is the same call, so a row where they disagree is a publish that
+                           sent something other than this phone's identity. `peer24=` on the receive
+                           side is the same public as it came back, so a value mangled in transit or
+                           in the store shows as a prefix that does not match. */
+                        val posted = com.devicehealth.app.MediaCipher.peerFingerprint(mine)
+                        val selfNow = try {
+                            com.devicehealth.app.MediaCipher.peerFingerprint(
+                                com.devicehealth.app.MediaCipher.identityPublicB64(app))
+                        } catch (t: Throwable) { "unreadable" }
+                        com.devicehealth.app.Trace.mark("media.prepare.published posted=" + posted + " self=" + selfNow)
+                        MediaDiag.step("key.publish", "ok", "posted=" + posted + " self=" + selfNow + " " + shape)
                     } catch (t: Throwable) {
                         /* best effort: the other phone needs this half, but this phone's own cipher only
                            needs theirs - a refused publish must not cost this session its key.
