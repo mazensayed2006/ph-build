@@ -117,7 +117,10 @@ if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then
   head -30 $W/comp-texts.txt; shot comp-miss; exit 0
 fi
 MY="probe mine $STAMP"
-adb shell input tap $CT; sleep 1; adb shell input text "$MY"; sleep 1
+# `input text` treats a space as the end of the text: the spaces are sent as %s, which is what the
+# input command reads as a space. Without this the composer got one word and the send proved nothing.
+MYWIRE=$(printf '%s' "$MY" | sed 's/ /%s/g')
+adb shell input tap $CT; sleep 1; adb shell input text "$MYWIRE"; sleep 2
 adb shell input keyevent 66; sleep 6
 step sent 4
 if has sent "$MY"; then echo "PASS A's own message is on screen: [$MY]"; else echo "FAIL A's own message did not appear"; fi
@@ -131,7 +134,11 @@ for i in $(seq 1 12); do
     break
   fi
 done
-if ! has recv12 "$BSENT"; then
+# the loop above breaks on the first dump that holds the message; this checks that break really
+# happened instead of reading a later dump that may never have been taken
+if grep -qsF -- "$BSENT" $W/recv*-texts.txt; then
+  echo "PASS B's message is in A's dumps: [$BSENT]"
+else
   echo "FAIL B's message never arrived on A: [$BSENT]"
   shot recv-fail
 fi
