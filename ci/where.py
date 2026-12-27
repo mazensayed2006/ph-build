@@ -25,69 +25,19 @@ elif mode == "buttons":
         if n.get("clickable") != "true": continue
         t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
         if not t and not d: continue
-        print("%s|%s|%s|%s" % (n.get("class",""), t[:40].replace("|","/"), d[:30].replace("|","/"), center(n)))
-elif mode == "exact":
-    # THE LABEL ITSELF, NOT A SUBSTRING. `find` lowercases and matches inside a sentence, so "make a new
-    # key" matched the dialog's body ("This phone will make a new key now") before the button; the
-    # old `exact()` helper passed its label as argv[2], which made it the MODE, so arg stayed "" and it
-    # returned the centre of the first node with no text at all. Both are fixed here.
-    needle = arg.strip().lower()
-    for n in nodes:
-        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
-        if t.lower() == needle or d.lower() == needle:
+        print("%s|%s|%s" % (t[:40].replace("|","/"), d[:30].replace("|","/"), center(n)))
+elif mode == "press":
+    # THE BUTTON, NOT THE SENTENCE THAT MENTIONS IT. A dialog's message says "This phone will make a
+    # new key now" and its button says "MAKE A NEW KEY"; a substring search finds the message first and
+    # taps the middle of a paragraph, which is exactly how a mint tap landed at 540 1204 on a dialog
+    # whose button is at 770 1385. So: only clickable nodes, exact text first, then substring.
+    arg_l = arg.strip().lower()
+    cands = [n for n in nodes if n.get("clickable") == "true" and ((n.get("text") or "").strip() or (n.get("content-desc") or "").strip())]
+    for n in cands:
+        if (n.get("text") or "").strip().lower() == arg_l:
             print(center(n)); raise SystemExit(0)
-    print("0 0")
-elif mode == "header":
-    # THE CONVERSATION HEADER, NOT A GUESSED COORDINATE: the widest clickable node in the band above
-    # the message list, skipping the back arrow and the overflow control. Prints "x y label".
-    best = None
-    for n in nodes:
-        if n.get("clickable") != "true": continue
-        m = re.findall(r"-?\d+", n.get("bounds", "[0,0][0,0]"))
-        if len(m) != 4: continue
-        x1, y1, x2, y2 = map(int, m)
-        cy = (y1 + y2) // 2
-        t = (n.get("text") or "").strip(); d = (n.get("content-desc") or "").strip()
-        low = (t + " " + d).lower()
-        if cy < 110 or cy > 380: continue
-        if any(k in low for k in ("back", "navigate up", "more", "menu", "search")): continue
-        w = x2 - x1
-        if best is None or w > best[0]: best = (w, (x1 + x2) // 2, cy, (t or d)[:24])
-    print("%d %d %s" % (best[1], best[2], best[3]) if best else "0 0")
-elif mode == "imgrows":
-    # THE MESSAGE LIST'S OWN PICTURES, BY POSITION. The chat header's avatar is a node with the
-    # content-desc "Contact Photo Image" and the composer carries a camera button, so a check that
-    # matches the word "photo" anywhere on the screen passes on chrome - which is exactly how run
-    # 51913183728 reported a photo that was never sent. This counts only image nodes that sit in the
-    # list band (between the header and the composer) and are at least thumbnail-sized.
-    media = ("photo", "image", "video", "picture", "media", "gif", "sticker", "voice note", "thumbnail")
-    n = 0
-    for node in nodes:
-        m = re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]"))
-        if len(m) != 4: continue
-        x1, y1, x2, y2 = map(int, m)
-        cy = (y1 + y2) // 2
-        # the header band and the composer band are chrome: the avatar, the back arrow, the camera
-        # and mic buttons all live there, and matching them is how the false pass happened
-        if cy < 380 or cy > 1330: continue
-        w, h = x2 - x1, y2 - y1
-        cls = (node.get("class") or "").lower()
-        d = (node.get("content-desc") or "").lower()
-        t = (node.get("text") or "").lower()
-        big = w >= 180 and h >= 150
-        # a picture row is either a large image node, or any node in the list that names itself as
-        # media - a bubble described "Photo" counts even when the drawing view is not an ImageView
-        if big and ("imageview" in cls or "textureview" in cls or "surfaceview" in cls):
-            n += 1
-        elif any(k in d or k in t for k in media):
-            n += 1
-    print(n)
-elif mode == "duration":
-    # THE VIDEO'S OWN BADGE. The picker draws the length on a video cell ("0:02"); a photo cell has
-    # none, so this is what tells the two apart in a grid that holds both.
-    for n in nodes:
-        t = (n.get("text") or "").strip()
-        if re.fullmatch(r"\d{1,2}:\d{2}(:\d{2})?", t):
+    for n in cands:
+        if arg_l in ((n.get("text") or "") + " " + (n.get("content-desc") or "")).lower():
             print(center(n)); raise SystemExit(0)
     print("0 0")
 elif mode == "find":

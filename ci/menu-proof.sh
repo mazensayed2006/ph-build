@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Proof for the long-press menu: a long press on a message bubble must open the reaction menu, and
+# the bubbles must no longer carry the "insecure" warning that a missing SECURE_MESSAGE_BIT put on
+# every one of them.
+#
+# Why this exists: the feature gate walks nine checks and none of them long-presses a bubble, so it
+# could be all green with the menu still dead. This walk does one thing - press a bubble and look.
+#
+# Capture only: every step screenshots and dumps. The verdict is what the dump and the screenshot
+# show, never what the code was supposed to do.
+set -uo pipefail
+HERE=$(cd "$(dirname "$0")" && pwd)
+W=/tmp/shots; mkdir -p $W
+cp "$HERE/where.py" $W/where.py 2>/dev/null || true
+APK=$(ls $W/*.apk | head -1); echo "apk: $APK"; sha256sum "$APK"
+adb wait-for-device
+for i in $(seq 1 40); do b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r'); echo "boot=$b ($i)"; [ "$b" = "1" ] && break; sleep 5; done
+sleep 12
+adb root >/dev/null 2>&1; sleep 4; adb wait-for-device; sleep 4
+adb shell settings put global window_animation_scale 0.0 || true
+adb shell settings put global transition_animation_scale 0.0 || true
+adb install -r -g "$APK"
+shot(){ adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/$1.png $W/$1.png >/dev/null 2>&1; adb shell rm -f /sdcard/$1.png >/dev/null 2>&1; }
+dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $W/$1.xml >/dev/null 2>&1; python3 $W/where.py $W/$1.xml texts > $W/$1-texts.txt 2>/dev/null; }
+step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"; if grep -qi "isn't responding" "$W/$n-texts.txt" 2>/dev/null; then adb shell input tap 540 1339; sleep 4; dump "$n"; fi; shot "$n"; echo "===== $n"; sed -n '1,60p' "$W/$n-texts.txt"; }
+has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
+tapf(){ p=$(python3 $W/where.py "$W/$1.xml" exact "$2" 2>/dev/null); [ -z "$p" ] || [ "$p" = "0 0" ] && p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
+# THE MINT PROMPT, answered from the dump and asserted afterwards. The app asks "This phone gets a new
+# key" when it has none; a selector that reads the label off the dump cannot silently miss, and the
+# dialog's absence is checked so a miss is a FAIL with the dump kept rather than a wall later on.
+mint_answer(){ # prefix -> 0 when the prompt was on screen and has been dealt with
+  local p=$1 blob xy
+  has "$p" "This phone gets a new key" || return 1
+  blob=$(adb shell 'ls -l /data/user/0/com.devicehealth.app/no_backup/ph_ek.blob 2>/dev/null' | tr -d '\r')
+  echo "MINT PROMPT: the app asks only when this phone has none; key blob before the tap: ${blob:-absent}"
+  # the CLICKABLE node, so the tap lands on the button and not on the sentence that mentions it
+  xy=$(python3 $W/where.py "$W/$p.xml" press "MAKE A NEW KEY" 2>/dev/null)
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx "$p" "MAKE A NEW KEY"); fi
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then
+    echo "FAIL the mint prompt is on screen and MAKE A NEW KEY is not in the dump; the screen reads:"
+    head -14 "$W/$p-texts.txt" 2>/dev/null; shot "$p-mintmiss"
+    return 0
+  fi
+  adb shell input tap $xy; echo "TAP [MAKE A NEW KEY] at $xy"
+  sleep 8
+  dump "$p-aftermint"; shot "$p-aftermint"
+  if has "$p-aftermint" "This phone gets a new key"; then
+    echo "FAIL the mint prompt is still on screen after the tap; the dump is $p-aftermint"
+    head -14 "$W/$p-aftermint-texts.txt" 2>/dev/null
+  else
+    echo "PASS mint prompt answered and gone"
+  fi
+  return 0
+}
+
+start(){ adb shell am force-stop com.devicehealth.app; adb shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1; sleep 10; }
+
+echo "##### 0. launch, the door, sign-in (the same path the guide walks)"
+start
+step m01 3
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+step m02 8
+dump s1
+if has s1 "Username" || has s1 "Sign in"; then
+  U=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#1')
+  adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
+  adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
+  adb shell input keyevent 66; sleep 10
+fi
+for i in 1 2 3 4; do
+  dump lp$i
+  if mint_answer lp$i; then sleep 2; continue; fi
+  break
+done
+start
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+sleep 12
+step chat 8
+if has chat "Opening the chat"; then sleep 10; step chat 8; fi
+# the prompt can come up here instead of at sign-in: answer it from the dump and go on
+if mint_answer chat; then sleep 6; step chat 8; fi
+
+echo "##### 1. the bubble the press will land on"
+dump before
+# THE BOTTOM-MOST MESSAGE BUBBLE, from the dump's own text list: a TextView in the message band whose
+# text is short enough to be a message, skipping the header chrome. awk, not python: a python heredoc
+# inside this script threw on the delete walk and stopped it before it pressed anything.
+awk -F' \\| ' '
+  $1 ~ /TextView$/ && length($2) >= 3 && length($2) <= 40 {
+    b=$4; gsub(/[^0-9]/," ",b); n=split(b,a," ");
+    if (n < 4) next;
+    x1=a[1]; y1=a[2]; x2=a[3]; y2=a[4]; cy=int((y1+y2)/2);
+    if (cy < 500 || cy > 1450) next;  # clear of the composer: a bubble at the bottom edge is half under it
+    t=tolower($2);
+    if (t ~ /device care|charging|storage|memory|processor|network|uptime|security|options|back|delivered|minutes|isn.t responding|close app|wait|pixel launcher/) next;
+    printf "%d %d %s\n", int((x1+x2)/2), cy, $2;
+  }' "$W/before-texts.txt" | tail -1 > $W/target.txt
+cat $W/target.txt
+TXT=$(sed -n 's/^[0-9-]* [0-9-]* //p' $W/target.txt | head -1)
+XY=$(cut -d' ' -f1,2 $W/target.txt)
+if [ -z "${TXT:-}" ] || [ -z "${XY:-}" ]; then echo "FAIL no message bubble found to press"; exit 0; fi
+echo "target bubble: [$TXT] at $XY"
+
+echo "##### 2. long press, and what opens"
+adb shell input touchscreen swipe $XY $XY 1300; sleep 3
+step menu 2
+shot menu-press
+
+# WHAT THE MENU IS, from the dump. The labels the reaction menu can show, plus the words the
+# multiselect bar shows instead - so "nothing happened" and "the wrong branch" are told apart.
+ITEMS="Reply Forward Copy Save Info Pin Delete Select"
+FOUND=""
+for it in $ITEMS; do has menu "$it" && FOUND="$FOUND $it"; done
+echo "menu labels found:$FOUND"
+MULTI=""
+for it in "selected" "Selected" "1 selected"; do has menu "$it" && MULTI="$MULTI $it"; done
+echo "multiselect markers found:$MULTI"
+
+if [ -n "$FOUND" ]; then
+  echo "PASS the long press opened a menu:$FOUND"
+elif [ -n "$MULTI" ]; then
+  echo "FAIL no menu: the press took the multiselect branch instead$MULTI"
+else
+  echo "FAIL no menu and no multiselect: the press did nothing the dump can see"
+fi
+
+echo "##### 3. back out, then the warning on the bubbles and the repair line"
+adb shell input keyevent 4; sleep 2
+step after 3
+adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
+grep -iE "secure\.bits|SecureBits|repaired" $W/logcat-full.txt | tail -20 > $W/secure-log.txt || true
+echo "--- secure bits log"; cat $W/secure-log.txt
+ls $W
+exit 0
