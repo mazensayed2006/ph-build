@@ -34,6 +34,13 @@ object MediaSendBridge {
 
     /** @return true when this media was taken over and their pipeline must not run. */
     fun send(context: Context, result: MediaSendActivityResult, replyTo: Long? = null): Boolean {
+        /* OURS: what the bridge was handed. With `pick.result` and `media.deliver` this is the whole
+           chain in three lines: how many were picked, how many survived the editor, how many this
+           was asked to send. */
+        try {
+            com.devicehealth.app.Trace.mark("media.bridge n=" + result.nonUploadedMedia.size)
+        } catch (t: Throwable) {
+        }
         /* OURS: the two ways out of here used to be silent, and they are the only drops left before
            `media.send` is written - so a clip that "was not sent" left no row anywhere at all.
 

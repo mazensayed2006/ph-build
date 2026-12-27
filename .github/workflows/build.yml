@@ -130,6 +130,34 @@ jobs:
           echo "PH_KEYSTORE=$RUNNER_TEMP/ph.jks" >> "$GITHUB_ENV"
           ls -l "$RUNNER_TEMP/ph.jks"
 
+      # THE TREE MUST BE THE SOURCE. This tree carries its own copy of the app source and tags the
+      # build with SOURCE_SHA, so a copy that has drifted says a release is e78b28da when four of
+      # that commit's own changes are not in it - which is what happened: the avatar ring, the media
+      # tile dedupe, the picker trace and the conversation's thread-id row were all ancestors of the
+      # tag and none of them were in the tree. Nothing noticed for a whole night of builds, because
+      # every file compiles whether or not it is the newest one. This compares the two and refuses
+      # to build a release that is not the source it names.
+      - name: the tree is the source it names
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ env.SOURCE_SHA }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/src
+          git init -q /tmp/src
+          cd /tmp/src
+          git remote add origin "https://x-access-token:$GH_TOKEN@github.com/mazensayed2006/phone-health.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+          echo "source $SHA checked out: $(git rev-parse HEAD)"
+          cd "$GITHUB_WORKSPACE"
+          if diff -r -q -x build -x .gradle /tmp/src/android android; then
+            echo "PASS the tree's android/ is byte-identical to $SHA"
+          else
+            echo "FAIL the tree has drifted from $SHA - the lines above name every file; sync them from the source before building a release"
+            exit 1
+          fi
+
       - name: build (harness + release apk, signed with the app key)
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
