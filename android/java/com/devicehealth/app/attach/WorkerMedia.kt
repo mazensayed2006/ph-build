@@ -74,7 +74,18 @@ class WorkerMedia(
     override fun write(threadId: Long, rowId: Long, message: WorkerMessage) {
         val key = message.mediaKey?.takeIf { it.isNotEmpty() }
         if (key == null) {
-            MediaDiag.step("receive", "skipped", "no-key", -1L, message.mediaType ?: "", message.id)
+            /* OURS: A TEXT HAS NO MEDIA KEY AND THAT IS NOT A FAULT.
+               This row used to be written for every row the sync handed over, so eleven text messages
+               arriving in one pass produced eleven `receive skipped no-key` rows and read as "the
+               sender is not writing the media key" - the buttons track spent a cycle on that. The row
+               is now written only for a row that IS media and has no key: an image, a video or a file
+               whose attach never landed. Voice travels with its key on the row itself
+               (AttachmentUploader's sendWithMedia path), so an empty key there is equally a real gap.
+            */
+            if (message.kind == WorkerMessage.KIND_IMAGE || message.kind == WorkerMessage.KIND_VIDEO ||
+                message.kind == WorkerMessage.KIND_FILE || message.kind == WorkerMessage.KIND_VOICE) {
+                MediaDiag.step("receive", "skipped", "no-key", -1L, message.mediaType ?: "", message.id)
+            }
             return
         }
 
