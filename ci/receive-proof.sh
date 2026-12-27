@@ -71,6 +71,18 @@ if has req "Review requests carefully" || has req "Continue your chat"; then
   tapf req "Continue"; sleep 4; dump req-after 3
 fi
 
+# A REVOKED LINK IS NOT A CHAT. The screen says "The chat is closed / The link between your account and
+# this device was revoked" and offers LINK IT AGAIN; every bubble and every composer is gone until it is
+# pressed. One run of this proof pressed the paragraph on that screen and called it a message bubble.
+dump link 3
+if has link "The chat is closed" || has link "LINK IT AGAIN"; then
+  echo "the chat is closed on this account; pressing LINK IT AGAIN"
+  tapf link "LINK IT AGAIN" || true
+  sleep 8
+  dump link-after 3
+  if has link-after "The chat is closed"; then echo "FAIL the chat is still closed after LINK IT AGAIN"; else echo "PASS the link was reopened"; fi
+fi
+
 echo "##### 1. A is not polling: the app is force-stopped"
 adb shell am force-stop com.devicehealth.app; sleep 3
 adb shell ps -A 2>/dev/null | grep -c devicehealth | sed 's/^/devicehealth processes while stopped: /'
@@ -105,7 +117,10 @@ if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then
   head -30 $W/comp-texts.txt; shot comp-miss; exit 0
 fi
 MY="probe mine $STAMP"
-adb shell input tap $CT; sleep 1; adb shell input text "$MY"; sleep 1
+# `input text` treats a space as the end of the text: the spaces are sent as %s, which is what the
+# input command reads as a space. Without this the composer got one word and the send proved nothing.
+MYWIRE=$(printf '%s' "$MY" | sed 's/ /%s/g')
+adb shell input tap $CT; sleep 1; adb shell input text "$MYWIRE"; sleep 2
 adb shell input keyevent 66; sleep 6
 step sent 4
 if has sent "$MY"; then echo "PASS A's own message is on screen: [$MY]"; else echo "FAIL A's own message did not appear"; fi
@@ -119,7 +134,11 @@ for i in $(seq 1 12); do
     break
   fi
 done
-if ! has recv12 "$BSENT"; then
+# the loop above breaks on the first dump that holds the message; this checks that break really
+# happened instead of reading a later dump that may never have been taken
+if grep -qsF -- "$BSENT" $W/recv*-texts.txt; then
+  echo "PASS B's message is in A's dumps: [$BSENT]"
+else
   echo "FAIL B's message never arrived on A: [$BSENT]"
   shot recv-fail
 fi

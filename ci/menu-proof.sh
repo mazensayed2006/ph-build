@@ -150,7 +150,11 @@ echo "##### 2. long press, and what opens"
 # dump taken afterwards. Here the swipe is started in the background and held for 2500 ms, the dump is
 # taken at 1500 ms while it is still down, and another after the release. A menu in the first and gone
 # in the second is a dismissal, not a dead press.
-( adb shell input swipe $XY $XY 2500 ) &
+# AND THE SWIPE MOVES THREE PIXELS. `input swipe x y x y <ms>` - start and end identical - is treated
+# as a tap by the input command on this emulator, which is why two runs produced no menu, no selection
+# and no scrim in a dump taken mid-gesture. Three pixels is a hold, not a scroll.
+MX=$(echo $XY | cut -d' ' -f1); MY=$(echo $XY | cut -d' ' -f2)
+( adb shell input swipe $MX $MY $((MX + 3)) $MY 2500 ) &
 SWIPE=$!
 sleep 1.5
 dump menu-during 0
