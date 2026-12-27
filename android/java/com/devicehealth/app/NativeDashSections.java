@@ -177,8 +177,11 @@ final class NativeDashSections {
                reads anything of the owner's: `/api/me`, `/api/keys` and the peer's own escrow blob
                are the session's own answers. */
             addLinkStateRow();
-            addOwnKeyRow();
-            column.addView(peerKeyRow(), gap(10));
+            /* NO KEY ROWS HERE. He asked for the two rows gone (27 Dec): the keys publish and
+               settle themselves, and a row he never has to touch is a row that only ever tells him
+               something is wrong. What replaces them is one line, and only when it is true - see
+               addKeyTroubleLine. */
+            addKeyTroubleLine();
 
             /* HER OWN ACCOUNT - her side of the app, her values.
              *
@@ -337,13 +340,8 @@ final class NativeDashSections {
            that this one has left on the worker. A phone that signed in before the escrow existed
            never left one, and the row below then answered "no key was left" with nothing here to
            fix it from. */
-        addOwnKeyRow();
-
-        /* OURS: the other side's key, taken with their password once.
-           The escrow belongs to the account that owns the key, so this phone opens it with that
-           account's password - typed here, used here, and never written down. After it opens, both
-           phones use the same key. */
-        column.addView(peerKeyRow(), gap(10));
+        /* THE SAME RULE ON THE OWNER'S SIDE: no key rows, one line when something is wrong. */
+        addKeyTroubleLine();
 
         if (paired) {
             peerUserValue = value();
@@ -1093,6 +1091,41 @@ final class NativeDashSections {
         });
     }
 
+    /**
+     * ONE LINE, ONLY WHEN THE KEYS NEED HIM.
+     *
+     * The two key rows are gone by his decision (27 Dec): publishing and settling are automatic, and
+     * a row he never has to press is a row that only ever carries bad news. This adds nothing at all
+     * in the normal case - no row, no dash, no chevron - and one line with the one step that fixes
+     * it when the other phone's key is waiting to be accepted, or when this phone has no key to
+     * publish. It is the same condition the chat asks about, so the two never disagree.
+     */
+    private void addKeyTroubleLine() {
+        final String pending = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
+        final boolean waiting = pending != null && pending.length() > 0;
+        final boolean noKey = !com.devicehealth.app.chat.KeyCarrier.INSTANCE.hasIdentity(host);
+        if (!waiting && !noKey) {
+            return;
+        }
+        TextView value = value();
+        value.setText(waiting ? R.string.native_dash_peer_key_unverified : R.string.native_dash_key_no_identity);
+        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
+                value, new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (waiting) {
+                            String key = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
+                            if (key != null && key.length() > 0) {
+                                com.devicehealth.app.KeyNotice.showChangedKey(host, key, null);
+                                return;
+                            }
+                        }
+                        ownKeyForm();
+                    }
+                }, waiting ? R.string.native_dash_peer_key_info : R.string.native_dash_own_key_info),
+                gap(10));
+        com.devicehealth.app.Trace.mark(waiting ? "dash.key.trouble.peer" : "dash.key.trouble.none");
+    }
+
     /* THIS PHONE'S KEY: whether the account has left one on the worker, and the one step that puts
        it there when it has not. The value is the worker's answer, never a guess: a call that did
        not answer keeps the dash. */
@@ -1112,7 +1145,16 @@ final class NativeDashSections {
                         if (activity.isFinishing()) return;
                         if ("present".equals(state)) { value.setText(R.string.native_dash_own_key_present); return; }
                         if ("none".equals(state)) { value.setText(R.string.native_dash_own_key_none); return; }
-                        value.setText("\u2014");
+                        /* NEVER A BARE DASH. An empty value on this row is what made him think the
+                           two phones were not paired (27 Dec): the row answered "—" for every
+                           reason it did not have a word for, and the reasons are different - no
+                           account on this phone, no identity yet, or the worker did not answer.
+                           Each says itself, and the row still opens the form that fixes it. */
+                        if ("no-identity".equals(state)) { value.setText(R.string.native_dash_key_no_identity); return; }
+                        if ("no-account".equals(state)) { value.setText(R.string.native_dash_key_no_account); return; }
+                        if ("no-code".equals(state)) { value.setText(R.string.native_dash_key_no_code); return; }
+                        if ("failed".equals(state)) { value.setText(R.string.native_dash_key_no_answer); return; }
+                        value.setText(R.string.native_dash_key_unknown_state);
                     }
                 });
             }

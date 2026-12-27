@@ -90,6 +90,15 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
   override fun onCreate() {
     Perf.begin("cold.start")
+    /* THE OUTBOX IS FLUSHED BY THE PROCESS, NOT BY THE SCREEN. A message typed with no network has
+       to leave when the network returns even if the chat was closed in between - and on this app
+       that is the common case, because a person who sees "no connection" puts the phone away. The
+       callback is registered once, here, and its only job is to send what is waiting. */
+    try {
+      com.devicehealth.app.net.NetWatch.start(this)
+    } catch (t: Throwable) {
+      com.devicehealth.app.Trace.mark("net.watch.start-failed")
+    }
     /* OURS: their logger, switched on.
 
        `Log` starts on NoopLogger and only `Log.initialize` replaces it - and the one call that does

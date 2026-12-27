@@ -444,4 +444,6 @@
   <string name="native_forgot_done_continue">Continue</string>
   <string name="presence_online">online</string>
   <string name="presence_last_seen">last seen %1$s</string>
+  <string name="native_dash_key_no_answer">The server did not answer, so this is not known yet. Tap to check again.</string>
+  <string name="native_dash_key_unknown_state">This phone could not work out the key state. Tap to try again.</string>
 </resources>

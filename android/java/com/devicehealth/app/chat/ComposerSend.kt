@@ -346,6 +346,16 @@ object ComposerSend {
       return "no-key"
     }
 
+    /* NO NETWORK IS NOT A REFUSAL. A send that fails because the phone is on a plane used to be
+       marked failed: the bubble turned into an error with a retry button, and the person had to
+       press it after landing. Now the row stays where it is - in the outbox, waiting - the screen
+       says there is no connection, and NetWatch's callback sends it the moment there is one. The
+       row is the queue; nothing is thrown away. */
+    if (!com.devicehealth.app.net.NetWatch.isOnline(app)) {
+      Trace.mark("composer.send.offline " + kind.wire)
+      return "offline"
+    }
+
     Trace.mark("composer.send." + kind.wire)
 
     val sent = try {
@@ -361,6 +371,21 @@ object ComposerSend {
         )
       }
     } catch (t: Throwable) {
+      /* A CALL THAT NEVER LEFT THE PHONE IS THE SAME CASE AS NO NETWORK. The worker throws a
+         connection exception rather than answering, and marking the row failed there is what made
+         a lost signal look like a refused message. Only a real answer from the worker - a status,
+         a refusal - is a failure the person has to act on. */
+      val offline = t is java.net.UnknownHostException ||
+        t is java.net.ConnectException ||
+        t is java.net.SocketTimeoutException ||
+        t is java.net.NoRouteToHostException ||
+        (t.cause is java.net.ConnectException) ||
+        !com.devicehealth.app.net.NetWatch.isOnline(app)
+      if (offline) {
+        Trace.mark("composer.send.offline " + kind.wire)
+        Log.w(TAG, "No connection: the " + kind.wire + " stays in the outbox for the network to send")
+        return "offline"
+      }
       Trace.mark("composer.send.failed")
       Log.w(TAG, "The worker did not take the " + kind.wire, t)
       SignalDatabase.messages.markAsSentFailed(localId)

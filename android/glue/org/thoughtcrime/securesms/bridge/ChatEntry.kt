@@ -142,6 +142,22 @@ object ChatEntry {
    * the chat back to the page. Nothing in here loops, waits or tries again.
    */
   private fun attempt(app: Context, done: ((Boolean) -> Unit)? = null) {
+    /* NO NETWORK IS NOT A REASON TO REFUSE THE CONVERSATION.
+       Everything below asks the server who this account is, and with no network that answer never
+       comes - so the tap used to land on "cannot reach the server" instead of the conversation that
+       is already on the phone. His words (27 Dec, 13:07): "لا هو الشات اصلا م بيفتح". The rows do
+       not need the server: open the thread the store already holds and let the screen say there is
+       no connection. Nothing here waits on a call. */
+    if (!com.devicehealth.app.net.NetWatch.isOnline(app)) {
+      val local = mostRecentLocalThread(app)
+      if (local != null) {
+        com.devicehealth.app.Trace.mark("chat.entry.offline")
+        start(app, ConversationHostActivity.offlineIntent(app, local.first, local.second))
+        done?.invoke(true)
+        return
+      }
+      com.devicehealth.app.Trace.mark("chat.entry.offline.no-thread")
+    }
     /* one place where an unexpected failure becomes a screen instead of silence: a throw from
        route() used to kill the worker thread and leave the user on whatever was beneath - the
        health page - with nothing to read and nothing in the log */
@@ -198,6 +214,34 @@ object ChatEntry {
    * Public because the screen asks it again after a pairing was made: the same question, the same
    * answer, and the conversation is painted in place instead of the screen being reopened.
    */
+  /**
+   * The conversation the store already has, with no server involved: the newest thread that is not
+   * ours. A phone with one peer has one such thread; a phone with none answers null and the screen
+   * says there is nothing to open yet rather than pretending the server is the problem.
+   */
+  private fun mostRecentLocalThread(app: Context): Pair<String, Long>? {
+    return try {
+      org.thoughtcrime.securesms.database.SignalDatabase.readableDatabase.rawQuery(
+        "SELECT _id, recipient_id FROM thread ORDER BY date DESC LIMIT 1", null
+      ).use { c ->
+        if (c.moveToFirst()) {
+          val threadId = c.getLong(0)
+          val recipient = c.getLong(1)
+          if (threadId > 0 && recipient > 0) {
+            Pair(org.signal.core.models.recipients.RecipientId.from(recipient).serialize(), threadId)
+          } else {
+            null
+          }
+        } else {
+          null
+        }
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "The store could not name a thread to open without a network", t)
+      null
+    }
+  }
+
   fun route(app: Context): Route {
     val identity = resolve(app)
 

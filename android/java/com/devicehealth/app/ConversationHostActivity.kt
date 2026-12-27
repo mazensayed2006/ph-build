@@ -114,6 +114,12 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     private const val EXTRA_RECIPIENT = "recipient_id"
     private const val EXTRA_THREAD_ID = "thread_id"
 
+    /* NO NETWORK, AND THE CONVERSATION STILL OPENS. The rows are on the phone; a chat that will not
+       draw them because a server call failed is the phone hiding what it already has. This extra
+       says the screen was opened from the store alone, so it draws the conversation and a strip at
+       the top that says there is no connection - not the "unreachable" page. */
+    private const val EXTRA_OFFLINE = "offline"
+
     /* The same colour the health page uses behind its cover. */
     private const val COVER_COLOR = 0xFF0B0F14.toInt()
 
@@ -167,6 +173,14 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
       return Intent(context, ConversationHostActivity::class.java)
         .putExtra(EXTRA_RECIPIENT, recipientId)
         .putExtra(EXTRA_THREAD_ID, threadId)
+    }
+
+    /** The conversation, opened from the store alone because there is no network. */
+    fun offlineIntent(context: Context, recipientId: String, threadId: Long): Intent {
+      return Intent(context, ConversationHostActivity::class.java)
+        .putExtra(EXTRA_RECIPIENT, recipientId)
+        .putExtra(EXTRA_THREAD_ID, threadId)
+        .putExtra(EXTRA_OFFLINE, true)
     }
 
     /** The same screen with nobody to talk to yet: the link is active, the peer has not linked. */
@@ -314,7 +328,21 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   private fun build(savedInstanceState: Bundle?) {
     val container = FrameLayout(this)
-    container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
+    val offline = intent.getBooleanExtra(EXTRA_OFFLINE, false)
+    if (offline) {
+      /* THE STRIP THAT SAYS WHY NOTHING IS LEAVING. Above the conversation, in its own row, so the
+         messages the phone already has are drawn underneath it rather than replaced by a page that
+         says the server cannot be reached. */
+      val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+      column.addView(offlineBanner())
+      column.addView(
+        layoutInflater.inflate(R.layout.fragment_container, column, false),
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+      )
+      container.addView(column, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+    } else {
+      container.addView(layoutInflater.inflate(R.layout.fragment_container, container, false))
+    }
     root = container
     setContentView(container)
 
@@ -1084,6 +1112,20 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
    * exactly what he asked us to stop. The button asks the same question again, and whatever the
    * answer is now decides what the screen becomes.
    */
+  /** The no-connection strip: one line, the same words in both languages the app already speaks. */
+  private fun offlineBanner(): View {
+    val accent = getColor(R.color.native_accent)
+    return TextView(this).apply {
+      setText(R.string.native_chat_no_connection)
+      textSize = 14f
+      setTextColor(accent)
+      gravity = Gravity.CENTER
+      setBackgroundColor(getColor(R.color.native_dash_bg))
+      setPaddingRelative(dp(12), dp(10), dp(12), dp(10))
+      com.devicehealth.app.Trace.mark("chat.offline.banner")
+    }
+  }
+
   private fun showUnreachable() {
     val bg = getColor(R.color.native_dash_bg)
     val textColor = getColor(R.color.native_dash_text)

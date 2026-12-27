@@ -433,4 +433,6 @@
   <string name="native_forgot_done_continue">متابعة</string>
   <string name="presence_online">متصل الآن</string>
   <string name="presence_last_seen">آخر ظهور %1$s</string>
+  <string name="native_dash_key_no_answer">السيرفر مردش، فالحالة لسه مش معروفة. دوس عشان تحاول تاني.</string>
+  <string name="native_dash_key_unknown_state">التليفون مش قادر يحدد حالة المفتاح. دوس عشان يجرب تاني.</string>
 </resources>
