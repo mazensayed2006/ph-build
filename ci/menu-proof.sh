@@ -103,8 +103,18 @@ if has req "Review requests carefully" || has req "Continue your chat"; then
   xy=$(python3 $W/where.py "$W/req.xml" press "Continue")
   if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx req "Continue"); fi
   echo "message request on screen; tapping Continue at ${xy:-none}"
-  adb shell input tap $xy; sleep 4; dump req-after 3
-  if has req-after "Review requests carefully"; then echo "FAIL the message request banner is still there after Continue"; else echo "PASS the message request was accepted"; fi
+  adb shell input tap $xy; sleep 4; dump req-confirm 2
+  # CONTINUE IS NOT ACCEPT. For an individual request the Continue button opens a confirmation
+  # ("Accept request?" / Accept / Cancel) and only its Accept calls the accept path
+  # (DisabledInputView.kt:110-127). One tap therefore leaves the request a request, which is exactly
+  # what the ring said: menu.blocked request, after this proof had reported the banner gone.
+  if has req-confirm "Accept request" || has req-confirm "Accept"; then
+    echo "the accept confirmation is up; tapping Accept"
+    tapf req-confirm "Accept" || true
+    sleep 5
+  fi
+  dump req-after 3
+  if has req-after "Review requests carefully"; then echo "FAIL the message request banner is still there after accepting"; else echo "PASS the message request was accepted"; fi
 else
   echo "no message request banner; nothing to accept"
 fi
