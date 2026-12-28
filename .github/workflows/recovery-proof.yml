@@ -130,6 +130,27 @@ jobs:
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
         run: bash ci/recovery-proof.sh
 
+      # THE ACCOUNT PAGE, COMMAND BY COMMAND, WITH THE OTHER PHONE AS THE WITNESS.
+      #
+      # It needs two devices and this is the only job that has two, so it runs here rather than in
+      # device-journey (one emulator cannot witness the other). Report only for now: its verdicts are
+      # fixed in its own header, and it stays out of the gate until it has run clean once. Its
+      # screenshots are kept whether it passes, fails or cannot run.
+      - name: the account page, judged from the other phone
+        continue-on-error: true
+        env:
+          APK: /tmp/rec/final.apk
+          OUT: /tmp/rec/account
+          ANDROID_SERIAL: emulator-5554
+          ANDROID_SERIAL_B: emulator-5556
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+        run: |
+          mkdir -p /tmp/rec/account
+          bash ci/account-page-journey.sh 2>&1 | tee /tmp/rec/account/journey.log || true
+          echo "--- the account page journey's own summary:"
+          tail -40 /tmp/rec/account/journey.log || true
+
       - name: keep the screens
         if: always()
         uses: actions/upload-artifact@v4
@@ -138,5 +159,6 @@ jobs:
           path: |
             /tmp/rec/*.png
             /tmp/rec/*.txt
+            /tmp/rec/account/*
             /tmp/rec/*.xml
           if-no-files-found: warn
