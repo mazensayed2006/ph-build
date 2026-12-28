@@ -49,6 +49,17 @@ jobs:
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
 
+      # THE GATE THE CRYPTO REWORK ASKS FOR, first half: both accounts publish an 88-character
+      # identity public, read from the worker (GET /api/keys is what each phone derives against).
+      # No device needed, so a string-length fault is named here and not three emulator runs later.
+      - name: the worker's key handouts, both accounts
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/key-probe.sh
+
       - name: two devices, booted one after the other
         run: |
           set -euo pipefail
