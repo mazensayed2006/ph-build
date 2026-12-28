@@ -96,7 +96,18 @@ has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 # composer - because it only ever looked for one of the three. All three now, plus the bubble.
 chat_open() { # prefix
   has "$1" "Message composition" || has "$1" "Device Health message" ||
-    has "$1" "Type a message" || has "$1" "Name not verified"
+    has "$1" "Type a message" || has "$1" "Name not verified" ||
+    # THE CHAT WITH NOBODY LINKED IS STILL THE CHAT (28/12, measured on run 52346987146). Both phones
+    # signed in, the door opened, and the app drew the conversation page in its waiting state - and this
+    # function called that "the chat did not open", which blamed the door for a missing pair.
+    has "$1" "No one is linked yet"
+}
+# THE PAIR, NAMED. Only the owner account can mint an invite code (`/api/peer/invite` answers
+# owner_only to every other account, src/api.js), so two non-owner gate accounts cannot be linked to
+# each other by anything the app offers. When the screen says so, say so: it is not a door failure and
+# not a harness fault, and a run that reports "did not open" sends the next reader hunting the door.
+pair_missing() { # prefix
+  has "$1" "No one is linked yet" || has "$1" "Sending is off until the pairing is done"
 }
 composer() { # prefix -> the composer's coordinates
   local p
@@ -281,6 +292,14 @@ to_chat() { # serial, user, pass, prefix
       echo "===== $s is not showing the chat; the screen reads: $line ====="
       cat "$W/$p-state-texts.txt" 2>/dev/null; shot "$s" "$p-refused"
       fail "$s: the chat is not open - $line"
+      return 1
+    fi
+
+    if [ -f "$W/$p-door-texts.txt" ] && pair_missing "$p-door"; then
+      echo "===== $s is signed in and the chat is open, but nothing is linked ====="
+      grep -m2 -iE 'no one is linked|pairing' "$W/$p-door-texts.txt" 2>/dev/null | sed 's/^/    /'
+      shot "$s" "$p-nopair"
+      fail "$s: the chat is open and waiting for a pair ('No one is linked yet'); only the owner account can mint an invite code, so the gate accounts cannot link to each other"
       return 1
     fi
 
