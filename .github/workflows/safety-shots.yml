@@ -139,4 +139,5 @@ jobs:
             /tmp/pair/*.png
             /tmp/pair/*.txt
             /tmp/pair/*.xml
+            /tmp/pair/*.log
           if-no-files-found: warn

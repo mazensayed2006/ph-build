@@ -38,7 +38,11 @@ install_and_signin() { # serial, user, pass, prefix
   # on the first run of this script: both phones stayed on the launcher, every tap missed, and the dumps
   # were identical. ANDROID_SERIAL is what adb honours.
   ANDROID_SERIAL=$s PH_CI_USER=$u PH_CI_PASS=$p bash "$HERE/setup-fresh-install.sh" > "$W/$pre-setup.log" 2>&1 \
-    || echo "setup on $s: see $pre-setup.log"
+    || echo "setup on $s exited non-zero"
+  # THE SETUP LOG IN THE RUN LOG, ALWAYS. Two runs in a row ended on the app's sign-in screen and the
+  # reason was in a file on a runner that had already gone; a sign-in that the worker refused (429, the
+  # 8-tries-per-10-minutes limit) looked exactly like a tap that missed.
+  echo "--- setup log for $s ---"; tail -20 "$W/$pre-setup.log" 2>/dev/null
   # the chat is one tap from the health page
   for j in 1 2 3 4 5; do adb -s "$s" shell input tap 500 400; sleep 1; done
   sleep 8
