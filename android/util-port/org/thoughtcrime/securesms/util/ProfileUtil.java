@@ -329,6 +329,24 @@ public final class ProfileUtil {
     return Optional.empty();
   }
 
+  /**
+   * OURS. The profile is the account row on our worker, not a Signal profile object.
+   *
+   * Every caller of ProfileUtil - the name screen, the avatar screen, the upload job, the group
+   * manager - ends up here, so this is the one seam that has to be right. It used to build a sealed
+   * Signal profile, ask the server for a zkgroup credential and PUT it to `/v1/profile/...`, a route
+   * our bridge answers with 404 (`src/bridge.js`). The two facts a profile holds in this app - the
+   * name the chat header shows and the picture beside it - are `display_name` and `avatar_key` on the
+   * worker's account row, and WorkerProfile writes exactly those with the same two calls the native
+   * screens already make.
+   *
+   * What the Signal profile carried and this one does not: the sealed about/emoji, the payments
+   * address, the badge list, the phone-number-sharing ciphertext and the expiring profile key
+   * credential. None of them are displayed anywhere in this app (the peer profile and the header read
+   * the worker's row), and none of them can be verified by a bridge that has no Signal server. They
+   * are logged here when a caller passes them, so a screen that sets one is visible in the log
+   * instead of silently ignored.
+   */
   private static void uploadProfile(@NonNull ProfileName profileName,
                                     @Nullable String about,
                                     @Nullable String aboutEmoji,
@@ -337,46 +355,27 @@ public final class ProfileUtil {
                                     @NonNull List<Badge> badges)
       throws IOException
   {
-    if (RemoteConfig.profilesV2()) {
-      ProfileUploadRepository.uploadSync(AppDependencies.getApplication(), profileName, about, aboutEmoji, paymentsAddress, avatar, badges);
-      return;
+    if (!Util.isEmpty(about) || !Util.isEmpty(aboutEmoji) || paymentsAddress != null || !badges.isEmpty()) {
+      Log.w(TAG, "This app's profile is the worker account row: about/emoji, payments address and badges are not stored. about=" + (!Util.isEmpty(about)) + " emoji=" + (!Util.isEmpty(aboutEmoji)) + " payments=" + (paymentsAddress != null) + " badges=" + badges.size());
     }
 
-    List<String> badgeIds = badges.stream()
-                                  .filter(Badge::getVisible)
-                                  .map(Badge::getId)
-                                  .collect(Collectors.toList());
-
-    Log.d(TAG, "Uploading " + (!profileName.isEmpty() ? "non-" : "") + "empty profile name.");
-    Log.d(TAG, "Uploading " + (!Util.isEmpty(about) ? "non-" : "") + "empty about.");
-    Log.d(TAG, "Uploading " + (!Util.isEmpty(aboutEmoji) ? "non-" : "") + "empty emoji.");
-    Log.d(TAG, "Uploading " + (paymentsAddress != null ? "non-" : "") + "empty payments address.");
-    Log.d(TAG, "Uploading " + ((!badgeIds.isEmpty()) ? "non-" : "") + "empty badge list.");
-
-    if (avatar.keepTheSame) {
-      Log.d(TAG, "Leaving avatar unchanged. We think we " + (avatar.hasAvatar ? "" : "do not ") + "have one.");
-    } else {
-      Log.d(TAG, "Uploading " + (avatar.stream != null && avatar.stream.getLength() != 0 ? "non-" : "") + "empty avatar.");
+    String name = "";
+    if (profileName != null) {
+      name = (profileName.getGivenName() + " " + profileName.getFamilyName()).trim();
     }
 
-    ProfileKey            profileKey = ProfileKeyUtil.getSelfProfileKey();
-    NetworkResult<String> result     = SignalNetwork.profileApi().setVersionedProfile(SignalStore.account().requireAci(),
-                                                                                   profileKey,
-                                                                                   profileName.serialize(),
-                                                                                   about,
-                                                                                   aboutEmoji,
-                                                                                   paymentsAddress,
-                                                                                   avatar,
-                                                                                   badgeIds,
-                                                                                   SignalStore.phoneNumberPrivacy().isPhoneNumberSharingEnabled());
+    byte[] avatarBytes = null;
+    String avatarType   = null;
+    if (!avatar.keepTheSame && avatar.stream != null) {
+      avatarBytes = org.signal.core.util.StreamUtil.readFully(avatar.stream.getStream());
+      avatarType  = avatar.stream.getContentType();
+    }
 
-    String avatarPath = NetworkResultUtil.toSetProfileLegacy(result);
+    Log.i(TAG, "Uploading the profile to the worker: name=" + (!name.isEmpty()) + " avatar=" + (avatar.keepTheSame ? "unchanged" : (avatarBytes != null && avatarBytes.length > 0 ? avatarBytes.length + " bytes" : "removed")));
+    com.devicehealth.app.WorkerProfile.push(AppDependencies.getApplication(), name, avatar.keepTheSame, avatarBytes, avatarType);
 
+    /* the rest of the app asks this flag whether the profile has ever been pushed; it has */
     SignalStore.registration().setHasUploadedProfile(true);
-    if (!avatar.keepTheSame) {
-      SignalDatabase.recipients().setProfileAvatar(Recipient.self().getId(), ProfileAvatarUrl.fromPath(avatarPath), false);
-    }
-    AppDependencies.getJobManager().add(new RefreshOwnProfileJob());
   }
 
   private static @NonNull SignalServiceAddress toSignalServiceAddress(@NonNull Context context, @NonNull Recipient recipient) throws IOException {

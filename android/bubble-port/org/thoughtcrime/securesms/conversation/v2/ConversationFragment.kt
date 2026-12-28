@@ -578,6 +578,11 @@ class ConversationFragment :
   private lateinit var markReadHelper: MarkReadHelper
   private lateinit var addToContactsLauncher: ActivityResultLauncher<Intent>
   private lateinit var pickContactLauncher: ActivityResultLauncher<Intent>
+
+  /* OURS: the composer's location button. Their place picker needs the Maps SDK and a key this build
+     has neither of, so it opened a blank map and sent nothing; this sheet reads the phone's own
+     position and hands it back as a point. */
+  private lateinit var shareLocationLauncher: ActivityResultLauncher<Intent>
   private lateinit var conversationActivityResultContracts: ConversationActivityResultContracts
   private lateinit var scrollToPositionDelegate: ScrollToPositionDelegate
   private lateinit var adapter: ConversationAdapterV2
@@ -1128,6 +1133,15 @@ class ConversationFragment :
     )
     conversationToolbarOnScrollHelper.attach(binding.conversationItemRecycler)
     presentConversationTitle(viewModel.recipientSnapshot)
+    /* OURS: the header is never a blank bar. The recipient may not be resolved yet, and the name
+       this app already knows for the other phone is enough to say whose chat this is; the
+       recipient's own title replaces it as soon as it is presented. */
+    if (viewModel.recipientSnapshot == null) {
+      val knownName = com.devicehealth.app.chat.PeerName.remembered(requireContext())
+      if (knownName.isNotEmpty()) {
+        binding.conversationTitleView.root.setFallbackTitle(knownName)
+      }
+    }
     if (viewModel.recipientSnapshot?.isGroup == true) {
       presentGroupConversationSubtitle(createGroupSubtitleString(viewModel.titleViewParticipantsSnapshot))
     }
@@ -2042,8 +2056,21 @@ class ConversationFragment :
       inputReadyState.isActiveGroup == false -> disabledInputView.showAsNoLongerAMember()
       inputReadyState.isAnnouncementGroup == true && inputReadyState.isAdmin == false -> disabledInputView.showAsAnnouncementGroupAdminsOnly()
       isReleaseNotes -> Unit
-      inputReadyState.shouldShowInviteToSignal() -> disabledInputView.showAsInviteToSignal(requireContext(), inputReadyState.conversationRecipient, inputReadyState.threadContainsSms)
-      else -> inputDisabled = false
+      /* OURS: no invite banner. `shouldShowInviteToSignal()` is Signal's directory answer and is
+         always false here (InputReadyState), so this falls through to the composer being live. */
+      else -> {
+        inputDisabled = false
+        /* THE SCREEN JUST DECIDED THIS THREAD IS NOT A REQUEST. That decision is the one the
+           offline open needs, and it used to be recorded only when the Accept button was tapped -
+           so a thread this phone already had a composer for came back as a request on a cold open
+           with the radio off, with no composer and nothing to type. Recorded here, wherever the
+           composer is live, and restored before the screen is built (see AcceptedThreads). */
+        try {
+          com.devicehealth.app.chat.AcceptedThreads.mark(requireContext().applicationContext, args.threadId)
+        } catch (t: Throwable) {
+          // a store that will not answer must not take the conversation down with it
+        }
+      }
     }
 
     inputPanel.setHideForMessageRequestState(inputDisabled)
@@ -2136,6 +2163,38 @@ class ConversationFragment :
         }
       }
     }
+    shareLocationLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      if (result.resultCode == Activity.RESULT_OK) {
+        val data = result.data
+        val latitude = com.devicehealth.app.place.ShareLocationActivity.latitudeOf(data)
+        val longitude = com.devicehealth.app.place.ShareLocationActivity.longitudeOf(data)
+        val recipient = viewModel.recipientSnapshot
+
+        if (latitude != null && longitude != null && recipient != null) {
+          val app = AppDependencies.application
+          val threadId = viewModel.threadId
+          val accuracy = com.devicehealth.app.place.ShareLocationActivity.accuracyOf(data)
+          val address = com.devicehealth.app.place.ShareLocationActivity.addressOf(data)
+
+          /* the row and the Worker call are not a frame's work: the bubble is written first, then
+             the point goes out, and a failure says so in the phone's language */
+          val work = Runnable {
+            val reason = com.devicehealth.app.chat.ComposerSend.sendLocation(app, threadId, recipient, latitude, longitude, accuracy, address)
+            if (reason != null) {
+              /* the reason the composer answered with, not a blank one: "no-key" means the other
+                 phone has published nothing yet, and that is the sentence the person needs. This
+                 said the file sentence for every place that did not go. */
+              val words = com.devicehealth.app.chat.ComposerSend.reasonText(app, reason)
+              Handler(Looper.getMainLooper()).post {
+                Toast.makeText(app, words, Toast.LENGTH_LONG).show()
+              }
+            }
+          }
+          Thread(work, "place-send").start()
+        }
+      }
+    }
+
     conversationActivityResultContracts = ConversationActivityResultContracts(this, ActivityResultCallbacks())
   }
 
@@ -2299,11 +2358,11 @@ class ConversationFragment :
 
   private fun presentNavigationIconForBubble() {
     binding.toolbar.navigationIcon = DrawableUtil.tint(
-      requireContext().requireDrawable(R.drawable.ic_notification),
+      requireContext().requireDrawable(R.drawable.ic_notification_device),
       ContextCompat.getColor(requireContext(), CoreUiR.color.signal_accent_primary)
     )
 
-    binding.toolbar.setNavigationContentDescription(R.string.ConversationFragment__content_description_launch_signal_button)
+    binding.toolbar.setNavigationContentDescription(R.string.ConversationFragment__content_description_launch_app_button)
 
     binding.toolbar.setNavigationOnClickListener {
       startActivity(NativeHealth.openIntent(requireContext()))
@@ -2326,6 +2385,15 @@ class ConversationFragment :
       return
     }
     lastPresentedTitleRecipient = recipient
+
+    /* OURS: the header is drawn from this one recipient. If it ever empties again, the trace says
+       which recipient the last draw used, and whether that recipient still had a name and a picture
+       (android/Trace.java, uploaded on the next launch). */
+    com.devicehealth.app.Trace.mark(
+      "chat.header.title " + recipient.id.serialize() +
+        " photo=" + (recipient.contactPhoto != null) +
+        " profile=" + recipient.profileName.toString().isNotEmpty()
+    )
 
     val titleView = binding.conversationTitleView.root
 
@@ -2358,7 +2426,11 @@ class ConversationFragment :
   private fun presentWallpaper(recipient: Recipient) {
     /* OURS: the wallpaper he chose on the native screen (or on the page - the same ph_wall setting)
        wins over what their store holds; with nothing chosen this is exactly their own value. */
+    /* this runs on the main thread on every open, so it is one of the things the stall report should
+       be able to name: a slow wallpaper is a slow screen */
+    com.devicehealth.app.Trace.mark("wallpaper.present.start")
     val chatWallpaper = NativeChatWallpaper.resolve(requireContext(), recipient.wallpaper)
+    com.devicehealth.app.Trace.mark("wallpaper.present.resolved")
     if (recipient.isReleaseNotes) {
       applyReleaseNotesWallpaper()
     } else {
@@ -2367,14 +2439,10 @@ class ConversationFragment :
 
     val wallpaperEnabled = chatWallpaper != null || recipient.isReleaseNotes
 
-    val toolbarTint = ContextCompat.getColor(
-      requireContext(),
-      if (wallpaperEnabled) {
-        CoreUiR.color.signal_colorNeutralInverse
-      } else {
-        CoreUiR.color.signal_colorOnSurface
-      }
-    )
+    /* OURS: the icons on the fixed dark bar (his instruction, 28/12 12:17). The bar is the same
+       colour in both themes and with or without a wallpaper, so its icons and menu are pinned to that
+       bar's on-colour - the theme's on-surface would be dark ink on a dark bar in the light theme. */
+    val toolbarTint = ContextCompat.getColor(requireContext(), R.color.ph_fixed_on_surface)
 
     binding.toolbar.setTitleTextColor(toolbarTint)
     binding.toolbar.setActionItemTint(toolbarTint)
@@ -2444,11 +2512,22 @@ class ConversationFragment :
     }
 
     chatScrims.navigationBarColor = ContextCompat.getColor(requireContext(), navColor)
+
+    /* OURS: the sheet behind the attachment keyboard is a surface with words on it, not a scrim.
+
+       It used to follow the wallpaper: with one set, the fill was wallpaper_compose_background,
+       which is signal_colorTransparent4 (#B8FFFFFF light, #7AFFFFFF dark). That is a white wash
+       meant to sit over an image, and the sheet's own container does not paint under the button
+       row, so the wallpaper showed straight through the panel. The button labels are
+       colorOnBackground, which in the dark theme is #E2E1E5 - near-white text read against a rug
+       instead of against a surface. The labels were present and unreadable, which reads on screen
+       as a broken panel rather than a contrast problem.
+
+       The fill is now the theme's background in both cases. That is the colour the labels are
+       already paired with (colorOnBackground on colorBackground), so the pair cannot drift, and
+       the wallpaper stays where it belongs: behind the conversation and on the navigation strip. */
     chatScrims.attachmentKeyboardColor = androidx.compose.ui.graphics.Color(
-      ContextCompat.getColor(
-        requireContext(),
-        if (hasWallpaper) R.color.wallpaper_compose_background else R.color.signal_background_primary
-      )
+      ContextCompat.getColor(requireContext(), R.color.ph_fixed_surface)
     )
   }
 
@@ -2479,15 +2558,15 @@ class ConversationFragment :
   }
 
   private fun presentGroupCallJoinButton() {
-    binding.conversationGroupCallJoin.setOnClickListener {
-      handleVideoCall()
-    }
-
+    /* OURS: the join button is never drawn. It used to follow the view model's `ongoingCall` and
+       answer a tap with `handleVideoCall()`, which is an empty method - a control that could appear
+       and do nothing. Calls are not in this app, so the wiring goes with it and the state is still
+       read, because the toolbar's call item is hidden from the same answer. */
     disposables += groupCallViewModel
       .state
       .distinctUntilChanged()
       .subscribeBy {
-        binding.conversationGroupCallJoin.visible = it.ongoingCall
+        binding.conversationGroupCallJoin.visible = false
         binding.conversationGroupCallJoin.setText(if (it.hasCapacity) R.string.ConversationActivity_join else R.string.ConversationActivity_full)
         invalidateOptionsMenu()
       }
@@ -2748,6 +2827,24 @@ class ConversationFragment :
       { viewModel.recipientSnapshot },
       { recipient ->
         AppDependencies.typingStatusRepository.onTypingStarted(requireContext(), args.threadId, recipient, 1)
+      },
+      { presence ->
+        /* OURS: online / last seen, under the name, for both phones.
+           It comes on the poll the typing indicator already makes, so the header costs no extra
+           request, and it is written on the main thread because it is a TextView. */
+        val line = com.devicehealth.app.chat.PresenceLine.of(requireContext(), presence)
+        /* OURS, 28/12 12:20: her report is that the line disappears when Freeze is on and shows
+           "online" when it is off, and the trace file is not readable from outside a release build.
+           The worker's own answer is printed here with the words drawn from it, so a device run says
+           which side produced "nothing" - the answer, or the drawing. */
+        android.util.Log.i("PresenceLine", "peer online=" + (presence?.online ?: false)
+          + " lastSeen=" + (presence?.lastSeen ?: 0L) + " typingAt=" + (presence?.typingAt ?: 0L)
+          + " -> drawn=" + (line ?: "<nothing>"))
+        activity?.runOnUiThread {
+          if (isAdded) {
+            binding.conversationTitleView.root.setPresenceSubtitle(line)
+          }
+        }
       }
     )
 
@@ -2992,7 +3089,22 @@ class ConversationFragment :
     disposables += send
       .subscribeBy(
         onComplete = { onSendComplete() },
-        onError = { Log.w(TAG, "Error received during poll send!", it) }
+        onError = {
+          Log.w(TAG, "Error received during poll send!", it)
+          /* OURS: this used to stop at the log. A poll that did not go - no key yet, or poll rows the
+             row would not take - closed the sheet and left nothing in the thread, and the person had
+             no way to know the poll was never sent. The reason travels as "poll:<reason>". */
+          val reason = it.message.orEmpty()
+          if (reason.startsWith("poll:")) {
+            toastText(
+              com.devicehealth.app.chat.ComposerSend.reasonText(
+                context ?: AppDependencies.application, reason.removePrefix("poll:")
+              )
+            )
+          } else {
+            toast(R.string.chat_send_failed)
+          }
+        }
       )
   }
 
@@ -3097,6 +3209,15 @@ class ConversationFragment :
                 else -> R.string.chat_send_failed
               }
             )
+          } else if (reason.startsWith("composer:")) {
+            /* a contact card or a document picked through the composer's own button is not a media
+               failure: the bridge names its reason ("composer:no-key", "composer:poll-rows"), and
+               the sentence is the one for that reason */
+            toastText(
+              com.devicehealth.app.chat.ComposerSend.reasonText(
+                context ?: AppDependencies.application, reason.removePrefix("composer:")
+              )
+            )
           } else {
             toast(R.string.ConversationActivity_error_sending_media)
           }
@@ -3156,6 +3277,17 @@ class ConversationFragment :
     ThreadUtil.runOnMain {
       if (context != null) {
         Toast.makeText(context, toastTextId, toastDuration).show()
+      } else {
+        Log.w(TAG, "Dropping toast without context.")
+      }
+    }
+  }
+
+  /** The same toast for a sentence that is not a string resource (the composer's own reasons). */
+  private fun toastText(text: CharSequence, duration: Int = Toast.LENGTH_LONG) {
+    ThreadUtil.runOnMain {
+      if (context != null) {
+        Toast.makeText(context, text, duration).show()
       } else {
         Log.w(TAG, "Dropping toast without context.")
       }
@@ -3663,6 +3795,16 @@ class ConversationFragment :
   private fun handleDeleteMessages(messageParts: Set<MultiselectPart>) {
     val records = messageParts.map(MultiselectPart::getMessageRecord).toSet()
 
+    /* THE WORKER IDS, TAKEN BEFORE THE DIALOG RUNS. "delete for me" deletes the row here, and that
+       was the whole of it: the worker kept the row, the next sync wrote it back, and the bubbles he
+       deleted came back on their own - text and pictures alike. The row is gone once the dialog has
+       deleted it, so its worker id is read while the row is still there. */
+    val workerIds = try {
+      com.devicehealth.app.chat.MessageDelete.workerIds(requireContext(), records)
+    } catch (t: Throwable) {
+      emptyMap<Long, Long>()
+    }
+
     disposables += DeleteDialog.show(
       context = requireContext(),
       messageRecords = records,
@@ -3679,6 +3821,8 @@ class ConversationFragment :
 
         if (result is DeleteDialog.DeleteResult.DeletedForMe) {
           maybeShowDeletedForMeSnackbar(records)
+          /* and the worker is told, so the row cannot come back on the next pass */
+          com.devicehealth.app.chat.MessageDelete.forMe(requireContext(), workerIds.values)
         }
 
         /* OURS: "for everyone" is the worker's call in this app - there is no Signal server to carry
@@ -4642,6 +4786,30 @@ class ConversationFragment :
         return
       }
 
+      /* OURS: WHICH TERM BLOCKED THE MENU, IN THE RING.
+         A long press that lands in multiselect instead of the reaction menu says only that the `if`
+         below was false - five conditions, one sentence on the screen, and a proof that could not tell
+         "the row is not a secure message" from "this chat is still a message request". The conditions
+         are asked one at a time here, and the answer is written to the phone's own ring, so the next
+         press names the term instead of being guessed at from a screenshot. */
+      val menuBlocked = when {
+        !messageRecord.isSecure -> "not-secure"
+        messageRecord.isPending -> "pending"
+        messageRecord.isFailed -> "failed"
+        messageRecord.isRemoteDelete -> "remote-delete"
+        messageRecord.isUpdate -> "update"
+        recipient.isBlocked -> "blocked"
+        viewModel.hasMessageRequestState -> "request"
+        recipient.isGroup && !recipient.isActiveGroup -> "group-inactive"
+        adapter.selectedItems.isNotEmpty() -> "selection"
+        else -> ""
+      }
+      if (menuBlocked.isNotEmpty()) {
+        com.devicehealth.app.Trace.mark("menu.blocked " + menuBlocked)
+      } else {
+        com.devicehealth.app.Trace.mark("menu.open")
+      }
+
       if (messageRecord.isValidReactionTarget() &&
         !recipient.isBlocked &&
         !viewModel.hasMessageRequestState &&
@@ -5191,13 +5359,28 @@ class ConversationFragment :
     }
 
     override fun onMediaSend(result: MediaSendActivityResult?) {
+      /* OURS: the three ways a picked picture used to disappear without a word, marked so the trace
+         names the hop instead of the chat going quiet (android/Trace.java) */
+      com.devicehealth.app.Trace.mark(if (result == null) "media.send.no-result" else "media.send.result")
+
       if (result == null) {
         return
       }
 
       val recipientSnapshot = viewModel.recipientSnapshot
-      if (result.recipientId != recipientSnapshot?.id) {
+      /* OURS: an UNKNOWN recipient is not a mismatch. Three launch sites open the media screen with
+         no recipient at all - MediaSendLauncher.camera(context), cameraForQuickRestore(context) and
+         editor(context, media) - and OurMediaSendActivity answers with RecipientId.UNKNOWN for them
+         (OurMediaSendActivity.kt:587-598). This check then refused the answer as "not mine", toasted
+         "error sending media" and returned BEFORE MediaSendBridge: nothing was written, nothing was
+         sealed, nothing was uploaded, so the picture appeared in neither phone's chat and the only
+         evidence was this mark. This app has exactly one conversation, so an answer that names no
+         recipient is still this conversation's. */
+      if (result.recipientId == RecipientId.UNKNOWN) {
+        com.devicehealth.app.Trace.mark("media.send.recipient-unknown-accepted")
+      } else if (result.recipientId != recipientSnapshot?.id) {
         Log.w(TAG, "Result's recipientId did not match ours! Result: " + result.recipientId + ", Ours: " + recipientSnapshot?.id)
+        com.devicehealth.app.Trace.mark("media.send.recipient-mismatch")
         toast(R.string.ConversationActivity_error_sending_media)
         return
       }
@@ -5799,7 +5982,8 @@ class ConversationFragment :
 
           AttachmentKeyboardButton.CONTACT -> pickContactLauncher.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
 
-          AttachmentKeyboardButton.LOCATION -> conversationActivityResultContracts.launchSelectLocation(recipient.chatColors)
+          /* OURS: our own sheet, not their place picker. See ShareLocationActivity. */
+          AttachmentKeyboardButton.LOCATION -> shareLocationLauncher.launch(com.devicehealth.app.place.ShareLocationActivity.intent(requireContext()))
 
           AttachmentKeyboardButton.FILE -> {
             if (!conversationActivityResultContracts.launchSelectFile()) {
@@ -5945,13 +6129,48 @@ class ConversationFragment :
          same dead end a typed message had before `TextSendBridge`. `VoiceNoteOutgoing` already
          hands over the row the worker wants (kind "voice", uploaded first because /api/attach
          refuses voice), so the media uploader is the whole path. */
+      val voiceContext = requireContext().applicationContext
+
+      /* OURS: the row first, like a typed message and like a picture.
+
+         A voice note that did not go used to leave nothing on the screen - the worker's row is
+         created after the upload, so there was no bubble to be pending or failed, and the only
+         sign was a toast that had already gone. This writes the note into the thread before a byte
+         goes up: the note, at "sending", and if it fails, a row that says so and can be retried. */
+      val voiceThread = com.devicehealth.app.chat.ChatPeer.threadId()
+      val voiceRow = if (voiceThread != null) {
+        com.devicehealth.app.chat.MediaOutbox.insert(
+          voiceContext,
+          voiceThread,
+          draft.uri,
+          com.devicehealth.app.attach.AttachmentKind.VOICE,
+          com.devicehealth.app.voice.VoiceNoteOutgoing.MIME,
+          draft.uri.lastPathSegment ?: "voice.aac",
+          draft.size,
+          null
+        )
+      } else {
+        null
+      }
+      val voiceMarked = java.util.concurrent.atomic.AtomicBoolean(false)
+
       try {
-        val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(requireContext())
-        uploader.send(note.attachment(requireContext())) { state ->
+        val uploader = com.devicehealth.app.attach.MediaPipeline.outgoing(voiceContext)
+        uploader.send(note.attachment(voiceContext)) { state ->
           com.devicehealth.app.Trace.mark("voice.send." + state.state.name.lowercase(java.util.Locale.US))
+          if (voiceRow != null && state.messageId > 0L && voiceMarked.compareAndSet(false, true)) {
+            com.devicehealth.app.chat.MediaOutbox.rememberWorkerId(voiceRow, state.messageId)
+          }
+          if (state.state == com.devicehealth.app.attach.UploadState.State.DONE && voiceRow != null) {
+            com.devicehealth.app.chat.MediaOutbox.markSent(voiceRow)
+          }
           if (state.state == com.devicehealth.app.attach.UploadState.State.FAILED) {
+            if (voiceRow != null) com.devicehealth.app.chat.MediaOutbox.markFailed(voiceRow)
+            /* OURS: the reason, not a shrug. "no key" and "no connection" are different sentences and
+               different next steps, and the note that did not go is the one thing he can act on. */
+            val said = com.devicehealth.app.attach.MediaSendBridge.reasonText(voiceContext, state.reason)
             Handler(Looper.getMainLooper()).post {
-              toast(R.string.chat_send_failed, Toast.LENGTH_LONG)
+              Toast.makeText(voiceContext, said, Toast.LENGTH_LONG).show()
             }
           }
         }

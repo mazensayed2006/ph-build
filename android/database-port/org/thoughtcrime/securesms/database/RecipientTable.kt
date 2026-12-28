@@ -460,7 +460,10 @@ open class RecipientTable(context: Context, databaseHelper: SignalDatabase) : Da
     }
 
     fun insertDeletedContactAtCreationTime(db: SQLiteDatabase): Long {
-      return db.insert(TABLE_NAME, null, contentValuesOf(TYPE to RecipientType.DELETED_CONTACT.id, ACI_COLUMN to ACI.DELETED_CONTACT.toString()))
+      /* OURS: the constant, not its libsignal toString(). This runs while the database is being
+         created on a fresh install, and a null from the native call there leaves the database
+         half-made and account setup dead (PH-1B14). See ACI.DELETED_CONTACT_STRING. */
+      return db.insert(TABLE_NAME, null, contentValuesOf(TYPE to RecipientType.DELETED_CONTACT.id, ACI_COLUMN to ACI.DELETED_CONTACT_STRING))
     }
   }
 

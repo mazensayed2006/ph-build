@@ -87,7 +87,7 @@ public final class LocalBackupJobApi29 extends BaseJob {
       notification = GenericForegroundService.startForegroundTask(context,
                                                                   context.getString(R.string.LocalBackupJob_creating_backup),
                                                                   NotificationChannels.getInstance().BACKUPS,
-                                                                  org.signal.core.ui.R.drawable.ic_signal_backup);
+                                                                  com.devicehealth.app.R.drawable.ic_notification_device);
     } catch (UnableToStartException e) {
       Log.w(TAG, "Unable to start foreground backup service, continuing without service");
     }

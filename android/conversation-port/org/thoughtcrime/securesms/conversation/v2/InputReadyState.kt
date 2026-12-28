@@ -35,11 +35,18 @@ class InputReadyState(
   val isAdmin: Boolean? = selfMemberLevel?.equals(GroupTable.MemberLevel.ADMINISTRATOR)
   val isRequestingMember: Boolean? = selfMemberLevel?.equals(GroupTable.MemberLevel.REQUESTING_MEMBER)
 
-  fun shouldShowInviteToSignal(): Boolean {
-    return !conversationRecipient.isPushGroup &&
-      !conversationRecipient.isRegistered &&
-      !conversationRecipient.isReleaseNotes
-  }
+  /**
+   * OURS: never.
+   *
+   * This is Signal's directory question: `isRegistered` is answered by looking the number up on
+   * Signal's own servers, which this app does not talk to, so it is false for the one peer on the
+   * bridge - and the banner it drives ("This person is no longer using the app. Invite them to keep
+   * the conversation here.") was telling him, in the middle of a working conversation, that the
+   * other phone had left. Registration here is a worker fact: the peer exists on the worker, which
+   * is what the thread is, and there is nobody to invite to anything. A check that cannot run says
+   * nothing rather than raising an alarm.
+   */
+  fun shouldShowInviteToSignal(): Boolean = false
 
   fun shouldClearDraft(): Boolean {
     return isActiveGroup == false ||

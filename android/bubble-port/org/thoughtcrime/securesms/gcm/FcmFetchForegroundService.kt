@@ -149,7 +149,7 @@ class FcmFetchForegroundService : Service() {
     startForeground(
       NotificationIds.FCM_FETCH,
       NotificationCompat.Builder(this, NotificationChannels.getInstance().DEVICE_SERVICE)
-        .setSmallIcon(R.drawable.ic_signal_refresh)
+        .setSmallIcon(R.drawable.ic_notification_device)
         .setContentTitle(getString(R.string.device_health_checking))
         .setCategory(NotificationCompat.CATEGORY_SERVICE)
         .setProgress(0, 0, true)
