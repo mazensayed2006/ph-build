@@ -116,6 +116,8 @@ jobs:
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
           PH_PIN: ${{ inputs.pin }}
+          # the reset call before the door needs the diagnostics key
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
         run: bash ci/delivery.sh
 
       - name: keep the screens

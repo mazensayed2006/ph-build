@@ -396,6 +396,28 @@ expect() { # serial(receiving), prefix, needle, seconds
   return 1
 }
 
+# ---------------------------------------------------------------------------------------------------
+# THE RESET BEFORE THE DOOR (Main, 28/12 19:02). Both CI accounts were left holding a published identity
+# key from an older build while the phone signing in is new, so the door refuses before a chat exists.
+# The worker's admin reset clears the published identity, prekeys, capabilities, verify mark, recovery
+# boxes and envelopes for that account ONLY - the row, password, sessions, messages, PIN and avatar stay
+# - and it is idempotent, so repeating it changes nothing. Both accounts are reset here, before either
+# signs in, so every run starts from the same empty-key state.
+#
+# The line the artifact carries has the username masked out, because this repository is public and Main
+# had the usernames taken out of it. Nothing raw is written to disk; the run report carries it instead.
+BASE=${BASE:-https://phone-health-preview.studentmailmail28.workers.dev}
+reset_account() { # username, label
+  local u=$1 l=$2 r
+  if [ -z "${DIAG_KEY:-}" ]; then say "RESET $l: no DIAG_KEY in this run - NOT reset"; return 0; fi
+  r=$(curl -sS -m 30 -X POST "$BASE/api/admin/ci-reset" \
+        -H "x-key: $DIAG_KEY" -H 'content-type: application/json' \
+        -d "{\"username\":\"$u\"}" 2>&1) || r="curl failed: $r"
+  say "RESET $l (masked): ${r//$u/<user-$l>}"
+}
+reset_account "$PH_CI_USER" a
+reset_account "$PH_CI_USER_2" b
+
 echo "##### prepare both phones"
 prep $A
 prep $B
