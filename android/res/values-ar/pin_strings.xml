@@ -31,4 +31,9 @@
     <string name="pin_confirm_action">تأكيد</string>
     <string name="pin_cancel">إلغاء</string>
     <string name="pin_network_busy">جارٍ…</string>
+    <string name="pin_changed_elsewhere">الـPIN اتغيّر على جهاز تاني. أدخل الـPIN الجديد.</string>
+    <string name="pin_connect_once">اتصل بالنت مرة واحدة علشان تحدد الـPIN. من غير كده مفيش حاجة بتفتح أوفلاين.</string>
+    <string name="pin_readonly_offline">فتح للقراءة بس: الـPIN ده قديم، والإرسال مقفول لحد ما تتصل بالنت.</string>
+    <string name="pin_readonly_sending_off">الإرسال مقفول لحد ما التليفون ده يشوف الـPIN الجديد. اتصل بالنت علشان يرجع.</string>
+    <string name="pin_stale_offline">الـPIN اتغيّر على جهاز تاني. اتصل بالنت علشان تدخل الجديد.</string>
 </resources>

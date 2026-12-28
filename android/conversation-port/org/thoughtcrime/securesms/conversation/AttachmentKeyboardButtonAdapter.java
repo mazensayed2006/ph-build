@@ -1,6 +1,5 @@
 package org.thoughtcrime.securesms.conversation;
 
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -90,12 +89,16 @@ class AttachmentKeyboardButtonAdapter extends RecyclerView.Adapter<AttachmentKey
       image.setImageResource(button.getIconRes());
       title.setText(button.getTitleRes());
 
-      /* Their symbols are painted black, for a sheet that is light. Ours is the app's own
-         background, so black on it is a row of invisible buttons. The label already resolves to
-         the theme's secondary text colour, so the icon takes that same colour: one pair, readable
-         in the light theme and in the dark one, and nothing here decides what the colour is. */
-      image.setImageTintList(ColorStateList.valueOf(title.getCurrentTextColor()));
+      /* OURS: the label colour is set here rather than left to the text appearance, so it is pinned
+         to the surface the sheet paints. With a wallpaper set, the sheet's fill used to be a
+         translucent white and this label - colorOnBackground, #E2E1E5 in the dark theme - was read
+         against the wallpaper itself. The fill is now signal_background_primary (colorBackground)
+         in every case, and this is that surface's on-colour, so the pair travels together. */
+      title.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.signal_colorOnBackground));
 
+      /* The icon's tint is still theirs and still lives in the layout (app:tint, which resolves from
+         the theme); only the label's colour is decided here, and only because it has to be pinned to
+         the surface the sheet paints. */
       itemView.setOnClickListener(v -> listener.onClick(button));
     }
 

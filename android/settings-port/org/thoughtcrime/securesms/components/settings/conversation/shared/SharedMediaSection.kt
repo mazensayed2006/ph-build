@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.components.settings.conversation.shared
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.res.stringResource
 import org.signal.core.ui.compose.Dividers
+import org.signal.core.ui.compose.Rows
 import org.signal.core.ui.compose.Texts
 import org.signal.uicomponents.recentmediarail.RecentMediaRail
 import org.signal.uicomponents.recentmediarail.RecentMediaRailEvents
@@ -40,7 +41,20 @@ fun LazyListScope.sharedMediaSection(
     )
   }
 
-  /* The "see all" row was removed on purpose. It opened the media overview, which this build does
-     not carry: `MediaOverviewViewModel` is a stand-in, so the screen it opened listed nothing
-     (android/KNOWN-GAPS.md). The rail above still opens each picture it shows. */
+  /* OURS: THE SEE-ALL ROW IS BACK.
+
+     It was removed when the screen behind it listed nothing - a row that opens an empty grid is
+     worse than no row. That screen lists real media now: one tile per picture (deduplicated on read
+     by the blob, not the filename), four small squares to a row, grouped under the day it was sent.
+     So the rail stops being a dead end: the row under it opens everything.
+
+     The event is their own: `RecentMediaRailEvents.SeeAllClicked` -> `RecentMediaRailAction
+     .OpenAllMedia` -> `ConversationSettingsAction.ShowMediaOverview(threadId)` -> the activity. Only
+     the row that emits it was missing. */
+  item {
+    Rows.TextRow(
+      text = stringResource(R.string.conversation__menu_view_all_media),
+      onClick = { onEvent(RecentMediaRailEvents.SeeAllClicked) }
+    )
+  }
 }

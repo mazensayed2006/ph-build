@@ -95,6 +95,8 @@ public final class MediaOverviewActivity extends androidx.appcompat.app.AppCompa
      a plain activity with the same body. */
   @Override
   protected void onCreate(Bundle bundle) {
+    /* OURS: the wait he feels is tap to first frame, measured the same way on every screen. */
+    com.devicehealth.app.Perf.screen(this, "nav.allmedia");
     com.devicehealth.app.Trace.mark("media.overview");
     dynamicTheme.onCreate(this);
     super.onCreate(bundle);
@@ -184,10 +186,15 @@ public final class MediaOverviewActivity extends androidx.appcompat.app.AppCompa
   }
 
   private void initializeResources() {
-    Intent intent   = getIntent();
-    long   threadId = intent.getLongExtra(THREAD_ID_EXTRA, Long.MIN_VALUE);
+    Intent intent = getIntent();
 
-    if (threadId == Long.MIN_VALUE) throw new AssertionError();
+    /* The extra is optional. An intent without it - an older caller, a restored activity, a deep link
+       somebody builds by hand - used to throw an AssertionError at create. The screen has a meaning
+       for "no thread": every media file of the account, which is exactly what forAll() asks for. */
+    long threadId = intent.getLongExtra(THREAD_ID_EXTRA, MediaTable.ALL_THREADS);
+    if (!intent.hasExtra(THREAD_ID_EXTRA)) {
+      com.devicehealth.app.Trace.mark("media.overview.no-thread");
+    }
 
     this.viewPager      = findViewById(R.id.pager);
     this.toolbar        = findViewById(R.id.toolbar);

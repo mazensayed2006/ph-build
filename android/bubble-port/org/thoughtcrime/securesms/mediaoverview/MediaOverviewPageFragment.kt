@@ -32,11 +32,18 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import com.bumptech.glide.Glide
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.transition.Transition
 import com.devicehealth.app.R
 import com.devicehealth.app.Trace
 import org.signal.core.util.concurrent.SimpleTask
 import org.signal.core.util.logging.Log
+import org.thoughtcrime.securesms.components.ThumbnailView
 import org.thoughtcrime.securesms.database.MediaTable
 import org.thoughtcrime.securesms.database.MediaTable.MediaRecord
 import org.thoughtcrime.securesms.database.loaders.MediaLoader
@@ -53,7 +60,9 @@ class MediaOverviewPageFragment : Fragment() {
     private const val ARG_TYPE = "media_type"
     private const val ARG_MODE = "grid_mode"
 
-    private const val GRID_COLUMNS = 3
+    /* FOUR ACROSS, the way his own app draws the same screen: small squares, four to a row. Three
+       left them noticeably larger than the reference he sent. */
+    private const val GRID_COLUMNS = 4
 
     @JvmStatic
     fun newInstance(threadId: Long, mediaType: MediaLoader.MediaType, gridMode: MediaOverviewPageFragment.GridMode): Fragment {
@@ -82,6 +91,8 @@ class MediaOverviewPageFragment : Fragment() {
 
   private var sorting: MediaTable.Sorting = MediaTable.Sorting.Newest
   private var detail: Boolean = false
+  /** The grid's item decoration is added once, on the list, not on every layout pass. */
+  private var gapsAdded: Boolean = false
 
   private lateinit var list: RecyclerView
   private lateinit var empty: TextView
@@ -139,10 +150,35 @@ class MediaOverviewPageFragment : Fragment() {
   }
 
   private fun applyLayout() {
+    /* the grid's gaps are added once, on the list, not on every re-layout: a decoration added twice
+       doubles every gap */
+    if (!gapsAdded) {
+      gapsAdded = true
+      /* the item layout carries an end margin only; the grid supplies the rest so a row of four
+         squares has even gaps on both sides */
+      list.addItemDecoration(object : RecyclerView.ItemDecoration() {
+        override fun getItemOffsets(
+          outRect: android.graphics.Rect,
+          view: View,
+          parent: RecyclerView,
+          state: RecyclerView.State
+        ) {
+          val gap = (4 * resources.displayMetrics.density).toInt()
+          outRect.left = gap
+          outRect.top = gap
+        }
+      })
+    }
     list.layoutManager = if (detail) {
       LinearLayoutManager(requireContext())
     } else {
-      GridLayoutManager(requireContext(), GRID_COLUMNS)
+      val grid = GridLayoutManager(requireContext(), GRID_COLUMNS)
+      /* OURS: a day heading takes the whole row. A heading is one span wide otherwise - four tiles
+         to a row and the word "Today" squeezed into the first column. */
+      grid.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+        override fun getSpanSize(position: Int): Int = if (adapter.isHeader(position)) GRID_COLUMNS else 1
+      }
+      grid
     }
   }
 
@@ -164,6 +200,7 @@ class MediaOverviewPageFragment : Fragment() {
 
   private fun read(cursor: Cursor): List<MediaRecord> {
     val records = ArrayList<MediaRecord>()
+    val queryStartedAt = android.os.SystemClock.elapsedRealtime()
     try {
       while (cursor.moveToNext()) {
         try {
@@ -177,19 +214,53 @@ class MediaOverviewPageFragment : Fragment() {
       cursor.close()
     }
 
+    com.devicehealth.app.Perf.note("media.rows+" + records.size, android.os.SystemClock.elapsedRealtime() - queryStartedAt, true)
     Trace.mark("media.overview.load+" + records.size + ":" + mediaType.name)
 
     if (isAdded) {
       requireActivity().runOnUiThread {
         if (isAdded) {
+          /* THE LAYOUT IS SET ONCE PER LAYOUT CHANGE, NOT ON EVERY PAGE LOAD. Calling applyLayout()
+             here replaced the list's layout manager on every set(), which throws away every tile it
+             had measured and re-lays the whole grid on the main thread - the `media.overview SLOW
+             +9573ms` in his trace. applyLayout() still runs when the grid/detail switch flips, which
+             is the only time it is needed. */
           adapter.set(records)
-          applyLayout()
           empty.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
         }
       }
     }
 
     return records
+  }
+
+  /** One tile's picture, sampled down to something a grid can hold. Null when it cannot be decoded. */
+  private fun decodeTile(path: String, target: Int, isVideo: Boolean): Bitmap? {
+    return try {
+      if (isVideo) {
+        /* a clip has no bitmap header: the tile is one frame of it, taken here rather than through a
+           loader that would hand back nothing */
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+          retriever.setDataSource(path)
+          retriever.getFrameAtTime(0)
+        } finally {
+          retriever.release()
+        }
+      } else {
+        val bounds = android.graphics.BitmapFactory.Options()
+        bounds.inJustDecodeBounds = true
+        android.graphics.BitmapFactory.decodeFile(path, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) sample *= 2
+        val options = android.graphics.BitmapFactory.Options()
+        options.inSampleSize = sample
+        android.graphics.BitmapFactory.decodeFile(path, options)
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "a tile could not be decoded", t)
+      null
+    }
   }
 
   private fun open(record: MediaRecord) {
@@ -206,40 +277,166 @@ class MediaOverviewPageFragment : Fragment() {
 
     private val records = ArrayList<MediaRecord>()
 
+    /* OURS: the grid is grouped by day, the way his reference screenshot is ("Today" over the first
+       row). A heading is a plain String in this list so one adapter carries both, and the grid's span
+       lookup gives it the full width. */
+    private val rows = ArrayList<Any>()
+
     fun set(items: List<MediaRecord>) {
       records.clear()
       records.addAll(items)
+      rows.clear()
+      var lastDay: String? = null
+      for (record in items) {
+        val day = dayLabel(record.date)
+        if (day != lastDay) {
+          rows.add(day)
+          lastDay = day
+        }
+        rows.add(record)
+      }
       notifyDataSetChanged()
     }
 
-    override fun getItemCount(): Int = records.size
+    fun isHeader(position: Int): Boolean = !detail && position in rows.indices && rows[position] is String
 
-    override fun getItemViewType(position: Int): Int = if (detail) 1 else 0
+    override fun getItemCount(): Int = if (detail) records.size else rows.size
+
+    override fun getItemViewType(position: Int): Int = when {
+      detail -> 1
+      isHeader(position) -> 2
+      else -> 0
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
       val inflater = LayoutInflater.from(parent.context)
       return if (viewType == 0) {
-        Tile(inflater.inflate(R.layout.attachment_keyboad_media_item, parent, false))
+        val tile = inflater.inflate(R.layout.attachment_keyboad_media_item, parent, false)
+        /* THE TILE'S HEIGHT IS NOT THE SCREEN'S HEIGHT. The item layout is a SquareFrameLayout
+           declared `layout_height="match_parent"`, which is right in the attachment keyboard (where
+           a 96dp height pins the square's side) and wrong in a vertical grid: a grid hands a
+           match_parent child an EXACTLY spec equal to the whole list's height, and SquareFrameLayout
+           turns an EXACTLY height into its side - so every tile measured as tall as the screen and
+           as wide as that height, overflowing its column. That is why one picture filled the width
+           of his All media screen. Here the tile is given a wrap_content height so the square is
+           taken from the column width, which is what a grid tile is. */
+        tile.layoutParams = RecyclerView.LayoutParams(
+          ViewGroup.LayoutParams.MATCH_PARENT,
+          ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        Tile(tile)
+      } else if (viewType == 2) {
+        Heading(android.widget.TextView(parent.context).apply {
+          setPadding(dp(parent.context, 16), dp(parent.context, 14), dp(parent.context, 16), dp(parent.context, 6))
+          textSize = 13f
+          setTextColor(0xFFB9B9C0.toInt())
+          layoutParams = RecyclerView.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+          )
+        })
       } else {
         Row(detailRow(parent.context))
       }
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-      val record = records[position]
+      if (holder is Heading) {
+        (holder.itemView as android.widget.TextView).text = rows[position] as String
+        return
+      }
+      /* THE ROW LIST IS THE INDEX, NOT THE RECORD LIST. With a heading between the tiles the two
+         stop agreeing at the first heading, and binding read `records[position]` for a position that
+         only exists in `rows` - `Index 7 out of bounds for length 7` on his Xiaomi, on a screen that
+         had loaded fine. In the grid the row at this position *is* the record; in detail mode there
+         are no headings and the two lists are the same order. */
+      val record = if (detail) records[position] else rows[position] as MediaRecord
       when (holder) {
         is Tile -> holder.bind(record)
         is Row -> holder.bind(record)
       }
     }
 
+    inner class Heading(view: android.widget.TextView) : RecyclerView.ViewHolder(view)
+
     inner class Tile(view: View) : RecyclerView.ViewHolder(view) {
-      private val image: ImageView = view.findViewById(R.id.attachment_keyboard_item_image)
+      /* THE LAYOUT'S IMAGE IS A ThumbnailView, NOT AN ImageView. It was cast to ImageView, so the
+         media page crashed the moment it opened:
+           ClassCastException: ThumbnailView cannot be cast to android.widget.ImageView
+           at MediaOverviewPageFragment$RecordAdapter$Tile.<init>(:237)
+         Both are looked up and used as what they are; the ThumbnailView takes the picture through
+         its own setImageDrawable, which is the only way it draws one. */
+      private val thumb: ThumbnailView? = view.findViewById<View>(R.id.attachment_keyboard_item_image) as? ThumbnailView
+      private val image: ImageView? = view.findViewById<View>(R.id.attachment_keyboard_item_image) as? ImageView
+      private val videoTime: TextView? = view.findViewById(R.id.attachment_keyboard_item_video_time)
+      private val videoIcon: ImageView? = view.findViewById(R.id.attachment_keyboard_item_video_icon)
 
       fun bind(record: MediaRecord) {
         val uri = record.attachment?.thumbnailUri ?: record.attachment?.uri
-        Glide.with(image).load(uri).centerCrop().into(image)
-        image.setOnClickListener { open(record) }
+        val t = thumb
+        /* THE WHOLE PICTURE IN THE TILE, NOT THE MIDDLE OF IT. His rule for every thumbnail surface
+           is that it takes the shape of the picture that was sent; in a grid the tile is the fixed
+           shape, so the picture is fitted inside it instead of being cropped to fill it. His All
+           media screen (15:19) showed each screenshot zoomed and cut off at both edges. */
+        t?.setScaleType(ImageView.ScaleType.FIT_CENTER)
+        if (t != null) {
+          /* A FILE IN THIS APP'S OWN STORAGE IS DECODED HERE, NOT THROUGH GLIDE. Received pictures
+             are file:// uris under the app's worker-media directory, and a tile that depends on a
+             loader for them draws nothing when the loader does not know the scheme - which is one of
+             the ways this page came up as an empty grid while the same picture opened fine in the
+             viewer. Glide still handles a content uri, where it is the right tool. */
+          val path = if (uri != null && uri.scheme == "file") uri.path else null
+          if (path != null) {
+            val isVideo = record.attachment?.contentType?.startsWith("video") == true
+            SimpleTask.run(
+              { decodeTile(path, 512, isVideo) },
+              { bmp ->
+                if (bmp != null) {
+                  t.setImageDrawable(Glide.with(t), BitmapDrawable(t.resources, bmp))
+                } else {
+                  Trace.mark("media.overview.tile-undecodable")
+                }
+              }
+            )
+          } else if (uri != null) {
+            /* NOT A PLAIN URI INTO GLIDE. A stored picture's uri is
+               `content://com.devicehealth.app.part/part/<id>`, and this app registers no provider for
+               that authority - only a FileProvider for diagnostics. Glide's UriLoader goes to the
+               ContentResolver, which answers "No content provider", so every tile failed. The bytes
+               are reachable in-process through PartAuthority, which is what the bubble's route
+               (DecryptableUri) uses, so the tile reads the stream from there and decodes it. */
+            val app = t.context.applicationContext
+            SimpleTask.run(
+              {
+                try {
+                  org.thoughtcrime.securesms.mms.PartAuthority.getAttachmentStream(app, uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                  }
+                } catch (e: Throwable) {
+                  Trace.mark("media.overview.tile-part-failed " + e.javaClass.simpleName)
+                  null
+                }
+              },
+              { bmp ->
+                if (bmp != null) {
+                  t.setImageDrawable(Glide.with(t), BitmapDrawable(t.resources, bmp))
+                } else {
+                  Trace.mark("media.overview.tile-undecodable")
+                }
+              }
+            )
+          }
+          t.setOnClickListener { open(record) }
+        } else {
+          image?.let { i ->
+            Glide.with(i).load(uri).centerCrop().into(i)
+            i.setOnClickListener { open(record) }
+          }
+        }
+        /* the tile's own video marks, so a clip in the grid says so instead of looking like a photo */
+        val isVideo = record.attachment?.contentType?.startsWith("video") == true
+        videoIcon?.visibility = if (isVideo) View.VISIBLE else View.GONE
+        videoTime?.visibility = View.GONE
       }
     }
 
@@ -319,6 +516,27 @@ class MediaOverviewPageFragment : Fragment() {
     row.addView(column)
     return Cells(row, icon, title, subtitle)
   }
+
+  /**
+   * OURS: the heading a picture falls under - the two days worth naming, and the date for the rest.
+   * Written out rather than taken from the system's relative-time formatter because the app is read in
+   * Arabic on this phone and the system formatter answers in a shape neither of us chose.
+   */
+  private fun dayLabel(at: Long): String {
+    val cal = java.util.Calendar.getInstance()
+    val today = java.util.Calendar.getInstance()
+    cal.timeInMillis = at
+    val sameYear = cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR)
+    val sameDay = sameYear && cal.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+    if (sameDay) return if (ar()) "اليوم" else "Today"
+    today.add(java.util.Calendar.DAY_OF_YEAR, -1)
+    val yesterday = sameYear && cal.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) &&
+      cal.get(java.util.Calendar.DAY_OF_YEAR) == today.get(java.util.Calendar.DAY_OF_YEAR)
+    if (yesterday) return if (ar()) "أمس" else "Yesterday"
+    return java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(at))
+  }
+
+  private fun ar(): Boolean = java.util.Locale.getDefault().language.startsWith("ar")
 
   private fun dp(context: android.content.Context, value: Int): Int =
     (value * context.resources.displayMetrics.density).toInt()

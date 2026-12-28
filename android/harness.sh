@@ -70,7 +70,14 @@ fi
 # debug one: asking for :app:testReleaseUnitTest dies inside Gradle with "Cannot locate tasks that
 # match", which is a task-selection error and not a test result. So the task is looked up first and
 # a missing one is said out loud, in this script's own words, before anything runs.
-TASKS="$( (cd "$HERE" && gradle :app:tasks --all --console=plain) 2>/dev/null )"
+# stderr is kept, not thrown away: when Gradle cannot configure the project at all this command
+# produces no task list, and a build that then says "no unit-test task to run" hides the one line
+# that explains why.
+TASKS="$( (cd "$HERE" && gradle :app:tasks --all --console=plain) 2>&1 )"
+if [ -z "$TASKS" ] || ! printf '%s\n' "$TASKS" | grep -qE "^test[A-Za-z]*UnitTest"; then
+  echo "harness: Gradle listed no unit-test task. What it said:" >&2
+  printf '%s\n' "$TASKS" | tail -n 40 >&2
+fi
 if [ -n "$TASKS" ] && ! printf '%s\n' "$TASKS" | grep -qE "^${TASK_NAME}([[:space:]]|$)"; then
   AVAILABLE="$(printf '%s\n' "$TASKS" | grep -oE "^test[A-Za-z]*UnitTest" | sort -u | tr '\n' ' ')"
   if printf '%s\n' "$TASKS" | grep -qE "^testDebugUnitTest([[:space:]]|$)"; then
