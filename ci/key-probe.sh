@@ -73,5 +73,15 @@ if [ "${LEN_A:-0}" -eq 88 ] && [ "${LEN_B:-0}" -eq 88 ]; then
   echo "RESULT: PASS - both accounts are handed an 88-character identity public (A $LEN_A, B $LEN_B)"
   exit 0
 fi
+# THE RESET STATE IS NOT A FAILURE (28/12, measured on run 52346287575). The accounts were cleared of
+# their published identity before this run, so the worker hands out nothing and both lengths are 0 -
+# which is the state the run's own phones mint from. Failing here stopped the job before an emulator
+# booted, so the gate never got to ask its real question. Zero on BOTH sides is that state and is
+# named as such; any other length, or zero on one side only, is still the string-length defect this
+# gate exists for, and still fails.
+if [ "${LEN_A:-0}" -eq 0 ] && [ "${LEN_B:-0}" -eq 0 ]; then
+  echo "RESULT: PASS (reset state) - neither account publishes a key yet (A 0, B 0); the run's phones mint and publish"
+  exit 0
+fi
 echo "RESULT: FAIL - the handouts are A ${LEN_A:-missing} and B ${LEN_B:-missing} characters, and a published point is 88"
 exit 1

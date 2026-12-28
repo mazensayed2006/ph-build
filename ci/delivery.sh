@@ -472,31 +472,56 @@ read_rows() { # prefix, pattern
     grep -h -E "$2" "$W/$1-errors.log" 2>/dev/null
     grep -h -E "$2" "$W/$1-logcat.txt" 2>/dev/null; } | tail -20
 }
-read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, text, label
-  local ss=$1 sp=$2 rs=$3 rp=$4 t=$5 l=$6 seen post
-  echo "##### READ $l - $ss sends [$t]; $rs is in the chat with the message on screen"
+read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, reader user, reader pass, text, label
+  local ss=$1 sp=$2 rs=$3 rp=$4 ru=$5 rpw=$6 t=$7 l=$8 seen post applied tick_pre tick_post i
+  echo "##### READ $l - the reader is out of the chat, $ss sends [$t], then $rs opens it"
+  # THE BEFORE/AFTER PAIR (Main, 28/12 19:22). A tick photographed on a phone that has been sitting in
+  # the chat all along proves nothing - it may have been read before the message was even sent. So the
+  # reading phone's app is stopped first, the message goes out with nobody looking, the sender is
+  # photographed while it is unread, and only then is the reader brought back through the door a person
+  # uses. Both pictures are of the sender's screen, before and after: the second one is the only one
+  # that can show the tick move.
+  adb -s "$rs" shell am force-stop com.devicehealth.app >/dev/null 2>&1
+  sleep 2
   if ! sendtext "$ss" "$sp" "$t"; then fail "read $l: nothing was sent"; return 1; fi
-  if ! expect "$rs" "$rp" "$t" 90; then fail "read $l: the message never arrived on the reading phone"; return 1; fi
-  # the reader's chat is up with the message on it: that is the read, and it is left there for a few
-  # seconds so the receipt has somewhere to be posted from
-  sleep 8
+  sleep 5
+  dump "$ss" "$sp-unread"; shot "$ss" "$sp-unread"
+  tick_pre=$(grep -c -F 'Message read' "$W/$sp-unread-texts.txt" 2>/dev/null); tick_pre=${tick_pre:-0}
+  echo "READ $l BEFORE the reader opens it: the sender shows $tick_pre 'Message read' nodes"
+  if ! to_chat "$rs" "$ru" "$rpw" "$rp-in"; then fail "read $l: the reading phone did not get back into the chat"; return 1; fi
+  if ! expect "$rs" "$rp-in" "$t" 90; then fail "read $l: the message never arrived on the reading phone"; return 1; fi
   shot "$rs" "$rp-read"
+  # the sender learns the mark from its own sync pass, so this waits for the screen rather than assuming it
+  tick_post=$tick_pre
+  for i in $(seq 1 12); do
+    dump "$ss" "$sp-read"
+    tick_post=$(grep -c -F 'Message read' "$W/$sp-read-texts.txt" 2>/dev/null); tick_post=${tick_post:-0}
+    if [ "$tick_post" -gt "$tick_pre" ]; then break; fi
+    sleep 5
+  done
+  shot "$ss" "$sp-read"
+  echo "READ $l AFTER the reader opened it: the sender shows $tick_post 'Message read' nodes (was $tick_pre)"
+  # THE DEVICE'S OWN LOG, THREE WAYS: logcat while the step runs, the app's file through run-as, and the
+  # copy applog pulls. The uploaded ring is cut to its last 8,000 characters, which on his phone covered
+  # forty seconds and missed the moment the chat was opened.
   adb -s "$rs" logcat -d -v time -t 5000 > "$W/$rp-live.txt" 2>/dev/null || true
   adb -s "$ss" logcat -d -v time -t 5000 > "$W/$sp-live.txt" 2>/dev/null || true
   adb -s "$rs" shell run-as com.devicehealth.app cat files/errors.log > "$W/$rp-livefile.txt" 2>/dev/null || true
   adb -s "$ss" shell run-as com.devicehealth.app cat files/errors.log > "$W/$sp-livefile.txt" 2>/dev/null || true
   applog "$rs" "$rp-read"
   applog "$ss" "$sp-read"
-  echo "--- reading phone ($rs) read.* rows:"
-  read_rows "$rp-read" 'read\.' | sed 's/^/    /'
-  echo "--- sending phone ($ss) read.*/receipts rows:"
-  read_rows "$sp-read" 'read\.|receipts' | sed 's/^/    /'
-  dump "$ss" "$sp-read"; shot "$ss" "$sp-read"
-  seen=$(read_rows "$rp-read" 'read\.seen|read\.newest|mark\.batch|read\.tally' | tail -1)
+  echo "--- reading phone ($rs) read.*/mark.* rows:"
+  read_rows "$rp-read" 'read\.|mark\.' | sed 's/^/    /'
+  echo "--- sending phone ($ss) mark.*/read.*/receipts rows - the APPLY side:"
+  read_rows "$sp-read" 'read\.|mark\.|receipts' | sed 's/^/    /'
+  seen=$(read_rows "$rp-read" 'read\.seen|read\.newest|read\.mark|mark\.batch|read\.tally' | tail -1)
   post=$(read_rows "$rp-read" 'read\.post|read\.tally' | tail -1)
-  echo "READ $l reading side: seen=[$seen] post=[$post]"
+  applied=$(read_rows "$sp-read" 'mark\.batch|mark\.none' | tail -1)
+  echo "READ $l reader marks=[$seen]"
+  echo "READ $l reader posts=[$post]"
+  echo "READ $l sender applies=[$applied]"
   if [ -z "$seen" ] && [ -z "$post" ]; then
-    fail "read $l: the reading phone wrote no read.* row at all"
+    fail "read $l: the reading phone wrote no read.* row at all - the mark never left it"
   elif printf '%s' "$post" | grep -q 'frozen=true'; then
     fail "read $l: read.post came back frozen - the worker refused the receipt"
   elif printf '%s' "$post" | grep -q 'ok=true'; then
@@ -506,12 +531,19 @@ read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, t
   else
     fail "read $l: no read.post ok=true - the rows above are the finding"
   fi
+  # THE TICK IS A SECOND FACT, not a restatement of the receipt: the mark can be posted and still not be
+  # applied on the sender, and that is the answer to name, not something a green receipt hides.
+  if [ "$tick_post" -gt "$tick_pre" ]; then
+    say "PASS tick $l: the sender's bubble went from $tick_pre to $tick_post 'Message read' nodes"
+  else
+    fail "tick $l: the sender's bubble did not change ($tick_pre -> $tick_post); the rows above say whether the mark left the reader, and [$applied] says whether it was applied"
+  fi
 }
 
 echo "##### READ RECEIPTS - both directions, before anything re-keys"
 if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
-  read_one_way $A a $B b "$STAMP-r1" "A->B"
-  read_one_way $B b $A a "$STAMP-r2" "B->A"
+  read_one_way $A a $B b "$PH_CI_USER_2" "$PH_CI_PASS_2" "$STAMP-r1" "A->B"
+  read_one_way $B b $A a "$PH_CI_USER" "$PH_CI_PASS" "$STAMP-r2" "B->A"
 else
   fail "read receipts not covered: A open=$A_OPEN B open=$B_OPEN"
 fi
