@@ -79,7 +79,11 @@ account(){ # serial prefix
   # door - it opens Settings, which has no account row (his decision, 12:17) - and that is where the
   # hand-over proof stopped with "the new phone shows no six digits".
   local bp sp bx by sx sy
-  bp=$(press "$pre-hp" "100%"); [ -z "$bp" ] || [ "$bp" = "0 0" ] && bp=$(fx "$pre-hp" "100%")
+  # THE PERCENTAGE IS TWO NODES, NOT ONE: the dump shows "100" and "%" as separate texts, so a search
+  # for "100%" found nothing, the whole gesture was skipped, and the run fell through to the Options
+  # menu - which is the Settings screen, and where it stopped. The number alone is the view the app
+  # listens on.
+  bp=$(press "$pre-hp" "100"); [ -z "$bp" ] || [ "$bp" = "0 0" ] && bp=$(fx "$pre-hp" "100")
   if [ -n "$bp" ] && [ "$bp" != "0 0" ]; then
     set -- $bp; bx=$1; by=$2
     adb -s $s shell input swipe $bx $by $bx $by 3600
