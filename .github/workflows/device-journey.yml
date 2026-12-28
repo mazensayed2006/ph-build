@@ -88,8 +88,9 @@ jobs:
         env:
           PKG: com.devicehealth.app
           OUT: journey-artifacts
-          PH_CI_USER: ${{ secrets.PH_CI_USER_1 }}
-          PH_CI_PASS: ${{ secrets.PH_CI_PASS_1 }}
+          # the names the proof workflows already use, not a guess with a suffix
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
         run: |
           set -euo pipefail
           APK="$(ls apk/*.apk | head -1)"
