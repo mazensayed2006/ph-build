@@ -53,7 +53,27 @@ say() { echo "$*"; REPORT+=("$*"); }
 fail() { echo "FAIL: $*"; REPORT+=("FAIL: $*"); FAIL=1; }
 
 sh() { adb -s "$1" shell "${@:2}"; }
+# A PICTURE OF A SIGN-IN FORM MUST NOT CARRY THE CREDENTIALS EITHER (Main, 28/12 19:00). The dump is
+# masked in where.py; the screenshot is pixels, so the fields are emptied first - tap, jump to the end,
+# one burst of deletes. `input keyevent` takes many codes in one call, so this is a handful of adb
+# round-trips rather than eighty.
+blank_fields() { # serial, prefix
+  local s=$1 p=$2 i pos dels
+  [ -f "$W/$p.xml" ] || return 0
+  dels=$(printf '67 %.0s' $(seq 1 40))
+  for i in 0 1; do
+    pos=$(python3 "$W/where.py" "$W/$p.xml" class "android.widget.EditText#$i" 2>/dev/null)
+    if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then continue; fi
+    adb -s "$s" shell input tap $pos >/dev/null 2>&1
+    adb -s "$s" shell input keyevent 123 >/dev/null 2>&1
+    adb -s "$s" shell input keyevent $dels >/dev/null 2>&1
+  done
+  adb -s "$s" shell input keyevent 4 >/dev/null 2>&1
+  sleep 1
+}
 shot() {
+  # the sign-in form is the only screen whose pixels carry a secret
+  if grep -qiE 'Sign in|Password' "$W/$2-texts.txt" 2>/dev/null; then blank_fields "$1" "$2"; fi
   adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1
   adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1
   adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1
@@ -61,6 +81,11 @@ shot() {
 dump() {
   adb -s "$1" shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb -s "$1" pull /sdcard/ui.xml "$W/$2.xml" >/dev/null 2>&1
+  # MASK BEFORE ANYTHING READS IT (Main, 28/12 19:00): a dump carried the sign-in form's Username into
+  # an artifact of a public repo. where.py mask replaces every EditText value except the placeholders
+  # the helpers below look for, and it rewrites the XML in place, so both the dump and the texts file
+  # are clean from here on.
+  python3 "$W/where.py" "$W/$2.xml" mask >/dev/null 2>&1 || true
   python3 "$W/where.py" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null
 }
 has() { grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }

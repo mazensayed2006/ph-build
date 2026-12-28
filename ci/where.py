@@ -2,7 +2,8 @@ import sys, re, xml.etree.ElementTree as ET
 path, mode = sys.argv[1], sys.argv[2]
 arg = sys.argv[3] if len(sys.argv) > 3 else ""
 try:
-    root = ET.parse(path).getroot()
+    tree = ET.parse(path)
+    root = tree.getroot()
 except Exception:
     print("0 0"); raise SystemExit(0)
 nodes = list(root.iter("node"))
@@ -50,6 +51,25 @@ elif mode == "resid":
         if rid.endswith(needle) or needle in rid:
             print(center(n)); raise SystemExit(0)
     print("0 0")
+elif mode == "mask":
+    # NO CREDENTIALS IN A DUMP (Main, 28/12 19:00). A screen dump captured the sign-in form's Username
+    # field and that dump went into a run artifact, and ph-build is a public repo. Every EditText value
+    # is replaced here, in the dump itself, except the placeholder strings the gate's own helpers read
+    # (composer, chat_open) - so masking cannot break the flow it protects.
+    KEEP = {"type a message", "message composition", "device health message", "search",
+            "display name (optional)", "username", "password", "recovery code", "email", "name"}
+    changed = 0
+    for n in nodes:
+        if n.get("class") != "android.widget.EditText":
+            continue
+        t = (n.get("text") or "")
+        if not t.strip() or t.strip().lower() in KEEP:
+            continue
+        n.set("text", "[masked]")
+        changed += 1
+    if changed:
+        tree.write(path, encoding="utf-8", xml_declaration=True)
+    print(changed)
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:
