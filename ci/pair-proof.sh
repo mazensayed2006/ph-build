@@ -104,10 +104,10 @@ account(){ # serial prefix
   echo "--- the battery number is at: ${bp:-none} (the last-scan tap point: ${sx:-none} ${sy:-none})"
   if [ -n "$bp" ] && [ "$bp" != "0 0" ] && [ -n "$sx" ]; then
     set -- $bp; bx=$1; by=$2
-    adb -s $s shell input swipe $bx $by $bx $by 3600
-    adb -s $s shell input swipe 540 1800 540 600 300
-    adb -s $s shell input swipe 540 1800 540 600 300
-    adb -s $s shell input tap $sx $sy
+    # ONE SHELL, ONE SEQUENCE. Every separate adb call costs a process start on the host, and the
+    # arm only lives five seconds - so the press, the scroll and the tap run inside one adb session
+    # where the only latency is the device's own.
+    adb -s $s shell "input swipe $bx $by $bx $by 3600; input swipe 540 1800 540 600 300; input swipe 540 1800 540 600 300; input tap $sx $sy"
     echo "--- pressed the battery number at $bx $by, scrolled down, tapped $sx $sy"
     sleep 8; dump $s $pre-menu 1
     if has $pre-menu "Link a new phone" || has $pre-menu "Sign out"; then
